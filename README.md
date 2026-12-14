@@ -1,0 +1,35 @@
+# Ma Réno
+
+**Piloter sa rénovation.** Une application web pour suivre la rénovation d'une maison, pièce par pièce :
+
+- **Plan** par niveau (sous-sol, rez-de-chaussée, étages, combles) : pièces aux cotes, portes et fenêtres, import d'un plan existant (image ou PDF) en calque mis à l'échelle.
+- **Maquette 3D** en vue de trois quarts, éclatée par étage, colorée selon l'avancement des travaux.
+- **Électricité** : prises, éclairage, commandes, appareils, tableau ; circuits, sections, disjoncteurs et différentiels selon les repères de la NF C 15-100 ; boîtes de dérivation, va-et-vient et navettes ; phase, neutre et terre visibles en 3D.
+- **Plomberie** : sanitaires, cuisine, production d'eau chaude, nourrice, chutes ; diamètres PER et PVC, pentes et débits selon les repères du DTU 60.11.
+- **Planning** des travaux rejouable sur une frise, et **budget** avec devis et aides.
+
+> Les calculs électriques et de plomberie sont des **repères simplifiés** pour préparer un chantier et dialoguer avec les artisans. Ils ne remplacent ni une étude, ni un professionnel qualifié, ni le contrôle Consuel.
+
+## Démarrer
+
+Prérequis : Node.js 22.
+
+```bash
+npm install
+npm run dev        # serveur de développement
+npm test           # tests des règles métier
+npm run build      # version de production dans dist/
+npm run preview    # servir la version de production
+```
+
+L'application est **installable** (PWA) et fonctionne **hors ligne**. Les données sont pour l'instant enregistrées dans le navigateur (IndexedDB) ; voir la feuille de route.
+
+## Organisation
+
+Voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Feuille de route
+
+1. **Projet web** *(fait)* : reprise complète du prototype en modules, 3D optimisée, application installable et hors ligne, stockage local.
+2. **Comptes et partage** : Supabase (comptes, plusieurs maisons, rôles propriétaire / artisan / lecteur, synchronisation en temps réel), détection automatique des plans par IA via une fonction serveur.
+3. **Photos, documents et exports** : photos avant/après par pièce, devis et factures, plan PDF à l'échelle, liste de matériel en tableur.
