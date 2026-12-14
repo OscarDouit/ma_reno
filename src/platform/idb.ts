@@ -1,0 +1,52 @@
+// Petit accès à IndexedDB : documents (JSON) et fichiers (plans importés, photos).
+const DB_NAME = 'ma-reno';
+const VERSION = 1;
+export type Store = 'docs' | 'blobs';
+
+let dbp: Promise<IDBDatabase> | null = null;
+function open(): Promise<IDBDatabase> {
+  if (!dbp) {
+    dbp = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('docs')) db.createObjectStore('docs');
+        if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs');
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  return dbp;
+}
+
+function wrap<T>(req: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function get<T = unknown>(store: Store, key: string): Promise<T | undefined> {
+  const db = await open();
+  return wrap(db.transaction(store).objectStore(store).get(key)) as Promise<T | undefined>;
+}
+
+export async function put(store: Store, key: string, value: unknown): Promise<void> {
+  const db = await open();
+  await wrap(db.transaction(store, 'readwrite').objectStore(store).put(value, key));
+}
+
+export async function remove(store: Store, key: string): Promise<void> {
+  const db = await open();
+  await wrap(db.transaction(store, 'readwrite').objectStore(store).delete(key));
+}
+
+/** Toutes les entrées dont la clé commence par `prefix`. */
+export async function entries<T = unknown>(store: Store, prefix: string): Promise<Array<[string, T]>> {
+  const db = await open();
+  const os = db.transaction(store).objectStore(store);
+  const range = IDBKeyRange.bound(prefix, prefix + '￿');
+  const [keys, values] = await Promise.all([wrap(os.getAllKeys(range)), wrap(os.getAll(range))]);
+  return keys.map((k, i) => [String(k), values[i] as T]);
+}

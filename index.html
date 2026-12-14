@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ma Réno</title>
+<meta name="description" content="Ma Réno : piloter sa rénovation. Plan par niveau, maquette 3D, réseaux électriques et plomberie, planning des travaux et budget.">
+<meta name="theme-color" content="#16171b">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+</head>
+<body>
+<div class="app" id="app">
+ <header>
+  <div class="brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 13 14 4l11 9v12H3z" fill="var(--ink)"/><rect x="11" y="16" width="6" height="9" fill="var(--acc)"/></svg><span id="bname">Ma maison</span></div>
+  <nav aria-label="Navigation"><button data-go="plan">Plan</button><button data-go="maison">Maison</button><button data-go="planning">Planning</button><button data-go="budget">Budget</button></nav>
+ </header>
+ <main>
+  <section class="stage" id="stage" aria-label="Plan et maquette de la maison">
+   <svg id="plan" aria-label="Éditeur de plan"></svg>
+   <div id="three" hidden></div>
+   <div id="labels"></div>
+   <div class="tools" id="tools"></div>
+   <div class="hint" id="hint"></div>
+   <div class="scrub" id="scrub" hidden>
+    <button class="play" id="play" aria-label="Rejouer le chantier"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z" fill="currentColor"/></svg></button>
+    <input type="range" id="at" aria-label="Date affichée sur la maison">
+    <output id="atl"></output>
+   </div>
+   <div class="empty" id="empty" hidden></div>
+  </section>
+  <section class="sheet" id="sheet"><button class="grip" id="grip" aria-label="Agrandir ou réduire le panneau"></button><div id="sc"><p class="kick">Chargement de votre maison…</p></div></section>
+ </main>
+</div>
+<div id="toast" role="status"><span id="tmsg"></span><button id="undo">Annuler</button></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

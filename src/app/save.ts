@@ -1,0 +1,49 @@
+// @ts-nocheck
+// Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { platform } from '../platform/platform';
+import { renderAll, safeSheet } from './panels';
+import { $, C, S } from './state';
+import { V } from './vars';
+
+V.DB=null;export const pend=new Map();V.flushing=false;
+export function wq(path,data){if(S.local||!V.DB)return;pend.delete(path);pend.set(path,data);if(!V.flushing)flush()}
+export async function flush(){V.flushing=true;
+ while(pend.size){const[path,data]=pend.entries().next().value;pend.delete(path);
+  try{data===null?await V.DB.doc(path).delete():await V.DB.doc(path).set(data)}
+  catch(e){const c=e&&e.code;if(c==='unavailable'){await new Promise(r=>setTimeout(r,600+Math.random()*600));if(!pend.has(path))pend.set(path,data)}
+   else if(c==='invalid_argument'){S.ro=true;toast("Vous n'avez pas les droits pour modifier cette maison",false);pend.clear();safeSheet()}
+   else if(c==='quota_exceeded')toast('Espace de stockage plein : supprimez des éléments',false);
+   else toast("Une modification n'a pas pu être enregistrée",false)}}
+ V.flushing=false}
+V.ops=null;export const hist=[];
+export const clone=o=>o?JSON.parse(JSON.stringify(o)):null;
+export function put(col,o){if(S.ro)return;const before=col==='meta'?C.meta:C[col][o.id];V.ops&&V.ops.push({col,id:o.id,before:clone(before)});
+ if(col==='meta'){C.meta=o;wq('meta/house',o)}else{C[col][o.id]=o;wq(col+'/'+o.id,o)}}
+export function del(col,id){if(S.ro)return;const before=C[col][id];if(!before)return;V.ops&&V.ops.push({col,id,before:clone(before)});delete C[col][id];wq(col+'/'+id,null)}
+export function commit(msg,fn){V.ops=[];fn();if(V.ops.length){hist.push(V.ops);if(hist.length>80)hist.shift()}V.ops=null;renderAll();if(msg)toast(msg)}
+export function undo(){const o=hist.pop();if(!o)return;for(const op of o.slice().reverse()){
+ if(op.col==='meta'){C.meta=op.before;wq('meta/house',op.before)}
+ else if(op.before){C[op.col][op.id]=op.before;wq(op.col+'/'+op.id,op.before)}else{delete C[op.col][op.id];wq(op.col+'/'+op.id,null)}}
+ if(S.v.k==='task'&&!C.tasks[S.v.id])S.v={k:'home'};renderAll();$('#toast').classList.remove('on')}
+V.tt=undefined;export function toast(m,u=true){$('#tmsg').textContent=m;$('#undo').hidden=!u;$('#toast').classList.add('on');clearTimeout(V.tt);V.tt=setTimeout(()=>$('#toast').classList.remove('on'),5000)}
+
+V.pendingSnap=null,V.rq=0;
+export function schedule(){if(V.rq)return;V.rq=requestAnimationFrame(()=>{V.rq=0;renderAll()})}
+export async function connect(){
+ let tm;const timeout=new Promise(r=>tm=setTimeout(()=>r('timeout'),12000));
+ let db=null;try{db=await Promise.race([platform.use('db'),timeout])}catch(e){db=null}
+ clearTimeout(tm);
+ if(!db||db==='timeout'){S.local=true;S.ready=true;renderAll();return}
+ V.DB=db;const got={levels:0,rooms:0,tasks:0,openings:0,elec:0,circuits:0,plomb:0,meta:0};
+ const warn=setTimeout(()=>{if(!S.ready){S.ready=true;S.slow=true;renderAll()}},10000);
+ const done=k=>{got[k]=1;if(!S.ready&&Object.values(got).every(Boolean)){S.ready=true;clearTimeout(warn);renderAll()}else if(S.ready)schedule()};
+ for(const k of['levels','rooms','tasks','openings','elec','circuits','plomb'])V.DB.collection(k).onSnapshot(s=>{
+  if(V.drag&&k==='rooms'){V.pendingSnap=s;return}
+  C[k]={};for(const d of s.docs){const o=d.data();if(o)C[k][d.id]={...o,id:d.id}}
+  if(!s.metadata.fromCache){S.slow=false;done(k)}else if(S.ready)schedule()},()=>{S.slow=true;done(k)});
+ V.DB.doc('meta/house').onSnapshot(s=>{C.meta=s.exists?{...s.data()}:null;if(!s.metadata.fromCache)done('meta');else if(S.ready)schedule()},()=>done('meta'));
+}
+
+export function init(){
+$('#undo').onclick=undo;
+}

@@ -1,0 +1,33 @@
+import '@fontsource-variable/archivo/wdth.css';
+import './styles.css';
+import { setAssetListener } from './platform/platform';
+
+// Modules de l'application, dans l'ordre où ils s'initialisent.
+import * as ref from './app/ref';
+import * as state from './app/state';
+import * as save from './app/save';
+import * as derive from './app/derive';
+import * as plan from './app/plan';
+import * as openings from './app/openings';
+import * as elec from './app/elec';
+import * as plomb from './app/plomb';
+import * as scene3d from './app/scene3d';
+import * as tools from './app/tools';
+import * as calque from './app/calque';
+import * as frise from './app/frise';
+import * as panels from './app/panels';
+import * as nav from './app/nav';
+import * as boot from './app/boot';
+
+setAssetListener(() => save.schedule());
+for (const m of [ref, state, save, derive, plan, openings, elec, plomb, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
+
+// Application installable et utilisable hors ligne (service worker généré au build).
+if (import.meta.env.PROD) {
+  import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true }));
+}
+
+// Outils de diagnostic : ouvrir l'app avec ?debug expose l'état dans la console (window.__app).
+if (new URLSearchParams(location.search).has('debug')) {
+  (window as any).__app = { ref, state, save, plan, elec, plomb, scene3d, nav };
+}

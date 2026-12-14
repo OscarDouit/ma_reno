@@ -1,0 +1,64 @@
+// @ts-nocheck
+// Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { openCalque, setLayer } from './calque';
+import { OK } from './openings';
+import { renderAll, sheet } from './panels';
+import { Z, ZMIN, drawPlan, fitPlan, zoomAt } from './plan';
+import { DK, NET, PL, dIcon, dKind } from './plomb';
+import { commit, put } from './save';
+import { CND, N3, build3, foc3 } from './scene3d';
+import { $, S, esc, levels, uid } from './state';
+import { V } from './vars';
+
+export const IC={sel:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2l10 5-4.5 1.5L7 13z" fill="currentColor"/></svg>',
+ pan:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v14M1 8h14M8 1 6 3m2-2 2 2M8 15l-2-2m2 2 2-2M1 8l2-2M1 8l2 2m12-2-2-2m2 2-2 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+ door:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14h12M3 14V3.5M3 3.5A10.5 10.5 0 0 1 13.5 14" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
+ win:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="5.5" width="13" height="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M1.5 8h13" stroke="currentColor" stroke-width="1.2"/></svg>',
+ drop:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5C8 1.5 3 7 3 10a5 5 0 0 0 10 0c0-3-5-8.5-5-8.5z" fill="currentColor"/></svg>',
+ bolt:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 1 3 9h4.5L6 15l7-8.5H8.5z" fill="currentColor"/></svg>',
+ calq:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 5 8 8.5 1 5z" fill="currentColor"/><path d="M1 8l7 3.5L15 8M1 11l7 3.5 7-3.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+ draw:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/><path d="M8 5v6M5 8h6" stroke="currentColor" stroke-width="2"/></svg>'};
+export function toolsUI(){
+ const L=levels(),t=$('#tools');
+ if(!L.length||!S.ready){t.innerHTML='';$('#hint').innerHTML='';return}
+ if(S.mode==='plan'){
+  const EL=NET(),lay=`<div class="grp" role="group" aria-label="Calque affiché"><button data-layer="archi" aria-pressed="${!EL}">Pièces</button><button data-layer="elec" aria-pressed="${S.layer==='elec'}">${IC.bolt}<span class="lbl">Électricité</span></button><button data-layer="plomb" aria-pressed="${PL()}">${IC.drop}<span class="lbl">Plomberie</span></button></div>`;
+  t.innerHTML=`<div class="grp" role="group" aria-label="Niveau affiché">${L.slice().reverse().map(l=>`<button data-lvl="${esc(l.id)}" aria-pressed="${l.id===S.lvl}">${esc(l.n)}</button>`).join('')}<button class="add" data-addlvl aria-label="Ajouter un étage">+ Étage</button></div>${lay}
+  ${EL?`<div class="grp" role="group" aria-label="Outil"><button data-tool="select" title="Sélection (V)" aria-pressed="${S.tool==='select'}">${IC.sel}<span class="lbl">Sélection</span></button><button data-tool="pan" title="Main (H)" aria-label="Main" aria-pressed="${S.tool==='pan'}">${IC.pan}</button>${S.ro?'':`<button data-tool="dev" aria-pressed="${S.tool==='dev'}" title="Placer l'appareil choisi">${dIcon(dKind())}<span class="lbl">${esc(DK()[dKind()].n)}</span></button>`}</div>`:`<div class="grp" role="group" aria-label="Outil"><button data-tool="select" title="Sélection (V)" aria-pressed="${S.tool==='select'}">${IC.sel}<span class="lbl">Sélection</span></button><button data-tool="draw" title="Tracer une pièce (R)" aria-pressed="${S.tool==='draw'}">${IC.draw}<span class="lbl">Tracer une pièce</span></button><button data-tool="door" title="Porte (D)" aria-pressed="${S.tool==='door'}">${IC.door}<span class="lbl">Porte</span></button><button data-tool="win" title="Fenêtre (F)" aria-pressed="${S.tool==='win'}">${IC.win}<span class="lbl">Fenêtre</span></button><button data-tool="pan" title="Main : se déplacer (H, Espace ou clic molette)" aria-label="Main" aria-pressed="${S.tool==='pan'}">${IC.pan}</button><button data-calque aria-pressed="${S.v.k==='calque'}">${IC.calq}<span class="lbl">Calque</span></button></div>`}
+  <div class="grp" role="group" aria-label="Zoom"><button data-zoom="-1" aria-label="Dézoomer" title="Dézoomer (−)"${Z.k<=ZMIN?' disabled':''}>−</button><button data-zoom="0" aria-label="Voir tout le niveau" title="Voir tout (Maj+1 ou Origine)" aria-pressed="${!Z.free}">${Z.free?Math.round(Z.k*100)+' %':'Tout'}</button><button data-zoom="1" aria-label="Zoomer" title="Zoomer (+)">+</button></div>`;
+  const hn={draw:'Glissez pour tracer une pièce : elle s\'aligne au 5 cm et se colle aux murs voisins. Les pointillés montrent le niveau du dessous.',
+   cal:S.cal.length===2?'Indiquez la distance réelle dans le panneau.':S.cal.length?'Touchez le second point.':'Touchez le début d\'une cote ou d\'un mur dont vous connaissez la longueur.',
+   bg:'Glissez pour aligner le plan importé avec vos pièces.',
+   dev:`Touchez le plan pour placer : ${esc(DK()[dKind()].n.toLowerCase())}.`,door:`Touchez un mur pour poser une ${esc(OK[S.lastDoor].n.toLowerCase())} ; elle s'ouvre du côté où vous touchez.`,win:`Touchez un mur pour poser une ${esc(OK[S.lastWin].n.toLowerCase())}.`,pan:'Main : glissez pour vous déplacer dans le plan. V pour revenir à la sélection.'}[S.tool]||'Glissez le fond pour vous déplacer, la molette pour zoomer.';
+  $('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';
+  $('#hint').innerHTML=`<span>${hn}</span>`;
+ }else{
+  t.innerHTML=`<div class="grp" role="group" aria-label="Niveaux visibles"><button data-v3="all" aria-pressed="${S.view3==='all'}">Toute la maison</button>${L.map(l=>`<button data-v3="${esc(l.id)}" aria-pressed="${S.view3===l.id}">${esc(l.n)}</button>`).join('')}</div>
+  <div class="grp" role="group" aria-label="Affichage"><button data-ex aria-pressed="${S.explode}">Vue éclatée</button><button data-col aria-pressed="${S.color==='type'}">${S.color==='type'?'Couleurs des pièces':'Couleurs des travaux'}</button>${S.view3==='all'&&!S.explode&&!N3()?`<button data-roof aria-pressed="${S.roof}">Toit</button>`:''}</div>
+  <div class="grp" role="group" aria-label="Réseaux"><button data-n3="e" title="Afficher le réseau électrique" aria-label="Électricité" aria-pressed="${S.n3.e}">${IC.bolt}<span class="lbl">Électricité</span></button><button data-n3="p" title="Afficher la plomberie" aria-label="Plomberie" aria-pressed="${S.n3.p}">${IC.drop}<span class="lbl">Plomberie</span></button>${S.n3.e?`<button data-pnt title="Montrer phase, neutre et terre dans tous les câbles" aria-pressed="${!!S.pnt}"><span class="pnt"><i style="background:#b03a2e"></i><i style="background:#1f6fd1"></i><i style="background:repeating-linear-gradient(90deg,#2e9d3a 0 3px,#f2d024 3px 6px)"></i></span><span class="lbl">Conducteurs</span></button>`:''}</div>`;
+  $('#hint').innerHTML=N3()?`<span class="leg3">${S.n3.p?'<i style="--c:#2e86de"></i>Eau froide <i style="--c:#e4572e"></i>Eau chaude <i style="--c:#8a6d3b"></i>Évacuations ':''}${S.n3.e?(S.pnt||(foc3()||{}).k==='circ'?Object.values(CND).map(c=>`<i style="--c:${c[1]}"></i>${c[0]} `).join(''):'<i style="--c:conic-gradient(#e4572e 0 25%,#2e86de 0 50%,#17a589 0 75%,#a55eea 0)"></i>Gaine : une couleur par circuit'):''} · touchez un câble, un tuyau ou un appareil pour isoler son réseau</span>`:'';
+ }
+}
+export function addLevel(dir){const L=levels(),id=uid('l');let o,n,h=2.5,ground=false;
+ if(!L.length){o=1;n='Rez-de-chaussée';h=2.6;ground=true}
+ else if(dir>0){o=L[L.length-1].o+1;const g=L.find(x=>x.ground)||L[0],above=L.filter(l=>l.o>g.o).length;n=above?`Étage ${above+1}`:'Étage'}
+ else{o=L[0].o-1;n='Sous-sol';h=2.2}
+ S.lvl=id;S.sel=null;S.tool='draw';S.v={k:'home'};
+ commit('Niveau ajouté',()=>put('levels',{id,n,h,o,ground}))}
+
+export function init(){
+$('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.lvl){S.lvl=d.lvl;S.sel=null;S.selO=null;if(S.v.k==='open')S.v={k:'home'};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';if(S.v.k==='room')S.v={k:'home'};renderAll()}
+ else if(d.addlvl!==undefined)addLevel(1);
+ else if(d.calque!==undefined){openCalque()}
+ else if(d.layer){setLayer(d.layer)}
+ else if(d.zoom!==undefined){const z=+d.zoom;if(z===0)fitPlan();else zoomAt(z>0?1.6:1/1.6)}
+ else if(d.tool){S.tool=d.tool;S.cal=[];S.hov=null;if(d.tool!=='select'){S.selO=null;if(S.v.k==='open'){S.v={k:'home'};sheet()}}if(S.v.k==='calque'){S.v={k:'home'};sheet()}if(d.tool==='draw'){S.sel=null;if(S.v.k==='room'){S.v={k:'home'};sheet()}}toolsUI();drawPlan()}
+ else if(d.v3){S.view3=d.v3;toolsUI();build3(true)}
+ else if(d.ex!==undefined){S.explode=!S.explode;toolsUI();build3(true)}
+ else if(d.col!==undefined){S.color=S.color==='type'?'state':'type';toolsUI();build3()}
+ else if(d.pnt!==undefined){S.pnt=!S.pnt;toolsUI();build3()}
+ else if(d.n3){S.n3[d.n3]=!S.n3[d.n3];if(!N3()&&['dev','circ','net3'].includes(S.v.k)){S.v={k:'home'};S.selD=null;sheet()}toolsUI();build3()}
+ else if(d.roof!==undefined){S.roof=!S.roof;toolsUI();build3()}
+});
+}

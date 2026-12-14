@@ -1,0 +1,261 @@
+// @ts-nocheck
+// Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { area, roomColor, roomState } from './derive';
+import { EK, ccol, cdevs, circs, devs, fr, live, roomAt, tab } from './elec';
+import { onWall, opMesh, opens, wallRun } from './openings';
+import { back, pl, sheet } from './panels';
+import { drawPlan } from './plan';
+import { PK, ROT, pBack, pCalc, pNear, pNet, pdevs, plive } from './plomb';
+import { $, C, S, elevs, esc, levels, lvlName, r3, roomsOf } from './state';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import * as THREE from 'three';
+import { toolsUI } from './tools';
+import { V } from './vars';
+
+export const G3={ok:true};
+export function init3(){
+ if(G3.r||!G3.ok)return;
+ try{
+  const el=$('#three');G3.r=new THREE.WebGLRenderer({antialias:true,alpha:true});G3.r.setPixelRatio(Math.min(2,devicePixelRatio||1));
+  G3.r.shadowMap.enabled=true;G3.r.shadowMap.type=THREE.PCFShadowMap;
+  // rendu identique au prototype (three r128) : couleurs non converties, intensités ×π
+  THREE.ColorManagement.enabled=false;G3.r.outputColorSpace=THREE.LinearSRGBColorSpace;el.appendChild(G3.r.domElement);
+  G3.sc=new THREE.Scene();G3.cam=new THREE.OrthographicCamera(-10,10,10,-10,-200,400);
+  G3.sc.add(new THREE.HemisphereLight(0xffffff,0x8a7a66,.62*Math.PI));
+  const dl=new THREE.DirectionalLight(0xffffff,.6*Math.PI);dl.castShadow=true;dl.shadow.mapSize.set(2048,2048);
+  Object.assign(dl.shadow.camera,{left:-25,right:25,top:25,bottom:-25,near:1,far:120});dl.shadow.bias=-.0008;G3.sc.add(dl);G3.sc.add(dl.target);G3.dl=dl;
+  G3.grp=new THREE.Group();G3.sc.add(G3.grp);
+  G3.ctl=new OrbitControls(G3.cam,G3.r.domElement);G3.ctl.enableDamping=false;G3.ctl.minPolarAngle=.15;G3.ctl.maxPolarAngle=1.45;G3.ctl.minZoom=.4;G3.ctl.maxZoom=6;G3.ctl.screenSpacePanning=true;
+  G3.ctl.addEventListener('change',render3);
+  G3.ray=new THREE.Raycaster();let down=null;
+  G3.r.domElement.addEventListener('pointerdown',e=>down={x:e.clientX,y:e.clientY});
+  G3.r.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>6)return;down=null;
+   const rc=G3.r.domElement.getBoundingClientRect(),v=new THREE.Vector2((e.clientX-rc.left)/rc.width*2-1,-(e.clientY-rc.top)/rc.height*2+1);
+   G3.ray.setFromCamera(v,G3.cam);const hs=G3.ray.intersectObjects(G3.grp.children,true),dh=N3()&&hs.find(x=>x.object.userData.dev),hit=hs.find(roomOf),sn=N3()&&!dh&&((()=>{const h=hs.find(netOf);return h?netOf(h):null})()||segAt(e.clientX-rc.left,e.clientY-rc.top,rc.width,rc.height));
+   if(sn){S.sel=null;S.selD=null;if(sn.k==='circ'){S.layer='elec';S.v={k:'circ',id:sn.id}}else{S.layer='plomb';S.v={k:'net3',t:sn.t}}build3();sheet();$('#sheet').scrollTop=0}
+   else if(dh){const u=dh.object.userData.dev;S.layer=u.c;S.selD=u.id;S.sel=null;S.circFocus=null;S.v={k:'dev',id:u.id};build3();sheet();$('#sheet').scrollTop=0}
+   else if(hit){S.selD=null;selectRoom(roomOf(hit))}else if(S.sel||S.selD||['room','dev','circ','net3'].includes(S.v.k)){S.sel=null;S.selD=null;if(['room','dev','circ','net3'].includes(S.v.k))S.v={k:'home'};build3();sheet()}});
+  new ResizeObserver(()=>{if(S.mode==='3d'){size3();render3()}}).observe(el);
+ }catch(e){G3.ok=false;G3.r=null}
+}
+export function size3(){if(!G3.r)return;const el=$('#three'),W=el.clientWidth||1,H=el.clientHeight||1;G3.r.setSize(W,H);const s=G3.s||10,a=W/H;
+ Object.assign(G3.cam,{left:-s*a,right:s*a,top:s,bottom:-s});G3.cam.updateProjectionMatrix()}
+export const MAT={};export function mat(c,o={}){const k=c+JSON.stringify(o);return MAT[k]||(MAT[k]=new THREE.MeshStandardMaterial({color:c,roughness:.92,metalness:0,...o}))}
+const IB=new Map(),DUM=new THREE.Object3D();
+// Murs, sols, marches : une boîte unité partagée, instanciée par matériau (voir ibFlush).
+let UBOX=null;
+export function box(w,h,d,m,x,y,z,room){if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UBOX.userData.keep=1}
+ DUM.rotation.set(0,0,0);DUM.scale.set(Math.max(.01,w),Math.max(.01,h),Math.max(.01,d));DUM.position.set(x,y,z);ibAdd(UBOX,m,null,room||null,true)}
+export const roomOf=h=>h.object.userData.room||(h.object.userData.rooms&&h.instanceId!=null?h.object.userData.rooms[h.instanceId]:null);
+export function visLevels(){const L=levels();if(S.view3==='all'||!C.levels[S.view3])return L;const i=L.findIndex(l=>l.id===S.view3);return L.slice(0,i+1)}
+/* ---------- réseaux en 3D (vue « rayons X ») ---------- */
+export const N3=()=>S.n3.e||S.n3.p;
+// conducteurs (couleurs NF C 15-100)
+export const CND={P:['Phase','#b03a2e','rouge ou marron'],N:['Neutre','#1f6fd1','bleu clair'],T:['Terre','repeating-linear-gradient(90deg,#2e9d3a 0 6px,#f2d024 6px 12px)','vert/jaune'],R:['Retour lampe','#f39c12','orange'],N1:['Navette 1','#8e44ad','violet'],N2:['Navette 2','#2b2b2b','noir ou gris']};
+export const DIM={transparent:true,opacity:.07,depthWrite:false};
+V.UG=null;export function ug(){if(!V.UG){V.UG={c:new THREE.CylinderGeometry(1,1,1,14),s:new THREE.SphereGeometry(1,12,8)};V.UG.c.userData.keep=1;V.UG.s.userData.keep=1;
+ const cv=document.createElement('canvas');cv.width=64;cv.height=4;const x=cv.getContext('2d');for(let i=0;i<4;i++){x.fillStyle=i%2?'#f2d024':'#2e9d3a';x.fillRect(i*16,0,16,4)}
+ V.UG.gy=new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(cv),roughness:.5})}return V.UG}
+export const cmat=k=>k==='T'?ug().gy:mat(CND[k][1],{roughness:.5});
+// focus : le réseau mis en évidence (circuit, type de canalisation, appareil de plomberie)
+export function foc3(){if(S.mode!=='3d')return null;const v=S.v;
+ if(v.k==='circ'&&C.circuits[v.id])return{k:'circ',id:v.id};
+ if(v.k==='dev'&&S.layer==='elec'&&C.elec[v.id]){const d=C.elec[v.id],ci=topoCirc(d);return ci&&C.circuits[ci]?{k:'circ',id:ci,dev:d.id}:{k:'edev',id:d.id,dev:d.id}}
+ if(v.k==='dev'&&S.layer==='plomb'&&C.plomb[v.id]){const d=C.plomb[v.id],c=pCalc(d),ids=new Set([d.id]);for(const t of['ef','ec','ev'])if(c[t]&&c[t].src)ids.add(c[t].src.id);return{k:'pdev',id:d.id,ids,dev:d.id}}
+ if(v.k==='net3')return{k:'pt',t:v.t};return null}
+export function m3(geo,m,x,y,z,par){const g=new THREE.Mesh(geo,m);g.position.set(x,y,z);g.castShadow=true;g.receiveShadow=true;(par||G3.grp).add(g);return g}
+// découpe un tracé en tronçons d'équerre (x, puis z, puis y)
+export function axPts(P){const o=[P[0].slice()];for(let i=1;i<P.length;i++){let a=o[o.length-1];for(const k of[0,2,1]){if(Math.abs(a[k]-P[i][k])<.004)continue;a=a.slice();a[k]=P[i][k];o.push(a)}}return o}
+export const axOf=(a,b)=>Math.abs(a[0]-b[0])>.001?0:Math.abs(a[2]-b[2])>.001?2:1;
+// Performances : les tronçons (câbles, tuyaux, coudes) d'un même matériau sont regroupés
+// en un seul objet instancié (InstancedMesh) : quelques appels de dessin au lieu de milliers d'objets.
+function ibAdd(geo,m,net,room,sh){const k=geo.uuid+(Array.isArray(m)?m.map(x=>x.uuid).join():m.uuid);let b=IB.get(k);if(!b){b={geo,m,mx:[],nets:[],rooms:[],sh:!!sh};IB.set(k,b)}DUM.updateMatrix();b.mx.push(DUM.matrix.clone());b.nets.push(net||null);b.rooms.push(room||null)}
+export function ibFlush(){for(const b of IB.values()){const im=new THREE.InstancedMesh(b.geo,b.m,b.mx.length);b.mx.forEach((x,i)=>im.setMatrixAt(i,x));im.instanceMatrix.needsUpdate=true;im.computeBoundingSphere();im.userData.nets=b.nets;im.userData.rooms=b.rooms;im.castShadow=im.receiveShadow=b.sh;G3.grp.add(im)}IB.clear()}
+export const netOf=h=>h.object.userData.net||(h.object.userData.nets&&h.instanceId!=null?h.object.userData.nets[h.instanceId]:null);
+export function rod(a,b,r,m,net){const k=axOf(a,b),L=Math.abs(a[k]-b[k]);if(L<.002)return;DUM.rotation.set(k===2?Math.PI/2:0,0,k===0?Math.PI/2:0);DUM.scale.set(r,L,r);
+ DUM.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);ibAdd(ug().c,m,net)}
+export function knot(p,r,m){DUM.rotation.set(0,0,0);DUM.scale.setScalar(r);DUM.position.set(p[0],p[1],p[2]);ibAdd(ug().s,m,null)}
+export function tube(P,r,m,net){const Q=axPts(P);for(let i=1;i<Q.length;i++){rod(Q[i-1],Q[i],r,m,net);if(net)G3.segs.push({a:Q[i-1],b:Q[i],net})}for(let i=1;i<Q.length-1;i++)knot(Q[i],r,m)}
+// câble électrique : gaine à la couleur du circuit ; conducteurs visibles quand le circuit est sélectionné ou « Phase / neutre / terre » activé
+export function cable(P,cd,col,foc,dim,net){const Q=axPts(P);
+ if(dim){tube(Q,.02,mat(col,DIM),net);return}
+ if(!cd||(!foc&&!S.pnt)){tube(Q,cd?.024:.016,mat(cd?col:'#7f8c8d',{roughness:.6}),net);return}
+ const n=cd.length,rr=foc?.022:.013,cr=foc?.011:.0065;
+ for(let i=1;i<Q.length;i++){const a=Q[i-1],b=Q[i],k=axOf(a,b),pp=[0,1,2].filter(x=>x!==k);
+  cd.forEach((c,j)=>{const an=2*Math.PI*j/n+.5,o=[0,0,0];o[pp[0]]=Math.cos(an)*rr;o[pp[1]]=Math.sin(an)*rr;
+   const A=[a[0]+o[0],a[1]+o[1],a[2]+o[2]],B=[b[0]+o[0],b[1]+o[1],b[2]+o[2]];rod(A,B,cr,cmat(c));if(i<Q.length-1)knot(B,cr,cmat(c))})}
+ tube(Q,rr+cr+.007,mat(col,{transparent:true,opacity:foc?.16:.3,depthWrite:false}),net)}
+export const NRM={n:[0,1],s:[0,-1],w:[1,0],e:[-1,0]};
+export function tagDev(o,ud){o.traverse(x=>{x.userData.dev=ud})}
+// ---------- topologie d'un circuit : boîtes de dérivation, liaisons et conducteurs ----------
+// éclairage : une boîte de dérivation par pièce au plafond, alimentée depuis le tableau ; étoile vers les commandes et les points lumineux ;
+// va-et-vient : phase + 2 navettes d'un côté, retour + 2 navettes de l'autre. Autres circuits : repiquage d'appareil en appareil.
+// va-et-vient appariés dans toute la maison (escalier entre deux niveaux…) ; la paire appartient au circuit des lampes commandées (côté q)
+export function vvPairs(){const v=devs().filter(d=>d.kind==='vv'&&live(d)&&C.circuits[d.circ]),E=elevs(),used=new Set(),P=[],rid=d=>(roomAt(d.lvl,d.x,d.y)||{}).id;
+ const litR=d=>{const r=rid(d);return!!r&&devs().some(x=>live(x)&&(EK[x.kind]||{}).f==='light'&&x.lvl===d.lvl&&rid(x)===r)};
+ const dist=(a,b)=>(a.lvl===b.lvl&&rid(a)===rid(b)?0:100)+Math.abs(a.x-b.x)+Math.abs(a.y-b.y)+(a.lvl===b.lvl?0:40+Math.abs((E[a.lvl]||0)-(E[b.lvl]||0)));
+ for(const a of v){if(used.has(a.id))continue;let best=null,bd=1e9;for(const b of v)if(b!==a&&!used.has(b.id)){const dd=dist(a,b);if(dd<bd){bd=dd;best=b}}
+  if(!best)continue;used.add(a.id);used.add(best.id);let p=a,q=best;if(litR(p)&&!litR(q))[p,q]=[q,p];P.push({p,q,c:q.circ})}
+ // lampes des pièces d'une paire sans autre commande : rattachées au circuit de la paire
+ P.own={};for(const pr of P)for(const e of[pr.p,pr.q]){const r=rid(e);if(!r)continue;const here=devs().filter(x=>live(x)&&x.lvl===e.lvl&&rid(x)===r);
+  if(here.some(x=>['inter','pouss'].includes(x.kind)))continue;for(const x of here)if((EK[x.kind]||{}).f==='light')P.own[x.id]=pr.c}
+ return P}
+export function topoCirc(d,VP){VP=VP||vvPairs();const pr=d.kind==='vv'&&VP.find(x=>x.p===d||x.q===d);return pr?pr.c:(VP.own[d.id]||d.circ)}
+export function cTopo(c){const T=tab(),E=elevs(),VP=vvPairs(),ds=cdevs(c).filter(d=>topoCirc(d,VP)===c.id).concat(devs().filter(d=>live(d)&&d.circ!==c.id&&C.circuits[d.circ]&&topoCirc(d,VP)===c.id)),L=[],B=[],role={},K=d=>EK[d.kind]||{},node=d=>({lvl:d.lvl,x:d.x,y:d.y,dev:d});
+ const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)+(a.lvl===b.lvl?0:40+Math.abs((E[a.lvl]||0)-(E[b.lvl]||0)));
+ const chain=(start,nodes,cd)=>{const rest=nodes.slice();let cur=start||rest.shift();
+  while(rest.length){let bi=0,bd=1e9;rest.forEach((n,i)=>{const dd=dist(n,cur);if(dd<bd){bd=dd;bi=i}});const n=rest.splice(bi,1)[0];L.push({a:cur,b:n,cd,k:'feed'});cur=n}};
+ const tN=T?{lvl:T.lvl,x:T.x,y:T.y,dev:T}:null,com=c.type==='com';
+ if(c.type!=='eclairage'||!ds.length){const cd=com?null:['P','N','T'];chain(tN,ds.map(node),cd);for(const d of ds)role[d.id]=cd;return{L,B,role}}
+ const g={};for(const d of ds){const r=roomAt(d.lvl,d.x,d.y),k=r?r.id:'_'+d.id;(g[k]=g[k]||{k,r,lvl:d.lvl,ds:[]}).ds.push(d)}
+ const GG=Object.values(g),gOf=d=>GG.find(G=>G.ds.includes(d)),lit=G=>G.ds.some(d=>K(d).f==='light'),PR=VP.filter(x=>x.c===c.id),inPair=d=>PR.some(x=>x.p===d||x.q===d);
+ // une boîte seulement là où le câble se sépare : pièce avec commande, ou qui reçoit navettes / retour
+ const cmdG=new Set(),need=new Set(),ret=[];
+ for(const pr of PR){const gp=gOf(pr.p),gq=gOf(pr.q);need.add(gp);need.add(gq);cmdG.add(gq);
+  // la paire commande aussi les lampes de la pièce du premier interrupteur (escalier en bas / palier en haut) si rien d'autre ne les commande
+  pr.rp=gp!==gq&&lit(gp)&&!gp.ds.some(d=>K(d).f==='cmd'&&d!==pr.p&&!inPair(d));if(pr.rp)cmdG.add(gp)}
+ for(const d of ds)if(K(d).f==='cmd'&&!inPair(d)){need.add(gOf(d));cmdG.add(gOf(d))}
+ for(const G of [...cmdG])if(!lit(G)){const t=GG.filter(H=>lit(H)&&!cmdG.has(H)).sort((x,y)=>dist(x.ds[0],G.ds[0])-dist(y.ds[0],G.ds[0]))[0];if(t){need.add(t);cmdG.add(t);ret.push([G,t])}}
+ for(const G of GG)if(need.has(G)){const r=G.r;G.box=r?{lvl:G.lvl,x:r3(r.x+r.w/2-Math.min(.45,r.w/4)),y:r3(r.y+r.d/2-Math.min(.45,r.d/4)),box:1,room:r.n,id:'b'+c.id+G.k}:{lvl:G.lvl,x:G.ds[0].x,y:G.ds[0].y,box:1,room:'',id:'b'+c.id+G.k};B.push(G.box)}
+ // alimentation : tableau → boîtes, et repiquage direct dans les boîtes DCL des pièces sans commande
+ chain(tN,B,['P','N','T']);
+ // points lumineux sans boîte : en bout de ligne, raccordés au point le plus proche (jamais un passage vers une autre pièce)
+ const free=ds.filter(d=>!need.has(gOf(d))),got=[...(tN?[tN]:[]),...B];
+ for(const d of free.slice().sort((a,b)=>Math.min(...got.map(n=>dist(n,a)))-Math.min(...got.map(n=>dist(n,b))))){const n=node(d);if(got.length){const f=got.slice().sort((x,y)=>dist(x,n)-dist(y,n))[0];L.push({a:f,b:n,cd:['P','N','T'],k:'feed'})}got.push(n);role[d.id]=['P','N','T']}
+ for(const pr of PR){const p=pr.p,q=pr.q,gp=gOf(p),gq=gOf(q);L.push({a:gp.box,b:node(p),cd:['P','N1','N2'],k:'drop'});L.push({a:gq.box,b:node(q),cd:['R','N1','N2'],k:'drop'});
+  role[p.id]=['P','N1','N2'];role[q.id]=['R','N1','N2'];role[p.id].mate=q;role[q.id].mate=p;if(gp!==gq)L.push({a:gq.box,b:gp.box,cd:pr.rp?['R','N1','N2']:['N1','N2'],k:'nav'})}
+ for(const d of ds)if(K(d).f==='cmd'&&!role[d.id]){L.push({a:gOf(d).box,b:node(d),cd:['P','R'],k:'drop'});role[d.id]=['P','R']}
+ for(const[G,t]of ret)L.push({a:G.box,b:t.box,cd:['R'],k:'nav'});
+ for(const d of ds)if(!role[d.id]){const G=gOf(d),cd=K(d).f==='light'&&cmdG.has(G)?['R','N','T']:['P','N','T'];L.push({a:G.box,b:node(d),cd,k:'drop'});role[d.id]=cd}
+ return{L,B,role}}
+export function dCond(d){const K=EK[d.kind]||{},c=C.circuits[topoCirc(d)];if(!c||c.type==='com'||K.g==='tab'||!K.ct||!live(d))return null;return cTopo(c).role[d.id]||['P','N','T']}
+export function elec3(Y,HH,F){const T=tab(),E=elevs(),fc=F&&F.k==='circ'?F.id:null;
+ const devOn=d=>!F||(fc&&(d.circ===fc||(T&&d.id===T.id)))||F.dev===d.id;
+ for(const d of devs()){if(Y[d.lvl]===undefined)continue;const K=EK[d.kind]||EK.prise,y0=Y[d.lvl],c=C.circuits[d.circ],on=F&&F.dev===d.id,dm=!devOn(d);
+  const col=on?'#ff5b1f':d.st==='supprimer'?'#9aa3ad':K.f==='secu'?'#16171b':ccol(c),ud={c:'elec',id:d.id},op=dm?DIM:d.st==='supprimer'||d.st==='deplacer'?{transparent:true,opacity:.45}:{};let g;
+  if(K.g==='tab'){const v=NRM[d.wd]||[0,1];g=m3(new THREE.BoxGeometry(v[0]?.14:.55,.7,v[0]?.55:.14),mat(on?'#ff5b1f':'#26282e',op),d.x+v[0]*.07,y0+(+d.h||1.2),d.y+v[1]*.07)}
+  else if(K.ceil){g=m3(new THREE.CylinderGeometry(K.f==='light'?.11:.08,K.f==='light'?.07:.08,.06,20),mat(K.f==='light'&&!on?'#ffd23f':col,{...op,emissive:K.f==='light'&&!dm?'#ffb000':'#000000',emissiveIntensity:K.f==='light'?.35:0}),d.x,y0+HH[d.lvl]-.03,d.y)}
+  else{const v=NRM[d.wd]||[0,0],big=K.f==='heat',w=big?(d.kind==='seche'?.5:.7):.11,h=big?(d.kind==='seche'?.9:.5):.11,t=big?.08:.035,yh=y0+(+d.h||0)+(big?h/2:0);
+   g=m3(new THREE.BoxGeometry(v[0]?t:w,h,v[0]?w:t),mat(big?(on?'#ff5b1f':'#f4f4f2'):col,op),d.x+v[0]*t/2,yh,d.y+v[1]*t/2);
+   if(!big&&!on&&!dm){const f=m3(new THREE.BoxGeometry(v[0]?t*.4:w*.62,h*.62,v[0]?w*.62:t*.4),mat('#ffffff'),d.x+v[0]*(t+.002),yh,d.y+v[1]*(t+.002));f.userData.dev=ud}}
+  g.userData.dev=ud}
+ // câbles : suivent la topologie du circuit (tableau → boîtes de dérivation → appareils) ; chaque circuit a son couloir décalé
+ const CL=circs().filter(c=>cdevs(c).length),sp=.05;
+ CL.forEach((c,ci)=>{const col=ccol(c),foc=fc===c.id,dim=!!F&&!foc,net={k:'circ',id:c.id},o=(ci-(CL.length-1)/2)*sp,tp=cTopo(c),com=c.type==='com';
+  const yc=lid=>Y[lid]+HH[lid]-.09-(ci%3)*.035,vis=lid=>Y[lid]!==undefined;
+  for(const b of tp.B){if(!vis(b.lvl))continue;const g=m3(new THREE.BoxGeometry(.14,.08,.14),mat(foc?'#ffffff':'#e2ddd3',dim?DIM:{}),b.x+o,yc(b.lvl),b.y+o);g.userData.net=net}
+  const top=n=>n.box||n.dev&&n.dev.kind==='tableau'?[n.x+o,n.y+o]:[n.x,n.y],low=n=>{if(n.box)return null;const K=EK[n.dev.kind]||{};if(K.ceil)return null;return Y[n.lvl]+(+n.dev.h||(K.g==='tab'?1.2:0))+(K.g==='tab'?.36:.06)};
+  tp.L.forEach((l,j)=>{const a=l.a,b=l.b,va=vis(a.lvl),vb=vis(b.lvl);if(!va&&!vb)return;const ta=top(a),tb=top(b),dd=l.k==='feed'?0:((j%5)-2)*.022,P=[];
+   const stub=(from,to)=>(elevs()[from]||0)>(elevs()[to]||0)?Y[to]+HH[to]+.5:Y[to]-.4;
+   if(va){const h=low(a);if(h!==null&&!a.box)P.push([a.x,h,a.y]);P.push([ta[0],yc(a.lvl),ta[1]])}else P.push([ta[0],stub(a.lvl,b.lvl),ta[1]]);
+   if(!vb){P.push([ta[0],stub(b.lvl,a.lvl),ta[1]]);cable(P,com?null:l.cd,col,foc,dim,net);return}
+   const y=yc(b.lvl);P.push([ta[0],y,ta[1]]);if(dd)P.push([ta[0]+dd,y,ta[1]+dd]);P.push([tb[0]+dd,y,ta[1]+dd],[tb[0]+dd,y,tb[1]+dd],[tb[0],y,tb[1]]);
+   const h=low(b);if(h!==null)P.push([b.x,h,b.y]);else if(!b.box&&(EK[b.dev.kind]||{}).ceil)P.push([b.x,Y[b.lvl]+HH[b.lvl]-.06,b.y]);
+   cable(P,com?null:l.cd,col,foc,dim,net)})})}
+// hauteur de raccordement (m) par appareil
+export const HC={wc:.18,wcs:.9,lavabo:.55,vasque2:.55,douche:1.05,baignoire:.6,bidet:.2,evier:.55,lv:.3,ll:.3,ballon:.15,nourrice:.4,compteur:.5,robext:.6};
+export function fix3(d,y0,H,par,dm){const K=PK[d.kind],sel=d.id===S.selD&&S.layer==='plomb'&&S.v.k==='dev',op=dm?DIM:d.st==='supprimer'||d.st==='deplacer'?{transparent:true,opacity:.45}:{},
+  W=mat(sel?'#ff5b1f':d.st==='supprimer'?'#b9bec5':'#fbfbf8',{roughness:.35,...op}),B=mat(sel?'#ff5b1f':'#b98a5a',op),w=K.w,dp=K.dp,zb=-dp/2,
+  bx=(a,b,c,m,x,y,z)=>m3(new THREE.BoxGeometry(a,b,c),m,x,y,z,par),cy=(r,h,m,x,y,z,sz)=>{const g=m3(new THREE.CylinderGeometry(r,r*.92,h,24),m,x,y,z,par);if(sz)g.scale.z=sz;return g};
+ switch(K.sh){
+  case'wc':bx(w-.04,.38,.17,W,0,.56,zb+.09);cy(w/2,.4,W,0,.2,zb+.18+(dp-.18)/2,(dp-.18)/w);break;
+  case'wcs':bx(w,1.1,.12,mat('#c9ccd1',op),0,.55,zb+.06);cy(.18,.3,W,0,.42,zb+.12+(dp-.12)/2,(dp-.12)/.36);break;
+  case'lav':cy(.08,.78,W,0,.39,zb+.18);bx(w,.14,dp,W,0,.81,0);break;
+  case'lav2':bx(w,.6,dp,B,0,.45,0);bx(w,.06,dp,W,0,.78,0);break;
+  case'dou':bx(w,.06,dp,W,0,.03,0);bx(w,1.9,.02,mat('#8fd0f2',dm?DIM:{transparent:true,opacity:.35,roughness:.1}),0,1,dp/2-.01);break;
+  case'bain':bx(w,.56,dp,W,0,.28,0);bx(w-.14,.02,dp-.14,mat('#9fd6ef',op),0,.565,0);break;
+  case'bid':cy(w/2,.4,W,0,.2,0,dp/w);break;
+  case'evi':bx(w,.86,dp,B,0,.43,0);bx(w,.04,dp,mat(sel?'#ff5b1f':'#c9ccd1',op),0,.88,0);break;
+  case'box':bx(w,.85,dp,W,0,.425,0);cy(.17,.02,mat('#2f3239',op),0,.45,dp/2+.005).rotation.x=Math.PI/2;break;
+  case'bal':cy(w/2*.92,1.45,W,0,.75,0);break;
+  case'nou':bx(w,.12,dp,mat(sel?'#ff5b1f':'#26282e',op),0,.4,0);break;
+  case'chu':m3(new THREE.CylinderGeometry(.06,.06,H+.16,16),mat(sel?'#ff5b1f':'#8a6d3b',op),0,H/2-.08,0,par);break;
+  default:bx(w,.22,dp,mat(sel?'#ff5b1f':d.kind==='compteur'?'#2e86de':'#7f8c8d',op),0,HC[d.kind]||.5,0)}}
+export const PCOL={ef:'#2e86de',ec:'#e4572e',ev:'#8a6d3b'},PNAME={ef:'Eau froide',ec:'Eau chaude',ev:'Évacuations'};
+export function plomb3(Y,HH,F){const L=plive(),yOf=(s,h)=>Y[s.lvl]!==undefined?Y[s.lvl]+h:null;
+ const on=net=>!F||(F.k==='pt'&&net.t===F.t)||(F.k==='pdev'&&(net.dev===F.id||(F.ids.has(net.dev)&&net.t!=='ev')));
+ const pm=net=>mat(PCOL[net.t],on(net)?{roughness:.45}:DIM);
+ const devOn=d=>!F||(F.k==='pdev'&&F.ids.has(d.id))||(F.k==='pt'&&(F.t==='ev'?(PK[d.kind]?.ev||d.kind==='chute'):F.t==='ec'?(PK[d.kind]?.ec||d.ec||d.kind==='ballon'||PK[d.kind]?.hub):(PK[d.kind]?.ef||PK[d.kind]?.src==='ef'||PK[d.kind]?.hub)));
+ for(const d of pdevs()){if(Y[d.lvl]===undefined||!PK[d.kind])continue;const g=new THREE.Group();g.position.set(d.x,Y[d.lvl],d.y);g.rotation.y=-(ROT[d.wd||'n']||0)*Math.PI/180;G3.grp.add(g);fix3(d,Y[d.lvl],HH[d.lvl],g,!devOn(d));tagDev(g,{c:'plomb',id:d.id})}
+ // alimentation : départ de la source, descente au sol, parcours d'équerre au sol, remontée au raccord
+ const feed=(s,d,t,o,hc)=>{const net={k:'pt',t,dev:d.id},yd=Y[d.lvl],bk=PK[d.kind].hub||PK[d.kind].src?{x:d.x,y:d.y}:pBack(d),ys=yOf(s,HC[s.kind]||.4),yr=yd+.05+(o>0?.05:0);
+  const P=[];if(ys!==null)P.push([s.x+o,ys,s.y+o]);P.push([s.x+o,yr,s.y+o],[bk.x+o,yr,s.y+o],[bk.x+o,yr,bk.y+o],[bk.x+o,yd+hc,bk.y+o]);tube(P,.03,pm(net),net)};
+ for(const d of L){if(Y[d.lvl]===undefined)continue;const K=PK[d.kind];if(!K||K.sink)continue;const hc=HC[d.kind]||.5;
+  if(K.hub){const se=pNear(d,s=>s.kind==='compteur'),sc=pNear(d,s=>s.kind==='ballon');if(se)feed(se,d,'ef',-.05,hc);if(sc)feed(sc,d,'ec',.05,hc);continue}
+  const c=pCalc(d);
+  if(c.ef&&c.ef.src)feed(c.ef.src,d,'ef',-.05,d.kind==='ballon'?.15:hc);
+  if(c.ec&&c.ec.src)feed(c.ec.src,d,'ec',.05,hc);
+  if(c.ev&&c.ev.src){const s=c.ev.src,net={k:'pt',t:'ev',dev:d.id},m=pm(net),bk=pBack(d),y=Y[d.lvl]+.07,r=K.ev/2000+.015,ns=d.wd==='n'||d.wd==='s'||!d.wd,
+    P=ns?[[bk.x,y,bk.y],[bk.x,y,s.y],[s.x,y,s.y]]:[[bk.x,y,bk.y],[s.x,y,bk.y],[s.x,y,s.y]];tube([[bk.x,Y[d.lvl]+Math.min(.3,hc),bk.y],...P],r,m,net);
+   if(s.lvl!==d.lvl&&Y[s.lvl]!==undefined)tube([[s.x,y,s.y],[s.x,Y[s.lvl]+.3,s.y]],.06,m,net)}}}
+// sélection d'un câble ou d'un tuyau : le plus proche du clic à l'écran
+export function segAt(px,py,W,H){let best=11,hit=null;const pr=p=>{const v=new THREE.Vector3(p[0],p[1],p[2]).project(G3.cam);return[(v.x+1)/2*W,(1-v.y)/2*H,v.z]};
+ for(const s of G3.segs||[]){const a=pr(s.a),b=pr(s.b),dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1e-9,t=Math.max(0,Math.min(1,((px-a[0])*dx+(py-a[1])*dy)/l2)),d=Math.hypot(a[0]+t*dx-px,a[1]+t*dy-py);if(d<best){best=d;hit=s.net}}
+ return hit}
+export function vNet3(t){const L=plive().filter(d=>t==='ev'?PK[d.kind]?.ev:t==='ec'?(PK[d.kind]?.ec||d.ec)&&!PK[d.kind]?.src:PK[d.kind]?.ef),N=pNet();
+ return`${back('Maison')}<p class="kick">Plomberie · réseau</p><h2><i class="dot3" style="--c:${PCOL[t]}"></i>${PNAME[t]}</h2>
+ <p class="lead">${t==='ev'?'Évacuations PVC vers les chutes, avec une pente de 1 à 3 cm par mètre.':t==='ec'?'Depuis le chauffe-eau, directement ou par la nourrice.':`Depuis l'arrivée d'eau : tuyau principal PER Ø${N.main}.`} Touchez le vide pour tout réafficher.</p>
+ <h3>${pl(L.length,'appareil')}</h3>${L.map(d=>{const c=pCalc(d),x=c[t];return`<button class="crow" data-pdev3="${esc(d.id)}"><i style="--c:${PCOL[t]}"></i><span><b>${esc(PK[d.kind].n)}</b><small>${esc(lvlName(d.lvl))}${x?` · ${t==='ev'?`PVC Ø${x.dia}${x.len?' · '+x.len+' m':''}`:`PER Ø${x.per}${x.len?' · '+x.len+' m':''}`}`:''}</small></span></button>`}).join('')}`}
+export function vCond(cd,sec,K,d){if(!cd)return'';const mt=cd.mate,mr=mt?roomAt(mt.lvl,mt.x,mt.y):null,mw=mt?`${mr?mr.n:'?'}${mt.lvl!==d.lvl?' ('+lvlName(mt.lvl)+')':''}`:'';return`<h3>Raccordement</h3><div class="conds">${cd.map(k=>`<div><i style="background:${CND[k][1]}"></i><span><b>${CND[k][0]}</b><small>Fil ${CND[k][2]} · ${fr(sec)} mm²</small></span></div>`).join('')}</div>
+ ${mt?`<p class="note">Va-et-vient couplé avec celui de <b>${esc(mw)}</b> : deux navettes relient les deux interrupteurs en passant par les boîtes de dérivation. ${cd[0]==='P'?'Ce côté reçoit la phase.':'Ce côté renvoie le retour lampe vers les points lumineux.'}</p>`:K&&K.f==='cmd'?'<p class="note">L\'interrupteur coupe la phase : le retour lampe repart vers le point lumineux. Pas de neutre à l\'interrupteur.</p>':K&&K.f==='light'&&cd[0]==='R'?'<p class="note">La phase arrive commandée par l\'interrupteur (retour lampe) ; neutre et terre viennent directement du circuit.</p>':'<p class="note">Couleurs imposées : bleu clair pour le neutre, vert/jaune pour la terre ; la phase peut être de toute autre couleur.</p>'}`}
+export function build3(fit){
+ if(!G3.r||S.mode!=='3d')return;
+ IB.clear();while(G3.grp.children.length){const c=G3.grp.children.pop();c.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose()})}
+ const E=elevs(),L=levels(),V=visLevels();if(!Object.keys(C.rooms).length){render3();return}
+ const top=V[V.length-1],gap=S.explode?3.4:0;
+ const xr=N3(),tr={transparent:true,opacity:.2,depthWrite:false},capM=mat('#2f3239',xr?tr:{}),wallM=mat('#f2ede4',xr?tr:{}),sel=S.sel,Y={},HH={};
+ const bb={x0:1e9,z0:1e9,x1:-1e9,z1:-1e9,y0:1e9,y1:-1e9};
+ V.forEach((l,i)=>{const y=E[l.id]+i*gap,cut=!xr&&(S.explode||(S.view3!=='all'&&l.id===top.id)),H=cut?1.05:(+l.h||2.5);Y[l.id]=y;HH[l.id]=+l.h||2.5;
+  for(const r of roomsOf(l.id)){const cx=r.x+r.w/2,cz=r.y+r.d/2,t=.12;
+   box(r.w,.16,r.d,mat(r.id===sel?'#ff5b1f':roomColor(r),xr?{transparent:true,opacity:.28,depthWrite:false}:{}),cx,y-.08,cz,r.id);
+   if(r.type!=='exterieur'){const wm=[wallM,wallM,cut?capM:wallM,wallM,wallM,wallM],OP=opens(l.id);
+    wallRun('h',r.y,r.x,r.x+r.w,H,y,r.y+t/2,wm,r.id,OP);wallRun('h',r.y+r.d,r.x,r.x+r.w,H,y,r.y+r.d-t/2,wm,r.id,OP);
+    wallRun('v',r.x,r.y+t,r.y+r.d-t,H,y,r.x+t/2,wm,r.id,OP);wallRun('v',r.x+r.w,r.y+t,r.y+r.d-t,H,y,r.x+r.w-t/2,wm,r.id,OP)}
+   else{const gm=mat('#ffffff',{transparent:true,opacity:.4});for(const[a,b,w,d]of[[cx,r.y+.03,r.w,.06],[cx,r.y+r.d-.03,r.w,.06],[r.x+.03,cz,.06,r.d],[r.x+r.w-.03,cz,.06,r.d]])box(w,.9,d,gm,a,y+.45,b,r.id)}
+   if(r.type==='escalier'&&!xr){const n=8,sh=(+l.h||2.5)/n;for(let k=0;k<n;k++)box(r.w/n,(k+1)*sh,r.d*.8,mat('#a37b57'),r.x+(k+.5)*r.w/n,y+(k+1)*sh/2,cz,r.id)}
+   bb.x0=Math.min(bb.x0,r.x);bb.z0=Math.min(bb.z0,r.y);bb.x1=Math.max(bb.x1,r.x+r.w);bb.z1=Math.max(bb.z1,r.y+r.d);bb.y0=Math.min(bb.y0,y);bb.y1=Math.max(bb.y1,y+H)}
+  for(const o of opens(l.id))if(roomsOf(l.id).some(r=>r.type!=='exterieur'&&onWall(o,r)))opMesh(o,y,H);
+ });
+ if(N3())toolsUI();G3.segs=[];{const F=foc3(),Fe=F&&(F.k==='circ'||F.k==='edev')?F:F?{k:'none'}:null,Fp=F&&(F.k==='pt'||F.k==='pdev')?F:F?{k:'none',ids:new Set()}:null;if(S.n3.e)elec3(Y,HH,Fe);if(S.n3.p)plomb3(Y,HH,Fp)}
+ ibFlush();
+ if(bb.x0>bb.x1){render3();return}
+ const g=L.find(l=>l.ground);
+ if(!S.explode&&g&&V.includes(g)){const pl=new THREE.Mesh(new THREE.CircleGeometry(Math.max(bb.x1-bb.x0,bb.z1-bb.z0)*.95+2,64),mat('#86b06a'));pl.rotation.x=-Math.PI/2;pl.position.set((bb.x0+bb.x1)/2,-.17,(bb.z0+bb.z1)/2);pl.receiveShadow=true;G3.grp.add(pl)}
+ if(S.view3==='all'&&!S.explode&&S.roof&&!xr&&top){const rs=roomsOf(top.id).filter(r=>r.type!=='exterieur');
+  if(rs.length){const x0=Math.min(...rs.map(r=>r.x)),x1=Math.max(...rs.map(r=>r.x+r.w)),z0=Math.min(...rs.map(r=>r.y)),z1=Math.max(...rs.map(r=>r.y+r.d)),b=E[top.id]+(+top.h||2.5);
+   const along=(x1-x0)>=(z1-z0),A=along?[x0,x1]:[z0,z1],B=along?[z0,z1]:[x0,x1],o=.45,hr=(B[1]-B[0])*.42,bm=(B[0]+B[1])/2;
+   const P=(a,yy,bv)=>along?[a,yy,bv]:[bv,yy,a];
+   const q=(p1,p2,p3,p4)=>[...p1,...p2,...p3,...p1,...p3,...p4];
+   const pos=[...q(P(A[0]-o,b-.2,B[0]-o),P(A[1]+o,b-.2,B[0]-o),P(A[1]+o,b+hr,bm),P(A[0]-o,b+hr,bm)),...q(P(A[0]-o,b-.2,B[1]+o),P(A[0]-o,b+hr,bm),P(A[1]+o,b+hr,bm),P(A[1]+o,b-.2,B[1]+o))];
+   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.computeVertexNormals();
+   const rf=new THREE.Mesh(geo,mat('#3d4552',{side:THREE.DoubleSide}));rf.castShadow=true;G3.grp.add(rf);
+   const gpos=[...P(A[0],b,B[0]),...P(A[0],b,B[1]),...P(A[0],b+hr,bm),...P(A[1],b,B[0]),...P(A[1],b+hr,bm),...P(A[1],b,B[1])];
+   const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(gpos,3));gg.computeVertexNormals();G3.grp.add(new THREE.Mesh(gg,mat('#efe7da',{side:THREE.DoubleSide})));
+   bb.y1=Math.max(bb.y1,b+hr)}}
+ const cx=(bb.x0+bb.x1)/2,cz=(bb.z0+bb.z1)/2,cy=(bb.y0+bb.y1)/2;
+ G3.dl.target.position.set(cx,0,cz);G3.dl.position.set(cx-14,26,cz+18);
+ if(fit||!G3.fitted){const Hs=$('#three').clientHeight||600,s=(Math.max(bb.x1-bb.x0,bb.z1-bb.z0,(bb.y1-bb.y0)*1.3)*.72+1.2)*Hs/Math.max(200,Hs-Math.min(170,Hs*.22));G3.s=s;size3();
+  G3.ctl.target.set(cx,cy,cz);const az=-Math.PI/4,el=.6,D=60;G3.cam.position.set(cx+D*Math.cos(el)*Math.sin(az),cy+D*Math.sin(el),cz+D*Math.cos(el)*Math.cos(az));G3.cam.zoom=1;G3.cam.updateProjectionMatrix();G3.ctl.update();G3.fitted=1}
+ render3();
+}
+export function render3(){if(!G3.r||S.mode!=='3d')return;G3.r.render(G3.sc,G3.cam);labels3()}
+export function labels3(){
+ const bx=$('#labels');if(S.mode!=='3d'||!G3.r){bx.innerHTML='';return}
+ const E=elevs(),V=visLevels(),W=bx.clientWidth,H=bx.clientHeight;let show=[];
+ if(S.explode){const sl=S.sel&&C.rooms[S.sel]?C.levels[C.rooms[S.sel].lvl]:null;show=sl?[sl]:[]}else if(S.view3!=='all')show=[V[V.length-1]];
+ let o='';const gap=S.explode?3.4:0,cand=[];
+ V.forEach((l,i)=>{if(!show.includes(l))return;for(const r of roomsOf(l.id)){if(area(r)<1.5&&r.id!==S.sel)continue;
+  const v=new THREE.Vector3(r.x+r.w/2,E[l.id]+i*gap+.3,r.y+r.d/2).project(G3.cam);const x=(v.x+1)/2*W,y=(1-v.y)/2*H;if(x<0||y<0||x>W||y>H)continue;
+  cand.push({r,x,y,pr:(r.id===S.sel?1e6:0)+area(r)})}});
+ const placed=[],small=W<520;cand.sort((a,b)=>b.pr-a.pr);
+ for(const c of cand){const st=small?'':roomState(c.r),bw=Math.max(c.r.n.length*7.6,st.length*6.6)+22,bh=small?26:40,bx={x0:c.x-bw/2,x1:c.x+bw/2,y0:c.y-bh/2,y1:c.y+bh/2};
+  if(c.r.id!==S.sel&&placed.some(p=>p.x0<bx.x1+4&&bx.x0<p.x1+4&&p.y0<bx.y1+3&&bx.y0<p.y1+3))continue;placed.push(bx);
+  o+=`<button class="lab${c.r.id===S.sel?' on':''}" data-lab="${esc(c.r.id)}" style="left:${c.x}px;top:${c.y}px"><b>${esc(c.r.n)}</b>${esc(st)}</button>`}
+ bx.innerHTML=o;bx.classList.toggle('ghost',N3());
+}
+export function selectRoom(id){if(!C.rooms[id])return;S.sel=id;S.selO=null;S.v={k:'room',id};if(S.mode==='plan'&&C.rooms[id].lvl!==S.lvl){S.lvl=C.rooms[id].lvl;toolsUI()}
+ if(S.mode==='3d')build3();else drawPlan();sheet();$('#sheet').scrollTop=0}
+
+export function init(){
+$('#labels').addEventListener('click',e=>{const b=e.target.closest('[data-lab]');if(b)selectRoom(b.dataset.lab)});
+}

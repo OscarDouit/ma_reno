@@ -1,0 +1,229 @@
+// @ts-nocheck
+// Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { applyCal, detect, importBg, newRoom, openCalque, quickAdd, setLayer } from './calque';
+import { CT, EK, autoCirc, autoGroups, cMax, cPts, cdevs, devPos, devs, grpType, isPoint, newCircuit, suggest } from './elec';
+import { OK, opGeo, opens, pushLeft, setDist } from './openings';
+import { pl, renderAll, sheet } from './panels';
+import { drawPlan, fitPlan, panBy, zoomAt } from './plan';
+import { DC, NET, PK, PL, pPos, pdevs } from './plomb';
+import { GRID, NXT, TODAY, TYPES } from './ref';
+import { clone, commit, del, put, toast, undo, wq } from './save';
+import { build3, selectRoom } from './scene3d';
+import { $, BLOBS, C, CAP, DEFMETA, S, levels, meta, r3, roomsOf, uid, ymd } from './state';
+import { addLevel } from './tools';
+import { V } from './vars';
+
+export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'}};
+export function go(name,push=true){
+ S.confirm=null;
+ if(name==='fiche'){S.mode='plan';S.v={k:'fiche'};renderAll();$('#sheet').scrollTop=0;return}
+ const t=VIEWS[name]||VIEWS.plan,was=S.mode;S.mode=t.mode;S.v={k:t.v};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';
+ if(t.v==='home'&&S.sel&&C.rooms[S.sel])S.v={k:'room',id:S.sel};
+ if(push&&location.hash.slice(1)!==name){try{history.pushState(null,'','#'+name)}catch(e){}}
+ renderAll();if(was!==S.mode&&S.mode==='3d')build3(true);$('#sheet').scrollTop=0}
+export function backTo(){const v=S.v;S.confirm=null;
+ if(NET()&&S.mode==='plan'){S.v={k:'home'};S.selD=null;renderAll();$('#sheet').scrollTop=0;return}
+ if(S.mode==='3d'&&['dev','circ','net3'].includes(v.k)){S.v={k:'home'};S.selD=null;renderAll();$('#sheet').scrollTop=0;return}
+ if(v.k==='open'){S.v={k:'home'};S.selO=null;drawPlan();sheet();$('#sheet').scrollTop=0;return}
+ if(v.k==='calque'){S.v={k:'home'};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';renderAll();$('#sheet').scrollTop=0;return}
+ if(v.k==='task'&&v.from&&v.from.k!=='task'&&(v.from.k!=='room'||C.rooms[v.from.id]))S.v=v.from;
+ else{S.v={k:'home'};if(v.k==='room'){S.sel=null;S.mode==='3d'?build3():drawPlan()}}
+ sheet();$('#sheet').scrollTop=0}
+
+export function loadSample(){
+ const L=[['l0','Sous-sol',2.2,0,false],['l1','Rez-de-chaussée',2.6,1,true],['l2','Étage',2.5,2,false],['l3','Combles',2,3,false]];
+ const R=[['r-cave','l0','Cave','cave',0,0,5,7.5,'renover'],['r-chauff','l0','Chaufferie','buanderie',5,0,4,7.5,'renover'],
+  ['r-sejour','l1','Séjour','sejour',0,0,5,4.5,'renover'],['r-cuisine','l1','Cuisine','cuisine',5,0,4,3.5,'renover'],['r-entree','l1','Entrée','entree',5,3.5,1.75,4,'renover'],
+  ['r-esc0','l1','Escalier','escalier',6.75,3.5,2.25,2,'rafraichir'],['r-wc','l1','WC','wc',6.75,5.5,2.25,2,'renover'],['r-bureau','l1','Bureau','bureau',0,4.5,5,3,'renover'],['r-terr','l1','Terrasse','exterieur',0,7.5,5,2.5,'rafraichir'],
+  ['r-ch1','l2','Chambre 1','chambre',0,0,4.5,4,'renover'],['r-ch2','l2','Chambre 2','chambre',4.5,0,4.5,4,'renover'],['r-sdb','l2','Salle de bain','sdb',0,4,3.5,3.5,'renover'],
+  ['r-palier','l2','Palier','entree',3.5,4,3.25,3.5,'rafraichir'],['r-esc1','l2','Escalier','escalier',6.75,4,2.25,1.5,'rafraichir'],['r-wc2','l2','WC','wc',6.75,5.5,2.25,2,'renover'],
+  ['r-ch3','l3','Chambre sous combles','combles',1,1,7,5.5,'renover']];
+ const T=[['Démolition des cloisons et dépose des sols','demol',['r-sejour','r-bureau'],'2026-09-07',3,4500,4500,'done','Nous-mêmes + benne'],
+  ['Réfection de la toiture','toit',['r-ch3'],'2026-09-21',4,18000,18000,'done','Couverture Martin'],
+  ['Fenêtres double vitrage RDC','menu',['r-sejour','r-cuisine','r-bureau'],'2026-10-19',2,6800,6800,'done','Menuiserie Bodin'],
+  ['Remplacement du tableau électrique','elec',['r-entree'],'2026-11-02',1,2200,2200,'done','Élec Moreau'],
+  ['Électricité RDC (mise aux normes)','elec',['r-sejour','r-cuisine','r-entree','r-bureau','r-wc'],'2026-11-09',4,6200,4100,'doing','Élec Moreau'],
+  ['Plomberie cuisine, WC et chaufferie','plomb',['r-cuisine','r-wc','r-chauff'],'2026-11-23',3,4200,1800,'doing','Plomberie Garnier'],
+  ['Isolation des murs RDC','iso',['r-sejour','r-bureau','r-cuisine'],'2026-12-07',4,7600,2000,'doing',"Isol'Habitat"],
+  ['Pompe à chaleur et radiateurs','chauf',['r-chauff'],'2027-01-04',2,12500,0,'todo','Thermique Dubois'],
+  ['Électricité étage','elec',['r-ch1','r-ch2','r-sdb','r-palier','r-wc2'],'2027-01-11',3,5400,0,'todo','Élec Moreau'],
+  ['Salle de bain complète','plomb',['r-sdb'],'2027-01-25',4,11000,0,'todo','Plomberie Garnier'],
+  ['Isolation des rampants','iso',['r-ch3'],'2027-02-01',2,5200,0,'todo',"Isol'Habitat"],
+  ['Placo et bandes','iso',['r-sejour','r-bureau','r-entree'],'2027-02-15',4,6500,0,'todo',"Isol'Habitat"],
+  ["Rénovation de l'escalier",'sol',['r-esc0','r-esc1'],'2027-03-08',1,2400,0,'todo','Nous-mêmes'],
+  ['Parquet chêne','sol',['r-sejour','r-ch1','r-ch2','r-ch3'],'2027-03-15',3,7400,0,'todo','à choisir'],
+  ['Carrelage cuisine, entrée et salle de bain','sol',['r-cuisine','r-entree','r-sdb','r-wc'],'2027-03-22',2,3900,0,'todo','à choisir'],
+  ['Peinture de toute la maison','peint',['r-sejour','r-cuisine','r-entree','r-bureau','r-ch1','r-ch2','r-palier','r-sdb','r-ch3'],'2027-04-05',5,3500,0,'todo','Nous-mêmes']];
+ const O=[['l1','fenetre','h',2.5,0,1,'bon',1.2],['l1','fenetre','h',7,0,1,'bon'],['l1','fenetre','v',0,2.25,1,'bon'],['l1','fenetre','v',0,6,1,'bon'],['l1','fenetre','v',9,6.5,-1,'renover',.6],
+  ['l1','pf','h',2.5,7.5,-1,'renover',1.6],['l1','entree','h',5.9,7.5,-1,'renover'],['l1','porte','h',5.9,3.5,-1,'renover'],['l1','porte','v',5,5.2,-1,'renover'],['l1','porte','v',6.75,6.5,1,'renover'],['l1','porte','h',4.3,4.5,-1,'renover'],
+  ['l2','fenetre','h',2.25,0,1,'renover'],['l2','fenetre','h',6.75,0,1,'renover'],['l2','fenetre','v',0,2,1,'renover'],['l2','fenetre','v',0,5.75,1,'renover',.8],
+  ['l2','porte','h',4,4,-1,'rafraichir',.8],['l2','porte','h',5.6,4,-1,'rafraichir'],['l2','porte','v',3.5,6.5,-1,'rafraichir'],['l2','porte','v',6.75,6.8,1,'rafraichir'],
+  ['l0','porte','v',5,3.75,1,'renover']];
+ const E=[['l1','tableau',5.1,7],['l1','daaf',5.9,5],['l1','dcl',5.9,5.5],['l1','inter',6.65,7.2],['l1','prise',5.1,4],
+  ['l1','prise',.1,1],['l1','prise',.1,3.5],['l1','prise',2,.1],['l1','prise',4.9,1.5],['l1','prise',3,4.4],['l1','prise',1,4.4],['l1','dcl',2.5,2.25],['l1','inter',4.9,4],['l1','rj45',.1,2],['l1','rj45',4.9,3],['l1','tv',.1,2.6],
+  ['l1','prisePT',5.6,.1],['l1','prisePT',6.4,.1],['l1','prisePT',7.6,.1],['l1','prisePT',8.4,.1],['l1','prise',8.9,2],['l1','prise',5.1,2.5],['l1','plaque',8.9,1],['l1','four',8.9,2.7],['l1','lv',5.1,1.2],['l1','dcl',7,1.75],['l1','inter',6.2,3.4],
+  ['l1','dcl',7.9,6.5],['l1','inter',6.85,6],['l1','dcl',7.9,4.5],['l1','vv',6.85,4],
+  ['l1','prise',.1,5.5],['l1','prise',.1,7],['l1','prise',4,7.4],['l1','dcl',2.5,6],['l1','inter',4.9,5],['l1','rj45',.1,6.3],['l1','applique',2.5,7.4,'garder'],
+  ['l0','ce',8.9,1],['l0','ll',8.9,3],['l0','dcl',7,3.75],['l0','inter',5.1,4.5],['l0','dcl',2.5,3.75],['l0','prise',4.9,6,'supprimer'],
+  ['l2','prise',.1,1],['l2','prise',2,.1],['l2','prise',4.4,3],['l2','dcl',2.25,2],['l2','inter',3.6,3.9],['l2','rj45',.1,3],
+  ['l2','prise',8.9,1],['l2','prise',6,.1],['l2','prise',4.6,2.5],['l2','dcl',6.75,2],['l2','inter',5,3.9],['l2','rj45',8.9,3],
+  ['l2','prise',3.4,5],['l2','dcl',1.75,5.75],['l2','inter',3.4,6],['l2','seche',1.5,7.4],['l2','dcl',5.1,5.75],['l2','vv',3.6,5],['l2','daaf',5,6.2],['l2','dcl',7.9,6.5],['l2','inter',6.85,6.2]];
+ const P=[['l0','compteur',5.1,6.8],['l0','nourrice',5.1,5.6],['l0','ballon',8.6,.5],['l0','ll',8.7,3],['l0','chute',8.85,7.3],['l0','evier',6.5,7.2,'supprimer'],
+  ['l1','chute',8.85,7.3],['l1','wc',8.6,6.6],['l1','evier',7.6,.2],['l1','lv',6.4,.2],['l1','robext',.1,8.5],
+  ['l2','chute',8.85,7.3],['l2','wc',8.6,6.6],['l2','baignoire',.2,7.3],['l2','vasque2',1.6,4.2],['l2','lavabo',8.7,6.1,'garder']];
+ S.lvl='l1';S.sel=null;S.selO=null;
+ commit("Maison d'exemple chargée",()=>{
+  for(const[id,n,h,o,ground]of L)put('levels',{id,n,h,o,ground});
+  for(const[id,lvl,n,type,x,y,w,d,cond]of R)put('rooms',{id,lvl,n,type,x,y,w,d,cond,notes:'',floor:''});
+  O.forEach(([lvl,kind,dir,x,y,side,cond,w],i)=>{const K=OK[kind];put('openings',{id:'o-ex'+i,lvl,kind,dir,x,y,w:w||K.w,h:K.h,sill:K.s,hinge:0,side,cond,notes:''})});
+  E.forEach(([lvl,kind,x,y,st],i)=>{const K=EK[kind],q=devPos(kind,{x,y},lvl),dv={id:'e-ex'+i,lvl,kind,x:q.x,y:q.y,wd:q.wd,h:K.ceil?0:K.h,st:st||'neuf',pw:K.pw||0,notes:'',circ:''};dv.circ=autoCirc(dv);put('elec',dv)});
+  autoGroups().forEach(([c,g])=>put('circuits',{...c,grp:g}));
+  P.forEach(([lvl,kind,x,y,st],i)=>{const q=pPos(kind,{x,y},lvl);put('plomb',{id:'p-ex'+i,lvl,kind,x:q.x,y:q.y,wd:q.wd,st:st||'neuf',ec:0,slope:2,vol:PK[kind].vol||0,notes:''})});
+  T.forEach(([t,lot,rooms,d,w,b,s,st,a],i)=>put('tasks',{id:'t-ex'+i,t,lot,rooms,d,w,b,s,st,a}));
+  put('meta',{...DEFMETA,id:'house',name:'Maison de 1920 (exemple)',year:'1920',dpe:'F',dpeGoal:'C',heat:'Chaudière fioul',sewer:"Tout-à-l'égout",env:130000,marge:10,
+   devis:[{g:'Pompe à chaleur',a:'Thermique Dubois',m:12500,ok:1},{g:'Pompe à chaleur',a:'Clim & Confort',m:14200,ok:0},{g:'Pompe à chaleur',a:'Énergie Ouest',m:13100,ok:0},{g:'Salle de bain',a:'Plomberie Garnier',m:11000,ok:1},{g:'Salle de bain',a:'Bains Design',m:13800,ok:0}],
+   aides:[{n:"MaPrimeRénov' (PAC + isolation)",m:9000,s:'Demande déposée'},{n:"Certificats d'économie d'énergie",m:2500,s:'À demander'}]})});
+ go('maison');
+}
+
+export function init(){
+window.addEventListener('popstate',()=>go(location.hash.slice(1)||'plan',false));
+$('#grip').onclick=()=>$('#app').classList.toggle('tall');
+addEventListener('keyup',e=>{if(e.code==='Space'&&V.space){V.space=false;if(!V.drag||V.drag.mode!=='pan')$('#plan').style.cursor=''}});
+addEventListener('blur',()=>{V.space=false;$('#plan').style.cursor=''});
+document.addEventListener('keydown',e=>{const inF=e.target.matches('input,select,textarea');
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!inF){e.preventDefault();undo();return}
+ if(inF)return;
+ if(S.mode==='plan'&&S.ready&&C.levels[S.lvl]&&!e.altKey){const k=e.key,mod=e.ctrlKey||e.metaKey;
+  if(e.code==='Space'&&!e.repeat&&(V.overPlan||!e.target.closest('button,a,label,summary'))){e.preventDefault();V.space=true;if(!V.drag)$('#plan').style.cursor='grab';return}
+  if(e.code==='Space'&&V.space){e.preventDefault();return}
+  if(mod&&(k==='='||k==='+')){e.preventDefault();zoomAt(1.4);return}
+  if(mod&&k==='-'){e.preventDefault();zoomAt(1/1.4);return}
+  if(mod&&k==='0'||k==='Home'||(e.shiftKey&&(e.code==='Digit1'))){e.preventDefault();fitPlan();return}
+  if(mod&&k.toLowerCase()==='d'&&S.sel&&C.rooms[S.sel]&&!S.ro){e.preventDefault();const r=C.rooms[S.sel],id=uid('r');commit('Pièce dupliquée',()=>put('rooms',{...r,id,n:r.n+' (copie)',x:r3(r.x+.5),y:r3(r.y+.5)}));selectRoom(id);return}
+  if(!mod&&!e.shiftKey){let t={v:'select',r:'draw',p:'draw',h:'pan',d:'door',f:'win'}[k.toLowerCase()];if(NET()&&t&&!['select','pan'].includes(t))t=null;
+   if(k.toLowerCase()==='e'){setLayer(S.layer==='elec'?'archi':'elec');return}
+   if(k.toLowerCase()==='o'){setLayer(S.layer==='plomb'?'archi':'plomb');return}
+   if(t&&!(S.ro&&t!=='select'&&t!=='pan')){S.tool=t;S.cal=[];S.hov=null;if(t!=='select'){S.selO=null;if(S.v.k==='open')S.v={k:'home'}}if(t==='draw'){S.sel=null;if(S.v.k==='room')S.v={k:'home'}}if(S.v.k==='calque'&&t!=='select')S.v={k:'home'};$('#plan').style.cursor=t==='pan'?'grab':'';renderAll();return}}
+  const pv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[k];
+  if(pv&&!((S.sel&&C.rooms[S.sel]||S.selO&&C.openings[S.selO]||NET()&&S.selD&&C[DC()][S.selD])&&S.tool==='select'&&!S.ro)){e.preventDefault();const f=e.shiftKey?.4:.12;panBy(pv[0]*V.vbP[2]*f,pv[1]*V.vbP[3]*f);return}}
+ if(e.key==='Escape'&&(S.tool==='cal'||S.tool==='bg'||S.tool==='pan'||S.tool==='draw'||S.tool==='door'||S.tool==='win'||S.tool==='dev')){S.hov=null;$('#plan').style.cursor='';S.tool='select';S.cal=[];renderAll();return}
+ if(e.key==='Escape'&&S.v.k!=='home'){backTo();return}
+ if(S.mode==='plan'&&NET()&&S.selD&&C[DC()][S.selD]&&!S.ro){const q=C[DC()][S.selD],col=DC();
+  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();S.selD=null;S.v={k:'home'};commit('Appareil supprimé',()=>del(col,q.id));return}
+  const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.5:GRID;if(mv){e.preventDefault();commit('',()=>put(col,{...q,x:r3(q.x+mv[0]*st),y:r3(q.y+mv[1]*st)}));return}}
+ if(S.mode==='plan'&&S.selO&&C.openings[S.selO]&&!S.ro){const o=C.openings[S.selO];
+  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();S.selO=null;S.v={k:'home'};commit('Ouverture supprimée',()=>del('openings',o.id));return}
+  const mv={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key],ok=o.dir==='h'?/Left|Right/.test(e.key):/Up|Down/.test(e.key);
+  if(mv&&ok){e.preventDefault();const st=(e.shiftKey?.5:GRID)*mv;commit('',()=>put('openings',o.dir==='h'?{...o,x:r3(o.x+st)}:{...o,y:r3(o.y+st)}));return}}
+ if(S.mode==='plan'&&S.sel&&C.rooms[S.sel]&&!S.ro){
+  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();const id=S.sel;S.sel=null;S.v={k:'home'};commit('Pièce supprimée',()=>del('rooms',id))}
+  const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.5:GRID;
+  if(mv){e.preventDefault();const r=C.rooms[S.sel];commit('',()=>put('rooms',{...r,x:r3(r.x+mv[0]*st),y:r3(r.y+mv[1]*st)}))}}
+ if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&(e.key==='+'||e.key==='='))zoomAt(1.4);if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&e.key==='-')zoomAt(1/1.4)});
+document.addEventListener('click',e=>{
+ const g=e.target.closest('[data-go],[data-task],[data-cyc],[data-new],[data-back],[data-st],[data-rt],[data-dv],[data-del],[data-room],[data-start],[data-sample],[data-addup],[data-adddown],[data-copybelow],[data-lvlgo],[data-lvldel],[data-lvldel2],[data-rdel],[data-dup],[data-editplan],[data-wipe],[data-wipe2],[data-dvadd],[data-aiadd],[data-calque],[data-tool2],[data-calok],[data-bghide],[data-bgdel],[data-bgdel2],[data-detect],[data-detstop],[data-qadd],[data-adj],[data-okind],[data-oflip],[data-devk],[data-etab],[data-emat],[data-circ],[data-dst],[data-ddup],[data-ddel],[data-cfocus],[data-cdel],[data-cdel2],[data-csug],[data-idt],[data-eauto],[data-gotoelec],[data-pk],[data-pdev],[data-gotoplomb],[data-pmat],[data-oside],[data-opush],[data-oview],[data-ocenter],[data-ocorner],[data-odel],[data-odup],[data-pdev3]');
+ if(!g||g.closest('#tools')||g.closest('#plan'))return;const d=g.dataset;
+ const ro=()=>{if(S.ro){toast('Lecture seule',false);return true}return false};
+ if(d.go!==undefined)go(d.go);
+ else if(d.room!==undefined)selectRoom(d.room);
+ else if(d.task!==undefined){S.v={k:'task',id:d.task,from:S.v.k==='task'?S.v.from:{...S.v}};sheet();$('#sheet').scrollTop=0}
+ else if(d.back!==undefined)backTo();
+ else if(d.pdev3){S.layer='plomb';S.selD=d.pdev3;S.sel=null;S.v={k:'dev',id:d.pdev3};build3();sheet();$('#sheet').scrollTop=0}
+ else if(d.pdev){S.selD=d.pdev;S.v={k:'dev',id:d.pdev};renderAll();$('#sheet').scrollTop=0}
+ else if(d.pmat!==undefined){S.v={k:'mat'};sheet();$('#sheet').scrollTop=0}
+ else if(d.gotoplomb!==undefined){if(S.mode!=='plan')go('plan');setLayer('plomb')}
+ else if(d.gotoelec!==undefined){if(S.mode!=='plan')go('plan');setLayer('elec')}
+ else if(d.etab!==undefined){S.v={k:'tab'};sheet();$('#sheet').scrollTop=0}
+ else if(d.emat!==undefined){S.v={k:'mat'};sheet();$('#sheet').scrollTop=0}
+ else if(d.circ!==undefined){S.v={k:'circ',id:d.circ};S.confirm=null;const c=C.circuits[d.circ];const ds=c?cdevs(c):[];if(ds.length&&!ds.some(x=>x.lvl===S.lvl)){S.lvl=ds[0].lvl}renderAll();$('#sheet').scrollTop=0}
+ else if(d.cfocus){S.circFocus=S.circFocus===d.cfocus?null:d.cfocus;renderAll()}
+ else if(d.calque!==undefined)openCalque();
+ else if(d.bghide!==undefined){S.bgHide=!S.bgHide;if(S.bgHide&&S.tool==='bg')S.tool='select';renderAll()}
+ else if(d.detstop!==undefined){if(S.det&&S.det.ctl)S.det.ctl.abort()}
+ else if(ro())return;
+ else if(d.tool2){S.tool=d.tool2;S.cal=[];if(d.tool2!=='select')S.bgHide=false;if(d.tool2==='draw'){S.v={k:'home'};S.sel=null}renderAll();if(innerWidth<=860&&d.tool2!=='select')$('#app').classList.remove('tall')}
+ else if(d.calok!==undefined)applyCal();
+ else if(d.bgdel!==undefined){S.confirm={k:'bg'};sheet()}
+ else if(d.bgdel2!==undefined){const l=C.levels[S.lvl];S.confirm=null;if(!l||!l.bg)return;const b=l.bg;delete BLOBS[S.lvl];S.tool='select';S.cal=[];
+  const n={...l};delete n.bg;put('levels',n);renderAll();toast('Plan retiré',false);if(b.id&&CAP.assets)CAP.assets.delete(b.id).catch(()=>{})}
+ else if(d.detect!==undefined)detect();
+ else if(d.qadd!==undefined)quickAdd();
+ else if(d.devk){S.devKind=d.devk;S.tool='dev';S.selD=null;S.v={k:'home'};renderAll();if(innerWidth<=860)$('#app').classList.remove('tall')}
+ else if(d.pk){S.pKind=d.pk;S.tool='dev';S.selD=null;S.v={k:'home'};renderAll();if(innerWidth<=860)$('#app').classList.remove('tall')}
+ else if(d.dst){const col=DC(),q=C[col][S.v.id];if(q)commit('Appareil modifié',()=>put(col,{...q,st:d.dst}))}
+ else if(d.ddup&&PL()){const q=C.plomb[d.ddup];if(!q)return;const id=uid('p'),K=PK[q.kind],v={n:[1,0],s:[1,0],w:[0,1],e:[0,1]}[q.wd||'n'];S.selD=id;S.v={k:'dev',id};commit('Appareil dupliqué',()=>put('plomb',{...q,id,x:r3(q.x+v[0]*(K.w+.1)),y:r3(q.y+v[1]*(K.w+.1))}))}
+ else if(d.ddup){const q=C.elec[d.ddup];if(!q)return;const id=uid('e'),v={n:[1,0],s:[1,0],w:[0,1],e:[0,1],'':[1,0]}[q.wd||''];S.selD=id;S.v={k:'dev',id};commit('Appareil dupliqué',()=>{const n={...q,id,x:r3(q.x+v[0]*.4),y:r3(q.y+v[1]*.4)};if(q.circ&&C.circuits[q.circ]&&isPoint(n)&&cPts(C.circuits[q.circ])>=cMax(C.circuits[q.circ]))n.circ=autoCirc(n);put('elec',n)})}
+ else if(d.ddel){const id=d.ddel,col=DC();S.selD=null;S.v={k:'home'};commit('Appareil supprimé',()=>del(col,id))}
+ else if(d.cdel!==undefined){S.confirm={k:'circ'};sheet()}
+ else if(d.cdel2){const id=d.cdel2,ds=devs().filter(x=>x.circ===id);S.confirm=null;S.v={k:'home'};commit('Circuit supprimé',()=>{ds.forEach(x=>put('elec',{...x,circ:''}));del('circuits',id)})}
+ else if(d.csug!==undefined){const c=C.circuits[S.v.id];if(!c)return;const sg=suggest(c);commit('Circuit mis à jour',()=>put('circuits',{...c,sec:sg.sec,A:sg.A}))}
+ else if(d.idt){const M=meta(),T={...(M.idTypes||{})},g=d.idt;T[g]=grpType(g)==='A'?'AC':'A';commit('Différentiel modifié',()=>put('meta',{...M,id:'house',idTypes:T}))}
+ else if(d.eauto!==undefined){const a=autoGroups();commit('Circuits répartis',()=>a.forEach(([c,g])=>{if(+c.grp!==g)put('circuits',{...c,grp:g})}))}
+ else if(d.okind){const o=C.openings[S.v.id],K=OK[d.okind];if(!o||!K)return;if(K.door)S.lastDoor=d.okind;else S.lastWin=d.okind;commit('Ouverture modifiée',()=>put('openings',{...o,kind:d.okind,w:K.w,h:K.h,sill:K.s}))}
+ else if(d.oflip){const o=C.openings[S.v.id];if(!o)return;commit('Ouverture modifiée',()=>put('openings',d.oflip==='side'?{...o,side:-(o.side||1)}:{...o,hinge:o.hinge?0:1}))}
+ else if(d.oview){S.oview=d.oview;sheet();drawPlan()}
+ else if(d.oside){const o=C.openings[S.v.id];if(!o)return;const s2=+d.oside;if((o.side||1)===s2)return;const pl0=pushLeft(o);
+  // garder le même sens poussant en changeant de côté
+  let n={...o,side:s2};if((o.kind==='porte'||o.kind==='entree')&&pushLeft(n)!==pl0)n.hinge=o.hinge?0:1;commit('Sens d\'ouverture modifié',()=>put('openings',n))}
+ else if(d.opush){const o=C.openings[S.v.id];if(!o)return;if(pushLeft(o)===(d.opush==='l'))return;commit('Sens d\'ouverture modifié',()=>put('openings',{...o,hinge:o.hinge?0:1}))}
+ else if(d.ocenter!==undefined||d.ocorner){const o=C.openings[S.v.id],g=o&&opGeo(o,S.oview);if(!g)return;
+  const n=d.ocorner?setDist(o,g,d.ocorner,0):setDist(o,g,'l',r3((g.a1-g.a0-g.w)/2));commit('Ouverture déplacée',()=>put('openings',n))}
+ else if(d.odel){const id=d.odel;S.selO=null;S.v={k:'home'};commit('Ouverture supprimée',()=>del('openings',id))}
+ else if(d.odup){const o=C.openings[d.odup];if(!o)return;const id=uid('o'),off=(+o.w||.8)+.3;S.selO=id;S.v={k:'open',id};commit('Ouverture dupliquée',()=>put('openings',o.dir==='h'?{...o,id,x:r3(o.x+off)}:{...o,id,y:r3(o.y+off)}))}
+ else if(d.adj){const r=C.rooms[S.v.id];if(!r)return;const W=3,D=3,id=uid('r'),n={e:{x:r.x+r.w,y:r.y,w:W,d:r.d},w:{x:r.x-W,y:r.y,w:W,d:r.d},s:{x:r.x,y:r.y+r.d,w:r.w,d:D},n:{x:r.x,y:r.y-D,w:r.w,d:D}}[d.adj];
+  for(const k in n)n[k]=r3(n[k]);newRoom(n)}
+ else if(d.cyc!==undefined)commit('Statut mis à jour',()=>{const t=C.tasks[d.cyc];const st=NXT[t.st]||'todo';put('tasks',{...t,st,s:st==='done'&&!+t.s?+t.b||0:t.s})});
+ else if(d.new!==undefined){const id=uid('t'),room=d.new||(S.v.k==='room'?S.v.id:''),from={...S.v};
+  S.v={k:'task',id,from};commit('Tâche créée',()=>put('tasks',{id,t:'Nouvelle tâche',lot:'autre',rooms:room?[room]:[],d:ymd(TODAY),w:2,b:0,s:0,st:'todo',a:''}));
+  $('#sheet').scrollTop=0;setTimeout(()=>{const i=$('#e-t');if(i){i.focus();i.select()}},50)}
+ else if(d.st)commit('Statut mis à jour',()=>{const t=C.tasks[S.v.id];put('tasks',{...t,st:d.st,s:d.st==='done'&&!+t.s?+t.b||0:t.s})});
+ else if(d.rt)commit('Pièces mises à jour',()=>{const t=C.tasks[S.v.id],rs=t.rooms||[];put('tasks',{...t,rooms:rs.includes(d.rt)?rs.filter(r=>r!==d.rt):[...rs,d.rt]})});
+ else if(d.dv!==undefined){const M=meta(),i=+d.dv,dv=M.devis.map(x=>({...x}));const g0=dv[i].g,on=!dv[i].ok;dv.forEach((x,j)=>{if(x.g===g0)x.ok=j===i&&on?1:0});commit('Devis mis à jour',()=>put('meta',{...M,id:'house',devis:dv}))}
+ else if(d.dvadd!==undefined){const G=$('#dv-g').value.trim(),A=$('#dv-a').value.trim(),Mo=+$('#dv-m').value||0;if(!G||!A){toast("Indiquez les travaux et l'artisan",false);return}const M=meta();commit('Devis ajouté',()=>put('meta',{...M,id:'house',devis:[...(M.devis||[]),{g:G,a:A,m:Mo,ok:0}]}))}
+ else if(d.aiadd!==undefined){const N=$('#ai-n').value.trim();if(!N){toast("Indiquez le nom de l'aide",false);return}const M=meta();commit('Aide ajoutée',()=>put('meta',{...M,id:'house',aides:[...(M.aides||[]),{n:N,m:+$('#ai-m').value||0,s:$('#ai-s').value.trim()||'À demander'}]}))}
+ else if(d.del!==undefined){const id=d.del;backTo();commit('Tâche supprimée',()=>del('tasks',id))}
+ else if(d.start!==undefined){S.mode='plan';try{history.pushState(null,'','#plan')}catch(_){}addLevel(1)}
+ else if(d.sample!==undefined)loadSample();
+ else if(d.addup!==undefined)addLevel(1);
+ else if(d.adddown!==undefined)addLevel(-1);
+ else if(d.copybelow!==undefined){const L=levels(),i=L.indexOf(C.levels[S.lvl]),b=L[i-1];if(!b)return;const rs=roomsOf(b.id);if(!rs.length){toast("Le niveau du dessous n'a pas de pièces",false);return}
+  S.tool='select';commit(`${pl(rs.length,'pièce')} copiée${rs.length>1?'s':''}`,()=>rs.forEach(r=>put('rooms',{...r,id:uid('r')+Math.random().toString(36).slice(2,5),lvl:S.lvl,notes:'',floor:''})))}
+ else if(d.lvlgo){S.lvl=d.lvlgo;S.sel=null;renderAll()}
+ else if(d.lvldel){S.confirm={k:'lvl',id:d.lvldel};sheet()}
+ else if(d.lvldel2){const id=d.lvldel2,rs=roomsOf(id),os=opens(id),es=devs(id),ps=pdevs(id);S.confirm=null;commit('Niveau supprimé',()=>{ps.forEach(x=>del('plomb',x.id));rs.forEach(r=>del('rooms',r.id));os.forEach(o=>del('openings',o.id));es.forEach(x=>del('elec',x.id));del('levels',id)})}
+ else if(d.rdel){const id=d.rdel;S.sel=null;S.v={k:'home'};commit('Pièce supprimée',()=>del('rooms',id))}
+ else if(d.dup){const r=C.rooms[d.dup],id=uid('r');commit('Pièce dupliquée',()=>put('rooms',{...r,id,n:r.n+' (copie)',x:r.x+.5,y:r.y+.5}));selectRoom(id)}
+ else if(d.editplan){const r=C.rooms[d.editplan];if(!r)return;S.lvl=r.lvl;S.sel=r.id;S.tool='select';go('plan');S.v={k:'room',id:r.id};sheet()}
+ else if(d.wipe!==undefined){S.confirm={k:'wipe'};sheet()}
+ else if(d.wipe2!==undefined){S.confirm=null;S.v={k:'home'};S.sel=null;commit('Maison effacée',()=>{Object.keys(C.tasks).forEach(id=>del('tasks',id));Object.keys(C.openings).forEach(id=>del('openings',id));Object.keys(C.elec).forEach(id=>del('elec',id));Object.keys(C.circuits).forEach(id=>del('circuits',id));Object.keys(C.plomb).forEach(id=>del('plomb',id));Object.keys(C.rooms).forEach(id=>del('rooms',id));Object.keys(C.levels).forEach(id=>del('levels',id));if(C.meta){V.ops.push({col:'meta',id:'house',before:clone(C.meta)});C.meta=null;wq('meta/house',null)}})}
+});
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.wires!==undefined){S.wires=e.target.checked;drawPlan()}});
+document.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.bgop!==undefined){const l=C.levels[S.lvl];if(l&&l.bg){l.bg.op=+el.value;drawPlan()}}});
+document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&t.matches&&t.matches('input.f')&&(t.dataset.of||t.dataset.rf||t.dataset.lf||t.dataset.mf||t.dataset.f)){e.preventDefault();t.blur();return}
+ if(e.key==='Enter'&&e.target.id==='cal-d'){e.preventDefault();applyCal()}
+ if(e.key==='Enter'&&(e.target.id==='qa-w'||e.target.id==='qa-d')){e.preventDefault();if(e.target.id==='qa-w'&&!$('#qa-d').value)$('#qa-d').focus();else quickAdd()}});
+document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.ro)return;
+ if(el.id==='bgfile'){const f=el.files&&el.files[0];el.value='';importBg(f);return}
+ if(d.bgop!==undefined){const l=C.levels[S.lvl];if(l&&l.bg)put('levels',{...l,bg:{...l.bg,op:+el.value}});return}
+ if(d.f&&S.v.k==='task'&&C.tasks[S.v.id]){const k=d.f;let v=el.value;if(['w','b','s'].includes(k))v=Math.max(k==='w'?1:0,+v||0);if(k==='t')v=v.trim()||'Sans titre';if(k==='d'&&!v)return;
+  commit('Tâche modifiée',()=>put('tasks',{...C.tasks[S.v.id],[k]:v}))}
+ else if(d.rf&&S.v.k==='room'&&C.rooms[S.v.id]){const k=d.rf,r=C.rooms[S.v.id];let v=el.value;if(['x','y','w','d'].includes(k)){v=Math.round((+v||0)*100)/100;if((k==='w'||k==='d')&&v<.5)v=.5}if(k==='n')v=v.trim()||'Pièce';
+  if(k==='type'&&/^Pièce \d+$/.test(r.n))commit('Pièce modifiée',()=>put('rooms',{...r,type:v,n:TYPES[v].n.split(' /')[0]}));else commit('Pièce modifiée',()=>put('rooms',{...r,[k]:v}))}
+ else if(d.pf&&PL()&&S.v.k==='dev'&&C.plomb[S.v.id]){const q=C.plomb[S.v.id],k=d.pf;let v=el.type==='checkbox'?(el.checked?1:0):el.value;
+  if(k==='slope')v=Math.min(5,Math.max(.5,+v||2));if(k==='vol')v=Math.max(0,Math.round(+v||0));commit('Appareil modifié',()=>put('plomb',{...q,[k]:v}))}
+ else if(d.df&&S.layer==='elec'&&S.v.k==='dev'&&C.elec[S.v.id]){const q=C.elec[S.v.id],k=d.df;let v=el.value;
+  if(k==='circ'){if(v==='_new'){commit('Circuit créé',()=>{const K=EK[q.kind],c=newCircuit(K.ct==='com'?'com':K.ct,q.lvl);put('elec',{...q,circ:c.id})});return}commit('Circuit modifié',()=>put('elec',{...q,circ:v}));return}
+  if(k==='h')v=Math.max(0,r3(+v||0));if(k==='pw')v=Math.max(0,Math.round(+v||0));commit('Appareil modifié',()=>put('elec',{...q,[k]:v}))}
+ else if(d.cf&&S.v.k==='circ'&&C.circuits[S.v.id]){const c=C.circuits[S.v.id],k=d.cf;let v=el.value;if(k==='n')v=v.trim()||c.n;if(k==='sec'||k==='A'||k==='grp')v=+v;
+  if(k==='type'){const t=CT[v];commit('Circuit modifié',()=>put('circuits',{...c,type:v,sec:t.sec,A:t.A}));return}
+  commit('Circuit modifié',()=>put('circuits',{...c,[k]:v}))}
+ else if(d.of&&S.v.k==='open'&&C.openings[S.v.id]){const o=C.openings[S.v.id],k=d.of;let v=el.value;
+  if(k==='w'||k==='h')v=Math.max(.3,r3(+v||0));if(k==='sill')v=Math.max(0,r3(+v||0));
+  if(k==='dl'||k==='dr'){const g=opGeo(o,S.oview);if(!g)return;const n=setDist(o,g,k==='dl'?'l':'r',Math.max(0,r3(+v||0)));commit('Ouverture déplacée',()=>put('openings',n));return}
+  if(k==='pos'){const n=r3(+v||0);commit('Ouverture déplacée',()=>put('openings',o.dir==='h'?{...o,x:n}:{...o,y:n}));return}
+  commit('Ouverture modifiée',()=>put('openings',{...o,[k]:v}))}
+ else if(d.mf){const M=meta();let v=el.value;if(d.mf==='env'||d.mf==='marge')v=Math.max(0,+v||0);commit('Fiche mise à jour',()=>put('meta',{...M,id:'house',[d.mf]:v}))}
+ else if(d.lf&&C.levels[d.id]){const l=C.levels[d.id];let v=el.value;if(d.lf==='h')v=Math.min(6,Math.max(1.5,+v||2.5));else v=v.trim()||l.n;commit('Niveau modifié',()=>put('levels',{...l,[d.lf]:v}))}
+});
+}

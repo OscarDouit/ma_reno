@@ -1,0 +1,57 @@
+# Architecture
+
+## Vue d'ensemble
+
+Application web monopage construite avec **Vite** et **TypeScript**, sans framework d'interface : chaque panneau est rendu par des gabarits HTML, le plan en SVG et la maquette en **three.js**.
+
+```
+index.html            structure de la page (en-tête, scène, panneau)
+src/main.ts           point d'entrée : styles, modules, service worker
+src/styles.css        styles (police Archivo hébergée avec l'app)
+src/platform/         services : base de données, fichiers, pdf.js
+src/app/              l'application, par domaine
+tests/                tests des règles métier (Vitest)
+public/               icônes de l'application
+```
+
+### `src/app` : modules par domaine
+
+| Module | Rôle |
+|---|---|
+| `ref` | Référentiels : types de pièces, états, lots, étiquettes |
+| `state` | État de l'application (`S`), données (`C`), utilitaires de formatage |
+| `save` | Enregistrement, annulation, abonnement aux données |
+| `derive` | Valeurs calculées : avancement des pièces, couleurs |
+| `plan` | Éditeur de plan : grille, aimantation, zoom, navigation clavier |
+| `openings` | Portes et fenêtres, cotes gauche / droite |
+| `elec` | Électricité : catalogue, circuits, tableau, contrôles, matériel |
+| `plomb` | Plomberie : catalogue, diamètres, débits, évacuations, matériel |
+| `scene3d` | Maquette 3D, réseaux en 3D, câblage (boîtes, navettes) |
+| `tools` | Barres d'outils du plan et de la 3D |
+| `calque` | Import d'un plan existant, mise à l'échelle, détection |
+| `frise` | Frise du planning |
+| `panels` | Panneaux latéraux (maison, pièce, tâches, planning, budget) |
+| `nav` | Navigation, événements, raccourcis |
+| `boot` | Démarrage |
+
+Ces modules proviennent du prototype mono-fichier, découpé automatiquement (analyse syntaxique des déclarations et des références) pour garantir un comportement identique. Ils portent encore `// @ts-nocheck` : le typage strict sera ajouté module par module, en commençant par les règles métier. Les variables mutables partagées entre modules sont regroupées dans `src/app/vars.ts`.
+
+Chaque module exporte une fonction `init()`, appelée dans l'ordre par `main.ts` une fois tous les modules chargés.
+
+### `src/platform` : services
+
+L'application parle à une interface unique (`types.ts`) :
+
+- `db` : collections et documents (`levels`, `rooms`, `tasks`, `openings`, `elec`, `circuits`, `plomb`, `meta/house`) avec abonnement aux changements ;
+- `assets` : fichiers (plans importés) ;
+- `sample` : détection automatique de plan par IA (pas encore branchée hors de Claude).
+
+L'implémentation actuelle (`local.ts`) enregistre tout dans **IndexedDB** et prévient les autres onglets par `BroadcastChannel`. L'étape 2 ajoutera une implémentation **Supabase** derrière la même interface, sans toucher aux modules de l'application.
+
+## Performances 3D
+
+Les murs, sols, câbles, tuyaux et coudes partagent quelques géométries unité, **instanciées par matériau** (`InstancedMesh`) : la maison d'exemple avec tous ses réseaux tient en environ 370 appels de dessin, contre plus de 3 300 dans le prototype. La sélection d'un câble ou d'une pièce retrouve l'élément par l'indice d'instance.
+
+## Hors ligne
+
+`vite-plugin-pwa` génère au build un service worker qui met en cache l'application (y compris pdf.js et la police). Les données vivent dans IndexedDB : tout fonctionne sans réseau.
