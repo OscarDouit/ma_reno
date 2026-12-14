@@ -6,6 +6,8 @@ import { renderAll } from './panels';
 import { drawPlan } from './plan';
 import { connect } from './save';
 import { $, S } from './state';
+import { ready, ROLES } from '../account/session';
+import { accountMenu } from '../account/gate';
 
 export const h0=location.hash.slice(1);
 export const roP=new ResizeObserver(()=>{if(S.mode==='plan')drawPlan()});
@@ -13,7 +15,8 @@ export const roP=new ResizeObserver(()=>{if(S.mode==='plan')drawPlan()});
 export function init(){
 if(VIEWS[h0]){S.mode=VIEWS[h0].mode;S.v={k:VIEWS[h0].v}}
 renderAll();
-connect();
+$('#brand').onclick=()=>accountMenu();
+ready.then(m=>{if(m.kind==='house'){S.ro=m.role==='lecteur';const w=$('#who');w.textContent=ROLES[m.role].n;w.hidden=m.role==='proprietaire'}connect()});
 caps();
 roP.observe($('#stage'));
 }

@@ -1,6 +1,7 @@
 import '@fontsource-variable/archivo/wdth.css';
 import './styles.css';
 import { setAssetListener } from './platform/platform';
+import { start } from './account/gate';
 
 // Modules de l'application, dans l'ordre où ils s'initialisent.
 import * as ref from './app/ref';
@@ -21,6 +22,7 @@ import * as boot from './app/boot';
 
 setAssetListener(() => save.schedule());
 for (const m of [ref, state, save, derive, plan, openings, elec, plomb, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
+start();
 
 // Application installable et utilisable hors ligne (service worker généré au build).
 if (import.meta.env.PROD) {

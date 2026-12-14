@@ -1,14 +1,27 @@
 // Point d'entrée des services : base de données, fichiers, IA.
-import { localAssets, localDb } from './local';
+// Selon le choix fait à l'ouverture : maison en ligne (Supabase) ou appareil seul (IndexedDB).
+import { ready } from '../account/session';
+import { localAssets, localDb, setRemoteAssets } from './local';
+import { houseAssets, houseDb, sb, serverSample } from './supabase';
 import type { Platform } from './types';
 
 export { assetLoad, assetSrc, setAssetListener } from './local';
 
+let services: Promise<Record<string, unknown>> | null = null;
+function get() {
+  services ??= ready.then((m) => {
+    if (m.kind === 'local' || !sb) return { db: localDb, assets: localAssets };
+    const assets = houseAssets(m.house);
+    setRemoteAssets((id) => assets.fetch(id));
+    return { db: houseDb(m.house), assets, sample: serverSample() };
+  });
+  return services;
+}
+
 export const platform: Platform = {
-  use(name: string): Promise<any> {
-    if (name === 'db') return Promise.resolve(localDb);
-    if (name === 'assets') return Promise.resolve(localAssets);
-    // La détection automatique de plan passera par une fonction serveur (étape 2).
-    return Promise.reject(new Error('indisponible'));
+  async use(name: string): Promise<any> {
+    const s = await get();
+    if (s[name]) return s[name];
+    throw Object.assign(new Error('indisponible'), { code: 'not_granted' });
   },
 };

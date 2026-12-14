@@ -8,7 +8,10 @@ Application web monopage construite avec **Vite** et **TypeScript**, sans framew
 index.html            structure de la page (en-tête, scène, panneau)
 src/main.ts           point d'entrée : styles, modules, service worker
 src/styles.css        styles (police Archivo hébergée avec l'app)
-src/platform/         services : base de données, fichiers, pdf.js
+src/platform/         services : base de données (locale ou Supabase), fichiers, IA, pdf.js
+src/account/          connexion, choix de la maison, invitations, membres
+api/                  fonctions serveur Vercel (détection de plan)
+supabase/migrations/  schéma et règles d'accès de la base
 src/app/              l'application, par domaine
 tests/                tests des règles métier (Vitest)
 public/               icônes de l'application
@@ -47,6 +50,20 @@ L'application parle à une interface unique (`types.ts`) :
 - `sample` : détection automatique de plan par IA (pas encore branchée hors de Claude).
 
 L'implémentation actuelle (`local.ts`) enregistre tout dans **IndexedDB** et prévient les autres onglets par `BroadcastChannel`. L'étape 2 ajoutera une implémentation **Supabase** derrière la même interface, sans toucher aux modules de l'application.
+
+### Comptes et synchronisation
+
+Au démarrage, `account/gate.ts` décide du mode : maison en ligne ou appareil seul. L'application attend ce choix (`session.ready`) avant de charger.
+En ligne, `platform/supabase.ts` expose la même interface que le stockage local :
+
+- une table `docs` (maison, collection, id, JSON) ;
+- une suppression est « douce » (`deleted`), pour que le temps réel reste filtré par maison ;
+- une copie de chaque collection est gardée dans IndexedDB : ouverture immédiate et consultation hors ligne ;
+- chaque onglet ignore l'écho de ses propres écritures (colonne `client`) ;
+- une écriture refusée par les règles d'accès renvoie l'erreur `invalid_argument` et recharge la collection depuis le serveur ;
+- les fichiers sont dans le stockage `assets/<maison>/<id>`, avec une copie locale.
+
+Les droits sont vérifiés par la base (RLS), pas par l'interface : `supabase/migrations/0001_init.sql`.
 
 ## Performances 3D
 

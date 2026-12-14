@@ -4,6 +4,7 @@ import { platform } from '../platform/platform';
 import { renderAll, safeSheet } from './panels';
 import { $, C, S } from './state';
 import { V } from './vars';
+import { mode } from '../account/session';
 
 V.DB=null;export const pend=new Map();V.flushing=false;
 export function wq(path,data){if(S.local||!V.DB)return;pend.delete(path);pend.set(path,data);if(!V.flushing)flush()}
@@ -11,6 +12,8 @@ export async function flush(){V.flushing=true;
  while(pend.size){const[path,data]=pend.entries().next().value;pend.delete(path);
   try{data===null?await V.DB.doc(path).delete():await V.DB.doc(path).set(data)}
   catch(e){const c=e&&e.code;if(c==='unavailable'){await new Promise(r=>setTimeout(r,600+Math.random()*600));if(!pend.has(path))pend.set(path,data)}
+   else if(c==='invalid_argument'&&mode&&mode.kind==='house'&&mode.role==='artisan'){toast('En tant qu\'artisan, vous ne pouvez modifier que le planning',false);pend.delete(path)}
+   else if(c==='session_expired'){toast('Votre session a expiré : reconnectez-vous',false);pend.clear()}
    else if(c==='invalid_argument'){S.ro=true;toast("Vous n'avez pas les droits pour modifier cette maison",false);pend.clear();safeSheet()}
    else if(c==='quota_exceeded')toast('Espace de stockage plein : supprimez des éléments',false);
    else toast("Une modification n'a pas pu être enregistrée",false)}}

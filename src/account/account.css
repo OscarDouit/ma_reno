@@ -1,0 +1,41 @@
+/* Écrans de compte : même matière que l'app (papier, encre, orange chantier). */
+.gate{position:fixed;inset:0;z-index:50;display:grid;place-items:start center;overflow:auto;padding:max(24px,env(safe-area-inset-top,0px)) 16px 32px;
+ background:color-mix(in srgb,var(--paper) 78%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.gcard{position:relative;width:100%;max-width:440px;margin-top:min(8vh,64px);background:var(--paper);border:1px solid var(--rule);border-radius:18px;padding:28px 24px 24px;box-shadow:0 1px 0 #0000000f,0 24px 60px #0000001f}
+.gcard h1{font-size:30px;line-height:1.1;margin:4px 0 0;font-weight:800;font-variation-settings:'wdth' 125;letter-spacing:-.01em}
+.gcard h2{font-size:15px;margin:26px 0 8px;font-weight:700}
+.glogo{display:flex;align-items:center;gap:10px;font-weight:800;font-variation-settings:'wdth' 125;font-size:20px;margin-bottom:18px}
+.gx{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;background:none;font-size:28px;line-height:1;color:var(--mute);border-radius:10px}
+.gform{display:grid;gap:12px;margin-top:18px}
+.gform label{display:grid;gap:5px;font-weight:600;font-size:14px}
+.gform .b{margin-top:4px}
+.gform .note{margin:-6px 0 0}
+.gcheck{display:flex!important;grid-template-columns:none!important;align-items:center;gap:10px!important;font-weight:500!important;font-size:15px!important}
+.gcheck input{width:20px;height:20px;accent-color:var(--acc)}
+.gmsg{margin:0;font-size:14px;font-weight:600;color:var(--acc)}
+.gmsg.ok{color:var(--mute)}
+.glink{background:none;border:0;padding:8px 0;min-height:40px;color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--gl2)}
+.glink:hover{text-decoration-color:var(--acc)}
+.gcard>.glink{display:block;margin-top:8px}
+.gswitch{margin:4px 0 0;font-size:15px;color:var(--mute)}
+.gsep{display:flex;align-items:center;gap:12px;color:var(--mute);font-size:13px;margin:18px 0 0}
+.gsep::before,.gsep::after{content:'';flex:1;border-top:1px solid var(--rule)}
+.gsep+.b{margin-top:14px}
+.glist{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}
+.glist>li>button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;min-height:56px;padding:10px 14px;border:1.5px solid var(--rule);border-radius:12px;background:var(--paper)}
+.glist>li>button:hover{border-color:var(--ink)}
+.glist>li>button[aria-current=true]{border-color:var(--acc)}
+.glist span{color:var(--mute);font-size:14px;white-space:nowrap}
+.glist.mem{margin-top:0}
+.glist.mem li{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--rule);padding:8px 0}
+.glist.mem li>div{display:grid;gap:4px;flex:1}
+.glist.mem b{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis}
+.glist.mem select{min-height:38px;padding:4px 8px;max-width:200px}
+.ginv{display:flex;gap:8px;align-items:stretch}
+.ginv .f{flex:1}
+.ginv .b{margin:0}
+#g-link .note{margin:10px 0 8px}
+.b.wait{opacity:.6;cursor:progress}
+.brand{cursor:pointer;border:0;background:none;padding:0;color:inherit;font:inherit;font-weight:800;font-variation-settings:'wdth' 125;font-size:19px}
+.brand .who{font-size:12px;font-weight:600;color:var(--mute);font-variation-settings:'wdth' 100;border:1px solid var(--rule);border-radius:99px;padding:1px 8px}
+@media (max-width:520px){.gate{padding:0;place-items:stretch}.gcard{margin:0;max-width:none;min-height:100%;border:0;border-radius:0;padding:max(28px,env(safe-area-inset-top,0px)) 20px 32px}}

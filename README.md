@@ -28,8 +28,16 @@ L'application est **installable** (PWA) et fonctionne **hors ligne**. Les donné
 
 Voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Comptes et partage (Supabase)
+
+- Schéma, droits et règles d'accès : `supabase/migrations/0001_init.sql`, à exécuter dans **Supabase > SQL Editor**.
+- Rôles : propriétaire (tout, gère les membres), co-propriétaire (modifie tout, invite), artisan (consulte tout, modifie le planning), lecteur (consulte).
+- Les valeurs publiques du projet sont dans `.env.production`. La clé *service_role* et le mot de passe de la base ne doivent **jamais** apparaître dans le dépôt.
+- Sans compte, l'app fonctionne comme avant, sur l'appareil seul ; la maison peut ensuite être reprise dans un compte.
+- Détection de plan par IA : fonction serveur `api/detect.ts`, active quand `ANTHROPIC_API_KEY`, `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` sont définies dans Vercel. Réservée aux comptes connectés.
+
 ## Feuille de route
 
 1. **Projet web** *(fait)* : reprise complète du prototype en modules, 3D optimisée, application installable et hors ligne, stockage local.
-2. **Comptes et partage** : Supabase (comptes, plusieurs maisons, rôles propriétaire / artisan / lecteur, synchronisation en temps réel), détection automatique des plans par IA via une fonction serveur.
+2. **Comptes et partage** *(fait)* : Supabase (comptes, plusieurs maisons, rôles propriétaire / artisan / lecteur, synchronisation en temps réel), détection automatique des plans par IA via une fonction serveur.
 3. **Photos, documents et exports** : photos avant/après par pièce, devis et factures, plan PDF à l'échelle, liste de matériel en tableur.

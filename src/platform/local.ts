@@ -88,6 +88,11 @@ export const localAssets: Assets = {
 const urls = new Map<string, string>();
 const loading = new Set<string>();
 let onReady: () => void = () => {};
+let remote: ((id: string) => Promise<Blob>) | null = null;
+/** Source des fichiers absents de l'appareil (maison en ligne). */
+export function setRemoteAssets(fn: (id: string) => Promise<Blob>) {
+  remote = fn;
+}
 export function setAssetListener(fn: () => void) {
   onReady = fn;
 }
@@ -111,7 +116,7 @@ export async function assetLoad(url: string): Promise<string> {
   const id = url.slice(BLOB.length);
   const cached = urls.get(id);
   if (cached) return cached;
-  const blob = await idb.get<Blob>('blobs', id);
+  const blob = (await idb.get<Blob>('blobs', id).catch(() => undefined)) ?? (remote ? await remote(id) : undefined);
   if (!blob) throw new Error('Fichier introuvable');
   const u = URL.createObjectURL(blob);
   urls.set(id, u);
