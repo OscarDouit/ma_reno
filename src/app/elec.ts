@@ -50,6 +50,10 @@ export const devs=lid=>Object.values(C.elec).filter(d=>!lid||d.lvl===lid);
 export const circs=()=>Object.values(C.circuits).sort((a,b)=>(a.o||0)-(b.o||0)||String(a.n).localeCompare(b.n));
 export const live=d=>d.st!=='supprimer';
 export const cdevs=c=>devs().filter(d=>d.circ===c.id&&live(d));
+/** En 3D, les circuits sont colorés par usage (4 couleurs) plutôt qu'un par un. */
+export const USE={light:['Éclairage','#e3a400'],prise:['Prises','#2f6fd6'],spe:['Gros appareils','#d6402b'],autre:['Autres','#8a8f98']};
+export const cuse=c=>!c?'autre':c.type==='eclairage'?'light':c.type==='prises'?'prise':['spe','cuisson','ce','pac','ve','chauffage'].includes(c.type)?'spe':'autre';
+export const ucol=c=>c?USE[cuse(c)][1]:'#8d8f96';
 export const ccol=c=>c?PAL[(circs().indexOf(c)%PAL.length+PAL.length)%PAL.length]:'#8d8f96';
 export const fr=v=>String(v).replace('.',',');
 export function roomAt(lid,x,y){return roomsOf(lid).filter(r=>x>=r.x-.02&&x<=r.x+r.w+.02&&y>=r.y-.02&&y<=r.y+r.d+.02).sort((a,b)=>area(a)-area(b))[0]||null}

@@ -1,7 +1,7 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { openCalque, setLayer } from './calque';
-import { devs } from './elec';
+import { USE, devs } from './elec';
 import { OK, opens } from './openings';
 import { pl, renderAll, sheet } from './panels';
 import { Z, ZMIN, drawPlan, fitPlan, zoomAt } from './plan';
@@ -64,7 +64,7 @@ export function toolsUI(){
   t.innerHTML=`${lvlStack(`<button data-v3="all" aria-pressed="${S.view3==='all'}" class="all"><span class="ln">Toute la maison</span><span class="ls">Tout</span></button>${L.slice().reverse().map(l=>`<button data-v3="${esc(l.id)}" aria-pressed="${S.view3===l.id}"${l.ground?' class="gnd"':''} title="${esc(l.n)}">${lname(l.n)}</button>`).join('')}`,false)}
   <div class="tz-top"><div class="grp" role="group" aria-label="Affichage"><button data-ex aria-pressed="${S.explode}">Vue éclatée</button><button data-col aria-pressed="${S.color==='type'}">${S.color==='type'?'Couleurs des pièces':'Couleurs des travaux'}</button>${S.view3==='all'&&!S.explode&&!N3()?`<button data-roof aria-pressed="${S.roof}">Toit</button>`:''}</div>
   <div class="grp" role="group" aria-label="Réseaux"><button data-n3="e" title="Afficher le réseau électrique" aria-label="Électricité" aria-pressed="${S.n3.e}">${IC.bolt}<span class="lbl">Électricité</span></button><button data-n3="p" title="Afficher la plomberie" aria-label="Plomberie" aria-pressed="${S.n3.p}">${IC.drop}<span class="lbl">Plomberie</span></button>${S.n3.e?`<button data-pnt title="Montrer phase, neutre et terre dans tous les câbles" aria-pressed="${!!S.pnt}"><span class="pnt"><i style="background:#b03a2e"></i><i style="background:#1f6fd1"></i><i style="background:repeating-linear-gradient(90deg,#2e9d3a 0 3px,#f2d024 3px 6px)"></i></span><span class="lbl">Conducteurs</span></button>`:''}</div></div>`;
-  $('#hint').innerHTML=N3()?`<span class="leg3">${S.n3.p?'<i style="--c:#2e86de"></i>Eau froide <i style="--c:#e4572e"></i>Eau chaude <i style="--c:#8a6d3b"></i>Évacuations ':''}${S.n3.e?(S.pnt||(foc3()||{}).k==='circ'?Object.values(CND).map(c=>`<i style="--c:${c[1]}"></i>${c[0]} `).join(''):'<i style="--c:conic-gradient(#e4572e 0 25%,#2e86de 0 50%,#17a589 0 75%,#a55eea 0)"></i>Gaine : une couleur par circuit'):''} · touchez un câble, un tuyau ou un appareil pour isoler son réseau</span>`:'';
+  $('#hint').innerHTML=N3()?`<span class="leg3">${S.n3.p?'<i style="--c:#2e86de"></i>Eau froide <i style="--c:#e4572e"></i>Eau chaude <i style="--c:#8a6d3b"></i>Évacuations ':''}${S.n3.e?(S.pnt||(foc3()||{}).k==='circ'?Object.values(CND).map(c=>`<i style="--c:${c[1]}"></i>${c[0]} `).join(''):Object.values(USE).map(u=>`<i style="--c:${u[1]}"></i>${u[0]} `).join('')):''} · touchez un câble, un tuyau ou un appareil pour isoler son réseau</span>`:'';
  }
 }
 export function addLevel(dir){const L=levels(),id=uid('l');let o,n,h=2.5,ground=false;
@@ -98,7 +98,7 @@ $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!
  else if(d.ex!==undefined){S.explode=!S.explode;toolsUI();build3(true)}
  else if(d.col!==undefined){S.color=S.color==='type'?'state':'type';toolsUI();build3()}
  else if(d.pnt!==undefined){S.pnt=!S.pnt;toolsUI();build3()}
- else if(d.n3){S.n3[d.n3]=!S.n3[d.n3];if(!N3()&&['dev','circ','net3'].includes(S.v.k)){S.v={k:'home'};S.selD=null;sheet()}toolsUI();build3()}
+ else if(d.n3){const was=N3();S.n3[d.n3]=!S.n3[d.n3];const fit=was!==N3();if(!was&&N3()){S.exPrev=S.explode;S.explode=true}else if(was&&!N3())S.explode=!!S.exPrev;if(!N3()&&['dev','circ','net3'].includes(S.v.k)){S.v={k:'home'};S.selD=null;sheet()}toolsUI();build3(fit)}
  else if(d.roof!==undefined){S.roof=!S.roof;toolsUI();build3()}
 });
 }

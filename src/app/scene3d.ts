@@ -1,7 +1,7 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { area, roomColor, roomState } from './derive';
-import { EK, ccol, cdevs, circs, devs, fr, live, roomAt, tab } from './elec';
+import { EK, ccol, cdevs, circs, devs, fr, live, roomAt, tab, ucol } from './elec';
 import { onWall, opMesh, opens, wallRun } from './openings';
 import { back, pl, sheet } from './panels';
 import { drawPlan } from './plan';
@@ -132,7 +132,7 @@ export function dCond(d){const K=EK[d.kind]||{},c=C.circuits[topoCirc(d)];if(!c|
 export function elec3(Y,HH,F){const T=tab(),E=elevs(),fc=F&&F.k==='circ'?F.id:null;
  const devOn=d=>!F||(fc&&(d.circ===fc||(T&&d.id===T.id)))||F.dev===d.id;
  for(const d of devs()){if(Y[d.lvl]===undefined)continue;const K=EK[d.kind]||EK.prise,y0=Y[d.lvl],c=C.circuits[d.circ],on=F&&F.dev===d.id,dm=!devOn(d);
-  const col=on?'#ff5b1f':d.st==='supprimer'?'#9aa3ad':K.f==='secu'?'#16171b':ccol(c),ud={c:'elec',id:d.id},op=dm?DIM:d.st==='supprimer'||d.st==='deplacer'?{transparent:true,opacity:.45}:{};let g;
+  const col=on?'#ff5b1f':d.st==='supprimer'?'#9aa3ad':K.f==='secu'?'#16171b':ucol(c),ud={c:'elec',id:d.id},op=dm?DIM:d.st==='supprimer'||d.st==='deplacer'?{transparent:true,opacity:.45}:{};let g;
   if(K.g==='tab'){const v=NRM[d.wd]||[0,1];g=m3(new THREE.BoxGeometry(v[0]?.14:.55,.7,v[0]?.55:.14),mat(on?'#ff5b1f':'#26282e',op),d.x+v[0]*.07,y0+(+d.h||1.2),d.y+v[1]*.07)}
   else if(K.ceil){g=m3(new THREE.CylinderGeometry(K.f==='light'?.11:.08,K.f==='light'?.07:.08,.06,20),mat(K.f==='light'&&!on?'#ffd23f':col,{...op,emissive:K.f==='light'&&!dm?'#ffb000':'#000000',emissiveIntensity:K.f==='light'?.35:0}),d.x,y0+HH[d.lvl]-.03,d.y)}
   else{const v=NRM[d.wd]||[0,0],big=K.f==='heat',w=big?(d.kind==='seche'?.5:.7):.11,h=big?(d.kind==='seche'?.9:.5):.11,t=big?.08:.035,yh=y0+(+d.h||0)+(big?h/2:0);
@@ -141,7 +141,7 @@ export function elec3(Y,HH,F){const T=tab(),E=elevs(),fc=F&&F.k==='circ'?F.id:nu
   g.userData.dev=ud}
  // câbles : suivent la topologie du circuit (tableau → boîtes de dérivation → appareils) ; chaque circuit a son couloir décalé
  const CL=circs().filter(c=>cdevs(c).length),sp=.05;
- CL.forEach((c,ci)=>{const col=ccol(c),foc=fc===c.id,dim=!!F&&!foc,net={k:'circ',id:c.id},o=(ci-(CL.length-1)/2)*sp,tp=cTopo(c),com=c.type==='com';
+ CL.forEach((c,ci)=>{const col=ucol(c),foc=fc===c.id,dim=!!F&&!foc,net={k:'circ',id:c.id},o=(ci-(CL.length-1)/2)*sp,tp=cTopo(c),com=c.type==='com';
   const yc=lid=>Y[lid]+HH[lid]-.09-(ci%3)*.035,vis=lid=>Y[lid]!==undefined;
   for(const b of tp.B){if(!vis(b.lvl))continue;const g=m3(new THREE.BoxGeometry(.14,.08,.14),mat(foc?'#ffffff':'#e2ddd3',dim?DIM:{}),b.x+o,yc(b.lvl),b.y+o);g.userData.net=net}
   const top=n=>n.box||n.dev&&n.dev.kind==='tableau'?[n.x+o,n.y+o]:[n.x,n.y],low=n=>{if(n.box)return null;const K=EK[n.dev.kind]||{};if(K.ceil)return null;return Y[n.lvl]+(+n.dev.h||(K.g==='tab'?1.2:0))+(K.g==='tab'?.36:.06)};
@@ -203,24 +203,25 @@ export function build3(fit){
  IB.clear();while(G3.grp.children.length){const c=G3.grp.children.pop();c.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose()})}
  const E=elevs(),L=levels(),V=visLevels();if(!Object.keys(C.rooms).length){render3();return}
  const top=V[V.length-1],gap=S.explode?3.4:0;
- const xr=N3(),tr={transparent:true,opacity:.2,depthWrite:false},capM=mat('#2f3239',xr?tr:{}),wallM=mat('#f2ede4',xr?tr:{}),sel=S.sel,Y={},HH={};
+ const xr=N3(),tr={transparent:true,opacity:.07,depthWrite:false},capM=mat('#2f3239',xr?tr:{}),wallM=mat('#f2ede4',xr?tr:{}),sel=S.sel,Y={},HH={};
  const bb={x0:1e9,z0:1e9,x1:-1e9,z1:-1e9,y0:1e9,y1:-1e9};
  V.forEach((l,i)=>{const y=E[l.id]+i*gap,cut=!xr&&(S.explode||(S.view3!=='all'&&l.id===top.id)),H=cut?1.05:(+l.h||2.5);Y[l.id]=y;HH[l.id]=+l.h||2.5;
   for(const r of roomsOf(l.id)){const cx=r.x+r.w/2,cz=r.y+r.d/2,t=.12;
-   box(r.w,.16,r.d,mat(r.id===sel?'#ff5b1f':roomColor(r),xr?{transparent:true,opacity:.28,depthWrite:false}:{}),cx,y-.08,cz,r.id);
+   box(r.w,.16,r.d,xr?mat(r.id===sel?'#ff5b1f':'#c9c2b4',{transparent:true,opacity:r.id===sel?.5:.3,depthWrite:false}):mat(r.id===sel?'#ff5b1f':roomColor(r)),cx,y-.08,cz,r.id);
    if(r.type!=='exterieur'){const wm=[wallM,wallM,cut?capM:wallM,wallM,wallM,wallM],OP=opens(l.id);
     wallRun('h',r.y,r.x,r.x+r.w,H,y,r.y+t/2,wm,r.id,OP);wallRun('h',r.y+r.d,r.x,r.x+r.w,H,y,r.y+r.d-t/2,wm,r.id,OP);
     wallRun('v',r.x,r.y+t,r.y+r.d-t,H,y,r.x+t/2,wm,r.id,OP);wallRun('v',r.x+r.w,r.y+t,r.y+r.d-t,H,y,r.x+r.w-t/2,wm,r.id,OP)}
    else{const gm=mat('#ffffff',{transparent:true,opacity:.4});for(const[a,b,w,d]of[[cx,r.y+.03,r.w,.06],[cx,r.y+r.d-.03,r.w,.06],[r.x+.03,cz,.06,r.d],[r.x+r.w-.03,cz,.06,r.d]])box(w,.9,d,gm,a,y+.45,b,r.id)}
    if(r.type==='escalier'&&!xr){const n=8,sh=(+l.h||2.5)/n;for(let k=0;k<n;k++)box(r.w/n,(k+1)*sh,r.d*.8,mat('#a37b57'),r.x+(k+.5)*r.w/n,y+(k+1)*sh/2,cz,r.id)}
    bb.x0=Math.min(bb.x0,r.x);bb.z0=Math.min(bb.z0,r.y);bb.x1=Math.max(bb.x1,r.x+r.w);bb.z1=Math.max(bb.z1,r.y+r.d);bb.y0=Math.min(bb.y0,y);bb.y1=Math.max(bb.y1,y+H)}
-  for(const o of opens(l.id))if(roomsOf(l.id).some(r=>r.type!=='exterieur'&&onWall(o,r)))opMesh(o,y,H);
+  if(!xr)for(const o of opens(l.id))if(roomsOf(l.id).some(r=>r.type!=='exterieur'&&onWall(o,r)))opMesh(o,y,H);
  });
  if(N3())toolsUI();G3.segs=[];{const F=foc3(),Fe=F&&(F.k==='circ'||F.k==='edev')?F:F?{k:'none'}:null,Fp=F&&(F.k==='pt'||F.k==='pdev')?F:F?{k:'none',ids:new Set()}:null;if(S.n3.e)elec3(Y,HH,Fe);if(S.n3.p)plomb3(Y,HH,Fp)}
  ibFlush();
  if(bb.x0>bb.x1){render3();return}
  const g=L.find(l=>l.ground);
- if(!S.explode&&g&&V.includes(g)){const pl=new THREE.Mesh(new THREE.CircleGeometry(Math.max(bb.x1-bb.x0,bb.z1-bb.z0)*.95+2,64),mat('#86b06a'));pl.rotation.x=-Math.PI/2;pl.position.set((bb.x0+bb.x1)/2,-.17,(bb.z0+bb.z1)/2);pl.receiveShadow=true;G3.grp.add(pl)}
+ G3.dl.castShadow=!xr;
+ if(!S.explode&&!xr&&g&&V.includes(g)){const pl=new THREE.Mesh(new THREE.CircleGeometry(Math.max(bb.x1-bb.x0,bb.z1-bb.z0)*.95+2,64),mat('#86b06a'));pl.rotation.x=-Math.PI/2;pl.position.set((bb.x0+bb.x1)/2,-.17,(bb.z0+bb.z1)/2);pl.receiveShadow=true;G3.grp.add(pl)}
  if(S.view3==='all'&&!S.explode&&S.roof&&!xr&&top){const rs=roomsOf(top.id).filter(r=>r.type!=='exterieur');
   if(rs.length){const x0=Math.min(...rs.map(r=>r.x)),x1=Math.max(...rs.map(r=>r.x+r.w)),z0=Math.min(...rs.map(r=>r.y)),z1=Math.max(...rs.map(r=>r.y+r.d)),b=E[top.id]+(+top.h||2.5);
    const along=(x1-x0)>=(z1-z0),A=along?[x0,x1]:[z0,z1],B=along?[z0,z1]:[x0,x1],o=.45,hr=(B[1]-B[0])*.42,bm=(B[0]+B[1])/2;
@@ -234,21 +235,25 @@ export function build3(fit){
    bb.y1=Math.max(bb.y1,b+hr)}}
  const cx=(bb.x0+bb.x1)/2,cz=(bb.z0+bb.z1)/2,cy=(bb.y0+bb.y1)/2;
  G3.dl.target.position.set(cx,0,cz);G3.dl.position.set(cx-14,26,cz+18);
- if(fit||!G3.fitted){const Hs=$('#three').clientHeight||600,s=(Math.max(bb.x1-bb.x0,bb.z1-bb.z0,(bb.y1-bb.y0)*1.3)*.72+1.2)*Hs/Math.max(200,Hs-Math.min(170,Hs*.22));G3.s=s;size3();
-  G3.ctl.target.set(cx,cy,cz);const az=-Math.PI/4,el=.6,D=60;G3.cam.position.set(cx+D*Math.cos(el)*Math.sin(az),cy+D*Math.sin(el),cz+D*Math.cos(el)*Math.cos(az));G3.cam.zoom=1;G3.cam.updateProjectionMatrix();G3.ctl.update();G3.fitted=1}
+ if(fit||!G3.fitted){const el3=$('#three'),Hs=el3.clientHeight||600,Ws=el3.clientWidth||800;
+  G3.ctl.target.set(cx,cy,cz);const az=-Math.PI/4,el=.6,D=60;G3.cam.position.set(cx+D*Math.cos(el)*Math.sin(az),cy+D*Math.sin(el),cz+D*Math.cos(el)*Math.cos(az));G3.cam.zoom=1;G3.cam.lookAt(cx,cy,cz);G3.cam.updateMatrixWorld();
+  // cadrage : on projette les 8 coins de la maison dans l'axe de la caméra, pour remplir la vue quelle que soit sa forme
+  const M=G3.cam.matrixWorldInverse,c0=new THREE.Vector3(cx,cy,cz).applyMatrix4(M);let hx=0,hy=0;
+  for(const x of[bb.x0,bb.x1])for(const y of[bb.y0,bb.y1])for(const z of[bb.z0,bb.z1]){const v=new THREE.Vector3(x,y,z).applyMatrix4(M);hx=Math.max(hx,Math.abs(v.x-c0.x));hy=Math.max(hy,Math.abs(v.y-c0.y))}
+  const ui=Hs/Math.max(200,Hs-Math.min(170,Hs*.22));G3.s=Math.max(hy,hx*Hs/Ws,2)*1.1*ui;size3();G3.cam.updateProjectionMatrix();G3.ctl.update();G3.fitted=1}
  render3();
 }
 export function render3(){if(!G3.r||S.mode!=='3d')return;G3.r.render(G3.sc,G3.cam);labels3()}
 export function labels3(){
  const bx=$('#labels');if(S.mode!=='3d'||!G3.r){bx.innerHTML='';return}
  const E=elevs(),V=visLevels(),W=bx.clientWidth,H=bx.clientHeight;let show=[];
- if(S.explode){const sl=S.sel&&C.rooms[S.sel]?C.levels[C.rooms[S.sel].lvl]:null;show=sl?[sl]:[]}else if(S.view3!=='all')show=[V[V.length-1]];
+ if(N3())show=V;else if(S.explode){const sl=S.sel&&C.rooms[S.sel]?C.levels[C.rooms[S.sel].lvl]:null;show=sl?[sl]:[]}else if(S.view3!=='all')show=[V[V.length-1]];
  let o='';const gap=S.explode?3.4:0,cand=[];
  V.forEach((l,i)=>{if(!show.includes(l))return;for(const r of roomsOf(l.id)){if(area(r)<1.5&&r.id!==S.sel)continue;
   const v=new THREE.Vector3(r.x+r.w/2,E[l.id]+i*gap+.3,r.y+r.d/2).project(G3.cam);const x=(v.x+1)/2*W,y=(1-v.y)/2*H;if(x<0||y<0||x>W||y>H)continue;
   cand.push({r,x,y,pr:(r.id===S.sel?1e6:0)+area(r)})}});
  const placed=[],small=W<520;cand.sort((a,b)=>b.pr-a.pr);
- for(const c of cand){const st=small?'':roomState(c.r),bw=Math.max(c.r.n.length*7.6,st.length*6.6)+22,bh=small?26:40,bx={x0:c.x-bw/2,x1:c.x+bw/2,y0:c.y-bh/2,y1:c.y+bh/2};
+ for(const c of cand){const st=small||N3()?'':roomState(c.r),bw=Math.max(c.r.n.length*7.6,st.length*6.6)+22,bh=small||N3()?26:40,bx={x0:c.x-bw/2,x1:c.x+bw/2,y0:c.y-bh/2,y1:c.y+bh/2};
   if(c.r.id!==S.sel&&placed.some(p=>p.x0<bx.x1+4&&bx.x0<p.x1+4&&p.y0<bx.y1+3&&bx.y0<p.y1+3))continue;placed.push(bx);
   o+=`<button class="lab${c.r.id===S.sel?' on':''}" data-lab="${esc(c.r.id)}" style="left:${c.x}px;top:${c.y}px"><b>${esc(c.r.n)}</b>${esc(st)}</button>`}
  bx.innerHTML=o;bx.classList.toggle('ghost',N3());
