@@ -10,7 +10,7 @@ import { GRID, NXT, TODAY, TYPES } from './ref';
 import { clone, commit, del, put, toast, undo, wq } from './save';
 import { build3, selectRoom } from './scene3d';
 import { $, BLOBS, C, CAP, DEFMETA, S, levels, meta, r3, roomsOf, uid, ymd } from './state';
-import { addLevel } from './tools';
+import { addLevel, delLevel } from './tools';
 import { V } from './vars';
 
 export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'}};
@@ -191,7 +191,7 @@ document.addEventListener('click',e=>{
   S.tool='select';commit(`${pl(rs.length,'pièce')} copiée${rs.length>1?'s':''}`,()=>rs.forEach(r=>put('rooms',{...r,id:uid('r')+Math.random().toString(36).slice(2,5),lvl:S.lvl,notes:'',floor:''})))}
  else if(d.lvlgo){S.lvl=d.lvlgo;S.sel=null;renderAll()}
  else if(d.lvldel){S.confirm={k:'lvl',id:d.lvldel};sheet()}
- else if(d.lvldel2){const id=d.lvldel2,rs=roomsOf(id),os=opens(id),es=devs(id),ps=pdevs(id);S.confirm=null;commit('Niveau supprimé',()=>{ps.forEach(x=>del('plomb',x.id));rs.forEach(r=>del('rooms',r.id));os.forEach(o=>del('openings',o.id));es.forEach(x=>del('elec',x.id));del('levels',id)})}
+ else if(d.lvldel2){delLevel(d.lvldel2)}
  else if(d.rdel){const id=d.rdel;S.sel=null;S.v={k:'home'};commit('Pièce supprimée',()=>del('rooms',id))}
  else if(d.dup){const r=C.rooms[d.dup],id=uid('r');commit('Pièce dupliquée',()=>put('rooms',{...r,id,n:r.n+' (copie)',x:r.x+.5,y:r.y+.5}));selectRoom(id)}
  else if(d.editplan){const r=C.rooms[d.editplan];if(!r)return;S.lvl=r.lvl;S.sel=r.id;S.tool='select';go('plan');S.v={k:'room',id:r.id};sheet()}

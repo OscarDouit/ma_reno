@@ -1,13 +1,14 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { openCalque, setLayer } from './calque';
-import { OK } from './openings';
-import { renderAll, sheet } from './panels';
+import { devs } from './elec';
+import { OK, opens } from './openings';
+import { pl, renderAll, sheet } from './panels';
 import { Z, ZMIN, drawPlan, fitPlan, zoomAt } from './plan';
-import { DK, NET, PL, dIcon, dKind } from './plomb';
-import { commit, put } from './save';
+import { DK, NET, PL, dIcon, dKind, pdevs } from './plomb';
+import { commit, del, put } from './save';
 import { CND, N3, build3, foc3 } from './scene3d';
-import { $, S, esc, levels, uid } from './state';
+import { $, C, S, esc, levels, roomsOf, uid } from './state';
 import { V } from './vars';
 
 export const IC={sel:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2l10 5-4.5 1.5L7 13z" fill="currentColor"/></svg>',
@@ -22,8 +23,20 @@ export const IC={sel:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidde
 const short=n=>String(n).replace(/rez[- ]de[- ]chauss[ée]e/i,'RDC').replace(/sous[- ]sol/i,'S-sol').replace(/^[ée]tage\s*/i,'Ét. ').trim();
 const lname=n=>`<span class="ln">${esc(n)}</span><span class="ls">${esc(short(n))}</span>`;
 const compact=()=>matchMedia('(max-width:860px)').matches;
+const TRASH='<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M6 4V2h4v2M4.5 4l.8 10h5.4l.8-10" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+/** Ce que contient un niveau, en clair (« 3 pièces, 2 ouvertures »). */
+function lvlContent(id){const n=[[roomsOf(id).length,'pièce'],[opens(id).length,'ouverture'],[devs(id).length+pdevs(id).length,'appareil']].filter(x=>x[0]);return n.map(x=>pl(x[0],x[1])).join(', ')}
+/** Supprime un niveau et tout ce qu'il contient (annulable). Le sol passe au niveau le plus proche si besoin. */
+export function delLevel(id){const l=C.levels[id],L=levels();if(!l||L.length<2)return;
+ const rs=roomsOf(id),os=opens(id),es=devs(id),ps=pdevs(id),rest=L.filter(x=>x.id!==id);
+ const near=rest.slice().sort((a,b)=>Math.abs(a.o-l.o)-Math.abs(b.o-l.o)||b.o-a.o)[0];
+ S.confirm=null;S.lvlAsk=null;S.lvlOpen=false;S.sel=null;S.selO=null;if(S.lvl===id)S.lvl=near.id;if(S.view3===id)S.view3='all';
+ commit(`« ${l.n} » supprimé`,()=>{ps.forEach(x=>del('plomb',x.id));rs.forEach(r=>del('rooms',r.id));os.forEach(o=>del('openings',o.id));es.forEach(x=>del('elec',x.id));del('levels',id);
+  if(l.ground&&!rest.some(x=>x.ground))put('levels',{...near,ground:true})})}
 function lvlStack(items,canAdd){
- return`<div class="tz-lvl"><div class="lvls${S.lvlOpen?' open':''}" role="group" aria-label="Niveaux">${canAdd?'<button class="addl" data-addlvl="1" title="Ajouter un étage au-dessus">+ Étage</button>':''}${items}${canAdd?'<button class="addl" data-addlvl="-1" title="Ajouter un sous-sol">+ Sous-sol</button>':''}</div></div>`}
+ const L=levels(),cur=C.levels[S.lvl],ask=S.lvlAsk&&S.lvlAsk===S.lvl&&cur,what=cur?lvlContent(cur.id):'';
+ const delb=canAdd&&cur&&L.length>1?(ask?`<div class="lvask" role="alert"><span>Supprimer « ${esc(cur.n)} »${what?` et ${esc(what)}`:''} ?</span><button class="b s dz" data-lvlrm="${esc(cur.id)}">Supprimer</button><button class="b s" data-lvlno>Garder</button></div>`:`<button class="dell" data-lvlask title="Supprimer le niveau « ${esc(cur.n)} »">${TRASH}<span class="ln">Supprimer ce niveau</span><span class="ls">Suppr.</span></button>`):'';
+ return`<div class="tz-lvl"><div class="lvls${S.lvlOpen?' open':''}" role="group" aria-label="Niveaux">${canAdd?'<button class="addl" data-addlvl="1" title="Ajouter un étage au-dessus">+ Étage</button>':''}${items}${canAdd?'<button class="addl" data-addlvl="-1" title="Ajouter un sous-sol">+ Sous-sol</button>':''}${delb}</div></div>`}
 export function toolsUI(){
  const L=levels(),t=$('#tools');
  if(!L.length||!S.ready){t.innerHTML='';$('#hint').innerHTML='';return}
@@ -56,6 +69,10 @@ export function addLevel(dir){const L=levels(),id=uid('l');let o,n,h=2.5,ground=
 export function init(){
 $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if((d.lvl&&d.lvl===S.lvl||d.v3&&d.v3===S.view3)&&compact()){S.lvlOpen=!S.lvlOpen;toolsUI();return}
+ if(d.lvlask!==undefined){if(lvlContent(S.lvl))S.lvlAsk=S.lvl;else delLevel(S.lvl);if(S.lvlAsk)toolsUI();return}
+ if(d.lvlrm){delLevel(d.lvlrm);S.lvlOpen=false;return}
+ if(d.lvlno!==undefined){S.lvlAsk=null;toolsUI();return}
+ S.lvlAsk=null;
  if(d.lvl||d.v3||d.addlvl!==undefined)S.lvlOpen=false;
  if(d.lvl){S.lvl=d.lvl;S.sel=null;S.selO=null;if(S.v.k==='open')S.v={k:'home'};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';if(S.v.k==='room')S.v={k:'home'};renderAll()}
  else if(d.addlvl!==undefined)addLevel(+d.addlvl<0?-1:1);

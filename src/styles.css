@@ -46,6 +46,15 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 440px;min-height:0}
 .lvls .all{margin-bottom:4px;border-bottom:1px solid var(--rule);border-radius:9px 9px 0 0}
 .lvls .addl{min-height:30px;font-size:13px;font-weight:700;color:var(--acc)}
 .lvls .addl:hover{color:var(--acc);background:var(--soft)}
+.lvls{position:relative}
+.lvls .dell{min-height:30px;font-size:12px;font-weight:600;color:var(--mute);display:flex;align-items:center;gap:6px;border-top:1px solid var(--rule);border-radius:0 0 9px 9px;margin-top:2px}
+.lvls .dell svg{flex:none}
+.lvls .dell:hover{color:var(--acc);background:var(--soft)}
+.lvask{position:absolute;left:calc(100% + 8px);bottom:0;width:240px;background:var(--paper);border-radius:12px;padding:12px;box-shadow:0 1px 0 #0000001a,0 10px 28px #00000024;display:flex;flex-wrap:wrap;gap:8px;font-size:14px;line-height:1.35;color:var(--ink)}
+.lvask span{flex:1 0 100%;font-weight:600}
+.lvls .lvask .b{min-height:34px;padding:0 12px;flex:1;justify-content:center;font-size:14px;color:var(--ink);border:1.5px solid var(--rule);background:var(--paper)}
+.lvls .lvask .dz{border-color:var(--acc);color:var(--acc)}
+.lvls .lvask .dz:hover{background:var(--acc);color:var(--paper)}
 .grp{display:inline-flex;background:var(--paper);border-radius:12px;padding:4px;gap:2px;box-shadow:0 1px 0 #0000001a,0 6px 18px #00000014;flex-wrap:wrap}
 .grp button{border:0;background:transparent;min-height:40px;padding:0 12px;border-radius:9px;font-weight:600;font-size:15px;color:var(--mute);display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
 .grp button:disabled{opacity:.35;cursor:default}
@@ -208,7 +217,8 @@ label.b{display:inline-flex;align-items:center;justify-content:center}
 @media(max-width:860px){.tz-top{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px;pointer-events:auto}.tz-top::-webkit-scrollbar{display:none}.grp{flex-wrap:nowrap;flex:none}
  .tz-lvl{top:64px;left:8px}.lvls{max-width:110px}.lvls button{min-height:36px;padding:0 10px;font-size:14px}.lvls .addl{font-size:12px;min-height:30px}
  .lvls .ln{display:none}.lvls .ls{display:block}
- .lvls:not(.open) button:not([aria-pressed=true]){display:none}
+ .lvls:not(.open) button:not([aria-pressed=true]),.lvls:not(.open) .lvask{display:none}
+ .lvask{width:210px}
  .lvls:not(.open) .gnd{margin-bottom:0}.lvls:not(.open) .gnd::after{display:none}
  .lvls:not(.open) [aria-pressed=true]{display:flex!important;align-items:center;gap:6px}
  .lvls:not(.open) [aria-pressed=true]::before{content:'';order:2;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
