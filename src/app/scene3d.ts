@@ -1,6 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
-import { area, roomCat, roomColor, roomState } from './derive';
+import { area, roomCat, roomColor, roomWork } from './derive';
 import { EK, ccol, cdevs, circs, devs, fr, live, roomAt, tab, ucol } from './elec';
 import { onWall, opMesh, opens, wallRun } from './openings';
 import { back, pl, sheet } from './panels';
@@ -219,12 +219,10 @@ export function vNet3(t){const L=plive().filter(d=>t==='ev'?PK[d.kind]?.ev:t==='
  <h3>${pl(L.length,'appareil')}</h3>${L.map(d=>{const c=pCalc(d),x=c[t];return`<button class="crow" data-pdev3="${esc(d.id)}"><i style="--c:${PCOL[t]}"></i><span><b>${esc(PK[d.kind].n)}</b><small>${esc(lvlName(d.lvl))}${x?` · ${t==='ev'?`PVC Ø${x.dia}${x.len?' · '+x.len+' m':''}`:`PER Ø${x.per}${x.len?' · '+x.len+' m':''}`}`:''}</small></span></button>`}).join('')}`}
 export function vCond(cd,sec,K,d){if(!cd)return'';const mt=cd.mate,mr=mt?roomAt(mt.lvl,mt.x,mt.y):null,mw=mt?`${mr?mr.n:'?'}${mt.lvl!==d.lvl?' ('+lvlName(mt.lvl)+')':''}`:'';return`<h3>Raccordement</h3><div class="conds">${cd.map(k=>`<div><i style="background:${CND[k][1]}"></i><span><b>${CND[k][0]}</b><small>Fil ${CND[k][2]} · ${fr(sec)} mm²</small></span></div>`).join('')}</div>
  ${mt?`<p class="note">Va-et-vient couplé avec celui de <b>${esc(mw)}</b> : deux navettes relient les deux interrupteurs en passant par les boîtes de dérivation. ${cd[0]==='P'?'Ce côté reçoit la phase.':'Ce côté renvoie le retour lampe vers les points lumineux.'}</p>`:K&&K.f==='cmd'?'<p class="note">L\'interrupteur coupe la phase : le retour lampe repart vers le point lumineux. Pas de neutre à l\'interrupteur.</p>':K&&K.f==='light'&&cd[0]==='R'?'<p class="note">La phase arrive commandée par l\'interrupteur (retour lampe) ; neutre et terre viennent directement du circuit.</p>':'<p class="note">Couleurs imposées : bleu clair pour le neutre, vert/jaune pour la terre ; la phase peut être de toute autre couleur.</p>'}`}
-/* Repères d'état posés au milieu des pièces (mode « Couleurs des travaux ») : panneau de chantier, cône, pot de peinture, drapeau. */
+/* Repères d'état posés au milieu des pièces (mode « Couleurs des travaux ») : panneau de chantier, cône, drapeau. */
 export const MARK={
  doing:['En travaux','<path d="M32 3Q34 3 35 5L61 52Q63 57 58 57H6Q1 57 3 52L29 5Q30 3 32 3Z" fill="#e3242b" stroke="#16171b" stroke-width="1.4"/><path d="M32 15 51 49H13Z" fill="#ffd400"/><circle cx="28" cy="27.5" r="2.8" fill="#16171b"/><path d="M28 31 30.5 39M30.5 39 27 46M30.5 39 33 46M28.5 33 34 39.5" stroke="#16171b" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="M33 38 39.5 44.5" stroke="#16171b" stroke-width="1.3"/><path d="M37 47Q41 40 46 47Z" fill="#16171b"/><path d="M19 47H45" stroke="#16171b" stroke-width="1.2"/><rect x="30.6" y="57" width="2.8" height="17" fill="#7d828a"/><rect x="21" y="73" width="22" height="5" rx="2.5" fill="#16171b"/>'],
- heavy:['À rénover','<rect x="12" y="72" width="40" height="6" rx="2" fill="#2b2b2b"/><path d="M28 10Q32 6 36 10L48 72H16Z" fill="#ff6a1a" stroke="#b8430a" stroke-width="1"/><path d="M24.2 28H39.8L41.6 38H22.4ZM20.4 50H43.6L45.4 60H18.6Z" fill="#fff"/>'],
- light:['À rafraîchir','<path d="M14 44H44V74Q44 77 41 77H17Q14 77 14 74Z" fill="#d9dde3" stroke="#16171b" stroke-width="1.6"/><ellipse cx="29" cy="44" rx="15" ry="4" fill="#4fa3e0" stroke="#16171b" stroke-width="1.6"/><path d="M20 47V56Q20 58 22 58Q24 58 24 56V48" fill="#4fa3e0"/><rect x="28" y="10" width="28" height="11" rx="5" fill="#4fa3e0" stroke="#16171b" stroke-width="1.6"/><path d="M50 21V28H38V40" fill="none" stroke="#16171b" stroke-width="3" stroke-linejoin="round"/>'],
- plan:['Travaux prévus','<ellipse cx="32" cy="76" rx="26" ry="3" fill="#16171b33"/><path d="M22 46V38Q22 35 25 35H39Q42 35 42 38V46" fill="none" stroke="#16171b" stroke-width="3.5"/><rect x="6" y="46" width="52" height="28" rx="3" fill="#d63a2f" stroke="#16171b" stroke-width="1.6"/><path d="M6 56H58" stroke="#16171b" stroke-width="1.6"/><rect x="28" y="53" width="8" height="6" rx="1" fill="#c9ced4" stroke="#16171b" stroke-width="1.2"/>'],
+ todo:['Travaux à venir','<rect x="12" y="72" width="40" height="6" rx="2" fill="#2b2b2b"/><path d="M28 10Q32 6 36 10L48 72H16Z" fill="#ff6a1a" stroke="#b8430a" stroke-width="1"/><path d="M24.2 28H39.8L41.6 38H22.4ZM20.4 50H43.6L45.4 60H18.6Z" fill="#fff"/>'],
  done:['Terminée','<ellipse cx="20" cy="76" rx="10" ry="3" fill="#16171b55"/><path d="M20 8V76" stroke="#5b5f66" stroke-width="3" stroke-linecap="round"/><path d="M21 9H55L48 21L55 33H21Z" fill="#1f8a4c"/><path d="M29 21 34 26 44 15" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>']};
 export const markSvg=(k,w=64,h=80)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 80" width="${w}" height="${h}">${MARK[k][1]}</svg>`;
 /* Repères en volume : géométries partagées (gardées entre deux reconstructions), textures SVG pour la face du panneau et le drapeau. */
@@ -252,32 +250,16 @@ const MKB={
   mk(geo('post',()=>new THREE.CylinderGeometry(.016,.016,1,12)),mat('#8a8f98',{metalness:.4,roughness:.5}),0,by/2,-.026,g).scale.y=by;
   for(const r of[0,Math.PI/2])mk(geo('foot',()=>new THREE.BoxGeometry(.36,.05,.08)),mat('#26272b'),0,.025,-.026,g).rotation.y=r+.6},
  // cône de signalisation avec bandes réfléchissantes
- heavy(g){mk(geo('cnB',()=>new THREE.BoxGeometry(.34,.035,.34)),mat('#26272b'),0,.0175,0,g);
+ todo(g){mk(geo('cnB',()=>new THREE.BoxGeometry(.34,.035,.34)),mat('#26272b'),0,.0175,0,g);
   mk(geo('cn',()=>new THREE.CylinderGeometry(.022,.13,.56,24,1,true)),mat('#ff6a1a',{roughness:.6,side:THREE.DoubleSide}),0,.315,0,g);
   for(const[y0,y1]of[[.2,.27],[.36,.42]]){const r0=.13-(y0-.035)/.56*.108,r1=.13-(y1-.035)/.56*.108;
    mk(geo('bd'+y0,()=>new THREE.CylinderGeometry(r1+.002,r0+.002,y1-y0,24,1,true)),mat('#f4f4f2',{roughness:.35}),0,(y0+y1)/2,0,g)}},
- // pot de peinture et rouleau posé dessus
- light(g){mk(geo('pot',()=>new THREE.CylinderGeometry(.13,.12,.26,24)),mat('#cfd4da',{metalness:.35,roughness:.45}),0,.13,0,g);
-  mk(geo('paint',()=>new THREE.CylinderGeometry(.118,.118,.01,24)),mat('#4fa3e0',{roughness:.3}),0,.258,0,g);
-  mk(geo('rim',()=>new THREE.TorusGeometry(.125,.008,8,28)),mat('#aab0b7',{metalness:.5}),0,.26,0,g).rotation.x=Math.PI/2;
-  const rl=new THREE.Group();rl.position.set(.02,.33,0);rl.rotation.z=-.35;g.add(rl);
-  mk(geo('roll',()=>new THREE.CylinderGeometry(.045,.045,.24,18)),mat('#4fa3e0',{roughness:.9}),0,0,0,rl).rotation.x=Math.PI/2;
-  mk(geo('arm',()=>new THREE.CylinderGeometry(.008,.008,.12,8)),mat('#5b5f66',{metalness:.5}),.06,0,.13,rl).rotation.z=Math.PI/2;
-  mk(geo('hdl',()=>new THREE.CylinderGeometry(.016,.016,.22,10)),mat('#26272b'),.16,.09,.13,rl).rotation.z=-.9},
- // caisse à outils fermée : des travaux sont prévus dans une pièce en bon état
- plan(g){const red=mat('#d63a2f',{roughness:.45,metalness:.15}),dk=mat('#26272b',{roughness:.6}),me=mat('#c9ced4',{metalness:.6,roughness:.35});
-  mk(geo('tbB',()=>new THREE.BoxGeometry(.46,.17,.22)),red,0,.085,0,g);
-  mk(geo('tbL',()=>new THREE.BoxGeometry(.47,.06,.23)),red,0,.2,0,g);
-  mk(geo('tbJ',()=>new THREE.BoxGeometry(.472,.012,.232)),dk,0,.172,0,g);
-  for(const x of[-.14,.14])mk(geo('tbC',()=>new THREE.BoxGeometry(.04,.05,.02)),me,x,.175,.116,g);
-  for(const x of[-.09,.09])mk(geo('tbP',()=>new THREE.BoxGeometry(.025,.07,.025)),dk,x,.26,0,g);
-  mk(geo('tbH',()=>new THREE.CylinderGeometry(.014,.014,.2,10)),dk,0,.295,0,g).rotation.z=Math.PI/2},
  // fanion « terminé » sur un mât
  done(g){mk(geo('fB',()=>new THREE.CylinderGeometry(.09,.1,.04,20)),mat('#26272b'),0,.02,0,g);
   mk(geo('fP',()=>new THREE.CylinderGeometry(.012,.012,.9,10)),mat('#8a8f98',{metalness:.4}),0,.45,0,g);
   mk(geo('fF',()=>new THREE.PlaneGeometry(.34,.24)),svgMat('flag',FLAG_FACE,{side:THREE.DoubleSide}),.18,.76,0,g)}};
 function roomMark(r,y){const k=roomCat(r);if(!MKB[k])return;const g=new THREE.Group(),s=Math.max(.55,Math.min(1.1,Math.min(r.w,r.d)*.55));
- MKB[k](g);g.scale.setScalar(k==='light'||k==='plan'?s*1.35:s);g.position.set(r.x+r.w/2,y+.002,r.y+r.d/2);if(k==='doing'||k==='done')(G3.marks||(G3.marks=[])).push(g);G3.grp.add(g)}
+ MKB[k](g);g.scale.setScalar(s);g.position.set(r.x+r.w/2,y+.002,r.y+r.d/2);if(k==='doing'||k==='done')(G3.marks||(G3.marks=[])).push(g);G3.grp.add(g)}
 /** Le panneau et le fanion se tournent vers la caméra (rotation autour de la verticale seulement). */
 function faceMarks(){if(!G3.marks)return;const c=G3.cam.position;G3.marks=G3.marks.filter(g=>g.parent);for(const g of G3.marks){const p=new THREE.Vector3();g.getWorldPosition(p);g.rotation.y=Math.atan2(c.x-p.x,c.z-p.z)}}
 export function build3(fit){
@@ -338,7 +320,7 @@ export function labels3(){
   const mk=!N3()&&S.color!=='type'&&MARK[roomCat(r)],v=new THREE.Vector3(r.x+r.w/2,E[l.id]+i*gap+(mk?Math.max(.55,Math.min(1.1,Math.min(r.w,r.d)*.55))*1.05+.3:.3),r.y+r.d/2).project(G3.cam);const x=(v.x+1)/2*W,y=(1-v.y)/2*H;if(x<0||y<0||x>W||y>H)continue;
   cand.push({r,x,y,pr:(r.id===S.sel?1e6:0)+area(r)})}});
  const placed=[],small=W<520;cand.sort((a,b)=>b.pr-a.pr);
- for(const c of cand){const st=small||N3()?'':roomState(c.r),bw=Math.max(c.r.n.length*7.6,st.length*6.6)+22,bh=small||N3()?26:40,bx={x0:c.x-bw/2,x1:c.x+bw/2,y0:c.y-bh/2,y1:c.y+bh/2};
+ for(const c of cand){const st=small||N3()?'':roomWork(c.r),bw=Math.max(c.r.n.length*7.6,st.length*6.6)+22,bh=small||N3()?26:40,bx={x0:c.x-bw/2,x1:c.x+bw/2,y0:c.y-bh/2,y1:c.y+bh/2};
   if(c.r.id!==S.sel&&placed.some(p=>p.x0<bx.x1+4&&bx.x0<p.x1+4&&p.y0<bx.y1+3&&bx.y0<p.y1+3))continue;placed.push(bx);
   o+=`<button class="lab${c.r.id===S.sel?' on':''}" data-lab="${esc(c.r.id)}" style="left:${c.x}px;top:${c.y}px"><b>${esc(c.r.n)}</b>${esc(st)}</button>`}
  bx.innerHTML=o;bx.classList.toggle('ghost',N3());
