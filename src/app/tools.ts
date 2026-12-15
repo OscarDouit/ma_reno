@@ -7,10 +7,20 @@ import { pl, renderAll, sheet } from './panels';
 import { Z, ZMIN, drawPlan, fitPlan, ovCol, pshow, zoomAt } from './plan';
 import { DK, NET, PK, PL, dIcon, dKind, pdevs, plive } from './plomb';
 import { commit, del, put } from './save';
-import { CND, N3, PCOL, PNAME, build3, foc3, v3set } from './scene3d';
+import { CND, N3, PCOL, PNAME, build3, foc3, v3set, visLevels } from './scene3d';
+import { TYPES } from './ref';
+import { roomInfo } from './derive';
 import { WT, endChain, wallsOf } from './walls';
 const XI='<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 2l6 6M8 2 2 8" stroke="currentColor" stroke-width="1.8"/></svg>';
 /** Barre de légende de la vue 3D : les usages sont des pastilles cliquables qui déplient la liste de leurs circuits (au-dessus de la barre). */
+/* Légende des couleurs de pièces (vue maison) : types présents, ou états de travaux. */
+function roomLeg(R){const n={},chip=(c,t,k)=>`<span class="lgr${k?' '+k:''}"><i style="--c:${c}"></i>${t}${n[t]>1?`<small>${n[t]}</small>`:''}</span>`;
+ if(S.color==='type'){const ks=[];for(const r of R){const k=TYPES[r.type]?r.type:'autre';if(!(k in n)){n[k]=0;ks.push(k)}n[k]++}
+  return`<div class="lgrs" aria-label="Couleurs des pièces">${ks.map(k=>{n[TYPES[k].n]=n[k];return chip(TYPES[k].c,TYPES[k].n)}).join('')}</div>`}
+ const cat=r=>{const s=roomInfo(r.id).s;if(s==='doing')return'doing';if(s==='done')return'done';if(s==='todo')return r.cond==='bon'?'light':'heavy';return r.cond==='renover'?'heavy':r.cond==='rafraichir'?'light':'ok'};
+ const D={doing:['#ffd23f','En travaux'],heavy:['#b8a486','À rénover'],light:['#d9ccb1','À rafraîchir'],done:['','Terminée'],ok:['','Rien à faire']};
+ for(const r of R){const c=cat(r);n[D[c][1]]=(n[D[c][1]]||0)+1}
+ return`<div class="lgrs" aria-label="Couleurs des travaux">${Object.entries(D).filter(([,d])=>n[d[1]]).map(([k,d])=>chip(d[0]||'var(--mix)',d[1],d[0]?'':'mix')).join('')}</div>`}
 function legend(){const F=foc3(),fc=F&&F.k==='circ'?F.id:null,cur=fc&&C.circuits[fc],o=[];
  if(S.n3.e){const CL=circs().filter(c=>c.type!=='com'&&cdevs(c).length);
   if(cur)o.push(`<button class="lgx" data-c3="" title="Revoir tous les circuits" style="--c:${ucol(cur)}"><i></i><span>${esc(cur.n||'Circuit')}</span>${XI}</button>`);
@@ -23,6 +33,7 @@ function legend(){const F=foc3(),fc=F&&F.k==='circ'?F.id:null,cur=fc&&C.circuits
   for(const t of['ef','ec','ev']){const L=P.filter(d=>inNet(d,t));if(!L.length)continue;const k='p'+t,op=S.ugOpen===k,has=F&&F.k==='pt'&&F.t===t||pd&&inNet(pd,t);
    o.push(`<div class="lgw"><button class="lgc${has?' has':''}" data-ug="${k}" aria-expanded="${op}" style="--c:${PCOL[t]}"><i></i>${PNAME[t]}<small>${L.length}</small></button>${op?`<div class="lgp" role="menu"><b>${PNAME[t]}</b><button data-p3="net:${t}" role="menuitem" aria-pressed="${!!(F&&F.k==='pt'&&F.t===t)}"><span>Tout le réseau</span><small>${pl(L.length,'appareil')}</small></button>${L.map(d=>`<button data-p3="${esc(d.id)}" role="menuitem" aria-pressed="${!!(pd&&pd.id===d.id)}"><span>${esc(PK[d.kind]?.n||'Appareil')}</span><small>${esc(where(d))}</small></button>`).join('')}</div>`:''}</div>`)}}
  if(S.n3.e&&(S.pnt||cur))o.push(`<span class="lgs cnd">${Object.values(CND).map(c=>`<i style="--c:${c[1]}"></i>${c[0]}`).join('')}</span>`);
+ if(!S.n3.e&&!S.n3.p){const R=visLevels().flatMap(l=>roomsOf(l.id));if(R.length)o.push(roomLeg(R))}
  return o.length?`<div class="tz-bot"><div class="lgb">${o.join('')}</div></div>`:''}
 import { $, C, S, UNITS, esc, fmtN, levels, lvlName, roomsOf, uid, unit } from './state';
 import { V } from './vars';
