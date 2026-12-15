@@ -50,3 +50,9 @@ export async function entries<T = unknown>(store: Store, prefix: string): Promis
   const [keys, values] = await Promise.all([wrap(os.getAllKeys(range)), wrap(os.getAll(range))]);
   return keys.map((k, i) => [String(k), values[i] as T]);
 }
+
+/** Efface toutes les entrées dont la clé commence par `prefix`. */
+export async function clearPrefix(store: Store, prefix: string): Promise<void> {
+  const db = await open();
+  await wrap(db.transaction(store, 'readwrite').objectStore(store).delete(IDBKeyRange.bound(prefix, prefix + '￿')));
+}

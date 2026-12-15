@@ -4,6 +4,7 @@ import './account.css';
 import * as idb from '../platform/idb';
 import { sb } from '../platform/supabase';
 import { choose, mode, pref, ROLES, type Role } from './session';
+import { TYPES } from '../app/ref';
 
 type House = { id: string; name: string; role: Role };
 const esc = (s: unknown) =>
@@ -11,7 +12,7 @@ const esc = (s: unknown) =>
 const logo = `<svg width="40" height="40" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 13 14 4l11 9v12H3z" fill="var(--ink)"/><rect x="11" y="16" width="6" height="9" fill="var(--acc)"/></svg>`;
 
 let root: HTMLElement | null = null;
-function show(html: string, opts: { closable?: boolean } = {}) {
+function show(html: string, opts: { closable?: boolean; page?: boolean } = {}) {
   if (!root) {
     root = document.createElement('div');
     root.className = 'gate';
@@ -19,7 +20,11 @@ function show(html: string, opts: { closable?: boolean } = {}) {
     root.setAttribute('aria-modal', 'true');
     document.body.append(root);
   }
-  root.innerHTML = `<div class="gcard">${opts.closable ? '<button class="gx" data-close aria-label="Fermer">×</button>' : ''}${html}</div>`;
+  root.classList.toggle('page', !!opts.page);
+  root.innerHTML = opts.page
+    ? html
+    : `<div class="gcard">${opts.closable ? '<button class="gx" data-close aria-label="Fermer">×</button>' : ''}${html}</div>`;
+  root.scrollTop = 0;
   root.querySelector<HTMLElement>('[autofocus]')?.focus();
   return root;
 }
@@ -82,10 +87,11 @@ async function afterLogin(email: string) {
     pref.invite = null;
     const { data, error } = await sb!.rpc('join_house', { invite_code: code });
     if (error) {
-      housesScreen(email, "Cette invitation n'est plus valable : demandez un nouveau lien.");
+      homeScreen(email, "Cette invitation n'est plus valable : demandez un nouveau lien.");
       return;
     }
     pref.house = data as string;
+    sessionStorage.setItem(TAB, data as string);
   }
   let houses: House[];
   try {
@@ -98,14 +104,30 @@ async function afterLogin(email: string) {
     $('[data-retry]').onclick = () => afterLogin(email);
     return;
   }
-  const cur = houses.find((h) => h.id === pref.house) ?? (houses.length === 1 ? houses[0] : null);
+  // Un rechargement de l'onglet rouvre la même maison ; une nouvelle ouverture de l'app passe par l'accueil.
+  const cur = houses.find((h) => h.id === sessionStorage.getItem(TAB));
   if (cur) return open(cur, email);
-  if (!houses.length) return createScreen(email, true);
-  housesScreen(email);
+  if (!houses.length && !(await localHouse()).length) return createScreen(email, true);
+  homeScreen(email);
+}
+
+const TAB = 'mareno.tab';
+/** Revenir à l'accueil (depuis une maison ouverte). */
+function goHome() {
+  sessionStorage.removeItem(TAB);
+  location.reload();
+}
+function openById(h: House, email: string) {
+  if (mode) {
+    pref.house = h.id;
+    sessionStorage.setItem(TAB, h.id);
+    location.reload();
+  } else open(h, email);
 }
 
 function open(h: House, email: string) {
   pref.house = h.id;
+  sessionStorage.setItem(TAB, h.id);
   localStorage.setItem('mareno.last', JSON.stringify(h));
   hide();
   choose({ kind: 'house', house: h.id, name: h.name, role: h.role, email });
@@ -210,38 +232,158 @@ sb?.auth.onAuthStateChange((ev, s) => {
 });
 
 // ------------------------------------------------------------------ maisons
-async function housesScreen(email: string, msg = '') {
-  let houses: House[] = [];
-  try {
-    houses = await myHouses();
-  } catch {
-    msg ||= 'Impossible de charger vos maisons : vérifiez la connexion.';
+// ------------------------------------------------------------------ accueil : mes maisons
+type Summary = House & {
+  created_at: string; updated_at: string; owner_email: string | null; members: number; levels: number;
+  rooms: number; area: number; tasks: number; tasks_done: number; tasks_doing: number; budget: number; spent: number;
+  plan: [number, number, number, number, string][];
+};
+const eur = (n: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(+n || 0);
+const plural = (n: number, w: string) => `${n.toLocaleString('fr-FR')} ${w}${n > 1 ? 's' : ''}`;
+function ago(iso: string) {
+  const s = (Date.parse(iso) - Date.now()) / 1000, rtf = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' });
+  for (const [u, k] of [['year', 31536000], ['month', 2592000], ['week', 604800], ['day', 86400], ['hour', 3600], ['minute', 60]] as const)
+    if (Math.abs(s) >= k) return rtf.format(Math.round(s / k), u);
+  return "à l'instant";
+}
+
+/** Miniature du plan : les pièces du rez-de-chaussée, à leurs couleurs. */
+function thumb(plan: Summary['plan']) {
+  if (!plan.length) return `<svg viewBox="0 0 160 100" aria-hidden="true"><text x="80" y="54" text-anchor="middle">Plan à dessiner</text></svg>`;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y, w, d] of plan) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + w); y1 = Math.max(y1, y + d); }
+  const pad = Math.max(x1 - x0, y1 - y0) * 0.12 + 0.5, W = x1 - x0 + 2 * pad, H = y1 - y0 + 2 * pad;
+  const sw = Math.max(W, H) / 110;
+  return `<svg viewBox="${x0 - pad} ${y0 - pad} ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${plan
+    .map(([x, y, w, d, t]) => `<rect x="${x}" y="${y}" width="${w}" height="${d}" fill="${(TYPES as any)[t]?.c ?? '#ddd'}" stroke="var(--ink)" stroke-width="${sw}"${t === 'exterieur' ? ` stroke-dasharray="${sw * 3}" fill-opacity=".45"` : ''}/>`)
+    .join('')}</svg>`;
+}
+
+function card(h: Summary) {
+  const own = h.role === 'proprietaire';
+  const done = h.tasks ? (h.tasks_done / h.tasks) * 100 : 0, doing = h.tasks ? (h.tasks_doing / h.tasks) * 100 : 0;
+  const facts = [h.rooms ? plural(h.rooms, 'pièce') : 'Aucune pièce', h.area ? `${(+h.area).toLocaleString('fr-FR')} m²` : '', h.levels > 1 ? plural(h.levels, 'niveau').replace('niveaus', 'niveaux') : '']
+    .filter(Boolean).join(' · ');
+  return `<article class="hcard" data-id="${esc(h.id)}">
+   <button class="hthumb" data-open aria-label="Ouvrir ${esc(h.name)}">${thumb(h.plan ?? [])}</button>
+   <div class="hbody">
+    <div class="htop"><h3>${esc(h.name)}</h3><button class="hmore" data-more aria-label="Actions pour ${esc(h.name)}" aria-expanded="false">⋯</button></div>
+    <p class="hfacts">${facts}</p>
+    ${h.tasks ? `<div class="hprog" role="img" aria-label="${h.tasks_done} tâches terminées sur ${h.tasks}"><span style="width:${done}%"></span><span class="doing" style="width:${doing}%"></span></div>
+    <p class="hfacts">${plural(h.tasks_done, 'tâche')} terminée${h.tasks_done > 1 ? 's' : ''} sur ${h.tasks}${h.budget ? ` · ${eur(h.budget)} prévus` : ''}${h.spent ? `, ${eur(h.spent)} dépensés` : ''}</p>` : '<p class="hfacts">Pas encore de travaux planifiés</p>'}
+    <p class="hfoot">${own ? '' : `<span class="hrole">${ROLES[h.role].n}</span>${h.owner_email ? ` chez ${esc(h.owner_email)} · ` : ' · '}`}${h.members > 1 ? plural(h.members, 'membre') + ' · ' : ''}modifiée ${ago(h.updated_at)}</p>
+   </div>
+   <div class="hmenu" hidden>
+    <button data-open>Ouvrir</button>
+    ${own || h.role === 'coproprietaire' ? '<button data-ren>Renommer</button>' : ''}
+    ${own ? '<button data-del class="danger">Supprimer…</button>' : '<button data-leave class="danger">Quitter cette maison…</button>'}
+   </div>
+   <div class="hask" hidden></div>
+  </article>`;
+}
+
+async function homeScreen(email: string, msg = '') {
+  show(`<div class="hwrap"><p class="kick">Chargement de vos maisons…</p></div>`, { page: true });
+  let list: Summary[] = [];
+  const { data, error } = await sb!.rpc('house_summaries');
+  if (!error) list = (data ?? []) as Summary[];
+  else {
+    // Ancienne base (0002 pas encore appliquée) : liste simple.
+    try {
+      list = (await myHouses()).map((h) => ({ ...h, created_at: '', updated_at: new Date().toISOString(), owner_email: null, members: 1, levels: 0, rooms: 0, area: 0, tasks: 0, tasks_done: 0, tasks_doing: 0, budget: 0, spent: 0, plan: [] }));
+    } catch {
+      msg ||= 'Impossible de charger vos maisons : vérifiez la connexion.';
+    }
   }
-  const closable = mode?.kind === 'house';
-  show(`<p class="kick">${esc(email)}</p><h1>Vos maisons</h1>
-  <p class="gmsg" role="alert" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
-  <ul class="glist">${houses
-    .map((h) => `<li><button data-house="${esc(h.id)}" aria-current="${mode?.kind === 'house' && mode.house === h.id}"><b>${esc(h.name)}</b><span>${ROLES[h.role].n}</span></button></li>`)
-    .join('')}</ul>
-  <button class="b p w" data-new>Nouvelle maison</button>
-  <button class="glink" data-out>Se déconnecter</button>`, { closable });
-  root!.querySelectorAll<HTMLElement>('[data-house]').forEach((b) => (b.onclick = () => {
-    const h = houses.find((x) => x.id === b.dataset.house)!;
-    if (mode) {
-      pref.house = h.id;
-      location.reload();
-    } else open(h, email);
-  }));
-  $('[data-new]').onclick = () => createScreen(email, false);
+  const mine = list.filter((h) => h.role === 'proprietaire'), shared = list.filter((h) => h.role !== 'proprietaire');
+  const local = await localHouse();
+  const lrooms = local.filter(([k]) => k.startsWith('house/local/rooms/')).length;
+  show(`<header class="hbar"><div class="glogo">${logo}<span>Ma Réno</span></div>
+   <div class="hme"><span>${esc(email)}</span><button class="glink" data-out>Se déconnecter</button></div></header>
+  <div class="hwrap">
+   <h1>Mes maisons</h1>
+   <p class="lead">${list.length ? `${plural(mine.length, 'maison')} à vous${shared.length ? `, ${shared.length} partagée${shared.length > 1 ? 's' : ''} avec vous` : ''}.` : 'Créez votre première maison pour commencer.'}</p>
+   <p class="gmsg" role="alert" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
+   <div class="hgrid">
+    ${mine.map(card).join('')}
+    <button class="hnew" data-new><span aria-hidden="true">+</span><b>Nouvelle maison</b><small>Un plan, des travaux, un budget</small></button>
+    ${local.length ? `<button class="hnew hlocal" data-import><b>Sur cet appareil</b><small>Une maison dessinée sans compte${lrooms ? ` (${plural(lrooms, 'pièce')})` : ''}. L'ajouter à votre compte.</small></button>` : ''}
+   </div>
+   ${shared.length ? `<h2>Partagées avec moi</h2><div class="hgrid">${shared.map(card).join('')}</div>` : ''}
+   <p class="note">Pour rejoindre la maison de quelqu'un, ouvrez le lien d'invitation qu'il vous a envoyé.</p>
+  </div>`, { page: true });
+
   $('[data-out]').onclick = signOut;
-  if (closable) $('[data-close]').onclick = hide;
+  $('[data-new]').onclick = () => createScreen(email, false, false);
+  root!.querySelector<HTMLElement>('[data-import]')?.addEventListener('click', () => createScreen(email, false, true));
+  const closeMenus = (except?: Element) => root!.querySelectorAll('.hcard').forEach((c) => {
+    if (c === except) return;
+    c.querySelector<HTMLElement>('.hmenu')!.hidden = true;
+    c.querySelector('[data-more]')!.setAttribute('aria-expanded', 'false');
+  });
+  root!.onclick = (e) => { if (!(e.target as Element).closest('.hcard')) closeMenus(); };
+  root!.querySelectorAll<HTMLElement>('.hcard').forEach((c) => {
+    const h = list.find((x) => x.id === c.dataset.id)!;
+    const menu = c.querySelector<HTMLElement>('.hmenu')!, ask = c.querySelector<HTMLElement>('.hask')!;
+    c.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => (b.onclick = () => openById(h, email)));
+    c.querySelector<HTMLElement>('[data-more]')!.onclick = (e) => {
+      e.stopPropagation();
+      closeMenus(c);
+      menu.hidden = !menu.hidden;
+      (e.currentTarget as HTMLElement).setAttribute('aria-expanded', String(!menu.hidden));
+    };
+    const confirm = (html: string, act: () => PromiseLike<{ error: unknown }>, fail: string) => {
+      menu.hidden = true;
+      ask.hidden = false;
+      ask.innerHTML = html + `<div class="row2"><button class="b s" data-no>Annuler</button><button class="b s p" data-yes>Confirmer</button></div><p class="gmsg" hidden></p>`;
+      ask.querySelector<HTMLElement>('[data-no]')!.onclick = () => (ask.hidden = true);
+      ask.querySelector<HTMLElement>('[data-yes]')!.onclick = async () => {
+        const inp = ask.querySelector<HTMLInputElement>('input');
+        if (inp && inp.dataset.must && inp.value.trim().toLowerCase() !== inp.dataset.must.toLowerCase()) {
+          inp.focus();
+          return;
+        }
+        ask.querySelectorAll('button').forEach((b) => (b.disabled = true));
+        const { error } = await act();
+        if (error) {
+          const m = ask.querySelector<HTMLElement>('.gmsg')!;
+          m.textContent = fail;
+          m.hidden = false;
+          ask.querySelectorAll('button').forEach((b) => (b.disabled = false));
+          return;
+        }
+        if (sessionStorage.getItem(TAB) === h.id) sessionStorage.removeItem(TAB);
+        if (pref.house === h.id) pref.house = null;
+        homeScreen(email);
+      };
+      ask.querySelector<HTMLElement>('input,[data-yes]')!.focus();
+    };
+    c.querySelector<HTMLElement>('[data-ren]')?.addEventListener('click', () =>
+      confirm(`<label>Nouveau nom<input class="f" maxlength="80" value="${esc(h.name)}"></label>`,
+        () => sb!.rpc('rename_house', { h: h.id, new_name: ask.querySelector('input')!.value }),
+        "La maison n'a pas pu être renommée."));
+    c.querySelector<HTMLElement>('[data-del]')?.addEventListener('click', () =>
+      confirm(`<p><b>Supprimer « ${esc(h.name)} » ?</b> Le plan, les travaux, le budget et les fichiers seront effacés pour ${h.members > 1 ? `ses ${h.members} membres` : 'de bon'}. C'est définitif.</p>
+        <label>Tapez le nom de la maison pour confirmer<input class="f" data-must="${esc(h.name)}" autocomplete="off"></label>`,
+        async () => {
+          await sb!.storage.from('assets').list(h.id, { limit: 1000 }).then(({ data }) =>
+            data?.length ? sb!.storage.from('assets').remove(data.map((f) => `${h.id}/${f.name}`)) : null).catch(() => {});
+          return sb!.from('houses').delete().eq('id', h.id);
+        },
+        "La maison n'a pas pu être supprimée."));
+    c.querySelector<HTMLElement>('[data-leave]')?.addEventListener('click', () =>
+      confirm(`<p><b>Quitter « ${esc(h.name)} » ?</b> Elle disparaîtra de vos maisons. Pour y revenir, il faudra une nouvelle invitation.</p>`,
+        () => sb!.rpc('leave_house', { h: h.id }),
+        'Impossible de quitter cette maison.'));
+  });
+  if (!list.length && !local.length) $('[data-new]').focus();
 }
 
 async function localHouse() {
   return idb.entries<Record<string, unknown>>('docs', 'house/local/').catch(() => []);
 }
 
-async function createScreen(email: string, first: boolean) {
+async function createScreen(email: string, first: boolean, importIt = true) {
   const local = await localHouse();
   const rooms = local.filter(([k]) => k.startsWith('house/local/rooms/')).length;
   const meta = local.find(([k]) => k === 'house/local/meta/house')?.[1] as { name?: string } | undefined;
@@ -249,14 +391,14 @@ async function createScreen(email: string, first: boolean) {
   <p class="lead">Donnez-lui un nom : son adresse, la ville, ou simplement « La maison ».</p>
   <form class="gform">
    <label>Nom<input class="f" name="n" maxlength="80" value="${esc(meta?.name && meta.name !== 'Ma maison' ? meta.name : '')}" placeholder="Ex. : Maison de Saint-Malo" required autofocus></label>
-   ${local.length ? `<label class="gcheck"><input type="checkbox" name="imp" checked> Reprendre la maison dessinée sur cet appareil${rooms ? ` (${rooms} pièce${rooms > 1 ? 's' : ''})` : ''}</label>` : ''}
+   ${local.length ? `<label class="gcheck"><input type="checkbox" name="imp" ${importIt ? 'checked' : ''}> Reprendre la maison dessinée sur cet appareil${rooms ? ` (${rooms} pièce${rooms > 1 ? 's' : ''})` : ''}</label>` : ''}
    <p class="gmsg" role="alert" hidden></p>
    <button class="b p w" type="submit">Créer la maison</button>
   </form>
   ${first ? '<button class="glink" data-out>Se déconnecter</button>' : '<button class="glink" data-back>Retour</button>'}`);
   const form = $<HTMLFormElement>('form');
   root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', signOut);
-  root!.querySelector<HTMLElement>('[data-back]')?.addEventListener('click', () => housesScreen(email));
+  root!.querySelector<HTMLElement>('[data-back]')?.addEventListener('click', () => homeScreen(email));
   form.onsubmit = async (e) => {
     e.preventDefault();
     const name = (form.n as HTMLInputElement).value.trim() || 'Ma maison';
@@ -279,11 +421,8 @@ async function createScreen(email: string, first: boolean) {
       busy(btn, false);
       return say("Une partie de la maison n'a pas pu être envoyée. Vous pouvez l'ouvrir et réessayer plus tard. " + String((err as Error)?.message ?? ''));
     }
-    const h: House = { id: data.id, name: data.name, role: 'proprietaire' };
-    if (mode) {
-      pref.house = h.id;
-      location.reload();
-    } else open(h, email);
+    if (imp) await idb.clearPrefix('docs', 'house/local/').catch(() => {}); // reprise faite : plus proposée
+    openById({ id: data.id, name: data.name, role: 'proprietaire' }, email);
   };
 }
 
@@ -342,10 +481,10 @@ export async function accountMenu() {
    <div id="g-link"></div>` : ''}
   <h2>Membres</h2><ul class="glist mem" id="g-mem"><li class="note">Chargement…</li></ul>
   <p class="gmsg" role="alert" hidden></p>
-  <div class="row2"><button class="b s" data-houses>Changer de maison</button><button class="b s" data-out>Se déconnecter</button></div>
+  <div class="row2"><button class="b s" data-houses>Toutes mes maisons</button><button class="b s" data-out>Se déconnecter</button></div>
   ${m.role === 'proprietaire' ? '<button class="del" data-hdel>Supprimer cette maison</button>' : '<button class="del" data-leave>Quitter cette maison</button>'}`, { closable: true });
   $('[data-close]').onclick = hide;
-  $('[data-houses]').onclick = () => housesScreen(m.email);
+  $('[data-houses]').onclick = goHome;
   $('[data-out]').onclick = signOut;
   members(m.house, m.role);
   root!.querySelector<HTMLElement>('[data-inv]')?.addEventListener('click', async () => {
