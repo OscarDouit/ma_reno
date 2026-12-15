@@ -1,13 +1,18 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { openCalque, setLayer } from './calque';
-import { USE, devs } from './elec';
+import { USE, cdevs, circs, cuse, devs } from './elec';
 import { OK, opens } from './openings';
 import { pl, renderAll, sheet } from './panels';
 import { Z, ZMIN, drawPlan, fitPlan, zoomAt } from './plan';
 import { DK, NET, PL, dIcon, dKind, pdevs } from './plomb';
 import { commit, del, put } from './save';
 import { CND, N3, build3, foc3 } from './scene3d';
+/** Légende cliquable des circuits (vue 3D) : un clic isole le circuit, un second clic montre tout. */
+function legend(){const F=foc3(),fc=F&&F.k==='circ'?F.id:null,CL=circs().filter(c=>c.type!=='com'&&cdevs(c).length);if(!CL.length)return'';
+ const open=compact()?!!S.legOpen:S.legOpen!==false,cur=fc&&C.circuits[fc];
+ const groups=Object.entries(USE).map(([k,u])=>{const cs=CL.filter(c=>cuse(c)===k);return cs.length?`<div class="lgg"><div class="lgt"><i style="--c:${u[1]}"></i>${u[0]}</div>${cs.map(c=>{const n=cdevs(c).length;return`<button data-c3="${esc(c.id)}" aria-pressed="${c.id===fc}" style="--c:${u[1]}"><span>${esc(c.n||'Circuit')}</span><small>${n}</small></button>`}).join('')}</div>`:''}).join('');
+ return`<div class="tz-leg"><div class="cleg${open?' open':''}"><button class="lgh" data-legt aria-expanded="${open}"><b>Circuits</b><span${cur?' class="cur"':''}>${cur?esc(cur.n||'Circuit'):CL.length+' au total'}</span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>${open?`<div class="lgl">${fc?'<button class="lgall" data-c3="">Voir tous les circuits</button>':''}${groups}</div>`:''}</div></div>`}
 import { $, C, S, esc, levels, roomsOf, uid } from './state';
 import { V } from './vars';
 
@@ -62,7 +67,7 @@ export function toolsUI(){
   $('#hint').innerHTML=`<span>${hn}</span>`;
  }else{
   t.innerHTML=`${lvlStack(`<button data-v3="all" aria-pressed="${S.view3==='all'}" class="all"><span class="ln">Toute la maison</span><span class="ls">Tout</span></button>${L.slice().reverse().map(l=>`<button data-v3="${esc(l.id)}" aria-pressed="${S.view3===l.id}"${l.ground?' class="gnd"':''} title="${esc(l.n)}">${lname(l.n)}</button>`).join('')}`,false)}
-  <div class="tz-top"><div class="grp" role="group" aria-label="Affichage"><button data-ex aria-pressed="${S.explode}">Vue éclatée</button><button data-col aria-pressed="${S.color==='type'}">${S.color==='type'?'Couleurs des pièces':'Couleurs des travaux'}</button>${S.view3==='all'&&!S.explode&&!N3()?`<button data-roof aria-pressed="${S.roof}">Toit</button>`:''}</div>
+  ${S.n3.e?legend():''}<div class="tz-top"><div class="grp" role="group" aria-label="Affichage"><button data-ex aria-pressed="${S.explode}">Vue éclatée</button><button data-col aria-pressed="${S.color==='type'}">${S.color==='type'?'Couleurs des pièces':'Couleurs des travaux'}</button>${S.view3==='all'&&!S.explode&&!N3()?`<button data-roof aria-pressed="${S.roof}">Toit</button>`:''}</div>
   <div class="grp" role="group" aria-label="Réseaux"><button data-n3="e" title="Afficher le réseau électrique" aria-label="Électricité" aria-pressed="${S.n3.e}">${IC.bolt}<span class="lbl">Électricité</span></button><button data-n3="p" title="Afficher la plomberie" aria-label="Plomberie" aria-pressed="${S.n3.p}">${IC.drop}<span class="lbl">Plomberie</span></button>${S.n3.e?`<button data-pnt title="Montrer phase, neutre et terre dans tous les câbles" aria-pressed="${!!S.pnt}"><span class="pnt"><i style="background:#b03a2e"></i><i style="background:#1f6fd1"></i><i style="background:repeating-linear-gradient(90deg,#2e9d3a 0 3px,#f2d024 3px 6px)"></i></span><span class="lbl">Conducteurs</span></button>`:''}</div></div>`;
   $('#hint').innerHTML=N3()?`<span class="leg3">${S.n3.p?'<i style="--c:#2e86de"></i>Eau froide <i style="--c:#e4572e"></i>Eau chaude <i style="--c:#8a6d3b"></i>Évacuations ':''}${S.n3.e?(S.pnt||(foc3()||{}).k==='circ'?Object.values(CND).map(c=>`<i style="--c:${c[1]}"></i>${c[0]} `).join(''):Object.values(USE).map(u=>`<i style="--c:${u[1]}"></i>${u[0]} `).join('')):''} · touchez un câble, un tuyau ou un appareil pour isoler son réseau</span>`:'';
  }
@@ -82,6 +87,10 @@ $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!
  // Double-clic (le niveau est redessiné entre les deux clics : on compare l'heure du clic précédent)
  if(d.lvl){const t=Date.now(),dbl=V.lvlClick&&V.lvlClick.id===d.lvl&&t-V.lvlClick.t<450;V.lvlClick={id:d.lvl,t};if(dbl&&!compact()){V.lvlClick=null;S.lvl=d.lvl;lvlRename(d.lvl);return}}
  if((d.lvl&&d.lvl===S.lvl||d.v3&&d.v3===S.view3)&&compact()){S.lvlOpen=!S.lvlOpen;toolsUI();return}
+ if(d.legt!==undefined){S.legOpen=!(compact()?!!S.legOpen:S.legOpen!==false);toolsUI();return}
+ if(d.c3!==undefined){const F=foc3(),on=F&&F.k==='circ'&&F.id===d.c3;S.sel=null;S.selD=null;S.circFocus=null;
+  if(!d.c3||on)S.v={k:'home'};else{S.layer='elec';S.v={k:'circ',id:d.c3};if(compact())S.legOpen=false}
+  build3();sheet();toolsUI();return}
  if(d.lvlren!==undefined){lvlRename(S.lvl);return}
  if(d.lvlask!==undefined){S.lvlAsk=S.lvl;toolsUI();return}
  if(d.lvlrm){delLevel(d.lvlrm);S.lvlOpen=false;return}
