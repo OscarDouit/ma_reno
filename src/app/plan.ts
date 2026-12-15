@@ -42,6 +42,20 @@ export function snapMove(o,dx,dy,E){let x=o.x+dx,y=o.y+dy;
  const c=mag(y,E.ys),d=mag(y+o.d,E.ys);y=c!=null?c:d!=null?d-o.d:snap(y);return{x:r3(x),y:r3(y)}}
 export function fitPlan(){Z.free=false;Z.k=1;drawPlan();toolsUI()}
 export function panBy(dx,dy){Z.free=true;Z.cx+=dx;Z.cy+=dy;drawPlan()}
+/** Niveaux affichés en calque par-dessus le niveau qu'on modifie (vue Plan). */
+export const pshow=()=>(S.planShow||[]).filter(id=>C.levels[id]&&id!==S.lvl);
+const OVC=['#2f6fd6','#d6402b','#17a589','#a55eea','#e3a400'];
+export const ovCol=id=>OVC[Math.max(0,levels().findIndex(l=>l.id===id))%OVC.length];
+function overlaySvg(u){let o='';const EL=NET();
+ for(const id of pshow()){const c=ovCol(id),f=Math.max(10*u,.22),fid='ovf'+id.replace(/\W/g,'');
+  // tout le calque est teinté d'une seule couleur, pour ne pas le confondre avec le niveau qu'on modifie
+  o+=`<filter id="${fid}" x="-.2" y="-.2" width="1.4" height="1.4" color-interpolation-filters="sRGB"><feFlood flood-color="${c}"/><feComposite in2="SourceGraphic" operator="in"/></filter><g pointer-events="none" filter="url(#${fid})" opacity=".55">`;
+  for(const r of roomsOf(id)){o+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="${c}" fill-opacity=".05" stroke="${c}" stroke-width="${2.5*u}" stroke-opacity=".85"/>`;
+   if(r.n)o+=`<text x="${r.x+4*u}" y="${r.y+f+3*u}" font-size="${f}" font-weight="700" fill="${c}" fill-opacity=".9">${esc(r.n)}</text>`}
+  for(const q of opens(id))o+=`<g opacity=".45">${opSvg(q,u,Math.max(.1,5*u),'')}</g>`;
+  if(EL)o+=`<g opacity=".4">${(PL()?pipesSvg:wiresSvg)(id,u)}${dList(id).map(q=>dSvg(q,u,false)).join('')}</g>`;
+  o+='</g>'}
+ return o.replace(/data-(room|dev|op|open|circ|pt|seg)="[^"]*"/g,'')}
 export function drawPlan(){
  const svg=$('#plan');if(!V.drag||V.drag.mode==='pan')V.vbP=planVB();svg.setAttribute('viewBox',V.vbP.join(' '));
  const[x0,y0,w,h]=V.vbP,u=w/Math.max(1,$('#stage').clientWidth);
@@ -70,6 +84,7 @@ export function drawPlan(){
   else if(r.w>0)o+=`<text x="${r.x+r.w/2}" y="${r.y+r.d/2+5*u}" text-anchor="middle" font-size="${14*u}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(r.w)} × ${mm(r.d)}</text>`;
   o+='</g>';
  }
+ o+=overlaySvg(u);
  const T0=Math.max(.1,5*u),EL=NET();if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:q;o+=opSvg(oo,u,T0,oo.id===S.selO?'on':'')}if(EL)o+='</g>';
  if(EL){o+=(PL()?pipesSvg:wiresSvg)(cur.id,u);for(const q of dList(cur.id)){const dd=V.drag&&V.drag.id===q.id?V.drag.r:q;o+=dSvg(dd,u,dd.id===S.selD)}
   if(S.hov&&S.tool==='dev'&&!V.drag)o+=`<g opacity=".6" pointer-events="none">${dSvg({id:'_g',kind:dKind(),x:S.hov.x,y:S.hov.y,wd:S.hov.wd,st:'neuf'},u,false).replace(/data-dev="[^"]*"/,'')}</g>`}

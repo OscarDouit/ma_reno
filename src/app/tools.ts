@@ -4,7 +4,7 @@ import { openCalque, setLayer } from './calque';
 import { USE, cdevs, circs, cuse, devs, roomAt, ucol } from './elec';
 import { OK, opens } from './openings';
 import { pl, renderAll, sheet } from './panels';
-import { Z, ZMIN, drawPlan, fitPlan, zoomAt } from './plan';
+import { Z, ZMIN, drawPlan, fitPlan, ovCol, pshow, zoomAt } from './plan';
 import { DK, NET, PK, PL, dIcon, dKind, pdevs, plive } from './plomb';
 import { commit, del, put } from './save';
 import { CND, N3, PCOL, PNAME, build3, foc3, v3set } from './scene3d';
@@ -46,7 +46,7 @@ function lvlContent(id){const n=[[roomsOf(id).length,'pièce'],[opens(id).length
 export function delLevel(id){const l=C.levels[id],L=levels();if(!l||L.length<2)return;
  const rs=roomsOf(id),os=opens(id),es=devs(id),ps=pdevs(id),rest=L.filter(x=>x.id!==id);
  const near=rest.slice().sort((a,b)=>Math.abs(a.o-l.o)-Math.abs(b.o-l.o)||b.o-a.o)[0];
- S.confirm=null;S.lvlAsk=null;S.lvlOpen=false;S.sel=null;S.selO=null;if(S.lvl===id)S.lvl=near.id;if(Array.isArray(S.view3))S.view3=S.view3.filter(x=>x!==id);
+ S.confirm=null;S.lvlAsk=null;S.lvlOpen=false;S.sel=null;S.selO=null;if(S.lvl===id)S.lvl=near.id;if(S.planShow)S.planShow=S.planShow.filter(x=>x!==id);if(Array.isArray(S.view3))S.view3=S.view3.filter(x=>x!==id);
  commit(`« ${l.n} » supprimé`,()=>{ps.forEach(x=>del('plomb',x.id));rs.forEach(r=>del('rooms',r.id));os.forEach(o=>del('openings',o.id));es.forEach(x=>del('elec',x.id));del('levels',id);
   if(l.ground&&!rest.some(x=>x.ground))put('levels',{...near,ground:true})})}
 function lvlStack(items,canAdd){
@@ -65,7 +65,7 @@ export function toolsUI(){
  if(S.mode==='plan'){
   const EL=NET(),lay=`<div class="grp" role="group" aria-label="Calque affiché"><button data-layer="archi" aria-pressed="${!EL}">Pièces</button><button data-layer="elec" aria-pressed="${S.layer==='elec'}">${IC.bolt}<span class="lbl">Électricité</span></button><button data-layer="plomb" aria-pressed="${PL()}">${IC.drop}<span class="lbl">Plomberie</span></button></div>`;
   t.innerHTML=`<div class="tz-top">${lay}</div>
-  ${lvlStack(L.slice().reverse().map(l=>l.id===S.lvlEdit&&!S.ro?`<input class="lvin${l.ground?' gnd':''}" data-lvlname="${esc(l.id)}" value="${esc(l.n)}" maxlength="40" aria-label="Nouveau nom du niveau" enterkeyhint="done">`:`<button data-lvl="${esc(l.id)}" aria-pressed="${l.id===S.lvl}"${l.ground?' class="gnd"':''} title="${esc(l.n)}">${lname(l.n)}</button>`).join(''),!S.ro)}
+  ${lvlStack((pshow().length?'<button class="addl solo" data-lvlsolo title="Masquer les niveaux en calque">Seul ce niveau</button>':'')+L.slice().reverse().map(l=>l.id===S.lvlEdit&&!S.ro?`<input class="lvin${l.ground?' gnd':''}" data-lvlname="${esc(l.id)}" value="${esc(l.n)}" maxlength="40" aria-label="Nouveau nom du niveau" enterkeyhint="done">`:`<button data-lvl="${esc(l.id)}" aria-pressed="${l.id===S.lvl}" class="${l.ground?'gnd':''}${pshow().includes(l.id)?' ovl':''}" style="--oc:${ovCol(l.id)}" title="${esc(l.n)}${pshow().includes(l.id)?' (en calque : cliquer pour le retirer)':''}">${lname(l.n)}</button>`).join(''),!S.ro)}
   <div class="tz-dock">${EL?`<div class="grp" role="group" aria-label="Outil"><button data-tool="select" title="Sélection (V)" aria-pressed="${S.tool==='select'}">${IC.sel}<span class="lbl">Sélection</span></button><button data-tool="pan" title="Main (H)" aria-label="Main" aria-pressed="${S.tool==='pan'}">${IC.pan}</button>${S.ro?'':`<button data-tool="dev" aria-pressed="${S.tool==='dev'}" title="Placer l'appareil choisi">${dIcon(dKind())}<span class="lbl">${esc(DK()[dKind()].n)}</span></button>`}</div>`:`<div class="grp" role="group" aria-label="Outil"><button data-tool="select" title="Sélection (V)" aria-pressed="${S.tool==='select'}">${IC.sel}<span class="lbl">Sélection</span></button><button data-tool="draw" title="Tracer une pièce (R)" aria-pressed="${S.tool==='draw'}">${IC.draw}<span class="lbl">Tracer une pièce</span></button><button data-tool="door" title="Porte (D)" aria-pressed="${S.tool==='door'}">${IC.door}<span class="lbl">Porte</span></button><button data-tool="win" title="Fenêtre (F)" aria-pressed="${S.tool==='win'}">${IC.win}<span class="lbl">Fenêtre</span></button><button data-tool="pan" title="Main : se déplacer (H, Espace ou clic molette)" aria-label="Main" aria-pressed="${S.tool==='pan'}">${IC.pan}</button><button data-calque aria-pressed="${S.v.k==='calque'}">${IC.calq}<span class="lbl">Calque</span></button></div>`}</div>
   <div class="tz-zoom"><div class="grp vert" role="group" aria-label="Zoom"><button data-zoom="1" aria-label="Zoomer" title="Zoomer (+)">+</button><button data-zoom="0" aria-label="Voir tout le niveau" title="Voir tout (Maj+1 ou Origine)" aria-pressed="${!Z.free}">${Z.free?Math.round(Z.k*100)+'%':'Tout'}</button><button data-zoom="-1" aria-label="Dézoomer" title="Dézoomer (−)"${Z.k<=ZMIN?' disabled':''}>−</button></div></div>`;
   const hn={draw:'Glissez pour tracer une pièce : elle s\'aligne au 5 cm et se colle aux murs voisins. Les pointillés montrent le niveau du dessous.',
@@ -116,6 +116,10 @@ $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!
  if(d.lvlno!==undefined){S.lvlAsk=null;toolsUI();return}
  S.lvlAsk=null;
  if(d.lvl||d.addlvl!==undefined)S.lvlOpen=false;
+ if(d.lvlsolo!==undefined){S.planShow=[];S.lvlOpen=false;toolsUI();drawPlan();return}
+ // plan : un clic sur un autre niveau le fait modifier, l'ancien reste affiché en calque ; un clic sur un calque le retire
+ if(d.lvl&&d.lvl!==S.lvl&&pshow().includes(d.lvl)){S.planShow=pshow().filter(x=>x!==d.lvl);toolsUI();drawPlan();return}
+ if(d.lvl&&d.lvl!==S.lvl)S.planShow=[...pshow(),S.lvl];
  if(d.lvl){S.lvl=d.lvl;S.sel=null;S.selO=null;if(S.v.k==='open')S.v={k:'home'};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';if(S.v.k==='room')S.v={k:'home'};renderAll()}
  else if(d.addlvl!==undefined)addLevel(+d.addlvl<0?-1:1);
  else if(d.calque!==undefined){openCalque()}
