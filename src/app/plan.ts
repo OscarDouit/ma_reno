@@ -1,7 +1,7 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { assetSrc } from '../platform/platform';
-import { area } from './derive';
+import { area, stairGeo } from './derive';
 import { placeDev, wiresSvg } from './elec';
 import { OK, nearWall, opGeo, opSvg, opens, placeOpen } from './openings';
 import { renderAll, sheet } from './panels';
@@ -59,6 +59,13 @@ function overlaySvg(u){let o='';const EL=NET();
   if(EL)o+=`<g opacity=".4">${(PL()?pipesSvg:wiresSvg)(id,u)}${dList(id).map(q=>dSvg(q,u,false)).join('')}</g>`;
   o+='</g>'}
  return o.replace(/data-(room|dev|op|open|circ|pt|seg)="[^"]*"/g,'')}
+/** Symbole d'escalier au plan, comme en 3D : volée, marches, limons, et flèche de montée (rond au départ, pointe à l'arrivée). */
+function stairSvg(r,u){const{ax,L,fw,n,td}=stairGeo(r,+(C.levels[r.lvl]||{}).h||2.5),cx=r.x+r.w/2,cy=r.y+r.d/2,P=(a,b)=>ax?[r.x+a,cy+b]:[cx+b,r.y+a];
+ const[x0,y0]=P(0,-fw/2),[x1,y1]=P(L,fw/2),k='#5b4330';let o=`<g pointer-events="none"><rect x="${Math.min(x0,x1)}" y="${Math.min(y0,y1)}" width="${Math.abs(x1-x0)}" height="${Math.abs(y1-y0)}" fill="#fff" fill-opacity=".38" stroke="${k}" stroke-width="${1.6*u}"/>`;
+ for(let i=1;i<n;i++){const[a,b]=P(i*td,-fw/2),[c,d]=P(i*td,fw/2);o+=`<path d="M${a} ${b}L${c} ${d}" stroke="${k}" stroke-opacity=".55" stroke-width="${u}"/>`}
+ const[sx,sy]=P(td*.5,0),[ex,ey]=P(L-td*.35,0),h=Math.min(fw*.28,.18),[bx,by]=P(L-td*.35-h,-h*.6),[cx2,cy2]=P(L-td*.35-h,h*.6);
+ o+=`<path d="M${sx} ${sy}L${ex} ${ey}M${bx} ${by}L${ex} ${ey}L${cx2} ${cy2}" fill="none" stroke="${k}" stroke-width="${2*u}" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${sx}" cy="${sy}" r="${Math.min(.06,fw*.08)}" fill="${k}"/></g>`;
+ return o}
 export function drawPlan(){
  const svg=$('#plan');if(!V.drag||V.drag.mode==='pan')V.vbP=planVB();svg.setAttribute('viewBox',V.vbP.join(' '));
  const[x0,y0,w,h]=V.vbP,u=w/Math.max(1,$('#stage').clientWidth);
@@ -79,7 +86,7 @@ export function drawPlan(){
  const fs=Math.min(16*u,.45);
  for(const r of rs){const t=TYPES[r.type]||TYPES.autre,on=r.id===S.sel;
   o+=NET()?`<g pointer-events="none" opacity=".55"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="${t.c}" fill-opacity="${B?.25:.45}"/>`:`<g data-room="${esc(r.id)}" style="cursor:${S.tool==='draw'||S.tool==='wall'?'crosshair':'move'}"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="${t.c}" fill-opacity="${B?(on?.6:.32):on?.95:.75}"/>`;
-  if(r.type==='escalier'){const n=Math.max(3,Math.round(r.w/.28));for(let i=1;i<n;i++)o+=`<path d="M${r.x+i*r.w/n} ${r.y}v${r.d}" stroke="#16171b" stroke-opacity=".35" stroke-width="${u}"/>`}
+  if(r.type==='escalier')o+=stairSvg(r,u);
   if(r.type==='exterieur')o+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="url(#hx)"/>`;
   o+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="none" stroke="#16171b" stroke-width="${r.type==='exterieur'?2*u:Math.max(.1,5*u)}"${r.type==='exterieur'?` stroke-dasharray="${6*u} ${4*u}"`:''}/>`;
   if(r.n){const f=Math.max(9*u,Math.min(fs,r.w/Math.max(4,r.n.length*.62),r.d/3.2));

@@ -1,6 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
-import { area, roomCat, roomColor, roomWork } from './derive';
+import { area, roomCat, roomColor, roomWork, stairGeo } from './derive';
 import { EK, ccol, cdevs, circs, devs, fr, live, roomAt, tab, ucol } from './elec';
 import { onWall, opMesh, opens, wallRun } from './openings';
 import { back, pl, sheet } from './panels';
@@ -261,14 +261,14 @@ const MKB={
 function roomMark(r,y){const k=roomCat(r);if(!MKB[k])return;const g=new THREE.Group(),s=Math.max(.55,Math.min(1.1,Math.min(r.w,r.d)*.55));
  MKB[k](g);g.scale.setScalar(s);let px=r.x+r.w/2,pz=r.y+r.d/2;
  // escalier : le repère se pose à côté de la volée s'il reste de la place, sinon au pied des marches
- if(r.type==='escalier'){const{ax,L,Wd,fw}=stairF(r),side=(Wd-fw)/2,bs=side>=.25,o=bs?fw/2+side/2:0,u=bs?L*.2:Math.min(.25,L/(2*Math.max(6,Math.round(2.5/.19))));
+ if(r.type==='escalier'){const{ax,L,Wd,fw,td}=stairF(r),side=(Wd-fw)/2,bs=side>=.25,o=bs?fw/2+side/2:0,u=bs?L*.2:Math.min(.25,td/2);
   if(ax){px=r.x+u;pz+=o}else{px+=o;pz=r.y+u}if(bs)g.scale.setScalar(Math.min(s,Math.max(.5,side*1.8)))}
  g.position.set(px,y+.002,pz);if(k==='doing'||k==='done')(G3.marks||(G3.marks=[])).push(g);G3.grp.add(g)}
 /** Le panneau et le fanion se tournent vers la caméra (rotation autour de la verticale seulement). */
 function faceMarks(){if(!G3.marks)return;const c=G3.cam.position;G3.marks=G3.marks.filter(g=>g.parent);for(const g of G3.marks){const p=new THREE.Vector3();g.getWorldPosition(p);g.rotation.y=Math.atan2(c.x-p.x,c.z-p.z)}}
 /** Escalier droit et léger : marches fines sans contremarche, posées sur deux limons, dans le sens de la plus grande longueur. */
-function stairF(r){const ax=r.w>=r.d,L=ax?r.w:r.d,Wd=ax?r.d:r.w,fw=Math.min(Wd*.8,1);return{ax,L,Wd,fw}}
-function stairs3(r,y,lh){const{ax,L,fw}=stairF(r),n=Math.max(6,Math.round(lh/.19)),sh=lh/n,td=L/n,cx=r.x+r.w/2,cz=r.y+r.d/2,wood=mat('#b88a5e',{roughness:.7});
+const stairF=r=>stairGeo(r,+(C.levels[r.lvl]||{}).h||2.5);
+function stairs3(r,y,lh){const{ax,L,fw,n,td}=stairGeo(r,lh),sh=lh/n,cx=r.x+r.w/2,cz=r.y+r.d/2,wood=mat('#b88a5e',{roughness:.7});
  const at=(u,v)=>ax?[r.x+u,cz+v]:[cx+v,r.y+u];
  for(let k=0;k<n;k++){const[x,z]=at((k+.5)*td,0);box(ax?td*1.08:fw,.045,ax?fw:td*1.08,wood,x,y+(k+1)*sh-.0225,z,r.id)}
  const len=Math.hypot(L,lh),ang=Math.atan2(lh,L),sm=mat('#7a5a3e',{roughness:.7}),g=geo('ubx',()=>new THREE.BoxGeometry(1,1,1));

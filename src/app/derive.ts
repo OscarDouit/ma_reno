@@ -18,3 +18,7 @@ export const area=r=>(+r.w||0)*(+r.d||0);
 export const span=()=>{const T=tasks();if(!T.length)return[TODAY-30*DAY,TODAY+30*DAY];return[Math.min(...T.map(t=>pd(t.d)),TODAY),Math.max(...T.map(end),TODAY+DAY)]};
 
 export function init(){}
+
+/** Géométrie commune de l'escalier (plan et vue maison) : volée droite dans le sens de la plus grande longueur,
+ *  largeur de passage 1 m au plus, marches d'environ 19 cm de haut. ax : la volée monte selon x. */
+export function stairGeo(r,lh=2.5){const ax=r.w>=r.d,L=ax?r.w:r.d,Wd=ax?r.d:r.w,fw=Math.min(Wd*.8,1),n=Math.max(6,Math.round(lh/.19));return{ax,L,Wd,fw,n,td:L/n}}
