@@ -65,7 +65,7 @@ export function toolsUI(){
  if(S.mode==='plan'){
   const EL=NET(),lay=`<div class="grp" role="group" aria-label="Calque affiché"><button data-layer="archi" aria-pressed="${!EL}">Pièces</button><button data-layer="elec" aria-pressed="${S.layer==='elec'}">${IC.bolt}<span class="lbl">Électricité</span></button><button data-layer="plomb" aria-pressed="${PL()}">${IC.drop}<span class="lbl">Plomberie</span></button></div>`;
   t.innerHTML=`<div class="tz-top">${lay}</div>
-  ${lvlStack((pshow().length?'<button class="addl solo" data-lvlsolo title="Masquer les niveaux en calque">Seul ce niveau</button>':'')+L.slice().reverse().map(l=>l.id===S.lvlEdit&&!S.ro?`<input class="lvin${l.ground?' gnd':''}" data-lvlname="${esc(l.id)}" value="${esc(l.n)}" maxlength="40" aria-label="Nouveau nom du niveau" enterkeyhint="done">`:`<button data-lvl="${esc(l.id)}" aria-pressed="${l.id===S.lvl}" class="${l.ground?'gnd':''}${pshow().includes(l.id)?' ovl':''}" style="--oc:${ovCol(l.id)}" title="${esc(l.n)}${pshow().includes(l.id)?' (en calque : cliquer pour le retirer)':''}">${lname(l.n)}</button>`).join(''),!S.ro)}
+  ${lvlStack((pshow().length?'<button class="addl solo" data-lvlsolo title="Masquer les niveaux en calque">Seul ce niveau</button>':'')+L.slice().reverse().map(l=>l.id===S.lvlEdit&&!S.ro?`<input class="lvin${l.ground?' gnd':''}" data-lvlname="${esc(l.id)}" value="${esc(l.n)}" maxlength="40" aria-label="Nouveau nom du niveau" enterkeyhint="done">`:`<button data-lvl="${esc(l.id)}" aria-pressed="${l.id===S.lvl}" class="${l.ground?'gnd':''}${pshow().includes(l.id)?' ovl':''}" style="--oc:${ovCol(l.id)}" title="${esc(l.n)}${l.id===S.lvl?'':pshow().includes(l.id)?' (en calque) · Maj+clic ou appui long : le retirer':' · Maj+clic ou appui long : l\'afficher en calque'}">${lname(l.n)}</button>`).join(''),!S.ro)}
   <div class="tz-dock">${EL?`<div class="grp" role="group" aria-label="Outil"><button data-tool="select" title="Sélection (V)" aria-pressed="${S.tool==='select'}">${IC.sel}<span class="lbl">Sélection</span></button><button data-tool="pan" title="Main (H)" aria-label="Main" aria-pressed="${S.tool==='pan'}">${IC.pan}</button>${S.ro?'':`<button data-tool="dev" aria-pressed="${S.tool==='dev'}" title="Placer l'appareil choisi">${dIcon(dKind())}<span class="lbl">${esc(DK()[dKind()].n)}</span></button>`}</div>`:`<div class="grp" role="group" aria-label="Outil"><button data-tool="select" title="Sélection (V)" aria-pressed="${S.tool==='select'}">${IC.sel}<span class="lbl">Sélection</span></button><button data-tool="draw" title="Tracer une pièce (R)" aria-pressed="${S.tool==='draw'}">${IC.draw}<span class="lbl">Tracer une pièce</span></button><button data-tool="door" title="Porte (D)" aria-pressed="${S.tool==='door'}">${IC.door}<span class="lbl">Porte</span></button><button data-tool="win" title="Fenêtre (F)" aria-pressed="${S.tool==='win'}">${IC.win}<span class="lbl">Fenêtre</span></button><button data-tool="pan" title="Main : se déplacer (H, Espace ou clic molette)" aria-label="Main" aria-pressed="${S.tool==='pan'}">${IC.pan}</button><button data-calque aria-pressed="${S.v.k==='calque'}">${IC.calq}<span class="lbl">Calque</span></button></div>`}</div>
   <div class="tz-zoom"><div class="grp vert" role="group" aria-label="Zoom"><button data-zoom="1" aria-label="Zoomer" title="Zoomer (+)">+</button><button data-zoom="0" aria-label="Voir tout le niveau" title="Voir tout (Maj+1 ou Origine)" aria-pressed="${!Z.free}">${Z.free?Math.round(Z.k*100)+'%':'Tout'}</button><button data-zoom="-1" aria-label="Dézoomer" title="Dézoomer (−)"${Z.k<=ZMIN?' disabled':''}>−</button></div></div>`;
   const hn={draw:'Glissez pour tracer une pièce : elle s\'aligne au 5 cm et se colle aux murs voisins. Les pointillés montrent le niveau du dessous.',
@@ -91,13 +91,22 @@ export function addLevel(dir){const L=levels(),id=uid('l');let o,n,h=2.5,ground=
  S.lvl=id;S.sel=null;S.tool='draw';S.v={k:'home'};
  commit('Niveau ajouté',()=>put('levels',{id,n,h,o,ground}))}
 
+/** Ajoute ou retire un niveau affiché en calque dans le plan. */
+function togOverlay(id){const s=pshow();S.planShow=s.includes(id)?s.filter(x=>x!==id):[...s,id];toolsUI();drawPlan()}
 export function init(){
 const T=$('#tools');
+// appui long (≈ ½ s) sur un niveau du plan : calque
+T.addEventListener('pointerdown',e=>{V.lpFired=false;const b=e.target.closest('[data-lvl]');if(!b||S.mode!=='plan'||b.dataset.lvl===S.lvl)return;clearTimeout(V.lpT);
+ V.lpT=setTimeout(()=>{V.lpFired=true;togOverlay(b.dataset.lvl);navigator.vibrate&&navigator.vibrate(15)},500)});
+for(const k of['pointerup','pointerleave','pointercancel'])T.addEventListener(k,()=>clearTimeout(V.lpT));
+T.addEventListener('contextmenu',e=>{if(e.target.closest('[data-lvl]')&&S.mode==='plan')e.preventDefault()});
 // la liste d'un usage se referme quand on touche ailleurs
 document.addEventListener('pointerdown',e=>{if(S.ugOpen&&!e.target.closest('.lgw')){S.ugOpen=null;toolsUI()}if(S.mode==='3d'&&S.lvlOpen&&!e.target.closest('.tz-lvl')){S.lvlOpen=false;toolsUI()}},true);
 T.addEventListener('keydown',e=>{const i=e.target.closest('.lvin');if(!i)return;e.stopPropagation();if(e.key==='Enter'){e.preventDefault();lvlSave(i,true)}else if(e.key==='Escape'){e.preventDefault();lvlSave(i,false)}});
 T.addEventListener('focusout',e=>{const i=e.target.closest&&e.target.closest('.lvin');if(i)lvlSave(i,true)});
 $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(V.lpFired){V.lpFired=false;return}// l'appui long vient d'ajouter/retirer un calque
+ if(d.lvl&&d.lvl!==S.lvl&&S.mode==='plan'&&(e.shiftKey||e.ctrlKey||e.metaKey)){togOverlay(d.lvl);return}
  // Double-clic (le niveau est redessiné entre les deux clics : on compare l'heure du clic précédent)
  if(d.lvl){const t=Date.now(),dbl=V.lvlClick&&V.lvlClick.id===d.lvl&&t-V.lvlClick.t<450;V.lvlClick={id:d.lvl,t};if(dbl&&!compact()){V.lvlClick=null;S.lvl=d.lvl;lvlRename(d.lvl);return}}
  if((d.lvl&&d.lvl===S.lvl||d.v3&&!S.lvlOpen)&&compact()){S.lvlOpen=!S.lvlOpen;toolsUI();return}
@@ -117,9 +126,8 @@ $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!
  S.lvlAsk=null;
  if(d.lvl||d.addlvl!==undefined)S.lvlOpen=false;
  if(d.lvlsolo!==undefined){S.planShow=[];S.lvlOpen=false;toolsUI();drawPlan();return}
- // plan : un clic sur un autre niveau le fait modifier, l'ancien reste affiché en calque ; un clic sur un calque le retire
- if(d.lvl&&d.lvl!==S.lvl&&pshow().includes(d.lvl)){S.planShow=pshow().filter(x=>x!==d.lvl);toolsUI();drawPlan();return}
- if(d.lvl&&d.lvl!==S.lvl)S.planShow=[...pshow(),S.lvl];
+ // plan : un clic change de niveau (sans calque) ; Maj+clic ou appui long ajoute / retire un niveau en calque
+ if(d.lvl&&d.lvl!==S.lvl)S.planShow=[];
  if(d.lvl){S.lvl=d.lvl;S.sel=null;S.selO=null;if(S.v.k==='open')S.v={k:'home'};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';if(S.v.k==='room')S.v={k:'home'};renderAll()}
  else if(d.addlvl!==undefined)addLevel(+d.addlvl<0?-1:1);
  else if(d.calque!==undefined){openCalque()}
