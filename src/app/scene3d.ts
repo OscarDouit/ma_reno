@@ -219,19 +219,18 @@ export function vNet3(t){const L=plive().filter(d=>t==='ev'?PK[d.kind]?.ev:t==='
  <h3>${pl(L.length,'appareil')}</h3>${L.map(d=>{const c=pCalc(d),x=c[t];return`<button class="crow" data-pdev3="${esc(d.id)}"><i style="--c:${PCOL[t]}"></i><span><b>${esc(PK[d.kind].n)}</b><small>${esc(lvlName(d.lvl))}${x?` · ${t==='ev'?`PVC Ø${x.dia}${x.len?' · '+x.len+' m':''}`:`PER Ø${x.per}${x.len?' · '+x.len+' m':''}`}`:''}</small></span></button>`}).join('')}`}
 export function vCond(cd,sec,K,d){if(!cd)return'';const mt=cd.mate,mr=mt?roomAt(mt.lvl,mt.x,mt.y):null,mw=mt?`${mr?mr.n:'?'}${mt.lvl!==d.lvl?' ('+lvlName(mt.lvl)+')':''}`:'';return`<h3>Raccordement</h3><div class="conds">${cd.map(k=>`<div><i style="background:${CND[k][1]}"></i><span><b>${CND[k][0]}</b><small>Fil ${CND[k][2]} · ${fr(sec)} mm²</small></span></div>`).join('')}</div>
  ${mt?`<p class="note">Va-et-vient couplé avec celui de <b>${esc(mw)}</b> : deux navettes relient les deux interrupteurs en passant par les boîtes de dérivation. ${cd[0]==='P'?'Ce côté reçoit la phase.':'Ce côté renvoie le retour lampe vers les points lumineux.'}</p>`:K&&K.f==='cmd'?'<p class="note">L\'interrupteur coupe la phase : le retour lampe repart vers le point lumineux. Pas de neutre à l\'interrupteur.</p>':K&&K.f==='light'&&cd[0]==='R'?'<p class="note">La phase arrive commandée par l\'interrupteur (retour lampe) ; neutre et terre viennent directement du circuit.</p>':'<p class="note">Couleurs imposées : bleu clair pour le neutre, vert/jaune pour la terre ; la phase peut être de toute autre couleur.</p>'}`}
-/* Motifs d'état posés au sol (mode « Couleurs des travaux ») : rayures de chantier, hachures, pointillés, coche. */
-const PAT={},PT=.7;// une tuile de motif = 70 cm au sol
-function patMat(k){if(PAT[k])return PAT[k];const n=128,cv=document.createElement('canvas');cv.width=cv.height=n;const x=cv.getContext('2d');
- const diag=(w,gap,col)=>{x.strokeStyle=col;x.lineWidth=w;for(let i=-n;i<2*n;i+=gap){x.beginPath();x.moveTo(i,n);x.lineTo(i+n,0);x.stroke()}};
- if(k==='doing'){diag(26,64,'#ffd23fe6');x.translate(19,0);diag(12,64,'#16171bcc');x.setTransform(1,0,0,1,0,0)}
- else if(k==='heavy')diag(7,32,'#4a3b2acc');
- else if(k==='light'){x.fillStyle='#4a3b2a99';for(const[a,b]of[[32,32],[96,96]]){x.beginPath();x.arc(a,b,7,0,7);x.fill()}}
- else if(k==='done'){x.strokeStyle='#1f8a4cd9';x.lineWidth=9;x.lineCap=x.lineJoin='round';x.beginPath();x.moveTo(40,66);x.lineTo(58,84);x.lineTo(90,46);x.stroke()}
- const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;t.colorSpace=THREE.SRGBColorSpace;
- return PAT[k]=new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:.9,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2})}
-function floorPat(r,y){const k=roomCat(r);if(k==='ok')return;const g=new THREE.PlaneGeometry(r.w,r.d),uv=g.attributes.uv;
- for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*r.w/PT,uv.getY(i)*r.d/PT);
- const m=new THREE.Mesh(g,patMat(k));m.rotation.x=-Math.PI/2;m.position.set(r.x+r.w/2,y+.003,r.y+r.d/2);m.renderOrder=1;G3.grp.add(m)}
+/* Repères d'état posés au milieu des pièces (mode « Couleurs des travaux ») : panneau de chantier, cône, pot de peinture, drapeau. */
+export const MARK={
+ doing:['En travaux','<path d="M32 3Q34 3 35 5L61 52Q63 57 58 57H6Q1 57 3 52L29 5Q30 3 32 3Z" fill="#e3242b" stroke="#16171b" stroke-width="1.4"/><path d="M32 15 51 49H13Z" fill="#ffd400"/><circle cx="28" cy="27.5" r="2.8" fill="#16171b"/><path d="M28 31 30.5 39M30.5 39 27 46M30.5 39 33 46M28.5 33 34 39.5" stroke="#16171b" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="M33 38 39.5 44.5" stroke="#16171b" stroke-width="1.3"/><path d="M37 47Q41 40 46 47Z" fill="#16171b"/><path d="M19 47H45" stroke="#16171b" stroke-width="1.2"/><rect x="30.6" y="57" width="2.8" height="17" fill="#7d828a"/><rect x="21" y="73" width="22" height="5" rx="2.5" fill="#16171b"/>'],
+ heavy:['À rénover','<rect x="12" y="72" width="40" height="6" rx="2" fill="#2b2b2b"/><path d="M28 10Q32 6 36 10L48 72H16Z" fill="#ff6a1a" stroke="#b8430a" stroke-width="1"/><path d="M24.2 28H39.8L41.6 38H22.4ZM20.4 50H43.6L45.4 60H18.6Z" fill="#fff"/>'],
+ light:['À rafraîchir','<path d="M14 44H44V74Q44 77 41 77H17Q14 77 14 74Z" fill="#d9dde3" stroke="#16171b" stroke-width="1.6"/><ellipse cx="29" cy="44" rx="15" ry="4" fill="#4fa3e0" stroke="#16171b" stroke-width="1.6"/><path d="M20 47V56Q20 58 22 58Q24 58 24 56V48" fill="#4fa3e0"/><rect x="28" y="10" width="28" height="11" rx="5" fill="#4fa3e0" stroke="#16171b" stroke-width="1.6"/><path d="M50 21V28H38V40" fill="none" stroke="#16171b" stroke-width="3" stroke-linejoin="round"/>'],
+ done:['Terminée','<ellipse cx="20" cy="76" rx="10" ry="3" fill="#16171b55"/><path d="M20 8V76" stroke="#5b5f66" stroke-width="3" stroke-linecap="round"/><path d="M21 9H55L48 21L55 33H21Z" fill="#1f8a4c"/><path d="M29 21 34 26 44 15" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>']};
+export const markSvg=(k,w=64,h=80)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 80" width="${w}" height="${h}">${MARK[k][1]}</svg>`;
+const MKM={};
+function markMat(k){if(MKM[k])return MKM[k];const t=new THREE.TextureLoader().load('data:image/svg+xml,'+encodeURIComponent(markSvg(k,256,320)),()=>render3());
+ t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return MKM[k]=new THREE.SpriteMaterial({map:t,alphaTest:.35})}
+function roomMark(r,y){const k=roomCat(r);if(!MARK[k])return;const sp=new THREE.Sprite(markMat(k)),h=Math.max(.45,Math.min(.95,Math.min(r.w,r.d)*.5));
+ sp.geometry.userData.keep=1;sp.center.set(.5,0);sp.scale.set(h*.8,h,1);sp.position.set(r.x+r.w/2,y+.01,r.y+r.d/2);G3.grp.add(sp);return h}
 export function build3(fit){
  if(!G3.r||S.mode!=='3d')return;
  IB.clear();while(G3.grp.children.length){const c=G3.grp.children.pop();c.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose()})}
@@ -242,7 +241,7 @@ export function build3(fit){
  V.forEach((l,i)=>{const y=E[l.id]+i*gap,cut=!xr&&(S.explode||(v3set().length&&l.id===top.id)),H=cut?1.05:(+l.h||2.5);Y[l.id]=y;HH[l.id]=+l.h||2.5;
   for(const r of roomsOf(l.id)){const cx=r.x+r.w/2,cz=r.y+r.d/2,t=.12;
    box(r.w,.16,r.d,xr?mat(r.id===sel?'#ff5b1f':'#c9c2b4',{transparent:true,opacity:r.id===sel?.5:.3,depthWrite:false}):mat(r.id===sel?'#ff5b1f':roomColor(r)),cx,y-.08,cz,r.id);
-   if(!xr&&S.color!=='type'&&r.id!==sel)floorPat(r,y);
+   if(!xr&&S.color!=='type')roomMark(r,y);
    if(r.type!=='exterieur'){const wm=[wallM,wallM,cut?capM:wallM,wallM,wallM,wallM],OP=opens(l.id);
     wallRun('h',r.y,r.x,r.x+r.w,H,y,r.y+t/2,wm,r.id,OP);wallRun('h',r.y+r.d,r.x,r.x+r.w,H,y,r.y+r.d-t/2,wm,r.id,OP);
     wallRun('v',r.x,r.y+t,r.y+r.d-t,H,y,r.x+t/2,wm,r.id,OP);wallRun('v',r.x+r.w,r.y+t,r.y+r.d-t,H,y,r.x+r.w-t/2,wm,r.id,OP)}
@@ -287,7 +286,7 @@ export function labels3(){
  if(N3())show=V;else if(S.explode){const sl=S.sel&&C.rooms[S.sel]?C.levels[C.rooms[S.sel].lvl]:null;show=sl?[sl]:[]}else if(v3set().length)show=[V[V.length-1]];
  let o='';const gap=S.explode?3.4:0,cand=[];
  V.forEach((l,i)=>{if(!show.includes(l))return;for(const r of roomsOf(l.id)){if(area(r)<1.5&&r.id!==S.sel)continue;
-  const v=new THREE.Vector3(r.x+r.w/2,E[l.id]+i*gap+.3,r.y+r.d/2).project(G3.cam);const x=(v.x+1)/2*W,y=(1-v.y)/2*H;if(x<0||y<0||x>W||y>H)continue;
+  const mk=!N3()&&S.color!=='type'&&MARK[roomCat(r)],v=new THREE.Vector3(r.x+r.w/2,E[l.id]+i*gap+(mk?Math.max(.45,Math.min(.95,Math.min(r.w,r.d)*.5))+.5:.3),r.y+r.d/2).project(G3.cam);const x=(v.x+1)/2*W,y=(1-v.y)/2*H;if(x<0||y<0||x>W||y>H)continue;
   cand.push({r,x,y,pr:(r.id===S.sel?1e6:0)+area(r)})}});
  const placed=[],small=W<520;cand.sort((a,b)=>b.pr-a.pr);
  for(const c of cand){const st=small||N3()?'':roomState(c.r),bw=Math.max(c.r.n.length*7.6,st.length*6.6)+22,bh=small||N3()?26:40,bx={x0:c.x-bw/2,x1:c.x+bw/2,y0:c.y-bh/2,y1:c.y+bh/2};

@@ -7,7 +7,7 @@ import { pl, renderAll, sheet } from './panels';
 import { Z, ZMIN, drawPlan, fitPlan, ovCol, pshow, zoomAt } from './plan';
 import { DK, NET, PK, PL, dIcon, dKind, pdevs, plive } from './plomb';
 import { commit, del, put } from './save';
-import { CND, N3, PCOL, PNAME, build3, foc3, v3set, visLevels } from './scene3d';
+import { CND, MARK, N3, markSvg, PCOL, PNAME, build3, foc3, v3set, visLevels } from './scene3d';
 import { TYPES } from './ref';
 import { roomCat } from './derive';
 import { WT, endChain, wallsOf } from './walls';
@@ -19,7 +19,7 @@ function roomLeg(R,col=S.color){const n={},chip=(c,t,k)=>`<span class="lgr${k?' 
   return`<div class="lgrs" aria-label="Couleurs des pièces">${ks.map(k=>{n[TYPES[k].n]=n[k];return chip(TYPES[k].c,TYPES[k].n)}).join('')}</div>`}
  const D={doing:['En travaux'],heavy:['À rénover'],light:['À rafraîchir'],done:['Terminée'],ok:['Rien à faire']};
  for(const r of R){const c=roomCat(r);n[D[c][0]]=(n[D[c][0]]||0)+1}
- return`<div class="lgrs" aria-label="État des pièces, motif au sol">${Object.entries(D).filter(([,d])=>n[d[0]]).map(([k,d])=>`<span class="lgr"><i class="pat ${k}"></i>${d[0]}${n[d[0]]>1?`<small>${n[d[0]]}</small>`:''}</span>`).join('')}</div>`}
+ return`<div class="lgrs" aria-label="État des pièces">${Object.entries(D).filter(([,d])=>n[d[0]]).map(([k,d])=>`<span class="lgr">${MARK[k]?`<span class="lgm">${markSvg(k,13,16)}</span>`:'<i class="pat ok"></i>'}${d[0]}${n[d[0]]>1?`<small>${n[d[0]]}</small>`:''}</span>`).join('')}</div>`}
 /* Plan : petite légende repliable des types de pièces du niveau affiché (repliée par défaut sur téléphone). */
 const plegOpen=()=>{const v=localStorage.getItem('mareno-pleg');return v?v==='1':!compact()};
 function planLeg(){const R=roomsOf(S.lvl);if(!R.length)return'';const op=plegOpen();
