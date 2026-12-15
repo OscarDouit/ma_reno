@@ -28,6 +28,9 @@ export function init3(){
   G3.ctl=new OrbitControls(G3.cam,G3.r.domElement);G3.ctl.enableDamping=false;G3.ctl.minPolarAngle=.15;G3.ctl.maxPolarAngle=1.45;G3.ctl.minZoom=.4;G3.ctl.maxZoom=6;G3.ctl.screenSpacePanning=true;
   // la molette / le pincement zooment vers le pointeur (et non vers le centre) ; double-clic : recentrer sur le point visé
   G3.ctl.zoomToCursor=true;
+  // clic molette maintenu : déplacer la vue (comme dans le plan) ; clic droit aussi
+  G3.ctl.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.PAN,RIGHT:THREE.MOUSE.PAN};
+  G3.r.domElement.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
   G3.ctl.addEventListener('change',render3);
   G3.ray=new THREE.Raycaster();let down=null;
   G3.r.domElement.addEventListener('pointerdown',e=>down={x:e.clientX,y:e.clientY});
@@ -229,7 +232,7 @@ export function build3(fit){
  const g=L.find(l=>l.ground);
  G3.dl.castShadow=!xr;
  // pas de gazon si un niveau enterré est affiché : il le cacherait
- if(!S.explode&&!xr&&g&&V.includes(g)&&!V.some(l=>l.o<g.o)){const pl=new THREE.Mesh(new THREE.CircleGeometry(Math.max(bb.x1-bb.x0,bb.z1-bb.z0)*.95+2,64),mat('#86b06a'));pl.rotation.x=-Math.PI/2;pl.position.set((bb.x0+bb.x1)/2,-.17,(bb.z0+bb.z1)/2);pl.receiveShadow=true;G3.grp.add(pl)}
+ if(!S.explode&&!xr&&g&&V.includes(g)&&!(v3set().length&&V.some(l=>l.o<g.o))){const pl=new THREE.Mesh(new THREE.CircleGeometry(Math.max(bb.x1-bb.x0,bb.z1-bb.z0)*.95+2,64),mat('#86b06a'));pl.rotation.x=-Math.PI/2;pl.position.set((bb.x0+bb.x1)/2,-.17,(bb.z0+bb.z1)/2);pl.receiveShadow=true;G3.grp.add(pl)}
  if(!v3set().length&&!S.explode&&S.roof&&!xr&&top){const rs=roomsOf(top.id).filter(r=>r.type!=='exterieur');
   if(rs.length){const x0=Math.min(...rs.map(r=>r.x)),x1=Math.max(...rs.map(r=>r.x+r.w)),z0=Math.min(...rs.map(r=>r.y)),z1=Math.max(...rs.map(r=>r.y+r.d)),b=E[top.id]+(+top.h||2.5);
    const along=(x1-x0)>=(z1-z0),A=along?[x0,x1]:[z0,z1],B=along?[z0,z1]:[x0,x1],o=.45,hr=(B[1]-B[0])*.42,bm=(B[0]+B[1])/2;
