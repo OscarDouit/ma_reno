@@ -12,6 +12,8 @@ const esc = (s: unknown) =>
 const logo = `<svg width="40" height="40" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 13 14 4l11 9v12H3z" fill="var(--ink)"/><rect x="11" y="16" width="6" height="9" fill="var(--acc)"/></svg>`;
 
 let root: HTMLElement | null = null;
+let onEsc: (() => void) | null = null; // fermeture par Échap du panneau ouvert
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && onEsc) onEsc(); });
 function show(html: string, opts: { closable?: boolean; page?: boolean } = {}) {
   if (!root) {
     root = document.createElement('div');
@@ -21,6 +23,7 @@ function show(html: string, opts: { closable?: boolean; page?: boolean } = {}) {
     document.body.append(root);
   }
   root.classList.toggle('page', !!opts.page);
+  onEsc = null;
   root.innerHTML = opts.page
     ? html
     : `<div class="gcard">${opts.closable ? '<button class="gx" data-close aria-label="Fermer">×</button>' : ''}${html}</div>`;
@@ -29,6 +32,7 @@ function show(html: string, opts: { closable?: boolean; page?: boolean } = {}) {
   return root;
 }
 function hide() {
+  onEsc = null;
   root?.remove();
   root = null;
 }
@@ -286,7 +290,7 @@ function card(h: Summary, signedIn = true) {
   return `<article class="hcard" data-id="${esc(h.id)}">
    <button class="hthumb" data-open aria-label="Ouvrir ${esc(h.name)}">${thumb(h.plan ?? [])}</button>
    <div class="hbody">
-    <div class="htop"><h3>${esc(h.name)}</h3><button class="hmore" data-more aria-label="Actions pour ${esc(h.name)}" aria-expanded="false">⋯</button></div>
+    <div class="htop"><h3>${esc(h.name)}</h3>${!dev && (own || h.role === 'coproprietaire') ? `<button class="hshare" data-share aria-label="Partager ${esc(h.name)}" title="Partager"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2 17c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5M14 5v6M11 8h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>` : ''}<button class="hmore" data-more aria-label="Actions pour ${esc(h.name)}" aria-expanded="false">⋯</button></div>
     <p class="hfacts">${facts}</p>
     ${h.tasks ? `<div class="hprog" role="img" aria-label="${h.tasks_done} tâches terminées sur ${h.tasks}"><span style="width:${done}%"></span><span class="doing" style="width:${doing}%"></span></div>
     <p class="hfacts">${plural(h.tasks_done, 'tâche')} terminée${h.tasks_done > 1 ? 's' : ''} sur ${h.tasks}${h.budget ? ` · ${eur(h.budget)} prévus` : ''}${h.spent ? `, ${eur(h.spent)} dépensés` : ''}</p>` : '<p class="hfacts">Pas encore de travaux planifiés</p>'}
@@ -295,7 +299,8 @@ function card(h: Summary, signedIn = true) {
    <div class="hmenu" hidden>
     <button data-open>Ouvrir</button>
     ${dev ? `${signedIn ? '<button data-import>Ajouter à mon compte</button>' : ''}<button data-wipe class="danger">Effacer de cet appareil…</button>`
-      : `${own || h.role === 'coproprietaire' ? '<button data-ren>Renommer</button>' : ''}
+      : `<button data-share>${own || h.role === 'coproprietaire' ? 'Partager…' : 'Voir les membres'}</button>
+    ${own || h.role === 'coproprietaire' ? '<button data-ren>Renommer</button>' : ''}
     ${own ? '<button data-del class="danger">Supprimer…</button>' : '<button data-leave class="danger">Quitter cette maison…</button>'}`}
    </div>
    <div class="hask" hidden></div>
@@ -383,6 +388,8 @@ async function homeScreen(email: string | null, msg = '') {
       ask.querySelector<HTMLElement>('input,[data-yes]')!.focus();
     };
     c.querySelector<HTMLElement>('[data-import]')?.addEventListener('click', () => createScreen(email!, false, true));
+    c.querySelectorAll<HTMLElement>('[data-share]').forEach((b) => (b.onclick = () =>
+      shareScreen({ house: h.id, name: h.name, role: h.role, email: email! }, hide)));
     c.querySelector<HTMLElement>('[data-wipe]')?.addEventListener('click', () =>
       confirm(`<p><b>Effacer « ${esc(h.name)} » de cet appareil ?</b> Elle n'existe nulle part ailleurs : le plan, les travaux et le budget seront perdus.</p>`,
         () => idb.clearPrefix('docs', 'house/local/').then(() => ({ error: null }), (error) => ({ error })),
@@ -498,9 +505,24 @@ export async function accountMenu() {
     };
     return;
   }
-  const m = mode;
+  shareScreen(mode, hide, 'Pour renommer, supprimer ou quitter cette maison : page « Mes maisons ».');
+}
+
+/** Partage d'une maison : lien d'invitation et membres. Ouvert depuis l'accueil ou depuis la maison. */
+function shareScreen(m: { house: string; name: string; role: Role; email: string }, onClose: () => void, foot = '') {
   const canInvite = m.role === 'proprietaire' || m.role === 'coproprietaire';
-  show(`<p class="kick">${esc(m.email)}</p><h1>${esc(m.name)}</h1>
+  // Le panneau s'ouvre par-dessus la page en cours (l'accueil reste dessous, intact).
+  const under = root;
+  if (under) {
+    root = null;
+    const done = onClose;
+    onClose = () => {
+      hide();
+      root = under;
+      if (done !== hide) done();
+    };
+  }
+  show(`<p class="kick">${canInvite ? 'Partager' : 'Membres'}</p><h1>${esc(m.name)}</h1>
   <p class="lead">Vous êtes <b>${ROLES[m.role].n.toLowerCase()}</b> : ${ROLES[m.role].d.toLowerCase()}.</p>
   ${canInvite ? `<h2>Inviter quelqu'un</h2>
    <div class="ginv"><select class="f" id="g-role" aria-label="Rôle de la personne invitée">
@@ -510,8 +532,9 @@ export async function accountMenu() {
    <div id="g-link"></div>` : ''}
   <h2>Membres</h2><ul class="glist mem" id="g-mem"><li class="note">Chargement…</li></ul>
   <p class="gmsg" role="alert" hidden></p>
-  <p class="note">Pour renommer, supprimer ou quitter cette maison : page « Mes maisons ».</p>`, { closable: true });
-  $('[data-close]').onclick = hide;
+  ${foot ? `<p class="note">${foot}</p>` : ''}`, { closable: true });
+  $('[data-close]').onclick = onClose;
+  onEsc = onClose;
   members(m.house, m.role);
   root!.querySelector<HTMLElement>('[data-inv]')?.addEventListener('click', async () => {
     const role = $<HTMLSelectElement>('#g-role').value;
