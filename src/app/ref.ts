@@ -11,6 +11,7 @@ export const DPE=['A','B','C','D','E','F','G'];
 export const DAY=864e5,TODAY=(()=>{const d=new Date();d.setHours(0,0,0,0);return +d})();
 export const STL={todo:'À faire',doing:'En cours',done:'Fait'},NXT={todo:'doing',doing:'done',done:'todo'};
 export const RSL={none:'Pas de travaux',todo:'Travaux à venir',doing:'En travaux',done:'Terminée'};
-export const GRID=.05;
+// pas d'accroche du plan : 1 cm (pièces, murs, ouvertures, appareils)
+export const GRID=.01;
 
 export function init(){}
