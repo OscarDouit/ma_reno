@@ -226,11 +226,43 @@ export const MARK={
  light:['À rafraîchir','<path d="M14 44H44V74Q44 77 41 77H17Q14 77 14 74Z" fill="#d9dde3" stroke="#16171b" stroke-width="1.6"/><ellipse cx="29" cy="44" rx="15" ry="4" fill="#4fa3e0" stroke="#16171b" stroke-width="1.6"/><path d="M20 47V56Q20 58 22 58Q24 58 24 56V48" fill="#4fa3e0"/><rect x="28" y="10" width="28" height="11" rx="5" fill="#4fa3e0" stroke="#16171b" stroke-width="1.6"/><path d="M50 21V28H38V40" fill="none" stroke="#16171b" stroke-width="3" stroke-linejoin="round"/>'],
  done:['Terminée','<ellipse cx="20" cy="76" rx="10" ry="3" fill="#16171b55"/><path d="M20 8V76" stroke="#5b5f66" stroke-width="3" stroke-linecap="round"/><path d="M21 9H55L48 21L55 33H21Z" fill="#1f8a4c"/><path d="M29 21 34 26 44 15" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>']};
 export const markSvg=(k,w=64,h=80)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 80" width="${w}" height="${h}">${MARK[k][1]}</svg>`;
-const MKM={};
-function markMat(k){if(MKM[k])return MKM[k];const t=new THREE.TextureLoader().load('data:image/svg+xml,'+encodeURIComponent(markSvg(k,256,320)),()=>render3());
- t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return MKM[k]=new THREE.SpriteMaterial({map:t,alphaTest:.35})}
-function roomMark(r,y){const k=roomCat(r);if(!MARK[k])return;const sp=new THREE.Sprite(markMat(k)),h=Math.max(.45,Math.min(.95,Math.min(r.w,r.d)*.5));
- sp.geometry.userData.keep=1;sp.center.set(.5,0);sp.scale.set(h*.8,h,1);sp.position.set(r.x+r.w/2,y+.01,r.y+r.d/2);G3.grp.add(sp);return h}
+/* Repères en volume : géométries partagées (gardées entre deux reconstructions), textures SVG pour la face du panneau et le drapeau. */
+const GEO={},MKT={};
+const geo=(k,f)=>{if(!GEO[k]){GEO[k]=f();GEO[k].userData.keep=1}return GEO[k]};
+function svgMat(k,svg,o={}){if(MKT[k])return MKT[k];const t=new THREE.TextureLoader().load('data:image/svg+xml,'+encodeURIComponent(svg),()=>render3());
+ t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return MKT[k]=new THREE.MeshStandardMaterial({map:t,alphaTest:.4,roughness:.6,...o})}
+const SIGN_FACE='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 58" width="512" height="464"><path d="M32 3Q34 3 35 5L61 52Q63 57 58 57H6Q1 57 3 52L29 5Q30 3 32 3Z" fill="#e3242b"/><path d="M32 15 51 49H13Z" fill="#ffd400"/><circle cx="28" cy="27.5" r="2.8" fill="#16171b"/><path d="M28 31 30.5 39M30.5 39 27 46M30.5 39 33 46M28.5 33 34 39.5" stroke="#16171b" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="M33 38 39.5 44.5" stroke="#16171b" stroke-width="1.3"/><path d="M37 47Q41 40 46 47Z" fill="#16171b"/><path d="M19 47H45" stroke="#16171b" stroke-width="1.2"/></svg>';
+const FLAG_FACE='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 24" width="272" height="192"><path d="M0 0H34L27 12L34 24H0Z" fill="#1f8a4c"/><path d="M8 12 13 17 23 6" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const SW=.72,SH=SW*58/64;
+function mk(g,m,x,y,z,grp){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;grp.add(o);return o}
+const MKB={
+ // panneau AK14 sur pied, socle en croix
+ doing(g){const tri=new THREE.Shape(),X=x=>(x-32)/64*SW,Y=y=>(29-y)/58*SH;tri.moveTo(X(32),Y(4));tri.lineTo(X(61.5),Y(56.5));tri.lineTo(X(2.5),Y(56.5));tri.closePath();
+  const c=.17+SH/2+.3;mk(geo('sgPl',()=>{const e=new THREE.ExtrudeGeometry(tri,{depth:.02,bevelEnabled:false});e.translate(0,0,-.01);return e}),mat('#9aa0a6',{roughness:.5,metalness:.3}),0,c,0,g);
+  mk(geo('sgFc',()=>new THREE.PlaneGeometry(SW,SH)),svgMat('sign',SIGN_FACE,{polygonOffset:true,polygonOffsetFactor:-1}),0,c,.0105,g);
+  mk(geo('post',()=>new THREE.CylinderGeometry(.015,.015,1,10)),mat('#8a8f98',{metalness:.4,roughness:.5}),0,.235,-.025,g).scale.y=.47;
+  for(const r of[0,Math.PI/2])mk(geo('foot',()=>new THREE.BoxGeometry(.34,.05,.07)),mat('#26272b'),0,.025,-.025,g).rotation.y=r+.6},
+ // cône de signalisation avec bandes réfléchissantes
+ heavy(g){mk(geo('cnB',()=>new THREE.BoxGeometry(.34,.035,.34)),mat('#26272b'),0,.0175,0,g);
+  mk(geo('cn',()=>new THREE.CylinderGeometry(.022,.13,.56,24,1,true)),mat('#ff6a1a',{roughness:.6,side:THREE.DoubleSide}),0,.315,0,g);
+  for(const[y0,y1]of[[.2,.27],[.36,.42]]){const r0=.13-(y0-.035)/.56*.108,r1=.13-(y1-.035)/.56*.108;
+   mk(geo('bd'+y0,()=>new THREE.CylinderGeometry(r1+.002,r0+.002,y1-y0,24,1,true)),mat('#f4f4f2',{roughness:.35}),0,(y0+y1)/2,0,g)}},
+ // pot de peinture et rouleau posé dessus
+ light(g){mk(geo('pot',()=>new THREE.CylinderGeometry(.13,.12,.26,24)),mat('#cfd4da',{metalness:.35,roughness:.45}),0,.13,0,g);
+  mk(geo('paint',()=>new THREE.CylinderGeometry(.118,.118,.01,24)),mat('#4fa3e0',{roughness:.3}),0,.258,0,g);
+  mk(geo('rim',()=>new THREE.TorusGeometry(.125,.008,8,28)),mat('#aab0b7',{metalness:.5}),0,.26,0,g).rotation.x=Math.PI/2;
+  const rl=new THREE.Group();rl.position.set(.02,.33,0);rl.rotation.z=-.35;g.add(rl);
+  mk(geo('roll',()=>new THREE.CylinderGeometry(.045,.045,.24,18)),mat('#4fa3e0',{roughness:.9}),0,0,0,rl).rotation.x=Math.PI/2;
+  mk(geo('arm',()=>new THREE.CylinderGeometry(.008,.008,.12,8)),mat('#5b5f66',{metalness:.5}),.06,0,.13,rl).rotation.z=Math.PI/2;
+  mk(geo('hdl',()=>new THREE.CylinderGeometry(.016,.016,.22,10)),mat('#26272b'),.16,.09,.13,rl).rotation.z=-.9},
+ // fanion « terminé » sur un mât
+ done(g){mk(geo('fB',()=>new THREE.CylinderGeometry(.09,.1,.04,20)),mat('#26272b'),0,.02,0,g);
+  mk(geo('fP',()=>new THREE.CylinderGeometry(.012,.012,.9,10)),mat('#8a8f98',{metalness:.4}),0,.45,0,g);
+  mk(geo('fF',()=>new THREE.PlaneGeometry(.34,.24)),svgMat('flag',FLAG_FACE,{side:THREE.DoubleSide}),.18,.76,0,g)}};
+function roomMark(r,y){const k=roomCat(r);if(!MKB[k])return;const g=new THREE.Group(),s=Math.max(.55,Math.min(1.1,Math.min(r.w,r.d)*.55));
+ MKB[k](g);g.scale.setScalar(s);g.position.set(r.x+r.w/2,y+.002,r.y+r.d/2);if(k==='doing'||k==='done')(G3.marks||(G3.marks=[])).push(g);G3.grp.add(g)}
+/** Le panneau et le fanion se tournent vers la caméra (rotation autour de la verticale seulement). */
+function faceMarks(){if(!G3.marks)return;const c=G3.cam.position;G3.marks=G3.marks.filter(g=>g.parent);for(const g of G3.marks){const p=new THREE.Vector3();g.getWorldPosition(p);g.rotation.y=Math.atan2(c.x-p.x,c.z-p.z)}}
 export function build3(fit){
  if(!G3.r||S.mode!=='3d')return;
  IB.clear();while(G3.grp.children.length){const c=G3.grp.children.pop();c.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose()})}
@@ -279,14 +311,14 @@ export function build3(fit){
   const ui=Hs/Math.max(200,Hs-Math.min(170,Hs*.22));G3.s=Math.max(hy,hx*Hs/Ws,2)*1.1*ui;size3();G3.cam.updateProjectionMatrix();G3.ctl.update();G3.fitted=1}
  render3();
 }
-export function render3(){if(!G3.r||S.mode!=='3d')return;G3.r.render(G3.sc,G3.cam);labels3()}
+export function render3(){if(!G3.r||S.mode!=='3d')return;faceMarks();G3.r.render(G3.sc,G3.cam);labels3()}
 export function labels3(){
  const bx=$('#labels');if(S.mode!=='3d'||!G3.r){bx.innerHTML='';return}
  const E=elevs(),V=visLevels(),W=bx.clientWidth,H=bx.clientHeight;let show=[];
  if(N3())show=V;else if(S.explode){const sl=S.sel&&C.rooms[S.sel]?C.levels[C.rooms[S.sel].lvl]:null;show=sl?[sl]:[]}else if(v3set().length)show=[V[V.length-1]];
  let o='';const gap=S.explode?3.4:0,cand=[];
  V.forEach((l,i)=>{if(!show.includes(l))return;for(const r of roomsOf(l.id)){if(area(r)<1.5&&r.id!==S.sel)continue;
-  const mk=!N3()&&S.color!=='type'&&MARK[roomCat(r)],v=new THREE.Vector3(r.x+r.w/2,E[l.id]+i*gap+(mk?Math.max(.45,Math.min(.95,Math.min(r.w,r.d)*.5))+.5:.3),r.y+r.d/2).project(G3.cam);const x=(v.x+1)/2*W,y=(1-v.y)/2*H;if(x<0||y<0||x>W||y>H)continue;
+  const mk=!N3()&&S.color!=='type'&&MARK[roomCat(r)],v=new THREE.Vector3(r.x+r.w/2,E[l.id]+i*gap+(mk?Math.max(.55,Math.min(1.1,Math.min(r.w,r.d)*.55))*1.05+.3:.3),r.y+r.d/2).project(G3.cam);const x=(v.x+1)/2*W,y=(1-v.y)/2*H;if(x<0||y<0||x>W||y>H)continue;
   cand.push({r,x,y,pr:(r.id===S.sel?1e6:0)+area(r)})}});
  const placed=[],small=W<520;cand.sort((a,b)=>b.pr-a.pr);
  for(const c of cand){const st=small||N3()?'':roomState(c.r),bw=Math.max(c.r.n.length*7.6,st.length*6.6)+22,bh=small||N3()?26:40,bx={x0:c.x-bw/2,x1:c.x+bw/2,y0:c.y-bh/2,y1:c.y+bh/2};
