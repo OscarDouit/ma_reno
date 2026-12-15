@@ -53,7 +53,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 440px;min-height:0}
 .tz-zoom{position:absolute;right:12px;bottom:14px}
 .grp.vert{flex-direction:column}
 .grp.vert button{min-width:44px;justify-content:center;padding:0 6px;font-variant-numeric:tabular-nums}
-.lvls{display:flex;flex-direction:column;gap:2px;background:var(--paper);border-radius:12px;padding:4px;box-shadow:0 1px 0 #0000001a,0 6px 18px #00000014;max-width:170px}
+.lvls{display:flex;flex-direction:column;gap:2px;background:var(--paper);border-radius:12px;padding:4px;box-shadow:0 1px 0 #0000001a,0 6px 18px #00000014;max-width:210px}
 .lvls button{border:0;background:none;text-align:left;min-height:38px;padding:0 12px;border-radius:9px;font-weight:600;font-size:14px;color:var(--mute);white-space:nowrap}
 .lvls button span{display:block;overflow:hidden;text-overflow:ellipsis}
 .lvls .ls{display:none}
@@ -64,6 +64,12 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 440px;min-height:0}
 .lvls .all{margin-bottom:4px;border-bottom:1px solid var(--rule);border-radius:9px 9px 0 0}
 .lvls .addl{min-height:30px;font-size:13px;font-weight:700;color:var(--acc)}
 .lvls .addl:hover{color:var(--acc);background:var(--soft)}
+.lvr{display:flex;align-items:center;gap:2px}.lvr>[data-lvl]{flex:1;min-width:0}
+.lvr.gnd{position:relative;margin-bottom:10px}.lvr.gnd::after{content:'';position:absolute;left:4px;right:4px;bottom:-8px;height:4px;background:repeating-linear-gradient(135deg,var(--gl2) 0 2px,transparent 2px 5px);border-top:1.5px solid var(--mute)}
+.lvls .lvc{flex:none;width:30px;min-height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;color:#b9b6ae}
+.lvls .lvc svg{width:14px;height:14px}
+.lvls button.lvc:hover{color:var(--ink);background:var(--soft)}
+.lvls .lvc[aria-pressed=true]{color:var(--oc);background:color-mix(in srgb,var(--oc) 14%,transparent)}
 .lvls .ovl{color:var(--ink);box-shadow:inset 3px 0 0 var(--oc);background:color-mix(in srgb,var(--oc) 10%,transparent)}
 .lvls .solo{color:var(--ink);font-weight:600;border-bottom:1px solid var(--rule);border-radius:9px 9px 0 0;margin-bottom:2px}
 .lvls{position:relative}
@@ -240,14 +246,15 @@ label.b{display:inline-flex;align-items:center;justify-content:center}
 }
 @media(max-width:860px){.tz-top{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px;pointer-events:auto}.tz-top::-webkit-scrollbar{display:none}.grp{flex-wrap:nowrap;flex:none}
  .tz-bot{left:8px;right:8px;bottom:96px}.lgb{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.lgb::-webkit-scrollbar{display:none}.lgs{display:none}.lgc,.lgx{flex:none;font-size:13px;padding:0 9px}.lgx{max-width:150px}.lgw{position:static}.lgp{left:0;right:auto;width:min(260px,calc(100vw - 16px))}
- .tz-lvl{top:64px;left:8px}.lvls{max-width:110px}.lvls button{min-height:36px;padding:0 10px;font-size:14px}.lvls .addl{font-size:12px;min-height:30px}
+ .tz-lvl{top:64px;left:8px}.lvls{max-width:140px}.lvls button{min-height:36px;padding:0 10px;font-size:14px}.lvls .addl{font-size:12px;min-height:30px}
  .lvls .ln{display:none}.lvls .ls{display:block}
- .lvls:not(.open) button:not([aria-pressed=true]):not(.ovl),.lvls:not(.open) .solo,.lvls:not(.open) .lvask{display:none}
+ .lvls:not(.open) .lvc,.lvls:not(.open) .lvr:has(>[data-lvl]:not([aria-pressed=true]):not(.ovl)),.lvls:not(.open) button:not([aria-pressed=true]):not(.ovl),.lvls:not(.open) .solo,.lvls:not(.open) .lvask{display:none}
  .lvask{width:210px}
  .lvls .lvin{font-size:16px;min-height:36px}
  .lvact{flex-direction:row}.lvls .dell{justify-content:center}.lvact .ln{display:none}
  .lvls:not(.open) .lvact{display:none}
  .lvls:not(.open) .gnd{margin-bottom:0}.lvls:not(.open) .gnd::after{display:none}
+ .lvls .lvc{width:26px}
  .lvls:not(.open) [aria-pressed=true]{display:flex!important;align-items:center;gap:6px}
  .lvls:not(.open) [aria-pressed=true]::before{content:'';order:2;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
  .lvls .all{margin-bottom:0;border:0}
