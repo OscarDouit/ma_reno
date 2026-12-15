@@ -284,3 +284,9 @@ label.b{display:inline-flex;align-items:center;justify-content:center}
 @keyframes lld{0%,38%{transform:none}48%,56%{transform:translateY(12px)}66%,100%{transform:none}}
 @keyframes lbar{to{background-position:19.8px 0}}
 @media (prefers-reduced-motion:reduce){.loader .ldp,.loader .ltr,.loader .lld,.loader .lbar{animation:none!important;opacity:1!important}.loader .ltr{transform:translateX(97px)}}
+/* panneau pendant le chargement : lignes grises qui annoncent le contenu */
+.skel{display:grid;gap:12px;padding-top:4px}
+.skel i{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,#0000000d 0 40%,#00000017 50%,#0000000d 60% 100%);background-size:300% 100%;animation:skel 1.6s ease-in-out infinite}
+.skel .skt{height:30px;margin:4px 0 6px}.skel .skb{height:56px;border-radius:12px;margin-top:6px}
+@keyframes skel{from{background-position:100% 0}to{background-position:0 0}}
+@media (prefers-reduced-motion:reduce){.skel i{animation:none}}
