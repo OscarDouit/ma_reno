@@ -16,8 +16,8 @@ export const WT = { cloison: { n: 'Cloison', t: .07 }, porteur: { n: 'Mur porteu
 export const wallsOf = lid => Object.values(C.walls || {}).filter(w => w.lvl === lid);
 export const wlen = w => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
 const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < .002;
-/** Pas d'accroche à la souris : 1 cm quand on a zoomé assez pour le viser, sinon 5 cm. */
-export const wStep = u => (.01 / u >= 2.5 ? .01 : GRID);
+/** Pas d'accroche à la souris : 1 cm (les murs se règlent au centimètre). */
+export const wStep = u => .01;
 const gs = (v, st = GRID) => r3(Math.round(v / st) * st);
 export const cm = v => Math.round(v * 100) + ' cm';
 function proj(p, a, b) {
@@ -27,7 +27,7 @@ function proj(p, a, b) {
 }
 const roomSegs = lid => roomsOf(lid).flatMap(r => [[[r.x, r.y], [r.x + r.w, r.y]], [[r.x + r.w, r.y], [r.x + r.w, r.y + r.d]], [[r.x, r.y + r.d], [r.x + r.w, r.y + r.d]], [[r.x, r.y], [r.x, r.y + r.d]]]);
 
-/** Point accroché : bout de mur / angle de pièce, sinon point sur un mur, sinon pas de 1 ou 5 cm selon le zoom.
+/** Point accroché : bout de mur / angle de pièce, sinon point sur un mur, sinon pas de 1 cm.
     `from` : point de départ du trait (pour garder l'horizontale / la verticale), `free` : Maj enfoncée, `skip` : murs ignorés. */
 export function wSnap(p, u, from, free, skip) {
   const tol = 14 * u, ws = wallsOf(S.lvl).filter(w => !skip || !skip.has(w.id));
