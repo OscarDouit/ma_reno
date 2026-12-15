@@ -23,6 +23,7 @@ export const IC={sel:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidde
 const short=n=>String(n).replace(/rez[- ]de[- ]chauss[ée]e/i,'RDC').replace(/sous[- ]sol/i,'S-sol').replace(/^[ée]tage\s*/i,'Ét. ').trim();
 const lname=n=>`<span class="ln">${esc(n)}</span><span class="ls">${esc(short(n))}</span>`;
 const compact=()=>matchMedia('(max-width:860px)').matches;
+const PEN='<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5l.7-3L11 2.7l2.3 2.3-7.8 7.8zM9.5 4.2l2.3 2.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 const TRASH='<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M6 4V2h4v2M4.5 4l.8 10h5.4l.8-10" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 /** Ce que contient un niveau, en clair (« 3 pièces, 2 ouvertures »). */
 function lvlContent(id){const n=[[roomsOf(id).length,'pièce'],[opens(id).length,'ouverture'],[devs(id).length+pdevs(id).length,'appareil']].filter(x=>x[0]);return n.map(x=>pl(x[0],x[1])).join(', ')}
@@ -35,21 +36,28 @@ export function delLevel(id){const l=C.levels[id],L=levels();if(!l||L.length<2)r
   if(l.ground&&!rest.some(x=>x.ground))put('levels',{...near,ground:true})})}
 function lvlStack(items,canAdd){
  const L=levels(),cur=C.levels[S.lvl],ask=S.lvlAsk&&S.lvlAsk===S.lvl&&cur,what=cur?lvlContent(cur.id):'';
- const delb=canAdd&&cur&&L.length>1?(ask?`<div class="lvask" role="alert"><span>Supprimer « ${esc(cur.n)} »${what?` et ${esc(what)}`:''} ?${what?'':' Il est vide.'}</span><button class="b s dz" data-lvlrm="${esc(cur.id)}">Supprimer</button><button class="b s" data-lvlno>Garder</button></div>`:`<button class="dell" data-lvlask title="Supprimer le niveau « ${esc(cur.n)} »">${TRASH}<span class="ln">Supprimer ce niveau</span><span class="ls">Suppr.</span></button>`):'';
- return`<div class="tz-lvl"><div class="lvls${S.lvlOpen?' open':''}" role="group" aria-label="Niveaux">${canAdd?'<button class="addl" data-addlvl="1" title="Ajouter un étage au-dessus">+ Étage</button>':''}${items}${canAdd?'<button class="addl" data-addlvl="-1" title="Ajouter un sous-sol">+ Sous-sol</button>':''}${delb}</div></div>`}
+ const delb=canAdd&&cur&&L.length>1?(ask?`<div class="lvask" role="alert"><span>Supprimer « ${esc(cur.n)} »${what?` et ${esc(what)}`:''} ?${what?'':' Il est vide.'}</span><button class="b s dz" data-lvlrm="${esc(cur.id)}">Supprimer</button><button class="b s" data-lvlno>Garder</button></div>`:`<button class="dell" data-lvlask title="Supprimer le niveau « ${esc(cur.n)} »" aria-label="Supprimer le niveau « ${esc(cur.n)} »">${TRASH}<span class="ln">Supprimer</span></button>`):'';
+ const acts=canAdd&&cur?`<div class="lvact"><button class="dell" data-lvlren title="Renommer le niveau « ${esc(cur.n)} » (double-clic sur le niveau)" aria-label="Renommer le niveau « ${esc(cur.n)} »">${PEN}<span class="ln">Renommer</span></button>${ask?'':delb}</div>${ask?delb:''}`:'';
+ return`<div class="tz-lvl"><div class="lvls${S.lvlOpen?' open':''}" role="group" aria-label="Niveaux">${canAdd?'<button class="addl" data-addlvl="1" title="Ajouter un étage au-dessus">+ Étage</button>':''}${items}${canAdd?'<button class="addl" data-addlvl="-1" title="Ajouter un sous-sol">+ Sous-sol</button>':''}${acts}</div></div>`}
+/** Renommer un niveau directement dans la pile : Entrée ou clic ailleurs valide, Échap annule. */
+function lvlRename(id){if(S.ro||!C.levels[id])return;S.lvlEdit=id;S.lvlAsk=null;S.lvlOpen=true;toolsUI()}
+function lvlSave(inp,keep){if(inp.dataset.done)return;inp.dataset.done='1';const l=C.levels[inp.dataset.lvlname];S.lvlEdit=null;S.lvlOpen=false;
+ const n=inp.value.trim().slice(0,40);if(!keep||!l||!n||n===l.n){toolsUI();return}
+ commit('Niveau renommé',()=>put('levels',{...l,n}))}
 export function toolsUI(){
  const L=levels(),t=$('#tools');
  if(!L.length||!S.ready){t.innerHTML='';$('#hint').innerHTML='';return}
  if(S.mode==='plan'){
   const EL=NET(),lay=`<div class="grp" role="group" aria-label="Calque affiché"><button data-layer="archi" aria-pressed="${!EL}">Pièces</button><button data-layer="elec" aria-pressed="${S.layer==='elec'}">${IC.bolt}<span class="lbl">Électricité</span></button><button data-layer="plomb" aria-pressed="${PL()}">${IC.drop}<span class="lbl">Plomberie</span></button></div>`;
   t.innerHTML=`<div class="tz-top">${lay}</div>
-  ${lvlStack(L.slice().reverse().map(l=>`<button data-lvl="${esc(l.id)}" aria-pressed="${l.id===S.lvl}"${l.ground?' class="gnd"':''} title="${esc(l.n)}">${lname(l.n)}</button>`).join(''),!S.ro)}
+  ${lvlStack(L.slice().reverse().map(l=>l.id===S.lvlEdit&&!S.ro?`<input class="lvin${l.ground?' gnd':''}" data-lvlname="${esc(l.id)}" value="${esc(l.n)}" maxlength="40" aria-label="Nouveau nom du niveau" enterkeyhint="done">`:`<button data-lvl="${esc(l.id)}" aria-pressed="${l.id===S.lvl}"${l.ground?' class="gnd"':''} title="${esc(l.n)}">${lname(l.n)}</button>`).join(''),!S.ro)}
   <div class="tz-dock">${EL?`<div class="grp" role="group" aria-label="Outil"><button data-tool="select" title="Sélection (V)" aria-pressed="${S.tool==='select'}">${IC.sel}<span class="lbl">Sélection</span></button><button data-tool="pan" title="Main (H)" aria-label="Main" aria-pressed="${S.tool==='pan'}">${IC.pan}</button>${S.ro?'':`<button data-tool="dev" aria-pressed="${S.tool==='dev'}" title="Placer l'appareil choisi">${dIcon(dKind())}<span class="lbl">${esc(DK()[dKind()].n)}</span></button>`}</div>`:`<div class="grp" role="group" aria-label="Outil"><button data-tool="select" title="Sélection (V)" aria-pressed="${S.tool==='select'}">${IC.sel}<span class="lbl">Sélection</span></button><button data-tool="draw" title="Tracer une pièce (R)" aria-pressed="${S.tool==='draw'}">${IC.draw}<span class="lbl">Tracer une pièce</span></button><button data-tool="door" title="Porte (D)" aria-pressed="${S.tool==='door'}">${IC.door}<span class="lbl">Porte</span></button><button data-tool="win" title="Fenêtre (F)" aria-pressed="${S.tool==='win'}">${IC.win}<span class="lbl">Fenêtre</span></button><button data-tool="pan" title="Main : se déplacer (H, Espace ou clic molette)" aria-label="Main" aria-pressed="${S.tool==='pan'}">${IC.pan}</button><button data-calque aria-pressed="${S.v.k==='calque'}">${IC.calq}<span class="lbl">Calque</span></button></div>`}</div>
   <div class="tz-zoom"><div class="grp vert" role="group" aria-label="Zoom"><button data-zoom="1" aria-label="Zoomer" title="Zoomer (+)">+</button><button data-zoom="0" aria-label="Voir tout le niveau" title="Voir tout (Maj+1 ou Origine)" aria-pressed="${!Z.free}">${Z.free?Math.round(Z.k*100)+'%':'Tout'}</button><button data-zoom="-1" aria-label="Dézoomer" title="Dézoomer (−)"${Z.k<=ZMIN?' disabled':''}>−</button></div></div>`;
   const hn={draw:'Glissez pour tracer une pièce : elle s\'aligne au 5 cm et se colle aux murs voisins. Les pointillés montrent le niveau du dessous.',
    cal:S.cal.length===2?'Indiquez la distance réelle dans le panneau.':S.cal.length?'Touchez le second point.':'Touchez le début d\'une cote ou d\'un mur dont vous connaissez la longueur.',
    bg:'Glissez pour aligner le plan importé avec vos pièces.',
    dev:`Touchez le plan pour placer : ${esc(DK()[dKind()].n.toLowerCase())}.`,door:`Touchez un mur pour poser une ${esc(OK[S.lastDoor].n.toLowerCase())} ; elle s'ouvre du côté où vous touchez.`,win:`Touchez un mur pour poser une ${esc(OK[S.lastWin].n.toLowerCase())}.`,pan:'Main : glissez pour vous déplacer dans le plan. V pour revenir à la sélection.'}[S.tool]||'Glissez le fond pour vous déplacer, la molette pour zoomer.';
+  const inp=t.querySelector('.lvin');if(inp){inp.focus();inp.select()}
   $('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';
   $('#hint').innerHTML=`<span>${hn}</span>`;
  }else{
@@ -67,8 +75,14 @@ export function addLevel(dir){const L=levels(),id=uid('l');let o,n,h=2.5,ground=
  commit('Niveau ajouté',()=>put('levels',{id,n,h,o,ground}))}
 
 export function init(){
+const T=$('#tools');
+T.addEventListener('keydown',e=>{const i=e.target.closest('.lvin');if(!i)return;e.stopPropagation();if(e.key==='Enter'){e.preventDefault();lvlSave(i,true)}else if(e.key==='Escape'){e.preventDefault();lvlSave(i,false)}});
+T.addEventListener('focusout',e=>{const i=e.target.closest&&e.target.closest('.lvin');if(i)lvlSave(i,true)});
 $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ // Double-clic (le niveau est redessiné entre les deux clics : on compare l'heure du clic précédent)
+ if(d.lvl){const t=Date.now(),dbl=V.lvlClick&&V.lvlClick.id===d.lvl&&t-V.lvlClick.t<450;V.lvlClick={id:d.lvl,t};if(dbl&&!compact()){V.lvlClick=null;S.lvl=d.lvl;lvlRename(d.lvl);return}}
  if((d.lvl&&d.lvl===S.lvl||d.v3&&d.v3===S.view3)&&compact()){S.lvlOpen=!S.lvlOpen;toolsUI();return}
+ if(d.lvlren!==undefined){lvlRename(S.lvl);return}
  if(d.lvlask!==undefined){S.lvlAsk=S.lvl;toolsUI();return}
  if(d.lvlrm){delLevel(d.lvlrm);S.lvlOpen=false;return}
  if(d.lvlno!==undefined){S.lvlAsk=null;toolsUI();return}
