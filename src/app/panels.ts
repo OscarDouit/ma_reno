@@ -12,6 +12,7 @@ import { G3, build3, init3, size3, vNet3 } from './scene3d';
 import { $, C, S, UNITS, end, esc, eur, fd, fmtN, levels, lvlName, m2, meta, mm, pd, roomsOf, setUnit, tasks, toU, unit, ust } from './state';
 import { IC, toolsUI } from './tools';
 import { toast } from './save';
+import { loaderHtml } from './loader';
 import { V } from './vars';
 import { vWall } from './walls';
 
@@ -173,7 +174,7 @@ V.sheetPress=false;
 export function safeSheet(){const a=document.activeElement;if(V.sheetPress||(a&&$('#sheet').contains(a)&&a.matches('input,textarea,select'))){V.sheetDirty=true;return}sheet()}
 
 export function emptyUI(){const e=$('#empty');
- if(!S.ready){e.hidden=false;e.innerHTML='<div><p>Chargement de votre maison…</p></div>';return}
+ if(!S.ready){e.hidden=false;e.innerHTML=loaderHtml('Chargement de votre maison…');return}
  if(!levels().length){e.hidden=false;e.innerHTML=`<div><svg width="120" height="96" viewBox="0 0 120 96" aria-hidden="true"><path d="M10 44 60 8l50 36v48H10z" fill="none" stroke="var(--ink)" stroke-width="4" stroke-dasharray="8 6"/><rect x="48" y="58" width="24" height="34" fill="var(--acc)"/></svg><h2>Dessinons votre maison</h2><p>Un niveau après l'autre, pièce par pièce. Vous pourrez tout ajuster ensuite.</p><button class="b p" data-start>Créer le rez-de-chaussée</button><button class="b" data-sample>Voir l'exemple</button></div>`;return}
  if(S.mode==='3d'&&!Object.keys(C.rooms).length){e.hidden=false;e.innerHTML='<div><h2>Pas encore de pièces</h2><p>Tracez vos pièces sur le plan pour voir la maison en 3D.</p><button class="b p" data-go="plan">Aller au plan</button></div>';return}
  if(S.mode==='3d'&&!G3.ok){e.hidden=false;e.innerHTML='<div><h2>La 3D ne peut pas s\'afficher</h2><p>Ce navigateur ne permet pas la 3D ici. Le plan, le planning et le budget fonctionnent normalement.</p><button class="b" data-go="plan">Aller au plan</button></div>';return}

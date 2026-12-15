@@ -5,6 +5,7 @@ import * as idb from '../platform/idb';
 import { sb } from '../platform/supabase';
 import { choose, mode, pref, ROLES, type Role } from './session';
 import { TYPES } from '../app/ref';
+import { loaderHtml } from '../app/loader';
 
 type House = { id: string; name: string; role: Role };
 const esc = (s: unknown) =>
@@ -324,7 +325,7 @@ function card(h: Summary, signedIn = true) {
 
 async function homeScreen(email: string | null, msg = '') {
   history.replaceState(null, '', homeUrl());
-  show(`<div class="hwrap"><p class="kick">Chargement de vos maisons…</p></div>`, { page: true });
+  show(`<div class="hwrap hload">${loaderHtml('Chargement de vos maisons…')}</div>`, { page: true });
   let list: Summary[] = [];
   if (email) {
     const { data, error } = await sb!.rpc('house_summaries');

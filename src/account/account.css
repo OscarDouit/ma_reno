@@ -100,3 +100,4 @@
 .gate+.gate{z-index:51}
 .glist.mem>li>button{width:auto;min-height:40px;border:0;padding:0;background:none;flex:none}
 .glist.mem select{width:auto}
+.hload{min-height:70vh;display:grid;place-items:center}
