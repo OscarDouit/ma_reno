@@ -33,14 +33,15 @@ export function zoomAt(f,cx,cy){// cx,cy : point (m) qui reste fixe
  const[x0,y0,w,h]=V.vbP,k=Math.min(ZMAX,Math.max(ZMIN,Z.k*f));if(k===Z.k)return;Z.free=true;
  if(cx==null){cx=x0+w/2;cy=y0+h/2}const fx=(cx-x0)/w,fy=(cy-y0)/h,s=Z.k/k;
  Z.cx=cx+(.5-fx)*w*s;Z.cy=cy+(.5-fy)*h*s;Z.k=k;drawPlan();toolsUI()}
-// aimantation : bords des autres pièces (niveau courant et dessous), sinon grille de 5 cm
+// aimantation : bords des autres pièces (niveau courant et dessous), sinon au centimètre
 export function edges(skip){const L=levels(),cur=C.levels[S.lvl],b=L[L.indexOf(cur)-1],xs=[],ys=[];
  for(const r of [...roomsOf(S.lvl),...(b?roomsOf(b.id):[])])if(r.id!==skip){xs.push(r.x,r.x+r.w);ys.push(r.y,r.y+r.d)}return{xs,ys}}
 export function mag(v,list){const t=9*V.vbP[2]/Math.max(1,$('#stage').clientWidth);let best=null,bd=t;for(const c of list){const d=Math.abs(c-v);if(d<bd){bd=d;best=c}}return best}
-export const sx=(v,E)=>{const m=mag(v,E.xs);return m!=null?r3(m):snap(v)},sy=(v,E)=>{const m=mag(v,E.ys);return m!=null?r3(m):snap(v)};
+const cs=v=>r3(Math.round(v*100)/100);
+export const sx=(v,E)=>{const m=mag(v,E.xs);return m!=null?r3(m):cs(v)},sy=(v,E)=>{const m=mag(v,E.ys);return m!=null?r3(m):cs(v)};
 export function snapMove(o,dx,dy,E){let x=o.x+dx,y=o.y+dy;
- const a=mag(x,E.xs),b=mag(x+o.w,E.xs);x=a!=null?a:b!=null?b-o.w:snap(x);
- const c=mag(y,E.ys),d=mag(y+o.d,E.ys);y=c!=null?c:d!=null?d-o.d:snap(y);return{x:r3(x),y:r3(y)}}
+ const a=mag(x,E.xs),b=mag(x+o.w,E.xs);x=a!=null?a:b!=null?b-o.w:cs(x);
+ const c=mag(y,E.ys),d=mag(y+o.d,E.ys);y=c!=null?c:d!=null?d-o.d:cs(y);return{x:r3(x),y:r3(y)}}
 export function fitPlan(){Z.free=false;Z.k=1;drawPlan();toolsUI()}
 export function panBy(dx,dy){Z.free=true;Z.cx+=dx;Z.cy+=dy;drawPlan()}
 /** Niveaux affichés en calque par-dessus le niveau qu'on modifie (vue Plan). */
