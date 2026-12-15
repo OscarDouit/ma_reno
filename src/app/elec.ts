@@ -4,7 +4,7 @@ import { area } from './derive';
 import { back, pl } from './panels';
 import { commit, put, toast } from './save';
 import { cTopo, dCond, vCond } from './scene3d';
-import { C, S, elevs, esc, levels, lvlName, m2, meta, r3, roomsOf, snap, uid } from './state';
+import { C, S, elevs, esc, levels, lvlName, m2, meta, r3, roomsOf, snap, toU, uid, unit, ust } from './state';
 import { V } from './vars';
 
 // Repères NF C 15-100 (logement), simplifiés : à faire valider par un électricien.
@@ -182,7 +182,7 @@ export function vDev(d){const K=EK[d.kind]||EK.prise,r=roomAt(d.lvl,d.x,d.y),c=C
  <div class="rt" style="margin-top:14px">${Object.entries(EST).map(([k,v])=>`<button data-dst="${k}" aria-pressed="${(d.st||'neuf')===k}">${v}</button>`).join('')}</div>
  ${K.ct?`<div class="fg"><label class="full">Circuit<select class="f" data-df="circ">${cs.map(x=>`<option value="${esc(x.id)}"${x.id===d.circ?' selected':''}>${esc(x.n)} · ${x.type==='com'?'courant faible':`${fr(x.sec)} mm² ${x.A} A`}</option>`).join('')}<option value="_new">+ Nouveau circuit</option>${d.circ?'':'<option value="" selected>Aucun</option>'}</select></label></div>
  ${c?`<button class="crow" data-circ="${esc(c.id)}" style="margin-top:8px"><i style="--c:${ccol(c)}"></i><span><b>${esc(c.n)}</b><small>${c.type==='com'?'Courant faible':`${fr(c.sec)} mm² · disjoncteur ${c.A} A · ${CT[c.type]?.max<99?`${cPts(c)}/${cMax(c)} points`:''}`}</small></span></button>`:''}`:''}
- <div class="fg f4">${K.ceil?'':`<label>Hauteur (m)<input class="f" type="number" step="0.01" min="0" inputmode="decimal" data-df="h" value="${d.h}"></label>`}
+ <div class="fg f4">${K.ceil?'':`<label>Hauteur (${unit()})<input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-df="h" value="${toU(d.h)}"></label>`}
   ${K.pw?`<label>Puissance (W)<input class="f" type="number" step="50" min="0" inputmode="numeric" data-df="pw" value="${d.pw||0}"></label>`:''}</div>
  ${hNote(d,K)}
  ${c?vCond(dCond(d),c.sec,K,d):''}

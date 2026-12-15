@@ -6,7 +6,7 @@
 import { back, renderAll, sheet } from './panels';
 import { GRID } from './ref';
 import { commit, del, put } from './save';
-import { $, C, S, esc, lvlName, r3, roomsOf, uid } from './state';
+import { $, C, S, esc, fromU, lvlName, mm, r3, roomsOf, toU, uid, unit, ust } from './state';
 import { toast } from './save';
 import { drawPlan } from './plan';
 import { toolsUI } from './tools';
@@ -19,7 +19,7 @@ const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < .002;
 /** Pas d'accroche à la souris : 1 cm (les murs se règlent au centimètre). */
 export const wStep = u => .01;
 const gs = (v, st = GRID) => r3(Math.round(v / st) * st);
-export const cm = v => Math.round(v * 100) + ' cm';
+export const cm = mm; // longueur dans l'unité choisie
 function proj(p, a, b) {
   const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
   const t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0;
@@ -130,10 +130,10 @@ export function addWall(q) {
   V.wc.a = b; V.wc.last = id;
   return joined;
 }
-/** Longueur tapée au clavier pendant le tracé (en cm) : nouveau trait vers le curseur,
+/** Longueur tapée au clavier pendant le tracé (dans l'unité choisie) : nouveau trait vers le curseur,
     ou, sans direction (au doigt, juste après un point), le dernier trait remis à cette longueur. */
 export function typedLen(v) {
-  const L = Math.round(+String(v).replace(',', '.')) / 100; if (!V.wc || !(L >= .01)) return;
+  const L = fromU(v); if (!V.wc || !(L >= .01)) return;
   const a = V.wc.a, h = V.whov, d = h ? Math.hypot(h.x - a[0], h.y - a[1]) : 0, last = V.wc.last && C.walls[V.wc.last];
   if (d > .02) {
     const b = [r3(a[0] + (h.x - a[0]) / d * L), r3(a[1] + (h.y - a[1]) / d * L)];
@@ -155,8 +155,8 @@ export function vWall(w) {
   return `${back('Plan')}<p class="kick">${esc(lvlName(w.lvl))} · mur</p><h2>${WT[k].n}</h2>
   <div class="rt" style="margin-top:14px">${Object.entries(WT).map(([x, v]) => `<button data-wk="${x}" aria-pressed="${x === k}">${v.n}</button>`).join('')}</div>
   <div class="fg">
-   <label>Longueur (cm)<input class="f" type="number" step="1" min="1" inputmode="numeric" data-wf="len" value="${Math.round(wlen(w) * 100)}"></label>
-   <label>Épaisseur (cm)<input class="f" type="number" step="1" min="2" max="80" inputmode="decimal" data-wf="t" value="${Math.round((+w.t || WT[k].t) * 100)}"></label>
+   <label>Longueur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.01)}" inputmode="decimal" data-wf="len" value="${toU(wlen(w))}"></label>
+   <label>Épaisseur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.02)}" max="${toU(.8)}" inputmode="decimal" data-wf="t" value="${toU(+w.t || WT[k].t)}"></label>
   </div>
   <p class="note">${k === 'porteur' ? 'Un mur porteur soutient la structure : ne le percez ou ne le supprimez pas sans l\'avis d\'un professionnel (ouverture = linteau ou IPN).' : 'Une cloison sépare les pièces sans rien porter.'} Faites glisser un rond orange pour déplacer une extrémité : les murs qui y sont reliés suivent.</p>
   <button class="del" data-wdel="${esc(w.id)}">Supprimer ce mur</button>`;
@@ -172,8 +172,8 @@ export function init() {
   });
   document.addEventListener('change', e => {
     const el = e.target, k = el.dataset && el.dataset.wf, w = C.walls[S.selW]; if (!k || !w || S.ro) return;
-    if (k === 't') { const t = Math.min(.8, Math.max(.02, (+el.value || 7) / 100)); commit('Mur modifié', () => put('walls', { ...w, t: r3(t) })); return }
-    const L = Math.max(.01, Math.round(+String(el.value).replace(',', '.')) / 100 || wlen(w)), l0 = wlen(w) || 1, ux = (w.b[0] - w.a[0]) / l0, uy = (w.b[1] - w.a[1]) / l0, nb = [r3(w.a[0] + ux * L), r3(w.a[1] + uy * L)];
+    if (k === 't') { const t = Math.min(.8, Math.max(.02, fromU(el.value) || .07)); commit('Mur modifié', () => put('walls', { ...w, t: r3(t) })); return }
+    const L = Math.max(.01, fromU(el.value) || wlen(w)), l0 = wlen(w) || 1, ux = (w.b[0] - w.a[0]) / l0, uy = (w.b[1] - w.a[1]) / l0, nb = [r3(w.a[0] + ux * L), r3(w.a[1] + uy * L)];
     // les murs accrochés à l'extrémité qui bouge suivent
     // les murs accrochés à l'extrémité qui bouge suivent : décalés tels quels si leur autre bout est libre, sinon étirés
     const dx = nb[0] - w.b[0], dy = nb[1] - w.b[1], all = wallsOf(w.lvl);

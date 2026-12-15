@@ -9,7 +9,7 @@ import { back, pl, renderAll, safeSheet, sheet, vPlanHome } from './panels';
 import { NET } from './plomb';
 import { TYPES } from './ref';
 import { commit, del, put, toast } from './save';
-import { $, BLOBS, C, CAP, S, esc, mm, r3, roomsOf, uid } from './state';
+import { $, BLOBS, C, CAP, S, UNITS, esc, fmtN, fu, mm, r3, roomsOf, uid, unit } from './state';
 import { V } from './vars';
 
 export async function caps(){
@@ -52,8 +52,8 @@ export async function importBg(file){
   if(old&&old.id&&old.id!==id&&CAP.assets)CAP.assets.delete(old.id).catch(()=>{});
  }catch(e){S.bgBusy='';sheet();toast(isPdf?"Ce PDF n'a pas pu être lu : faites une capture d'écran du plan et importez l'image":"Cette image n'a pas pu être lue",false)}}
 export function applyCal(){const l=C.levels[S.lvl],b=l&&l.bg,i=$('#cal-d');if(!b||S.cal.length<2||!i)return;
- const real=parseFloat(String(i.value).replace(',','.')),[p,q]=S.cal,meas=Math.hypot(q.x-p.x,q.y-p.y);
- if(!(real>0)){toast('Indiquez la distance en mètres, par exemple 4,20',false);i.focus();return}
+ const real=fu(i.value),[p,q]=S.cal,meas=Math.hypot(q.x-p.x,q.y-p.y);
+ if(!(real>0)){toast(`Indiquez la distance en ${UNITS[unit()].n.toLowerCase()}, par exemple ${fmtN(4.2)}`,false);i.focus();return}
  if(meas<1e-3){toast('Les deux points sont confondus',false);return}
  const f=real/meas,r2=v=>Math.round(v*1000)/1000;
  S.cal=[];S.tool='select';i.blur();V.sheetDirty=false;
@@ -127,7 +127,7 @@ export function vCalque(){
  if(busy)h+=`<p class="ai"><span class="msg run">${esc(busy)}</span></p>`;
  if(!S.ro){
   h+=`<div class="step"><i class="${b.cal?'ok':''}">1</i><b>Mettre à l'échelle</b><p>${S.tool==='cal'?(two?'Quelle est la vraie distance entre les deux points ?':S.cal.length?'Touchez maintenant l\'autre extrémité.':'Touchez sur le plan les deux extrémités d\'une cote ou d\'un mur dont vous connaissez la longueur. Plus elle est longue, plus c\'est précis.'):'Deux points sur une longueur connue suffisent.'}</p>
-   ${two?`<div class="calin"><input class="f" id="cal-d" inputmode="decimal" placeholder="Distance en mètres, ex. 4,20" aria-label="Distance réelle en mètres"><button class="b p" data-calok>Valider</button></div>`:S.tool==='cal'?`<div><button class="b s" data-tool2="select">Annuler</button></div>`:`<div><button class="b s" data-tool2="cal">${b.cal?'Refaire la mise à l\'échelle':'Choisir deux points'}</button></div>`}</div>
+   ${two?`<div class="calin"><input class="f" id="cal-d" inputmode="decimal" placeholder="Distance en ${unit()}, ex. ${fmtN(4.2)}" aria-label="Distance réelle en ${UNITS[unit()].n.toLowerCase()}"><button class="b p" data-calok>Valider</button></div>`:S.tool==='cal'?`<div><button class="b s" data-tool2="select">Annuler</button></div>`:`<div><button class="b s" data-tool2="cal">${b.cal?'Refaire la mise à l\'échelle':'Choisir deux points'}</button></div>`}</div>
   <div class="step"><i>2</i><b>Aligner</b><p>Faites glisser le plan pour le caler sur vos pièces existantes, et réglez son opacité.</p>
    <div><button class="b s" data-tool2="${S.tool==='bg'?'select':'bg'}" aria-pressed="${S.tool==='bg'}"${S.tool==='bg'?' style="background:var(--ink);color:var(--paper)"':''}>${S.tool==='bg'?'Terminer':'Déplacer le plan'}</button></div>
    <label class="range">Opacité<input type="range" min="0.15" max="1" step="0.05" value="${esc(b.op||.6)}" data-bgop aria-label="Opacité du plan"></label></div>
@@ -145,7 +145,7 @@ export function vCalque(){
 export function newRoom(g){const id=uid('r'),n=roomsOf(S.lvl).length+1;S.sel=id;S.v={k:'room',id};S.tool='select';
  commit('Pièce créée',()=>put('rooms',{id,lvl:S.lvl,n:'Pièce '+n,type:'autre',cond:'renover',notes:'',floor:'',...g}));$('#sheet').scrollTop=0;
  setTimeout(()=>{const i=$('#r-n');if(i){i.focus();i.select()}},60)}
-export function quickAdd(){const w=r3(+$('#qa-w').value||0),d=r3(+$('#qa-d').value||0);
+export function quickAdd(){const w=fu($('#qa-w').value),d=fu($('#qa-d').value);
  if(!(w>=.5&&d>=.5)){toast('Indiquez largeur et profondeur (50 cm minimum)',false);($('#qa-w').value?$('#qa-d'):$('#qa-w')).focus();return}
  const rs=roomsOf(S.lvl);let x=0,y=0;if(rs.length){x=Math.max(...rs.map(r=>r.x+r.w));y=Math.min(...rs.map(r=>r.y))}
  $('#qa-w').blur();$('#qa-d').blur();V.sheetDirty=false;newRoom({x:r3(x),y:r3(y),w,d})}

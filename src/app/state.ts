@@ -10,7 +10,21 @@ export const $=s=>document.querySelector(s);
 export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const eur=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(+n||0);
 export const m2=n=>(Math.round(n*10)/10).toLocaleString('fr-FR')+' m²';
-export const mm=n=>(Math.round(n*100)/100).toLocaleString('fr-FR',{minimumFractionDigits:2})+' m';
+/** Unité des longueurs du plan, choisie par chacun sur son appareil (pas partagée avec la maison). */
+export const UNITS={m:{k:1,dec:2,step:'0.01',n:'Mètres'},cm:{k:100,dec:1,step:'1',n:'Centimètres'},mm:{k:1000,dec:0,step:'1',n:'Millimètres'}};
+let UN=(()=>{try{const u=localStorage.getItem('mareno-unit');return UNITS[u]?u:'cm'}catch(_){return'cm'}})();
+export const unit=()=>UN;
+export function setUnit(u){if(!UNITS[u])return;UN=u;try{localStorage.setItem('mareno-unit',u)}catch(_){}}
+/** mètres -> nombre dans l'unité choisie (valeur des champs) */
+export const toU=n=>{const U=UNITS[UN],p=10**U.dec;return Math.round((+n||0)*U.k*p)/p};
+/** saisie dans l'unité choisie -> mètres (NaN si vide ou illisible) */
+export const fromU=v=>{const x=parseFloat(String(v??'').replace(/\s/g,'').replace(',','.'));return isFinite(x)?Math.round(x/UNITS[UN].k*1000)/1000:NaN};
+export const fu=v=>{const x=fromU(v);return isFinite(x)?x:0};
+export const ust=()=>UNITS[UN].step;
+/** nombre seul, formaté dans l'unité choisie */
+export const fmtN=n=>toU(n).toLocaleString('fr-FR',{minimumFractionDigits:UN==='m'?2:0,maximumFractionDigits:UNITS[UN].dec});
+/** longueur affichée dans l'unité choisie : « 2,37 m », « 237 cm », « 2 370 mm » */
+export const mm=n=>fmtN(n)+'\u202f'+UN;
 export const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return +new Date(y||2026,(m||1)-1,d||1)};
 export const ymd=t=>{const d=new Date(t);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const fd=(t,o={day:'numeric',month:'short'})=>new Date(t).toLocaleDateString('fr-FR',o);

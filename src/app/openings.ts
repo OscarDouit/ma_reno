@@ -3,7 +3,7 @@
 import { back, pl } from './panels';
 import { commit, put, toast } from './save';
 import { box, mat } from './scene3d';
-import { $, C, S, esc, lvlName, r3, roomsOf, snap, uid } from './state';
+import { $, C, S, esc, lvlName, r3, roomsOf, toU, uid, unit, ust } from './state';
 import { V } from './vars';
 import { WT, wallUnder } from './walls';
 
@@ -71,13 +71,13 @@ export function vOpen(o){const K=OK[o.kind]||OK.porte,win=!K.door&&o.kind!=='gar
  return`${back('Plan')}<p class="kick">${esc(lvlName(o.lvl))} · ${esc(opWhere(o))}</p><h2>${esc(K.n)}</h2>
  <div class="rt" style="margin-top:14px">${Object.entries(OK).map(([k,x])=>`<button data-okind="${k}" aria-pressed="${k===o.kind}">${esc(x.n)}</button>`).join('')}</div>
  <div class="fg f4">
-  <label>Largeur (m)<input class="f" type="number" step="0.01" min="0.3" inputmode="decimal" data-of="w" value="${o.w}"></label>
-  <label>Hauteur (m)<input class="f" type="number" step="0.01" min="0.3" inputmode="decimal" data-of="h" value="${o.h}"></label>
-  ${win?`<label>Allège (m)<input class="f" type="number" step="0.01" min="0" inputmode="decimal" data-of="sill" value="${o.sill||0}"></label>`:''}
-  ${G?'':`<label>Position (m)<input class="f" type="number" step="0.01" inputmode="decimal" data-of="pos" value="${o.dir==='h'?o.x:o.y}"></label>`}
+  <label>Largeur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.3)}" inputmode="decimal" data-of="w" value="${toU(o.w)}"></label>
+  <label>Hauteur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.3)}" inputmode="decimal" data-of="h" value="${toU(o.h)}"></label>
+  ${win?`<label>Allège (${unit()})<input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-of="sill" value="${toU(o.sill||0)}"></label>`:''}
+  ${G?'':`<label>Position (${unit()})<input class="f" type="number" step="${ust()}" inputmode="decimal" data-of="pos" value="${toU(o.dir==='h'?o.x:o.y)}"></label>`}
  </div>
  ${G?`<p class="note" style="margin:18px 0 0;font-weight:600;color:var(--ink)">Position sur le mur <span style="font-weight:400;color:var(--mute)">· vue depuis ${esc(G.r.n)}, face au mur</span></p>
- <div class="fg" style="margin-top:8px"><label>À gauche (m)<input class="f" type="number" step="0.01" min="0" inputmode="decimal" data-of="dl" value="${G.dL}"></label><label>À droite (m)<input class="f" type="number" step="0.01" min="0" inputmode="decimal" data-of="dr" value="${G.dR}"></label></div>
+ <div class="fg" style="margin-top:8px"><label>À gauche (${unit()})<input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-of="dl" value="${toU(G.dL)}"></label><label>À droite (${unit()})<input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-of="dr" value="${toU(G.dR)}"></label></div>
  ${G.other?`<div class="row2" style="margin-top:8px"><button class="b s" data-oview="${esc(G.other.id)}">Voir depuis ${esc(G.other.n)}</button></div>`:''}
  <div class="row2" style="margin-top:8px"><button class="b s" data-ocorner="l">⇤ Gauche</button><button class="b s" data-ocenter>Centrer</button><button class="b s" data-ocorner="r">Droite ⇥</button></div>`:''}
  ${K.door||o.kind==='pf'||o.kind==='garage'?(()=>{const rs=G?G.rooms:[],ln=o.dir==='h'?o.y:o.x,ctr=r=>o.dir==='h'?r.y+r.d/2:r.x+r.w/2,

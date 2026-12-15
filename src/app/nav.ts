@@ -9,7 +9,7 @@ import { DC, NET, PK, PL, pPos, pdevs } from './plomb';
 import { GRID, NXT, TODAY, TYPES } from './ref';
 import { clone, commit, del, put, toast, undo, wq } from './save';
 import { build3, selectRoom } from './scene3d';
-import { $, BLOBS, C, CAP, DEFMETA, S, levels, meta, r3, roomsOf, uid, ymd } from './state';
+import { $, BLOBS, C, CAP, DEFMETA, S, fu, levels, meta, r3, roomsOf, uid, ymd } from './state';
 import { addLevel, delLevel, toolsUI } from './tools';
 import { delWall, endChain } from './walls';
 import { V } from './vars';
@@ -212,22 +212,22 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.r
  if(d.bgop!==undefined){const l=C.levels[S.lvl];if(l&&l.bg)put('levels',{...l,bg:{...l.bg,op:+el.value}});return}
  if(d.f&&S.v.k==='task'&&C.tasks[S.v.id]){const k=d.f;let v=el.value;if(['w','b','s'].includes(k))v=Math.max(k==='w'?1:0,+v||0);if(k==='t')v=v.trim()||'Sans titre';if(k==='d'&&!v)return;
   commit('Tâche modifiée',()=>put('tasks',{...C.tasks[S.v.id],[k]:v}))}
- else if(d.rf&&S.v.k==='room'&&C.rooms[S.v.id]){const k=d.rf,r=C.rooms[S.v.id];let v=el.value;if(['x','y','w','d'].includes(k)){v=Math.round((+v||0)*100)/100;if((k==='w'||k==='d')&&v<.5)v=.5}if(k==='n')v=v.trim()||'Pièce';
+ else if(d.rf&&S.v.k==='room'&&C.rooms[S.v.id]){const k=d.rf,r=C.rooms[S.v.id];let v=el.value;if(['x','y','w','d'].includes(k)){v=r3(fu(v));if((k==='w'||k==='d')&&v<.5)v=.5}if(k==='n')v=v.trim()||'Pièce';
   if(k==='type'&&/^Pièce \d+$/.test(r.n))commit('Pièce modifiée',()=>put('rooms',{...r,type:v,n:TYPES[v].n.split(' /')[0]}));else commit('Pièce modifiée',()=>put('rooms',{...r,[k]:v}))}
  else if(d.pf&&PL()&&S.v.k==='dev'&&C.plomb[S.v.id]){const q=C.plomb[S.v.id],k=d.pf;let v=el.type==='checkbox'?(el.checked?1:0):el.value;
   if(k==='slope')v=Math.min(5,Math.max(.5,+v||2));if(k==='vol')v=Math.max(0,Math.round(+v||0));commit('Appareil modifié',()=>put('plomb',{...q,[k]:v}))}
  else if(d.df&&S.layer==='elec'&&S.v.k==='dev'&&C.elec[S.v.id]){const q=C.elec[S.v.id],k=d.df;let v=el.value;
   if(k==='circ'){if(v==='_new'){commit('Circuit créé',()=>{const K=EK[q.kind],c=newCircuit(K.ct==='com'?'com':K.ct,q.lvl);put('elec',{...q,circ:c.id})});return}commit('Circuit modifié',()=>put('elec',{...q,circ:v}));return}
-  if(k==='h')v=Math.max(0,r3(+v||0));if(k==='pw')v=Math.max(0,Math.round(+v||0));commit('Appareil modifié',()=>put('elec',{...q,[k]:v}))}
+  if(k==='h')v=Math.max(0,fu(v));if(k==='pw')v=Math.max(0,Math.round(+v||0));commit('Appareil modifié',()=>put('elec',{...q,[k]:v}))}
  else if(d.cf&&S.v.k==='circ'&&C.circuits[S.v.id]){const c=C.circuits[S.v.id],k=d.cf;let v=el.value;if(k==='n')v=v.trim()||c.n;if(k==='sec'||k==='A'||k==='grp')v=+v;
   if(k==='type'){const t=CT[v];commit('Circuit modifié',()=>put('circuits',{...c,type:v,sec:t.sec,A:t.A}));return}
   commit('Circuit modifié',()=>put('circuits',{...c,[k]:v}))}
  else if(d.of&&S.v.k==='open'&&C.openings[S.v.id]){const o=C.openings[S.v.id],k=d.of;let v=el.value;
-  if(k==='w'||k==='h')v=Math.max(.3,r3(+v||0));if(k==='sill')v=Math.max(0,r3(+v||0));
-  if(k==='dl'||k==='dr'){const g=opGeo(o,S.oview);if(!g)return;const n=setDist(o,g,k==='dl'?'l':'r',Math.max(0,r3(+v||0)));commit('Ouverture déplacée',()=>put('openings',n));return}
-  if(k==='pos'){const n=r3(+v||0);commit('Ouverture déplacée',()=>put('openings',o.dir==='h'?{...o,x:n}:{...o,y:n}));return}
+  if(k==='w'||k==='h')v=Math.max(.3,fu(v));if(k==='sill')v=Math.max(0,fu(v));
+  if(k==='dl'||k==='dr'){const g=opGeo(o,S.oview);if(!g)return;const n=setDist(o,g,k==='dl'?'l':'r',Math.max(0,fu(v)));commit('Ouverture déplacée',()=>put('openings',n));return}
+  if(k==='pos'){const n=fu(v);commit('Ouverture déplacée',()=>put('openings',o.dir==='h'?{...o,x:n}:{...o,y:n}));return}
   commit('Ouverture modifiée',()=>put('openings',{...o,[k]:v}))}
  else if(d.mf){const M=meta();let v=el.value;if(d.mf==='env'||d.mf==='marge')v=Math.max(0,+v||0);commit('Fiche mise à jour',()=>put('meta',{...M,id:'house',[d.mf]:v}))}
- else if(d.lf&&C.levels[d.id]){const l=C.levels[d.id];let v=el.value;if(d.lf==='h')v=Math.min(6,Math.max(1.5,+v||2.5));else v=v.trim()||l.n;commit('Niveau modifié',()=>put('levels',{...l,[d.lf]:v}))}
+ else if(d.lf&&C.levels[d.id]){const l=C.levels[d.id];let v=el.value;if(d.lf==='h')v=Math.min(6,Math.max(1.5,fu(v)||2.5));else v=v.trim()||l.n;commit('Niveau modifié',()=>put('levels',{...l,[d.lf]:v}))}
 });
 }

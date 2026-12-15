@@ -9,8 +9,9 @@ import { drawPlan } from './plan';
 import { DC, PL, vPMat, vPdev, vPlomb } from './plomb';
 import { COND, DAY, DPE, LOTS, STL, TODAY, TYPES } from './ref';
 import { G3, build3, init3, size3, vNet3 } from './scene3d';
-import { $, C, S, end, esc, eur, fd, levels, lvlName, m2, meta, mm, pd, roomsOf, tasks } from './state';
+import { $, C, S, UNITS, end, esc, eur, fd, fmtN, levels, lvlName, m2, meta, mm, pd, roomsOf, setUnit, tasks, toU, unit, ust } from './state';
 import { IC, toolsUI } from './tools';
+import { toast } from './save';
 import { V } from './vars';
 import { vWall } from './walls';
 
@@ -27,18 +28,21 @@ export function vStart(){return`<p class="kick">Bienvenue</p><h2>Commençons par
  <h3>Comment faire</h3><p style="margin:0">Créez le rez-de-chaussée, tracez les pièces en glissant sur la grille, puis ajoutez étages, cave ou combles. Le niveau du dessous reste visible en pointillés pour vous aligner.</p>
  <div class="row2" style="margin-top:8px"><button class="b p" data-start>Créer le rez-de-chaussée</button><button class="b" data-sample>Voir l'exemple</button></div>
  <p class="note">Tout ce que vous saisissez est enregistré et visible par les personnes avec qui vous partagez cette page.</p>`}
+/** Choix de l'unité des longueurs (personnel, gardé sur cet appareil). */
+export const unitPick=()=>`<div class="unitp"><span>Unité des longueurs</span><div class="rt" role="group" aria-label="Unité des longueurs">${Object.entries(UNITS).map(([k,u])=>`<button data-unit="${k}" aria-pressed="${unit()===k}" title="${u.n}">${k}</button>`).join('')}</div></div>`;
 export function vPlanHome(){
  const L=levels(),M=meta(),tot=Object.values(C.rooms).filter(r=>r.type!=='exterieur').reduce((a,r)=>a+area(r),0),cl=C.levels[S.lvl],rs=roomsOf(S.lvl);
  return`<p class="kick">Plan</p><h2>${esc(M.name)}</h2>
  <p class="lead">${pl(L.length,'niveau')}, ${pl(Object.keys(C.rooms).length,'pièce')}, ${m2(tot)} tracés.</p>
  <div class="row2"><button class="b" data-go="fiche">Fiche de la maison</button><button class="b" data-calque>${cl&&cl.bg?'Plan en fond':'Importer un plan'}</button></div>
  <div class="row2" style="margin-top:8px"><button class="b" data-gotoelec>${IC.bolt} Électricité</button><button class="b" data-gotoplomb>${IC.drop} Plomberie</button></div>
+ ${unitPick()}
  <h3>${esc(cl?cl.n:'')}</h3>
  ${rs.length?`<div class="rooms">${rs.map(r=>`<button data-room="${esc(r.id)}"><b>${esc(r.n)}</b><small>${esc((TYPES[r.type]||TYPES.autre).n)} · ${m2(area(r))}</small></button>`).join('')}</div>`:'<p class="note" style="font-size:15px">Aucune pièce : glissez sur la grille avec l\'outil « Tracer une pièce ».</p>'}
- ${S.ro?'':`<p class="note" style="margin:14px 0 0;font-weight:600;color:var(--ink)">Ajouter une pièce aux cotes</p><div class="calin qa"><input class="f" id="qa-w" type="number" step="0.01" min="0.5" inputmode="decimal" placeholder="Largeur (m)" aria-label="Largeur en mètres"><span aria-hidden="true">×</span><input class="f" id="qa-d" type="number" step="0.01" min="0.5" inputmode="decimal" placeholder="Profondeur (m)" aria-label="Profondeur en mètres"><button class="b p" data-qadd>Ajouter</button></div>`}
+ ${S.ro?'':`<p class="note" style="margin:14px 0 0;font-weight:600;color:var(--ink)">Ajouter une pièce aux cotes</p><div class="calin qa"><input class="f" id="qa-w" type="number" step="${ust()}" min="${toU(.5)}" inputmode="decimal" placeholder="Largeur (${unit()})" aria-label="Largeur en ${UNITS[unit()].n.toLowerCase()}"><span aria-hidden="true">×</span><input class="f" id="qa-d" type="number" step="${ust()}" min="${toU(.5)}" inputmode="decimal" placeholder="Profondeur (${unit()})" aria-label="Profondeur en ${UNITS[unit()].n.toLowerCase()}"><button class="b p" data-qadd>Ajouter</button></div>`}
  ${S.lvl&&L.indexOf(cl)>0?'<button class="b s" data-copybelow style="margin-top:10px">Copier les pièces du niveau du dessous</button>':''}
  <h3>Niveaux</h3>
- ${L.slice().reverse().map(l=>`<div class="lv"><label><span class="note" style="margin:0 0 2px;display:block">${l.ground?'Niveau du sol':'Nom'}</span><input class="f" data-lf="n" data-id="${esc(l.id)}" value="${esc(l.n)}" aria-label="Nom du niveau"></label><label><span class="note" style="margin:0 0 2px;display:block">Hauteur (m)</span><input class="f" type="number" step="0.05" min="1.5" max="6" data-lf="h" data-id="${esc(l.id)}" value="${esc(l.h)}"></label><div style="display:flex;gap:6px;align-self:end"><button class="ic" data-lvlgo="${esc(l.id)}" aria-label="Afficher ${esc(l.n)}" title="Afficher"${l.id===S.lvl?' style="border-color:var(--ink)"':''}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M7 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>${L.length>1&&!S.ro?`<button class="ic" data-lvldel="${esc(l.id)}" aria-label="Supprimer ${esc(l.n)}" title="Supprimer"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M6 4V2h4v2M4.5 4l.8 10h5.4l.8-10" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>`:''}</div></div>`).join('')}
+ ${L.slice().reverse().map(l=>`<div class="lv"><label><span class="note" style="margin:0 0 2px;display:block">${l.ground?'Niveau du sol':'Nom'}</span><input class="f" data-lf="n" data-id="${esc(l.id)}" value="${esc(l.n)}" aria-label="Nom du niveau"></label><label><span class="note" style="margin:0 0 2px;display:block">Hauteur (${unit()})</span><input class="f" type="number" step="${ust()}" min="${toU(1.5)}" max="${toU(6)}" data-lf="h" data-id="${esc(l.id)}" value="${toU(l.h)}"></label><div style="display:flex;gap:6px;align-self:end"><button class="ic" data-lvlgo="${esc(l.id)}" aria-label="Afficher ${esc(l.n)}" title="Afficher"${l.id===S.lvl?' style="border-color:var(--ink)"':''}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M7 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>${L.length>1&&!S.ro?`<button class="ic" data-lvldel="${esc(l.id)}" aria-label="Supprimer ${esc(l.n)}" title="Supprimer"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M6 4V2h4v2M4.5 4l.8 10h5.4l.8-10" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>`:''}</div></div>`).join('')}
  ${S.confirm?.k==='lvl'&&C.levels[S.confirm.id]?`<p class="banner" style="margin-top:8px">Supprimer « ${esc(lvlName(S.confirm.id))} » et ses ${pl(roomsOf(S.confirm.id).length,'pièce')} ? <button class="b s" data-lvldel2="${esc(S.confirm.id)}" style="margin-left:6px;border-color:var(--acc);color:var(--acc)">Supprimer</button></p>`:''}
  <div class="row2" style="margin-top:8px"><button class="b s" data-addup>Ajouter un étage</button><button class="b s" data-adddown>Ajouter un sous-sol</button></div>
  <details class="add keys"><summary>Raccourcis clavier et souris</summary><dl>
@@ -57,10 +61,10 @@ export function vRoomPlan(r){
   <label>État actuel<select class="f" data-rf="cond">${opt(COND,r.cond)}</select></label>
  </div>
  <div class="fg f4">
-  <label>Largeur (m)<input class="f" type="number" step="0.01" min="0.5" inputmode="decimal" data-rf="w" value="${r.w}"></label>
-  <label>Profondeur (m)<input class="f" type="number" step="0.01" min="0.5" inputmode="decimal" data-rf="d" value="${r.d}"></label>
-  <label>Position X<input class="f" type="number" step="0.01" inputmode="decimal" data-rf="x" value="${r.x}"></label>
-  <label>Position Y<input class="f" type="number" step="0.01" inputmode="decimal" data-rf="y" value="${r.y}"></label>
+  <label>Largeur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.5)}" inputmode="decimal" data-rf="w" value="${toU(r.w)}"></label>
+  <label>Profondeur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.5)}" inputmode="decimal" data-rf="d" value="${toU(r.d)}"></label>
+  <label>Position X (${unit()})<input class="f" type="number" step="${ust()}" inputmode="decimal" data-rf="x" value="${toU(r.x)}"></label>
+  <label>Position Y (${unit()})<input class="f" type="number" step="${ust()}" inputmode="decimal" data-rf="y" value="${toU(r.y)}"></label>
  </div>
  <div class="fg"><label class="full">Sol actuel<input class="f" data-rf="floor" value="${esc(r.floor||'')}" placeholder="Parquet, carrelage, moquette…"></label>
  <label class="full">Notes<textarea class="f" data-rf="notes" placeholder="Fissures, humidité, ce qu'il faut garder…">${esc(r.notes||'')}</textarea></label></div>
@@ -98,7 +102,7 @@ export function vRoom3(r){const i=roomInfo(r.id),ts=tasks().filter(t=>(t.rooms||
  return`${back('Toute la maison')}<p class="kick">${esc(lvlName(r.lvl))} · ${esc((TYPES[r.type]||TYPES.autre).n)}</p><h2>${esc(r.n)}</h2>
  <p class="lead">${esc(roomState(r))}${i.n?` · ${dn} sur ${pl(i.n,'tâche')} ${dn>1?'terminées':'terminée'}`:''}</p>
  ${i.n?`<div class="prog"><i style="width:${i.p*100}%"></i></div>`:''}
- <div class="facts"><div>Surface<b>${m2(area(r))}</b></div><div>Dimensions<b>${mm(r.w).replace(' m','')} × ${mm(r.d)}</b></div><div>Hauteur sous plafond<b>${mm(+C.levels[r.lvl]?.h||2.5)}</b></div><div>État de départ<b>${esc(COND[r.cond]||'—')}</b></div>${roomOpens(r).length?`<div style="grid-column:1/-1">Portes et fenêtres<b>${esc(opSummary(roomOpens(r)))}</b></div>`:''}${r.floor?`<div>Sol actuel<b>${esc(r.floor)}</b></div>`:''}</div>
+ <div class="facts"><div>Surface<b>${m2(area(r))}</b></div><div>Dimensions<b>${fmtN(r.w)} × ${mm(r.d)}</b></div><div>Hauteur sous plafond<b>${mm(+C.levels[r.lvl]?.h||2.5)}</b></div><div>État de départ<b>${esc(COND[r.cond]||'—')}</b></div>${roomOpens(r).length?`<div style="grid-column:1/-1">Portes et fenêtres<b>${esc(opSummary(roomOpens(r)))}</b></div>`:''}${r.floor?`<div>Sol actuel<b>${esc(r.floor)}</b></div>`:''}</div>
  ${r.notes?`<p style="margin:12px 0 0">${esc(r.notes)}</p>`:''}
  <h3>Travaux</h3>${ts.map(t=>row(t)).join('')||'<p class="note">Aucune tâche pour cette pièce.</p>'}
  <div class="row2"><button class="b p" data-new="${esc(r.id)}">Ajouter une tâche ici</button><button class="b" data-editplan="${esc(r.id)}">Modifier sur le plan</button></div>`}
@@ -188,6 +192,7 @@ export function renderAll(){
 }
 
 export function init(){
+document.addEventListener('click',e=>{const b=e.target.closest('[data-unit]');if(!b)return;setUnit(b.dataset.unit);renderAll();toast(`Longueurs en ${UNITS[unit()].n.toLowerCase()}`,false)});
 // ne pas reconstruire le panneau entre l'appui et le relâchement : le clic serait perdu
 $('#sheet').addEventListener('pointerdown',()=>{V.sheetPress=true},true);
 addEventListener('pointerup',()=>{if(!V.sheetPress)return;setTimeout(()=>{V.sheetPress=false;if(V.sheetDirty&&!(document.activeElement&&$('#sheet').contains(document.activeElement)&&document.activeElement.matches('input,textarea,select'))){V.sheetDirty=false;sheet()}},0)},true);

@@ -270,3 +270,6 @@ label.b{display:inline-flex;align-items:center;justify-content:center}
 .wk .wlen{display:inline-flex;align-items:center;gap:4px;margin-left:4px;padding:0 8px 0 4px;border-left:1px solid var(--line,#0000001a);font-weight:600;color:var(--mute)}
 .wk .wlen input{width:84px;height:32px;border:1.5px solid #16171b33;border-radius:8px;padding:0 8px;font:inherit;font-weight:700;color:var(--ink,#16171b);background:#fff;pointer-events:auto}
 .wk .wlen input:focus{outline:none;border-color:var(--acc)}
+/* choix de l'unité des longueurs (panneau du plan) */
+.unitp{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;font-size:14px;color:var(--mute);font-weight:600}
+.unitp .rt{margin:0;flex-wrap:nowrap}.unitp .rt button{min-width:52px}
