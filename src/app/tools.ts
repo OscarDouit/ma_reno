@@ -35,7 +35,7 @@ export function delLevel(id){const l=C.levels[id],L=levels();if(!l||L.length<2)r
   if(l.ground&&!rest.some(x=>x.ground))put('levels',{...near,ground:true})})}
 function lvlStack(items,canAdd){
  const L=levels(),cur=C.levels[S.lvl],ask=S.lvlAsk&&S.lvlAsk===S.lvl&&cur,what=cur?lvlContent(cur.id):'';
- const delb=canAdd&&cur&&L.length>1?(ask?`<div class="lvask" role="alert"><span>Supprimer « ${esc(cur.n)} »${what?` et ${esc(what)}`:''} ?</span><button class="b s dz" data-lvlrm="${esc(cur.id)}">Supprimer</button><button class="b s" data-lvlno>Garder</button></div>`:`<button class="dell" data-lvlask title="Supprimer le niveau « ${esc(cur.n)} »">${TRASH}<span class="ln">Supprimer ce niveau</span><span class="ls">Suppr.</span></button>`):'';
+ const delb=canAdd&&cur&&L.length>1?(ask?`<div class="lvask" role="alert"><span>Supprimer « ${esc(cur.n)} »${what?` et ${esc(what)}`:''} ?${what?'':' Il est vide.'}</span><button class="b s dz" data-lvlrm="${esc(cur.id)}">Supprimer</button><button class="b s" data-lvlno>Garder</button></div>`:`<button class="dell" data-lvlask title="Supprimer le niveau « ${esc(cur.n)} »">${TRASH}<span class="ln">Supprimer ce niveau</span><span class="ls">Suppr.</span></button>`):'';
  return`<div class="tz-lvl"><div class="lvls${S.lvlOpen?' open':''}" role="group" aria-label="Niveaux">${canAdd?'<button class="addl" data-addlvl="1" title="Ajouter un étage au-dessus">+ Étage</button>':''}${items}${canAdd?'<button class="addl" data-addlvl="-1" title="Ajouter un sous-sol">+ Sous-sol</button>':''}${delb}</div></div>`}
 export function toolsUI(){
  const L=levels(),t=$('#tools');
@@ -69,7 +69,7 @@ export function addLevel(dir){const L=levels(),id=uid('l');let o,n,h=2.5,ground=
 export function init(){
 $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if((d.lvl&&d.lvl===S.lvl||d.v3&&d.v3===S.view3)&&compact()){S.lvlOpen=!S.lvlOpen;toolsUI();return}
- if(d.lvlask!==undefined){if(lvlContent(S.lvl))S.lvlAsk=S.lvl;else delLevel(S.lvl);if(S.lvlAsk)toolsUI();return}
+ if(d.lvlask!==undefined){S.lvlAsk=S.lvl;toolsUI();return}
  if(d.lvlrm){delLevel(d.lvlrm);S.lvlOpen=false;return}
  if(d.lvlno!==undefined){S.lvlAsk=null;toolsUI();return}
  S.lvlAsk=null;
