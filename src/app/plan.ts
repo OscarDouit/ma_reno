@@ -11,6 +11,7 @@ import { commit, put } from './save';
 import { $, C, S, esc, levels, m2, mm, r3, roomsOf, snap, uid } from './state';
 import { toolsUI } from './tools';
 import { V } from './vars';
+import { addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg } from './walls';
 
 V.drag=null,V.vbP=[-2,-2,16,12];export const Z={k:1,cx:0,cy:0,free:false},PTR=new Map();V.pinch=null,V.space=false,V.overPlan=false;export const ZMIN=.25,ZMAX=40;
 // calque : image de fond du niveau, positionnée en mètres
@@ -52,6 +53,7 @@ function overlaySvg(u){let o='';const EL=NET();
   o+=`<filter id="${fid}" x="-.2" y="-.2" width="1.4" height="1.4" color-interpolation-filters="sRGB"><feFlood flood-color="${c}"/><feComposite in2="SourceGraphic" operator="in"/></filter><g pointer-events="none" filter="url(#${fid})" opacity=".55">`;
   for(const r of roomsOf(id)){o+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="${c}" fill-opacity=".05" stroke="${c}" stroke-width="${2.5*u}" stroke-opacity=".85"/>`;
    if(r.n)o+=`<text x="${r.x+4*u}" y="${r.y+f+3*u}" font-size="${f}" font-weight="700" fill="${c}" fill-opacity=".9">${esc(r.n)}</text>`}
+  o+=wallsSvg(id,u,true);
   for(const q of opens(id))o+=`<g opacity=".45">${opSvg(q,u,Math.max(.1,5*u),'')}</g>`;
   if(EL)o+=`<g opacity=".4">${(PL()?pipesSvg:wiresSvg)(id,u)}${dList(id).map(q=>dSvg(q,u,false)).join('')}</g>`;
   o+='</g>'}
@@ -63,7 +65,7 @@ export function drawPlan(){
  const ms=[.05,.1,.25,.5,1].find(m=>m/u>=10)||1,MJ=[1,5].find(m=>m/u>=30)||5,mn=ms<MJ?ms:MJ/5;
  let o=`<defs><pattern id="g1" x="0" y="0" width="${mn}" height="${mn}" patternUnits="userSpaceOnUse"><path d="M${mn} 0H0V${mn}" fill="none" stroke="var(--gl)" stroke-width="${u}"/></pattern>
  <pattern id="g2" x="0" y="0" width="${MJ}" height="${MJ}" patternUnits="userSpaceOnUse"><rect width="${MJ}" height="${MJ}" fill="url(#g1)"/><path d="M${MJ} 0H0V${MJ}" fill="none" stroke="var(--gl2)" stroke-width="${u*1.3}"/></pattern>
- <pattern id="hx" width="${12*u}" height="${12*u}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V${12*u}" stroke="#16171b" stroke-opacity=".14" stroke-width="${3*u}"/></pattern></defs>
+ <pattern id="hx" width="${12*u}" height="${12*u}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V${12*u}" stroke="#16171b" stroke-opacity=".14" stroke-width="${3*u}"/></pattern>${wallDefs(u)}</defs>
  <rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="url(#g2)" data-bg="1"/>`;
  if(!cur){svg.innerHTML=o;return}
  const B=curBg();
@@ -75,7 +77,7 @@ export function drawPlan(){
  if(V.drag&&V.drag.mode==='new')rs.push(V.drag.r);
  const fs=Math.min(16*u,.45);
  for(const r of rs){const t=TYPES[r.type]||TYPES.autre,on=r.id===S.sel;
-  o+=NET()?`<g pointer-events="none" opacity=".55"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="${t.c}" fill-opacity="${B?.25:.45}"/>`:`<g data-room="${esc(r.id)}" style="cursor:${S.tool==='draw'?'crosshair':'move'}"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="${t.c}" fill-opacity="${B?(on?.6:.32):on?.95:.75}"/>`;
+  o+=NET()?`<g pointer-events="none" opacity=".55"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="${t.c}" fill-opacity="${B?.25:.45}"/>`:`<g data-room="${esc(r.id)}" style="cursor:${S.tool==='draw'||S.tool==='wall'?'crosshair':'move'}"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="${t.c}" fill-opacity="${B?(on?.6:.32):on?.95:.75}"/>`;
   if(r.type==='escalier'){const n=Math.max(3,Math.round(r.w/.28));for(let i=1;i<n;i++)o+=`<path d="M${r.x+i*r.w/n} ${r.y}v${r.d}" stroke="#16171b" stroke-opacity=".35" stroke-width="${u}"/>`}
   if(r.type==='exterieur')o+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="url(#hx)"/>`;
   o+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="none" stroke="#16171b" stroke-width="${r.type==='exterieur'?2*u:Math.max(.1,5*u)}"${r.type==='exterieur'?` stroke-dasharray="${6*u} ${4*u}"`:''}/>`;
@@ -85,7 +87,8 @@ export function drawPlan(){
   o+='</g>';
  }
  o+=overlaySvg(u);
- const T0=Math.max(.1,5*u),EL=NET();if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:q;o+=opSvg(oo,u,T0,oo.id===S.selO?'on':'')}if(EL)o+='</g>';
+ const T0=Math.max(.1,5*u),EL=NET();o+=EL?`<g pointer-events="none">${wallsSvg(cur.id,u,true)}</g>`:wallsSvg(cur.id,u,false);
+ if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:q,wu=wallUnder(oo);o+=opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,oo.id===S.selO?'on':'')}if(EL)o+='</g>';
  if(EL){o+=(PL()?pipesSvg:wiresSvg)(cur.id,u);for(const q of dList(cur.id)){const dd=V.drag&&V.drag.id===q.id?V.drag.r:q;o+=dSvg(dd,u,dd.id===S.selD)}
   if(S.hov&&S.tool==='dev'&&!V.drag)o+=`<g opacity=".6" pointer-events="none">${dSvg({id:'_g',kind:dKind(),x:S.hov.x,y:S.hov.y,wd:S.hov.wd,st:'neuf'},u,false).replace(/data-dev="[^"]*"/,'')}</g>`}
  {const so=S.selO&&C.openings[S.selO];if(!EL&&so&&so.lvl===cur.id&&S.tool==='select'){const oo=V.drag&&V.drag.id===so.id?V.drag.r:so,g=opGeo(oo,S.oview);
@@ -107,14 +110,19 @@ export function drawPlan(){
   if(b){const dx=b.x-a.x,dy=b.y-a.y,ln=Math.hypot(dx,dy);o+=`<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"/>`;
    if(curBg(1)&&curBg(1).cal)o+=`<text x="${(a.x+b.x)/2}" y="${(a.y+b.y)/2-10*u}" text-anchor="middle" font-size="${14*u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4*u}" paint-order="stroke" pointer-events="none">${mm(ln)}</text>`}
   for(const q of S.cal)o+=`<circle cx="${q.x}" cy="${q.y}" r="${r}" fill="var(--paper)" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"/><path d="M${q.x-r*2} ${q.y}h${r*4}M${q.x} ${q.y-r*2}v${r*4}" stroke="var(--acc)" stroke-width="${1.2*u}" pointer-events="none"/>`}
+ if(!EL)o+=wallPreview(u);
  svg.innerHTML=o;
 }
+/** Mètres par pixel écran. */
+export const pu=()=>V.vbP[2]/Math.max(1,$('#stage').clientWidth);
 export function pt(e){const svg=$('#plan'),p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return{x:q.x,y:q.y}}
 export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;
  if(V.pendingSnap){const s=V.pendingSnap;V.pendingSnap=null;C.rooms={};for(const x of s.docs){const o=x.data();if(o)C.rooms[x.id]={...o,id:x.id}}}
  if(d.mode==='bg'){const l=C.levels[S.lvl];if(l&&l.bg&&(d.r.x!==d.o.x||d.r.y!==d.o.y)){const x=Math.round(d.r.x*100)/100,y=Math.round(d.r.y*100)/100;commit('Calque déplacé',()=>put('levels',{...l,bg:{...l.bg,x,y}}))}else drawPlan();return}
+ if(d.mode==='wall'){if(d.moved&&V.wc&&V.whov){addWall(V.whov);endChain()}toolsUI();drawPlan();return}
+ if(d.mode==='wend'||d.mode==='wmove'){wDragEnd(d);return}
  if(d.mode==='omove'){const o=C.openings[d.id];if(o&&d.moved&&['x','y','dir','side'].some(k=>d.r[k]!==d.o[k]))commit('Ouverture déplacée',()=>put('openings',{...o,dir:d.r.dir,x:d.r.x,y:d.r.y,side:d.r.side}));else drawPlan();return}
- if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(d.keep){drawPlan();toolsUI();return}if(!d.moved&&(S.sel||S.selD)){S.sel=null;S.selD=null;S.v={k:'home'};sheet()}drawPlan();return}
+ if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(d.keep){drawPlan();toolsUI();return}if(!d.moved&&(S.sel||S.selD||S.selW)){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
  if(d.mode==='dmove'){const q=C[DC()][d.id];if(q&&d.moved&&(d.r.x!==d.o.x||d.r.y!==d.o.y))commit('Appareil déplacé',()=>put(DC(),{...q,x:d.r.x,y:d.r.y,wd:d.r.wd}));else drawPlan();return}
  if(d.mode==='new'){d.r.w=r3(d.r.w);d.r.d=r3(d.r.d);if(d.r.w>=.5&&d.r.d>=.5){const n=roomsOf(S.lvl).length+1,id=uid('r');
    S.sel=id;S.v={k:'room',id};S.tool='select';
@@ -145,6 +153,15 @@ $('#plan').addEventListener('pointerdown',e=>{
   if(gd&&C[DC()][gd.dataset.dev]){const id=gd.dataset.dev;if(S.selD!==id||S.v.k!=='dev'){S.selD=id;S.v={k:'dev',id};sheet()}const q=C[DC()][id];V.drag={mode:'dmove',id,o:{...q},r:{...q},p}}
   else V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false};
   try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}
+ if(S.tool==='wall'){const q=wSnap(p,pu(),V.wc&&V.wc.a,e.shiftKey);V.whov=q;
+  if(!V.wc){V.wc={a:[q.x,q.y],s:[q.x,q.y]};V.drag={mode:'wall',c:{x:e.clientX,y:e.clientY},moved:false};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}}
+  else if(addWall(q))endChain();
+  toolsUI();drawPlan();return}
+ const gw=e.target.closest('[data-wall]'),wh=e.target.closest('[data-wh]');
+ if(S.tool==='select'&&wh&&S.selW&&C.walls[S.selW]){V.drag=wDragStart(S.selW,wh.dataset.wh,p);try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}
+ if(S.tool==='select'&&gw&&!h&&C.walls[gw.dataset.wall]){const id=gw.dataset.wall;if(S.selW!==id||S.v.k!=='wall'){S.selW=id;S.sel=null;S.selO=null;S.v={k:'wall',id};sheet()}
+  V.drag=wDragStart(id,null,p);try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}
+ if(S.selW&&S.tool==='select'){S.selW=null;if(S.v.k==='wall'){S.v={k:'home'};sheet()}}
  if(S.tool==='cal'){S.cal=S.cal.length>=2?[p]:[...S.cal,p];drawPlan();sheet();if(S.cal.length===2)setTimeout(()=>{const i=$('#cal-d');if(i)i.focus()},60);return}
  if(S.tool==='bg'){const B=curBg();if(!B)return;V.drag={mode:'bg',id:'_bg',o:{x:B.x,y:B.y},r:{x:B.x,y:B.y},p}}
  else if(S.tool==='draw'){const E=edges(),x=sx(p.x,E),y=sy(p.y,E);V.drag={mode:'new',id:'_new',sx:x,sy:y,r:{id:'_new',lvl:S.lvl,n:'',type:'autre',x,y,w:0,d:0}}}
@@ -164,6 +181,10 @@ $('#plan').addEventListener('pointermove',e=>{
  if(!V.drag&&S.tool==='dev'&&NET()&&S.ready&&C.levels[S.lvl]){S.hov=dPos(dKind(),pt(e),S.lvl);drawPlan();return}
  if(V.drag&&V.drag.mode==='dmove'){const p=pt(e);if(!V.drag.moved&&Math.hypot(p.x-V.drag.p.x,p.y-V.drag.p.y)<.04)return;V.drag.moved=true;const q=dPos(V.drag.o.kind,p,S.lvl);V.drag.r={...V.drag.r,...q};drawPlan();return}
  if(!V.drag&&(S.tool==='door'||S.tool==='win')&&S.ready&&C.levels[S.lvl]){const K=OK[S.tool==='door'?S.lastDoor:S.lastWin];S.hov=nearWall(pt(e),K.w);drawPlan();return}
+ if(S.tool==='wall'&&S.ready&&C.levels[S.lvl]&&!NET()&&(!V.drag||V.drag.mode==='wall')){const q=wSnap(pt(e),pu(),V.wc&&V.wc.a,e.shiftKey);
+  if(V.drag&&!V.drag.moved&&Math.hypot(e.clientX-V.drag.c.x,e.clientY-V.drag.c.y)>8)V.drag.moved=true;
+  if(!V.whov||q.x!==V.whov.x||q.y!==V.whov.y||q.k!==V.whov.k){V.whov=q;drawPlan()}return}
+ if(V.drag&&(V.drag.mode==='wend'||V.drag.mode==='wmove')){wDragMove(V.drag,pt(e),pu(),e.shiftKey);drawPlan();return}
  if(!V.drag)return;
  if(V.drag.mode==='omove'){const p=pt(e);if(!V.drag.moved&&Math.hypot(p.x-V.drag.p.x,p.y-V.drag.p.y)<.04)return;V.drag.moved=true;const nw=nearWall(p,+V.drag.o.w||.8);
   if(nw){V.drag.r={...V.drag.r,dir:nw.dir,x:nw.x,y:nw.y,side:nw.dir===V.drag.o.dir?V.drag.r.side:nw.side}}drawPlan();return}
@@ -182,7 +203,8 @@ $('#plan').addEventListener('pointermove',e=>{
 $('#plan').addEventListener('pointerup',pUp);
 $('#plan').addEventListener('pointercancel',pUp);
 $('#plan').addEventListener('pointerenter',()=>V.overPlan=true);
-$('#plan').addEventListener('pointerleave',()=>{V.overPlan=false;if(S.hov){S.hov=null;drawPlan()}});
+$('#plan').addEventListener('pointerleave',()=>{V.overPlan=false;if(S.hov){S.hov=null;drawPlan()}if(V.whov&&!V.wc){V.whov=null;drawPlan()}});
+$('#plan').addEventListener('contextmenu',e=>{if(S.tool==='wall'){e.preventDefault();if(endChain()){toolsUI();drawPlan()}}});
 $('#plan').addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault()});
 $('#plan').addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
 $('#plan').addEventListener('wheel',e=>{if(!S.ready||!C.levels[S.lvl])return;e.preventDefault();
@@ -194,5 +216,5 @@ $('#plan').addEventListener('wheel',e=>{if(!S.ready||!C.levels[S.lvl])return;e.p
  else if(e.deltaMode===0&&Math.abs(e.deltaX)>.5)panBy(e.deltaX*m,e.deltaY*m);
  else{const p=pt(e);zoomAt(Math.exp(-Math.max(-60,Math.min(60,e.deltaY*px))*.0025),p.x,p.y)}
  clearTimeout(Z.t);Z.t=setTimeout(toolsUI,150)},{passive:false});
-$('#plan').addEventListener('dblclick',e=>{if(e.target.closest('[data-room]')){const i=$('#r-n');if(i){i.focus();i.select()}}});
+$('#plan').addEventListener('dblclick',e=>{if(S.tool==='wall')return;/* recliquer au même point termine déjà la chaîne */if(e.target.closest('[data-room]')){const i=$('#r-n');if(i){i.focus();i.select()}}});
 }

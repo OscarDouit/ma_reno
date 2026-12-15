@@ -11,7 +11,7 @@ const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 export const sb: SupabaseClient | null =
   URL_ && KEY ? createClient(URL_, KEY, { auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: true } }) : null;
 
-export const COLLS = ['levels', 'rooms', 'tasks', 'openings', 'elec', 'circuits', 'plomb', 'meta'] as const;
+export const COLLS = ['levels', 'rooms', 'tasks', 'openings', 'elec', 'circuits', 'plomb', 'walls', 'meta'] as const;
 /** Identifiant de cet onglet : on ignore l'écho de nos propres écritures. */
 const CLIENT = Math.random().toString(36).slice(2, 12);
 
@@ -26,7 +26,8 @@ function mapError(e: any): Err {
   if (code === 'PGRST301' || /JWT/i.test(msg)) return err('session_expired', msg);
   if (e instanceof TypeError || /fetch|network|Failed to|Load failed/i.test(msg) || !navigator.onLine)
     return err('unavailable', msg);
-  if (code === '23514' && /pg_column_size|docs_check/.test(msg)) return err('quota_exceeded', msg);
+  if (code === '23514' && /coll_check/.test(msg)) return err('walls_missing', msg);
+  if (code === '23514' && /pg_column_size|docs_data_check|docs_check/.test(msg)) return err('quota_exceeded', msg);
   return err(code || 'unknown', msg);
 }
 

@@ -261,3 +261,9 @@ label.b{display:inline-flex;align-items:center;justify-content:center}
  .tz-dock{left:8px;right:64px;transform:none;max-width:none;bottom:10px;overflow-x:auto;scrollbar-width:none;pointer-events:auto}.tz-dock::-webkit-scrollbar{display:none}.tz-dock .grp{flex:none}
  .tz-zoom{right:8px;bottom:10px}.stage:not(.d3) .hint{display:none}}
 @media(max-width:420px){.scrub output small{display:none}.grp .lbl{display:none}.hint{display:none}}
+/* murs : choix du type pendant le tracé */
+.wk button{display:inline-flex;align-items:center;gap:7px}
+.wsw{display:inline-block;width:18px;height:8px;border:1.5px solid #16171b;border-radius:1px;flex:none}
+.wsw.cloison{background:#bdb8ae}
+.wsw.porteur{height:10px;background:repeating-linear-gradient(45deg,#26282e 0 2.5px,#9a9ca2 2.5px 4px)}
+[aria-pressed=true] .wsw{border-color:#fff}

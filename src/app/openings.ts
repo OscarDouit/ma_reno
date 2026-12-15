@@ -5,6 +5,7 @@ import { commit, put, toast } from './save';
 import { box, mat } from './scene3d';
 import { $, C, S, esc, lvlName, r3, roomsOf, snap, uid } from './state';
 import { V } from './vars';
+import { WT, wallUnder } from './walls';
 
 // ouverture : {id,lvl,kind,dir:'h'|'v',x,y (milieu, sur la ligne du mur),w,h,sill,hinge:0|1,side:1|-1,cond,notes}
 export const OK={porte:{n:'Porte',w:.83,h:2.04,s:0,door:1},double:{n:'Porte double',w:1.4,h:2.04,s:0,door:1},entree:{n:'Porte d\'entrée',w:.9,h:2.15,s:0,door:1},
@@ -16,6 +17,11 @@ export function nearWall(p,w,lid=S.lvl,thr){thr=thr||Math.max(.35,18*V.vbP[2]/Ma
   for(const[dir,line,a0,a1]of[['h',r.y,r.x,r.x+r.w],['h',r.y+r.d,r.x,r.x+r.w],['v',r.x,r.y,r.y+r.d],['v',r.x+r.w,r.y,r.y+r.d]]){
    const al=dir==='h'?p.x:p.y,pe=dir==='h'?p.y:p.x;if(al<a0-.05||al>a1+.05)continue;const dd=Math.abs(pe-line);
    if(dd<thr&&(!best||dd<best.dd))best={dd,dir,line,a0,a1,al,side:pe<line?-1:1}}}
+ // murs tracés trait par trait (seulement les horizontaux et verticaux)
+ for(const w of Object.values(C.walls||{}).filter(x=>x.lvl===lid)){const h=Math.abs(w.a[1]-w.b[1])<.002,v=Math.abs(w.a[0]-w.b[0])<.002;if(!h&&!v)continue;
+  const dir=h?'h':'v',line=h?w.a[1]:w.a[0],a0=Math.min(h?w.a[0]:w.a[1],h?w.b[0]:w.b[1]),a1=Math.max(h?w.a[0]:w.a[1],h?w.b[0]:w.b[1]);
+  const al=dir==='h'?p.x:p.y,pe=dir==='h'?p.y:p.x;if(al<a0-.05||al>a1+.05)continue;const dd=Math.abs(pe-line);
+  if(dd<thr&&(!best||dd<best.dd-.01))best={dd,dir,line,a0,a1,al,side:pe<line?-1:1}}
  if(!best)return null;const{dir,line,a0,a1}=best;
  const c=a1-a0>=w?Math.min(a1-w/2,Math.max(a0+w/2,snap(best.al))):(a0+a1)/2;
  return{dir,x:r3(dir==='h'?c:line),y:r3(dir==='h'?line:c),side:best.side}}
@@ -24,7 +30,7 @@ export function onWall(o,r){if(o.lvl!==r.lvl)return false;const c=o.dir==='h'?o.
 export const roomOpens=r=>opens(r.lvl).filter(o=>onWall(o,r));
 export function opSummary(list){const n={};for(const o of list){const k=OK[o.kind]?.door?'porte':o.kind==='fenetre'?'fenêtre':o.kind==='pf'?'porte-fenêtre':'porte de garage';n[k]=(n[k]||0)+1}
  const t=Object.entries(n).map(([k,v])=>pl(v,k)).join(', ');const rv=list.filter(o=>o.cond==='renover').length;return t?t+(rv?` · ${rv} à remplacer`:''):''}
-export function opWhere(o){const rs=roomsOf(o.lvl).filter(r=>r.type!=='exterieur'&&onWall(o,r)).map(r=>r.n);return rs.length>1?'Entre '+rs.join(' et '):rs.length?'Mur extérieur · '+rs[0]:'Hors des murs'}
+export function opWhere(o){const rs=roomsOf(o.lvl).filter(r=>r.type!=='exterieur'&&onWall(o,r)).map(r=>r.n);const w=!rs.length&&wallUnder(o);return rs.length>1?'Entre '+rs.join(' et '):rs.length?'Mur extérieur · '+rs[0]:w?(WT[w.k]||WT.cloison).n:'Hors des murs'}
 export function opSvg(o,u,T,mode){// mode : '', 'on', 'ghost'
  const h=o.dir==='h',P=(t,n)=>h?[o.x+t,o.y+n]:[o.x+n,o.y+t],w=+o.w||.8,s=o.side||1,k=OK[o.kind]||OK.porte;
  const col=mode==='on'?'var(--acc)':mode==='ghost'?'var(--acc)':'#16171b',sw=1.4*u,op=mode==='ghost'?' opacity=".7"':'';

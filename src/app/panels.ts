@@ -12,6 +12,7 @@ import { G3, build3, init3, size3, vNet3 } from './scene3d';
 import { $, C, S, end, esc, eur, fd, levels, lvlName, m2, meta, mm, pd, roomsOf, tasks } from './state';
 import { IC, toolsUI } from './tools';
 import { V } from './vars';
+import { vWall } from './walls';
 
 export const roomsTxt=t=>(t.rooms||[]).length?(t.rooms.map(r=>C.rooms[r]?.n).filter(Boolean).join(', ')||'Pièce supprimée'):'Toute la maison';
 export const row=(t,track)=>{const d=pd(t.d),L=LOTS[t.lot]||LOTS.autre;return`<div class="tk"><button class="tkb" data-task="${esc(t.id)}"><span class="dt"><b>${new Date(d).getDate()}</b>${fd(d,{month:'short'})}</span><span class="tx"><b>${esc(t.t)}</b><small><span class="sw" style="--c:${L.c}"></span>${L.n} · ${esc(roomsTxt(t))}</small></span></button><button class="st ${esc(t.st)}" data-cyc="${esc(t.id)}" aria-label="Statut : ${STL[t.st]||''}. Toucher pour changer">${STL[t.st]||''}</button></div>${track||''}`};
@@ -45,7 +46,7 @@ export function vPlanHome(){
   <dt>Maj + molette</dt><dd>Défiler horizontalement</dd><dt>Pavé tactile</dt><dd>Deux doigts pour se déplacer, pincer pour zoomer</dd>
   <dt>+ / − &nbsp;·&nbsp; Ctrl + / Ctrl −</dt><dd>Zoomer / dézoomer</dd><dt>Origine, Maj+1, Ctrl+0</dt><dd>Voir tout le niveau</dd>
   <dt>Flèches</dt><dd>Déplacer la vue, ou la pièce / l'ouverture choisie de 5 cm (Maj : 50 cm)</dd>
-  <dt>V &nbsp;·&nbsp; R &nbsp;·&nbsp; H</dt><dd>Sélection · Tracer une pièce · Main</dd><dt>D &nbsp;·&nbsp; F</dt><dd>Poser une porte · une fenêtre</dd><dt>E &nbsp;·&nbsp; O</dt><dd>Calque électricité · plomberie</dd>
+  <dt>V &nbsp;·&nbsp; R &nbsp;·&nbsp; H</dt><dd>Sélection · Tracer une pièce · Main</dd><dt>M</dt><dd>Tracer un mur (recliquez le dernier point ou Échap pour finir)</dd><dt>D &nbsp;·&nbsp; F</dt><dd>Poser une porte · une fenêtre</dd><dt>E &nbsp;·&nbsp; O</dt><dd>Calque électricité · plomberie</dd>
   <dt>Ctrl+D &nbsp;·&nbsp; Suppr</dt><dd>Dupliquer · Supprimer la pièce</dd><dt>Ctrl+Z &nbsp;·&nbsp; Échap</dt><dd>Annuler · Quitter l'outil</dd></dl></details>`;
 }
 export function vRoomPlan(r){
@@ -152,6 +153,7 @@ export function sheet(){
  else if(v.k==='fiche')h=vFiche();
  else if(v.k==='calque'&&S.mode==='plan')h=vCalque();
  else if(v.k==='open'&&S.mode==='plan'&&C.openings[v.id])h=vOpen(C.openings[v.id]);
+ else if(v.k==='wall'&&S.mode==='plan'&&C.walls[v.id])h=vWall(C.walls[v.id]);
  else if(v.k==='net3'&&S.mode==='3d')h=vNet3(v.t);
  else if((S.mode==='plan'||v.k==='dev')&&PL()){h=v.k==='dev'&&C.plomb[v.id]?vPdev(C.plomb[v.id]):v.k==='mat'?vPMat():vPlomb()}
  else if((S.mode==='plan'||v.k==='dev'||v.k==='circ')&&S.layer==='elec'){h=v.k==='dev'&&C.elec[v.id]?vDev(C.elec[v.id]):v.k==='circ'&&C.circuits[v.id]?vCirc(C.circuits[v.id]):v.k==='tab'?vTab():v.k==='mat'?vMat():(v.k==='room'||v.k==='home'||v.k==='dev'||v.k==='circ')?vElec():null;if(!h)h=vElec()}

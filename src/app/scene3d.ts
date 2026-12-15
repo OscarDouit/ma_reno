@@ -10,6 +10,7 @@ import { $, C, S, elevs, esc, levels, lvlName, r3, roomsOf } from './state';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import * as THREE from 'three';
 import { toolsUI } from './tools';
+import { WT, wallOpens, wallUnder, wallsOf, wlen } from './walls';
 import { V } from './vars';
 
 export const G3={ok:true};
@@ -54,6 +55,16 @@ const IB=new Map(),DUM=new THREE.Object3D();
 let UBOX=null;
 export function box(w,h,d,m,x,y,z,room){if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UBOX.userData.keep=1}
  DUM.rotation.set(0,0,0);DUM.scale.set(Math.max(.01,w),Math.max(.01,h),Math.max(.01,d));DUM.position.set(x,y,z);ibAdd(UBOX,m,null,room||null,true)}
+/** Murs tracés trait par trait : boîtes orientées le long du trait, ouvertes aux portes et fenêtres. */
+function walls3(lid,y,H,cut,xr,tr,capM,wallM,bb){
+ const pm=mat('#a99b85',xr?tr:{}),cm=wallM;
+ for(const w of wallsOf(lid)){const L=wlen(w);if(L<.02)continue;const T=Math.max(.04,+w.t||WT[w.k]?.t||.07),P=w.k==='porteur',m=P?pm:cm,M=[m,m,cut?capM:m,m,m,m];
+  const ux=(w.b[0]-w.a[0])/L,uy=(w.b[1]-w.a[1])/L,ang=-Math.atan2(uy,ux);
+  const piece=(t0,t1,y0,y1)=>{if(t1-t0<.005||y1-y0<.005)return;const c=(t0+t1)/2;DUM.rotation.set(0,ang,0);DUM.scale.set(t1-t0,y1-y0,T);DUM.position.set(w.a[0]+ux*c,y+(y0+y1)/2,w.a[1]+uy*c);ibAdd(UBOX,M,null,null,true)};
+  if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UBOX.userData.keep=1}
+  let cur=-T/2;for(const o of xr?[]:wallOpens(w)){piece(cur,o.t0,0,H);piece(o.t0,o.t1,0,Math.min(H,o.sill));piece(o.t0,o.t1,Math.min(H,o.sill+o.h),H);cur=Math.max(cur,o.t1)}
+  piece(cur,L+T/2,0,H);
+  for(const p of[w.a,w.b]){bb.x0=Math.min(bb.x0,p[0]);bb.z0=Math.min(bb.z0,p[1]);bb.x1=Math.max(bb.x1,p[0]);bb.z1=Math.max(bb.z1,p[1])}bb.y0=Math.min(bb.y0,y);bb.y1=Math.max(bb.y1,y+H)}}
 export const roomOf=h=>h.object.userData.room||(h.object.userData.rooms&&h.instanceId!=null?h.object.userData.rooms[h.instanceId]:null);
 /** Niveaux choisis en vue Maison : 'all' ou une liste d'identifiants (on en ajoute ou retire un par clic). */
 export const v3set=()=>Array.isArray(S.view3)?S.view3.filter(id=>C.levels[id]):[];
@@ -211,7 +222,7 @@ export function vCond(cd,sec,K,d){if(!cd)return'';const mt=cd.mate,mr=mt?roomAt(
 export function build3(fit){
  if(!G3.r||S.mode!=='3d')return;
  IB.clear();while(G3.grp.children.length){const c=G3.grp.children.pop();c.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose()})}
- const E=elevs(),L=levels(),V=visLevels();if(!Object.keys(C.rooms).length){render3();return}
+ const E=elevs(),L=levels(),V=visLevels();if(!Object.keys(C.rooms).length&&!Object.keys(C.walls||{}).length){render3();return}
  const top=V[V.length-1],gap=S.explode?3.4:0;
  const xr=N3(),tr={transparent:true,opacity:.07,depthWrite:false},capM=mat('#2f3239',xr?tr:{}),wallM=mat('#f2ede4',xr?tr:{}),sel=S.sel,Y={},HH={};
  const bb={x0:1e9,z0:1e9,x1:-1e9,z1:-1e9,y0:1e9,y1:-1e9};
@@ -224,7 +235,8 @@ export function build3(fit){
    else{const gm=mat('#ffffff',{transparent:true,opacity:.4});for(const[a,b,w,d]of[[cx,r.y+.03,r.w,.06],[cx,r.y+r.d-.03,r.w,.06],[r.x+.03,cz,.06,r.d],[r.x+r.w-.03,cz,.06,r.d]])box(w,.9,d,gm,a,y+.45,b,r.id)}
    if(r.type==='escalier'&&!xr){const n=8,sh=(+l.h||2.5)/n;for(let k=0;k<n;k++)box(r.w/n,(k+1)*sh,r.d*.8,mat('#a37b57'),r.x+(k+.5)*r.w/n,y+(k+1)*sh/2,cz,r.id)}
    bb.x0=Math.min(bb.x0,r.x);bb.z0=Math.min(bb.z0,r.y);bb.x1=Math.max(bb.x1,r.x+r.w);bb.z1=Math.max(bb.z1,r.y+r.d);bb.y0=Math.min(bb.y0,y);bb.y1=Math.max(bb.y1,y+H)}
-  if(!xr)for(const o of opens(l.id))if(roomsOf(l.id).some(r=>r.type!=='exterieur'&&onWall(o,r)))opMesh(o,y,H);
+  walls3(l.id,y,H,cut,xr,tr,capM,wallM,bb);
+  if(!xr)for(const o of opens(l.id))if(roomsOf(l.id).some(r=>r.type!=='exterieur'&&onWall(o,r))||wallUnder(o))opMesh(o,y,H);
  });
  if(N3())toolsUI();G3.segs=[];{const F=foc3(),Fe=F&&(F.k==='circ'||F.k==='edev')?F:F?{k:'none'}:null,Fp=F&&(F.k==='pt'||F.k==='pdev')?F:F?{k:'none',ids:new Set()}:null;if(S.n3.e)elec3(Y,HH,Fe);if(S.n3.p)plomb3(Y,HH,Fp)}
  ibFlush();

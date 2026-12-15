@@ -15,6 +15,7 @@ export async function flush(){V.flushing=true;
    else if(c==='invalid_argument'&&mode&&mode.kind==='house'&&mode.role==='artisan'){toast('En tant qu\'artisan, vous ne pouvez modifier que le planning',false);pend.delete(path)}
    else if(c==='session_expired'){toast('Votre session a expiré : reconnectez-vous',false);pend.clear()}
    else if(c==='invalid_argument'){S.ro=true;toast("Vous n'avez pas les droits pour modifier cette maison",false);pend.clear();safeSheet()}
+   else if(c==='walls_missing'){toast('Mise à jour de la base nécessaire pour les murs (migration 0003)',false);pend.delete(path)}
    else if(c==='quota_exceeded')toast('Espace de stockage plein : supprimez des éléments',false);
    else toast("Une modification n'a pas pu être enregistrée",false)}}
  V.flushing=false}
@@ -37,10 +38,10 @@ export async function connect(){
  let db=null;try{db=await Promise.race([platform.use('db'),timeout])}catch(e){db=null}
  clearTimeout(tm);
  if(!db||db==='timeout'){S.local=true;S.ready=true;renderAll();return}
- V.DB=db;const got={levels:0,rooms:0,tasks:0,openings:0,elec:0,circuits:0,plomb:0,meta:0};
+ V.DB=db;const got={levels:0,rooms:0,tasks:0,openings:0,elec:0,circuits:0,plomb:0,walls:0,meta:0};
  const warn=setTimeout(()=>{if(!S.ready){S.ready=true;S.slow=true;renderAll()}},10000);
  const done=k=>{got[k]=1;if(!S.ready&&Object.values(got).every(Boolean)){S.ready=true;clearTimeout(warn);renderAll()}else if(S.ready)schedule()};
- for(const k of['levels','rooms','tasks','openings','elec','circuits','plomb'])V.DB.collection(k).onSnapshot(s=>{
+ for(const k of['levels','rooms','tasks','openings','elec','circuits','plomb','walls'])V.DB.collection(k).onSnapshot(s=>{
   if(V.drag&&k==='rooms'){V.pendingSnap=s;return}
   C[k]={};for(const d of s.docs){const o=d.data();if(o)C[k][d.id]={...o,id:d.id}}
   if(!s.metadata.fromCache){S.slow=false;done(k)}else if(S.ready)schedule()},()=>{S.slow=true;done(k)});

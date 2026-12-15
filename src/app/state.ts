@@ -2,9 +2,9 @@
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { DAY, GRID, TODAY } from './ref';
 
-export const C={levels:{},rooms:{},tasks:{},openings:{},elec:{},circuits:{},plomb:{},meta:null};
+export const C={levels:{},rooms:{},tasks:{},openings:{},elec:{},circuits:{},plomb:{},walls:{},meta:null};
 export const DEFMETA={name:'Ma maison',year:'',dpe:'',dpeGoal:'',heat:'',sewer:'',notes:'',env:0,marge:10,devis:[],aides:[]};
-export const S={mode:'plan',v:{k:'home'},lvl:null,sel:null,tool:'select',at:TODAY,view3:'all',explode:false,color:'state',roof:true,ready:false,local:false,ro:false,bgHide:false,cal:[],det:null,bgBusy:'',selO:null,hov:null,lastDoor:'porte',lastWin:'fenetre',layer:'archi',devKind:'prise',selD:null,wires:true,circFocus:null,pKind:'lavabo',n3:{e:false,p:false}};
+export const S={mode:'plan',v:{k:'home'},lvl:null,sel:null,tool:'select',at:TODAY,view3:'all',explode:false,color:'state',roof:true,ready:false,local:false,ro:false,bgHide:false,cal:[],det:null,bgBusy:'',selO:null,selW:null,wallKind:'cloison',hov:null,lastDoor:'porte',lastWin:'fenetre',layer:'archi',devKind:'prise',selD:null,wires:true,circFocus:null,pKind:'lavabo',n3:{e:false,p:false}};
 export const CAP={assets:null,sample:null,done:false};export const BLOBS={};
 export const $=s=>document.querySelector(s);
 export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
