@@ -119,7 +119,7 @@ document.addEventListener('keydown',e=>{const inF=e.target.matches('input,select
  if(S.mode==='plan'&&S.selO&&C.openings[S.selO]&&!S.ro){const o=C.openings[S.selO];
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();S.selO=null;S.v={k:'home'};commit('Ouverture supprimée',()=>del('openings',o.id));return}
   const mv={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key],ok=o.dir==='h'?/Left|Right/.test(e.key):/Up|Down/.test(e.key);
-  if(mv&&ok){e.preventDefault();const st=(e.shiftKey?.5:GRID)*mv;commit('',()=>put('openings',o.dir==='h'?{...o,x:r3(o.x+st)}:{...o,y:r3(o.y+st)}));return}}
+  if(mv&&ok){e.preventDefault();const st=(e.shiftKey?.1:.01)*mv;commit('',()=>put('openings',o.dir==='h'?{...o,x:r3(o.x+st)}:{...o,y:r3(o.y+st)}));return}}
  if(S.mode==='plan'&&S.sel&&C.rooms[S.sel]&&!S.ro){
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();const id=S.sel;S.sel=null;S.v={k:'home'};commit('Pièce supprimée',()=>del('rooms',id))}
   const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:.01;

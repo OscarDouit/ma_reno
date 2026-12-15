@@ -23,7 +23,8 @@ export function nearWall(p,w,lid=S.lvl,thr){thr=thr||Math.max(.35,18*V.vbP[2]/Ma
   const al=dir==='h'?p.x:p.y,pe=dir==='h'?p.y:p.x;if(al<a0-.05||al>a1+.05)continue;const dd=Math.abs(pe-line);
   if(dd<thr&&(!best||dd<best.dd-.01))best={dd,dir,line,a0,a1,al,side:pe<line?-1:1}}
  if(!best)return null;const{dir,line,a0,a1}=best;
- const c=a1-a0>=w?Math.min(a1-w/2,Math.max(a0+w/2,snap(best.al))):(a0+a1)/2;
+ // au centimètre, compté depuis le début du mur : les distances aux angles tombent juste
+ const c=a1-a0>=w?Math.min(a1-w/2,Math.max(a0+w/2,a0+Math.round((best.al-w/2-a0)*100)/100+w/2)):(a0+a1)/2;
  return{dir,x:r3(dir==='h'?c:line),y:r3(dir==='h'?line:c),side:best.side}}
 export function onWall(o,r){if(o.lvl!==r.lvl)return false;const c=o.dir==='h'?o.x:o.y,ln=o.dir==='h'?o.y:o.x;
  return o.dir==='h'?(Math.abs(ln-r.y)<.2||Math.abs(ln-r.y-r.d)<.2)&&c>r.x-.01&&c<r.x+r.w+.01:(Math.abs(ln-r.x)<.2||Math.abs(ln-r.x-r.w)<.2)&&c>r.y-.01&&c<r.y+r.d+.01}
@@ -88,7 +89,7 @@ export function vOpen(o){const K=OK[o.kind]||OK.porte,win=!K.door&&o.kind!=='gar
  <label class="full">Notes<textarea class="f" data-of="notes" placeholder="${win?'Simple vitrage bois, volets battants, à motoriser…':'Porte isoplane, serrure 3 points, à décaler…'}">${esc(o.notes||'')}</textarea></label></div>
  <div class="row2" style="margin-top:12px"><button class="b s" data-odup="${esc(o.id)}">Dupliquer</button></div>
  <button class="del" data-odel="${esc(o.id)}">Supprimer ${K.door?'cette porte':'cette ouverture'}</button>
- <p class="note">Glissez l'ouverture le long des murs pour la déplacer ; les flèches la décalent de 5 cm.</p>`}
+ <p class="note">Glissez l'ouverture le long des murs pour la déplacer ; les flèches la décalent de 1 cm (Maj : 10 cm).</p>`}
 // 3D : mur découpé autour des ouvertures
 export function wallRun(dir,line,a0,a1,H,y,off,wm,rid,ops){const t=.12;
  const iv=ops.filter(o=>o.dir===dir&&Math.abs((dir==='h'?o.y:o.x)-line)<.2).map(o=>{const c=dir==='h'?o.x:o.y,b=+o.sill||0;return{s:Math.max(a0,c-o.w/2),e:Math.min(a1,c+o.w/2),b,top:b+(+o.h||2)}}).filter(v=>v.e-v.s>.05).sort((p,q)=>p.s-q.s);
