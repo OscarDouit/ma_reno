@@ -59,6 +59,20 @@ function authError(e: any): string {
   return 'Une erreur est survenue : ' + m;
 }
 
+// ------------------------------------------------------------------ adresses
+// L'accueil est toujours la racine du site ; une maison a sa propre adresse (?m=<id>, ou ?m=local).
+// Le bouton retour du navigateur ramène donc à l'accueil, et un rechargement garde la page en cours.
+const houseParam = () => new URLSearchParams(location.search).get('m');
+const homeUrl = () => location.pathname;
+const houseUrl = (id: string) => `${location.pathname}?m=${encodeURIComponent(id)}`;
+export const accountsEnabled = !!sb;
+export function goHome() {
+  location.assign(homeUrl());
+}
+function openById(h: { id: string }) {
+  location.assign(houseUrl(h.id));
+}
+
 // ------------------------------------------------------------------ démarrage
 export async function start() {
   const qs = new URLSearchParams(location.search);
@@ -73,7 +87,9 @@ export async function start() {
   const { data } = await sb.auth.getSession();
   const session = data.session;
   if (!session) {
-    if (pref.local && !pref.invite) return choose({ kind: 'local' });
+    if (pref.invite) return loginScreen();
+    if (houseParam() === 'local') return openLocal();
+    if (pref.local) return homeScreen(null);
     return loginScreen();
   }
   return afterLogin(session.user.email ?? '');
@@ -81,56 +97,45 @@ export async function start() {
 
 async function afterLogin(email: string) {
   pref.local = false;
-  show(`<p class="kick">Ouverture…</p>`);
   const code = pref.invite;
   if (code) {
     pref.invite = null;
+    show(`<p class="kick">Ouverture de l'invitation…</p>`);
     const { data, error } = await sb!.rpc('join_house', { invite_code: code });
-    if (error) {
-      homeScreen(email, "Cette invitation n'est plus valable : demandez un nouveau lien.");
-      return;
-    }
-    pref.house = data as string;
-    sessionStorage.setItem(TAB, data as string);
+    if (error) return homeScreen(email, "Cette invitation n'est plus valable : demandez un nouveau lien.");
+    return location.replace(houseUrl(data as string));
   }
+  const m = houseParam();
+  if (!m) return homeScreen(email);
+  if (m === 'local') return openLocal();
+  show(`<p class="kick">Ouverture…</p>`);
   let houses: House[];
   try {
     houses = await myHouses();
   } catch {
-    // Hors ligne : on rouvre la dernière maison avec la copie de l'appareil.
-    const last = pref.house, cached = last && JSON.parse(localStorage.getItem('mareno.last') || 'null');
-    if (cached && cached.id === last) return open(cached, email);
-    show(`<p class="kick">Pas de connexion</p><h1>Impossible de charger vos maisons</h1><p class="lead">Vérifiez votre connexion internet puis réessayez.</p><button class="b p w" data-retry>Réessayer</button>`);
+    // Hors ligne : on rouvre la maison avec la copie de l'appareil.
+    const cached = JSON.parse(localStorage.getItem('mareno.last') || 'null');
+    if (cached && cached.id === m) return open(cached, email);
+    show(`<p class="kick">Pas de connexion</p><h1>Impossible d'ouvrir la maison</h1><p class="lead">Vérifiez votre connexion internet puis réessayez.</p><button class="b p w" data-retry>Réessayer</button><button class="glink" data-home>Mes maisons</button>`);
     $('[data-retry]').onclick = () => afterLogin(email);
+    $('[data-home]').onclick = goHome;
     return;
   }
-  // Un rechargement de l'onglet rouvre la même maison ; une nouvelle ouverture de l'app passe par l'accueil.
-  const cur = houses.find((h) => h.id === sessionStorage.getItem(TAB));
-  if (cur) return open(cur, email);
-  if (!houses.length && !(await localHouse()).length) return createScreen(email, true);
-  homeScreen(email);
-}
-
-const TAB = 'mareno.tab';
-/** Revenir à l'accueil (depuis une maison ouverte). */
-function goHome() {
-  sessionStorage.removeItem(TAB);
-  location.reload();
-}
-function openById(h: House, email: string) {
-  if (mode) {
-    pref.house = h.id;
-    sessionStorage.setItem(TAB, h.id);
-    location.reload();
-  } else open(h, email);
+  const h = houses.find((x) => x.id === m);
+  if (h) return open(h, email);
+  history.replaceState(null, '', homeUrl());
+  homeScreen(email, "Cette maison n'existe plus ou ne vous est plus partagée.");
 }
 
 function open(h: House, email: string) {
   pref.house = h.id;
-  sessionStorage.setItem(TAB, h.id);
   localStorage.setItem('mareno.last', JSON.stringify(h));
   hide();
   choose({ kind: 'house', house: h.id, name: h.name, role: h.role, email });
+}
+function openLocal() {
+  hide();
+  choose({ kind: 'local' });
 }
 
 async function myHouses(): Promise<House[]> {
@@ -178,8 +183,7 @@ async function loginScreen(view: 'login' | 'signup' = 'login') {
   $('[data-local]').onclick = () => {
     pref.local = true;
     pref.invite = null;
-    hide();
-    choose({ kind: 'local' });
+    homeScreen(null);
   };
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -228,7 +232,7 @@ function mailScreen(email: string, what: string) {
 // L'onglet reste ouvert pendant qu'on clique sur le lien dans un autre : on suit la connexion.
 sb?.auth.onAuthStateChange((ev, s) => {
   if (ev === 'SIGNED_IN' && s && !mode && root) afterLogin(s.user.email ?? '');
-  if (ev === 'SIGNED_OUT' && mode?.kind === 'house') location.reload();
+  if (ev === 'SIGNED_OUT' && mode?.kind === 'house') goHome();
 });
 
 // ------------------------------------------------------------------ maisons
@@ -259,8 +263,23 @@ function thumb(plan: Summary['plan']) {
     .join('')}</svg>`;
 }
 
-function card(h: Summary) {
-  const own = h.role === 'proprietaire';
+/** Résumé de la maison dessinée sans compte, lu sur l'appareil. */
+function localSummary(local: [string, Record<string, any>][]): Summary | null {
+  if (!local.length) return null;
+  const get = (c: string) => local.filter(([k]) => k.startsWith(`house/local/${c}/`)).map(([, v]) => v);
+  const lv = get('levels').sort((a, b) => (+a.o || 0) - (+b.o || 0)), rooms = get('rooms'), tasks = get('tasks');
+  const g = lv.find((l) => l.ground) ?? lv[0], real = rooms.filter((r) => r.type !== 'exterieur');
+  return {
+    id: 'local', name: get('meta')[0]?.name || 'Ma maison', role: 'proprietaire', created_at: '', updated_at: '', owner_email: null,
+    members: 1, levels: lv.length, rooms: real.length, area: Math.round(real.reduce((a, r) => a + (+r.w || 0) * (+r.d || 0), 0) * 10) / 10,
+    tasks: tasks.length, tasks_done: tasks.filter((t) => t.st === 'done').length, tasks_doing: tasks.filter((t) => t.st === 'doing').length,
+    budget: tasks.reduce((a, t) => a + (+t.b || 0), 0), spent: tasks.reduce((a, t) => a + (+t.s || 0), 0),
+    plan: rooms.filter((r) => g && r.lvl === g.id).map((r) => [+r.x || 0, +r.y || 0, +r.w || 0, +r.d || 0, r.type]),
+  };
+}
+
+function card(h: Summary, signedIn = true) {
+  const own = h.role === 'proprietaire', dev = h.id === 'local';
   const done = h.tasks ? (h.tasks_done / h.tasks) * 100 : 0, doing = h.tasks ? (h.tasks_doing / h.tasks) * 100 : 0;
   const facts = [h.rooms ? plural(h.rooms, 'pièce') : 'Aucune pièce', h.area ? `${(+h.area).toLocaleString('fr-FR')} m²` : '', h.levels > 1 ? plural(h.levels, 'niveau').replace('niveaus', 'niveaux') : '']
     .filter(Boolean).join(' · ');
@@ -271,51 +290,57 @@ function card(h: Summary) {
     <p class="hfacts">${facts}</p>
     ${h.tasks ? `<div class="hprog" role="img" aria-label="${h.tasks_done} tâches terminées sur ${h.tasks}"><span style="width:${done}%"></span><span class="doing" style="width:${doing}%"></span></div>
     <p class="hfacts">${plural(h.tasks_done, 'tâche')} terminée${h.tasks_done > 1 ? 's' : ''} sur ${h.tasks}${h.budget ? ` · ${eur(h.budget)} prévus` : ''}${h.spent ? `, ${eur(h.spent)} dépensés` : ''}</p>` : '<p class="hfacts">Pas encore de travaux planifiés</p>'}
-    <p class="hfoot">${own ? '' : `<span class="hrole">${ROLES[h.role].n}</span>${h.owner_email ? ` chez ${esc(h.owner_email)} · ` : ' · '}`}${h.members > 1 ? plural(h.members, 'membre') + ' · ' : ''}modifiée ${ago(h.updated_at)}</p>
+    <p class="hfoot">${dev ? '<span class="hrole">Sur cet appareil</span> sans sauvegarde en ligne ni partage' : `${own ? '' : `<span class="hrole">${ROLES[h.role].n}</span>${h.owner_email ? ` chez ${esc(h.owner_email)} · ` : ' · '}`}${h.members > 1 ? plural(h.members, 'membre') + ' · ' : ''}modifiée ${ago(h.updated_at)}`}</p>
    </div>
    <div class="hmenu" hidden>
     <button data-open>Ouvrir</button>
-    ${own || h.role === 'coproprietaire' ? '<button data-ren>Renommer</button>' : ''}
-    ${own ? '<button data-del class="danger">Supprimer…</button>' : '<button data-leave class="danger">Quitter cette maison…</button>'}
+    ${dev ? `${signedIn ? '<button data-import>Ajouter à mon compte</button>' : ''}<button data-wipe class="danger">Effacer de cet appareil…</button>`
+      : `${own || h.role === 'coproprietaire' ? '<button data-ren>Renommer</button>' : ''}
+    ${own ? '<button data-del class="danger">Supprimer…</button>' : '<button data-leave class="danger">Quitter cette maison…</button>'}`}
    </div>
    <div class="hask" hidden></div>
   </article>`;
 }
 
-async function homeScreen(email: string, msg = '') {
+async function homeScreen(email: string | null, msg = '') {
+  history.replaceState(null, '', homeUrl());
   show(`<div class="hwrap"><p class="kick">Chargement de vos maisons…</p></div>`, { page: true });
   let list: Summary[] = [];
-  const { data, error } = await sb!.rpc('house_summaries');
-  if (!error) list = (data ?? []) as Summary[];
-  else {
-    // Ancienne base (0002 pas encore appliquée) : liste simple.
-    try {
-      list = (await myHouses()).map((h) => ({ ...h, created_at: '', updated_at: new Date().toISOString(), owner_email: null, members: 1, levels: 0, rooms: 0, area: 0, tasks: 0, tasks_done: 0, tasks_doing: 0, budget: 0, spent: 0, plan: [] }));
-    } catch {
-      msg ||= 'Impossible de charger vos maisons : vérifiez la connexion.';
+  if (email) {
+    const { data, error } = await sb!.rpc('house_summaries');
+    if (!error) list = (data ?? []) as Summary[];
+    else {
+      // Ancienne base (0002 pas encore appliquée) : liste simple.
+      try {
+        list = (await myHouses()).map((h) => ({ ...h, created_at: '', updated_at: new Date().toISOString(), owner_email: null, members: 1, levels: 0, rooms: 0, area: 0, tasks: 0, tasks_done: 0, tasks_doing: 0, budget: 0, spent: 0, plan: [] }));
+      } catch {
+        msg ||= 'Impossible de charger vos maisons : vérifiez la connexion.';
+      }
     }
   }
   const mine = list.filter((h) => h.role === 'proprietaire'), shared = list.filter((h) => h.role !== 'proprietaire');
-  const local = await localHouse();
-  const lrooms = local.filter(([k]) => k.startsWith('house/local/rooms/')).length;
+  const dev = localSummary(await localHouse());
+  const n = mine.length + (dev ? 1 : 0);
   show(`<header class="hbar"><div class="glogo">${logo}<span>Ma Réno</span></div>
-   <div class="hme"><span>${esc(email)}</span><button class="glink" data-out>Se déconnecter</button></div></header>
+   <div class="hme">${email ? `<span>${esc(email)}</span><button class="glink" data-out>Se déconnecter</button>` : '<button class="b s p" data-login>Se connecter</button>'}</div></header>
   <div class="hwrap">
    <h1>Mes maisons</h1>
-   <p class="lead">${list.length ? `${plural(mine.length, 'maison')} à vous${shared.length ? `, ${shared.length} partagée${shared.length > 1 ? 's' : ''} avec vous` : ''}.` : 'Créez votre première maison pour commencer.'}</p>
+   <p class="lead">${n || shared.length ? `${plural(n, 'maison')} à vous${shared.length ? `, ${shared.length} partagée${shared.length > 1 ? 's' : ''} avec vous` : ''}.` : 'Créez votre première maison pour commencer.'}</p>
    <p class="gmsg" role="alert" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
+   ${email ? '' : `<div class="hacc"><div><b>Sans compte, votre maison reste dans ce navigateur.</b> Avec un compte gratuit, elle est sauvegardée en ligne, sur votre téléphone comme sur votre ordinateur, et vous pouvez la partager avec vos proches ou vos artisans.</div><button class="b p s" data-login>Créer un compte</button></div>`}
    <div class="hgrid">
-    ${mine.map(card).join('')}
-    <button class="hnew" data-new><span aria-hidden="true">+</span><b>Nouvelle maison</b><small>Un plan, des travaux, un budget</small></button>
-    ${local.length ? `<button class="hnew hlocal" data-import><b>Sur cet appareil</b><small>Une maison dessinée sans compte${lrooms ? ` (${plural(lrooms, 'pièce')})` : ''}. L'ajouter à votre compte.</small></button>` : ''}
+    ${mine.map((h) => card(h)).join('')}
+    ${dev ? card(dev, !!email) : ''}
+    ${email || !dev ? '<button class="hnew" data-new><span aria-hidden="true">+</span><b>Nouvelle maison</b><small>Un plan, des travaux, un budget</small></button>' : ''}
    </div>
-   ${shared.length ? `<h2>Partagées avec moi</h2><div class="hgrid">${shared.map(card).join('')}</div>` : ''}
-   <p class="note">Pour rejoindre la maison de quelqu'un, ouvrez le lien d'invitation qu'il vous a envoyé.</p>
+   ${shared.length ? `<h2>Partagées avec moi</h2><div class="hgrid">${shared.map((h) => card(h)).join('')}</div>` : ''}
+   ${email ? `<p class="note">Pour rejoindre la maison de quelqu'un, ouvrez le lien d'invitation qu'il vous a envoyé.</p>` : ''}
   </div>`, { page: true });
+  list = dev ? [...list, dev] : list;
 
-  $('[data-out]').onclick = signOut;
-  $('[data-new]').onclick = () => createScreen(email, false, false);
-  root!.querySelector<HTMLElement>('[data-import]')?.addEventListener('click', () => createScreen(email, false, true));
+  root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', signOut);
+  root!.querySelectorAll<HTMLElement>('[data-login]').forEach((b) => (b.onclick = () => { pref.local = false; loginScreen(); }));
+  $('[data-new]')?.addEventListener('click', () => (email ? createScreen(email, false, false) : openById({ id: 'local' })));
   const closeMenus = (except?: Element) => root!.querySelectorAll('.hcard').forEach((c) => {
     if (c === except) return;
     c.querySelector<HTMLElement>('.hmenu')!.hidden = true;
@@ -325,7 +350,7 @@ async function homeScreen(email: string, msg = '') {
   root!.querySelectorAll<HTMLElement>('.hcard').forEach((c) => {
     const h = list.find((x) => x.id === c.dataset.id)!;
     const menu = c.querySelector<HTMLElement>('.hmenu')!, ask = c.querySelector<HTMLElement>('.hask')!;
-    c.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => (b.onclick = () => openById(h, email)));
+    c.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => (b.onclick = () => openById(h)));
     c.querySelector<HTMLElement>('[data-more]')!.onclick = (e) => {
       e.stopPropagation();
       closeMenus(c);
@@ -352,12 +377,16 @@ async function homeScreen(email: string, msg = '') {
           ask.querySelectorAll('button').forEach((b) => (b.disabled = false));
           return;
         }
-        if (sessionStorage.getItem(TAB) === h.id) sessionStorage.removeItem(TAB);
         if (pref.house === h.id) pref.house = null;
         homeScreen(email);
       };
       ask.querySelector<HTMLElement>('input,[data-yes]')!.focus();
     };
+    c.querySelector<HTMLElement>('[data-import]')?.addEventListener('click', () => createScreen(email!, false, true));
+    c.querySelector<HTMLElement>('[data-wipe]')?.addEventListener('click', () =>
+      confirm(`<p><b>Effacer « ${esc(h.name)} » de cet appareil ?</b> Elle n'existe nulle part ailleurs : le plan, les travaux et le budget seront perdus.</p>`,
+        () => idb.clearPrefix('docs', 'house/local/').then(() => ({ error: null }), (error) => ({ error })),
+        "La maison n'a pas pu être effacée."));
     c.querySelector<HTMLElement>('[data-ren]')?.addEventListener('click', () =>
       confirm(`<label>Nouveau nom<input class="f" maxlength="80" value="${esc(h.name)}"></label>`,
         () => sb!.rpc('rename_house', { h: h.id, new_name: ask.querySelector('input')!.value }),
@@ -376,7 +405,7 @@ async function homeScreen(email: string, msg = '') {
         () => sb!.rpc('leave_house', { h: h.id }),
         'Impossible de quitter cette maison.'));
   });
-  if (!list.length && !local.length) $('[data-new]').focus();
+  if (!list.length) root!.querySelector<HTMLElement>('[data-new]')?.focus();
 }
 
 async function localHouse() {
@@ -395,7 +424,7 @@ async function createScreen(email: string, first: boolean, importIt = true) {
    <p class="gmsg" role="alert" hidden></p>
    <button class="b p w" type="submit">Créer la maison</button>
   </form>
-  ${first ? '<button class="glink" data-out>Se déconnecter</button>' : '<button class="glink" data-back>Retour</button>'}`);
+  <button class="glink" data-back>Retour à mes maisons</button>`);
   const form = $<HTMLFormElement>('form');
   root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', signOut);
   root!.querySelector<HTMLElement>('[data-back]')?.addEventListener('click', () => homeScreen(email));
@@ -422,7 +451,7 @@ async function createScreen(email: string, first: boolean, importIt = true) {
       return say("Une partie de la maison n'a pas pu être envoyée. Vous pouvez l'ouvrir et réessayer plus tard. " + String((err as Error)?.message ?? ''));
     }
     if (imp) await idb.clearPrefix('docs', 'house/local/').catch(() => {}); // reprise faite : plus proposée
-    openById({ id: data.id, name: data.name, role: 'proprietaire' }, email);
+    openById(data);
   };
 }
 
@@ -451,7 +480,7 @@ async function signOut() {
   pref.house = null;
   localStorage.removeItem('mareno.last');
   await sb!.auth.signOut();
-  location.reload();
+  location.assign(homeUrl());
 }
 
 // ------------------------------------------------------------------ menu du compte (clic sur le nom de la maison)
@@ -465,7 +494,7 @@ export async function accountMenu() {
     $('[data-close]').onclick = hide;
     $('[data-acc]').onclick = () => {
       pref.local = false;
-      location.reload();
+      goHome();
     };
     return;
   }
@@ -481,11 +510,8 @@ export async function accountMenu() {
    <div id="g-link"></div>` : ''}
   <h2>Membres</h2><ul class="glist mem" id="g-mem"><li class="note">Chargement…</li></ul>
   <p class="gmsg" role="alert" hidden></p>
-  <div class="row2"><button class="b s" data-houses>Toutes mes maisons</button><button class="b s" data-out>Se déconnecter</button></div>
-  ${m.role === 'proprietaire' ? '<button class="del" data-hdel>Supprimer cette maison</button>' : '<button class="del" data-leave>Quitter cette maison</button>'}`, { closable: true });
+  <p class="note">Pour renommer, supprimer ou quitter cette maison : page « Mes maisons ».</p>`, { closable: true });
   $('[data-close]').onclick = hide;
-  $('[data-houses]').onclick = goHome;
-  $('[data-out]').onclick = signOut;
   members(m.house, m.role);
   root!.querySelector<HTMLElement>('[data-inv]')?.addEventListener('click', async () => {
     const role = $<HTMLSelectElement>('#g-role').value;
@@ -502,25 +528,6 @@ export async function accountMenu() {
         say('Lien copié.', true);
       }
     };
-  });
-  root!.querySelector<HTMLElement>('[data-hdel]')?.addEventListener('click', (e) => {
-    const b = e.currentTarget as HTMLButtonElement;
-    if (!b.dataset.sure) {
-      b.dataset.sure = '1';
-      b.textContent = 'Confirmer : supprimer définitivement la maison pour tous ses membres';
-      return;
-    }
-    sb!.from('houses').delete().eq('id', m.house).then(({ error }) => {
-      if (error) return say("La maison n'a pas pu être supprimée.");
-      pref.house = null;
-      location.reload();
-    });
-  });
-  root!.querySelector<HTMLElement>('[data-leave]')?.addEventListener('click', async () => {
-    const { error } = await sb!.rpc('leave_house', { h: m.house });
-    if (error) return say("Impossible de quitter la maison.");
-    pref.house = null;
-    location.reload();
   });
 }
 

@@ -85,3 +85,12 @@
 .hwrap>.note{margin-top:40px}
 @media (max-width:520px){.hme span{display:none}.hwrap{padding-top:28px}.hgrid{grid-template-columns:1fr}.hnew{min-height:120px}}
 .hmenu[hidden],.hask[hidden]{display:none}
+/* Retour à l'accueil, toujours visible dans l'app */
+.homeb{display:inline-flex;align-items:center;gap:4px;flex:none;min-height:40px;padding:0 12px 0 6px;margin-left:-6px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:700;font-size:15px;background:var(--soft)}
+.homeb:hover{background:var(--ink);color:var(--paper)}
+.homeb[hidden]{display:none}
+@media (max-width:860px){.homeb{padding:0 8px 0 4px}.homeb span{display:none}}
+/* Bandeau compte sur l'accueil sans compte */
+.hacc{display:flex;align-items:center;gap:18px;margin-top:22px;padding:16px 18px;border-radius:14px;background:color-mix(in srgb,var(--tape) 16%,transparent);border:1.5px solid color-mix(in srgb,var(--tape) 60%,transparent);font-size:15px}
+.hacc .b{margin:0;flex:none}
+@media (max-width:520px){.hacc{flex-direction:column;align-items:stretch}}

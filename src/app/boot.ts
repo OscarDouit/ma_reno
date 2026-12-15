@@ -7,7 +7,7 @@ import { drawPlan } from './plan';
 import { connect } from './save';
 import { $, DEFMETA, S } from './state';
 import { ready, ROLES } from '../account/session';
-import { accountMenu } from '../account/gate';
+import { accountMenu, accountsEnabled } from '../account/gate';
 
 export const h0=location.hash.slice(1);
 export const roP=new ResizeObserver(()=>{if(S.mode==='plan')drawPlan()});
@@ -16,6 +16,7 @@ export function init(){
 if(VIEWS[h0]){S.mode=VIEWS[h0].mode;S.v={k:VIEWS[h0].v}}
 renderAll();
 $('#brand').onclick=()=>accountMenu();
+$('#homeb').hidden=!accountsEnabled;
 ready.then(m=>{if(m.kind==='house'){DEFMETA.name=m.name;S.ro=m.role==='lecteur';const w=$('#who');w.textContent=ROLES[m.role].n;w.hidden=m.role==='proprietaire'}connect()});
 caps();
 roP.observe($('#stage'));
