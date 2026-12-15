@@ -9,7 +9,7 @@ import { DK, NET, PK, PL, dIcon, dKind, pdevs, plive } from './plomb';
 import { commit, del, put } from './save';
 import { CND, N3, PCOL, PNAME, build3, foc3, v3set, visLevels } from './scene3d';
 import { TYPES } from './ref';
-import { roomInfo } from './derive';
+import { roomCat } from './derive';
 import { WT, endChain, wallsOf } from './walls';
 const XI='<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 2l6 6M8 2 2 8" stroke="currentColor" stroke-width="1.8"/></svg>';
 /** Barre de légende de la vue 3D : les usages sont des pastilles cliquables qui déplient la liste de leurs circuits (au-dessus de la barre). */
@@ -17,10 +17,9 @@ const XI='<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><pa
 function roomLeg(R,col=S.color){const n={},chip=(c,t,k)=>`<span class="lgr${k?' '+k:''}"><i style="--c:${c}"></i>${t}${n[t]>1?`<small>${n[t]}</small>`:''}</span>`;
  if(col==='type'){const ks=[];for(const r of R){const k=TYPES[r.type]?r.type:'autre';if(!(k in n)){n[k]=0;ks.push(k)}n[k]++}
   return`<div class="lgrs" aria-label="Couleurs des pièces">${ks.map(k=>{n[TYPES[k].n]=n[k];return chip(TYPES[k].c,TYPES[k].n)}).join('')}</div>`}
- const cat=r=>{const s=roomInfo(r.id).s;if(s==='doing')return'doing';if(s==='done')return'done';if(s==='todo')return r.cond==='bon'?'light':'heavy';return r.cond==='renover'?'heavy':r.cond==='rafraichir'?'light':'ok'};
- const D={doing:['#ffd23f','En travaux'],heavy:['#b8a486','À rénover'],light:['#d9ccb1','À rafraîchir'],done:['','Terminée'],ok:['','Rien à faire']};
- for(const r of R){const c=cat(r);n[D[c][1]]=(n[D[c][1]]||0)+1}
- return`<div class="lgrs" aria-label="Couleurs des travaux">${Object.entries(D).filter(([,d])=>n[d[1]]).map(([k,d])=>chip(d[0]||'var(--mix)',d[1],d[0]?'':'mix')).join('')}</div>`}
+ const D={doing:['En travaux'],heavy:['À rénover'],light:['À rafraîchir'],done:['Terminée'],ok:['Rien à faire']};
+ for(const r of R){const c=roomCat(r);n[D[c][0]]=(n[D[c][0]]||0)+1}
+ return`<div class="lgrs" aria-label="État des pièces, motif au sol">${Object.entries(D).filter(([,d])=>n[d[0]]).map(([k,d])=>`<span class="lgr"><i class="pat ${k}"></i>${d[0]}${n[d[0]]>1?`<small>${n[d[0]]}</small>`:''}</span>`).join('')}</div>`}
 /* Plan : petite légende repliable des types de pièces du niveau affiché (repliée par défaut sur téléphone). */
 const plegOpen=()=>{const v=localStorage.getItem('mareno-pleg');return v?v==='1':!compact()};
 function planLeg(){const R=roomsOf(S.lvl);if(!R.length)return'';const op=plegOpen();

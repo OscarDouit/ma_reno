@@ -43,6 +43,11 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 440px;min-height:0}
 .lgr{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;min-height:26px}
 .lgr small{color:var(--mute);font-size:11px}
 .lgb .lgr i{width:12px;height:12px;border-radius:4px;box-shadow:inset 0 0 0 1px #0000001f}
+.lgb .lgr i.pat{background-color:#e9dfcb}
+.lgb .lgr i.pat.doing{background:repeating-linear-gradient(-45deg,#ffd23f 0 2.5px,#16171b 2.5px 3.8px,#e9dfcb 3.8px 6px)}
+.lgb .lgr i.pat.heavy{background-image:repeating-linear-gradient(-45deg,transparent 0 2.5px,#4a3b2a 2.5px 3.6px)}
+.lgb .lgr i.pat.light{background-image:radial-gradient(#4a3b2a 1.1px,transparent 1.5px);background-size:5px 5px}
+.lgb .lgr i.pat.done{background:#e9dfcb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6.3 5.1 8.4 9 4' fill='none' stroke='%231f8a4c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100%}
 .lgb .lgr.mix i{background:conic-gradient(#f2c57c 0 25%,#93d6b9 0 50%,#a9bdf0 0 75%,#86d0ea 0)}
 .pleg{position:absolute;top:12px;right:12px;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:0;padding:4px 4px 6px;max-height:calc(100% - 190px);overflow:auto;z-index:1}
 .pleg.shut{padding:4px}
