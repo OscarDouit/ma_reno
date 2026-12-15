@@ -259,9 +259,21 @@ const MKB={
   mk(geo('fP',()=>new THREE.CylinderGeometry(.012,.012,.9,10)),mat('#8a8f98',{metalness:.4}),0,.45,0,g);
   mk(geo('fF',()=>new THREE.PlaneGeometry(.34,.24)),svgMat('flag',FLAG_FACE,{side:THREE.DoubleSide}),.18,.76,0,g)}};
 function roomMark(r,y){const k=roomCat(r);if(!MKB[k])return;const g=new THREE.Group(),s=Math.max(.55,Math.min(1.1,Math.min(r.w,r.d)*.55));
- MKB[k](g);g.scale.setScalar(s);g.position.set(r.x+r.w/2,y+.002,r.y+r.d/2);if(k==='doing'||k==='done')(G3.marks||(G3.marks=[])).push(g);G3.grp.add(g)}
+ MKB[k](g);g.scale.setScalar(s);let px=r.x+r.w/2,pz=r.y+r.d/2;
+ // escalier : le repère se pose à côté de la volée s'il reste de la place, sinon au pied des marches
+ if(r.type==='escalier'){const{ax,L,Wd,fw}=stairF(r),side=(Wd-fw)/2,bs=side>=.25,o=bs?fw/2+side/2:0,u=bs?L*.2:Math.min(.25,L/(2*Math.max(6,Math.round(2.5/.19))));
+  if(ax){px=r.x+u;pz+=o}else{px+=o;pz=r.y+u}if(bs)g.scale.setScalar(Math.min(s,Math.max(.5,side*1.8)))}
+ g.position.set(px,y+.002,pz);if(k==='doing'||k==='done')(G3.marks||(G3.marks=[])).push(g);G3.grp.add(g)}
 /** Le panneau et le fanion se tournent vers la caméra (rotation autour de la verticale seulement). */
 function faceMarks(){if(!G3.marks)return;const c=G3.cam.position;G3.marks=G3.marks.filter(g=>g.parent);for(const g of G3.marks){const p=new THREE.Vector3();g.getWorldPosition(p);g.rotation.y=Math.atan2(c.x-p.x,c.z-p.z)}}
+/** Escalier droit et léger : marches fines sans contremarche, posées sur deux limons, dans le sens de la plus grande longueur. */
+function stairF(r){const ax=r.w>=r.d,L=ax?r.w:r.d,Wd=ax?r.d:r.w,fw=Math.min(Wd*.8,1);return{ax,L,Wd,fw}}
+function stairs3(r,y,lh){const{ax,L,fw}=stairF(r),n=Math.max(6,Math.round(lh/.19)),sh=lh/n,td=L/n,cx=r.x+r.w/2,cz=r.y+r.d/2,wood=mat('#b88a5e',{roughness:.7});
+ const at=(u,v)=>ax?[r.x+u,cz+v]:[cx+v,r.y+u];
+ for(let k=0;k<n;k++){const[x,z]=at((k+.5)*td,0);box(ax?td*1.08:fw,.045,ax?fw:td*1.08,wood,x,y+(k+1)*sh-.0225,z,r.id)}
+ const len=Math.hypot(L,lh),ang=Math.atan2(lh,L),sm=mat('#7a5a3e',{roughness:.7}),g=geo('ubx',()=>new THREE.BoxGeometry(1,1,1));
+ for(const sd of[-1,1]){const m=new THREE.Mesh(g,sm),[x,z]=at(L/2,sd*(fw/2+.02));m.scale.set(len,.2,.04);m.position.set(x,y+lh/2-.06,z);
+  if(ax)m.rotation.z=ang;else{m.rotation.y=-Math.PI/2;m.rotation.z=ang}m.castShadow=true;G3.grp.add(m)}}
 export function build3(fit){
  if(!G3.r||S.mode!=='3d')return;
  IB.clear();while(G3.grp.children.length){const c=G3.grp.children.pop();c.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose()})}
@@ -277,7 +289,7 @@ export function build3(fit){
     wallRun('h',r.y,r.x,r.x+r.w,H,y,r.y+t/2,wm,r.id,OP);wallRun('h',r.y+r.d,r.x,r.x+r.w,H,y,r.y+r.d-t/2,wm,r.id,OP);
     wallRun('v',r.x,r.y+t,r.y+r.d-t,H,y,r.x+t/2,wm,r.id,OP);wallRun('v',r.x+r.w,r.y+t,r.y+r.d-t,H,y,r.x+r.w-t/2,wm,r.id,OP)}
    else{const gm=mat('#ffffff',{transparent:true,opacity:.4});for(const[a,b,w,d]of[[cx,r.y+.03,r.w,.06],[cx,r.y+r.d-.03,r.w,.06],[r.x+.03,cz,.06,r.d],[r.x+r.w-.03,cz,.06,r.d]])box(w,.9,d,gm,a,y+.45,b,r.id)}
-   if(r.type==='escalier'&&!xr){const n=8,sh=(+l.h||2.5)/n;for(let k=0;k<n;k++)box(r.w/n,(k+1)*sh,r.d*.8,mat('#a37b57'),r.x+(k+.5)*r.w/n,y+(k+1)*sh/2,cz,r.id)}
+   if(r.type==='escalier'&&!xr)stairs3(r,y,+l.h||2.5);
    bb.x0=Math.min(bb.x0,r.x);bb.z0=Math.min(bb.z0,r.y);bb.x1=Math.max(bb.x1,r.x+r.w);bb.z1=Math.max(bb.z1,r.y+r.d);bb.y0=Math.min(bb.y0,y);bb.y1=Math.max(bb.y1,y+H)}
   walls3(l.id,y,H,cut,xr,tr,capM,wallM,bb);
   if(!xr)for(const o of opens(l.id))if(roomsOf(l.id).some(r=>r.type!=='exterieur'&&onWall(o,r))||wallUnder(o))opMesh(o,y,H);
