@@ -7,7 +7,7 @@ import { pl, renderAll, sheet } from './panels';
 import { Z, ZMIN, drawPlan, fitPlan, zoomAt } from './plan';
 import { DK, NET, PK, PL, dIcon, dKind, pdevs, plive } from './plomb';
 import { commit, del, put } from './save';
-import { CND, N3, PCOL, PNAME, build3, foc3 } from './scene3d';
+import { CND, N3, PCOL, PNAME, build3, foc3, v3set } from './scene3d';
 const XI='<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 2l6 6M8 2 2 8" stroke="currentColor" stroke-width="1.8"/></svg>';
 /** Barre de légende de la vue 3D : les usages sont des pastilles cliquables qui déplient la liste de leurs circuits (au-dessus de la barre). */
 function legend(){const F=foc3(),fc=F&&F.k==='circ'?F.id:null,cur=fc&&C.circuits[fc],o=[];
@@ -46,7 +46,7 @@ function lvlContent(id){const n=[[roomsOf(id).length,'pièce'],[opens(id).length
 export function delLevel(id){const l=C.levels[id],L=levels();if(!l||L.length<2)return;
  const rs=roomsOf(id),os=opens(id),es=devs(id),ps=pdevs(id),rest=L.filter(x=>x.id!==id);
  const near=rest.slice().sort((a,b)=>Math.abs(a.o-l.o)-Math.abs(b.o-l.o)||b.o-a.o)[0];
- S.confirm=null;S.lvlAsk=null;S.lvlOpen=false;S.sel=null;S.selO=null;if(S.lvl===id)S.lvl=near.id;if(S.view3===id)S.view3='all';
+ S.confirm=null;S.lvlAsk=null;S.lvlOpen=false;S.sel=null;S.selO=null;if(S.lvl===id)S.lvl=near.id;if(Array.isArray(S.view3))S.view3=S.view3.filter(x=>x!==id);
  commit(`« ${l.n} » supprimé`,()=>{ps.forEach(x=>del('plomb',x.id));rs.forEach(r=>del('rooms',r.id));os.forEach(o=>del('openings',o.id));es.forEach(x=>del('elec',x.id));del('levels',id);
   if(l.ground&&!rest.some(x=>x.ground))put('levels',{...near,ground:true})})}
 function lvlStack(items,canAdd){
@@ -76,7 +76,7 @@ export function toolsUI(){
   $('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';
   $('#hint').innerHTML=`<span>${hn}</span>`;
  }else{
-  t.innerHTML=`${lvlStack(`<button data-v3="all" aria-pressed="${S.view3==='all'}" class="all"><span class="ln">Toute la maison</span><span class="ls">Tout</span></button>${L.slice().reverse().map(l=>`<button data-v3="${esc(l.id)}" aria-pressed="${S.view3===l.id}"${l.ground?' class="gnd"':''} title="${esc(l.n)}">${lname(l.n)}</button>`).join('')}`,false)}
+  t.innerHTML=`${lvlStack(`<button data-v3="all" aria-pressed="${!v3set().length}" title="Afficher tous les niveaux" class="all"><span class="ln">Toute la maison</span><span class="ls">Tout</span></button>${L.slice().reverse().map(l=>`<button data-v3="${esc(l.id)}" aria-pressed="${v3set().includes(l.id)}"${l.ground?' class="gnd"':''} title="${esc(l.n)}">${lname(l.n)}</button>`).join('')}`,false)}
   ${legend()}<div class="tz-top"><div class="grp" role="group" aria-label="Affichage"><button data-ex aria-pressed="${S.explode}">Vue éclatée</button><button data-col aria-pressed="${S.color==='type'}">${S.color==='type'?'Couleurs des pièces':'Couleurs des travaux'}</button>${S.view3==='all'&&!S.explode&&!N3()?`<button data-roof aria-pressed="${S.roof}">Toit</button>`:''}</div>
   <div class="grp" role="group" aria-label="Réseaux"><button data-n3="e" title="Afficher le réseau électrique" aria-label="Électricité" aria-pressed="${S.n3.e}">${IC.bolt}<span class="lbl">Électricité</span></button><button data-n3="p" title="Afficher la plomberie" aria-label="Plomberie" aria-pressed="${S.n3.p}">${IC.drop}<span class="lbl">Plomberie</span></button>${S.n3.e?`<button data-pnt title="Montrer phase, neutre et terre dans tous les câbles" aria-pressed="${!!S.pnt}"><span class="pnt"><i style="background:#b03a2e"></i><i style="background:#1f6fd1"></i><i style="background:repeating-linear-gradient(90deg,#2e9d3a 0 3px,#f2d024 3px 6px)"></i></span><span class="lbl">Conducteurs</span></button>`:''}</div></div>`;
   $('#hint').innerHTML='';
@@ -94,13 +94,13 @@ export function addLevel(dir){const L=levels(),id=uid('l');let o,n,h=2.5,ground=
 export function init(){
 const T=$('#tools');
 // la liste d'un usage se referme quand on touche ailleurs
-document.addEventListener('pointerdown',e=>{if(S.ugOpen&&!e.target.closest('.lgw')){S.ugOpen=null;toolsUI()}},true);
+document.addEventListener('pointerdown',e=>{if(S.ugOpen&&!e.target.closest('.lgw')){S.ugOpen=null;toolsUI()}if(S.mode==='3d'&&S.lvlOpen&&!e.target.closest('.tz-lvl')){S.lvlOpen=false;toolsUI()}},true);
 T.addEventListener('keydown',e=>{const i=e.target.closest('.lvin');if(!i)return;e.stopPropagation();if(e.key==='Enter'){e.preventDefault();lvlSave(i,true)}else if(e.key==='Escape'){e.preventDefault();lvlSave(i,false)}});
 T.addEventListener('focusout',e=>{const i=e.target.closest&&e.target.closest('.lvin');if(i)lvlSave(i,true)});
 $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  // Double-clic (le niveau est redessiné entre les deux clics : on compare l'heure du clic précédent)
  if(d.lvl){const t=Date.now(),dbl=V.lvlClick&&V.lvlClick.id===d.lvl&&t-V.lvlClick.t<450;V.lvlClick={id:d.lvl,t};if(dbl&&!compact()){V.lvlClick=null;S.lvl=d.lvl;lvlRename(d.lvl);return}}
- if((d.lvl&&d.lvl===S.lvl||d.v3&&d.v3===S.view3)&&compact()){S.lvlOpen=!S.lvlOpen;toolsUI();return}
+ if((d.lvl&&d.lvl===S.lvl||d.v3&&!S.lvlOpen)&&compact()){S.lvlOpen=!S.lvlOpen;toolsUI();return}
  if(d.ug){S.ugOpen=S.ugOpen===d.ug?null:d.ug;toolsUI();return}
  if(d.c3!==undefined){const F=foc3(),on=F&&F.k==='circ'&&F.id===d.c3;S.sel=null;S.selD=null;S.circFocus=null;S.ugOpen=null;
   if(!d.c3||on)S.v={k:'home'};else{S.layer='elec';S.v={k:'circ',id:d.c3}}
@@ -115,14 +115,16 @@ $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!
  if(d.lvlrm){delLevel(d.lvlrm);S.lvlOpen=false;return}
  if(d.lvlno!==undefined){S.lvlAsk=null;toolsUI();return}
  S.lvlAsk=null;
- if(d.lvl||d.v3||d.addlvl!==undefined)S.lvlOpen=false;
+ if(d.lvl||d.addlvl!==undefined)S.lvlOpen=false;
  if(d.lvl){S.lvl=d.lvl;S.sel=null;S.selO=null;if(S.v.k==='open')S.v={k:'home'};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';if(S.v.k==='room')S.v={k:'home'};renderAll()}
  else if(d.addlvl!==undefined)addLevel(+d.addlvl<0?-1:1);
  else if(d.calque!==undefined){openCalque()}
  else if(d.layer){setLayer(d.layer)}
  else if(d.zoom!==undefined){const z=+d.zoom;if(z===0)fitPlan();else zoomAt(z>0?1.6:1/1.6)}
  else if(d.tool){S.tool=d.tool;S.cal=[];S.hov=null;if(d.tool!=='select'){S.selO=null;if(S.v.k==='open'){S.v={k:'home'};sheet()}}if(S.v.k==='calque'){S.v={k:'home'};sheet()}if(d.tool==='draw'){S.sel=null;if(S.v.k==='room'){S.v={k:'home'};sheet()}}toolsUI();drawPlan()}
- else if(d.v3){S.view3=d.v3;toolsUI();build3(true)}
+ else if(d.v3){// un clic sur un niveau n'affiche que lui ; les clics suivants en ajoutent ou en retirent
+  let s=v3set();if(d.v3==='all')s=[];else if(!s.length)s=[d.v3];else if(s.includes(d.v3)){if(s.length>1)s=s.filter(x=>x!==d.v3)}else s=[...s,d.v3];
+  S.view3=s.length?s:'all';toolsUI();build3(true)}
  else if(d.ex!==undefined){S.explode=!S.explode;toolsUI();build3(true)}
  else if(d.col!==undefined){S.color=S.color==='type'?'state':'type';toolsUI();build3()}
  else if(d.pnt!==undefined){S.pnt=!S.pnt;toolsUI();build3()}

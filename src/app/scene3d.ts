@@ -26,9 +26,14 @@ export function init3(){
   Object.assign(dl.shadow.camera,{left:-25,right:25,top:25,bottom:-25,near:1,far:120});dl.shadow.bias=-.0008;G3.sc.add(dl);G3.sc.add(dl.target);G3.dl=dl;
   G3.grp=new THREE.Group();G3.sc.add(G3.grp);
   G3.ctl=new OrbitControls(G3.cam,G3.r.domElement);G3.ctl.enableDamping=false;G3.ctl.minPolarAngle=.15;G3.ctl.maxPolarAngle=1.45;G3.ctl.minZoom=.4;G3.ctl.maxZoom=6;G3.ctl.screenSpacePanning=true;
+  // la molette / le pincement zooment vers le pointeur (et non vers le centre) ; double-clic : recentrer sur le point visé
+  G3.ctl.zoomToCursor=true;
   G3.ctl.addEventListener('change',render3);
   G3.ray=new THREE.Raycaster();let down=null;
   G3.r.domElement.addEventListener('pointerdown',e=>down={x:e.clientX,y:e.clientY});
+  G3.r.domElement.addEventListener('dblclick',e=>{const rc=G3.r.domElement.getBoundingClientRect(),v=new THREE.Vector2((e.clientX-rc.left)/rc.width*2-1,-(e.clientY-rc.top)/rc.height*2+1);
+   G3.ray.setFromCamera(v,G3.cam);const h=G3.ray.intersectObjects(G3.grp.children,true)[0];if(!h)return;const d=h.point.clone().sub(G3.ctl.target);
+   G3.ctl.target.add(d);G3.cam.position.add(d);G3.cam.zoom=Math.min(G3.ctl.maxZoom,G3.cam.zoom*1.6);G3.cam.updateProjectionMatrix();G3.ctl.update()});
   G3.r.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>6)return;down=null;
    const rc=G3.r.domElement.getBoundingClientRect(),v=new THREE.Vector2((e.clientX-rc.left)/rc.width*2-1,-(e.clientY-rc.top)/rc.height*2+1);
    G3.ray.setFromCamera(v,G3.cam);const hs=G3.ray.intersectObjects(G3.grp.children,true),dh=N3()&&hs.find(x=>x.object.userData.dev),hit=hs.find(roomOf),sn=N3()&&!dh&&((()=>{const h=hs.find(netOf);return h?netOf(h):null})()||segAt(e.clientX-rc.left,e.clientY-rc.top,rc.width,rc.height));
@@ -47,7 +52,9 @@ let UBOX=null;
 export function box(w,h,d,m,x,y,z,room){if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UBOX.userData.keep=1}
  DUM.rotation.set(0,0,0);DUM.scale.set(Math.max(.01,w),Math.max(.01,h),Math.max(.01,d));DUM.position.set(x,y,z);ibAdd(UBOX,m,null,room||null,true)}
 export const roomOf=h=>h.object.userData.room||(h.object.userData.rooms&&h.instanceId!=null?h.object.userData.rooms[h.instanceId]:null);
-export function visLevels(){const L=levels();if(S.view3==='all'||!C.levels[S.view3])return L;const i=L.findIndex(l=>l.id===S.view3);return L.slice(0,i+1)}
+/** Niveaux choisis en vue Maison : 'all' ou une liste d'identifiants (on en ajoute ou retire un par clic). */
+export const v3set=()=>Array.isArray(S.view3)?S.view3.filter(id=>C.levels[id]):[];
+export function visLevels(){const L=levels(),s=v3set();return s.length?L.filter(l=>s.includes(l.id)):L}
 /* ---------- réseaux en 3D (vue « rayons X ») ---------- */
 export const N3=()=>S.n3.e||S.n3.p;
 // conducteurs (couleurs NF C 15-100)
@@ -205,7 +212,7 @@ export function build3(fit){
  const top=V[V.length-1],gap=S.explode?3.4:0;
  const xr=N3(),tr={transparent:true,opacity:.07,depthWrite:false},capM=mat('#2f3239',xr?tr:{}),wallM=mat('#f2ede4',xr?tr:{}),sel=S.sel,Y={},HH={};
  const bb={x0:1e9,z0:1e9,x1:-1e9,z1:-1e9,y0:1e9,y1:-1e9};
- V.forEach((l,i)=>{const y=E[l.id]+i*gap,cut=!xr&&(S.explode||(S.view3!=='all'&&l.id===top.id)),H=cut?1.05:(+l.h||2.5);Y[l.id]=y;HH[l.id]=+l.h||2.5;
+ V.forEach((l,i)=>{const y=E[l.id]+i*gap,cut=!xr&&(S.explode||(v3set().length&&l.id===top.id)),H=cut?1.05:(+l.h||2.5);Y[l.id]=y;HH[l.id]=+l.h||2.5;
   for(const r of roomsOf(l.id)){const cx=r.x+r.w/2,cz=r.y+r.d/2,t=.12;
    box(r.w,.16,r.d,xr?mat(r.id===sel?'#ff5b1f':'#c9c2b4',{transparent:true,opacity:r.id===sel?.5:.3,depthWrite:false}):mat(r.id===sel?'#ff5b1f':roomColor(r)),cx,y-.08,cz,r.id);
    if(r.type!=='exterieur'){const wm=[wallM,wallM,cut?capM:wallM,wallM,wallM,wallM],OP=opens(l.id);
@@ -221,8 +228,9 @@ export function build3(fit){
  if(bb.x0>bb.x1){render3();return}
  const g=L.find(l=>l.ground);
  G3.dl.castShadow=!xr;
- if(!S.explode&&!xr&&g&&V.includes(g)){const pl=new THREE.Mesh(new THREE.CircleGeometry(Math.max(bb.x1-bb.x0,bb.z1-bb.z0)*.95+2,64),mat('#86b06a'));pl.rotation.x=-Math.PI/2;pl.position.set((bb.x0+bb.x1)/2,-.17,(bb.z0+bb.z1)/2);pl.receiveShadow=true;G3.grp.add(pl)}
- if(S.view3==='all'&&!S.explode&&S.roof&&!xr&&top){const rs=roomsOf(top.id).filter(r=>r.type!=='exterieur');
+ // pas de gazon si un niveau enterré est affiché : il le cacherait
+ if(!S.explode&&!xr&&g&&V.includes(g)&&!V.some(l=>l.o<g.o)){const pl=new THREE.Mesh(new THREE.CircleGeometry(Math.max(bb.x1-bb.x0,bb.z1-bb.z0)*.95+2,64),mat('#86b06a'));pl.rotation.x=-Math.PI/2;pl.position.set((bb.x0+bb.x1)/2,-.17,(bb.z0+bb.z1)/2);pl.receiveShadow=true;G3.grp.add(pl)}
+ if(!v3set().length&&!S.explode&&S.roof&&!xr&&top){const rs=roomsOf(top.id).filter(r=>r.type!=='exterieur');
   if(rs.length){const x0=Math.min(...rs.map(r=>r.x)),x1=Math.max(...rs.map(r=>r.x+r.w)),z0=Math.min(...rs.map(r=>r.y)),z1=Math.max(...rs.map(r=>r.y+r.d)),b=E[top.id]+(+top.h||2.5);
    const along=(x1-x0)>=(z1-z0),A=along?[x0,x1]:[z0,z1],B=along?[z0,z1]:[x0,x1],o=.45,hr=(B[1]-B[0])*.42,bm=(B[0]+B[1])/2;
    const P=(a,yy,bv)=>along?[a,yy,bv]:[bv,yy,a];
@@ -247,7 +255,7 @@ export function render3(){if(!G3.r||S.mode!=='3d')return;G3.r.render(G3.sc,G3.ca
 export function labels3(){
  const bx=$('#labels');if(S.mode!=='3d'||!G3.r){bx.innerHTML='';return}
  const E=elevs(),V=visLevels(),W=bx.clientWidth,H=bx.clientHeight;let show=[];
- if(N3())show=V;else if(S.explode){const sl=S.sel&&C.rooms[S.sel]?C.levels[C.rooms[S.sel].lvl]:null;show=sl?[sl]:[]}else if(S.view3!=='all')show=[V[V.length-1]];
+ if(N3())show=V;else if(S.explode){const sl=S.sel&&C.rooms[S.sel]?C.levels[C.rooms[S.sel].lvl]:null;show=sl?[sl]:[]}else if(v3set().length)show=[V[V.length-1]];
  let o='';const gap=S.explode?3.4:0,cand=[];
  V.forEach((l,i)=>{if(!show.includes(l))return;for(const r of roomsOf(l.id)){if(area(r)<1.5&&r.id!==S.sel)continue;
   const v=new THREE.Vector3(r.x+r.w/2,E[l.id]+i*gap+.3,r.y+r.d/2).project(G3.cam);const x=(v.x+1)/2*W,y=(1-v.y)/2*H;if(x<0||y<0||x>W||y>H)continue;
