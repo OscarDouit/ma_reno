@@ -231,17 +231,25 @@ const GEO={},MKT={};
 const geo=(k,f)=>{if(!GEO[k]){GEO[k]=f();GEO[k].userData.keep=1}return GEO[k]};
 function svgMat(k,svg,o={}){if(MKT[k])return MKT[k];const t=new THREE.TextureLoader().load('data:image/svg+xml,'+encodeURIComponent(svg),()=>render3());
  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return MKT[k]=new THREE.MeshStandardMaterial({map:t,alphaTest:.4,roughness:.6,...o})}
-const SIGN_FACE='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 58" width="512" height="464"><path d="M32 3Q34 3 35 5L61 52Q63 57 58 57H6Q1 57 3 52L29 5Q30 3 32 3Z" fill="#e3242b"/><path d="M32 15 51 49H13Z" fill="#ffd400"/><circle cx="28" cy="27.5" r="2.8" fill="#16171b"/><path d="M28 31 30.5 39M30.5 39 27 46M30.5 39 33 46M28.5 33 34 39.5" stroke="#16171b" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="M33 38 39.5 44.5" stroke="#16171b" stroke-width="1.3"/><path d="M37 47Q41 40 46 47Z" fill="#16171b"/><path d="M19 47H45" stroke="#16171b" stroke-width="1.2"/></svg>';
+// pictogramme « travaux » (ouvrier à la pelle) dessiné dans le triangle jaune : boîte 100 × 87 = triangle intérieur
+const SIGN_PICTO='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 87" width="800" height="696"><g fill="#141414" stroke="#141414" stroke-linecap="round" stroke-linejoin="round"><circle cx="41" cy="33" r="6" stroke="none"/><path d="M42 42 47.5 56" stroke-width="8" fill="none"/><path d="M47 56 41.5 65 39 74M47 56 53 65 53.5 74" stroke-width="5.5" fill="none"/><path d="M43.5 45 51 52.5 57.5 57" stroke-width="4.2" fill="none"/><path d="M49 48.5 63 62.5" stroke-width="2.4" fill="none"/><path d="M60.5 60.5 68 63 66 70.5 58.5 67Z" stroke-width="1"/><path d="M60 74Q62 62 71 60.5Q79.5 60 81.5 74Z" stroke="none"/><path d="M19 73.2H81.5V76.8H19Z" stroke="none"/></g></svg>';
 const FLAG_FACE='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 24" width="272" height="192"><path d="M0 0H34L27 12L34 24H0Z" fill="#1f8a4c"/><path d="M8 12 13 17 23 6" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const SW=.72,SH=SW*58/64;
+const SW=.72;
+/** Triangle équilatéral de côté w aux coins arrondis (rayon rc), base sur y=0, centré en x. */
+function rtri(w,rc){const h=w*Math.sqrt(3)/2,P=[[0,h],[-w/2,0],[w/2,0]],sh=new THREE.Shape();
+ const pt=(a,b,d)=>{const L=Math.hypot(b[0]-a[0],b[1]-a[1]);return[a[0]+(b[0]-a[0])*d/L,a[1]+(b[1]-a[1])*d/L]},d=rc*Math.sqrt(3);
+ for(let i=0;i<3;i++){const p=P[i],a=P[(i+2)%3],b=P[(i+1)%3],s0=pt(p,a,d),s1=pt(p,b,d);if(i)sh.lineTo(s0[0],s0[1]);else sh.moveTo(s0[0],s0[1]);sh.quadraticCurveTo(p[0],p[1],s1[0],s1[1])}
+ sh.closePath();return sh}
 function mk(g,m,x,y,z,grp){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;grp.add(o);return o}
 const MKB={
  // panneau AK14 sur pied, socle en croix
- doing(g){const tri=new THREE.Shape(),X=x=>(x-32)/64*SW,Y=y=>(29-y)/58*SH;tri.moveTo(X(32),Y(4));tri.lineTo(X(61.5),Y(56.5));tri.lineTo(X(2.5),Y(56.5));tri.closePath();
-  const c=.17+SH/2+.3;mk(geo('sgPl',()=>{const e=new THREE.ExtrudeGeometry(tri,{depth:.02,bevelEnabled:false});e.translate(0,0,-.01);return e}),mat('#9aa0a6',{roughness:.5,metalness:.3}),0,c,0,g);
-  mk(geo('sgFc',()=>new THREE.PlaneGeometry(SW,SH)),svgMat('sign',SIGN_FACE,{polygonOffset:true,polygonOffsetFactor:-1}),0,c,.0105,g);
-  mk(geo('post',()=>new THREE.CylinderGeometry(.015,.015,1,10)),mat('#8a8f98',{metalness:.4,roughness:.5}),0,.235,-.025,g).scale.y=.47;
-  for(const r of[0,Math.PI/2])mk(geo('foot',()=>new THREE.BoxGeometry(.34,.05,.07)),mat('#26272b'),0,.025,-.025,g).rotation.y=r+.6},
+ doing(g){const H=SW*Math.sqrt(3)/2,ri=SW/(2*Math.sqrt(3)),bd=.07,wi=(ri-bd)*2*Math.sqrt(3),hi=wi*Math.sqrt(3)/2,by=.47,c=by+ri;
+  mk(geo('sgPl',()=>{const e=new THREE.ExtrudeGeometry(rtri(SW,.05),{depth:.024,bevelEnabled:false});e.translate(0,-ri,-.012);return e}),mat('#a3a8ae',{roughness:.45,metalness:.35}),0,c,0,g);
+  mk(geo('sgR',()=>new THREE.ShapeGeometry(rtri(SW-.012,.045),6).translate(0,-ri+.012/(2*Math.sqrt(3)),0)),mat('#d81f26',{roughness:.45}),0,c,.0125,g);
+  mk(geo('sgY',()=>new THREE.ShapeGeometry(rtri(wi,.02),6).translate(0,-(ri-bd),0)),mat('#ffd200',{roughness:.5}),0,c,.0135,g);
+  mk(geo('sgPi',()=>new THREE.PlaneGeometry(wi,hi).translate(0,hi/2-(ri-bd),0)),svgMat('picto',SIGN_PICTO,{alphaTest:0,transparent:true,depthWrite:false,roughness:.6}),0,c,.0145,g);
+  mk(geo('post',()=>new THREE.CylinderGeometry(.016,.016,1,12)),mat('#8a8f98',{metalness:.4,roughness:.5}),0,by/2,-.026,g).scale.y=by;
+  for(const r of[0,Math.PI/2])mk(geo('foot',()=>new THREE.BoxGeometry(.36,.05,.08)),mat('#26272b'),0,.025,-.026,g).rotation.y=r+.6},
  // cône de signalisation avec bandes réfléchissantes
  heavy(g){mk(geo('cnB',()=>new THREE.BoxGeometry(.34,.035,.34)),mat('#26272b'),0,.0175,0,g);
   mk(geo('cn',()=>new THREE.CylinderGeometry(.022,.13,.56,24,1,true)),mat('#ff6a1a',{roughness:.6,side:THREE.DoubleSide}),0,.315,0,g);
@@ -260,7 +268,7 @@ const MKB={
   mk(geo('fP',()=>new THREE.CylinderGeometry(.012,.012,.9,10)),mat('#8a8f98',{metalness:.4}),0,.45,0,g);
   mk(geo('fF',()=>new THREE.PlaneGeometry(.34,.24)),svgMat('flag',FLAG_FACE,{side:THREE.DoubleSide}),.18,.76,0,g)}};
 function roomMark(r,y){const k=roomCat(r);if(!MKB[k])return;const g=new THREE.Group(),s=Math.max(.55,Math.min(1.1,Math.min(r.w,r.d)*.55));
- MKB[k](g);g.scale.setScalar(s);g.position.set(r.x+r.w/2,y+.002,r.y+r.d/2);if(k==='doing'||k==='done')(G3.marks||(G3.marks=[])).push(g);G3.grp.add(g)}
+ MKB[k](g);g.scale.setScalar(k==='light'?s*1.35:s);g.position.set(r.x+r.w/2,y+.002,r.y+r.d/2);if(k==='doing'||k==='done')(G3.marks||(G3.marks=[])).push(g);G3.grp.add(g)}
 /** Le panneau et le fanion se tournent vers la caméra (rotation autour de la verticale seulement). */
 function faceMarks(){if(!G3.marks)return;const c=G3.cam.position;G3.marks=G3.marks.filter(g=>g.parent);for(const g of G3.marks){const p=new THREE.Vector3();g.getWorldPosition(p);g.rotation.y=Math.atan2(c.x-p.x,c.z-p.z)}}
 export function build3(fit){
