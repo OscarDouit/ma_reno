@@ -11,8 +11,8 @@ export function roomInfo(id){const ts=tasks().filter(t=>(t.rooms||[]).includes(i
 export function roomColor(r){return(TYPES[r.type]||TYPES.autre).c}
 /** État d'une pièce pour la vue maison : doing (en travaux), heavy (à rénover), light (à rafraîchir), done (terminée), ok (rien à faire). */
 export function roomCat(r){const s=roomInfo(r.id).s;if(s==='doing'||s==='done')return s;
- // l'état de départ choisi dans la fiche l'emporte ; une pièce en bon état avec des travaux prévus est « à rafraîchir »
- return r.cond==='renover'?'heavy':r.cond==='rafraichir'||s==='todo'?'light':'ok'}
+ // l'état de départ choisi dans la fiche l'emporte ; une pièce en bon état avec des travaux prévus a son propre repère
+ return r.cond==='renover'?'heavy':r.cond==='rafraichir'?'light':s==='todo'?'plan':'ok'}
 export function roomState(r){const i=roomInfo(r.id);return i.s!=='none'?RSL[i.s]:COND[r.cond]||''}
 export const area=r=>(+r.w||0)*(+r.d||0);
 export const span=()=>{const T=tasks();if(!T.length)return[TODAY-30*DAY,TODAY+30*DAY];return[Math.min(...T.map(t=>pd(t.d)),TODAY),Math.max(...T.map(end),TODAY+DAY)]};
