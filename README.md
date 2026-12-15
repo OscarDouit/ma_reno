@@ -30,7 +30,7 @@ Voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Comptes et partage (Supabase)
 
-- Schéma, droits et règles d'accès : `supabase/migrations/`, fichiers à exécuter dans l'ordre dans **Supabase > SQL Editor** (`0001_init.sql`, puis `0002_accueil.sql`, puis `0003_murs.sql`).
+- Schéma, droits et règles d'accès : `supabase/migrations/`, fichiers à exécuter dans l'ordre dans **Supabase > SQL Editor** (`0001_init.sql`, `0002_accueil.sql`, `0003_murs.sql`, puis `0004_miniature_murs.sql`).
 - Rôles : propriétaire (tout, gère les membres), co-propriétaire (modifie tout, invite), artisan (consulte tout, modifie le planning), lecteur (consulte).
 - Les valeurs publiques du projet sont dans `.env.production`. La clé *service_role* et le mot de passe de la base ne doivent **jamais** apparaître dans le dépôt.
 - Sans compte, l'app fonctionne comme avant, sur l'appareil seul ; la maison peut ensuite être reprise dans un compte.

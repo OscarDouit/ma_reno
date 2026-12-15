@@ -244,8 +244,11 @@ sb?.auth.onAuthStateChange((ev, s) => {
 type Summary = House & {
   created_at: string; updated_at: string; owner_email: string | null; members: number; levels: number;
   rooms: number; area: number; tasks: number; tasks_done: number; tasks_doing: number; budget: number; spent: number;
-  plan: [number, number, number, number, string][];
+  plan: ThumbItem[];
 };
+/** Pièce [x, y, w, d, type] ou mur { w: [ax, ay, bx, by], k, t }. */
+type ThumbWall = { w: [number, number, number, number]; k?: string; t?: number };
+type ThumbItem = [number, number, number, number, string] | ThumbWall;
 const eur = (n: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(+n || 0);
 const plural = (n: number, w: string) => `${n.toLocaleString('fr-FR')} ${w}${n > 1 ? 's' : ''}`;
 function ago(iso: string) {
@@ -255,16 +258,24 @@ function ago(iso: string) {
   return "à l'instant";
 }
 
-/** Miniature du plan : les pièces du rez-de-chaussée, à leurs couleurs. */
+/** Miniature du plan : les pièces du rez-de-chaussée à leurs couleurs, puis les murs (porteurs plus épais et foncés). */
 function thumb(plan: Summary['plan']) {
-  if (!plan.length) return `<svg viewBox="0 0 160 100" aria-hidden="true"><text x="80" y="54" text-anchor="middle">Plan à dessiner</text></svg>`;
+  const rooms = plan.filter((p): p is [number, number, number, number, string] => Array.isArray(p));
+  const walls = plan.filter((p): p is ThumbWall => !Array.isArray(p) && !!p && Array.isArray((p as ThumbWall).w));
+  if (!rooms.length && !walls.length) return `<svg viewBox="0 0 160 100" aria-hidden="true"><text x="80" y="54" text-anchor="middle">Plan à dessiner</text></svg>`;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const [x, y, w, d] of plan) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + w); y1 = Math.max(y1, y + d); }
+  const grow = (x: number, y: number) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
+  for (const [x, y, w, d] of rooms) { grow(x, y); grow(x + w, y + d); }
+  for (const { w: [ax, ay, bx, by] } of walls) { grow(ax, ay); grow(bx, by); }
   const pad = Math.max(x1 - x0, y1 - y0) * 0.12 + 0.5, W = x1 - x0 + 2 * pad, H = y1 - y0 + 2 * pad;
   const sw = Math.max(W, H) / 110;
-  return `<svg viewBox="${x0 - pad} ${y0 - pad} ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${plan
+  const wall = ({ w: [ax, ay, bx, by], k, t }: ThumbWall) => {
+    const P = k === 'porteur', th = Math.max(+(t ?? 0) || (P ? 0.2 : 0.07), sw * (P ? 2.6 : 1.5));
+    return `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${P ? 'var(--ink)' : '#7d786e'}" stroke-width="${th}" stroke-linecap="square"/>`;
+  };
+  return `<svg viewBox="${x0 - pad} ${y0 - pad} ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${rooms
     .map(([x, y, w, d, t]) => `<rect x="${x}" y="${y}" width="${w}" height="${d}" fill="${(TYPES as any)[t]?.c ?? '#ddd'}" stroke="var(--ink)" stroke-width="${sw}"${t === 'exterieur' ? ` stroke-dasharray="${sw * 3}" fill-opacity=".45"` : ''}/>`)
-    .join('')}</svg>`;
+    .join('')}${walls.sort((a, b) => +(a.k === 'porteur') - +(b.k === 'porteur')).map(wall).join('')}</svg>`;
 }
 
 /** Résumé de la maison dessinée sans compte, lu sur l'appareil. */
@@ -278,7 +289,11 @@ function localSummary(local: [string, Record<string, any>][]): Summary | null {
     members: 1, levels: lv.length, rooms: real.length, area: Math.round(real.reduce((a, r) => a + (+r.w || 0) * (+r.d || 0), 0) * 10) / 10,
     tasks: tasks.length, tasks_done: tasks.filter((t) => t.st === 'done').length, tasks_doing: tasks.filter((t) => t.st === 'doing').length,
     budget: tasks.reduce((a, t) => a + (+t.b || 0), 0), spent: tasks.reduce((a, t) => a + (+t.s || 0), 0),
-    plan: rooms.filter((r) => g && r.lvl === g.id).map((r) => [+r.x || 0, +r.y || 0, +r.w || 0, +r.d || 0, r.type]),
+    plan: [
+      ...rooms.filter((r) => g && r.lvl === g.id).map((r): ThumbItem => [+r.x || 0, +r.y || 0, +r.w || 0, +r.d || 0, r.type]),
+      ...get('walls').filter((w) => g && w.lvl === g.id && Array.isArray(w.a) && Array.isArray(w.b))
+        .map((w): ThumbItem => ({ w: [+w.a[0] || 0, +w.a[1] || 0, +w.b[0] || 0, +w.b[1] || 0], k: w.k, t: +w.t || 0 })),
+    ],
   };
 }
 
