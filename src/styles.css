@@ -273,17 +273,14 @@ label.b{display:inline-flex;align-items:center;justify-content:center}
 /* choix de l'unité des longueurs (panneau du plan) */
 .unitp{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;font-size:14px;color:var(--mute);font-weight:600}
 .unitp .rt{margin:0;flex-wrap:nowrap}.unitp .rt button{min-width:52px}
-/* chargement « chantier » */
+/* chargement « chantier » (voir src/app/loader.ts) */
 .loader{display:flex;flex-direction:column;align-items:center;gap:14px;color:var(--mute);font-weight:600;font-size:15px;text-align:center}
 .loader p{margin:0}
-.loader .lb{fill:#e07a4f;stroke:#b5512a;stroke-width:.8;opacity:0;animation:lbrick 3.6s cubic-bezier(.3,1.4,.5,1) infinite both}
-.loader .lb:nth-child(3n){fill:#d4693f}.loader .lb:nth-child(4n){fill:#e8916a}
-.loader .lbh{fill:#e07a4f;stroke:#b5512a;stroke-width:.8}
-.loader .lsw{transform-origin:90px 14px;animation:lswing 1.8s ease-in-out infinite alternate}
-.loader .lrf{stroke-dasharray:100;stroke-dashoffset:100;animation:lroof 3.6s ease-in-out infinite}
+.loader .ldp{animation-timing-function:cubic-bezier(.3,1.35,.5,1);animation-iteration-count:infinite;animation-fill-mode:both}
+.loader .ltr{animation:ltr 2.6s ease-in-out infinite}
+.loader .lld{animation:lld 2.6s ease-in-out infinite}
 .loader .lbar{width:150px;height:9px;border-radius:5px;background:repeating-linear-gradient(-45deg,#f2c200 0 7px,#16171b 7px 14px);background-size:19.8px 9px;animation:lbar .7s linear infinite;box-shadow:inset 0 0 0 1px #0000001f}
-@keyframes lbrick{0%{opacity:0;transform:translateY(-16px)}9%{opacity:1;transform:none}80%{opacity:1;transform:none}92%,100%{opacity:0;transform:none}}
-@keyframes lswing{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
-@keyframes lroof{0%,52%{stroke-dashoffset:100;opacity:1}68%,84%{stroke-dashoffset:0;opacity:1}94%,100%{stroke-dashoffset:0;opacity:0}}
+@keyframes ltr{0%,10%{transform:translateX(97px)}38%,66%{transform:translateX(72px)}92%,100%{transform:translateX(97px)}}
+@keyframes lld{0%,38%{transform:none}48%,56%{transform:translateY(12px)}66%,100%{transform:none}}
 @keyframes lbar{to{background-position:19.8px 0}}
-@media (prefers-reduced-motion:reduce){.loader .lb,.loader .lrf,.loader .lsw,.loader .lbar{animation:none;opacity:1;stroke-dashoffset:0;transform:none}}
+@media (prefers-reduced-motion:reduce){.loader .ldp,.loader .ltr,.loader .lld,.loader .lbar{animation:none!important;opacity:1!important}.loader .ltr{transform:translateX(97px)}}
