@@ -6,14 +6,20 @@
 import { back, renderAll, sheet } from './panels';
 import { GRID } from './ref';
 import { commit, del, put } from './save';
-import { C, S, esc, lvlName, mm, r3, roomsOf, uid } from './state';
+import { $, C, S, esc, lvlName, r3, roomsOf, uid } from './state';
+import { toast } from './save';
+import { drawPlan } from './plan';
+import { toolsUI } from './tools';
 import { V } from './vars';
 
 export const WT = { cloison: { n: 'Cloison', t: .07 }, porteur: { n: 'Mur porteur', t: .2 } };
 export const wallsOf = lid => Object.values(C.walls || {}).filter(w => w.lvl === lid);
 export const wlen = w => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
 const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < .002;
-const gs = v => r3(Math.round(v / GRID) * GRID);
+/** Pas d'accroche à la souris : 1 cm quand on a zoomé assez pour le viser, sinon 5 cm. */
+export const wStep = u => (.01 / u >= 2.5 ? .01 : GRID);
+const gs = (v, st = GRID) => r3(Math.round(v / st) * st);
+export const cm = v => Math.round(v * 100) + ' cm';
 function proj(p, a, b) {
   const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
   const t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0;
@@ -21,7 +27,7 @@ function proj(p, a, b) {
 }
 const roomSegs = lid => roomsOf(lid).flatMap(r => [[[r.x, r.y], [r.x + r.w, r.y]], [[r.x + r.w, r.y], [r.x + r.w, r.y + r.d]], [[r.x, r.y + r.d], [r.x + r.w, r.y + r.d]], [[r.x, r.y], [r.x, r.y + r.d]]]);
 
-/** Point accroché : bout de mur / angle de pièce, sinon point sur un mur, sinon grille de 5 cm.
+/** Point accroché : bout de mur / angle de pièce, sinon point sur un mur, sinon pas de 1 ou 5 cm selon le zoom.
     `from` : point de départ du trait (pour garder l'horizontale / la verticale), `free` : Maj enfoncée, `skip` : murs ignorés. */
 export function wSnap(p, u, from, free, skip) {
   const tol = 14 * u, ws = wallsOf(S.lvl).filter(w => !skip || !skip.has(w.id));
@@ -44,7 +50,11 @@ export function wSnap(p, u, from, free, skip) {
     if (d < od) { od = d; on = q; oj = !!j }
   }
   if (on) return { x: r3(lock === 'v' ? x : on[0]), y: r3(lock === 'h' ? y : on[1]), k: 'on', j: oj };
-  return { x: lock === 'v' ? r3(x) : gs(x), y: lock === 'h' ? r3(y) : gs(y), k: 'grid' };
+  // longueur arrondie au pas depuis le point de départ (une cloison de 2,37 m reste à 2,37 m même si le départ est hors grille)
+  const st = wStep(u);
+  if (lock === 'h') return { x: r3(from[0] + gs(x - from[0], st)), y: r3(y), k: 'grid' };
+  if (lock === 'v') return { x: r3(x), y: r3(from[1] + gs(y - from[1], st)), k: 'grid' };
+  return { x: gs(x, st), y: gs(y, st), k: 'grid' };
 }
 
 /** Mur (horizontal ou vertical) sur lequel est posée une ouverture. */
@@ -86,7 +96,7 @@ export function wallsSvg(lid, u, ghost) {
   const s = !ghost && S.selW && ws.find(w => w.id === S.selW);
   if (s && S.tool === 'select') {
     const r = 7 * u, m = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2], ang = Math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0]) * 180 / Math.PI, up = ang > 90 || ang < -90 ? ang + 180 : ang;
-    o += `<text transform="translate(${m[0]} ${m[1]}) rotate(${up})" dy="${-Math.max(+s.t || .07, 2 * u) / 2 - 7 * u}" text-anchor="middle" font-size="${13 * u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke" pointer-events="none">${mm(wlen(s))}</text>`;
+    o += `<text transform="translate(${m[0]} ${m[1]}) rotate(${up})" dy="${-Math.max(+s.t || .07, 2 * u) / 2 - 7 * u}" text-anchor="middle" font-size="${13 * u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke" pointer-events="none">${cm(wlen(s))}</text>`;
     for (const e of ['a', 'b']) o += `<g data-wh="${e}" style="cursor:grab"><circle cx="${s[e][0]}" cy="${s[e][1]}" r="${r * 2}" fill="transparent"/><circle cx="${s[e][0]}" cy="${s[e][1]}" r="${r}" fill="#fff" stroke="var(--acc)" stroke-width="${2.5 * u}"/></g>`;
   }
   return o;
@@ -101,7 +111,7 @@ export function wallPreview(u) {
     const a = V.wc.a, L = Math.hypot(h.x - a[0], h.y - a[1]), m = [(a[0] + h.x) / 2, (a[1] + h.y) / 2];
     o += `<line x1="${a[0]}" y1="${a[1]}" x2="${h.x}" y2="${h.y}" stroke="${k === 'porteur' ? '#26282e' : '#8f8a80'}" stroke-opacity=".7" stroke-width="${t}" stroke-linecap="square" pointer-events="none"/>
     <line x1="${a[0]}" y1="${a[1]}" x2="${h.x}" y2="${h.y}" stroke="var(--acc)" stroke-width="${1.5 * u}" stroke-dasharray="${6 * u} ${4 * u}" pointer-events="none"/>`;
-    if (L > .02) o += `<text x="${m[0]}" y="${m[1]}" dy="${-12 * u}" text-anchor="middle" font-size="${14 * u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke" pointer-events="none">${mm(L)}</text>`;
+    if (L > .02) o += `<text x="${m[0]}" y="${m[1]}" dy="${-12 * u}" text-anchor="middle" font-size="${14 * u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke" pointer-events="none">${cm(L)}</text>`;
     o += `<circle cx="${a[0]}" cy="${a[1]}" r="${4 * u}" fill="var(--acc)" pointer-events="none"/>`;
   }
   o += h.k === 'pt' ? `<circle cx="${h.x}" cy="${h.y}" r="${8 * u}" fill="none" stroke="var(--acc)" stroke-width="${2.5 * u}" pointer-events="none"/>`
@@ -113,12 +123,29 @@ export function wallPreview(u) {
 /** Pose un trait de V.wc.a jusqu'à q. Renvoie vrai si la chaîne doit s'arrêter (bouclée ou raccordée à un mur existant). */
 export function addWall(q) {
   const a = V.wc.a, b = [q.x, q.y];
-  if (Math.hypot(b[0] - a[0], b[1] - a[1]) < .05) return true;
+  if (Math.hypot(b[0] - a[0], b[1] - a[1]) < .005) return true;
   const k = S.wallKind || 'cloison', id = uid('w');
   const joined = !!q.j; // rejoint un autre mur ou le point de départ : la chaîne s'arrête
   commit(k === 'porteur' ? 'Mur porteur ajouté' : 'Cloison ajoutée', () => put('walls', { id, lvl: S.lvl, a: [r3(a[0]), r3(a[1])], b: [r3(b[0]), r3(b[1])], k, t: WT[k].t }));
-  V.wc.a = b;
+  V.wc.a = b; V.wc.last = id;
   return joined;
+}
+/** Longueur tapée au clavier pendant le tracé (en cm) : nouveau trait vers le curseur,
+    ou, sans direction (au doigt, juste après un point), le dernier trait remis à cette longueur. */
+export function typedLen(v) {
+  const L = Math.round(+String(v).replace(',', '.')) / 100; if (!V.wc || !(L >= .01)) return;
+  const a = V.wc.a, h = V.whov, d = h ? Math.hypot(h.x - a[0], h.y - a[1]) : 0, last = V.wc.last && C.walls[V.wc.last];
+  if (d > .02) {
+    const b = [r3(a[0] + (h.x - a[0]) / d * L), r3(a[1] + (h.y - a[1]) / d * L)];
+    const j = wallsOf(S.lvl).some(w => near(w.a, b) || near(w.b, b)) || near(b, V.wc.s);
+    if (addWall({ x: b[0], y: b[1], k: 'grid', j })) endChain();
+    V.whov = { x: b[0], y: b[1], k: 'grid' };
+  } else if (last && near(last.b, a)) {
+    const l0 = wlen(last) || 1, b = [r3(last.a[0] + (last.b[0] - last.a[0]) / l0 * L), r3(last.a[1] + (last.b[1] - last.a[1]) / l0 * L)];
+    commit('Mur à ' + cm(L), () => put('walls', { ...last, b })); V.wc.a = b; V.whov = { x: b[0], y: b[1], k: 'grid' };
+  } else { toast('Placez d\'abord le curseur dans la direction du mur', false); return }
+  toolsUI(); drawPlan();
+  const i = $('[data-wlen]'); if (i) i.focus();
 }
 export function endChain() { if (!V.wc) return false; V.wc = null; return true }
 
@@ -128,7 +155,7 @@ export function vWall(w) {
   return `${back('Plan')}<p class="kick">${esc(lvlName(w.lvl))} · mur</p><h2>${WT[k].n}</h2>
   <div class="rt" style="margin-top:14px">${Object.entries(WT).map(([x, v]) => `<button data-wk="${x}" aria-pressed="${x === k}">${v.n}</button>`).join('')}</div>
   <div class="fg">
-   <label>Longueur (m)<input class="f" type="number" step="0.01" min="0.05" inputmode="decimal" data-wf="len" value="${r3(wlen(w))}"></label>
+   <label>Longueur (cm)<input class="f" type="number" step="1" min="1" inputmode="numeric" data-wf="len" value="${Math.round(wlen(w) * 100)}"></label>
    <label>Épaisseur (cm)<input class="f" type="number" step="1" min="2" max="80" inputmode="decimal" data-wf="t" value="${Math.round((+w.t || WT[k].t) * 100)}"></label>
   </div>
   <p class="note">${k === 'porteur' ? 'Un mur porteur soutient la structure : ne le percez ou ne le supprimez pas sans l\'avis d\'un professionnel (ouverture = linteau ou IPN).' : 'Une cloison sépare les pièces sans rien porter.'} Faites glisser un rond orange pour déplacer une extrémité : les murs qui y sont reliés suivent.</p>
@@ -146,11 +173,28 @@ export function init() {
   document.addEventListener('change', e => {
     const el = e.target, k = el.dataset && el.dataset.wf, w = C.walls[S.selW]; if (!k || !w || S.ro) return;
     if (k === 't') { const t = Math.min(.8, Math.max(.02, (+el.value || 7) / 100)); commit('Mur modifié', () => put('walls', { ...w, t: r3(t) })); return }
-    const L = Math.max(.05, +el.value || wlen(w)), l0 = wlen(w) || 1, ux = (w.b[0] - w.a[0]) / l0, uy = (w.b[1] - w.a[1]) / l0, nb = [r3(w.a[0] + ux * L), r3(w.a[1] + uy * L)];
+    const L = Math.max(.01, Math.round(+String(el.value).replace(',', '.')) / 100 || wlen(w)), l0 = wlen(w) || 1, ux = (w.b[0] - w.a[0]) / l0, uy = (w.b[1] - w.a[1]) / l0, nb = [r3(w.a[0] + ux * L), r3(w.a[1] + uy * L)];
     // les murs accrochés à l'extrémité qui bouge suivent
-    commit('Mur modifié', () => { for (const x of wallsOf(w.lvl)) { if (x.id === w.id) continue; for (const en of ['a', 'b']) if (near(x[en], w.b)) put('walls', { ...C.walls[x.id], [en]: nb }) } put('walls', { ...w, b: nb }) });
+    // les murs accrochés à l'extrémité qui bouge suivent : décalés tels quels si leur autre bout est libre, sinon étirés
+    const dx = nb[0] - w.b[0], dy = nb[1] - w.b[1], all = wallsOf(w.lvl);
+    commit('Mur à ' + cm(L), () => { for (const x of all) { if (x.id === w.id) continue; for (const en of ['a', 'b']) if (near(x[en], w.b)) {
+      const oe = en === 'a' ? 'b' : 'a', tied = all.some(y => y.id !== x.id && y.id !== w.id && (near(y.a, x[oe]) || near(y.b, x[oe])));
+      put('walls', tied ? { ...C.walls[x.id], [en]: nb } : { ...C.walls[x.id], [en]: nb, [oe]: [r3(x[oe][0] + dx), r3(x[oe][1] + dy)] }) } } put('walls', { ...w, b: nb }) });
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.wf) { e.preventDefault(); e.target.blur() } });
+  document.addEventListener('keydown', e => {
+    const t = e.target, ds = t.dataset || {};
+    if (e.key === 'Enter' && ds.wf) { e.preventDefault(); t.blur(); return }
+    if (ds.wlen !== undefined) {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); typedLen(t.value); t.value = '' }
+      else if (e.key === 'Escape') { e.preventDefault(); t.blur(); endChain(); toolsUI(); drawPlan() }
+      return;
+    }
+    // pendant un tracé, taper un chiffre ouvre la saisie de longueur
+    if (S.tool === 'wall' && V.wc && /^[0-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !t.matches('input,select,textarea')) {
+      const i = $('[data-wlen]'); if (i) { e.preventDefault(); e.stopPropagation(); i.value = e.key; i.focus() }
+    }
+  }, true);
 }
 
 /** Début d'un déplacement : extrémité (les murs reliés suivent) ou mur entier. */
@@ -169,7 +213,7 @@ export function wDragMove(d, p, u, free) {
   if (d.mode === 'wend') {
     const q = wSnap(p, u, d.from, free, d.skip); for (const l of d.links) d.ws[l.id] = { ...(d.ws[l.id] || C.walls[l.id]), [l.end]: [q.x, q.y] }; V.whov = null;
   } else {
-    const dx = gs(p.x - d.p.x), dy = gs(p.y - d.p.y), o = d.o;
+    const st = wStep(u), dx = gs(p.x - d.p.x, st), dy = gs(p.y - d.p.y, st), o = d.o;
     d.ws[d.id] = { ...o, a: [r3(o.a[0] + dx), r3(o.a[1] + dy)], b: [r3(o.b[0] + dx), r3(o.b[1] + dy)] };
   }
 }
