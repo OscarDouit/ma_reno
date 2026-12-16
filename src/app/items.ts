@@ -55,17 +55,18 @@ export function stairSvg(s, u, mode = '') {
 
 export const selItem = () => S.v.k === 'item' && C.items && C.items[S.v.id] ? S.v.id : null;
 /** Éléments d'un niveau, plus l'arrivée des escaliers du niveau du dessous. `ghost` : calque. */
-export function itemsSvg(lid, u, ghost) {
+/** part : 'base' (escaliers), 'struct' (poutres, poteaux, dessinés après les ouvertures), sinon tout. */
+export function itemsSvg(lid, u, ghost, part = '') {
   let o = '';
-  const dn = lvlBelow(lid); if (dn && !ghost) for (const s of stairsOf(dn.id)) o += stairSvg(s, u, 'up');
+  const dn = lvlBelow(lid); if (dn && !ghost && part !== 'struct') for (const s of stairsOf(dn.id)) o += stairSvg(s, u, 'up');
   const sel = selItem();
   // escaliers d'abord, structure par-dessus (une poutre passe au-dessus de tout)
-  for (const s0 of [...itemsOf(lid)].sort((a, b) => +isStruct(a) - +isStruct(b))) {
+  for (const s0 of [...itemsOf(lid)].filter((s) => part === 'base' ? !isStruct(s) : part === 'struct' ? isStruct(s) : true).sort((a, b) => +isStruct(a) - +isStruct(b))) {
     const s = !ghost && V.drag && V.drag.mode === 'imove' && V.drag.id === s0.id ? V.drag.r : s0, D = isStruct(s) ? structSvg : stairSvg;
     o += ghost ? `<g pointer-events="none" opacity=".5">${D(s, u, 'ghost')}</g>` : D(s, u, s.id === sel ? 'sel' : '');
   }
-  if (!ghost) o += structGhost(u);
-  if (!ghost && S.tool === 'stair' && S.hov && S.hov.k === 'stair' && !V.drag) o += stairSvg({ ...newStair(S.hov), id: '_g' }, u, 'ghost');
+  if (!ghost && part !== 'base') o += structGhost(u);
+  if (!ghost && part !== 'struct' && S.tool === 'stair' && S.hov && S.hov.k === 'stair' && !V.drag) o += stairSvg({ ...newStair(S.hov), id: '_g' }, u, 'ghost');
   return o;
 }
 

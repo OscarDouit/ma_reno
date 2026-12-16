@@ -93,8 +93,9 @@ export function drawPlan(){
   o+='</g>';
  }
  o+=overlaySvg(u);
- const T0=Math.max(.1,5*u),EL=NET();o+=EL?`<g pointer-events="none">${wallsSvg(cur.id,u,true)}</g>`:wallsSvg(cur.id,u,false);o+=itemsSvg(cur.id,u,EL);
+ const T0=Math.max(.1,5*u),EL=NET();o+=EL?`<g pointer-events="none">${wallsSvg(cur.id,u,true)}</g>`:wallsSvg(cur.id,u,false);o+=itemsSvg(cur.id,u,EL,'base');
  if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:q,wu=wallUnder(oo);o+=opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,oo.id===S.selO?'on':'')}if(EL)o+='</g>';
+ o+=itemsSvg(cur.id,u,EL,'struct');
  if(!EL)o+=checkSvg(cur.id,u);
  if(EL){o+=(PL()?pipesSvg:wiresSvg)(cur.id,u);for(const q of dList(cur.id)){const dd=V.drag&&V.drag.id===q.id?V.drag.r:q;o+=dSvg(dd,u,dd.id===S.selD)}
   if(S.hov&&S.tool==='dev'&&!V.drag)o+=`<g opacity=".6" pointer-events="none">${dSvg({id:'_g',kind:dKind(),x:S.hov.x,y:S.hov.y,wd:S.hov.wd,st:'neuf'},u,false).replace(/data-dev="[^"]*"/,'')}</g>`}
@@ -152,7 +153,9 @@ $('#plan').addEventListener('pointerdown',e=>{
  if(e.button===1||V.space||S.tool==='pan'){e.preventDefault();V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false,keep:true};$('#plan').style.cursor='grabbing';try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}return}
  if(e.button>1)return;
  if(S.ro){V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}return}
- const h=e.target.closest('[data-h]'),g=e.target.closest('[data-room]'),go=e.target.closest('[data-open]');
+ const h=e.target.closest('[data-h]'),g=e.target.closest('[data-room]');let go=e.target.closest('[data-open]');
+ // une poutre passe au-dessus des ouvertures : un 2e clic sur la poutre déjà sélectionnée prend l'ouverture dessous (et inversement)
+ {const gi0=e.target.closest('[data-item]');if(S.tool==='select'&&!go&&gi0&&S.v.k==='item'&&S.v.id===gi0.dataset.item&&!e.target.closest('[data-ih]'))go=document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest&&x.closest('[data-open]')).find(Boolean)||null}
  if(S.tool==='door'||S.tool==='win'){placeOpen(p);return}
  if(S.tool==='select'&&go&&!h&&C.openings[go.dataset.open]){const id=go.dataset.open;if(S.selO!==id||S.v.k!=='open'){if(S.selO!==id)S.oview=null;S.selO=id;S.sel=null;S.v={k:'open',id};sheet()}
   const o=C.openings[id];V.drag={mode:'omove',id,o:{...o},r:{...o},p};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}
