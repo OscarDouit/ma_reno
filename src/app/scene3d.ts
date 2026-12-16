@@ -277,18 +277,23 @@ function stairs3(s,y){const g=stairOf(s),wood=mat('#b88a5e',{roughness:.7});
   // la boîte s'allonge selon x ; on l'oriente dans le sens de montée puis on l'incline
   m.rotation.order='YXZ';m.rotation.y=-g.rot*Math.PI/180;m.rotation.z=ang;m.castShadow=true;G3.grp.add(m)}}
 /** Poutre ou poteau. Une poutre posée le long d'une ouverture se place juste au-dessus d'elle (c'est son rôle : reprendre
-    le mur au-dessus du trou), sinon sous le plafond. Hc : hauteur de coupe (niveau seul) ; ce qui la dépasse est montré en transparence. */
+    le mur au-dessus du trou), sinon sous le plafond. Hc : hauteur de coupe (niveau seul) : la poutre reste pleine, et le haut
+    du mur qui la porte (coupé dans cette vue) est montré en transparence autour d'elle. */
 function struct3(s,y,Hc,H){const gg=geo('ubx',()=>new THREE.BoxGeometry(1,1,1)),sel=S.v.k==='item'&&S.v.id===s.id,cut=Hc<H-.01;
  const part=(m,l,h,w,x,yy,z,ry)=>{if(h<=.001)return;const o=new THREE.Mesh(gg,m);o.scale.set(l,h,w);o.position.set(x,yy,z);o.rotation.y=ry||0;o.castShadow=!m.transparent;G3.grp.add(o)};
- const M=(c,o,ghost)=>mat(sel?'#ff5b1f':c,ghost?{...o,transparent:true,opacity:.35,depthWrite:false}:o);
- if(s.kind==='poteau'){const c=+s.c||.2,o={roughness:.6,metalness:s.p==='acier'?.4:0},col=(PMAT[s.p]||PMAT.acier).c;part(M(col,o),c,Hc,c,s.x,y+Hc/2,s.y);if(cut)part(M(col,o,1),c,H-Hc,c,s.x,y+Hc+(H-Hc)/2,s.y);return}
+ const M=c=>(o)=>mat(sel?'#ff5b1f':c,o);
+ if(s.kind==='poteau'){const c=+s.c||.2;part(M((PMAT[s.p]||PMAT.acier).c)({roughness:.6,metalness:s.p==='acier'?.4:0}),c,H,c,s.x,y+H/2,s.y);return}
  const L=beamLen(s);if(L<.05)return;const P=PROF[s.p]||PROF.IPN,h=(+s.sz||200)/1000,ux=(s.b[0]-s.a[0])/L,uy=(s.b[1]-s.a[1])/L,ry=-Math.atan2(uy,ux),cx=(s.a[0]+s.b[0])/2,cz=(s.a[1]+s.b[1])/2;
  // ouvertures sous la poutre : dans son axe, entre ses deux appuis
  const under=opens(s.lvl).filter(o=>{const t=(o.x-s.a[0])*ux+(o.y-s.a[1])*uy,n=Math.abs((o.x-s.a[0])*uy-(o.y-s.a[1])*ux),par=o.dir==='h'?Math.abs(uy)<.05:Math.abs(ux)<.05;return par&&n<.15&&t>0&&t<L});
  const lint=under.length?Math.max(...under.map(o=>(+o.sill||0)+(+o.h||2))):0,bot=Math.min(H-h,lint||H-h),top=y+bot+h;
  // au-dessus d'une ouverture, elle déborde un peu du mur des deux côtés pour rester visible
- const w=under.length?Math.max(beamW(s),.15):beamW(s),ghost=cut&&bot+h>Hc+.01;
- const col=P.metal?'#55606e':s.p==='bois'?'#a8743f':'#a19c92',o={roughness:P.metal?.45:.85,metalness:P.metal?.5:0},m=M(col,o,ghost);
+ // mur qui porte la poutre : mur tracé ou côté de pièce dans son axe
+ const mid=[cx,cz],along=(a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);return l>.05&&Math.abs(dx/l*uy-dz/l*ux)<.05&&segDist(mid,a,b)<.12};
+ const dw=wallsOf(s.lvl).find(w=>along(w.a,w.b)),wt=dw?(+dw.t||.07):roomsOf(s.lvl).some(r=>r.type!=='exterieur'&&rsides(r).some(sd=>along(sd.a,sd.b)))?.12:0;
+ const w=wt?Math.max(beamW(s),wt+.03):beamW(s);
+ if(cut&&wt&&H>Hc+.01){const gm=mat('#e9e2d6',{transparent:true,opacity:.45,depthWrite:false});part(gm,L,H-Hc,wt,cx,y+Hc+(H-Hc)/2,cz,ry)}
+ const col=P.metal?'#55606e':s.p==='bois'?'#a8743f':'#a19c92',m=M(col)({roughness:P.metal?.45:.85,metalness:P.metal?.5:0});
  if(P.metal){const tf=Math.max(.008,h*.075);part(m,L,tf,w,cx,top-tf/2,cz,ry);part(m,L,tf,w,cx,top-h+tf/2,cz,ry);part(m,L,h-2*tf,Math.max(.006,w*.12),cx,top-h/2,cz,ry)}
  else part(m,L,h,w,cx,top-h/2,cz,ry)}
 /** Sol d'une pièce de forme libre : dalle de 16 cm découpée au contour. */
