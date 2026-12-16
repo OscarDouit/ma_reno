@@ -1,7 +1,7 @@
 // Épaisseur réelle des murs : façades vers l'extérieur, murs intérieurs centrés, surfaces nettes.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { C } from '../src/app/state';
-import { netArea, netPts, opBand, wallModel } from '../src/app/thick';
+import { netArea, netPts, opBand, wallModel, wallShift } from '../src/app/thick';
 
 const room = (id: string, x: number, y: number, w: number, d: number, type = 'autre') => ((C.rooms as any)[id] = { id, lvl: 'l1', n: id, type, x, y, w, d });
 beforeEach(() => {
@@ -30,6 +30,14 @@ describe('épaisseur des murs', () => {
     (C.walls as any).w = { id: 'w', lvl: 'l1', k: 'porteur', t: .2, a: [4, 0], b: [4, 3] };
     expect(netArea(C.rooms.a)).toBeCloseTo(3.9 * 3, 6);
     expect(wallModel('l1').inner).toHaveLength(0);
+  });
+  it("un mur tracé en bord de maison part vers l'extérieur avec son épaisseur", () => {
+    room('a', 0, 0, 4, 3);
+    (C.walls as any).w = { id: 'w', lvl: 'l1', k: 'porteur', t: .5, a: [0, 0], b: [4, 0] };
+    expect(netArea(C.rooms.a)).toBeCloseTo(12, 6);
+    const ys = wallModel('l1').outer.map(p => p[1]);
+    expect(Math.min(...ys)).toBeCloseTo(-.5, 6);
+    expect(wallShift(C.walls.w)![1]).toBeCloseTo(-.25, 6);
   });
   it("une terrasse ne compte pas comme pièce : le mur qui la borde est une façade", () => {
     room('a', 0, 0, 4, 3); room('t', 0, 3, 4, 2, 'exterieur');

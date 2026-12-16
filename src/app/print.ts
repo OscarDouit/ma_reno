@@ -16,7 +16,7 @@ import { isStair, itemsOf, lvlBelow, stairOf } from './items';
 import { beamLen, beamW, isStruct, structName } from './struct';
 import { commit, put, toast } from './save';
 import { back } from './panels';
-import { bodySvg, netArea, netPts, opBand, wallModel } from './thick';
+import { bodySvg, netArea, netPts, opBand, wallModel, wallShift } from './thick';
 
 export const FMT = { A3: { w: 420, h: 297, col: 108, cart: 64 }, A4: { w: 297, h: 210, col: 84, cart: 56 } };
 export const PHASES = { projet: 'Projet', existant: 'État existant', travaux: 'Plan de travaux' };
@@ -125,7 +125,7 @@ function levelSvg(l, k, opt) {
   o += `<defs><pattern id="hpp" width="${1.4 * q}" height="${1.4 * q}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${1.4 * q}" height="${1.4 * q}" fill="#fff"/><path d="M0 0V${1.4 * q}" stroke="#000" stroke-width="${.13 * q}"/></pattern></defs>`;
   o += bodySvg(lid, .1 * q, undefined, undefined, '#000', 'url(#hpp)', .35 * q);
   // murs tracés : cloisons pochées, porteurs hachurés
-  const ws = wallsOf(lid).sort((a, b) => (a.k === 'porteur') - (b.k === 'porteur'));
+  const ws = wallsOf(lid).filter(w => !wallShift(w)).sort((a, b) => (a.k === 'porteur') - (b.k === 'porteur')); // ceux du bord de maison sont dessinés avec les façades
   for (const w of ws) {
     const t = Math.max(+w.t || WT[w.k]?.t || .07, .05), L = `x1="${w.a[0]}" y1="${w.a[1]}" x2="${w.b[0]}" y2="${w.b[1]}" stroke-linecap="square"`;
     if (w.k === 'porteur') o += `<line ${L} stroke="#000" stroke-width="${t}"/><line ${L} stroke="#fff" stroke-width="${Math.max(t - 1 * q, t * .4)}"/>` + hatchRect(w.a, w.b, t - 1 * q, q);

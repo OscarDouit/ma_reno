@@ -10,7 +10,7 @@ import { drawPlan } from './plan';
 import { PK, ROT, pBack, pCalc, pNear, pNet, pdevs, plive } from './plomb';
 import { $, C, S, elevs, esc, inRoom, isPoly, levels, lvlName, r3, rlabel, roomsOf, rpts, rroom, rsides } from './state';
 import { segDist } from './geom';
-import { opBand, wallModel } from './thick';
+import { opBand, wallModel, wallShift } from './thick';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import * as THREE from 'three';
 import { toolsUI } from './tools';
@@ -62,7 +62,7 @@ export function box(w,h,d,m,x,y,z,room){if(!UBOX){UBOX=new THREE.BoxGeometry(1,1
 /** Murs tracés trait par trait : boîtes orientées le long du trait, ouvertes aux portes et fenêtres. */
 function walls3(lid,y,H,cut,xr,tr,capM,wallM,bb,h0=0){
  const pm=h0?wallM:mat('#a99b85',xr?tr:{}),cm=wallM;
- for(const w of wallsOf(lid)){const L=wlen(w);if(L<.02)continue;const T=Math.max(.04,+w.t||WT[w.k]?.t||.07),P=w.k==='porteur',m=P?pm:cm,M=[m,m,cut?capM:m,m,m,m];
+ for(const w0 of wallsOf(lid)){const L=wlen(w0);if(L<.02)continue;const sh=wallShift(w0),w=sh?{...w0,a:[w0.a[0]+sh[0],w0.a[1]+sh[1]],b:[w0.b[0]+sh[0],w0.b[1]+sh[1]]}:w0;const T=Math.max(.04,+w.t||WT[w.k]?.t||.07),P=w.k==='porteur',m=P?pm:cm,M=[m,m,cut?capM:m,m,m,m];
   const ux=(w.b[0]-w.a[0])/L,uy=(w.b[1]-w.a[1])/L,ang=-Math.atan2(uy,ux);
   const piece=(t0,t1,y0,y1)=>{y0=Math.max(y0,h0);if(t1-t0<.005||y1-y0<.005)return;const c=(t0+t1)/2;DUM.rotation.set(0,ang,0);DUM.scale.set(t1-t0,y1-y0,T);DUM.position.set(w.a[0]+ux*c,y+(y0+y1)/2,w.a[1]+uy*c);ibAdd(UBOX,M,null,null,true)};
   if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UBOX.userData.keep=1}

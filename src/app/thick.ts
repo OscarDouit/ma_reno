@@ -69,7 +69,8 @@ function build(rs, ws, T) {
   for (const s of all) { s.out = !dir.has(K(s.b) + '>' + K(s.a)); s.m = [-s.n[0], -s.n[1]]; s.w = coverWall(ws, s) }
   // bandes de façade : de o0 à o1 le long de la normale extérieure m
   const fac0 = all.filter(s => s.out);
-  for (const s of fac0) { if (s.w) { const t = wt(s.w); s.o0 = -t / 2; s.o1 = t / 2 } else { s.o0 = 0; s.o1 = T.ext } }
+  // en bord de maison, tout mur part vers l'extérieur depuis le bord de la pièce : le mur tracé avec son épaisseur, sinon celle des façades
+  for (const s of fac0) { s.o0 = 0; s.o1 = s.w ? wt(s.w) : T.ext }
   // morceaux alignés de même épaisseur : un seul tronçon (pas de couture dans les hachures)
   const nxt = new Map(), prv = new Map(); for (const s of fac0) { nxt.set(K(s.a), s) }
   const joinable = (p, s) => p && p !== s && Math.abs(crs(p.u, s.u)) < 1e-6 && p.u[0] * s.u[0] + p.u[1] * s.u[1] > 0 && Math.abs(p.o0 - s.o0) < 1e-6 && Math.abs(p.o1 - s.o1) < 1e-6 && p.w === s.w;
@@ -130,11 +131,18 @@ export function bodySvg(lid, u, rs, ws, col = '#16171b', fill = 'url(#hpw)', lw)
   const m = wallModel(lid, rs, ws), w0 = lw ?? 1.2 * u;
   let o = '';
   for (const s of m.inner) o += `<line x1="${s.a[0]}" y1="${s.a[1]}" x2="${s.b[0]}" y2="${s.b[1]}" stroke="${col}" stroke-width="${Math.max(s.t, 2 * u)}" stroke-linecap="square"/>`;
-  for (const s of m.fac) o += `<path d="M${s.q.map(p => p.join(' ')).join('L')}Z" fill="${fill}"/>`;
+  for (const s of m.fac) o += `<path d="M${s.q.map(p => p.join(' ')).join('L')}Z" fill="${s.w && s.w.k !== 'porteur' ? col : fill}"/>`;
   // traits de contour : faces intérieure et extérieure des façades
   let d = '';
   for (const s of m.fac) d += `M${s.q[0].join(' ')}L${s.q[1].join(' ')}M${s.q[3].join(' ')}L${s.q[2].join(' ')}`;
   if (d) o += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w0}" stroke-linecap="square"/>`;
   return o;
+}
+/** Mur tracé posé en bord de maison : décalage de son trait vers l'extérieur (il part du bord de la pièce), sinon null. */
+export function wallShift(w, rs, ws) {
+  const m = wallModel(w.lvl, rs, ws), S = m.fac.filter(s => s.w && s.w.id === w.id); if (!S.length) return null;
+  const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]), on = S.reduce((a, s) => a + Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), 0);
+  if (on < .9 * L) return null;
+  const t = wt(w); return [S[0].m[0] * t / 2, S[0].m[1] * t / 2];
 }
 export function init() {}

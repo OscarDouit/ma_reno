@@ -13,6 +13,7 @@ import { toolsUI } from './tools';
 import { V } from './vars';
 import { autoRooms } from './rooms';
 import { wallKindRule } from './rules';
+import { wallShift } from './thick';
 /** Changement de murs : si des murs se referment, la pièce qu'ils entourent est créée dans le même geste (une seule annulation). */
 function wcommit(msg, fn, lid = S.lvl) { let made = 0; commit('', () => { fn(); made = autoRooms(lid) }); toast(made ? `${msg} · ${made > 1 ? made + ' pièces créées' : 'pièce créée'}` : msg) }
 
@@ -90,12 +91,14 @@ export function wallsSvg(lid, u, ghost) {
   let o = '';
   for (const w of ws) {
     const t = Math.max(+w.t || WT[w.k]?.t || .07, 2 * u), P = w.k === 'porteur', sel = !ghost && w.id === S.selW;
-    const L = `x1="${w.a[0]}" y1="${w.a[1]}" x2="${w.b[0]}" y2="${w.b[1]}" stroke-linecap="square"`;
+    // en bord de maison, le mur part vers l'extérieur : son épaisseur est dessinée avec les façades (thick.ts)
+    const sh = wallShift(w, undefined, ws), dx = sh ? sh[0] : 0, dy = sh ? sh[1] : 0;
+    const L = `x1="${w.a[0] + dx}" y1="${w.a[1] + dy}" x2="${w.b[0] + dx}" y2="${w.b[1] + dy}" stroke-linecap="square"`;
     o += `<g${ghost ? '' : ` data-wall="${esc(w.id)}" style="cursor:${S.tool === 'select' ? 'move' : 'inherit'}"`}>`;
     if (!ghost) o += `<line ${L} stroke="transparent" stroke-width="${Math.max(t, 16 * u)}"/>`;
     if (sel) o += `<line ${L} stroke="var(--acc)" stroke-width="${t + 7 * u}"/>`;
     // une cloison se dessine comme les murs des pièces (trait plein) ; un porteur garde ses hachures
-    o += P ? `<line ${L} stroke="#16171b" stroke-width="${t + 2.4 * u}"/><line ${L} stroke="url(#hpw)" stroke-width="${Math.max(u, t - 2.4 * u)}"/>`
+    if (!sh) o += P ? `<line ${L} stroke="#16171b" stroke-width="${t + 2.4 * u}"/><line ${L} stroke="url(#hpw)" stroke-width="${Math.max(u, t - 2.4 * u)}"/>`
       : `<line ${L} stroke="#16171b" stroke-width="${Math.max(t, 2 * u)}"/>`;
     o += '</g>';
   }
