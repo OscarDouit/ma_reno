@@ -95,7 +95,9 @@ function select(id) { S.tool = 'select'; V.shov = null; S.sel = null; S.selO = n
 
 /** IPN au-dessus d'une ouverture : même axe que le mur, 20 cm d'appui de chaque côté. */
 export function beamOver(o) {
-  const L = (+o.w || .8) / 2 + .2, h = o.dir === 'h', a = h ? [r3(o.x - L), o.y] : [o.x, r3(o.y - L)], b = h ? [r3(o.x + L), o.y] : [o.x, r3(o.y + L)], id = uid('i');
+  // galandage : la poutre couvre aussi la poche où la porte se range (côté de o.hinge)
+  const w = +o.w || .8, pk = o.kind === 'galandage' ? (o.hinge ? 1 : -1) * w * 1.45 : 0, t0 = Math.min(-w / 2, pk) - .2, t1 = Math.max(w / 2, pk) + .2, h = o.dir === 'h';
+  const a = h ? [r3(o.x + t0), o.y] : [o.x, r3(o.y + t0)], b = h ? [r3(o.x + t1), o.y] : [o.x, r3(o.y + t1)], id = uid('i');
   S.selO = null; S.v = { k: 'item', id };
   commit('IPN posé au-dessus de l\'ouverture', () => put('items', { id, ...newBeam(a, b, 'IPN'), lvl: o.lvl, notes: '' }));
 }

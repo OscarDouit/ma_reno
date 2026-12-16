@@ -7,7 +7,7 @@ import { $, C, S, axSides, esc, lvlName, r3, roomsOf, toU, uid, unit, ust } from
 import { V } from './vars';
 import { WT, wallUnder } from './walls';
 import { onBearing } from './struct';
-import { openRule } from './rules';
+import { openRule, openWarn } from './rules';
 
 // ouverture : {id,lvl,kind,dir:'h'|'v',x,y (milieu, sur la ligne du mur),w,h,sill,hinge:0|1,side:1|-1,cond,notes}
 // Catalogue. t : outil qui la pose (porte / fenêtre) ; sym : dessin sur le plan ; cat : nom dans les résumés ;
@@ -96,7 +96,8 @@ export function placeOpen(p){const kind=S.tool==='door'?S.lastDoor:S.lastWin,K=O
  if(!nw){toast('Touchez un mur pour y placer l\'ouverture',false);return}
  const no=openRule({lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y});if(no){toast(no,false);return}
  const id=uid('o');S.selO=id;S.sel=null;S.v={k:'open',id};
- commit(K.n+' ajoutée',()=>put('openings',{id,lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y,w:K.w,h:K.h,sill:K.s,hinge:0,side:nw.side,cond:'renover',notes:''}))}
+ const wn=openWarn({lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y});
+ commit(K.n+' ajoutée'+(wn?' · mur porteur : prévoir l\'IPN sur la porte et sa poche':''),()=>put('openings',{id,lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y,w:K.w,h:K.h,sill:K.s,hinge:0,side:nw.side,cond:'renover',notes:''}))}
 // repères « gauche / droite » : vus depuis l'intérieur de la pièce, face au mur
 export function opGeo(o,rid){const rs=roomsOf(o.lvl).filter(r=>r.type!=='exterieur'&&onWall(o,r));if(!rs.length)return null;
  const h=o.dir==='h',side=o.side||1;
@@ -135,8 +136,8 @@ export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.
  ${K.ext?`<label>Volets<select class="f" data-of="shut">${Object.entries(OSHUT).map(([k,v])=>`<option value="${k}"${k===(o.shut||'')?' selected':''}>${v}</option>`).join('')}</select></label><span></span>`:''}</div>
  <div class="fg"><label>État<select class="f" data-of="cond">${Object.entries({renover:'À remplacer',rafraichir:'À reprendre',bon:'Bon état'}).map(([k,v])=>`<option value="${k}"${k===o.cond?' selected':''}>${v}</option>`).join('')}</select></label><span></span>
  <label class="full">Notes<textarea class="f" data-of="notes" placeholder="${win?'Simple vitrage bois, volets battants, à motoriser…':'Porte isoplane, serrure 3 points, à décaler…'}">${esc(o.notes||'')}</textarea></label></div>
- <div class="row2" style="margin-top:12px"><button class="b s" data-odup="${esc(o.id)}">Dupliquer</button>${onBearing(o)&&!S.ro?`<button class="b s" data-ipnover="${esc(o.id)}">Poser un IPN au-dessus</button>`:''}</div>
- ${onBearing(o)?'<p class="note">Ouverture dans un mur porteur : il faut un IPN (ou un linteau) au-dessus, dimensionné par un bureau d\'études.</p>':''}
+ <div class="row2" style="margin-top:12px"><button class="b s" data-odup="${esc(o.id)}">Dupliquer</button>${(onBearing(o)||openWarn(o))&&!S.ro?`<button class="b s" data-ipnover="${esc(o.id)}">Poser un IPN au-dessus</button>`:''}</div>
+ ${openWarn(o)?`<p class="note" style="color:var(--ink)"><b>Structure :</b> ${esc(openWarn(o))}</p>`:onBearing(o)?'<p class="note">Ouverture dans un mur porteur : il faut un IPN (ou un linteau) au-dessus, dimensionné par un bureau d\'études.</p>':''}
  <button class="del" data-odel="${esc(o.id)}">Supprimer ${K.t==='door'&&K.sym!=='none'?'cette porte':'cette ouverture'}</button>
  <p class="note">Glissez l'ouverture le long des murs pour la déplacer ; les flèches la décalent de 1 cm (Maj : 10 cm).</p>`}
 // 3D : mur découpé autour des ouvertures

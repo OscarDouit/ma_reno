@@ -24,12 +24,17 @@ const opAt = o => wallAt(o.lvl, [o.x, o.y], o.dir === 'h' ? 1 : 0, o.dir === 'h'
 /** Ouverture : null si elle a le droit d'être là, sinon la raison. */
 export function openRule(o) {
   const W = opAt(o);
-  if (o.kind === 'galandage' && W.porteur === true) return W.wall ? 'Une porte à galandage coulisse dans une cloison : impossible dans un mur porteur.' : 'Une porte à galandage coulisse dans une cloison : impossible dans une façade (mur porteur).';
   if ((o.kind === 'entree' || o.kind === 'garage') && !W.ext) return `Une ${o.kind === 'entree' ? 'porte d\'entrée' : 'porte de garage'} se pose en façade, sur un mur qui donne dehors.`;
   if (o.kind === 'verriere' && W.ext) return 'Une verrière intérieure se pose entre deux pièces, pas en façade.';
   return null;
 }
 
+/** Avertissement (sans refus) : ce qui est possible mais demande des travaux de structure. */
+export function openWarn(o) {
+  if (o.kind === 'galandage' && opAt(o).porteur === true) return 'Galandage dans un mur porteur : il faut ouvrir le mur sur la porte et sa poche (environ 2 fois sa largeur) avec un IPN ou un linteau dimensionné par un bureau d\'études, ou loger le châssis dans un doublage.';
+  return null;
+}
+export const onPorteur = o => opAt(o).porteur === true;
 /** Une extrémité de poutre est appuyée : sur un mur porteur, une façade ou un poteau. */
 function supported(lid, p) {
   if (Object.values(C.items || {}).some(s => s.lvl === lid && s.kind === 'poteau' && Math.hypot(s.x - p[0], s.y - p[1]) < (+s.c || .2) / 2 + .15)) return true;
@@ -44,7 +49,8 @@ function supported(lid, p) {
 export function beamRule(s) {
   const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]); if (L < .05) return null;
   const ux = (s.b[0] - s.a[0]) / L, uy = (s.b[1] - s.a[1]) / L, W = wallAt(s.lvl, [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2], ux, uy);
-  if (W.wall && W.wall.k === 'cloison') return 'Une cloison ne porte rien : une poutre s\'y pose seulement si ce mur devient porteur (fiche du mur).';
+  // dans une cloison : possible seulement si la poutre s'appuie à ses deux bouts (la cloison, elle, ne porte rien)
+  if (W.wall && W.wall.k === 'cloison') return supported(s.lvl, s.a) && supported(s.lvl, s.b) ? null : 'Une cloison ne porte rien : appuyez la poutre à ses deux bouts sur des murs porteurs, une façade ou des poteaux, ou passez ce mur en porteur.';
   if (W.porteur === true) return null;
   // bord entre deux pièces, sans mur tracé : type inconnu, on laisse faire
   const m = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2];
@@ -57,7 +63,6 @@ export function beamRule(s) {
 export function wallKindRule(w, k) {
   const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]); if (L < .01) return null;
   const ux = (w.b[0] - w.a[0]) / L, uy = (w.b[1] - w.a[1]) / L, on = p => segDist(p, w.a, w.b) < .03;
-  if (k === 'porteur' && Object.values(C.openings).some(o => o.lvl === w.lvl && o.kind === 'galandage' && on([o.x, o.y]))) return 'Ce mur contient une porte à galandage : changez-la (porte battante, coulissante…) avant d\'en faire un mur porteur.';
   if (k === 'cloison' && Object.values(C.items || {}).some(s => s.lvl === w.lvl && s.kind === 'poutre' && (() => { const l = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]); return l > .05 && Math.abs((s.b[0] - s.a[0]) / l * uy - (s.b[1] - s.a[1]) / l * ux) < .05 && on([(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2]) })())) return 'Une poutre est posée dans ce mur : il reste porteur tant qu\'elle y est.';
   return null;
 }
