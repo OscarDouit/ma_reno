@@ -133,7 +133,7 @@ document.addEventListener('keydown',e=>{const inF=e.target.matches('input,select
   if(mv){e.preventDefault();const r=C.rooms[S.sel];commit('',()=>put('rooms',{...r,x:r3(r.x+mv[0]*st),y:r3(r.y+mv[1]*st)}))}}
  if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&(e.key==='+'||e.key==='='))zoomAt(1.4);if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&e.key==='-')zoomAt(1/1.4)});
 document.addEventListener('click',e=>{
- const g=e.target.closest('[data-go],[data-task],[data-cyc],[data-new],[data-back],[data-st],[data-rt],[data-dv],[data-del],[data-room],[data-start],[data-sample],[data-addup],[data-adddown],[data-copybelow],[data-lvlgo],[data-lvldel],[data-lvldel2],[data-rdel],[data-dup],[data-editplan],[data-wipe],[data-wipe2],[data-dvadd],[data-aiadd],[data-calque],[data-tool2],[data-calok],[data-bghide],[data-bgdel],[data-bgdel2],[data-detect],[data-detstop],[data-adj],[data-okind],[data-oflip],[data-devk],[data-etab],[data-emat],[data-circ],[data-dst],[data-ddup],[data-ddel],[data-cfocus],[data-cdel],[data-cdel2],[data-csug],[data-idt],[data-eauto],[data-gotoelec],[data-pk],[data-pdev],[data-gotoplomb],[data-pmat],[data-oside],[data-opush],[data-oview],[data-ocenter],[data-ocorner],[data-odel],[data-odup],[data-pdev3]');
+ const g=e.target.closest('[data-go],[data-task],[data-cyc],[data-new],[data-back],[data-st],[data-rt],[data-dv],[data-del],[data-room],[data-start],[data-sample],[data-addup],[data-adddown],[data-copybelow],[data-lvlgo],[data-lvldel],[data-lvldel2],[data-rdel],[data-dup],[data-editplan],[data-wipe],[data-wipe2],[data-dvadd],[data-aiadd],[data-calque],[data-tool2],[data-calok],[data-bghide],[data-bgdel],[data-bgdel2],[data-detect],[data-detstop],[data-adj],[data-okind],[data-oflip],[data-devk],[data-etab],[data-emat],[data-circ],[data-dst],[data-ddup],[data-ddel],[data-cfocus],[data-cdel],[data-cdel2],[data-csug],[data-idt],[data-eauto],[data-gotoelec],[data-pk],[data-pdev],[data-gotoplomb],[data-pmat],[data-oside],[data-opush],[data-ohinge],[data-oview],[data-ocenter],[data-ocorner],[data-odel],[data-odup],[data-pdev3]');
  if(!g||g.closest('#tools')||g.closest('#plan'))return;const d=g.dataset;
  const ro=()=>{if(S.ro){toast('Lecture seule',false);return true}return false};
  if(d.go!==undefined)go(d.go);
@@ -170,12 +170,13 @@ document.addEventListener('click',e=>{
  else if(d.csug!==undefined){const c=C.circuits[S.v.id];if(!c)return;const sg=suggest(c);commit('Circuit mis à jour',()=>put('circuits',{...c,sec:sg.sec,A:sg.A}))}
  else if(d.idt){const M=meta(),T={...(M.idTypes||{})},g=d.idt;T[g]=grpType(g)==='A'?'AC':'A';commit('Différentiel modifié',()=>put('meta',{...M,id:'house',idTypes:T}))}
  else if(d.eauto!==undefined){const a=autoGroups();commit('Circuits répartis',()=>a.forEach(([c,g])=>{if(+c.grp!==g)put('circuits',{...c,grp:g})}))}
- else if(d.okind){const o=C.openings[S.v.id],K=OK[d.okind];if(!o||!K)return;if(K.door)S.lastDoor=d.okind;else S.lastWin=d.okind;commit('Ouverture modifiée',()=>put('openings',{...o,kind:d.okind,w:K.w,h:K.h,sill:K.s}))}
+ else if(d.okind){const o=C.openings[S.v.id],K=OK[d.okind];if(!o||!K)return;if(K.t==='door')S.lastDoor=d.okind;else S.lastWin=d.okind;commit('Ouverture modifiée',()=>put('openings',{...o,kind:d.okind,w:K.w,h:K.h,sill:K.s}))}
  else if(d.oflip){const o=C.openings[S.v.id];if(!o)return;commit('Ouverture modifiée',()=>put('openings',d.oflip==='side'?{...o,side:-(o.side||1)}:{...o,hinge:o.hinge?0:1}))}
  else if(d.oview){S.oview=d.oview;sheet();drawPlan()}
  else if(d.oside){const o=C.openings[S.v.id];if(!o)return;const s2=+d.oside;if((o.side||1)===s2)return;const pl0=pushLeft(o);
   // garder le même sens poussant en changeant de côté
-  let n={...o,side:s2};if((o.kind==='porte'||o.kind==='entree')&&pushLeft(n)!==pl0)n.hinge=o.hinge?0:1;commit('Sens d\'ouverture modifié',()=>put('openings',n))}
+  let n={...o,side:s2};if(OK[o.kind]?.door&&OK[o.kind]?.hinge&&pushLeft(n)!==pl0)n.hinge=o.hinge?0:1;commit('Sens d\'ouverture modifié',()=>put('openings',n))}
+ else if(d.ohinge!==undefined){const o=C.openings[S.v.id];if(!o||+!!o.hinge===+d.ohinge)return;commit('Ouverture modifiée',()=>put('openings',{...o,hinge:+d.ohinge}))}
  else if(d.opush){const o=C.openings[S.v.id];if(!o)return;if(pushLeft(o)===(d.opush==='l'))return;commit('Sens d\'ouverture modifié',()=>put('openings',{...o,hinge:o.hinge?0:1}))}
  else if(d.ocenter!==undefined||d.ocorner){const o=C.openings[S.v.id],g=o&&opGeo(o,S.oview);if(!g)return;
   const n=d.ocorner?setDist(o,g,d.ocorner,0):setDist(o,g,'l',r3((g.a1-g.a0-g.w)/2));commit('Ouverture déplacée',()=>put('openings',n))}
