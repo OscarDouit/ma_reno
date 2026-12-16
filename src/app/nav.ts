@@ -1,6 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
-import { applyCal, detect, importBg, newRoom, openCalque, quickAdd, setLayer } from './calque';
+import { applyCal, detect, importBg, newRoom, openCalque, setLayer } from './calque';
 import { CT, EK, autoCirc, autoGroups, cMax, cPts, cdevs, devPos, devs, grpType, isPoint, newCircuit, suggest } from './elec';
 import { OK, opGeo, opens, pushLeft, setDist } from './openings';
 import { pl, renderAll, sheet } from './panels';
@@ -133,7 +133,7 @@ document.addEventListener('keydown',e=>{const inF=e.target.matches('input,select
   if(mv){e.preventDefault();const r=C.rooms[S.sel];commit('',()=>put('rooms',{...r,x:r3(r.x+mv[0]*st),y:r3(r.y+mv[1]*st)}))}}
  if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&(e.key==='+'||e.key==='='))zoomAt(1.4);if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&e.key==='-')zoomAt(1/1.4)});
 document.addEventListener('click',e=>{
- const g=e.target.closest('[data-go],[data-task],[data-cyc],[data-new],[data-back],[data-st],[data-rt],[data-dv],[data-del],[data-room],[data-start],[data-sample],[data-addup],[data-adddown],[data-copybelow],[data-lvlgo],[data-lvldel],[data-lvldel2],[data-rdel],[data-dup],[data-editplan],[data-wipe],[data-wipe2],[data-dvadd],[data-aiadd],[data-calque],[data-tool2],[data-calok],[data-bghide],[data-bgdel],[data-bgdel2],[data-detect],[data-detstop],[data-qadd],[data-adj],[data-okind],[data-oflip],[data-devk],[data-etab],[data-emat],[data-circ],[data-dst],[data-ddup],[data-ddel],[data-cfocus],[data-cdel],[data-cdel2],[data-csug],[data-idt],[data-eauto],[data-gotoelec],[data-pk],[data-pdev],[data-gotoplomb],[data-pmat],[data-oside],[data-opush],[data-oview],[data-ocenter],[data-ocorner],[data-odel],[data-odup],[data-pdev3]');
+ const g=e.target.closest('[data-go],[data-task],[data-cyc],[data-new],[data-back],[data-st],[data-rt],[data-dv],[data-del],[data-room],[data-start],[data-sample],[data-addup],[data-adddown],[data-copybelow],[data-lvlgo],[data-lvldel],[data-lvldel2],[data-rdel],[data-dup],[data-editplan],[data-wipe],[data-wipe2],[data-dvadd],[data-aiadd],[data-calque],[data-tool2],[data-calok],[data-bghide],[data-bgdel],[data-bgdel2],[data-detect],[data-detstop],[data-adj],[data-okind],[data-oflip],[data-devk],[data-etab],[data-emat],[data-circ],[data-dst],[data-ddup],[data-ddel],[data-cfocus],[data-cdel],[data-cdel2],[data-csug],[data-idt],[data-eauto],[data-gotoelec],[data-pk],[data-pdev],[data-gotoplomb],[data-pmat],[data-oside],[data-opush],[data-oview],[data-ocenter],[data-ocorner],[data-odel],[data-odup],[data-pdev3]');
  if(!g||g.closest('#tools')||g.closest('#plan'))return;const d=g.dataset;
  const ro=()=>{if(S.ro){toast('Lecture seule',false);return true}return false};
  if(d.go!==undefined)go(d.go);
@@ -159,7 +159,6 @@ document.addEventListener('click',e=>{
  else if(d.bgdel2!==undefined){const l=C.levels[S.lvl];S.confirm=null;if(!l||!l.bg)return;const b=l.bg;delete BLOBS[S.lvl];S.tool='select';S.cal=[];
   const n={...l};delete n.bg;put('levels',n);renderAll();toast('Plan retiré',false);if(b.id&&CAP.assets)CAP.assets.delete(b.id).catch(()=>{})}
  else if(d.detect!==undefined)detect();
- else if(d.qadd!==undefined)quickAdd();
  else if(d.devk){S.devKind=d.devk;S.tool='dev';S.selD=null;S.v={k:'home'};renderAll();if(innerWidth<=860)$('#app').classList.remove('tall')}
  else if(d.pk){S.pKind=d.pk;S.tool='dev';S.selD=null;S.v={k:'home'};renderAll();if(innerWidth<=860)$('#app').classList.remove('tall')}
  else if(d.dst){const col=DC(),q=C[col][S.v.id];if(q)commit('Appareil modifié',()=>put(col,{...q,st:d.dst}))}
@@ -213,7 +212,7 @@ document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.wir
 document.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.bgop!==undefined){const l=C.levels[S.lvl];if(l&&l.bg){l.bg.op=+el.value;drawPlan()}}});
 document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&t.matches&&t.matches('input.f')&&(t.dataset.of||t.dataset.rf||t.dataset.lf||t.dataset.mf||t.dataset.f)){e.preventDefault();t.blur();return}
  if(e.key==='Enter'&&e.target.id==='cal-d'){e.preventDefault();applyCal()}
- if(e.key==='Enter'&&(e.target.id==='qa-w'||e.target.id==='qa-d')){e.preventDefault();if(e.target.id==='qa-w'&&!$('#qa-d').value)$('#qa-d').focus();else quickAdd()}});
+});
 document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.ro)return;
  if(el.id==='bgfile'){const f=el.files&&el.files[0];el.value='';importBg(f);return}
  if(d.bgop!==undefined){const l=C.levels[S.lvl];if(l&&l.bg)put('levels',{...l,bg:{...l.bg,op:+el.value}});return}

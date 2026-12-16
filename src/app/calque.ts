@@ -145,9 +145,5 @@ export function vCalque(){
 export function newRoom(g){const id=uid('r'),n=roomsOf(S.lvl).length+1;S.sel=id;S.v={k:'room',id};S.tool='select';
  commit('Pièce créée',()=>put('rooms',{id,lvl:S.lvl,n:'Pièce '+n,type:'autre',cond:'renover',notes:'',floor:'',...g}));$('#sheet').scrollTop=0;
  setTimeout(()=>{const i=$('#r-n');if(i){i.focus();i.select()}},60)}
-export function quickAdd(){const w=fu($('#qa-w').value),d=fu($('#qa-d').value);
- if(!(w>=.5&&d>=.5)){toast('Indiquez largeur et profondeur (50 cm minimum)',false);($('#qa-w').value?$('#qa-d'):$('#qa-w')).focus();return}
- const rs=roomsOf(S.lvl);let x=0,y=0;if(rs.length){x=Math.max(...rs.map(r=>r.x+r.w));y=Math.min(...rs.map(r=>r.y))}
- $('#qa-w').blur();$('#qa-d').blur();V.sheetDirty=false;newRoom({x:r3(x),y:r3(y),w,d})}
 
 export function init(){}

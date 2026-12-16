@@ -217,7 +217,7 @@ details.add summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;
 .step .b{margin-top:8px}
 .range{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:14px;color:var(--mute);font-weight:600}
 .range input{flex:1;accent-color:var(--acc);height:36px}
-.calin{display:flex;gap:8px;margin-top:10px;align-items:stretch}.adj{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}.adj .b{font-size:20px}.qa{align-items:center;margin-top:6px}.qa .b{min-height:46px}.qa span{color:var(--mute);font-weight:700}.calin input{flex:1}.calin .b{margin:0}
+.calin{display:flex;gap:8px;margin-top:10px;align-items:stretch}.adj{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}.adj .b{font-size:20px}.calin input{flex:1}.calin .b{margin:0}
 .ai{margin-top:26px;border-radius:14px;padding:16px;background:repeating-linear-gradient(-45deg,transparent 0 10px,color-mix(in srgb,var(--tape) 14%,transparent) 10px 20px),var(--soft)}
 .ai h3{margin-top:0}
 .ai p{margin:0;font-size:15px}
