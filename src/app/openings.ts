@@ -7,6 +7,7 @@ import { $, C, S, axSides, esc, lvlName, r3, roomsOf, toU, uid, unit, ust } from
 import { V } from './vars';
 import { WT, wallUnder } from './walls';
 import { onBearing } from './struct';
+import { openRule } from './rules';
 
 // ouverture : {id,lvl,kind,dir:'h'|'v',x,y (milieu, sur la ligne du mur),w,h,sill,hinge:0|1,side:1|-1,cond,notes}
 // Catalogue. t : outil qui la pose (porte / fenêtre) ; sym : dessin sur le plan ; cat : nom dans les résumés ;
@@ -93,6 +94,7 @@ export function opIcon(k){const K=OK[k]||OK.porte,w=K.sym==='garage'||K.sym==='s
  return`<svg class="oki" viewBox="${-X} -.3 ${2*X} 1.3" aria-hidden="true">${wall(-X,-w/2)}${wall(w/2,X)}<g fill="none">${opSvg({id:'_i',dir:'h',x:0,y:0,w,kind:k,side:1,hinge:K.sym==='slide'||K.sym==='pocket'?0:1},u,T,'icon')}</g></svg>`}
 export function placeOpen(p){const kind=S.tool==='door'?S.lastDoor:S.lastWin,K=OK[kind],nw=nearWall(p,K.w);
  if(!nw){toast('Touchez un mur pour y placer l\'ouverture',false);return}
+ const no=openRule({lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y});if(no){toast(no,false);return}
  const id=uid('o');S.selO=id;S.sel=null;S.v={k:'open',id};
  commit(K.n+' ajoutée',()=>put('openings',{id,lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y,w:K.w,h:K.h,sill:K.s,hinge:0,side:nw.side,cond:'renover',notes:''}))}
 // repères « gauche / droite » : vus depuis l'intérieur de la pièce, face au mur

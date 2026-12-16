@@ -14,6 +14,7 @@ import { addLevel, delLevel, toolsUI } from './tools';
 import { delWall, endChain } from './walls';
 import { delItem, moveItem, rotItem, selItem } from './items';
 import { delRoom } from './rooms';
+import { openRule } from './rules';
 import { V } from './vars';
 
 export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'}};
@@ -170,7 +171,7 @@ document.addEventListener('click',e=>{
  else if(d.csug!==undefined){const c=C.circuits[S.v.id];if(!c)return;const sg=suggest(c);commit('Circuit mis à jour',()=>put('circuits',{...c,sec:sg.sec,A:sg.A}))}
  else if(d.idt){const M=meta(),T={...(M.idTypes||{})},g=d.idt;T[g]=grpType(g)==='A'?'AC':'A';commit('Différentiel modifié',()=>put('meta',{...M,id:'house',idTypes:T}))}
  else if(d.eauto!==undefined){const a=autoGroups();commit('Circuits répartis',()=>a.forEach(([c,g])=>{if(+c.grp!==g)put('circuits',{...c,grp:g})}))}
- else if(d.okind){const o=C.openings[S.v.id],K=OK[d.okind];if(!o||!K)return;if(K.t==='door')S.lastDoor=d.okind;else S.lastWin=d.okind;commit('Ouverture modifiée',()=>put('openings',{...o,kind:d.okind,w:K.w,h:K.h,sill:K.s}))}
+ else if(d.okind){const o=C.openings[S.v.id],K=OK[d.okind];if(!o||!K)return;const no=openRule({...o,kind:d.okind});if(no){toast(no,false);return}if(K.t==='door')S.lastDoor=d.okind;else S.lastWin=d.okind;commit('Ouverture modifiée',()=>put('openings',{...o,kind:d.okind,w:K.w,h:K.h,sill:K.s}))}
  else if(d.oflip){const o=C.openings[S.v.id];if(!o)return;commit('Ouverture modifiée',()=>put('openings',d.oflip==='side'?{...o,side:-(o.side||1)}:{...o,hinge:o.hinge?0:1}))}
  else if(d.oview){S.oview=d.oview;sheet();drawPlan()}
  else if(d.oside){const o=C.openings[S.v.id];if(!o)return;const s2=+d.oside;if((o.side||1)===s2)return;const pl0=pushLeft(o);
@@ -181,7 +182,7 @@ document.addEventListener('click',e=>{
  else if(d.ocenter!==undefined||d.ocorner){const o=C.openings[S.v.id],g=o&&opGeo(o,S.oview);if(!g)return;
   const n=d.ocorner?setDist(o,g,d.ocorner,0):setDist(o,g,'l',r3((g.a1-g.a0-g.w)/2));commit('Ouverture déplacée',()=>put('openings',n))}
  else if(d.odel){const id=d.odel;S.selO=null;S.v={k:'home'};commit('Ouverture supprimée',()=>del('openings',id))}
- else if(d.odup){const o=C.openings[d.odup];if(!o)return;const id=uid('o'),off=(+o.w||.8)+.3;S.selO=id;S.v={k:'open',id};commit('Ouverture dupliquée',()=>put('openings',o.dir==='h'?{...o,id,x:r3(o.x+off)}:{...o,id,y:r3(o.y+off)}))}
+ else if(d.odup){const o=C.openings[d.odup];if(!o)return;const id=uid('o'),off=(+o.w||.8)+.3,n=o.dir==='h'?{...o,id,x:r3(o.x+off)}:{...o,id,y:r3(o.y+off)},no=openRule(n);if(no){toast(no,false);return}S.selO=id;S.v={k:'open',id};commit('Ouverture dupliquée',()=>put('openings',o.dir==='h'?{...o,id,x:r3(o.x+off)}:{...o,id,y:r3(o.y+off)}))}
  else if(d.adj){const r=C.rooms[S.v.id];if(!r)return;const W=3,D=3,id=uid('r'),n={e:{x:r.x+r.w,y:r.y,w:W,d:r.d},w:{x:r.x-W,y:r.y,w:W,d:r.d},s:{x:r.x,y:r.y+r.d,w:r.w,d:D},n:{x:r.x,y:r.y-D,w:r.w,d:D}}[d.adj];
   for(const k in n)n[k]=r3(n[k]);newRoom(n)}
  else if(d.cyc!==undefined)commit('Statut mis à jour',()=>{const t=C.tasks[d.cyc];const st=NXT[t.st]||'todo';put('tasks',{...t,st,s:st==='done'&&!+t.s?+t.b||0:t.s})});

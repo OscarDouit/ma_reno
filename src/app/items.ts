@@ -5,7 +5,8 @@
    L'escalier monte du niveau où il est posé jusqu'au niveau du dessus ; son arrivée (trémie) est dessinée
    en pointillés au plan de ce niveau-là. */
 import { back, renderAll, sheet } from './panels';
-import { commit, del, put } from './save';
+import { commit, del, put, toast } from './save';
+import { beamRule } from './rules';
 import { $, C, S, axSides, elevs, esc, fromU, levels, lvlName, mm, r3, roomsOf, toU, uid, unit, ust } from './state';
 import { drawPlan } from './plan';
 import { toolsUI } from './tools';
@@ -109,7 +110,7 @@ export function iDragMove(d, p, u) {
   if (isStruct(d.o)) { sDrag(d, p, u); return }
   const q = snapItem(d.o, { x: d.o.x + p.x - d.p.x, y: d.o.y + p.y - d.p.y }, u); d.r = { ...d.r, ...q };
 }
-export function iDragEnd(d) { const s = C.items[d.id]; if (s && d.moved && JSON.stringify(d.r) !== JSON.stringify(s)) commit(`${nm(s)} déplacé${s.kind === 'poutre' && !/^IP|^HE/.test(nm(s)) ? 'e' : ''}`, () => put('items', isStruct(s) ? d.r : { ...s, x: d.r.x, y: d.r.y })); else renderAll() }
+export function iDragEnd(d) { const s = C.items[d.id], no = s && d.moved && s.kind === 'poutre' && beamRule(d.r); if (no) { toast(no, false); renderAll(); return } if (s && d.moved && JSON.stringify(d.r) !== JSON.stringify(s)) commit(`${nm(s)} déplacé${s.kind === 'poutre' && !/^IP|^HE/.test(nm(s)) ? 'e' : ''}`, () => put('items', isStruct(s) ? d.r : { ...s, x: d.r.x, y: d.r.y })); else renderAll() }
 
 const ARW = { 270: ['↑', 'vers le haut du plan'], 0: ['→', 'vers la droite'], 90: ['↓', 'vers le bas du plan'], 180: ['←', 'vers la gauche'] };
 export function vItem(s) {

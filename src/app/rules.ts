@@ -1,0 +1,63 @@
+// @ts-nocheck
+/* Règles de pose : ce qui ne peut factuellement aller que sur un mur porteur, ou que sur une cloison, en façade ou à l'intérieur.
+   Le type d'un mur se lit ainsi : un mur tracé garde le sien (porteur / cloison) ; un bord de pièce qui donne sur l'extérieur
+   est une façade, porteuse ; un bord entre deux pièces sans mur tracé dessus est de type inconnu (rien n'est refusé dessus). */
+import { C, inRoom, roomsOf, rsides } from './state';
+import { segDist } from './geom';
+import { wallsOf } from './walls';
+
+const inside = (lid, x, y) => roomsOf(lid).some(r => r.type !== 'exterieur' && inRoom(r, x, y));
+/** Mur tracé posé sur le segment a-b (dans son axe). */
+function drawnOn(lid, a, b) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-6) return null;
+  const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  return wallsOf(lid).find(w => { const dx = w.b[0] - w.a[0], dy = w.b[1] - w.a[1], l = Math.hypot(dx, dy); return l > .05 && Math.abs(dx / l * uy - dy / l * ux) < .05 && segDist(m, w.a, w.b) < .12 }) || null;
+}
+/** Nature du mur en un point d'une ligne de direction (ux,uy) : { porteur: true|false|null, ext: façade ?, wall }. */
+export function wallAt(lid, p, ux, uy) {
+  const a = [p[0] - ux * .05, p[1] - uy * .05], b = [p[0] + ux * .05, p[1] + uy * .05], w = drawnOn(lid, a, b);
+  const nx = -uy, ny = ux, d = .25, A = inside(lid, p[0] + nx * d, p[1] + ny * d), B = inside(lid, p[0] - nx * d, p[1] - ny * d), ext = A !== B;
+  return { porteur: w ? w.k === 'porteur' : ext ? true : null, ext, wall: w };
+}
+const opAt = o => wallAt(o.lvl, [o.x, o.y], o.dir === 'h' ? 1 : 0, o.dir === 'h' ? 0 : 1);
+
+/** Ouverture : null si elle a le droit d'être là, sinon la raison. */
+export function openRule(o) {
+  const W = opAt(o);
+  if (o.kind === 'galandage' && W.porteur === true) return W.wall ? 'Une porte à galandage coulisse dans une cloison : impossible dans un mur porteur.' : 'Une porte à galandage coulisse dans une cloison : impossible dans une façade (mur porteur).';
+  if ((o.kind === 'entree' || o.kind === 'garage') && !W.ext) return `Une ${o.kind === 'entree' ? 'porte d\'entrée' : 'porte de garage'} se pose en façade, sur un mur qui donne dehors.`;
+  if (o.kind === 'verriere' && W.ext) return 'Une verrière intérieure se pose entre deux pièces, pas en façade.';
+  return null;
+}
+
+/** Une extrémité de poutre est appuyée : sur un mur porteur, une façade ou un poteau. */
+function supported(lid, p) {
+  if (Object.values(C.items || {}).some(s => s.lvl === lid && s.kind === 'poteau' && Math.hypot(s.x - p[0], s.y - p[1]) < (+s.c || .2) / 2 + .15)) return true;
+  if (wallsOf(lid).some(w => w.k === 'porteur' && segDist(p, w.a, w.b) < .25)) return true;
+  // bord de pièce sans cloison tracée dessus : mur de type inconnu, qui peut porter
+  if (roomsOf(lid).some(r => r.type !== 'exterieur' && rsides(r).some(sd => segDist(p, sd.a, sd.b) < .15)) && !wallsOf(lid).some(w => w.k !== 'porteur' && segDist(p, w.a, w.b) < .1)) return true;
+  // façade : à moins de 25 cm, d'un côté c'est l'intérieur de la maison et de l'autre l'extérieur
+  const pts = [[.25, 0], [-.25, 0], [0, .25], [0, -.25]].map(([dx, dy]) => inside(lid, p[0] + dx, p[1] + dy));
+  return pts.some(Boolean) && pts.some(v => !v);
+}
+/** Poutre : posée dans un mur porteur, ou ses deux extrémités appuyées (murs porteurs, façades, poteaux). */
+export function beamRule(s) {
+  const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]); if (L < .05) return null;
+  const ux = (s.b[0] - s.a[0]) / L, uy = (s.b[1] - s.a[1]) / L, W = wallAt(s.lvl, [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2], ux, uy);
+  if (W.wall && W.wall.k === 'cloison') return 'Une cloison ne porte rien : une poutre s\'y pose seulement si ce mur devient porteur (fiche du mur).';
+  if (W.porteur === true) return null;
+  // bord entre deux pièces, sans mur tracé : type inconnu, on laisse faire
+  const m = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2];
+  if (!W.wall && roomsOf(s.lvl).some(r => r.type !== 'exterieur' && rsides(r).some(sd => Math.abs((sd.b[0] - sd.a[0]) / sd.L * uy - (sd.b[1] - sd.a[1]) / sd.L * ux) < .05 && segDist(m, sd.a, sd.b) < .05))) return null;
+  if (supported(s.lvl, s.a) && supported(s.lvl, s.b)) return null;
+  return 'Une poutre doit s\'appuyer sur un mur porteur, une façade ou des poteaux à ses deux extrémités. Tracez le mur en « porteur » ou posez des poteaux.';
+}
+
+/** Changer le type d'un mur tracé : refusé s'il porte quelque chose qui ne va pas avec. */
+export function wallKindRule(w, k) {
+  const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]); if (L < .01) return null;
+  const ux = (w.b[0] - w.a[0]) / L, uy = (w.b[1] - w.a[1]) / L, on = p => segDist(p, w.a, w.b) < .03;
+  if (k === 'porteur' && Object.values(C.openings).some(o => o.lvl === w.lvl && o.kind === 'galandage' && on([o.x, o.y]))) return 'Ce mur contient une porte à galandage : changez-la (porte battante, coulissante…) avant d\'en faire un mur porteur.';
+  if (k === 'cloison' && Object.values(C.items || {}).some(s => s.lvl === w.lvl && s.kind === 'poutre' && (() => { const l = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]); return l > .05 && Math.abs((s.b[0] - s.a[0]) / l * uy - (s.b[1] - s.a[1]) / l * ux) < .05 && on([(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2]) })())) return 'Une poutre est posée dans ce mur : il reste porteur tant qu\'elle y est.';
+  return null;
+}

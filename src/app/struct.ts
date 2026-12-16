@@ -5,7 +5,8 @@
    Poteau : { id, lvl, kind:'poteau', x, y, p: matériau, c: côté de la section en m, notes, cond }
    Une poutre est dessinée sous le plafond du niveau où elle est posée (au plan : en pointillés, car au-dessus du plan de coupe). */
 import { back } from './panels';
-import { commit, put } from './save';
+import { commit, put, toast } from './save';
+import { beamRule } from './rules';
 import { C, S, esc, fromU, lvlName, mm, r3, toU, uid, unit, ust } from './state';
 import { V } from './vars';
 import { wSnap, wallUnder, wallsOf } from './walls';
@@ -86,6 +87,7 @@ export function structClick(p, u) {
   if (!V.sc) { V.sc = [q.x, q.y]; return null }
   const a = V.sc, b = [q.x, q.y]; V.sc = null;
   if (Math.hypot(b[0] - a[0], b[1] - a[1]) < .1) return null;
+  { const no = beamRule({ lvl: S.lvl, a, b }); if (no) { toast(no, false); return null } }
   select(id); commit(`${(PROF[K.p] || PROF.IPN).n} posé${K.p === 'beton' ? '' : 'e'}`.replace('IPN posée', 'IPN posé'), () => put('items', { id, ...newBeam(a, b, K.p) }));
   return id;
 }
@@ -163,7 +165,7 @@ export function init() {
   document.addEventListener('change', e => {
     const el = e.target, k = el.dataset && el.dataset.sf; if (!k || S.ro || S.v.k !== 'item') return; const s = C.items[S.v.id]; if (!s) return;
     let n = { ...s };
-    if (k === 'len') { const v = fromU(el.value), L = beamLen(s); if (!(v > .2) || !L) return; n.b = [r3(s.a[0] + (s.b[0] - s.a[0]) / L * v), r3(s.a[1] + (s.b[1] - s.a[1]) / L * v)] }
+    if (k === 'len') { const v = fromU(el.value), L = beamLen(s); if (!(v > .2) || !L) return; n.b = [r3(s.a[0] + (s.b[0] - s.a[0]) / L * v), r3(s.a[1] + (s.b[1] - s.a[1]) / L * v)]; const no = beamRule(n); if (no) { toast(no, false); import('./panels').then(m => m.sheet()); return } }
     else if (k === 'c') { const v = fromU(el.value); if (!(v > .04)) return; n.c = r3(Math.min(1, v)) }
     else if (k === 'sz' || k === 'bw') n[k] = Math.max(40, Math.round(+el.value || 0));
     else n[k] = el.value;

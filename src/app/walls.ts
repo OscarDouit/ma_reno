@@ -12,6 +12,7 @@ import { drawPlan } from './plan';
 import { toolsUI } from './tools';
 import { V } from './vars';
 import { autoRooms } from './rooms';
+import { wallKindRule } from './rules';
 /** Changement de murs : si des murs se referment, la pièce qu'ils entourent est créée dans le même geste (une seule annulation). */
 function wcommit(msg, fn, lid = S.lvl) { let made = 0; commit('', () => { fn(); made = autoRooms(lid) }); toast(made ? `${msg} · ${made > 1 ? made + ' pièces créées' : 'pièce créée'}` : msg) }
 
@@ -173,6 +174,7 @@ export function init() {
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-wk],[data-wdel]'); if (!b || S.ro) return; const d = b.dataset, w = C.walls[S.selW];
     if (d.wdel) { delWall(d.wdel); return }
+    if (d.wk && w && w.k !== d.wk) { const no = wallKindRule(w, d.wk); if (no) { toast(no, false); return } }
     if (d.wk && w && w.k !== d.wk) commit(d.wk === 'porteur' ? 'Mur passé en porteur' : 'Mur passé en cloison', () => put('walls', { ...w, k: d.wk, t: WT[d.wk].t }));
   });
   document.addEventListener('change', e => {
