@@ -1,6 +1,7 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { DAY, GRID, TODAY } from './ref';
+import { bbox, inPoly, labelPt, orient, polyArea, rectPoly, roomFor, segDist, sides } from './geom';
 
 export const C={levels:{},rooms:{},tasks:{},openings:{},elec:{},circuits:{},plomb:{},walls:{},items:{},meta:null};
 export const DEFMETA={name:'Ma maison',year:'',dpe:'',dpeGoal:'',heat:'',sewer:'',notes:'',env:0,marge:10,devis:[],aides:[]};
@@ -40,3 +41,23 @@ export function elevs(){const L=levels();let z=0;const e={};for(const l of L){e[
  const g=L.find(l=>l.ground)||L[0];const off=g?e[g.id]:0;for(const k in e)e[k]-=off;return e}
 
 export function init(){}
+
+/* ---------- forme des pièces ----------
+   Une pièce est un rectangle (x, y, w, d) ou, si elle a été fusionnée ou fermée par des murs, un contour libre :
+   poly = sommets relatifs au coin (x, y) ; x, y, w, d restent alors la boîte qui l'englobe. */
+export const isPoly=r=>Array.isArray(r.poly)&&r.poly.length>2;
+export const rpts=r=>isPoly(r)?r.poly.map(([a,b])=>[r3(r.x+a),r3(r.y+b)]):rectPoly(+r.x||0,+r.y||0,+r.w||0,+r.d||0);
+export const inRoom=(r,x,y,t=0)=>isPoly(r)?inPoly(rpts(r),x,y,t):x>=r.x-t&&x<=r.x+r.w+t&&y>=r.y-t&&y<=r.y+r.d+t;
+export const rsides=r=>sides(rpts(r));
+export const rArea=r=>isPoly(r)?polyArea(rpts(r)):(+r.w||0)*(+r.d||0);
+/** Point où écrire le nom de la pièce, et place disponible autour (rayon, m). */
+export const rlabel=r=>isPoly(r)?labelPt(rpts(r)):[r.x+r.w/2,r.y+r.d/2];
+export const rroom=r=>isPoly(r)?roomFor(rpts(r),rlabel(r)):Math.min(r.w,r.d)/2;
+/** Côtés horizontaux et verticaux : {dir, line, a0, a1, n} (n : côté intérieur, +1 vers les x/y croissants). */
+export const axSides=r=>rsides(r).filter(s=>s.h||s.v).map(s=>s.h?{dir:'h',line:s.a[1],a0:Math.min(s.a[0],s.b[0]),a1:Math.max(s.a[0],s.b[0]),n:s.n[1]>0?1:-1}:{dir:'v',line:s.a[0],a0:Math.min(s.a[1],s.b[1]),a1:Math.max(s.a[1],s.b[1]),n:s.n[0]>0?1:-1});
+/** Côté (horizontal ou vertical) le plus proche d'un point, avec son orientation n/s/e/o vue de l'intérieur. */
+export function nearSide(r,p){let b=null,bd=1e9;for(const s of axSides(r)){const d=segDist([p.x,p.y],s.dir==='h'?[s.a0,s.line]:[s.line,s.a0],s.dir==='h'?[s.a1,s.line]:[s.line,s.a1]);if(d<bd){bd=d;b=s}}
+ return b&&{...b,c:b.dir==='h'?(b.n>0?'n':'s'):(b.n>0?'w':'e')}}
+/** Pièce (x, y, w, d, poly) à partir d'un contour en coordonnées du plan ; poly vaut null si c'est un simple rectangle. */
+export function fromPoly(P){P=orient(P);const b=bbox(P),on=(v,a,w)=>Math.abs(v-a)<.002||Math.abs(v-a-w)<.002,rect=P.length===4&&P.every(([x,y])=>on(x,b.x,b.w)&&on(y,b.y,b.d));
+ return{x:r3(b.x),y:r3(b.y),w:r3(b.w),d:r3(b.d),poly:rect?null:P.map(([x,y])=>[r3(x-b.x),r3(y-b.y)])}}

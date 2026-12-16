@@ -4,7 +4,7 @@ import { area } from './derive';
 import { back, pl } from './panels';
 import { commit, put, toast } from './save';
 import { cTopo, dCond, vCond } from './scene3d';
-import { C, S, elevs, esc, levels, lvlName, m2, meta, r3, roomsOf, snap, toU, uid, unit, ust } from './state';
+import { C, S, elevs, esc, inRoom, levels, lvlName, m2, meta, nearSide, r3, rlabel, roomsOf, snap, toU, uid, unit, ust } from './state';
 import { V } from './vars';
 
 // Repères NF C 15-100 (logement), simplifiés : à faire valider par un électricien.
@@ -56,7 +56,7 @@ export const cuse=c=>!c?'autre':c.type==='eclairage'?'light':c.type==='prises'?'
 export const ucol=c=>c?USE[cuse(c)][1]:'#8d8f96';
 export const ccol=c=>c?PAL[(circs().indexOf(c)%PAL.length+PAL.length)%PAL.length]:'#8d8f96';
 export const fr=v=>String(v).replace('.',',');
-export function roomAt(lid,x,y){return roomsOf(lid).filter(r=>x>=r.x-.02&&x<=r.x+r.w+.02&&y>=r.y-.02&&y<=r.y+r.d+.02).sort((a,b)=>area(a)-area(b))[0]||null}
+export function roomAt(lid,x,y){return roomsOf(lid).filter(r=>inRoom(r,x,y,.02)).sort((a,b)=>area(a)-area(b))[0]||null}
 export function cMax(c){if(c.type==='prises')return c.kitchen?6:(+c.sec>=2.5?12:8);return(CT[c.type]||{}).max||99}
 export const isPoint=d=>!(EK[d.kind]||{}).np;
 export function cPts(c){return cdevs(c).filter(isPoint).length}
@@ -119,11 +119,11 @@ export function houseChecks(){const w=[],D=devs().filter(live);
  const sp=circs().filter(c=>c.type==='spe'&&cdevs(c).length).length;if(sp<3)w.push(`${sp} circuit${sp>1?'s':''} spécialisé${sp>1?'s':''} : 3 minimum (lave-linge, lave-vaisselle, four…).`);
  if(!circs().some(c=>c.type==='cuisson'&&cdevs(c).length))w.push('Pas de circuit cuisson 32 A (plaque) : obligatoire.');
  return w}
-export function wallSnap(p,lid){const r=roomAt(lid,p.x,p.y);if(!r)return null;const c=[['n',Math.abs(p.y-r.y)],['s',Math.abs(r.y+r.d-p.y)],['w',Math.abs(p.x-r.x)],['e',Math.abs(r.x+r.w-p.x)]].sort((a,b)=>a[1]-b[1])[0];
- const off=.12,x=Math.min(r.x+r.w-off,Math.max(r.x+off,p.x)),y=Math.min(r.y+r.d-off,Math.max(r.y+off,p.y));
- return c[0]==='n'?{x:snap(x),y:r3(r.y+off),wd:'n'}:c[0]==='s'?{x:snap(x),y:r3(r.y+r.d-off),wd:'s'}:c[0]==='w'?{x:r3(r.x+off),y:snap(y),wd:'w'}:{x:r3(r.x+r.w-off),y:snap(y),wd:'e'}}
+export function wallSnap(p,lid){const r=roomAt(lid,p.x,p.y);if(!r)return null;const sd=nearSide(r,p);if(!sd)return null;
+ const off=.12,al=sd.dir==='h'?p.x:p.y,v=sd.a1-sd.a0<2*off?(sd.a0+sd.a1)/2:Math.min(sd.a1-off,Math.max(sd.a0+off,al)),pe=r3(sd.line+sd.n*off);
+ return sd.dir==='h'?{x:snap(v),y:pe,wd:sd.c}:{x:pe,y:snap(v),wd:sd.c}}
 export function devPos(kind,p,lid){const K=EK[kind];if(K.wall){const s=wallSnap(p,lid);if(s)return s}
- const r=roomAt(lid,p.x,p.y);if(K.ceil&&r&&Math.hypot(p.x-(r.x+r.w/2),p.y-(r.y+r.d/2))<.45)return{x:r3(r.x+r.w/2),y:r3(r.y+r.d/2),wd:''};return{x:snap(p.x),y:snap(p.y),wd:''}}
+ const r=roomAt(lid,p.x,p.y);if(K.ceil&&r){const[cx,cy]=rlabel(r);if(Math.hypot(p.x-cx,p.y-cy)<.45)return{x:r3(cx),y:r3(cy),wd:''}};return{x:snap(p.x),y:snap(p.y),wd:''}}
 export function lvlShort(lid){const n=lvlName(lid);return n==='Rez-de-chaussée'?'RDC':n}
 V.CSEQ=0;export function newCircuit(type,lid,name,extra={}){const id=uid('c'),t=CT[type],sameT=circs().filter(c=>c.type===type&&c.lvl===lid&&!!c.kitchen===!!extra.kitchen).length;
  const c={id,type,lvl:lid,n:name||`${t.n} ${lvlShort(lid)}${sameT?' '+(sameT+1):''}`,sec:t.sec,A:t.A,grp:t.typeA?1:Math.min(grpCount(),2),o:(Date.now()%1e9)*100+(++V.CSEQ%100),...extra};

@@ -9,7 +9,9 @@ import { renderAll, sheet } from './panels';
 import { DC, NET, PL, dKind, dList, dPos, dSvg, pipesSvg, placeP } from './plomb';
 import { TYPES } from './ref';
 import { commit, put } from './save';
-import { $, C, S, esc, levels, m2, mm, r3, roomsOf, snap, uid } from './state';
+import { $, C, S, esc, isPoly, levels, m2, mm, r3, rlabel, roomsOf, rpts, rroom, snap, uid } from './state';
+/** Forme d'une pièce en SVG (rectangle ou contour libre). */
+export const shapeSvg=(r,at)=>isPoly(r)?`<polygon points="${rpts(r).map(p=>p.join(',')).join(' ')}" ${at}/>`:`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" ${at}/>`;
 import { toolsUI } from './tools';
 import { V } from './vars';
 import { addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg } from './walls';
@@ -36,7 +38,7 @@ export function zoomAt(f,cx,cy){// cx,cy : point (m) qui reste fixe
  Z.cx=cx+(.5-fx)*w*s;Z.cy=cy+(.5-fy)*h*s;Z.k=k;drawPlan();toolsUI()}
 // aimantation : bords des autres pièces (niveau courant et dessous), sinon au centimètre
 export function edges(skip){const L=levels(),cur=C.levels[S.lvl],b=L[L.indexOf(cur)-1],xs=[],ys=[];
- for(const r of [...roomsOf(S.lvl),...(b?roomsOf(b.id):[])])if(r.id!==skip){xs.push(r.x,r.x+r.w);ys.push(r.y,r.y+r.d)}return{xs,ys}}
+ for(const r of [...roomsOf(S.lvl),...(b?roomsOf(b.id):[])])if(r.id!==skip){if(isPoly(r))for(const[x,y]of rpts(r)){xs.push(x);ys.push(y)}else{xs.push(r.x,r.x+r.w);ys.push(r.y,r.y+r.d)}}return{xs,ys}}
 export function mag(v,list){const t=9*V.vbP[2]/Math.max(1,$('#stage').clientWidth);let best=null,bd=t;for(const c of list){const d=Math.abs(c-v);if(d<bd){bd=d;best=c}}return best}
 const cs=v=>r3(Math.round(v*100)/100);
 export const sx=(v,E)=>{const m=mag(v,E.xs);return m!=null?r3(m):cs(v)},sy=(v,E)=>{const m=mag(v,E.ys);return m!=null?r3(m):cs(v)};
@@ -53,8 +55,8 @@ function overlaySvg(u){let o='';const EL=NET();
  for(const id of pshow()){const c=ovCol(id),f=Math.max(10*u,.22),fid='ovf'+id.replace(/\W/g,'');
   // tout le calque est teinté d'une seule couleur, pour ne pas le confondre avec le niveau qu'on modifie
   o+=`<filter id="${fid}" x="-.2" y="-.2" width="1.4" height="1.4" color-interpolation-filters="sRGB"><feFlood flood-color="${c}"/><feComposite in2="SourceGraphic" operator="in"/></filter><g pointer-events="none" filter="url(#${fid})" opacity=".55">`;
-  for(const r of roomsOf(id)){o+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="${c}" fill-opacity=".05" stroke="${c}" stroke-width="${2.5*u}" stroke-opacity=".85"/>`;
-   if(r.n)o+=`<text x="${r.x+4*u}" y="${r.y+f+3*u}" font-size="${f}" font-weight="700" fill="${c}" fill-opacity=".9">${esc(r.n)}</text>`}
+  for(const r of roomsOf(id)){o+=shapeSvg(r,`fill="${c}" fill-opacity=".05" stroke="${c}" stroke-width="${2.5*u}" stroke-opacity=".85"`);
+   if(r.n)o+=`<text x="${rpts(r)[0][0]+4*u}" y="${rpts(r)[0][1]+f+3*u}" font-size="${f}" font-weight="700" fill="${c}" fill-opacity=".9">${esc(r.n)}</text>`}
   o+=wallsSvg(id,u,true);
   for(const q of opens(id))o+=`<g opacity=".45">${opSvg(q,u,Math.max(.1,5*u),'')}</g>`;
   if(EL)o+=`<g opacity=".4">${(PL()?pipesSvg:wiresSvg)(id,u)}${dList(id).map(q=>dSvg(q,u,false)).join('')}</g>`;
@@ -74,16 +76,17 @@ export function drawPlan(){
  if(B){o+=`<image href="${esc(assetSrc(B.url))}" x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" preserveAspectRatio="none" opacity="${Math.min(1,Math.max(.1,+B.op||.55))}" pointer-events="none"/>`;
   if(S.tool==='bg')o+=`<rect x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" fill="none" stroke="var(--acc)" stroke-width="${3*u}" stroke-dasharray="${10*u} ${6*u}" pointer-events="none"/>`}
  const below=L[L.indexOf(cur)-1];
- if(below)o+=roomsOf(below.id).map(r=>`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="none" stroke="var(--mute)" stroke-width="${1.5*u}" stroke-dasharray="${6*u} ${5*u}" pointer-events="none"/>`).join('');
+ if(below)o+=roomsOf(below.id).map(r=>shapeSvg(r,`fill="none" stroke="var(--mute)" stroke-width="${1.5*u}" stroke-dasharray="${6*u} ${5*u}" pointer-events="none"`)).join('');
  const rs=roomsOf(cur.id).map(r=>V.drag&&V.drag.id===r.id?V.drag.r:r);
  if(V.drag&&V.drag.mode==='new')rs.push(V.drag.r);
  const fs=Math.min(16*u,.45);
  for(const r of rs){const t=TYPES[r.type]||TYPES.autre,on=r.id===S.sel;
-  o+=NET()?`<g pointer-events="none" opacity=".55"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="${t.c}" fill-opacity="${B?.25:.45}"/>`:`<g data-room="${esc(r.id)}" style="cursor:${S.tool==='draw'||S.tool==='wall'?'crosshair':'move'}"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="${t.c}" fill-opacity="${B?(on?.6:.32):on?.95:.75}"/>`;
-  if(r.type==='exterieur')o+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="url(#hx)"/>`;
-  o+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="none" stroke="#16171b" stroke-width="${r.type==='exterieur'?2*u:Math.max(.1,5*u)}"${r.type==='exterieur'?` stroke-dasharray="${6*u} ${4*u}"`:''}/>`;
-  if(r.n){const f=Math.max(9*u,Math.min(fs,r.w/Math.max(4,r.n.length*.62),r.d/3.2));
-  o+=`<text x="${r.x+r.w/2}" y="${r.y+r.d/2-f*.15}" text-anchor="middle" font-size="${f}" font-weight="700" fill="#16171b" pointer-events="none">${esc(r.n)}</text><text x="${r.x+r.w/2}" y="${r.y+r.d/2+f*1.05}" text-anchor="middle" font-size="${f*.82}" fill="#16171b" fill-opacity=".7" pointer-events="none">${m2(area(r))}</text>`}
+  o+=NET()?`<g pointer-events="none" opacity=".55">${shapeSvg(r,`fill="${t.c}" fill-opacity="${B?.25:.45}"`)}`:`<g data-room="${esc(r.id)}" style="cursor:${S.tool==='draw'||S.tool==='wall'?'crosshair':'move'}">${shapeSvg(r,`fill="${t.c}" fill-opacity="${B?(on?.6:.32):on?.95:.75}"`)}`;
+  if(r.type==='exterieur')o+=shapeSvg(r,'fill="url(#hx)"');
+  o+=shapeSvg(r,`fill="none" stroke="#16171b" stroke-linejoin="miter" stroke-width="${r.type==='exterieur'?2*u:Math.max(.1,5*u)}"${r.type==='exterieur'?` stroke-dasharray="${6*u} ${4*u}"`:''}`);
+  const[lx,ly]=rlabel(r),lw=isPoly(r)?rroom(r)*2:r.w,ld=isPoly(r)?rroom(r)*2:r.d;
+  if(r.n){const f=Math.max(9*u,Math.min(fs,lw/Math.max(4,r.n.length*.62),ld/3.2));
+  o+=`<text x="${lx}" y="${ly-f*.15}" text-anchor="middle" font-size="${f}" font-weight="700" fill="#16171b" pointer-events="none">${esc(r.n)}</text><text x="${lx}" y="${ly+f*1.05}" text-anchor="middle" font-size="${f*.82}" fill="#16171b" fill-opacity=".7" pointer-events="none">${m2(area(r))}</text>`}
   else if(r.w>0)o+=`<text x="${r.x+r.w/2}" y="${r.y+r.d/2+5*u}" text-anchor="middle" font-size="${14*u}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(r.w)} × ${mm(r.d)}</text>`;
   o+='</g>';
  }
@@ -99,7 +102,8 @@ export function drawPlan(){
    const j0=g.c-g.w/2,j1=g.c+g.w/2;o+=seg(g.a0,j0,j0-g.a0)+seg(j1,g.a1,g.a1-j1)}}}
  if(S.hov&&(S.tool==='door'||S.tool==='win')&&!V.drag){const K=OK[S.tool==='door'?S.lastDoor:S.lastWin];o+=opSvg({...S.hov,id:'_g',kind:S.tool==='door'?S.lastDoor:S.lastWin,w:K.w},u,T0,'ghost')}
  const s=rs.find(r=>r.id===S.sel);
- if(s&&S.tool==='select'&&S.layer!=='elec'){
+ if(s&&S.tool==='select'&&S.layer!=='elec'&&isPoly(s))o+=shapeSvg(s,`fill="none" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"`);
+ if(s&&S.tool==='select'&&S.layer!=='elec'&&!isPoly(s)){
   o+=`<rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.d}" fill="none" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"/>`;
   const ft=13*u;
   o+=`<text x="${s.x+s.w/2}" y="${s.y-9*u}" text-anchor="middle" font-size="${ft}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(s.w)}</text><text transform="translate(${s.x-9*u} ${s.y+s.d/2}) rotate(-90)" text-anchor="middle" font-size="${ft}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(s.d)}</text>`;

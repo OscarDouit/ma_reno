@@ -7,7 +7,8 @@ import { onWall, opMesh, opens, wallRun } from './openings';
 import { back, pl, sheet } from './panels';
 import { drawPlan } from './plan';
 import { PK, ROT, pBack, pCalc, pNear, pNet, pdevs, plive } from './plomb';
-import { $, C, S, elevs, esc, levels, lvlName, r3, roomsOf } from './state';
+import { $, C, S, elevs, esc, inRoom, isPoly, levels, lvlName, r3, rlabel, roomsOf, rpts, rroom, rsides } from './state';
+import { segDist } from './geom';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import * as THREE from 'three';
 import { toolsUI } from './tools';
@@ -259,11 +260,11 @@ const MKB={
  done(g){mk(geo('fB',()=>new THREE.CylinderGeometry(.09,.1,.04,20)),mat('#26272b'),0,.02,0,g);
   mk(geo('fP',()=>new THREE.CylinderGeometry(.012,.012,.9,10)),mat('#8a8f98',{metalness:.4}),0,.45,0,g);
   mk(geo('fF',()=>new THREE.PlaneGeometry(.34,.24)),svgMat('flag',FLAG_FACE,{side:THREE.DoubleSide}),.18,.76,0,g)}};
-function roomMark(r,y){const k=roomCat(r);if(!MKB[k])return;const g=new THREE.Group(),s=Math.max(.55,Math.min(1.1,Math.min(r.w,r.d)*.55));
- MKB[k](g);g.scale.setScalar(s);let px=r.x+r.w/2,pz=r.y+r.d/2;
+function roomMark(r,y){const k=roomCat(r);if(!MKB[k])return;const g=new THREE.Group(),s=Math.max(.55,Math.min(1.1,rroom(r)*1.1));
+ MKB[k](g);g.scale.setScalar(s);let[px,pz]=rlabel(r);
  // le repère évite les escaliers posés dans la pièce
  const st=itemsOf(r.lvl).map(stairOf),free=(x,z)=>!st.some(q=>x>q.x0-.2&&x<q.x1+.2&&z>q.y0-.2&&z<q.y1+.2);
- if(!free(px,pz)){const c=[[.5,.25],[.5,.75],[.25,.5],[.75,.5],[.25,.25],[.75,.25],[.25,.75],[.75,.75],[.12,.12],[.88,.12],[.12,.88],[.88,.88]].map(([a,b])=>[r.x+a*r.w,r.y+b*r.d]).find(([x,z])=>free(x,z));if(c){[px,pz]=c;g.scale.multiplyScalar(.8)}}
+ if(!free(px,pz)){const c=[[.5,.25],[.5,.75],[.25,.5],[.75,.5],[.25,.25],[.75,.25],[.25,.75],[.75,.75],[.12,.12],[.88,.12],[.12,.88],[.88,.88]].map(([a,b])=>[r.x+a*r.w,r.y+b*r.d]).find(([x,z])=>free(x,z)&&inRoom(r,x,z));if(c){[px,pz]=c;g.scale.multiplyScalar(.8)}}
  g.position.set(px,y+.002,pz);if(k==='doing'||k==='done')(G3.marks||(G3.marks=[])).push(g);G3.grp.add(g)}
 /** Le panneau et le fanion se tournent vers la caméra (rotation autour de la verticale seulement). */
 function faceMarks(){if(!G3.marks)return;const c=G3.cam.position;G3.marks=G3.marks.filter(g=>g.parent);for(const g of G3.marks){const p=new THREE.Vector3();g.getWorldPosition(p);g.rotation.y=Math.atan2(c.x-p.x,c.z-p.z)}}
@@ -274,6 +275,12 @@ function stairs3(s,y){const g=stairOf(s),wood=mat('#b88a5e',{roughness:.7});
  for(const sd of[-1,1]){const m=new THREE.Mesh(gg,sm),[x,z]=g.P(g.L/2,sd*(g.fw/2+.02));m.scale.set(len,.2,.04);m.position.set(x,y+g.H/2-.06,z);
   // la boîte s'allonge selon x ; on l'oriente dans le sens de montée puis on l'incline
   m.rotation.order='YXZ';m.rotation.y=-g.rot*Math.PI/180;m.rotation.z=ang;m.castShadow=true;G3.grp.add(m)}}
+/** Sol d'une pièce de forme libre : dalle de 16 cm découpée au contour. */
+function floorPoly(r,y,m){const P=rpts(r),sh=new THREE.Shape();P.forEach(([x,z],i)=>i?sh.lineTo(x,z):sh.moveTo(x,z));sh.closePath();
+ const g=new THREE.ExtrudeGeometry(sh,{depth:.16,bevelEnabled:false});g.rotateX(Math.PI/2);const o=new THREE.Mesh(g,m);o.position.y=y;o.receiveShadow=true;o.userData.room=r.id;G3.grp.add(o)}
+/** Pan de mur (ou garde-corps) le long d'un côté quelconque, posé à l'intérieur de la pièce. */
+function slab(sd,t,h,y0,yc,m,rid){if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UBOX.userData.keep=1}const ux=(sd.b[0]-sd.a[0])/sd.L,uy=(sd.b[1]-sd.a[1])/sd.L;
+ DUM.rotation.set(0,-Math.atan2(uy,ux),0);DUM.scale.set(sd.L,h,t);DUM.position.set((sd.a[0]+sd.b[0])/2+sd.n[0]*t/2,yc,(sd.a[1]+sd.b[1])/2+sd.n[1]*t/2);ibAdd(UBOX,m,null,rid||null,true)}
 export function build3(fit){
  if(!G3.r||S.mode!=='3d')return;
  IB.clear();while(G3.grp.children.length){const c=G3.grp.children.pop();c.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose()})}
@@ -282,14 +289,18 @@ export function build3(fit){
  const xr=N3(),tr={transparent:true,opacity:.07,depthWrite:false},capM=mat('#2f3239',xr?tr:{}),wallM=mat('#f2ede4',xr?tr:{}),sel=S.sel,Y={},HH={};
  const bb={x0:1e9,z0:1e9,x1:-1e9,z1:-1e9,y0:1e9,y1:-1e9};
  V.forEach((l,i)=>{const y=E[l.id]+i*gap,cut=!xr&&(S.explode||(v3set().length&&l.id===top.id)),H=cut?1.05:(+l.h||2.5);Y[l.id]=y;HH[l.id]=+l.h||2.5;
-  for(const r of roomsOf(l.id)){const cx=r.x+r.w/2,cz=r.y+r.d/2,t=.12;
-   box(r.w,.16,r.d,xr?mat(r.id===sel?'#ff5b1f':'#c9c2b4',{transparent:true,opacity:r.id===sel?.5:.3,depthWrite:false}):mat(r.id===sel?'#ff5b1f':roomColor(r)),cx,y-.08,cz,r.id);
+  const TW=wallsOf(l.id),covered=sd=>TW.some(w=>segDist(sd.a,w.a,w.b)<.03&&segDist(sd.b,w.a,w.b)<.03);
+  for(const r of roomsOf(l.id)){const cx=r.x+r.w/2,cz=r.y+r.d/2,t=.12,PY=isPoly(r),fm=xr?mat(r.id===sel?'#ff5b1f':'#c9c2b4',{transparent:true,opacity:r.id===sel?.5:.3,depthWrite:false}):mat(r.id===sel?'#ff5b1f':roomColor(r));
+   if(PY)floorPoly(r,y,fm);else box(r.w,.16,r.d,fm,cx,y-.08,cz,r.id);
    if(!xr&&S.color!=='type')roomMark(r,y);
    if(r.type!=='exterieur'){const wm=[wallM,wallM,cut?capM:wallM,wallM,wallM,wallM],OP=opens(l.id);
-    wallRun('h',r.y,r.x,r.x+r.w,H,y,r.y+t/2,wm,r.id,OP);wallRun('h',r.y+r.d,r.x,r.x+r.w,H,y,r.y+r.d-t/2,wm,r.id,OP);
-    wallRun('v',r.x,r.y+t,r.y+r.d-t,H,y,r.x+t/2,wm,r.id,OP);wallRun('v',r.x+r.w,r.y+t,r.y+r.d-t,H,y,r.x+r.w-t/2,wm,r.id,OP)}
-   else{const gm=mat('#ffffff',{transparent:true,opacity:.4});for(const[a,b,w,d]of[[cx,r.y+.03,r.w,.06],[cx,r.y+r.d-.03,r.w,.06],[r.x+.03,cz,.06,r.d],[r.x+r.w-.03,cz,.06,r.d]])box(w,.9,d,gm,a,y+.45,b,r.id)}
-   bb.x0=Math.min(bb.x0,r.x);bb.z0=Math.min(bb.z0,r.y);bb.x1=Math.max(bb.x1,r.x+r.w);bb.z1=Math.max(bb.z1,r.y+r.d);bb.y0=Math.min(bb.y0,y);bb.y1=Math.max(bb.y1,y+H)}
+    // murs de la pièce le long de ses côtés, sauf là où un mur tracé trait par trait existe déjà
+    for(const sd of rsides(r)){if(covered(sd))continue;
+     if(sd.h){const a0=Math.min(sd.a[0],sd.b[0]),a1=Math.max(sd.a[0],sd.b[0]);wallRun('h',sd.a[1],a0,a1,H,y,sd.a[1]+sd.n[1]*t/2,wm,r.id,OP)}
+     else if(sd.v){const a0=Math.min(sd.a[1],sd.b[1]),a1=Math.max(sd.a[1],sd.b[1]),k=PY?0:t;wallRun('v',sd.a[0],a0+k,a1-k,H,y,sd.a[0]+sd.n[0]*t/2,wm,r.id,OP)}
+     else slab(sd,t,H,y,y+H/2,wm,r.id)}}
+   else{const gm=mat('#ffffff',{transparent:true,opacity:.4});for(const sd of rsides(r))slab(sd,.06,.9,y,y+.45,gm,r.id)}
+   for(const[px,pz]of rpts(r)){bb.x0=Math.min(bb.x0,px);bb.z0=Math.min(bb.z0,pz);bb.x1=Math.max(bb.x1,px);bb.z1=Math.max(bb.z1,pz)}bb.y0=Math.min(bb.y0,y);bb.y1=Math.max(bb.y1,y+H)}
   walls3(l.id,y,H,cut,xr,tr,capM,wallM,bb);
   if(!xr)for(const it of itemsOf(l.id))stairs3(it,y);
   if(!xr)for(const o of opens(l.id))if(roomsOf(l.id).some(r=>r.type!=='exterieur'&&onWall(o,r))||wallUnder(o))opMesh(o,y,H);
@@ -329,7 +340,7 @@ export function labels3(){
  if(N3())show=V;else if(S.explode){const sl=S.sel&&C.rooms[S.sel]?C.levels[C.rooms[S.sel].lvl]:null;show=sl?[sl]:[]}else if(v3set().length)show=[V[V.length-1]];
  let o='';const gap=S.explode?3.4:0,cand=[];
  V.forEach((l,i)=>{if(!show.includes(l))return;for(const r of roomsOf(l.id)){if(area(r)<1.5&&r.id!==S.sel)continue;
-  const mk=!N3()&&S.color!=='type'&&MARK[roomCat(r)],v=new THREE.Vector3(r.x+r.w/2,E[l.id]+i*gap+(mk?Math.max(.55,Math.min(1.1,Math.min(r.w,r.d)*.55))*1.05+.3:.3),r.y+r.d/2).project(G3.cam);const x=(v.x+1)/2*W,y=(1-v.y)/2*H;if(x<0||y<0||x>W||y>H)continue;
+  const mk=!N3()&&S.color!=='type'&&MARK[roomCat(r)],lp=rlabel(r),v=new THREE.Vector3(lp[0],E[l.id]+i*gap+(mk?Math.max(.55,Math.min(1.1,rroom(r)*1.1))*1.05+.3:.3),lp[1]).project(G3.cam);const x=(v.x+1)/2*W,y=(1-v.y)/2*H;if(x<0||y<0||x>W||y>H)continue;
   cand.push({r,x,y,pr:(r.id===S.sel?1e6:0)+area(r)})}});
  const placed=[],small=W<520;cand.sort((a,b)=>b.pr-a.pr);
  for(const c of cand){const st=small||N3()?'':roomWork(c.r),bw=Math.max(c.r.n.length*7.6,st.length*6.6)+22,bh=small||N3()?26:40,bx={x0:c.x-bw/2,x1:c.x+bw/2,y0:c.y-bh/2,y1:c.y+bh/2};

@@ -6,7 +6,7 @@
    en pointillés au plan de ce niveau-là. */
 import { back, renderAll, sheet } from './panels';
 import { commit, del, put } from './save';
-import { $, C, S, elevs, esc, fromU, levels, lvlName, mm, r3, roomsOf, toU, uid, unit, ust } from './state';
+import { $, C, S, axSides, elevs, esc, fromU, levels, lvlName, mm, r3, roomsOf, toU, uid, unit, ust } from './state';
 import { drawPlan } from './plan';
 import { toolsUI } from './tools';
 import { V } from './vars';
@@ -63,7 +63,7 @@ export function itemsSvg(lid, u, ghost) {
 /** Bords d'accroche : murs et côtés des pièces du niveau. */
 function lines(lid) {
   const X = [], Y = [];
-  for (const r of roomsOf(lid)) { X.push(r.x, r.x + r.w); Y.push(r.y, r.y + r.d) }
+  for (const r of roomsOf(lid)) for (const sd of axSides(r)) (sd.dir === 'h' ? Y : X).push(sd.line);
   for (const w of wallsOf(lid)) {
     const t = (+w.t || .07) / 2;
     if (Math.abs(w.a[0] - w.b[0]) < .002) X.push(w.a[0] - t, w.a[0] + t);

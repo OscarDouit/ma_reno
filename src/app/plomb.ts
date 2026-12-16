@@ -3,7 +3,7 @@
 import { EK, EST, ckIc, devPos, devSvg, devs, fr, live, roomAt } from './elec';
 import { back } from './panels';
 import { commit, put, toast } from './save';
-import { C, S, elevs, esc, levels, lvlName, r3, snap, uid } from './state';
+import { C, S, elevs, esc, levels, lvlName, nearSide, r3, snap, uid } from './state';
 
 // Repères DTU 60.11 (simplifiés). appareil : {id,lvl,kind,x,y,wd,st,ec (eau chaude),slope (%),notes,vol}
 // d : diamètre intérieur mini d'alimentation (mm) · ev : Ø évacuation PVC · q : débit de base (L/s)
@@ -31,10 +31,10 @@ export const pdevs=lid=>Object.values(C.plomb).filter(d=>!lid||d.lvl===lid);
 export const plive=()=>pdevs().filter(live);
 // position : l'appareil s'adosse au mur le plus proche, à l'échelle
 export function pPos(kind,p,lid){const K=PK[kind],r=roomAt(lid,p.x,p.y);if(!r)return{x:snap(p.x),y:snap(p.y),wd:'n'};
- const c=[['n',Math.abs(p.y-r.y)],['s',Math.abs(r.y+r.d-p.y)],['w',Math.abs(p.x-r.x)],['e',Math.abs(r.x+r.w-p.x)]].sort((a,b)=>a[1]-b[1])[0][0],h=c==='n'||c==='s';
- const a0=(h?r.x:r.y)+K.w/2,a1=(h?r.x+r.w:r.y+r.d)-K.w/2;let al=snap(h?p.x:p.y);al=a1<a0?(a0+a1)/2:Math.min(a1,Math.max(a0,al));
+ const sd=nearSide(r,p);if(!sd)return{x:snap(p.x),y:snap(p.y),wd:'n'};const c=sd.c,h=sd.dir==='h';
+ const a0=sd.a0+K.w/2,a1=sd.a1-K.w/2;let al=snap(h?p.x:p.y);al=a1<a0?(a0+a1)/2:Math.min(a1,Math.max(a0,al));
  if(al-a0<.3&&al-a0>0)al=a0;if(a1-al<.3&&a1-al>0)al=a1;const off=K.dp/2+.02;
- const pe=c==='n'?r.y+off:c==='s'?r.y+r.d-off:c==='w'?r.x+off:r.x+r.w-off;
+ const pe=sd.line+sd.n*off;
  return h?{x:r3(al),y:r3(pe),wd:c}:{x:r3(pe),y:r3(al),wd:c}}
 export const ROT={n:0,e:90,s:180,w:270};
 // point de raccordement : au milieu du dos de l'appareil

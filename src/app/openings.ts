@@ -3,7 +3,7 @@
 import { back, pl } from './panels';
 import { commit, put, toast } from './save';
 import { box, mat } from './scene3d';
-import { $, C, S, esc, lvlName, r3, roomsOf, toU, uid, unit, ust } from './state';
+import { $, C, S, axSides, esc, lvlName, r3, roomsOf, toU, uid, unit, ust } from './state';
 import { V } from './vars';
 import { WT, wallUnder } from './walls';
 
@@ -14,7 +14,7 @@ export const opens=lid=>Object.values(C.openings).filter(o=>o.lvl===lid);
 // mur le plus proche d'un point : bords des pièces (hors terrasses)
 export function nearWall(p,w,lid=S.lvl,thr){thr=thr||Math.max(.35,18*V.vbP[2]/Math.max(1,$('#stage').clientWidth));let best=null;
  for(const r of roomsOf(lid)){if(r.type==='exterieur')continue;
-  for(const[dir,line,a0,a1]of[['h',r.y,r.x,r.x+r.w],['h',r.y+r.d,r.x,r.x+r.w],['v',r.x,r.y,r.y+r.d],['v',r.x+r.w,r.y,r.y+r.d]]){
+  for(const{dir,line,a0,a1}of axSides(r)){
    const al=dir==='h'?p.x:p.y,pe=dir==='h'?p.y:p.x;if(al<a0-.05||al>a1+.05)continue;const dd=Math.abs(pe-line);
    if(dd<thr&&(!best||dd<best.dd))best={dd,dir,line,a0,a1,al,side:pe<line?-1:1}}}
  // murs tracés trait par trait (seulement les horizontaux et verticaux)
@@ -26,8 +26,10 @@ export function nearWall(p,w,lid=S.lvl,thr){thr=thr||Math.max(.35,18*V.vbP[2]/Ma
  // au centimètre, compté depuis le début du mur : les distances aux angles tombent juste
  const c=a1-a0>=w?Math.min(a1-w/2,Math.max(a0+w/2,a0+Math.round((best.al-w/2-a0)*100)/100+w/2)):(a0+a1)/2;
  return{dir,x:r3(dir==='h'?c:line),y:r3(dir==='h'?line:c),side:best.side}}
-export function onWall(o,r){if(o.lvl!==r.lvl)return false;const c=o.dir==='h'?o.x:o.y,ln=o.dir==='h'?o.y:o.x;
- return o.dir==='h'?(Math.abs(ln-r.y)<.2||Math.abs(ln-r.y-r.d)<.2)&&c>r.x-.01&&c<r.x+r.w+.01:(Math.abs(ln-r.x)<.2||Math.abs(ln-r.x-r.w)<.2)&&c>r.y-.01&&c<r.y+r.d+.01}
+/** Côté de la pièce sur lequel est posée l'ouverture (le plus proche), ou null. */
+export function wallSide(o,r){if(o.lvl!==r.lvl)return null;const c=o.dir==='h'?o.x:o.y,ln=o.dir==='h'?o.y:o.x;
+ return axSides(r).filter(s=>s.dir===o.dir&&Math.abs(ln-s.line)<.2&&c>s.a0-.01&&c<s.a1+.01).sort((a,b)=>Math.abs(ln-a.line)-Math.abs(ln-b.line))[0]||null}
+export const onWall=(o,r)=>!!wallSide(o,r);
 export const roomOpens=r=>opens(r.lvl).filter(o=>onWall(o,r));
 export function opSummary(list){const n={};for(const o of list){const k=OK[o.kind]?.door?'porte':o.kind==='fenetre'?'fenêtre':o.kind==='pf'?'porte-fenêtre':'porte de garage';n[k]=(n[k]||0)+1}
  const t=Object.entries(n).map(([k,v])=>pl(v,k)).join(', ');const rv=list.filter(o=>o.cond==='renover').length;return t?t+(rv?` · ${rv} à remplacer`:''):''}
@@ -56,10 +58,9 @@ export function placeOpen(p){const kind=S.tool==='door'?S.lastDoor:S.lastWin,K=O
 // repères « gauche / droite » : vus depuis l'intérieur de la pièce, face au mur
 export function opGeo(o,rid){const rs=roomsOf(o.lvl).filter(r=>r.type!=='exterieur'&&onWall(o,r));if(!rs.length)return null;
  const h=o.dir==='h',side=o.side||1;
- const ctr=r=>h?r.y+r.d/2:r.x+r.w/2,ln=h?o.y:o.x;
- const r=rs.find(x=>x.id===rid)||rs.find(x=>Math.sign(ctr(x)-ln)===side)||rs[0];
- const fr=h?(Math.abs(o.y-r.y)<.2?[0,-1]:[0,1]):(Math.abs(o.x-r.x)<.2?[-1,0]:[1,0]),left=[fr[1],-fr[0]],sg=-(h?left[0]:left[1]);
- const a0=h?r.x:r.y,a1=h?r.x+r.w:r.y+r.d,c=h?o.x:o.y,w=+o.w||.8;
+ const r=rs.find(x=>x.id===rid)||rs.find(x=>wallSide(o,x).n===side)||rs[0],sd=wallSide(o,r);
+ const fr=h?[0,-sd.n]:[-sd.n,0],left=[fr[1],-fr[0]],sg=-(h?left[0]:left[1]);
+ const a0=sd.a0,a1=sd.a1,c=h?o.x:o.y,w=+o.w||.8;
  const dL=r3(sg>0?(c-w/2)-a0:a1-(c+w/2)),dR=r3(sg>0?a1-(c+w/2):(c-w/2)-a0);
  return{r,rooms:rs,a0,a1,c,w,sg,dL,dR,other:rs.find(x=>x.id!==r.id)}}
 export function setDist(o,g,which,v){const w=g.w;let c;
@@ -80,8 +81,8 @@ export function vOpen(o){const K=OK[o.kind]||OK.porte,win=!K.door&&o.kind!=='gar
  <div class="fg" style="margin-top:8px"><label>À gauche (${unit()})<input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-of="dl" value="${toU(G.dL)}"></label><label>À droite (${unit()})<input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-of="dr" value="${toU(G.dR)}"></label></div>
  ${G.other?`<div class="row2" style="margin-top:8px"><button class="b s" data-oview="${esc(G.other.id)}">Voir depuis ${esc(G.other.n)}</button></div>`:''}
  <div class="row2" style="margin-top:8px"><button class="b s" data-ocorner="l">⇤ Gauche</button><button class="b s" data-ocenter>Centrer</button><button class="b s" data-ocorner="r">Droite ⇥</button></div>`:''}
- ${K.door||o.kind==='pf'||o.kind==='garage'?(()=>{const rs=G?G.rooms:[],ln=o.dir==='h'?o.y:o.x,ctr=r=>o.dir==='h'?r.y+r.d/2:r.x+r.w/2,
-   to=s=>{const r=rs.find(x=>Math.sign(ctr(x)-ln)===s);return r?r.n:rs.length?'l\'extérieur':(s>0?'un côté':'l\'autre côté')};
+ ${K.door||o.kind==='pf'||o.kind==='garage'?(()=>{const rs=G?G.rooms:[],
+   to=s=>{const r=rs.find(x=>wallSide(o,x).n===s);return r?r.n:rs.length?'l\'extérieur':(s>0?'un côté':'l\'autre côté')};
    return`<p class="note" style="margin:18px 0 0;font-weight:600;color:var(--ink)">Sens d'ouverture</p>
    <div class="rt" style="margin-top:8px">${[1,-1].map(s=>`<button data-oside="${s}" aria-pressed="${(o.side||1)===s}">S'ouvre vers ${esc(to(s))}</button>`).join('')}</div>
    ${o.kind==='porte'||o.kind==='entree'?`<div class="rt" style="margin-top:6px"><button data-opush="l" aria-pressed="${pushLeft(o)}">Poussant gauche</button><button data-opush="r" aria-pressed="${!pushLeft(o)}">Poussant droit</button></div><p class="note" style="margin-top:6px">Poussant gauche : en poussant la porte, ses gonds sont à votre gauche.</p>`:''}`})():''}

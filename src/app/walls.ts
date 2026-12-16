@@ -6,11 +6,14 @@
 import { back, renderAll, sheet } from './panels';
 import { GRID } from './ref';
 import { commit, del, put } from './save';
-import { $, C, S, esc, fromU, lvlName, mm, r3, roomsOf, toU, uid, unit, ust } from './state';
+import { $, C, S, esc, fromU, lvlName, mm, r3, roomsOf, rpts, rsides, toU, uid, unit, ust } from './state';
 import { toast } from './save';
 import { drawPlan } from './plan';
 import { toolsUI } from './tools';
 import { V } from './vars';
+import { autoRooms } from './rooms';
+/** Changement de murs : si des murs se referment, la pièce qu'ils entourent est créée dans le même geste (une seule annulation). */
+function wcommit(msg, fn, lid = S.lvl) { let made = 0; commit('', () => { fn(); made = autoRooms(lid) }); toast(made ? `${msg} · ${made > 1 ? made + ' pièces créées' : 'pièce créée'}` : msg) }
 
 export const WT = { cloison: { n: 'Cloison', t: .07 }, porteur: { n: 'Mur porteur', t: .2 } };
 export const wallsOf = lid => Object.values(C.walls || {}).filter(w => w.lvl === lid);
@@ -25,7 +28,7 @@ function proj(p, a, b) {
   const t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0;
   return [a[0] + t * dx, a[1] + t * dy];
 }
-const roomSegs = lid => roomsOf(lid).flatMap(r => [[[r.x, r.y], [r.x + r.w, r.y]], [[r.x + r.w, r.y], [r.x + r.w, r.y + r.d]], [[r.x, r.y + r.d], [r.x + r.w, r.y + r.d]], [[r.x, r.y], [r.x, r.y + r.d]]]);
+const roomSegs = lid => roomsOf(lid).flatMap(r => rsides(r).map(sd => [sd.a, sd.b]));
 
 /** Point accroché : bout de mur / angle de pièce, sinon point sur un mur, sinon pas de 1 cm.
     `from` : point de départ du trait (pour garder l'horizontale / la verticale), `free` : Maj enfoncée, `skip` : murs ignorés. */
@@ -34,7 +37,7 @@ export function wSnap(p, u, from, free, skip) {
   // j : le point appartient à un mur (ou au départ de la chaîne) : y arriver termine la chaîne
   const pts = [];
   for (const w of ws) pts.push([w.a, 1], [w.b, 1]);
-  for (const r of roomsOf(S.lvl)) pts.push([[r.x, r.y]], [[r.x + r.w, r.y]], [[r.x, r.y + r.d]], [[r.x + r.w, r.y + r.d]]);
+  for (const r of roomsOf(S.lvl)) for (const q of rpts(r)) pts.push([q]);
   if (V.wc) pts.push([V.wc.s, 1]);
   let best = null, bd = tol;
   for (const [q, j] of pts) { const d = Math.hypot(q[0] - p.x, q[1] - p.y); if (d < bd - 1e-9 || (j && d <= bd + 1e-9 && best && !best.j)) { bd = d; best = { x: r3(q[0]), y: r3(q[1]), k: 'pt', j: !!j } } }
@@ -126,7 +129,7 @@ export function addWall(q) {
   if (Math.hypot(b[0] - a[0], b[1] - a[1]) < .005) return true;
   const k = S.wallKind || 'cloison', id = uid('w');
   const joined = !!q.j; // rejoint un autre mur ou le point de départ : la chaîne s'arrête
-  commit(k === 'porteur' ? 'Mur porteur ajouté' : 'Cloison ajoutée', () => put('walls', { id, lvl: S.lvl, a: [r3(a[0]), r3(a[1])], b: [r3(b[0]), r3(b[1])], k, t: WT[k].t }));
+  wcommit(k === 'porteur' ? 'Mur porteur ajouté' : 'Cloison ajoutée', () => put('walls', { id, lvl: S.lvl, a: [r3(a[0]), r3(a[1])], b: [r3(b[0]), r3(b[1])], k, t: WT[k].t }));
   V.wc.a = b; V.wc.last = id;
   return joined;
 }
@@ -142,7 +145,7 @@ export function typedLen(v) {
     V.whov = { x: b[0], y: b[1], k: 'grid' };
   } else if (last && near(last.b, a)) {
     const l0 = wlen(last) || 1, b = [r3(last.a[0] + (last.b[0] - last.a[0]) / l0 * L), r3(last.a[1] + (last.b[1] - last.a[1]) / l0 * L)];
-    commit('Mur à ' + cm(L), () => put('walls', { ...last, b })); V.wc.a = b; V.whov = { x: b[0], y: b[1], k: 'grid' };
+    wcommit('Mur à ' + cm(L), () => put('walls', { ...last, b })); V.wc.a = b; V.whov = { x: b[0], y: b[1], k: 'grid' };
   } else { toast('Placez d\'abord le curseur dans la direction du mur', false); return }
   toolsUI(); drawPlan();
   const i = $('[data-wlen]'); if (i) i.focus();
@@ -177,7 +180,7 @@ export function init() {
     // les murs accrochés à l'extrémité qui bouge suivent
     // les murs accrochés à l'extrémité qui bouge suivent : décalés tels quels si leur autre bout est libre, sinon étirés
     const dx = nb[0] - w.b[0], dy = nb[1] - w.b[1], all = wallsOf(w.lvl);
-    commit('Mur à ' + cm(L), () => { for (const x of all) { if (x.id === w.id) continue; for (const en of ['a', 'b']) if (near(x[en], w.b)) {
+    wcommit('Mur à ' + cm(L), () => { for (const x of all) { if (x.id === w.id) continue; for (const en of ['a', 'b']) if (near(x[en], w.b)) {
       const oe = en === 'a' ? 'b' : 'a', tied = all.some(y => y.id !== x.id && y.id !== w.id && (near(y.a, x[oe]) || near(y.b, x[oe])));
       put('walls', tied ? { ...C.walls[x.id], [en]: nb } : { ...C.walls[x.id], [en]: nb, [oe]: [r3(x[oe][0] + dx), r3(x[oe][1] + dy)] }) } } put('walls', { ...w, b: nb }) });
   });
@@ -219,6 +222,6 @@ export function wDragMove(d, p, u, free) {
 }
 export function wDragEnd(d) {
   const ch = Object.values(d.ws).filter(w => C.walls[w.id]);
-  if (d.moved && ch.length) commit(d.mode === 'wend' ? 'Mur prolongé' : 'Mur déplacé', () => ch.forEach(w => put('walls', w)));
+  if (d.moved && ch.length) wcommit(d.mode === 'wend' ? 'Mur prolongé' : 'Mur déplacé', () => ch.forEach(w => put('walls', w)), ch[0].lvl);
   else renderAll();
 }
