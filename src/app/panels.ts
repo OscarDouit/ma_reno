@@ -1,6 +1,7 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { vPrint } from './print';
+import { vSite } from './site';
 import { thick } from './thick';
 import { CMB, PLAF, houseSurf, hsp, lowH, roomSurf } from './surfaces';
 import { checkAll } from './rules';
@@ -189,6 +190,7 @@ export function sheet(){
  else if(v.k==='fiche')h=vFiche();
  else if(v.k==='calque'&&S.mode==='plan')h=vCalque();
  else if(v.k==='print'&&S.mode==='plan')h=vPrint();
+ else if(v.k==='site'&&S.mode==='plan')h=back('Plans en PDF')+vSite();
  else if(v.k==='open'&&S.mode==='plan'&&C.openings[v.id])h=vOpen(C.openings[v.id]);
  else if(v.k==='wall'&&S.mode==='plan'&&C.walls[v.id])h=vWall(C.walls[v.id]);
  else if(v.k==='item'&&S.mode==='plan'&&C.items&&C.items[v.id])h=vItem(C.items[v.id]);

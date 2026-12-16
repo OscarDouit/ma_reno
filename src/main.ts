@@ -25,9 +25,10 @@ import * as struct from './app/struct';
 import * as rules from './app/rules';
 import * as rooms from './app/rooms';
 import * as print from './app/print';
+import * as site from './app/site';
 
 setAssetListener(() => save.schedule());
-for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, print, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
+for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, print, site, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
 start();
 
 // Application installable et utilisable hors ligne (service worker généré au build).

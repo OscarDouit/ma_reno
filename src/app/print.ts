@@ -17,6 +17,7 @@ import { beamLen, beamW, isStruct, structName } from './struct';
 import { commit, put, toast } from './save';
 import { back } from './panels';
 import { hsp, houseSurf, levelSurf, lowH, roomSurf, tallBand } from './surfaces';
+import { ATTRIB, altSol, baseBuilding, centroid, emprise, houseOnSite, inPoly, loadMap, mapImg, mapKey, polyArea, pts, selEdges, site, limitDims } from './site';
 import { alt, cutDef, cutMarkSvg, elevation, marksSvg, roofModel, section, sideName } from './elev';
 import { bodySvg, netArea, netPts, opBand, wallModel, wallShift } from './thick';
 
@@ -26,7 +27,7 @@ const SCALES = [50, 100, 200];
 const FONT = 'Helvetica, Arial, sans-serif';
 
 /** Réglages d'impression gardés avec la maison. */
-export const popt = () => ({ fmt: 'A3', phase: 'projet', ind: 'A', mo: '', addr: '', north: 0, inner: true, lv: null, elev: true, sect: true, cutDir: 'auto', cutAt: '', ...(meta().print || {}) });
+export const popt = () => ({ fmt: 'A3', phase: 'projet', ind: 'A', mo: '', addr: '', north: 0, inner: true, lv: null, elev: true, sect: true, cutDir: 'auto', cutAt: '', situ: true, masse: true, ...(meta().print || {}) });
 
 // ------------------------------------------------------------------ outils
 const n2 = v => (Math.round(v * 100) / 100).toFixed(2).replace('.', ',');
@@ -199,7 +200,7 @@ function northArrow(cx, cy, r, deg) {
   return `<g transform="translate(${cx} ${cy}) rotate(${+deg || 0})"><circle r="${r}" fill="none" stroke="#000" stroke-width=".25"/><path d="M0 ${-r * .95}L${r * .32} ${r * .55}L0 ${r * .3}Z" fill="#000"/><path d="M0 ${-r * .95}L${-r * .32} ${r * .55}L0 ${r * .3}Z" fill="#fff" stroke="#000" stroke-width=".25"/>${T(0, -r - 1.4, 'N', { fs: 3.2, a: 'middle', b: 1 })}</g>`;
 }
 function scaleBar(x, y, sc, maxW) {
-  const k = 1000 / sc, L = [1, 2, 5, 10, 20, 50].filter(m => m * k <= maxW).pop() || 1, n = L <= 2 ? L * 2 : 5, seg = L / n;
+  const k = 1000 / sc, L = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].filter(m => m * k <= maxW).pop() || 1, n = L <= 2 ? L * 2 : 5, seg = L / n;
   let o = '';
   for (let i = 0; i < n; i++) o += Rc(x + i * seg * k, y, seg * k, 1.6, .2, i % 2 ? '#fff' : '#000');
   for (let i = 0; i <= n; i++) if (i === 0 || i === n || n <= 5) o += T(x + i * seg * k, y + 4.4, String(Math.round(i * seg * 10) / 10).replace('.', ','), { fs: 1.8, a: 'middle' });
@@ -334,16 +335,131 @@ function planOf(n) {
 
 // ------------------------------------------------------------------ export
 export const printLevels = opt => { const L = levels().filter(l => roomsOf(l.id).length || wallsOf(l.id).length); return opt.lv ? L.filter(l => opt.lv.includes(l.id)) : L };
+// ------------------------------------------------------------------ plan de situation et plan de masse
+const DA = F => ({ X0: 26, Y0: 16, X1: F.w - 10 - F.col - 6, Y1: F.h - 16 });
+const siteLL = s => { const ky = Math.PI / 180 * 6378137, kx = ky * Math.cos(s.lat * Math.PI / 180); return [s.lon + (s.dx || 0) / kx, s.lat - (s.dy || 0) / ky] };
+/** Les deux cartes de la planche de situation : grande au 1:5000, encart au 1:25000. */
+export function situSpecs(F) {
+  const { X0, Y0, X1, Y1 } = DA(F), w = (X1 - X0) * .63, h = Y1 - Y0 - 12, x2 = X0 + w + 8, w2 = X1 - x2, h2 = Math.min(w2 * 1.2, h * .55);
+  return [{ sc: 5000, x: X0, y: Y0, w, h, t: 'Plan de situation' }, { sc: 25000, x: x2, y: Y0, w: w2, h: h2, t: 'Localisation' }];
+}
+/** Charge les fonds de carte nécessaires (plan de situation). Renvoie true si quelque chose a été chargé. */
+export async function prepareMaps(opt = popt()) {
+  const s = site(); if (!s || !opt.situ) return false; const F = FMT[opt.fmt] || FMT.A3, [lon, lat] = siteLL(s);
+  let n = 0; await Promise.all(situSpecs(F).map(m => mapImg(mapKey(lon, lat, m.sc, m.w, m.h)) ? 0 : loadMap(lon, lat, m.sc, m.w, m.h).then(() => n++).catch(() => 0)));
+  return n > 0;
+}
+const r3 = v => Math.round(v * 1000) / 1000;
+const levelsCode = () => { const L = levels(), g = L.find(l => l.ground) || L[0], up2 = L.filter(l => l.o >= (g ? g.o : 0)), n = up2.length; if (!n) return ''; const c = /comble/i.test(up2[n - 1].n) || roomsOf(up2[n - 1].id).some(r => r.type === 'combles'); return n === 1 ? 'Plain-pied' : c ? (n === 2 ? 'R+C' : `R+${n - 2}+C`) : `R+${n - 1}` };
+function situSheet(opt, F) {
+  const s = site(); if (!s) return null;
+  const [lon, lat] = siteLL(s), M = situSpecs(F), sel = s.data.parcels.filter(x => s.sel.includes(x.id));
+  let body = '';
+  M.forEach((m, j) => {
+    const href = mapImg(mapKey(lon, lat, m.sc, m.w, m.h)), cx = m.x + m.w / 2, cy = m.y + m.h / 2;
+    body += href ? `<image x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" preserveAspectRatio="none" href="${href}"/>` : Rc(m.x, m.y, m.w, m.h, 0, '#eee') + T(cx, cy + 12, 'Fond de carte non chargé (connexion ?)', { fs: 2.6, a: 'middle', c: '#666' });
+    body += Rc(m.x, m.y, m.w, m.h, .35);
+    const r = j ? 2.4 : 4;
+    body += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#d00000" stroke-width=".7"/>` + Ln(cx - r - 3, cy, cx - r + 1, cy, .5).replace('#000', '#d00000') + Ln(cx + r - 1, cy, cx + r + 3, cy, .5).replace('#000', '#d00000') + Ln(cx, cy - r - 3, cx, cy - r + 1, .5).replace('#000', '#d00000') + Ln(cx, cy + r - 1, cx, cy + r + 3, .5).replace('#000', '#d00000');
+    body += T(m.x, m.y + m.h + 5, up(m.t), { fs: j ? 2.6 : 3.4, b: 1 }) + T(m.x, m.y + m.h + (j ? 8.4 : 9), `Échelle 1:${m.sc.toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')}`, { fs: 2 }) + T(m.x + m.w, m.y + m.h + 5, '© IGN — Plan IGN', { fs: 1.6, a: 'end', c: '#333' });
+    if (j) body += scaleBar(m.x, m.y + m.h + 11.5, m.sc, m.w - 10);
+  });
+  const m2 = M[1]; let ty = m2.y + m2.h + 26;
+  const line = (t, o = {}) => { body += T(m2.x, ty, t, { fs: 2.2, ...o }); ty += 4 };
+  line('ADRESSE DU TERRAIN', { b: 1, fs: 2.2 }); ty += .5;
+  for (const t of (opt.addr || s.label || '').split(/,\s*/)) line(t);
+  ty += 2; line('RÉFÉRENCES CADASTRALES', { b: 1 }); ty += .5;
+  for (const x of sel) line(`Section ${x.s} n° ${x.n} — ${x.c.toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} m²`);
+  ty += 2; line('COORDONNÉES (WGS 84)', { b: 1 }); ty += .5; line(`${lat.toFixed(5).replace('.', ',')} N   ${Math.abs(lon).toFixed(5).replace('.', ',')} ${lon < 0 ? 'O' : 'E'}`);
+  const mid = (y, px, X1) => { let o = ''; y += 6; o += T(px, y, 'SITUATION', { fs: 2.2, b: 1 }); for (const t of ['Le cercle rouge repère le terrain.', 'Plan IGN : fond cartographique de', 'l\'Institut national de l\'information', 'géographique et forestière.']) { y += 3.4; o += T(px, y, t, { fs: 1.9, c: '#333' }) } return o };
+  const leg = [[`<circle cx="5" cy="1.7" r="1.6" fill="none" stroke="#d00000" stroke-width=".5"/>`, 'Emplacement du terrain']];
+  return { sc: 5000, p: { title: 'Plan de situation', view: '', body, mid, legend: leg, note: ATTRIB, north: 0 } };
+}
+function masseSheet(opt, F) {
+  const s = site(); if (!s) return null;
+  const { X0, Y0, X1, Y1 } = DA(F), W = X1 - X0, H = Y1 - Y0 - 14, D = s.data, house = houseOnSite(s), sel = D.parcels.filter(x => s.sel.includes(x.id));
+  const all = [...house.P, ...sel.flatMap(x => x.r.map(pts))]; if (!all.length) return null;
+  let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9; for (const P of all) for (const [x, y] of P) { bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x); by1 = Math.max(by1, y) }
+  const mg = 6, rw = bx1 - bx0 + 2 * mg, rh = by1 - by0 + 2 * mg;
+  const sc = [100, 200, 500, 1000, 2000].find(v => rw * 1000 / v <= W && rh * 1000 / v <= H) || 2000, k = 1000 / sc, q = 1 / k;
+  const vw = W / k, vh = H / k, cx = (bx0 + bx1) / 2, cy = (by0 + by1) / 2, vx0 = cx - vw / 2, vy0 = cy - vh / 2, inV = (x, y) => x > vx0 && x < vx0 + vw && y > vy0 && y < vy0 + vh;
+  const path = P => 'M' + P.map(p => `${r3(p[0])} ${r3(p[1])}`).join('L') + 'Z', lpath = P => 'M' + P.map(p => `${r3(p[0])} ${r3(p[1])}`).join('L');
+  let o = `<defs><clipPath id="mclip"><rect x="${vx0}" y="${vy0}" width="${vw}" height="${vh}"/></clipPath><pattern id="hpm" width="${1.2 * q}" height="${1.2 * q}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${1.2 * q}" height="${1.2 * q}" fill="#fff"/><path d="M0 0V${1.2 * q}" stroke="#000" stroke-width="${.3 * q}"/></pattern></defs><g clip-path="url(#mclip)">`;
+  // voies
+  for (const r of D.roads) o += `<path d="${lpath(pts(r.l))}" fill="none" stroke="#000" stroke-width="${r.w + .5 * q}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  for (const r of D.roads) o += `<path d="${lpath(pts(r.l))}" fill="none" stroke="#efefef" stroke-width="${r.w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  // parcellaire voisin
+  for (const x of D.parcels) o += x.r.map(f => `<path d="${path(pts(f))}" fill="none" stroke="#777" stroke-width="${.15 * q}"/>`).join('');
+  // bâti voisin (sans le bâtiment existant remplacé par la maquette)
+  const base = baseBuilding(s);
+  for (const b of D.bati) if (b !== base) o += b.r.map(f => `<path d="${path(pts(f))}" fill="#d9d9d9" stroke="#444" stroke-width="${.2 * q}"/>`).join('');
+  // terrasses, maison
+  for (const P of house.ext) o += `<path d="${path(P)}" fill="#fff" stroke="#000" stroke-width="${.25 * q}" stroke-dasharray="${1.5 * q} ${1 * q}"/>`;
+  o += house.P.map(P => `<path d="${path(P)}" fill="none" stroke="#000" stroke-width="${1 * q}" stroke-linejoin="round"/>`).join('');
+  o += house.P.map(P => `<path d="${path(P)}" fill="url(#hpm)" stroke="none"/>`).join('');
+  // limites du terrain
+  const E = selEdges(s), dash = ` stroke-dasharray="${5 * q} ${1.2 * q} ${.8 * q} ${1.2 * q}"`;
+  for (const [a, b] of E) o += Ln(a[0], a[1], b[0], b[1], .5 * q, dash);
+  const pc = centroid(sel.length ? pts(sel[0].r[0]) : [[cx, cy]]);
+  const along = (a, b, txt, off, fs, extra = {}) => { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; let ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang <= -90) ang += 180; const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L; const x = m[0] + nx * off, y = m[1] + ny * off; return T(x, y, txt, { fs, a: 'middle', tr: `rotate(${ang.toFixed(2)} ${x} ${y})`, ...extra }) };
+  for (const [a, b] of E) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L * k < 9) continue; const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L, out = (m[0] + nx - pc[0]) ** 2 + (m[1] + ny - pc[1]) ** 2 > (m[0] - nx - pc[0]) ** 2 + (m[1] - ny - pc[1]) ** 2 ? 1 : -1; o += along(a, b, n2(L), out * 1.6 * q + (out > 0 ? .7 * q : .1 * q), 1.9 * q, { c: '#333' }) }
+  // distances aux limites
+  for (const d of limitDims(s)) {
+    const a = d.p, b = d.q, L = d.d, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, t = 1.1 * q;
+    o += Ln(a[0], a[1], b[0], b[1], .18 * q);
+    for (const p2 of [a, b]) o += Ln(p2[0] - (ux - uy) * t, p2[1] - (uy + ux) * t, p2[0] + (ux - uy) * t, p2[1] + (uy + ux) * t, .35 * q);
+    if (L * k > 4) o += along(a, b, n2(L), -.8 * q, 2.1 * q, { b: 1 }); else o += T(b[0] + 1.5 * q, b[1], n2(L), { fs: 2.1 * q, b: 1 });
+  }
+  // noms de voies
+  const named = new Map(); for (const r of D.roads) if (r.n) { const P = pts(r.l); for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (!inV(m[0], m[1])) continue; const cur = named.get(r.n); if (!cur || L > cur.L) named.set(r.n, { a, b, L }) } }
+  for (const [n, g] of named) if (g.L * k > n.length * 2.4 * .55 + 4) o += along(g.a, g.b, up(n), -.85 * q, 2.4 * q, { it: 1 });
+  // numéros des parcelles voisines
+  for (const x of D.parcels) if (!s.sel.includes(x.id)) { const P = pts(x.r[0]), c = centroid(P); if (inV(c[0], c[1]) && Math.abs(polyArea(P)) * k * k > 120 && inPoly(c, P) && !house.P.some(Q => inPoly(c, Q))) o += T(c[0], c[1] + .7 * q, x.n, { fs: 2 * q, a: 'middle', c: '#555' }) }
+  o += '</g>';
+  // étiquette des parcelles du terrain : point libre le plus loin de la maison
+  const HE = house.P.flatMap(P => P.map((p, i) => [p, P[(i + 1) % P.length]]));
+  const dH = p => HE.reduce((m, [a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)) : 0; return Math.min(m, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)) }, 1e9);
+  for (const x of sel) { const P = pts(x.r[0]); let bx = 1e9, by = 1e9, ex = -1e9, ey = -1e9; for (const [px, py] of P) { bx = Math.min(bx, px); by = Math.min(by, py); ex = Math.max(ex, px); ey = Math.max(ey, py) } let best = centroid(P), bd = -1; const st = Math.max(.5, (ex - bx) / 30); for (let y = by; y < ey; y += st) for (let x2 = bx; x2 < ex; x2 += st) { const pt = [x2, y]; if (!inPoly(pt, P) || house.P.some(Q => inPoly(pt, Q))) continue; const dd = Math.min(dH(pt), 6) + Math.min(...P.map((a, i) => { const b = P[(i + 1) % P.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((pt[0] - a[0]) * dx + (pt[1] - a[1]) * dy) / L2)) : 0; return Math.hypot(pt[0] - a[0] - t * dx, pt[1] - a[1] - t * dy) }), 4); if (dd > bd) { bd = dd; best = pt } } o += T(best[0], best[1], `${x.s} ${x.n}`, { fs: 3.2 * q, a: 'middle', b: 1 }) + T(best[0], best[1] + 3.6 * q, `${x.c.toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} m²`, { fs: 2.2 * q, a: 'middle' }) }
+  // étiquette de la maison
+  if (house.P.length) {
+    const hb = house.P.flat(), hx = hb.reduce((a, p) => a + p[0], 0) / hb.length, hy = hb.reduce((a, p) => a + p[1], 0) / hb.length, RM = roofModel(), z = altSol(s);
+    const t1 = `MAISON ${levelsCode()}`.trim(), t2 = RM ? `Faîtage ${alt(RM.ridge + RM.th)}` : '', t3 = z != null ? `±0,00 = env. ${z.toFixed(2).replace('.', ',')} NGF` : '';
+    const lines = [[t1, 2.6, 1], [t2, 2, 0], [t3, 2, 0]].filter(l => l[0]), bw = Math.max(...lines.map(l => l[0].length * l[1] * .55)) + 3, bh = lines.length * 3.4 + 1.6;
+    let lx = hx, ly = hy; const hX = hb.map(p => p[0]), hY = hb.map(p => p[1]), hw = (Math.max(...hX) - Math.min(...hX)) * k, hh = (Math.max(...hY) - Math.min(...hY)) * k;
+    if (bw > hw * .85 || bh > hh * .85) { lx = Math.max(...hX) + (bw / 2 + 6) * q; ly = hy - (bh / 2 + 4) * q; o += Ln(hx, hy, lx - bw * q / 2, ly + bh * q / 2, .18 * q) + `<circle cx="${hx}" cy="${hy}" r="${.5 * q}" fill="#000"/>` }
+    o += Rc(lx - bw * q / 2, ly - bh * q / 2, bw * q, bh * q, .25 * q, '#fff');
+    lines.forEach(([t, f, b], i) => { o += T(lx, ly - bh * q / 2 + (2.9 + i * 3.4) * q, t, { fs: f * q, a: 'middle', b }) });
+  }
+  const body = `<g transform="translate(${X0 - vx0 * k} ${Y0 - vy0 * k}) scale(${k})">${o}</g>` + Rc(X0, Y0, W, H, .35) + T(X0, Y0 + H + 6, 'PLAN DE MASSE', { fs: 4.2, b: 1 }) + Ln(X0, Y0 + H + 7.4, X0 + 40, Y0 + H + 7.4, .5) + T(X0, Y0 + H + 11.4, `Échelle 1:${sc}`, { fs: 2.6 });
+  const tot = sel.reduce((a, x) => a + x.c, 0), Em = emprise(), HS = houseSurf(), z = altSol(s);
+  const mid = (y, px, X1) => {
+    let r = ''; const c2 = X1 - 5; y += 6; r += T(px, y, 'TERRAIN', { fs: 2.2, b: 1 }); y += 1.5; r += Ln(px, y, c2, y, .25);
+    const row = (a, b, bo = 0) => { y += 4.1; r += T(px, y - 1, a, { fs: 2.1, b: bo }) + T(c2, y - 1, b, { fs: 2.1, a: 'end', b: bo }) };
+    for (const x of sel) row(`Parcelle ${x.s} ${x.n}`, `${x.c.toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} m²`);
+    row('Superficie du terrain', `${tot.toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} m²`, 1);
+    y += 1.5; r += Ln(px, y, c2, y, .25);
+    row('Emprise au sol de la maison', `${n2(Em)} m²`); row('Surface de plancher', `${n2(HS.sdp)} m²`); row('Emprise / terrain', tot ? `${Math.round(Em / tot * 100)} %` : '—');
+    if (z != null) row('Altitude du sol (env.)', `${z.toFixed(2).replace('.', ',')} NGF`);
+    y += 1.5; r += Ln(px, y, c2, y, .25);
+    for (const t of ['Limites d\'après le plan cadastral (PCI), sans valeur', 'de bornage. Distances aux limites mesurées sur ce fond.', 'Altitude d\'après la BD TOPO (précision métrique).']) { y += 2.8; r += T(px, y, t, { fs: 1.6, it: 1, c: '#333' }) }
+    return r;
+  };
+  const leg = [[Ln(0, 1.7, 10, 1.7, .5, ' stroke-dasharray="3 .8 .5 .8"'), 'Limite du terrain (cadastre)'], [Rc(0, 0, 10, 3.4, .6, '#fff') + hatchRect([0, 1.7], [10, 1.7], 3.4, 1), 'Maison (d\'après la maquette)'], [Rc(0, 0, 10, 3.4, .2, '#d9d9d9'), 'Bâti voisin (BD TOPO)'], [Rc(0, .4, 10, 2.6, .3, '#efefef'), 'Voie'], [Ln(0, 1.7, 10, 1.7, .18) + Ln(-.6, 2.3, .6, 1.1, .35) + Ln(9.4, 2.3, 10.6, 1.1, .35), 'Distance à la limite (m)']];
+  return { sc, p: { title: 'Plan de masse', view: '', body, mid, legend: leg, note: ATTRIB, north: 0 } };
+}
+
 export function pages(opt = popt()) {
   const L = printLevels(opt), F = FMT[opt.fmt] || FMT.A3, sc = pickScale(L.map(l => l.id), F);
-  const extra = [];
+  const extra = [], pre = [];
+  if (L.length && site()) { if (opt.situ) { const x = situSheet(opt, F); if (x) pre.push(x) } if (opt.masse) { const x = masseSheet(opt, F); if (x) pre.push(x) } }
   if (L.length && opt.elev) extra.push(...elevSheets(opt, F));
   if (L.length && opt.sect) { const S2 = sectSheet(opt, F); if (S2) extra.push(S2) }
-  const N = L.length + extra.length;
-  return { sc, L, svgs: [...L.map((l, i) => pageSvg(l, i, N, sc, opt)), ...extra.map((x, j) => sheet(opt, x.sc, L.length + j, N, x.p))] };
+  const N = pre.length + L.length + extra.length, P0 = pre.length;
+  return { sc, L, svgs: [...pre.map((x, j) => sheet({ ...opt, north: 0 }, x.sc, j, N, x.p)), ...L.map((l, i) => pageSvg(l, P0 + i, N, sc, opt)), ...extra.map((x, j) => sheet(opt, x.sc, P0 + L.length + j, N, x.p))] };
 }
 export async function downloadPdf() {
-  const opt = popt(), { svgs, L, sc } = pages(opt), F = FMT[opt.fmt] || FMT.A3;
+  const opt = popt(); if (site() && opt.situ) { toast('Chargement du fond de carte…', false); await prepareMaps(opt) }
+  const { svgs, L, sc } = pages(opt), F = FMT[opt.fmt] || FMT.A3;
   if (!svgs.length) { toast('Rien à exporter : tracez d\'abord des pièces ou des murs.', false); return }
   toast('Préparation du PDF…', false);
   const [{ jsPDF }] = await Promise.all([import('jspdf'), import('svg2pdf.js')]);
@@ -363,6 +479,7 @@ export async function downloadPdf() {
 
 // ------------------------------------------------------------------ fiche
 export function vPrint() {
+  const o0 = popt(); if (site() && o0.situ) prepareMaps(o0).then(n => { if (n && S.v.k === 'print') import('./panels').then(m => m.sheet()) });
   const o = popt(), all = levels().filter(l => roomsOf(l.id).length || wallsOf(l.id).length), { sc, svgs } = pages(o), ro = S.ro ? ' disabled' : '';
   const sel = (k, opts, v) => `<select class="f" data-pf="${k}"${ro}>${Object.entries(opts).map(([a, b]) => `<option value="${a}"${a === v ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
   return `${back('Plan')}<p class="kick">Document</p><h2>Plans en PDF</h2>
@@ -379,13 +496,17 @@ export function vPrint() {
    <label class="full">Maître d'ouvrage<input class="f" data-pf="mo" placeholder="Nom du propriétaire" value="${esc(o.mo)}"${ro}></label>
    <label class="full">Adresse du chantier<input class="f" data-pf="addr" placeholder="12 rue des Lilas, 44000 Nantes" value="${esc(o.addr)}"${ro}></label></div>
   <label class="chkl"><input type="checkbox" data-pf="inner"${o.inner ? ' checked' : ''}${ro}> Cotes intérieures des pièces</label>
+  <h3>Situation et plan de masse</h3>
+  ${site() ? `<label class="chkl"><input type="checkbox" data-pf="situ"${o.situ ? ' checked' : ''}${ro}> Plan de situation (fond Plan IGN, 1:5000 et 1:25000)</label>
+  <label class="chkl"><input type="checkbox" data-pf="masse"${o.masse ? ' checked' : ''}${ro}> Plan de masse (parcelle, bâti voisin, distances aux limites)</label>
+  <button class="b w" data-gosite>Terrain et cadastre : ${esc(site().label)}</button>` : `<p class="note">Indiquez l'adresse du bien pour retrouver sa parcelle sur le cadastre et ajouter ces deux planches.</p><button class="b w" data-gosite>Situer la maison sur le cadastre</button>`}
   <h3>Façades et coupe</h3>
   <label class="chkl"><input type="checkbox" data-pf="elev"${o.elev ? ' checked' : ''}${ro}> Planche des façades (4 élévations)</label>
   <label class="chkl"><input type="checkbox" data-pf="sect"${o.sect ? ' checked' : ''}${ro}> Coupe A-A (trait de coupe reporté sur les plans)</label>
   ${o.sect ? `<div class="fg"><label>Sens de la coupe${sel('cutDir', { auto: 'Automatique (par l\'escalier)', x: 'Trait vertical sur le plan', y: 'Trait horizontal sur le plan' }, o.cutDir || 'auto')}</label>
    <label>Position (m, vide = auto)<input class="f" type="number" step=".1" inputmode="decimal" data-pf="cutAt" placeholder="auto" value="${esc(o.cutAt ?? '')}"${ro}></label></div>` : ''}
   <p class="note">L'échelle est choisie pour que tous les niveaux tiennent sur la planche (1:50 si possible, sinon 1:100). Nord : 0 = vers le haut du plan, sens des aiguilles d'une montre.</p>
-  <p class="note">Cotes et surfaces sont prises aux faces des murs, d'après les épaisseurs du niveau (fiche du plan) : faites-les vérifier sur place avant de commander ou de construire. Façades et coupe sont déduites de la maquette (toiture schématique à deux pans, terrain supposé plat) : pour un permis de construire, il faudra aussi un plan de situation et un plan de masse.</p>`;
+  <p class="note">Cotes et surfaces sont prises aux faces des murs, d'après les épaisseurs du niveau (fiche du plan) : faites-les vérifier sur place avant de commander ou de construire. Façades et coupe sont déduites de la maquette (toiture schématique à deux pans, terrain supposé plat). Plan de situation et plan de masse viennent des données publiques de l'IGN.</p>`;
 }
 function setOpt(patch) { const M = meta(); commit('', () => put('meta', { ...M, id: 'house', print: { ...popt(), ...patch } })) }
 

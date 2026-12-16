@@ -342,3 +342,8 @@ label.b{display:inline-flex;align-items:center;justify-content:center}
 .stab td{padding:6px 0;border-bottom:1px solid var(--rule)}
 .stab th:not(:first-child),.stab td:not(:first-child){text-align:right}
 .facts.f3{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* Terrain et cadastre */
+.srow{display:flex;gap:8px;margin-top:10px}.srow .f{flex:1;min-width:0}
+.slist{margin-top:8px;display:grid;gap:4px}.slist .lr{width:100%;text-align:left;cursor:pointer;background:none;border:0;border-bottom:1px solid var(--rule);padding:8px 2px;font:inherit;color:inherit}
+.smap{width:100%;height:auto;aspect-ratio:1/1;max-height:420px;display:block;margin-top:10px;border:1px solid var(--rule);border-radius:10px;background:#f4f1ea;touch-action:none}
+.note.warn{color:#b23a1e}
