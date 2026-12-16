@@ -3,7 +3,7 @@
    placement de la maison sur sa parcelle. Coordonnées locales en mètres autour de l'adresse, y vers le sud
    (même sens que le plan). Les données récupérées sont gardées dans la maison (meta.site) : le plan de masse
    s'imprime ensuite sans réseau. Seul le fond de carte du plan de situation est chargé à la demande. */
-import { C, S, esc, levels, roomsOf, rpts, meta } from './state';
+import { C, S, esc, levels, roomsOf, rpts, meta, toU, fromU, unit, UNITS } from './state';
 import { wallModel } from './thick';
 import { commit, put, toast } from './save';
 
@@ -137,6 +137,9 @@ export function selEdges(s = site()) {
   for (const P of R) for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < .01) continue; E.push([a, b]); const k1 = key(a, b), k2 = key(b, a); cnt.set(k1, (cnt.get(k1) || 0) + 1); cnt.set(k2, (cnt.get(k2) || 0) + 1) }
   return E.filter(([a, b]) => cnt.get(key(a, b)) < 2);
 }
+const CARD8 = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
+/** Direction d'un vecteur du terrain (nord en haut, y vers le sud). */
+export const compass = (x, y) => CARD8[((Math.round(Math.atan2(x, -y) / (Math.PI / 4)) % 8) + 8) % 8];
 /** Distances de la maison aux limites : la plus courte dans chacune des 4 directions de la maison. */
 export function limitDims(s = site()) {
   const north = +(meta().print || {}).north || 0, H = houseOnSite(s, north).P, E = selEdges(s), th = -north * RAD, best = {};
@@ -147,9 +150,11 @@ export function limitDims(s = site()) {
     if (!m || m.d < .05 || m.d > 40) continue;
     if (H.some(P => inPoly(m.q, P))) continue;
     const ang = Math.atan2(m.q[1] - m.p[1], m.q[0] - m.p[0]) - th, k = ((Math.round(ang / (Math.PI / 2)) % 4) + 4) % 4;
-    if (!best[k] || m.d < best[k].d) best[k] = m;
+    if (!best[k] || m.d < best[k].d) best[k] = { ...m, k, a, b, dir: compass(m.q[0] - m.p[0], m.q[1] - m.p[1]) };
   }
-  return Object.values(best);
+  const out = Object.values(best).sort((x, y) => x.k - y.k), seen = {};
+  for (const x of out) { seen[x.dir] = (seen[x.dir] || 0) + 1; if (seen[x.dir] > 1) x.dir += ` (${seen[x.dir]})` }
+  return out;
 }
 
 // ------------------------------------------------------------------ fond de carte (plan de situation)
@@ -179,6 +184,30 @@ let found = [], busy = '', err = '';
 const setSite = (patch, msg = '') => { const M = meta(); commit(msg, () => put('meta', { ...M, id: 'house', ...patch })) };
 const north = () => +(meta().print || {}).north || 0;
 
+/** Décale la maison pour que sa distance à la limite k vaille D (m). Si une autre limite non parallèle a été cotée
+    juste avant (s.fix), sa distance est conservée : on résout les deux contraintes ensemble. */
+export function setLimitDist(s, k, D) {
+  if (!(D >= 0)) return null;
+  const r3 = v => Math.round(v * 1000) / 1000, keep = s.fix !== k ? s.fix : undefined, D2 = keep !== undefined ? (limitDims(s).find(x => x.k === keep) || {}).d : undefined;
+  let cur = { ...s };
+  for (let it = 0; it < 5; it++) {
+    const L = limitDims(cur), m = L.find(x => x.k === k); if (!m) return it ? { dx: cur.dx, dy: cur.dy, fix: k } : null;
+    const n = [(m.p[0] - m.q[0]) / m.d, (m.p[1] - m.q[1]) / m.d], e = D - m.d, f = D2 !== undefined ? L.find(x => x.k === keep) : null;
+    let t = [n[0] * e, n[1] * e];
+    if (f) { const g = [(f.p[0] - f.q[0]) / f.d, (f.p[1] - f.q[1]) / f.d], e2 = D2 - f.d, det = n[0] * g[1] - n[1] * g[0]; if (Math.abs(det) > .25) t = [(e * g[1] - e2 * n[1]) / det, (e2 * n[0] - e * g[0]) / det] }
+    cur = { ...cur, dx: r3((cur.dx || 0) + t[0]), dy: r3((cur.dy || 0) + t[1]) };
+    if (Math.hypot(t[0], t[1]) < .0005) break;
+  }
+  return { dx: cur.dx, dy: cur.dy, fix: k };
+}
+/** Nord du plan qui rend la maison parallèle à la limite k (plus petite rotation). */
+export function parallelNorth(s, k) {
+  const m = limitDims(s).find(x => x.k === k); if (!m) return null;
+  const ea = Math.atan2(m.b[1] - m.a[1], m.b[0] - m.a[0]) / RAD, ha = mainAngle(houseOnSite(s).P);
+  let d = ((ea - ha) % 90 + 90) % 90; if (d > 45) d -= 90;
+  return Math.round((north() - d) * 100) / 100;
+}
+
 function miniMap(s) {
   const { parcels, bati, roads } = s.data, H = houseOnSite(s), all = [...H.P, ...s.data.parcels.filter(x => s.sel.includes(x.id)).flatMap(x => x.r.map(pts))], b = bbox(all.length ? all : [[[-20, -20], [20, 20]]]), m = 12;
   const vb = [b.x0 - m, b.y0 - m, b.x1 - b.x0 + 2 * m, b.y1 - b.y0 + 2 * m], u = Math.max(vb[2], vb[3]) / 400;
@@ -190,8 +219,10 @@ function miniMap(s) {
   for (const x of bati) o += `<path d="${x.r.map(f => path(pts(f))).join('')}" fill="#c9c4b9" stroke="#8d877a" stroke-width="${.6 * u}" pointer-events="none"/>`;
   for (const x of parcels) if (s.sel.includes(x.id)) { const c = centroid(pts(x.r[0])); o += `<text x="${c[0]}" y="${c[1]}" font-size="${11 * u}" text-anchor="middle" fill="#8a5a2b" pointer-events="none" font-weight="600">${esc(x.s + ' ' + x.n)}</text>` }
   o += `<g data-shouse style="cursor:move">${H.ext.map(P => `<path d="${path(P)}" fill="none" stroke="#c0392b" stroke-width="${1.2 * u}" stroke-dasharray="${4 * u} ${3 * u}"/>`).join('')}${H.P.map(P => `<path d="${path(P)}" fill="#c0392b" fill-opacity=".55" stroke="#c0392b" stroke-width="${.8 * u}"/>`).join('')}</g>`;
+  for (const d of limitDims(s)) { const mx = (d.p[0] + d.q[0]) / 2, my = (d.p[1] + d.q[1]) / 2, tw = (fmtD(d.d).length * 6.3 + 10) * u; o += `<line x1="${d.p[0]}" y1="${d.p[1]}" x2="${d.q[0]}" y2="${d.q[1]}" stroke="#1d1d1f" stroke-width="${1.2 * u}" pointer-events="none"/><circle cx="${d.q[0]}" cy="${d.q[1]}" r="${2.2 * u}" fill="#1d1d1f" pointer-events="none"/><g pointer-events="none"><rect x="${mx - tw / 2}" y="${my - 8 * u}" width="${tw}" height="${15 * u}" rx="${3 * u}" fill="#fff" stroke="#1d1d1f" stroke-width="${.8 * u}"/><text x="${mx}" y="${my + 3.5 * u}" font-size="${10.5 * u}" text-anchor="middle" font-weight="600" fill="#1d1d1f">${esc(fmtD(d.d))}</text></g>` }
   return o + '</svg>';
 }
+const fmtD = v => toU(v).toLocaleString('fr-FR', { maximumFractionDigits: UNITS[unit()].dec }) + '\u202f' + unit();
 
 export function vSite() {
   const s = site(), ro = S.ro ? ' disabled' : '', M = meta();
@@ -205,8 +236,12 @@ export function vSite() {
     const sel = s.data.parcels.filter(x => s.sel.includes(x.id)), tot = sel.reduce((a, x) => a + x.c, 0), E = emprise(), z = altSol(s);
     h += `<h3>${esc(s.label)}</h3>${miniMap(s)}
     <p class="note">Cliquez sur une parcelle pour l'ajouter au terrain ou la retirer. Faites glisser la maison (en rouge) pour la placer.</p>
-    <div class="rt"><button data-srot="-5"${ro}>↺ 5°</button><button data-srot="-1"${ro}>↺ 1°</button><button data-srot="1"${ro}>↻ 1°</button><button data-srot="5"${ro}>↻ 5°</button><button data-salign${ro}>Caler sur le bâti du cadastre</button></div>
-    <p class="note">Nord du plan : ${north().toLocaleString('fr-FR')}° (la flèche du Nord des plans suit ce réglage).</p>
+    <h3>Placement précis</h3>
+    ${(() => { const D = limitDims(s); return D.length ? `<div class="sdims">${D.map(d => `<label>Limite ${esc(d.dir)}<span class="sdi"><input class="f" type="number" inputmode="decimal" min="0" step="${UNITS[unit()].step}" data-sdist="${d.k}" value="${toU(d.d)}"${ro}><em>${unit()}</em><button class="b" data-spar="${d.k}" title="Rendre la maison parallèle à cette limite"${ro}>∥</button></span></label>`).join('')}</div>
+    <p class="note">Tapez la distance voulue entre la maison et chaque limite : la maison se décale perpendiculairement à cette limite. ∥ la rend parallèle à la limite (réglez l'orientation avant les distances).</p>` : '<p class="note">Placez la maison dans le terrain pour afficher ses distances aux limites.</p>' })()}
+    <div class="sdims"><label>Orientation (Nord du plan, en degrés)<span class="sdi"><input class="f" type="number" step="0.1" inputmode="decimal" data-snorth value="${north()}"${ro}><em>°</em></span></label></div>
+    <div class="rt"><button data-srot="-1"${ro}>↺ 1°</button><button data-srot="-0.1"${ro}>↺ 0,1°</button><button data-srot="0.1"${ro}>↻ 0,1°</button><button data-srot="1"${ro}>↻ 1°</button><button data-salign${ro}>Caler sur le bâti du cadastre</button></div>
+    <p class="note">La flèche du Nord des plans, des façades et de la coupe suit cette orientation.</p>
     <div class="facts f3"><div><b>${tot.toLocaleString('fr-FR')} m²</b><span>Terrain (${sel.length} parcelle${sel.length > 1 ? 's' : ''})</span></div><div><b>${Math.round(E).toLocaleString('fr-FR')} m²</b><span>Emprise au sol</span></div><div><b>${tot ? Math.round(E / tot * 100) : '—'} %</b><span>Emprise / terrain</span></div></div>
     ${sel.map(x => `<div class="lr"><span>Parcelle ${esc(x.s)} ${esc(x.n)}<br><small>${esc(x.id)}</small></span><span class="v">${x.c.toLocaleString('fr-FR')} m²</span></div>`).join('')}
     ${z != null ? `<p class="note">Altitude du sol d'après la BD TOPO : environ ${z.toFixed(1).replace('.', ',')} m NGF (précision de l'ordre du mètre).</p>` : ''}
@@ -235,24 +270,31 @@ const rerender = () => import('./panels').then(m => m.sheet());
 
 export function init() {
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-sfind],[data-spick],[data-srot],[data-salign],[data-sclear],[data-gosite],[data-idu]'); if (!b) return; const d = b.dataset;
+    const b = e.target.closest('[data-sfind],[data-spick],[data-spar],[data-srot],[data-salign],[data-sclear],[data-gosite],[data-idu]'); if (!b) return; const d = b.dataset;
     if (d.gosite !== undefined) { S.v = { k: 'site' }; rerender(); return }
     if (S.ro) return;
     if (d.sfind !== undefined) find();
     else if (d.spick !== undefined) pick(+d.spick);
     else if (d.idu && !V.sdrag) { const s = site(); if (!s) return; const sel = s.sel.includes(d.idu) ? s.sel.filter(x => x !== d.idu) : [...s.sel, d.idu]; if (!sel.length) return; setSite({ site: { ...s, sel } }) }
-    else if (d.srot !== undefined) { const M = meta(); setSite({ print: { ...(M.print || {}), north: Math.round((north() - +d.srot) * 10) / 10 } }) }
+    else if (d.spar !== undefined) { const s = site(), n = s && parallelNorth(s, +d.spar); if (n == null) return; const M = meta(); setSite({ print: { ...(M.print || {}), north: n } }, 'Maison parallèle à la limite') }
+    else if (d.srot !== undefined) { const M = meta(); setSite({ print: { ...(M.print || {}), north: Math.round((north() - +d.srot) * 100) / 100 } }) }
     else if (d.salign !== undefined) { const s = site(), al = s && alignOn(s); if (!al) { toast('Aucun bâtiment du cadastre sous la maison', false); return } const M = meta(); setSite({ site: { ...s, dx: al.dx, dy: al.dy }, print: { ...(M.print || {}), north: al.north } }, 'Maison calée sur le bâti') }
     else if (d.sclear !== undefined) { if (confirm('Retirer le terrain (parcelles et placement) ?')) setSite({ site: null }, 'Terrain retiré') }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 's-q') find() });
+  document.addEventListener('change', e => {
+    const el = e.target, d = el.dataset || {}; if (S.ro || (d.sdist === undefined && d.snorth === undefined)) return; const s = site(); if (!s) return;
+    if (d.snorth !== undefined) { const v = parseFloat(String(el.value).replace(',', '.')); if (!isFinite(v)) { rerender(); return } const M = meta(); setSite({ print: { ...(M.print || {}), north: Math.round(((v + 180) % 360 + 360) % 360 * 100 - 18000) / 100 } }); return }
+    const v = fromU(el.value), r = isFinite(v) ? setLimitDist(s, +d.sdist, v) : null; if (!r) { rerender(); return }
+    setSite({ site: { ...s, ...r } }, 'Maison déplacée');
+  });
   // glisser la maison sur la mini-carte
   document.addEventListener('pointerdown', e => {
     const g = e.target.closest && e.target.closest('[data-shouse]'); if (!g || S.ro) return; const svg = g.ownerSVGElement, s = site(); if (!svg || !s) return;
     e.preventDefault(); const M = svg.getScreenCTM().inverse(), at = ev => { const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(M); return [p.x, p.y] }, p0 = at(e);
     V.sdrag = { p0, d: [0, 0] }; svg.setPointerCapture?.(e.pointerId);
     const mv = ev => { const p = at(ev); V.sdrag.d = [p[0] - p0[0], p[1] - p0[1]]; g.setAttribute('transform', `translate(${V.sdrag.d[0]} ${V.sdrag.d[1]})`) };
-    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); const dd = V.sdrag.d; setTimeout(() => { V.sdrag = null }, 0); if (Math.hypot(dd[0], dd[1]) > .05) setSite({ site: { ...s, dx: r2((s.dx || 0) + dd[0]), dy: r2((s.dy || 0) + dd[1]) } }) };
+    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); const dd = V.sdrag.d; setTimeout(() => { V.sdrag = null }, 0); if (Math.hypot(dd[0], dd[1]) > .05) setSite({ site: { ...s, dx: r2((s.dx || 0) + dd[0]), dy: r2((s.dy || 0) + dd[1]), fix: undefined } }) };
     addEventListener('pointermove', mv); addEventListener('pointerup', up);
   });
 }
