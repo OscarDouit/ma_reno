@@ -2,7 +2,7 @@
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 
 export const TYPES={sejour:{n:'Séjour',c:'#f2c57c'},cuisine:{n:'Cuisine',c:'#93d6b9'},chambre:{n:'Chambre',c:'#a9bdf0'},sdb:{n:'Salle de bain',c:'#86d0ea'},wc:{n:'WC',c:'#b4dfec'},
- entree:{n:'Entrée / couloir',c:'#ebc2b2'},escalier:{n:'Escalier',c:'#d4b394'},bureau:{n:'Bureau',c:'#c6b3ef'},buanderie:{n:'Buanderie / chaufferie',c:'#cad5da'},
+ entree:{n:'Entrée / couloir',c:'#ebc2b2'},escalier:{n:'Cage d\'escalier',c:'#d4b394'},bureau:{n:'Bureau',c:'#c6b3ef'},buanderie:{n:'Buanderie / chaufferie',c:'#cad5da'},
  cave:{n:'Cave',c:'#cbc2b4'},garage:{n:'Garage',c:'#bcbcbc'},combles:{n:'Combles',c:'#ebcf9f'},exterieur:{n:'Terrasse / véranda',c:'#c9dd9d'},autre:{n:'Autre',c:'#dcdcdc'}};
 export const COND={renover:'À rénover',rafraichir:'À rafraîchir',bon:'Bon état'};
 export const LOTS={demol:{n:'Démolition',c:'#9aa3ad'},toit:{n:'Toiture',c:'#7c8ce0'},menu:{n:'Menuiseries',c:'#d69a5e'},elec:{n:'Électricité',c:'#f2b600'},plomb:{n:'Plomberie',c:'#2fb3f0'},

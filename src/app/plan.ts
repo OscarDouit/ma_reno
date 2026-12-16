@@ -1,7 +1,8 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { assetSrc } from '../platform/platform';
-import { area, stairGeo } from './derive';
+import { area } from './derive';
+import { iDragEnd, iDragMove, iDragStart, itemsSvg, placeItem, hoverItem } from './items';
 import { placeDev, wiresSvg } from './elec';
 import { OK, nearWall, opGeo, opSvg, opens, placeOpen } from './openings';
 import { renderAll, sheet } from './panels';
@@ -59,13 +60,6 @@ function overlaySvg(u){let o='';const EL=NET();
   if(EL)o+=`<g opacity=".4">${(PL()?pipesSvg:wiresSvg)(id,u)}${dList(id).map(q=>dSvg(q,u,false)).join('')}</g>`;
   o+='</g>'}
  return o.replace(/data-(room|dev|op|open|circ|pt|seg)="[^"]*"/g,'')}
-/** Symbole d'escalier au plan, comme en 3D : volée, marches, limons, et flèche de montée (rond au départ, pointe à l'arrivée). */
-function stairSvg(r,u){const{ax,L,fw,n,td}=stairGeo(r,+(C.levels[r.lvl]||{}).h||2.5),cx=r.x+r.w/2,cy=r.y+r.d/2,P=(a,b)=>ax?[r.x+a,cy+b]:[cx+b,r.y+a];
- const[x0,y0]=P(0,-fw/2),[x1,y1]=P(L,fw/2),k='#5b4330';let o=`<g pointer-events="none"><rect x="${Math.min(x0,x1)}" y="${Math.min(y0,y1)}" width="${Math.abs(x1-x0)}" height="${Math.abs(y1-y0)}" fill="#fff" fill-opacity=".38" stroke="${k}" stroke-width="${1.6*u}"/>`;
- for(let i=1;i<n;i++){const[a,b]=P(i*td,-fw/2),[c,d]=P(i*td,fw/2);o+=`<path d="M${a} ${b}L${c} ${d}" stroke="${k}" stroke-opacity=".55" stroke-width="${u}"/>`}
- const[sx,sy]=P(td*.5,0),[ex,ey]=P(L-td*.35,0),h=Math.min(fw*.28,.18),[bx,by]=P(L-td*.35-h,-h*.6),[cx2,cy2]=P(L-td*.35-h,h*.6);
- o+=`<path d="M${sx} ${sy}L${ex} ${ey}M${bx} ${by}L${ex} ${ey}L${cx2} ${cy2}" fill="none" stroke="${k}" stroke-width="${2*u}" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${sx}" cy="${sy}" r="${Math.min(.06,fw*.08)}" fill="${k}"/></g>`;
- return o}
 export function drawPlan(){
  const svg=$('#plan');if(!V.drag||V.drag.mode==='pan')V.vbP=planVB();svg.setAttribute('viewBox',V.vbP.join(' '));
  const[x0,y0,w,h]=V.vbP,u=w/Math.max(1,$('#stage').clientWidth);
@@ -86,7 +80,6 @@ export function drawPlan(){
  const fs=Math.min(16*u,.45);
  for(const r of rs){const t=TYPES[r.type]||TYPES.autre,on=r.id===S.sel;
   o+=NET()?`<g pointer-events="none" opacity=".55"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="${t.c}" fill-opacity="${B?.25:.45}"/>`:`<g data-room="${esc(r.id)}" style="cursor:${S.tool==='draw'||S.tool==='wall'?'crosshair':'move'}"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="${t.c}" fill-opacity="${B?(on?.6:.32):on?.95:.75}"/>`;
-  if(r.type==='escalier')o+=stairSvg(r,u);
   if(r.type==='exterieur')o+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="url(#hx)"/>`;
   o+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="none" stroke="#16171b" stroke-width="${r.type==='exterieur'?2*u:Math.max(.1,5*u)}"${r.type==='exterieur'?` stroke-dasharray="${6*u} ${4*u}"`:''}/>`;
   if(r.n){const f=Math.max(9*u,Math.min(fs,r.w/Math.max(4,r.n.length*.62),r.d/3.2));
@@ -95,7 +88,7 @@ export function drawPlan(){
   o+='</g>';
  }
  o+=overlaySvg(u);
- const T0=Math.max(.1,5*u),EL=NET();o+=EL?`<g pointer-events="none">${wallsSvg(cur.id,u,true)}</g>`:wallsSvg(cur.id,u,false);
+ const T0=Math.max(.1,5*u),EL=NET();o+=EL?`<g pointer-events="none">${wallsSvg(cur.id,u,true)}</g>`:wallsSvg(cur.id,u,false);o+=itemsSvg(cur.id,u,EL);
  if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:q,wu=wallUnder(oo);o+=opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,oo.id===S.selO?'on':'')}if(EL)o+='</g>';
  if(EL){o+=(PL()?pipesSvg:wiresSvg)(cur.id,u);for(const q of dList(cur.id)){const dd=V.drag&&V.drag.id===q.id?V.drag.r:q;o+=dSvg(dd,u,dd.id===S.selD)}
   if(S.hov&&S.tool==='dev'&&!V.drag)o+=`<g opacity=".6" pointer-events="none">${dSvg({id:'_g',kind:dKind(),x:S.hov.x,y:S.hov.y,wd:S.hov.wd,st:'neuf'},u,false).replace(/data-dev="[^"]*"/,'')}</g>`}
@@ -129,8 +122,9 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;
  if(d.mode==='bg'){const l=C.levels[S.lvl];if(l&&l.bg&&(d.r.x!==d.o.x||d.r.y!==d.o.y)){const x=Math.round(d.r.x*100)/100,y=Math.round(d.r.y*100)/100;commit('Calque déplacé',()=>put('levels',{...l,bg:{...l.bg,x,y}}))}else drawPlan();return}
  if(d.mode==='wall'){if(d.moved&&V.wc&&V.whov){addWall(V.whov);endChain()}toolsUI();drawPlan();return}
  if(d.mode==='wend'||d.mode==='wmove'){wDragEnd(d);return}
+ if(d.mode==='imove'){iDragEnd(d);return}
  if(d.mode==='omove'){const o=C.openings[d.id];if(o&&d.moved&&['x','y','dir','side'].some(k=>d.r[k]!==d.o[k]))commit('Ouverture déplacée',()=>put('openings',{...o,dir:d.r.dir,x:d.r.x,y:d.r.y,side:d.r.side}));else drawPlan();return}
- if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(d.keep){drawPlan();toolsUI();return}if(!d.moved&&(S.sel||S.selD||S.selW)){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
+ if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(d.keep){drawPlan();toolsUI();return}if(!d.moved&&(S.sel||S.selD||S.selW||S.v.k==='item')){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
  if(d.mode==='dmove'){const q=C[DC()][d.id];if(q&&d.moved&&(d.r.x!==d.o.x||d.r.y!==d.o.y))commit('Appareil déplacé',()=>put(DC(),{...q,x:d.r.x,y:d.r.y,wd:d.r.wd}));else drawPlan();return}
  if(d.mode==='new'){d.r.w=r3(d.r.w);d.r.d=r3(d.r.d);if(d.r.w>=.5&&d.r.d>=.5){const n=roomsOf(S.lvl).length+1,id=uid('r');
    S.sel=id;S.v={k:'room',id};S.tool='select';
@@ -165,6 +159,11 @@ $('#plan').addEventListener('pointerdown',e=>{
   if(!V.wc){V.wc={a:[q.x,q.y],s:[q.x,q.y]};V.drag={mode:'wall',c:{x:e.clientX,y:e.clientY},moved:false};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}}
   else if(addWall(q))endChain();
   toolsUI();drawPlan();return}
+ if(S.tool==='stair'){placeItem(p,pu());return}
+ const gi=e.target.closest('[data-item]');
+ if(S.tool==='select'&&gi&&!h&&C.items[gi.dataset.item]){const id=gi.dataset.item;S.sel=null;S.selO=null;S.selW=null;if(S.v.k!=='item'||S.v.id!==id){S.v={k:'item',id};sheet()}
+  V.drag=iDragStart(id,p);try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}
+ if(S.v.k==='item'&&S.tool==='select'&&g){S.v={k:'home'}}
  const gw=e.target.closest('[data-wall]'),wh=e.target.closest('[data-wh]');
  if(S.tool==='select'&&wh&&S.selW&&C.walls[S.selW]){V.drag=wDragStart(S.selW,wh.dataset.wh,p);try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}
  if(S.tool==='select'&&gw&&!h&&C.walls[gw.dataset.wall]){const id=gw.dataset.wall;if(S.selW!==id||S.v.k!=='wall'){S.selW=id;S.sel=null;S.selO=null;S.v={k:'wall',id};sheet()}
@@ -193,6 +192,8 @@ $('#plan').addEventListener('pointermove',e=>{
   if(V.drag&&!V.drag.moved&&Math.hypot(e.clientX-V.drag.c.x,e.clientY-V.drag.c.y)>8)V.drag.moved=true;
   if(!V.whov||q.x!==V.whov.x||q.y!==V.whov.y||q.k!==V.whov.k){V.whov=q;drawPlan()}return}
  if(V.drag&&(V.drag.mode==='wend'||V.drag.mode==='wmove')){wDragMove(V.drag,pt(e),pu(),e.shiftKey);drawPlan();return}
+ if(V.drag&&V.drag.mode==='imove'){iDragMove(V.drag,pt(e),pu());drawPlan();return}
+ if(!V.drag&&S.tool==='stair'&&!NET()&&S.ready&&C.levels[S.lvl]){hoverItem(pt(e),pu());drawPlan();return}
  if(!V.drag)return;
  if(V.drag.mode==='omove'){const p=pt(e);if(!V.drag.moved&&Math.hypot(p.x-V.drag.p.x,p.y-V.drag.p.y)<.04)return;V.drag.moved=true;const nw=nearWall(p,+V.drag.o.w||.8);
   if(nw){V.drag.r={...V.drag.r,dir:nw.dir,x:nw.x,y:nw.y,side:nw.dir===V.drag.o.dir?V.drag.r.side:nw.side}}drawPlan();return}

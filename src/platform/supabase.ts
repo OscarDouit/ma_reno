@@ -11,7 +11,7 @@ const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 export const sb: SupabaseClient | null =
   URL_ && KEY ? createClient(URL_, KEY, { auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: true } }) : null;
 
-export const COLLS = ['levels', 'rooms', 'tasks', 'openings', 'elec', 'circuits', 'plomb', 'walls', 'meta'] as const;
+export const COLLS = ['levels', 'rooms', 'tasks', 'openings', 'elec', 'circuits', 'plomb', 'walls', 'items', 'meta'] as const;
 /** Identifiant de cet onglet : on ignore l'écho de nos propres écritures. */
 const CLIENT = Math.random().toString(36).slice(2, 12);
 

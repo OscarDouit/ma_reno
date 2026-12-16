@@ -20,9 +20,10 @@ import * as panels from './app/panels';
 import * as nav from './app/nav';
 import * as boot from './app/boot';
 import * as walls from './app/walls';
+import * as items from './app/items';
 
 setAssetListener(() => save.schedule());
-for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
+for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
 start();
 
 // Application installable et utilisable hors ligne (service worker généré au build).
@@ -32,5 +33,5 @@ if (import.meta.env.PROD) {
 
 // Outils de diagnostic : ouvrir l'app avec ?debug expose l'état dans la console (window.__app).
 if (new URLSearchParams(location.search).has('debug')) {
-  (window as any).__app = { ref, state, save, plan, elec, plomb, scene3d, nav, walls };
+  (window as any).__app = { ref, state, save, plan, elec, plomb, scene3d, nav, walls, items };
 }

@@ -15,6 +15,7 @@ import { toast } from './save';
 import { loaderHtml } from './loader';
 import { V } from './vars';
 import { vWall } from './walls';
+import { vItem } from './items';
 
 export const roomsTxt=t=>(t.rooms||[]).length?(t.rooms.map(r=>C.rooms[r]?.n).filter(Boolean).join(', ')||'Pièce supprimée'):'Toute la maison';
 export const row=(t,track)=>{const d=pd(t.d),L=LOTS[t.lot]||LOTS.autre;return`<div class="tk"><button class="tkb" data-task="${esc(t.id)}"><span class="dt"><b>${new Date(d).getDate()}</b>${fd(d,{month:'short'})}</span><span class="tx"><b>${esc(t.t)}</b><small><span class="sw" style="--c:${L.c}"></span>${L.n} · ${esc(roomsTxt(t))}</small></span></button><button class="st ${esc(t.st)}" data-cyc="${esc(t.id)}" aria-label="Statut : ${STL[t.st]||''}. Toucher pour changer">${STL[t.st]||''}</button></div>${track||''}`};
@@ -159,6 +160,7 @@ export function sheet(){
  else if(v.k==='calque'&&S.mode==='plan')h=vCalque();
  else if(v.k==='open'&&S.mode==='plan'&&C.openings[v.id])h=vOpen(C.openings[v.id]);
  else if(v.k==='wall'&&S.mode==='plan'&&C.walls[v.id])h=vWall(C.walls[v.id]);
+ else if(v.k==='item'&&S.mode==='plan'&&C.items&&C.items[v.id])h=vItem(C.items[v.id]);
  else if(v.k==='net3'&&S.mode==='3d')h=vNet3(v.t);
  else if((S.mode==='plan'||v.k==='dev')&&PL()){h=v.k==='dev'&&C.plomb[v.id]?vPdev(C.plomb[v.id]):v.k==='mat'?vPMat():vPlomb()}
  else if((S.mode==='plan'||v.k==='dev'||v.k==='circ')&&S.layer==='elec'){h=v.k==='dev'&&C.elec[v.id]?vDev(C.elec[v.id]):v.k==='circ'&&C.circuits[v.id]?vCirc(C.circuits[v.id]):v.k==='tab'?vTab():v.k==='mat'?vMat():(v.k==='room'||v.k==='home'||v.k==='dev'||v.k==='circ')?vElec():null;if(!h)h=vElec()}

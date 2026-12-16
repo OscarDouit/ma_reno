@@ -1,0 +1,131 @@
+// @ts-nocheck
+/* Éléments posés dans les pièces (pour l'instant : l'escalier).
+   Un élément : { id, lvl, kind:'escalier', x, y (centre), w (largeur de passage), l (longueur au sol), rot (sens de montée) }.
+   rot : 0 = monte vers la droite, 90 = vers le bas du plan, 180 = vers la gauche, 270 = vers le haut.
+   L'escalier monte du niveau où il est posé jusqu'au niveau du dessus ; son arrivée (trémie) est dessinée
+   en pointillés au plan de ce niveau-là. */
+import { back, renderAll, sheet } from './panels';
+import { commit, del, put } from './save';
+import { $, C, S, elevs, esc, fromU, levels, lvlName, mm, r3, roomsOf, toU, uid, unit, ust } from './state';
+import { drawPlan } from './plan';
+import { toolsUI } from './tools';
+import { V } from './vars';
+import { wallsOf } from './walls';
+
+export const IK = { escalier: { n: 'Escalier' } };
+export const itemsOf = lid => Object.values(C.items || {}).filter(s => s.lvl === lid);
+const lvlAt = (lid, k) => { const L = levels(), i = L.findIndex(l => l.id === lid); return i < 0 ? null : L[i + k] || null };
+export const lvlAbove = lid => lvlAt(lid, 1);
+export const lvlBelow = lid => lvlAt(lid, -1);
+/** Hauteur à monter : du sol du niveau au sol du niveau du dessus (plancher compris), sinon hauteur sous plafond. */
+export function rise(lid) { const up = lvlAbove(lid), E = elevs(); return up ? r3(E[up.id] - E[lid]) : (+(C.levels[lid] || {}).h || 2.5) }
+const ROT = [0, 90, 180, 270];
+const normRot = r => ROT.includes(+r) ? +r : 0;
+
+/** Géométrie d'un escalier droit : n marches d'environ 19 cm, giron td, repère local (u le long de la montée, v en travers). */
+export function stairOf(s) {
+  const rot = normRot(s.rot), ax = rot % 180 === 0, dir = rot === 0 || rot === 90 ? 1 : -1, L = Math.max(.5, +s.l || 3), fw = Math.max(.4, +s.w || .9);
+  const H = rise(s.lvl), n = Math.max(3, Math.round(H / .19)), td = L / n;
+  const P = (u, v) => ax ? [s.x + dir * (u - L / 2), s.y + v] : [s.x + v, s.y + dir * (u - L / 2)];
+  const bw = ax ? L : fw, bd = ax ? fw : L;
+  return { rot, ax, dir, L, fw, H, n, td, sh: H / n, P, x0: s.x - bw / 2, y0: s.y - bd / 2, x1: s.x + bw / 2, y1: s.y + bd / 2 };
+}
+
+/** Symbole d'escalier au plan : volée, marches, flèche de montée (rond au départ, pointe à l'arrivée).
+    mode : '' | 'sel' | 'ghost' | 'up' (arrivée vue du niveau du dessus, en pointillés). */
+export function stairSvg(s, u, mode = '') {
+  const g = stairOf(s), k = mode === 'up' ? '#5b4330' : '#5b4330', w = g.x1 - g.x0, h = g.y1 - g.y0;
+  if (mode === 'up') return `<g pointer-events="none"><rect x="${g.x0}" y="${g.y0}" width="${w}" height="${h}" fill="#fff" fill-opacity=".25" stroke="${k}" stroke-width="${1.4 * u}" stroke-dasharray="${5 * u} ${4 * u}"/><path d="M${g.x0} ${g.y0}L${g.x1} ${g.y1}M${g.x1} ${g.y0}L${g.x0} ${g.y1}" stroke="${k}" stroke-opacity=".35" stroke-width="${u}"/></g>`;
+  let o = `<g${mode === 'ghost' ? ' opacity=".55" pointer-events="none"' : ` data-item="${esc(s.id)}" style="cursor:${S.tool === 'select' ? 'move' : 'inherit'}"`}>`;
+  if (mode === 'sel') o += `<rect x="${g.x0}" y="${g.y0}" width="${w}" height="${h}" fill="none" stroke="var(--acc)" stroke-width="${6 * u}"/>`;
+  o += `<rect x="${g.x0}" y="${g.y0}" width="${w}" height="${h}" fill="#f4ead9" stroke="${k}" stroke-width="${1.8 * u}"/>`;
+  for (let i = 1; i < g.n; i++) { const [a, b] = g.P(i * g.td, -g.fw / 2), [c, d] = g.P(i * g.td, g.fw / 2); o += `<path d="M${a} ${b}L${c} ${d}" stroke="${k}" stroke-opacity=".6" stroke-width="${u}"/>` }
+  const e = g.L - g.td * .35, hh = Math.min(g.fw * .28, .18), [sx, sy] = g.P(g.td * .5, 0), [ex, ey] = g.P(e, 0), [bx, by] = g.P(e - hh, -hh * .6), [cx, cy] = g.P(e - hh, hh * .6);
+  o += `<path d="M${sx} ${sy}L${ex} ${ey}M${bx} ${by}L${ex} ${ey}L${cx} ${cy}" fill="none" stroke="${k}" stroke-width="${2 * u}" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${sx}" cy="${sy}" r="${Math.min(.06, g.fw * .08)}" fill="${k}"/>`;
+  if (mode === 'sel') {
+    const ft = 13 * u;
+    o += `<text x="${(g.x0 + g.x1) / 2}" y="${g.y0 - 9 * u}" text-anchor="middle" font-size="${ft}" font-weight="700" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke">${mm(w)}</text><text transform="translate(${g.x0 - 9 * u} ${(g.y0 + g.y1) / 2}) rotate(-90)" text-anchor="middle" font-size="${ft}" font-weight="700" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke">${mm(h)}</text>`;
+  }
+  return o + '</g>';
+}
+
+export const selItem = () => S.v.k === 'item' && C.items && C.items[S.v.id] ? S.v.id : null;
+/** Éléments d'un niveau, plus l'arrivée des escaliers du niveau du dessous. `ghost` : calque. */
+export function itemsSvg(lid, u, ghost) {
+  let o = '';
+  const dn = lvlBelow(lid); if (dn && !ghost) for (const s of itemsOf(dn.id)) o += stairSvg(s, u, 'up');
+  const sel = selItem();
+  for (const s0 of itemsOf(lid)) { const s = !ghost && V.drag && V.drag.mode === 'imove' && V.drag.id === s0.id ? V.drag.r : s0; o += ghost ? `<g pointer-events="none" opacity=".5">${stairSvg(s, u, 'ghost')}</g>` : stairSvg(s, u, s.id === sel ? 'sel' : '') }
+  if (!ghost && S.tool === 'stair' && S.hov && S.hov.k === 'stair' && !V.drag) o += stairSvg({ ...newStair(S.hov), id: '_g' }, u, 'ghost');
+  return o;
+}
+
+/** Bords d'accroche : murs et côtés des pièces du niveau. */
+function lines(lid) {
+  const X = [], Y = [];
+  for (const r of roomsOf(lid)) { X.push(r.x, r.x + r.w); Y.push(r.y, r.y + r.d) }
+  for (const w of wallsOf(lid)) {
+    const t = (+w.t || .07) / 2;
+    if (Math.abs(w.a[0] - w.b[0]) < .002) X.push(w.a[0] - t, w.a[0] + t);
+    if (Math.abs(w.a[1] - w.b[1]) < .002) Y.push(w.a[1] - t, w.a[1] + t);
+  }
+  return { X, Y };
+}
+/** Centre accroché au centimètre ; les bords de l'escalier se collent aux murs et aux pièces proches. */
+export function snapItem(s, c, u) {
+  const g = stairOf({ ...s, x: c.x, y: c.y }), tol = 12 * u, { X, Y } = lines(s.lvl);
+  const best = (vs, a, b) => { let m = null, md = tol; for (const v of vs) for (const e of [a, b]) { const d = v - e; if (Math.abs(d) < md) { md = Math.abs(d); m = d } } return m };
+  const dx = best(X, g.x0, g.x1), dy = best(Y, g.y0, g.y1);
+  return { x: dx !== null ? r3(c.x + dx) : r3(Math.round(c.x * 100) / 100), y: dy !== null ? r3(c.y + dy) : r3(Math.round(c.y * 100) / 100) };
+}
+/** Escalier par défaut : 90 cm de large, marches de 24 cm de giron. */
+export function newStair(c) {
+  const s = { lvl: S.lvl, kind: 'escalier', x: c.x, y: c.y, w: .9, rot: 0 }, n = Math.max(3, Math.round(rise(S.lvl) / .19));
+  return { ...s, l: r3(n * .24) };
+}
+export function hoverItem(p, u) { const s = newStair(p), q = snapItem(s, p, u); S.hov = { k: 'stair', x: q.x, y: q.y } }
+export function placeItem(p, u) {
+  const s = newStair(p), q = snapItem(s, p, u), id = uid('i');
+  S.hov = null; S.tool = 'select'; S.sel = null; S.selO = null; S.selW = null; S.v = { k: 'item', id };
+  commit('Escalier posé', () => put('items', { ...s, ...q, id }));
+}
+
+export function delItem(id) { if (S.v.k === 'item') S.v = { k: 'home' }; commit('Escalier supprimé', () => del('items', id)) }
+export function rotItem(id, to) { const s = C.items[id]; if (!s) return; const r = to === undefined ? (normRot(s.rot) + 90) % 360 : normRot(to); if (r !== normRot(s.rot)) commit('Escalier tourné', () => put('items', { ...s, rot: r })) }
+export function moveItem(id, dx, dy) { const s = C.items[id]; if (s) commit('', () => put('items', { ...s, x: r3(s.x + dx), y: r3(s.y + dy) })) }
+
+export function iDragStart(id, p) { const s = C.items[id]; return s ? { mode: 'imove', id, o: { ...s }, r: { ...s }, p, moved: false } : null }
+export function iDragMove(d, p, u) {
+  if (!d.moved && Math.hypot(p.x - d.p.x, p.y - d.p.y) < .04) return; d.moved = true;
+  const q = snapItem(d.o, { x: d.o.x + p.x - d.p.x, y: d.o.y + p.y - d.p.y }, u); d.r = { ...d.r, ...q };
+}
+export function iDragEnd(d) { const s = C.items[d.id]; if (s && d.moved && (d.r.x !== s.x || d.r.y !== s.y)) commit('Escalier déplacé', () => put('items', { ...s, x: d.r.x, y: d.r.y })); else renderAll() }
+
+const ARW = { 270: ['↑', 'vers le haut du plan'], 0: ['→', 'vers la droite'], 90: ['↓', 'vers le bas du plan'], 180: ['←', 'vers la gauche'] };
+export function vItem(s) {
+  const g = stairOf(s), up = lvlAbove(s.lvl), cm = v => Math.round(v * 100);
+  return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · élément</p><h2>Escalier</h2>
+  <p class="lead">${up ? `Monte au niveau « ${esc(up.n)} »` : 'Pas de niveau au-dessus : il monte sous le plafond'} · ${g.n} marches de ${cm(g.sh)} cm</p>
+  <p class="kick" style="margin-top:16px">Sens de montée</p>
+  <div class="rt">${[270, 0, 90, 180].map(r => `<button data-irot="${r}" aria-pressed="${g.rot === r}" title="Monte ${ARW[r][1]}" aria-label="Monte ${ARW[r][1]}" style="font-size:18px">${ARW[r][0]}</button>`).join('')}</div>
+  <div class="fg">
+   <label>Largeur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.4)}" max="${toU(3)}" inputmode="decimal" data-if="w" value="${toU(g.fw)}"></label>
+   <label>Longueur au sol (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.5)}" max="${toU(12)}" inputmode="decimal" data-if="l" value="${toU(g.L)}"></label>
+  </div>
+  <p class="note">Giron (profondeur d'une marche) : ${cm(g.td)} cm.${g.td < .21 ? ' C\'est court : un escalier confortable a des marches de 24 à 28 cm, allongez-le si la place le permet.' : ''} Glissez l'escalier pour le déplacer : il se colle aux murs. La touche R le fait tourner.${up ? ` Son arrivée est dessinée en pointillés sur le plan du niveau « ${esc(up.n)} ».` : ''}</p>
+  <button class="del" data-idel="${esc(s.id)}">Supprimer cet escalier</button>`;
+}
+
+export function init() {
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-irot],[data-idel]'); if (!b || S.ro) return; const d = b.dataset, id = selItem();
+    if (d.idel) { delItem(d.idel); return }
+    if (d.irot !== undefined && id) rotItem(id, +d.irot);
+  });
+  document.addEventListener('change', e => {
+    const el = e.target, k = el.dataset && el.dataset.if, id = selItem(); if (!k || !id || S.ro) return; const s = C.items[id];
+    const v = fromU(el.value); if (!isFinite(v)) { sheet(); return }
+    const lim = k === 'w' ? [.4, 3] : [.5, 12];
+    commit('Escalier modifié', () => put('items', { ...s, [k]: r3(Math.min(lim[1], Math.max(lim[0], v))) }));
+  });
+}

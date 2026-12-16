@@ -12,6 +12,7 @@ import { build3, selectRoom } from './scene3d';
 import { $, BLOBS, C, CAP, DEFMETA, S, fu, levels, meta, r3, roomsOf, uid, ymd } from './state';
 import { addLevel, delLevel, toolsUI } from './tools';
 import { delWall, endChain } from './walls';
+import { delItem, moveItem, rotItem, selItem } from './items';
 import { V } from './vars';
 
 export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'}};
@@ -25,7 +26,7 @@ export function go(name,push=true){
 export function backTo(){const v=S.v;S.confirm=null;
  if(NET()&&S.mode==='plan'){S.v={k:'home'};S.selD=null;renderAll();$('#sheet').scrollTop=0;return}
  if(S.mode==='3d'&&['dev','circ','net3'].includes(v.k)){S.v={k:'home'};S.selD=null;renderAll();$('#sheet').scrollTop=0;return}
- if(v.k==='wall'){S.v={k:'home'};S.selW=null;drawPlan();sheet();$('#sheet').scrollTop=0;return}
+ if(v.k==='wall'||v.k==='item'){S.v={k:'home'};S.selW=null;drawPlan();sheet();$('#sheet').scrollTop=0;return}
  if(v.k==='open'){S.v={k:'home'};S.selO=null;drawPlan();sheet();$('#sheet').scrollTop=0;return}
  if(v.k==='calque'){S.v={k:'home'};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';renderAll();$('#sheet').scrollTop=0;return}
  if(v.k==='task'&&v.from&&v.from.k!=='task'&&(v.from.k!=='room'||C.rooms[v.from.id]))S.v=v.from;
@@ -81,6 +82,7 @@ export function loadSample(){
   E.forEach(([lvl,kind,x,y,st],i)=>{const K=EK[kind],q=devPos(kind,{x,y},lvl),dv={id:'e-ex'+i,lvl,kind,x:q.x,y:q.y,wd:q.wd,h:K.ceil?0:K.h,st:st||'neuf',pw:K.pw||0,notes:'',circ:''};dv.circ=autoCirc(dv);put('elec',dv)});
   autoGroups().forEach(([c,g])=>put('circuits',{...c,grp:g}));
   P.forEach(([lvl,kind,x,y,st],i)=>{const q=pPos(kind,{x,y},lvl);put('plomb',{id:'p-ex'+i,lvl,kind,x:q.x,y:q.y,wd:q.wd,st:st||'neuf',ec:0,slope:2,vol:PK[kind].vol||0,notes:''})});
+  put('items',{id:'i-ex0',lvl:'l1',kind:'escalier',x:7.85,y:4.5,w:.9,l:2.1,rot:0});
   T.forEach(([t,lot,rooms,d,w,b,s,st,a],i)=>put('tasks',{id:'t-ex'+i,t,lot,rooms,d,w,b,s,st,a}));
   put('meta',{...DEFMETA,id:'house',name:'Maison de 1920 (exemple)',year:'1920',dpe:'F',dpeGoal:'C',heat:'Chaudière fioul',sewer:"Tout-à-l'égout",env:130000,marge:10,
    devis:[{g:'Pompe à chaleur',a:'Thermique Dubois',m:12500,ok:1},{g:'Pompe à chaleur',a:'Clim & Confort',m:14200,ok:0},{g:'Pompe à chaleur',a:'Énergie Ouest',m:13100,ok:0},{g:'Salle de bain',a:'Plomberie Garnier',m:11000,ok:1},{g:'Salle de bain',a:'Bains Design',m:13800,ok:0}],
@@ -103,19 +105,23 @@ document.addEventListener('keydown',e=>{const inF=e.target.matches('input,select
   if(mod&&k==='-'){e.preventDefault();zoomAt(1/1.4);return}
   if(mod&&k==='0'||k==='Home'||(e.shiftKey&&(e.code==='Digit1'))){e.preventDefault();fitPlan();return}
   if(mod&&k.toLowerCase()==='d'&&S.sel&&C.rooms[S.sel]&&!S.ro){e.preventDefault();const r=C.rooms[S.sel],id=uid('r');commit('Pièce dupliquée',()=>put('rooms',{...r,id,n:r.n+' (copie)',x:r3(r.x+.5),y:r3(r.y+.5)}));selectRoom(id);return}
-  if(!mod&&!e.shiftKey){let t={v:'select',r:'draw',p:'draw',m:'wall',h:'pan',d:'door',f:'win'}[k.toLowerCase()];if(NET()&&t&&!['select','pan'].includes(t))t=null;
+  if(!mod&&!e.shiftKey&&k.toLowerCase()==='r'&&!NET()&&selItem()&&!S.ro){rotItem(selItem());return}
+  if(!mod&&!e.shiftKey){let t={v:'select',r:'draw',p:'draw',m:'wall',h:'pan',d:'door',f:'win',g:'stair'}[k.toLowerCase()];if(NET()&&t&&!['select','pan'].includes(t))t=null;
    if(k.toLowerCase()==='e'){setLayer(S.layer==='elec'?'archi':'elec');return}
    if(k.toLowerCase()==='o'){setLayer(S.layer==='plomb'?'archi':'plomb');return}
    if(t&&!(S.ro&&t!=='select'&&t!=='pan')){S.tool=t;S.cal=[];S.hov=null;endChain();V.whov=null;if(t!=='select'&&S.selW){S.selW=null;if(S.v.k==='wall')S.v={k:'home'}}if(t!=='select'){S.selO=null;if(S.v.k==='open')S.v={k:'home'}}if(t==='draw'){S.sel=null;if(S.v.k==='room')S.v={k:'home'}}if(S.v.k==='calque'&&t!=='select')S.v={k:'home'};$('#plan').style.cursor=t==='pan'?'grab':'';renderAll();return}}
   const pv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[k];
-  if(pv&&!((S.sel&&C.rooms[S.sel]||S.selO&&C.openings[S.selO]||NET()&&S.selD&&C[DC()][S.selD])&&S.tool==='select'&&!S.ro)){e.preventDefault();const f=e.shiftKey?.4:.12;panBy(pv[0]*V.vbP[2]*f,pv[1]*V.vbP[3]*f);return}}
+  if(pv&&!((S.sel&&C.rooms[S.sel]||!NET()&&selItem()||S.selO&&C.openings[S.selO]||NET()&&S.selD&&C[DC()][S.selD])&&S.tool==='select'&&!S.ro)){e.preventDefault();const f=e.shiftKey?.4:.12;panBy(pv[0]*V.vbP[2]*f,pv[1]*V.vbP[3]*f);return}}
  if(e.key==='Escape'&&S.tool==='wall'&&endChain()){toolsUI();drawPlan();return}
- if(e.key==='Escape'&&(S.tool==='wall'||S.tool==='cal'||S.tool==='bg'||S.tool==='pan'||S.tool==='draw'||S.tool==='door'||S.tool==='win'||S.tool==='dev')){S.hov=null;V.whov=null;$('#plan').style.cursor='';S.tool='select';S.cal=[];renderAll();return}
+ if(e.key==='Escape'&&(S.tool==='wall'||S.tool==='cal'||S.tool==='bg'||S.tool==='pan'||S.tool==='draw'||S.tool==='door'||S.tool==='win'||S.tool==='stair'||S.tool==='dev')){S.hov=null;V.whov=null;$('#plan').style.cursor='';S.tool='select';S.cal=[];renderAll();return}
  if(e.key==='Escape'&&S.v.k!=='home'){backTo();return}
  if(S.mode==='plan'&&NET()&&S.selD&&C[DC()][S.selD]&&!S.ro){const q=C[DC()][S.selD],col=DC();
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();S.selD=null;S.v={k:'home'};commit('Appareil supprimé',()=>del(col,q.id));return}
   const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:GRID;if(mv){e.preventDefault();commit('',()=>put(col,{...q,x:r3(q.x+mv[0]*st),y:r3(q.y+mv[1]*st)}));return}}
  if(S.mode==='plan'&&!NET()&&S.selW&&C.walls[S.selW]&&!S.ro&&(e.key==='Delete'||e.key==='Backspace')){e.preventDefault();delWall(S.selW);return}
+ if(S.mode==='plan'&&!NET()&&selItem()&&!S.ro){const id=selItem();
+  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();delItem(id);return}
+  const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:.01;if(mv){e.preventDefault();moveItem(id,mv[0]*st,mv[1]*st);return}}
  if(S.mode==='plan'&&S.selO&&C.openings[S.selO]&&!S.ro){const o=C.openings[S.selO];
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();S.selO=null;S.v={k:'home'};commit('Ouverture supprimée',()=>del('openings',o.id));return}
   const mv={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key],ok=o.dir==='h'?/Left|Right/.test(e.key):/Up|Down/.test(e.key);
@@ -200,7 +206,7 @@ document.addEventListener('click',e=>{
  else if(d.dup){const r=C.rooms[d.dup],id=uid('r');commit('Pièce dupliquée',()=>put('rooms',{...r,id,n:r.n+' (copie)',x:r.x+.5,y:r.y+.5}));selectRoom(id)}
  else if(d.editplan){const r=C.rooms[d.editplan];if(!r)return;S.lvl=r.lvl;S.sel=r.id;S.tool='select';go('plan');S.v={k:'room',id:r.id};sheet()}
  else if(d.wipe!==undefined){S.confirm={k:'wipe'};sheet()}
- else if(d.wipe2!==undefined){S.confirm=null;S.v={k:'home'};S.sel=null;commit('Maison effacée',()=>{Object.keys(C.tasks).forEach(id=>del('tasks',id));Object.keys(C.openings).forEach(id=>del('openings',id));Object.keys(C.elec).forEach(id=>del('elec',id));Object.keys(C.circuits).forEach(id=>del('circuits',id));Object.keys(C.plomb).forEach(id=>del('plomb',id));Object.keys(C.walls).forEach(id=>del('walls',id));Object.keys(C.rooms).forEach(id=>del('rooms',id));Object.keys(C.levels).forEach(id=>del('levels',id));if(C.meta){V.ops.push({col:'meta',id:'house',before:clone(C.meta)});C.meta=null;wq('meta/house',null)}})}
+ else if(d.wipe2!==undefined){S.confirm=null;S.v={k:'home'};S.sel=null;commit('Maison effacée',()=>{Object.keys(C.tasks).forEach(id=>del('tasks',id));Object.keys(C.openings).forEach(id=>del('openings',id));Object.keys(C.elec).forEach(id=>del('elec',id));Object.keys(C.circuits).forEach(id=>del('circuits',id));Object.keys(C.plomb).forEach(id=>del('plomb',id));Object.keys(C.walls).forEach(id=>del('walls',id));Object.keys(C.items||{}).forEach(id=>del('items',id));Object.keys(C.rooms).forEach(id=>del('rooms',id));Object.keys(C.levels).forEach(id=>del('levels',id));if(C.meta){V.ops.push({col:'meta',id:'house',before:clone(C.meta)});C.meta=null;wq('meta/house',null)}})}
 });
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.wires!==undefined){S.wires=e.target.checked;drawPlan()}});
 document.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.bgop!==undefined){const l=C.levels[S.lvl];if(l&&l.bg){l.bg.op=+el.value;drawPlan()}}});

@@ -30,6 +30,7 @@ public/               icônes de l'application
 | `elec` | Électricité : catalogue, circuits, tableau, contrôles, matériel |
 | `plomb` | Plomberie : catalogue, diamètres, débits, évacuations, matériel |
 | `walls` | Murs tracés trait par trait (cloisons, murs porteurs) : accroche, rendu plan, fiche |
+| `items` | Éléments posés dans les pièces (escaliers) : sens de montée, accroche aux murs, arrivée au niveau du dessus, fiche |
 | `scene3d` | Maquette 3D, réseaux en 3D, câblage (boîtes, navettes) |
 | `tools` | Barres d'outils du plan et de la 3D |
 | `calque` | Import d'un plan existant, mise à l'échelle, détection |
@@ -46,7 +47,7 @@ Chaque module exporte une fonction `init()`, appelée dans l'ordre par `main.ts`
 
 L'application parle à une interface unique (`types.ts`) :
 
-- `db` : collections et documents (`levels`, `rooms`, `tasks`, `openings`, `elec`, `circuits`, `plomb`, `walls`, `meta/house`) avec abonnement aux changements ;
+- `db` : collections et documents (`levels`, `rooms`, `tasks`, `openings`, `elec`, `circuits`, `plomb`, `walls`, `items`, `meta/house`) avec abonnement aux changements ;
 - `assets` : fichiers (plans importés) ;
 - `sample` : détection automatique de plan par IA (pas encore branchée hors de Claude).
 

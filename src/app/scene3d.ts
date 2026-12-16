@@ -1,6 +1,7 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
-import { area, roomCat, roomColor, roomWork, stairGeo } from './derive';
+import { area, roomCat, roomColor, roomWork } from './derive';
+import { itemsOf, stairOf } from './items';
 import { EK, ccol, cdevs, circs, devs, fr, live, roomAt, tab, ucol } from './elec';
 import { onWall, opMesh, opens, wallRun } from './openings';
 import { back, pl, sheet } from './panels';
@@ -260,20 +261,19 @@ const MKB={
   mk(geo('fF',()=>new THREE.PlaneGeometry(.34,.24)),svgMat('flag',FLAG_FACE,{side:THREE.DoubleSide}),.18,.76,0,g)}};
 function roomMark(r,y){const k=roomCat(r);if(!MKB[k])return;const g=new THREE.Group(),s=Math.max(.55,Math.min(1.1,Math.min(r.w,r.d)*.55));
  MKB[k](g);g.scale.setScalar(s);let px=r.x+r.w/2,pz=r.y+r.d/2;
- // escalier : le repère se pose à côté de la volée s'il reste de la place, sinon au pied des marches
- if(r.type==='escalier'){const{ax,L,Wd,fw,td}=stairF(r),side=(Wd-fw)/2,bs=side>=.25,o=bs?fw/2+side/2:0,u=bs?L*.2:Math.min(.25,td/2);
-  if(ax){px=r.x+u;pz+=o}else{px+=o;pz=r.y+u}if(bs)g.scale.setScalar(Math.min(s,Math.max(.5,side*1.8)))}
+ // le repère évite les escaliers posés dans la pièce
+ const st=itemsOf(r.lvl).map(stairOf),free=(x,z)=>!st.some(q=>x>q.x0-.2&&x<q.x1+.2&&z>q.y0-.2&&z<q.y1+.2);
+ if(!free(px,pz)){const c=[[.5,.25],[.5,.75],[.25,.5],[.75,.5],[.25,.25],[.75,.25],[.25,.75],[.75,.75],[.12,.12],[.88,.12],[.12,.88],[.88,.88]].map(([a,b])=>[r.x+a*r.w,r.y+b*r.d]).find(([x,z])=>free(x,z));if(c){[px,pz]=c;g.scale.multiplyScalar(.8)}}
  g.position.set(px,y+.002,pz);if(k==='doing'||k==='done')(G3.marks||(G3.marks=[])).push(g);G3.grp.add(g)}
 /** Le panneau et le fanion se tournent vers la caméra (rotation autour de la verticale seulement). */
 function faceMarks(){if(!G3.marks)return;const c=G3.cam.position;G3.marks=G3.marks.filter(g=>g.parent);for(const g of G3.marks){const p=new THREE.Vector3();g.getWorldPosition(p);g.rotation.y=Math.atan2(c.x-p.x,c.z-p.z)}}
-/** Escalier droit et léger : marches fines sans contremarche, posées sur deux limons, dans le sens de la plus grande longueur. */
-const stairF=r=>stairGeo(r,+(C.levels[r.lvl]||{}).h||2.5);
-function stairs3(r,y,lh){const{ax,L,fw,n,td}=stairGeo(r,lh),sh=lh/n,cx=r.x+r.w/2,cz=r.y+r.d/2,wood=mat('#b88a5e',{roughness:.7});
- const at=(u,v)=>ax?[r.x+u,cz+v]:[cx+v,r.y+u];
- for(let k=0;k<n;k++){const[x,z]=at((k+.5)*td,0);box(ax?td*1.08:fw,.045,ax?fw:td*1.08,wood,x,y+(k+1)*sh-.0225,z,r.id)}
- const len=Math.hypot(L,lh),ang=Math.atan2(lh,L),sm=mat('#7a5a3e',{roughness:.7}),g=geo('ubx',()=>new THREE.BoxGeometry(1,1,1));
- for(const sd of[-1,1]){const m=new THREE.Mesh(g,sm),[x,z]=at(L/2,sd*(fw/2+.02));m.scale.set(len,.2,.04);m.position.set(x,y+lh/2-.06,z);
-  if(ax)m.rotation.z=ang;else{m.rotation.y=-Math.PI/2;m.rotation.z=ang}m.castShadow=true;G3.grp.add(m)}}
+/** Escalier (élément) en volume : marches fines sans contremarche posées sur deux limons, jusqu'au sol du niveau du dessus. */
+function stairs3(s,y){const g=stairOf(s),wood=mat('#b88a5e',{roughness:.7});
+ for(let k=0;k<g.n;k++){const[x,z]=g.P((k+.5)*g.td,0);box(g.ax?g.td*1.08:g.fw,.045,g.ax?g.fw:g.td*1.08,wood,x,y+(k+1)*g.sh-.0225,z,null)}
+ const len=Math.hypot(g.L,g.H),ang=Math.atan2(g.H,g.L),sm=mat('#7a5a3e',{roughness:.7}),gg=geo('ubx',()=>new THREE.BoxGeometry(1,1,1));
+ for(const sd of[-1,1]){const m=new THREE.Mesh(gg,sm),[x,z]=g.P(g.L/2,sd*(g.fw/2+.02));m.scale.set(len,.2,.04);m.position.set(x,y+g.H/2-.06,z);
+  // la boîte s'allonge selon x ; on l'oriente dans le sens de montée puis on l'incline
+  m.rotation.order='YXZ';m.rotation.y=-g.rot*Math.PI/180;m.rotation.z=ang;m.castShadow=true;G3.grp.add(m)}}
 export function build3(fit){
  if(!G3.r||S.mode!=='3d')return;
  IB.clear();while(G3.grp.children.length){const c=G3.grp.children.pop();c.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose()})}
@@ -289,9 +289,9 @@ export function build3(fit){
     wallRun('h',r.y,r.x,r.x+r.w,H,y,r.y+t/2,wm,r.id,OP);wallRun('h',r.y+r.d,r.x,r.x+r.w,H,y,r.y+r.d-t/2,wm,r.id,OP);
     wallRun('v',r.x,r.y+t,r.y+r.d-t,H,y,r.x+t/2,wm,r.id,OP);wallRun('v',r.x+r.w,r.y+t,r.y+r.d-t,H,y,r.x+r.w-t/2,wm,r.id,OP)}
    else{const gm=mat('#ffffff',{transparent:true,opacity:.4});for(const[a,b,w,d]of[[cx,r.y+.03,r.w,.06],[cx,r.y+r.d-.03,r.w,.06],[r.x+.03,cz,.06,r.d],[r.x+r.w-.03,cz,.06,r.d]])box(w,.9,d,gm,a,y+.45,b,r.id)}
-   if(r.type==='escalier'&&!xr)stairs3(r,y,+l.h||2.5);
    bb.x0=Math.min(bb.x0,r.x);bb.z0=Math.min(bb.z0,r.y);bb.x1=Math.max(bb.x1,r.x+r.w);bb.z1=Math.max(bb.z1,r.y+r.d);bb.y0=Math.min(bb.y0,y);bb.y1=Math.max(bb.y1,y+H)}
   walls3(l.id,y,H,cut,xr,tr,capM,wallM,bb);
+  if(!xr)for(const it of itemsOf(l.id))stairs3(it,y);
   if(!xr)for(const o of opens(l.id))if(roomsOf(l.id).some(r=>r.type!=='exterieur'&&onWall(o,r))||wallUnder(o))opMesh(o,y,H);
  });
  if(N3())toolsUI();G3.segs=[];{const F=foc3(),Fe=F&&(F.k==='circ'||F.k==='edev')?F:F?{k:'none'}:null,Fp=F&&(F.k==='pt'||F.k==='pdev')?F:F?{k:'none',ids:new Set()}:null;if(S.n3.e)elec3(Y,HH,Fe);if(S.n3.p)plomb3(Y,HH,Fp)}
