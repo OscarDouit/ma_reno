@@ -280,13 +280,13 @@ function stairs3(s,y){const g=stairOf(s),wood=mat('#b88a5e',{roughness:.7});
     sinon sous le plafond. Hc : hauteur de coupe (niveau seul). Le mur qui porte la poutre est alors montré en entier (plein, avec
     son trou) : on voit la poutre dans son mur plutôt qu'en l'air. */
 function struct3(s,y,Hc,H,wallM){const gg=geo('ubx',()=>new THREE.BoxGeometry(1,1,1)),sel=S.v.k==='item'&&S.v.id===s.id,cut=Hc<H-.01;
- const part=(m,l,h,w,x,yy,z,ry)=>{if(h<=.001||l<=.001)return;const o=new THREE.Mesh(gg,m);o.scale.set(l,h,w);o.position.set(x,yy,z);o.rotation.y=ry||0;o.castShadow=true;o.receiveShadow=true;G3.grp.add(o)};
+ const part=(m,l,h,w,x,yy,z,ry)=>{if(h<=.001||l<=.001)return;const o=new THREE.Mesh(gg,m);o.scale.set(l,h,w);o.position.set(x,yy,z);o.rotation.y=ry||0;o.castShadow=!m.transparent;o.receiveShadow=!m.transparent;G3.grp.add(o)};
  if(s.kind==='poteau'){const c=+s.c||.2;part(mat(sel?'#ff5b1f':(PMAT[s.p]||PMAT.acier).c,{roughness:.6,metalness:s.p==='acier'?.4:0}),c,H,c,s.x,y+H/2,s.y);return}
  const B=beamWall(s);if(!B)return;const{L,ux,uy,wt,under}=B,P=PROF[s.p]||PROF.IPN,h=(+s.sz||200)/1000,ry=-Math.atan2(uy,ux);
  const at=(t,yy,l,hh,w,m)=>part(m,l,hh,w,s.a[0]+ux*t,yy,s.a[1]+uy*t,ry);
  const lint=under.length?Math.max(...under.map(u=>u.top)):0,bot=Math.min(H-h,lint||H-h),top=y+bot+h;
- // mur coupé dans cette vue : on le montre en entier (d'un bout à l'autre, jusqu'au plafond), percé de ses ouvertures
- if(cut&&wt){const iv=B.ops.map(u=>[Math.max(B.tw0,u.t0),Math.min(B.tw1,u.t1),u]).filter(v=>v[1]>v[0]).sort((p,q)=>p[0]-q[0]),wm=wallM||mat('#f2ede4');
+ // mur coupé dans cette vue : sa partie haute (au-dessus de la coupe) est montrée en transparence, percée de ses ouvertures
+ if(cut&&wt){const iv=B.ops.map(u=>[Math.max(B.tw0,u.t0),Math.min(B.tw1,u.t1),u]).filter(v=>v[1]>v[0]).sort((p,q)=>p[0]-q[0]),wm=mat('#e9e2d6',{transparent:true,opacity:.35,depthWrite:false});
   const band=(t0,t1,b0,b1)=>{if(t1-t0>.005&&b1>b0+.005)at((t0+t1)/2,y+(b0+b1)/2,t1-t0,b1-b0,wt,wm)};
   let cur=B.tw0;for(const[t0,t1,u]of iv){band(cur,t0,Hc,H);band(Math.max(cur,t0),t1,Math.max(Hc,u.top),H);if(u.sill>Hc)band(Math.max(cur,t0),t1,Hc,u.sill);cur=Math.max(cur,t1)}
   band(cur,B.tw1,Hc,H)}
