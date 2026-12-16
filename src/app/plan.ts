@@ -4,7 +4,7 @@ import { assetSrc } from '../platform/platform';
 import { area } from './derive';
 import { iDragEnd, iDragMove, iDragStart, itemsSvg, placeItem, hoverItem } from './items';
 import { structClick, structHover } from './struct';
-import { openRule } from './rules';
+import { checkSvg, openRule } from './rules';
 import { placeDev, wiresSvg } from './elec';
 import { OK, nearWall, opGeo, opSvg, opens, placeOpen } from './openings';
 import { renderAll, sheet } from './panels';
@@ -95,6 +95,7 @@ export function drawPlan(){
  o+=overlaySvg(u);
  const T0=Math.max(.1,5*u),EL=NET();o+=EL?`<g pointer-events="none">${wallsSvg(cur.id,u,true)}</g>`:wallsSvg(cur.id,u,false);o+=itemsSvg(cur.id,u,EL);
  if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:q,wu=wallUnder(oo);o+=opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,oo.id===S.selO?'on':'')}if(EL)o+='</g>';
+ if(!EL)o+=checkSvg(cur.id,u);
  if(EL){o+=(PL()?pipesSvg:wiresSvg)(cur.id,u);for(const q of dList(cur.id)){const dd=V.drag&&V.drag.id===q.id?V.drag.r:q;o+=dSvg(dd,u,dd.id===S.selD)}
   if(S.hov&&S.tool==='dev'&&!V.drag)o+=`<g opacity=".6" pointer-events="none">${dSvg({id:'_g',kind:dKind(),x:S.hov.x,y:S.hov.y,wd:S.hov.wd,st:'neuf'},u,false).replace(/data-dev="[^"]*"/,'')}</g>`}
  {const so=S.selO&&C.openings[S.selO];if(!EL&&so&&so.lvl===cur.id&&S.tool==='select'){const oo=V.drag&&V.drag.id===so.id?V.drag.r:so,g=opGeo(oo,S.oview);

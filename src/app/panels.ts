@@ -1,10 +1,12 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { checkAll } from './rules';
 import { vCalque } from './calque';
 import { area, roomInfo, roomState, span } from './derive';
 import { vCirc, vDev, vElec, vMat, vTab } from './elec';
 import { scrub } from './frise';
-import { opSummary, roomOpens, vOpen } from './openings';
+import { OK, opSummary, roomOpens, vOpen } from './openings';
+import { structName } from './struct';
 import { drawPlan } from './plan';
 import { DC, PL, vPMat, vPdev, vPlomb } from './plomb';
 import { COND, DAY, DPE, LOTS, STL, TODAY, TYPES } from './ref';
@@ -20,6 +22,11 @@ import { mergeable } from './rooms';
 
 export const roomsTxt=t=>(t.rooms||[]).length?(t.rooms.map(r=>C.rooms[r]?.n).filter(Boolean).join(', ')||'Pièce supprimée'):'Toute la maison';
 export const row=(t,track)=>{const d=pd(t.d),L=LOTS[t.lot]||LOTS.autre;return`<div class="tk"><button class="tkb" data-task="${esc(t.id)}"><span class="dt"><b>${new Date(d).getDate()}</b>${fd(d,{month:'short'})}</span><span class="tx"><b>${esc(t.t)}</b><small><span class="sw" style="--c:${L.c}"></span>${L.n} · ${esc(roomsTxt(t))}</small></span></button><button class="st ${esc(t.st)}" data-cyc="${esc(t.id)}" aria-label="Statut : ${STL[t.st]||''}. Toucher pour changer">${STL[t.st]||''}</button></div>${track||''}`};
+/** Bloc « Vérification » de la fiche du plan : éléments posés contre les règles (rouge) ou à compléter (orange). */
+function checkBlock(){const A=checkAll();if(!A.length)return`<h3>Vérification</h3><p class="note chk-ok">Aucun élément mal placé : portes, fenêtres et poutres respectent les règles de pose.</p>`;
+ const ne=A.filter(c=>c.k==='err').length,nw=A.length-ne,nm=c=>c.ref.k==='open'?(OK[C.openings[c.ref.id]?.kind]?.n||'Ouverture'):structName(C.items[c.ref.id]);
+ return`<h3>Vérification</h3><p class="note">${ne?pl(ne,'élément')+' à déplacer ou changer':''}${ne&&nw?' · ':''}${nw?pl(nw,'point')+' à compléter':''}. Touchez une ligne pour y aller.</p>
+ <div class="chk">${A.sort((a,b)=>(a.k==='err'?0:1)-(b.k==='err'?0:1)).map(c=>`<button data-chk="${c.ref.k}:${esc(c.ref.id)}" class="${c.k}"><i aria-hidden="true">!</i><span><b>${esc(nm(c))}</b> <small>${esc(lvlName(c.lvl))}</small><br>${esc(c.msg)}</span></button>`).join('')}</div>`}
 export const back=lbl=>`<button class="back" data-back><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>${lbl}</button>`;
 export const pl=(n,w)=>n+' '+w+(n>1?(/eau$/.test(w)?'x':'s'):'');
 export const totals=()=>({tb:tasks().reduce((a,t)=>a+(+t.b||0),0),ts:tasks().reduce((a,t)=>a+(+t.s||0),0)});
@@ -44,6 +51,7 @@ export function vPlanHome(){
  ${rs.length?`<div class="rooms">${rs.map(r=>`<button data-room="${esc(r.id)}"><b>${esc(r.n)}</b><small>${esc((TYPES[r.type]||TYPES.autre).n)} · ${m2(area(r))}</small></button>`).join('')}</div>`:'<p class="note" style="font-size:15px">Aucune pièce : glissez sur la grille avec l\'outil « Tracer une pièce ».</p>'}
  
  ${S.lvl&&L.indexOf(cl)>0?'<button class="b s" data-copybelow style="margin-top:10px">Copier les pièces du niveau du dessous</button>':''}
+ ${checkBlock()}
  <h3>Niveaux</h3>
  ${L.slice().reverse().map(l=>`<div class="lv"><label><span class="note" style="margin:0 0 2px;display:block">${l.ground?'Niveau du sol':'Nom'}</span><input class="f" data-lf="n" data-id="${esc(l.id)}" value="${esc(l.n)}" aria-label="Nom du niveau"></label><label><span class="note" style="margin:0 0 2px;display:block">Hauteur (${unit()})</span><input class="f" type="number" step="${ust()}" min="${toU(1.5)}" max="${toU(6)}" data-lf="h" data-id="${esc(l.id)}" value="${toU(l.h)}"></label><div style="display:flex;gap:6px;align-self:end"><button class="ic" data-lvlgo="${esc(l.id)}" aria-label="Afficher ${esc(l.n)}" title="Afficher"${l.id===S.lvl?' style="border-color:var(--ink)"':''}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M7 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>${L.length>1&&!S.ro?`<button class="ic" data-lvldel="${esc(l.id)}" aria-label="Supprimer ${esc(l.n)}" title="Supprimer"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M6 4V2h4v2M4.5 4l.8 10h5.4l.8-10" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>`:''}</div></div>`).join('')}
  ${S.confirm?.k==='lvl'&&C.levels[S.confirm.id]?`<p class="banner" style="margin-top:8px">Supprimer « ${esc(lvlName(S.confirm.id))} » et ses ${pl(roomsOf(S.confirm.id).length,'pièce')} ? <button class="b s" data-lvldel2="${esc(S.confirm.id)}" style="margin-left:6px;border-color:var(--acc);color:var(--acc)">Supprimer</button></p>`:''}

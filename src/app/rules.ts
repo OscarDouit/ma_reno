@@ -2,7 +2,7 @@
 /* Règles de pose : ce qui ne peut factuellement aller que sur un mur porteur, ou que sur une cloison, en façade ou à l'intérieur.
    Le type d'un mur se lit ainsi : un mur tracé garde le sien (porteur / cloison) ; un bord de pièce qui donne sur l'extérieur
    est une façade, porteuse ; un bord entre deux pièces sans mur tracé dessus est de type inconnu (rien n'est refusé dessus). */
-import { C, inRoom, roomsOf, rsides } from './state';
+import { C, S, inRoom, roomsOf, rsides } from './state';
 import { segDist } from './geom';
 import { wallsOf } from './walls';
 
@@ -65,4 +65,49 @@ export function wallKindRule(w, k) {
   const ux = (w.b[0] - w.a[0]) / L, uy = (w.b[1] - w.a[1]) / L, on = p => segDist(p, w.a, w.b) < .03;
   if (k === 'cloison' && Object.values(C.items || {}).some(s => s.lvl === w.lvl && s.kind === 'poutre' && (() => { const l = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]); return l > .05 && Math.abs((s.b[0] - s.a[0]) / l * uy - (s.b[1] - s.a[1]) / l * ux) < .05 && on([(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2]) })())) return 'Une poutre est posée dans ce mur : il reste porteur tant qu\'elle y est.';
   return null;
+}
+
+/** Une poutre passe au-dessus de l'ouverture (dans son axe, entre ses appuis). */
+export function hasBeamOver(o) {
+  return Object.values(C.items || {}).some(s => {
+    if (s.lvl !== o.lvl || s.kind !== 'poutre') return false;
+    const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]); if (L < .05) return false;
+    const ux = (s.b[0] - s.a[0]) / L, uy = (s.b[1] - s.a[1]) / L, t = (o.x - s.a[0]) * ux + (o.y - s.a[1]) * uy, n = Math.abs((o.x - s.a[0]) * uy - (o.y - s.a[1]) * ux);
+    return (o.dir === 'h' ? Math.abs(uy) < .05 : Math.abs(ux) < .05) && n < .15 && t > 0 && t < L;
+  });
+}
+/** Ouverture dans un mur tracé en porteur. */
+const inDrawnPorteur = o => { const W = opAt(o); return !!W.wall && W.wall.k === 'porteur' };
+
+/** Vérification de tout ce qui est posé : [{ lvl, k:'err'|'warn', ref:{k:'open'|'item', id}, x, y, msg }].
+    err : contraire aux règles de pose ; warn : possible, mais il manque quelque chose (souvent l'IPN). */
+export function checkAll() {
+  const out = [];
+  for (const o of Object.values(C.openings)) {
+    const e = openRule(o);
+    if (e) { out.push({ lvl: o.lvl, k: 'err', ref: { k: 'open', id: o.id }, x: o.x, y: o.y, msg: e }); continue }
+    if (hasBeamOver(o)) continue;
+    if (openWarn(o)) out.push({ lvl: o.lvl, k: 'warn', ref: { k: 'open', id: o.id }, x: o.x, y: o.y, msg: 'Galandage dans un mur porteur sans IPN sur la porte et sa poche.' });
+    else if (inDrawnPorteur(o)) out.push({ lvl: o.lvl, k: 'warn', ref: { k: 'open', id: o.id }, x: o.x, y: o.y, msg: 'Ouverture dans un mur porteur sans IPN ni linteau au-dessus.' });
+  }
+  for (const s of Object.values(C.items || {})) if (s.kind === 'poutre') {
+    const e = beamRule(s); if (e) out.push({ lvl: s.lvl, k: 'err', ref: { k: 'item', id: s.id }, x: (s.a[0] + s.b[0]) / 2, y: (s.a[1] + s.b[1]) / 2, msg: e });
+  }
+  return out;
+}
+/** Repères au plan autour des éléments à revoir du niveau. */
+export function checkSvg(lid, u) {
+  return checkAll().filter(c => c.lvl === lid).map(c => { const col = c.k === 'err' ? '#d8322a' : '#e08a00', r = 16 * u;
+    return `<g pointer-events="none"><circle cx="${c.x}" cy="${c.y}" r="${r}" fill="${col}" fill-opacity=".12" stroke="${col}" stroke-width="${2.2 * u}" stroke-dasharray="${5 * u} ${3 * u}"/><circle cx="${c.x + r * .75}" cy="${c.y - r * .75}" r="${7 * u}" fill="${col}"/><text x="${c.x + r * .75}" y="${c.y - r * .75}" dy="${3.8 * u}" text-anchor="middle" font-size="${10.5 * u}" font-weight="900" fill="#fff">!</text></g>` }).join('');
+}
+
+/** Toucher une ligne de la vérification : on va au niveau de l'élément et on le sélectionne. */
+export function init() {
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-chk]'); if (!b) return;
+    const [k, id] = b.dataset.chk.split(':'), x = k === 'open' ? C.openings[id] : C.items[id]; if (!x) return;
+    S.lvl = x.lvl; S.mode = 'plan'; S.tool = 'select'; S.sel = null; S.selW = null;
+    if (k === 'open') { S.selO = id; S.v = { k: 'open', id } } else { S.selO = null; S.v = { k: 'item', id } }
+    import('./panels').then(m => m.renderAll());
+  });
 }

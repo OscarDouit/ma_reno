@@ -316,3 +316,12 @@ label.b{display:inline-flex;align-items:center;justify-content:center}
 .okg button .oki{width:52px;height:42px}
 .okg button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:#fff}
 .okg button:hover:not([aria-pressed=true]){border-color:#16171b55}
+/* vérification des règles de pose (fiche du plan) */
+.chk{display:grid;gap:6px;margin-top:8px}
+.chk button{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:10px;border:1.5px solid #d8322a40;background:#d8322a0d;font:inherit;font-size:13.5px;line-height:1.35;color:var(--ink);cursor:pointer}
+.chk button.warn{border-color:#e08a0055;background:#e08a000f}
+.chk button:hover{border-color:currentColor}
+.chk i{flex:none;width:20px;height:20px;border-radius:50%;background:#d8322a;color:#fff;font-style:normal;font-weight:900;font-size:12px;display:grid;place-items:center;margin-top:1px}
+.chk .warn i{background:#e08a00}
+.chk small{color:var(--mute);font-weight:500}
+.chk-ok{color:#2f7a3d}
