@@ -335,3 +335,10 @@ label.b{display:inline-flex;align-items:center;justify-content:center}
 .pvo .pvx{position:fixed;top:10px;right:14px;z-index:1}
 .chkl{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:15px}
 .chkl input{width:20px;height:20px}
+
+/* Tableau des surfaces par niveau */
+.stab{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
+.stab th{text-align:left;font-weight:600;color:var(--mute);font-size:12px;padding:4px 0;border-bottom:1px solid var(--rule)}
+.stab td{padding:6px 0;border-bottom:1px solid var(--rule)}
+.stab th:not(:first-child),.stab td:not(:first-child){text-align:right}
+.facts.f3{grid-template-columns:repeat(3,minmax(0,1fr))}

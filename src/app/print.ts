@@ -16,6 +16,7 @@ import { isStair, itemsOf, lvlBelow, stairOf } from './items';
 import { beamLen, beamW, isStruct, structName } from './struct';
 import { commit, put, toast } from './save';
 import { back } from './panels';
+import { hsp, houseSurf, levelSurf, lowH, roomSurf, tallBand } from './surfaces';
 import { bodySvg, netArea, netPts, opBand, wallModel, wallShift } from './thick';
 
 export const FMT = { A3: { w: 420, h: 297, col: 108, cart: 64 }, A4: { w: 297, h: 210, col: 84, cart: 56 } };
@@ -165,7 +166,12 @@ function levelSvg(l, k, opt) {
     const [lx, ly] = rlabel(r), R = rroom(r), big = R * k > 9, f = big ? 2.6 : 2;
     o += T(lx, ly - .3 * q, up(r.n || (TYPES[r.type] || TYPES.autre).n), { fs: f * q, a: 'middle', b: 1 });
     o += T(lx, ly + (f + .6) * q, `${n2(netArea(r))} m²`, { fs: (f - .4) * q, a: 'middle' });
-    if (r.type !== 'exterieur') o += T(lx, ly + (2 * f + .6) * q, `HSP ${n2(H)}`, { fs: 1.6 * q, a: 'middle', c: '#333' });
+    if (r.type !== 'exterieur') o += T(lx, ly + (2 * f + .6) * q, r.plaf ? `HSP ${n2(lowH(r))} à ${n2(hsp(r))}` : `HSP ${n2(hsp(r))}`, { fs: 1.6 * q, a: 'middle', c: '#333' });
+    // limite des 1,80 m sous rampants (tirets), comme sur un plan de combles
+    const bd = r.type !== 'exterieur' && tallBand(r);
+    if (bd && bd !== 'none') { const NB = ptsBox(netPts(r)); for (const v of [bd.a, bd.b]) { const edge = bd.ax ? (Math.abs(v - NB.y0) < .01 || Math.abs(v - NB.y1) < .01) : (Math.abs(v - NB.x0) < .01 || Math.abs(v - NB.x1) < .01); if (edge) continue;
+      const [x1, y1, x2, y2] = bd.ax ? [NB.x0, v, NB.x1, v] : [v, NB.y0, v, NB.y1]; o += Ln(x1, y1, x2, y2, .25 * q, ` stroke-dasharray="${3 * q} ${1.5 * q}"`);
+      o += bd.ax ? T(NB.x0 + 2 * q, v - .8 * q, 'h = 1,80', { fs: 1.6 * q, it: 1 }) : T(0, 0, 'h = 1,80', { fs: 1.6 * q, it: 1, tr: `translate(${v - .8 * q} ${NB.y1 - 2 * q}) rotate(-90)` }) } }
     const N = netPts(r), nb = ptsBox(N), rect = N.length === 4 && N.every(([x, y]) => (Math.abs(x - nb.x0) < .002 || Math.abs(x - nb.x1) < .002) && (Math.abs(y - nb.y0) < .002 || Math.abs(y - nb.y1) < .002));
     if (opt.inner && r.type !== 'exterieur' && rect && (nb.x1 - nb.x0) * k > 22 && (nb.y1 - nb.y0) * k > 22) {
       const off = Math.min(5.5 * q, (nb.y1 - nb.y0) / 4), offv = Math.min(5.5 * q, (nb.x1 - nb.x0) / 4);
@@ -223,14 +229,18 @@ export function pageSvg(l, i, N, sc, opt) {
   // tableau des surfaces
   const rs = roomsOf(l.id), ins = rs.filter(r => r.type !== 'exterieur').sort((a, b) => netArea(b) - netArea(a)), ext = rs.filter(r => r.type === 'exterieur');
   const legH = 40, top = y, room = Y1 - F.cart - legH - top - 16, rowH = opt.fmt === 'A4' ? 3.6 : 4.1, maxRows = Math.max(1, Math.floor(room / rowH) - 2);
-  y += 6; o += T(px, y, 'SURFACES', { fs: 2.2, b: 1 }) + T(X1 - 5, y, 'm²', { fs: 2, a: 'end' });
+  const c2 = X1 - 5, c1 = X1 - 25, LS = levelSurf(l.id), HS = houseSurf();
+  y += 6; o += T(px, y, 'SURFACES (m²)', { fs: 2.2, b: 1 }) + T(c1, y, 'nette', { fs: 1.8, a: 'end' }) + T(c2, y, 'habitable', { fs: 1.8, a: 'end' });
   y += 1.5; o += Ln(px, y, X1 - 5, y, .25);
-  const list = [...ins, ...ext], show = list.slice(0, list.length > maxRows ? maxRows - 1 : maxRows);
-  for (const r of show) { y += rowH; o += T(px, y - 1, (r.type === 'exterieur' ? '(ext.) ' : '') + (r.n || ''), { fs: 2.1, c: r.type === 'exterieur' ? '#555' : '#000' }) + T(X1 - 5, y - 1, n2(netArea(r)), { fs: 2.1, a: 'end' }) }
+  const list = [...ins, ...ext], show = list.slice(0, list.length > maxRows - 3 ? maxRows - 4 : maxRows);
+  for (const r of show) { const R = roomSurf(r); y += rowH; o += T(px, y - 1, (r.type === 'exterieur' ? '(ext.) ' : '') + (r.n || ''), { fs: 2.1, c: r.type === 'exterieur' ? '#555' : '#000' }) + T(c1, y - 1, n2(R.net), { fs: 2.1, a: 'end' }) + T(c2, y - 1, R.why ? '—' : n2(R.hab), { fs: 2.1, a: 'end' }) }
   if (show.length < list.length) { y += rowH; o += T(px, y - 1, `… et ${list.length - show.length} autre(s)`, { fs: 2, it: 1 }) }
-  y += 1.5; o += Ln(px, y, X1 - 5, y, .25); y += rowH;
-  o += T(px, y - .6, 'Total intérieur', { fs: 2.2, b: 1 }) + T(X1 - 5, y - .6, n2(ins.reduce((a, r) => a + netArea(r), 0)), { fs: 2.2, b: 1, a: 'end' });
-  y += 3.6; o += T(px, y, 'Surfaces nettes, aux faces intérieures des murs.', { fs: 1.7, it: 1, c: '#333' });
+  y += 1.5; o += Ln(px, y, X1 - 5, y, .25);
+  const tot = (lbl, v, b = 1) => { y += rowH; o += T(px, y - .8, lbl, { fs: 2.1, b }) + T(c2, y - .8, n2(v), { fs: 2.1, b, a: 'end' }) };
+  tot('Surface habitable du niveau', LS.hab); tot('Surface de plancher du niveau', LS.sdp);
+  if (levels().length > 1) { tot('Maison : surface habitable', HS.hab, 0); tot('Maison : surface de plancher', HS.sdp, 0) }
+  y += 3.4; o += T(px, y, 'Nettes : faces intérieures des murs. Habitable (CCH R156-1) et de plancher', { fs: 1.6, it: 1, c: '#333' });
+  y += 2.6; o += T(px, y, '(C. urb. R111-22) : calcul indicatif, hors parties de moins de 1,80 m.', { fs: 1.6, it: 1, c: '#333' });
   // légende
   let ly = Y1 - F.cart - legH; o += Ln(CX, ly, X1, ly, .25); ly += 6; o += T(px, ly, 'LÉGENDE', { fs: 2.2, b: 1 }); ly += 3;
   const sw = (fig, txt) => { const s = `<g transform="translate(${px} ${ly})">${fig}</g>` + T(px + 14, ly + 2.6, txt, { fs: 2 }); ly += 5.6; return s };

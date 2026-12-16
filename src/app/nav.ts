@@ -79,7 +79,7 @@ export function loadSample(){
  S.lvl='l1';S.sel=null;S.selO=null;
  commit("Maison d'exemple chargée",()=>{
   for(const[id,n,h,o,ground]of L)put('levels',{id,n,h,o,ground});
-  for(const[id,lvl,n,type,x,y,w,d,cond]of R)put('rooms',{id,lvl,n,type,x,y,w,d,cond,notes:'',floor:''});
+  for(const[id,lvl,n,type,x,y,w,d,cond]of R)put('rooms',{id,lvl,n,type,x,y,w,d,cond,notes:'',floor:'',...(id==='r-ch3'?{cmb:'amg',plaf:'2y',lo:.8,hsp:2.5}:{})});
   O.forEach(([lvl,kind,dir,x,y,side,cond,w],i)=>{const K=OK[kind];put('openings',{id:'o-ex'+i,lvl,kind,dir,x,y,w:w||K.w,h:K.h,sill:K.s,hinge:0,side,cond,notes:''})});
   E.forEach(([lvl,kind,x,y,st],i)=>{const K=EK[kind],q=devPos(kind,{x,y},lvl),dv={id:'e-ex'+i,lvl,kind,x:q.x,y:q.y,wd:q.wd,h:K.ceil?0:K.h,st:st||'neuf',pw:K.pw||0,notes:'',circ:''};dv.circ=autoCirc(dv);put('elec',dv)});
   autoGroups().forEach(([c,g])=>put('circuits',{...c,grp:g}));
@@ -221,7 +221,7 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.r
  if(d.bgop!==undefined){const l=C.levels[S.lvl];if(l&&l.bg)put('levels',{...l,bg:{...l.bg,op:+el.value}});return}
  if(d.f&&S.v.k==='task'&&C.tasks[S.v.id]){const k=d.f;let v=el.value;if(['w','b','s'].includes(k))v=Math.max(k==='w'?1:0,+v||0);if(k==='t')v=v.trim()||'Sans titre';if(k==='d'&&!v)return;
   commit('Tâche modifiée',()=>put('tasks',{...C.tasks[S.v.id],[k]:v}))}
- else if(d.rf&&S.v.k==='room'&&C.rooms[S.v.id]){const k=d.rf,r=C.rooms[S.v.id];let v=el.value;if(['x','y','w','d'].includes(k)){v=r3(fu(v));if((k==='w'||k==='d')&&v<.5)v=.5}if(k==='n')v=v.trim()||'Pièce';
+ else if(d.rf&&S.v.k==='room'&&C.rooms[S.v.id]){const k=d.rf,r=C.rooms[S.v.id];let v=el.value;if(['x','y','w','d'].includes(k)){v=r3(fu(v));if((k==='w'||k==='d')&&v<.5)v=.5}if(k==='hsp'||k==='lo'){const x=fu(v);if(!(x>=0)){sheet();return}v=r3(Math.min(8,x));if(k==='hsp'&&v<1)v=1}if(k==='n')v=v.trim()||'Pièce';
   if(k==='type'&&/^Pièce \d+$/.test(r.n))commit('Pièce modifiée',()=>put('rooms',{...r,type:v,n:TYPES[v].n.split(' /')[0]}));else commit('Pièce modifiée',()=>put('rooms',{...r,[k]:v}))}
  else if(d.pf&&PL()&&S.v.k==='dev'&&C.plomb[S.v.id]){const q=C.plomb[S.v.id],k=d.pf;let v=el.type==='checkbox'?(el.checked?1:0):el.value;
   if(k==='slope')v=Math.min(5,Math.max(.5,+v||2));if(k==='vol')v=Math.max(0,Math.round(+v||0));commit('Appareil modifié',()=>put('plomb',{...q,[k]:v}))}

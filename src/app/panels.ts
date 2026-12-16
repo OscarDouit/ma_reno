@@ -2,6 +2,7 @@
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { vPrint } from './print';
 import { thick } from './thick';
+import { CMB, PLAF, houseSurf, hsp, lowH, roomSurf } from './surfaces';
 import { checkAll } from './rules';
 import { vCalque } from './calque';
 import { area, roomInfo, roomState, span } from './derive';
@@ -55,6 +56,7 @@ export function vPlanHome(){
  ${rs.length?`<div class="rooms">${rs.map(r=>`<button data-room="${esc(r.id)}"><b>${esc(r.n)}</b><small>${esc((TYPES[r.type]||TYPES.autre).n)} · ${m2(area(r))}</small></button>`).join('')}</div>`:'<p class="note" style="font-size:15px">Aucune pièce : glissez sur la grille avec l\'outil « Tracer une pièce ».</p>'}
  
  ${S.lvl&&L.indexOf(cl)>0?'<button class="b s" data-copybelow style="margin-top:10px">Copier les pièces du niveau du dessous</button>':''}
+ ${surfHome()}
  ${checkBlock()}
  <h3>Niveaux</h3>
  ${L.slice().reverse().map(l=>`<div class="lv"><label><span class="note" style="margin:0 0 2px;display:block">${l.ground?'Niveau du sol':'Nom'}</span><input class="f" data-lf="n" data-id="${esc(l.id)}" value="${esc(l.n)}" aria-label="Nom du niveau"></label><label><span class="note" style="margin:0 0 2px;display:block">Hauteur (${unit()})</span><input class="f" type="number" step="${ust()}" min="${toU(1.5)}" max="${toU(6)}" data-lf="h" data-id="${esc(l.id)}" value="${toU(l.h)}"></label><div style="display:flex;gap:6px;align-self:end"><button class="ic" data-lvlgo="${esc(l.id)}" aria-label="Afficher ${esc(l.n)}" title="Afficher"${l.id===S.lvl?' style="border-color:var(--ink)"':''}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M7 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>${L.length>1&&!S.ro?`<button class="ic" data-lvldel="${esc(l.id)}" aria-label="Supprimer ${esc(l.n)}" title="Supprimer"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M6 4V2h4v2M4.5 4l.8 10h5.4l.8-10" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>`:''}</div></div>`).join('')}
@@ -68,6 +70,18 @@ export function vPlanHome(){
   <dt>V &nbsp;·&nbsp; R &nbsp;·&nbsp; H</dt><dd>Sélection · Tracer une pièce · Main</dd><dt>M</dt><dd>Tracer un mur : tapez une longueur en cm puis Entrée pour un trait exact ; recliquez le dernier point ou Échap pour finir</dd><dt>D &nbsp;·&nbsp; F</dt><dd>Poser une porte · une fenêtre</dd><dt>E &nbsp;·&nbsp; O</dt><dd>Calque électricité · plomberie</dd>
   <dt>Ctrl+D &nbsp;·&nbsp; Suppr</dt><dd>Dupliquer · Supprimer la pièce</dd><dt>Ctrl+Z &nbsp;·&nbsp; Échap</dt><dd>Annuler · Quitter l'outil</dd></dl></details>`;
 }
+function surfBlock(r){if(r.type==='exterieur')return'';const S0=roomSurf(r),ro=S.ro?' disabled':'',num=(k,v,mn,mx)=>`<input class="f" type="number" step="${ust()}" min="${toU(mn)}" max="${toU(mx)}" inputmode="decimal" data-rf="${k}" value="${toU(v)}"${ro}>`;
+ return`<h3>Hauteur et surfaces</h3>
+ <div class="fg"><label>${r.plaf?'Hauteur au faîtage':'Hauteur sous plafond'} (${unit()})${num('hsp',hsp(r),1,8)}</label>
+  <label>Plafond<select class="f" data-rf="plaf"${ro}>${Object.entries(PLAF).map(([k,v])=>`<option value="${k}"${k===(r.plaf||'')?' selected':''}>${esc(v)}</option>`).join('')}</select></label>
+  ${r.plaf?`<label>Hauteur au pied du rampant (${unit()})${num('lo',lowH(r),0,8)}</label><span></span>`:''}
+  ${r.type==='combles'?`<label class="full">Combles<select class="f" data-rf="cmb"${ro}>${Object.entries(CMB).map(([k,v])=>`<option value="${k}"${k===(r.cmb||'non')?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`:''}</div>
+ <div class="facts f3" style="margin-top:12px"><div>Surface nette<b>${m2(S0.net)}</b></div><div>Habitable<b>${m2(S0.hab)}</b></div><div>De plancher<b>${m2(S0.sdp)}</b></div></div>
+ <p class="note">${[S0.why,S0.whyP,S0.low>.05?`${m2(S0.low)} sous 1,80 m de hauteur, non comptés`:''].filter(Boolean).map(esc).join(' · ')||'Toute la surface compte.'}</p>`}
+function surfHome(){const H=houseSurf();if(!H.net)return'';
+ return`<h3>Surfaces</h3><div class="facts f3"><div>Habitable<b>${m2(H.hab)}</b></div><div>De plancher<b>${m2(H.sdp)}</b></div><div>Nette au sol<b>${m2(H.net)}</b></div></div>
+ <table class="stab"><thead><tr><th>Niveau</th><th>Habitable</th><th>Plancher</th></tr></thead><tbody>${H.L.slice().reverse().filter(x=>x.net).map(x=>`<tr><td>${esc(x.l.n)}</td><td>${m2(x.hab)}</td><td>${m2(x.sdp)}</td></tr>`).join('')}</tbody></table>
+ <p class="note">Habitable : faces intérieures des murs, sans escaliers, ni parties de moins de 1,80 m, ni sous-sols, caves, garages, combles non aménagés. De plancher (permis) : depuis l'intérieur des façades, cloisons comprises, sans trémies, garages, combles non aménageables ni parties de 1,80 m ou moins. Calcul indicatif, réglable pièce par pièce (hauteur, rampants).</p>`}
 export function vRoomPlan(r){
  return`${back('Plan')}<p class="kick">${esc(lvlName(r.lvl))} · ${m2(area(r))}</p>
  <input class="tt" id="r-n" data-rf="n" value="${esc(r.n)}" aria-label="Nom de la pièce">
@@ -82,6 +96,7 @@ export function vRoomPlan(r){
   <label>Position X (${unit()})<input class="f" type="number" step="${ust()}" inputmode="decimal" data-rf="x" value="${toU(r.x)}"></label>
   <label>Position Y (${unit()})<input class="f" type="number" step="${ust()}" inputmode="decimal" data-rf="y" value="${toU(r.y)}"></label>
  </div>
+ ${surfBlock(r)}
  <div class="fg"><label class="full">Sol actuel<input class="f" data-rf="floor" value="${esc(r.floor||'')}" placeholder="Parquet, carrelage, moquette…"></label>
  <label class="full">Notes<textarea class="f" data-rf="notes" placeholder="Fissures, humidité, ce qu'il faut garder…">${esc(r.notes||'')}</textarea></label></div>
  <p class="note" style="margin:14px 0 0">${roomOpens(r).length?'Ouvertures : '+esc(opSummary(roomOpens(r))):'Aucune porte ni fenêtre : utilisez les outils Porte et Fenêtre.'}</p>
