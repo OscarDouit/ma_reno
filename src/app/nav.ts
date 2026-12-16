@@ -13,6 +13,7 @@ import { $, BLOBS, C, CAP, DEFMETA, S, fu, levels, meta, r3, roomsOf, uid, ymd }
 import { addLevel, delLevel, toolsUI } from './tools';
 import { delWall, endChain } from './walls';
 import { delItem, moveItem, rotItem, selItem } from './items';
+import { delRoom } from './rooms';
 import { V } from './vars';
 
 export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'}};
@@ -127,7 +128,7 @@ document.addEventListener('keydown',e=>{const inF=e.target.matches('input,select
   const mv={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key],ok=o.dir==='h'?/Left|Right/.test(e.key):/Up|Down/.test(e.key);
   if(mv&&ok){e.preventDefault();const st=(e.shiftKey?.1:.01)*mv;commit('',()=>put('openings',o.dir==='h'?{...o,x:r3(o.x+st)}:{...o,y:r3(o.y+st)}));return}}
  if(S.mode==='plan'&&S.sel&&C.rooms[S.sel]&&!S.ro){
-  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();const id=S.sel;S.sel=null;S.v={k:'home'};commit('Pièce supprimée',()=>del('rooms',id))}
+  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();delRoom(S.sel)}
   const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:.01;
   if(mv){e.preventDefault();const r=C.rooms[S.sel];commit('',()=>put('rooms',{...r,x:r3(r.x+mv[0]*st),y:r3(r.y+mv[1]*st)}))}}
  if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&(e.key==='+'||e.key==='='))zoomAt(1.4);if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&e.key==='-')zoomAt(1/1.4)});
@@ -202,7 +203,7 @@ document.addEventListener('click',e=>{
  else if(d.lvlgo){S.lvl=d.lvlgo;S.sel=null;renderAll()}
  else if(d.lvldel){S.confirm={k:'lvl',id:d.lvldel};sheet()}
  else if(d.lvldel2){delLevel(d.lvldel2)}
- else if(d.rdel){const id=d.rdel;S.sel=null;S.v={k:'home'};commit('Pièce supprimée',()=>del('rooms',id))}
+ else if(d.rdel)delRoom(d.rdel)
  else if(d.dup){const r=C.rooms[d.dup],id=uid('r');commit('Pièce dupliquée',()=>put('rooms',{...r,id,n:r.n+' (copie)',x:r.x+.5,y:r.y+.5}));selectRoom(id)}
  else if(d.editplan){const r=C.rooms[d.editplan];if(!r)return;S.lvl=r.lvl;S.sel=r.id;S.tool='select';go('plan');S.v={k:'room',id:r.id};sheet()}
  else if(d.wipe!==undefined){S.confirm={k:'wipe'};sheet()}

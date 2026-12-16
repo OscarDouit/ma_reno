@@ -57,3 +57,18 @@ export function init() {
     else if (S.v.k === 'room' && C.rooms[S.v.id]) mergeRooms(S.v.id, b.dataset.rmerge);
   });
 }
+
+/** Murs tracés qui ne servent qu'à fermer la pièce : posés sur son contour, et sur celui d'aucune autre pièce. */
+export function ownWalls(r) {
+  const on = (q, w) => { const p = rpts(q); return [w.a, w.b, [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2]].every(m => p.some((v, i) => segDist(m, v, p[(i + 1) % p.length]) < .01)) };
+  const others = roomsOf(r.lvl).filter(o => o.id !== r.id);
+  return wallsOf(r.lvl).filter(w => on(r, w) && !others.some(o => on(o, w)));
+}
+
+/** Supprime une pièce et les murs tracés qui l'entouraient (ceux partagés avec une voisine restent). */
+export function delRoom(id) {
+  const r = C.rooms[id]; if (!r) return;
+  const ws = ownWalls(r);
+  S.sel = null; S.v = { k: 'home' };
+  commit(ws.length ? `Pièce et ${ws.length > 1 ? ws.length + ' murs' : 'son mur'} supprimés` : 'Pièce supprimée', () => { del('rooms', id); for (const w of ws) del('walls', w.id) });
+}
