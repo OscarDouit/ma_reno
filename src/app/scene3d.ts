@@ -307,7 +307,7 @@ export function build3(fit){
  IB.clear();while(G3.grp.children.length){const c=G3.grp.children.pop();c.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose()})}
  const E=elevs(),L=levels(),V=visLevels();if(!Object.keys(C.rooms).length&&!Object.keys(C.walls||{}).length){render3();return}
  // vue éclatée : avec tous les niveaux (ou plusieurs), les étages s'écartent ; sur un seul niveau, elle montre les détails
- const top=V[V.length-1],det=S.explode&&!N3()&&v3set().length>0,stack=S.explode&&(!det||V.length>1),gap=stack?3.4:0;
+ const top=V[V.length-1],det=S.detail&&!N3()&&v3set().length>0,stack=S.explode&&v3set().length!==1,gap=stack?3.4:0;
  const xr=N3(),tr={transparent:true,opacity:.07,depthWrite:false},capM=mat('#2f3239',xr?tr:{}),wallM=mat('#f2ede4',xr?tr:{}),sel=S.sel,Y={},HH={};
  const bb={x0:1e9,z0:1e9,x1:-1e9,z1:-1e9,y0:1e9,y1:-1e9};
  V.forEach((l,i)=>{const y=E[l.id]+i*gap,cut=!xr&&(S.explode||(v3set().length&&l.id===top.id)),H=cut?1.05:(+l.h||2.5),HF=+l.h||2.5,ghost=det&&cut?[1,2,3,4,5,6].map(()=>mat('#e9e2d6',{transparent:true,opacity:.3,depthWrite:false})):null;Y[l.id]=y;HH[l.id]=+l.h||2.5;
@@ -361,7 +361,7 @@ export function render3(){if(!G3.r||S.mode!=='3d')return;faceMarks();G3.r.render
 export function labels3(){
  const bx=$('#labels');if(S.mode!=='3d'||!G3.r){bx.innerHTML='';return}
  const E=elevs(),V=visLevels(),W=bx.clientWidth,H=bx.clientHeight;let show=[];
- const det=S.explode&&!N3()&&v3set().length>0,stack=S.explode&&(!det||V.length>1);
+ const det=S.detail&&!N3()&&v3set().length>0,stack=S.explode&&v3set().length!==1;
  if(N3())show=V;else if(det)show=V;else if(stack){const sl=S.sel&&C.rooms[S.sel]?C.levels[C.rooms[S.sel].lvl]:null;show=sl?[sl]:[]}else if(v3set().length)show=[V[V.length-1]];
  let o='';const gap=stack?3.4:0,cand=[];
  V.forEach((l,i)=>{if(!show.includes(l))return;for(const r of roomsOf(l.id)){if(area(r)<1.5&&r.id!==S.sel)continue;

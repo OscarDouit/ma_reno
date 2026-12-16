@@ -5,7 +5,7 @@ import { bbox, inPoly, labelPt, orient, polyArea, rectPoly, roomFor, segDist, si
 
 export const C={levels:{},rooms:{},tasks:{},openings:{},elec:{},circuits:{},plomb:{},walls:{},items:{},meta:null};
 export const DEFMETA={name:'Ma maison',year:'',dpe:'',dpeGoal:'',heat:'',sewer:'',notes:'',env:0,marge:10,devis:[],aides:[]};
-export const S={mode:'plan',v:{k:'home'},lvl:null,sel:null,tool:'select',at:TODAY,view3:'all',explode:false,color:'state',roof:true,ready:false,local:false,ro:false,bgHide:false,cal:[],det:null,bgBusy:'',selO:null,selW:null,wallKind:'cloison',hov:null,lastDoor:'porte',structKind:'ipn',lastWin:'fenetre',layer:'archi',devKind:'prise',selD:null,wires:true,circFocus:null,pKind:'lavabo',n3:{e:false,p:false}};
+export const S={mode:'plan',v:{k:'home'},lvl:null,sel:null,tool:'select',at:TODAY,view3:'all',explode:false,detail:false,color:'state',roof:true,ready:false,local:false,ro:false,bgHide:false,cal:[],det:null,bgBusy:'',selO:null,selW:null,wallKind:'cloison',hov:null,lastDoor:'porte',structKind:'ipn',lastWin:'fenetre',layer:'archi',devKind:'prise',selD:null,wires:true,circFocus:null,pKind:'lavabo',n3:{e:false,p:false}};
 export const CAP={assets:null,sample:null,done:false};export const BLOBS={};
 export const $=s=>document.querySelector(s);
 export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
