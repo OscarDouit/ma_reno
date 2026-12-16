@@ -8,7 +8,7 @@
    - poutres en pointillés (au-dessus du plan de coupe), poteaux, escaliers avec flèche de montée ;
    - flèche du Nord, échelle graphique, légende et cartouche (projet, maître d'ouvrage, titre,
      phase, échelle, format, date, indice, numéro de planche). */
-import { C, S, esc, levels, roomsOf, meta, rpts, rArea, rlabel, isPoly, rroom } from './state';
+import { C, S, esc, elevs, levels, roomsOf, meta, rpts, rArea, rlabel, isPoly, rroom } from './state';
 import { TYPES } from './ref';
 import { WT, wallsOf, wallUnder } from './walls';
 import { OK, opSvg, opens } from './openings';
@@ -17,6 +17,7 @@ import { beamLen, beamW, isStruct, structName } from './struct';
 import { commit, put, toast } from './save';
 import { back } from './panels';
 import { hsp, houseSurf, levelSurf, lowH, roomSurf, tallBand } from './surfaces';
+import { alt, cutDef, cutMarkSvg, elevation, marksSvg, roofModel, section, sideName } from './elev';
 import { bodySvg, netArea, netPts, opBand, wallModel, wallShift } from './thick';
 
 export const FMT = { A3: { w: 420, h: 297, col: 108, cart: 64 }, A4: { w: 297, h: 210, col: 84, cart: 56 } };
@@ -25,7 +26,7 @@ const SCALES = [50, 100, 200];
 const FONT = 'Helvetica, Arial, sans-serif';
 
 /** Réglages d'impression gardés avec la maison. */
-export const popt = () => ({ fmt: 'A3', phase: 'projet', ind: 'A', mo: '', addr: '', north: 0, inner: true, lv: null, ...(meta().print || {}) });
+export const popt = () => ({ fmt: 'A3', phase: 'projet', ind: 'A', mo: '', addr: '', north: 0, inner: true, lv: null, elev: true, sect: true, cutDir: 'auto', cutAt: '', ...(meta().print || {}) });
 
 // ------------------------------------------------------------------ outils
 const n2 = v => (Math.round(v * 100) / 100).toFixed(2).replace('.', ',');
@@ -206,50 +207,22 @@ function scaleBar(x, y, sc, maxW) {
   return o;
 }
 
-export function pageSvg(l, i, N, sc, opt) {
-  const F = FMT[opt.fmt] || FMT.A3, k = 1000 / sc, M = meta();
-  const X0 = 20, Y0 = 10, X1 = F.w - 10, Y1 = F.h - 10, CX = X1 - F.col, A = area(F);
+/** Planche : cadre, dessin, colonne (orientation, échelle, bloc du milieu, légende) et cartouche.
+    v : { title (cartouche), view (titre sous le dessin, facultatif), body (mm), mid(y, px, x1, yMax) → svg, legend [[dessin, texte]], note } */
+function sheet(opt, sc, i, N, v) {
+  const F = FMT[opt.fmt] || FMT.A3, M = meta();
+  const X0 = 20, Y0 = 10, X1 = F.w - 10, Y1 = F.h - 10, CX = X1 - F.col;
   let o = `<svg xmlns="http://www.w3.org/2000/svg" width="${F.w}mm" height="${F.h}mm" viewBox="0 0 ${F.w} ${F.h}"><rect width="${F.w}" height="${F.h}" fill="#fff"/>`;
-  // cadre et colonne
-  o += Rc(X0, Y0, X1 - X0, Y1 - Y0, .7) + Ln(CX, Y0, CX, Y1, .35);
-  // plan, centré dans la zone de dessin
-  const e = extent(l.id);
-  if (e) {
-    const cx = (A.x0 + A.x1) / 2 - (e.x0 + e.x1) / 2 * k, cy = (A.y0 + A.y1) / 2 - (e.y0 + e.y1) / 2 * k;
-    o += `<g transform="translate(${cx} ${cy}) scale(${k})">${levelSvg(l, k, opt)}</g>`;
-  } else o += T((A.x0 + A.x1) / 2, (A.y0 + A.y1) / 2, 'Niveau vide', { fs: 4, a: 'middle', c: '#888' });
-  // titre de la vue, sous le dessin
-  const tt = `${up('Plan ' + planOf(l.n))}`;
-  o += T(X0 + 8, Y1 - 9, tt, { fs: 4.2, b: 1 }) + Ln(X0 + 8, Y1 - 7.6, X0 + 8 + tt.length * 2.75, Y1 - 7.6, .5) + T(X0 + 8, Y1 - 3.6, `Échelle 1:${sc}`, { fs: 2.6 });
-  // colonne de droite : nord + échelle, surfaces, légende, cartouche
+  o += Rc(X0, Y0, X1 - X0, Y1 - Y0, .7) + Ln(CX, Y0, CX, Y1, .35) + v.body;
+  if (v.view) o += T(X0 + 8, Y1 - 9, v.view, { fs: 4.2, b: 1 }) + Ln(X0 + 8, Y1 - 7.6, X0 + 8 + v.view.length * 2.75, Y1 - 7.6, .5) + T(X0 + 8, Y1 - 3.6, `Échelle 1:${sc}`, { fs: 2.6 });
   const cw = F.col, px = CX + 5;
   let y = Y0 + 6;
   o += T(px, y + 2, 'ORIENTATION', { fs: 2, b: 1 }) + northArrow(px + 9, y + 14, 6.5, opt.north) + T(px + 22, y + 2, 'ÉCHELLE', { fs: 2, b: 1 }) + T(px + 22, y + 8, `1:${sc}`, { fs: 4.2, b: 1 }) + scaleBar(px + 22, y + 13, sc, cw - 34);
   y += 28; o += Ln(CX, y, X1, y, .25);
-  // tableau des surfaces
-  const rs = roomsOf(l.id), ins = rs.filter(r => r.type !== 'exterieur').sort((a, b) => netArea(b) - netArea(a)), ext = rs.filter(r => r.type === 'exterieur');
-  const legH = 40, top = y, room = Y1 - F.cart - legH - top - 16, rowH = opt.fmt === 'A4' ? 3.6 : 4.1, maxRows = Math.max(1, Math.floor(room / rowH) - 2);
-  const c2 = X1 - 5, c1 = X1 - 25, LS = levelSurf(l.id), HS = houseSurf();
-  y += 6; o += T(px, y, 'SURFACES (m²)', { fs: 2.2, b: 1 }) + T(c1, y, 'nette', { fs: 1.8, a: 'end' }) + T(c2, y, 'habitable', { fs: 1.8, a: 'end' });
-  y += 1.5; o += Ln(px, y, X1 - 5, y, .25);
-  const list = [...ins, ...ext], show = list.slice(0, list.length > maxRows - 3 ? maxRows - 4 : maxRows);
-  for (const r of show) { const R = roomSurf(r); y += rowH; o += T(px, y - 1, (r.type === 'exterieur' ? '(ext.) ' : '') + (r.n || ''), { fs: 2.1, c: r.type === 'exterieur' ? '#555' : '#000' }) + T(c1, y - 1, n2(R.net), { fs: 2.1, a: 'end' }) + T(c2, y - 1, R.why ? '—' : n2(R.hab), { fs: 2.1, a: 'end' }) }
-  if (show.length < list.length) { y += rowH; o += T(px, y - 1, `… et ${list.length - show.length} autre(s)`, { fs: 2, it: 1 }) }
-  y += 1.5; o += Ln(px, y, X1 - 5, y, .25);
-  const tot = (lbl, v, b = 1) => { y += rowH; o += T(px, y - .8, lbl, { fs: 2.1, b }) + T(c2, y - .8, n2(v), { fs: 2.1, b, a: 'end' }) };
-  tot('Surface habitable du niveau', LS.hab); tot('Surface de plancher du niveau', LS.sdp);
-  if (levels().length > 1) { tot('Maison : surface habitable', HS.hab, 0); tot('Maison : surface de plancher', HS.sdp, 0) }
-  y += 3.4; o += T(px, y, 'Nettes : faces intérieures des murs. Habitable (CCH R156-1) et de plancher', { fs: 1.6, it: 1, c: '#333' });
-  y += 2.6; o += T(px, y, '(C. urb. R111-22) : calcul indicatif, hors parties de moins de 1,80 m.', { fs: 1.6, it: 1, c: '#333' });
-  // légende
+  const legH = 10 + v.legend.length * 5.6;
+  o += v.mid(y, px, X1, Y1 - F.cart - legH - 4);
   let ly = Y1 - F.cart - legH; o += Ln(CX, ly, X1, ly, .25); ly += 6; o += T(px, ly, 'LÉGENDE', { fs: 2.2, b: 1 }); ly += 3;
-  const sw = (fig, txt) => { const s = `<g transform="translate(${px} ${ly})">${fig}</g>` + T(px + 14, ly + 2.6, txt, { fs: 2 }); ly += 5.6; return s };
-  o += sw(Rc(0, 0, 10, 3.4, .5, '#fff') + hatchRect([0, 1.7], [10, 1.7], 3.4, 1), 'Façade, mur porteur');
-  o += sw(Rc(0, .6, 10, 2.2, 0, '#000'), 'Mur intérieur, cloison');
-  o += sw(Rc(0, 0, 10, 3.4, .3, 'none', ' stroke-dasharray="2.4 1.2"'), 'Poutre (au-dessus du plan de coupe)');
-  o += sw(Rc(0, 0, 3.4, 3.4, .35, '#000'), 'Poteau');
-  o += sw(T(0, 2.6, '90×215', { fs: 1.8 }), 'Baie : largeur × hauteur (cm), allège');
-  // cartouche
+  for (const [fig, txt] of v.legend) { o += `<g transform="translate(${px} ${ly})">${fig}</g>` + T(px + 14, ly + 2.6, txt, { fs: 2 }); ly += 5.6 }
   const cy0 = Y1 - F.cart, P = opt;
   o += Ln(CX, cy0, X1, cy0, .5);
   let cy = cy0 + 7;
@@ -257,17 +230,98 @@ export function pageSvg(l, i, N, sc, opt) {
   if (P.addr) { o += T(px, cy, P.addr, { fs: 2.2 }); cy += 3.6 }
   o += T(px, cy, `Maître d'ouvrage : ${P.mo || '—'}`, { fs: 2.2 }); cy += 2.4;
   o += Ln(CX, cy, X1, cy, .25); cy += 6;
-  o += T(px, cy, up('Plan ' + planOf(l.n)), { fs: 3.4, b: 1 }); cy += 4.2;
+  o += T(px, cy, up(v.title), { fs: 3.4, b: 1 }); cy += 4.2;
   o += T(px, cy, PHASES[P.phase] || P.phase || '', { fs: 2.4 }); cy += 2.6;
   o += Ln(CX, cy, X1, cy, .25);
-  // grille : échelle | format | date | indice | planche
   const cells = [['Échelle', `1:${sc}`], ['Format', opt.fmt], ['Date', new Date().toLocaleDateString('fr-FR')], ['Indice', P.ind || 'A'], ['Planche', `${i + 1}/${N}`]], ws = [.17, .15, .28, .15, .25];
   let cx2 = CX; const gh = 9.5;
   cells.forEach(([a, b], j) => { const w = cw * ws[j]; if (j) o += Ln(cx2, cy, cx2, cy + gh, .25); o += T(cx2 + 1.8, cy + 3.2, a, { fs: 1.7, c: '#333' }) + T(cx2 + 1.8, cy + 7.6, b, { fs: 2.6, b: 1 }); cx2 += w });
   cy += gh; o += Ln(CX, cy, X1, cy, .25);
-  o += T(px, cy + 3.6, `Cotes en mètres, aux faces des murs (façades ${Math.round(wallModel(l.id).T.ext * 100)} cm). À vérifier sur place.`, { fs: 1.6 });
+  o += T(px, cy + 3.6, v.note, { fs: 1.6 });
   o += T(px, cy + 6.4, 'Document établi avec Ma Réno — sans valeur d\'étude technique.', { fs: 1.6, c: '#333' });
   return o + '</svg>';
+}
+const LEG_PLAN = () => [
+  [Rc(0, 0, 10, 3.4, .5, '#fff') + hatchRect([0, 1.7], [10, 1.7], 3.4, 1), 'Façade, mur porteur'],
+  [Rc(0, .6, 10, 2.2, 0, '#000'), 'Mur intérieur, cloison'],
+  [Rc(0, 0, 10, 3.4, .3, 'none', ' stroke-dasharray="2.4 1.2"'), 'Poutre (au-dessus du plan de coupe)'],
+  [Rc(0, 0, 3.4, 3.4, .35, '#000'), 'Poteau'],
+  [T(0, 2.6, '90×215', { fs: 1.8 }), 'Baie : largeur × hauteur (cm), allège']];
+
+export function pageSvg(l, i, N, sc, opt) {
+  const F = FMT[opt.fmt] || FMT.A3, k = 1000 / sc, A = area(F), e = extent(l.id);
+  let body = '';
+  if (e) {
+    const cx = (A.x0 + A.x1) / 2 - (e.x0 + e.x1) / 2 * k, cy = (A.y0 + A.y1) / 2 - (e.y0 + e.y1) / 2 * k, cut = opt.sect ? cutDef(opt) : null;
+    body = `<g transform="translate(${cx} ${cy}) scale(${k})">${levelSvg(l, k, opt)}${cut ? cutMarkSvg(cut, 1 / k) : ''}</g>`;
+  } else body = T((A.x0 + A.x1) / 2, (A.y0 + A.y1) / 2, 'Niveau vide', { fs: 4, a: 'middle', c: '#888' });
+  const mid = (y, px, X1, yMax) => {
+    let o = '';
+    const rs = roomsOf(l.id), ins = rs.filter(r => r.type !== 'exterieur').sort((a, b) => netArea(b) - netArea(a)), ext = rs.filter(r => r.type === 'exterieur');
+    const rowH = opt.fmt === 'A4' ? 3.6 : 4.1, maxRows = Math.max(1, Math.floor((yMax - y - 12) / rowH) - 2);
+    const c2 = X1 - 5, c1 = X1 - 25, LS = levelSurf(l.id), HS = houseSurf();
+    y += 6; o += T(px, y, 'SURFACES (m²)', { fs: 2.2, b: 1 }) + T(c1, y, 'nette', { fs: 1.8, a: 'end' }) + T(c2, y, 'habitable', { fs: 1.8, a: 'end' });
+    y += 1.5; o += Ln(px, y, X1 - 5, y, .25);
+    const list = [...ins, ...ext], show = list.slice(0, list.length > maxRows - 3 ? maxRows - 4 : maxRows);
+    for (const r of show) { const R = roomSurf(r); y += rowH; o += T(px, y - 1, (r.type === 'exterieur' ? '(ext.) ' : '') + (r.n || ''), { fs: 2.1, c: r.type === 'exterieur' ? '#555' : '#000' }) + T(c1, y - 1, n2(R.net), { fs: 2.1, a: 'end' }) + T(c2, y - 1, R.why ? '—' : n2(R.hab), { fs: 2.1, a: 'end' }) }
+    if (show.length < list.length) { y += rowH; o += T(px, y - 1, `… et ${list.length - show.length} autre(s)`, { fs: 2, it: 1 }) }
+    y += 1.5; o += Ln(px, y, X1 - 5, y, .25);
+    const tot = (lbl, v, b = 1) => { y += rowH; o += T(px, y - .8, lbl, { fs: 2.1, b }) + T(c2, y - .8, n2(v), { fs: 2.1, b, a: 'end' }) };
+    tot('Surface habitable du niveau', LS.hab); tot('Surface de plancher du niveau', LS.sdp);
+    if (levels().length > 1) { tot('Maison : surface habitable', HS.hab, 0); tot('Maison : surface de plancher', HS.sdp, 0) }
+    y += 3.4; o += T(px, y, 'Nettes : faces intérieures des murs. Habitable (CCH R156-1) et de plancher', { fs: 1.6, it: 1, c: '#333' });
+    y += 2.6; o += T(px, y, '(C. urb. R111-22) : calcul indicatif, hors parties de moins de 1,80 m.', { fs: 1.6, it: 1, c: '#333' });
+    return o;
+  };
+  return sheet(opt, sc, i, N, { title: 'Plan ' + planOf(l.n), view: up('Plan ' + planOf(l.n)), body, mid, legend: LEG_PLAN(), note: `Cotes en mètres, aux faces des murs (façades ${Math.round(wallModel(l.id).T.ext * 100)} cm). À vérifier sur place.` });
+}
+
+// ------------------------------------------------------------------ façades et coupe
+/** Tableau des niveaux : altitude du plancher et hauteur. */
+const levelsMid = extra => (y, px, X1) => {
+  let o = ''; const E = elevs(), c1 = X1 - 25, c2 = X1 - 5;
+  y += 6; o += T(px, y, 'NIVEAUX', { fs: 2.2, b: 1 }) + T(c1, y, 'plancher', { fs: 1.8, a: 'end' }) + T(c2, y, 'hauteur', { fs: 1.8, a: 'end' });
+  y += 1.5; o += Ln(px, y, X1 - 5, y, .25);
+  const RM = roofModel(); if (RM) { y += 4.1; o += T(px, y - 1, 'Faîtage', { fs: 2.1 }) + T(c1, y - 1, alt(RM.ridge + RM.th), { fs: 2.1, a: 'end' }) }
+  for (const l of levels().slice().reverse()) { y += 4.1; o += T(px, y - 1, l.n, { fs: 2.1 }) + T(c1, y - 1, alt(E[l.id]), { fs: 2.1, a: 'end' }) + T(c2, y - 1, n2(+l.h || 2.5), { fs: 2.1, a: 'end' }) }
+  y += 1.5; o += Ln(px, y, X1 - 5, y, .25);
+  for (const t of ['Altitudes relatives au plancher du rez-de-chaussée (±0,00),', 'non rattachées au NGF. Toiture schématique à deux pans,', 'pente et débords à relever sur place.', ...(extra || [])]) { y += 2.8; o += T(px, y, t, { fs: 1.6, it: 1, c: '#333' }) }
+  return o;
+};
+/** Place un dessin en mètres (box h0..h1, z0..z1) centré dans un cadre de page (mm), repères d'altitude à droite. */
+const MK = 26; // largeur des repères d'altitude (mm)
+const fits = (d, k, W, H) => (d.box.h1 - d.box.h0) * k + MK <= W && (d.box.z1 - d.box.z0) * k <= H;
+const place = (d, k, x0, y0, x1, y1) => { const w = (d.box.h1 - d.box.h0) * k + MK, h = (d.box.z1 - d.box.z0) * k, ox = (x0 + x1) / 2 - w / 2 - d.box.h0 * k, oy = (y0 + y1) / 2 - h / 2 + d.box.z1 * k; return `<g transform="translate(${ox} ${oy}) scale(${k})">${d.svg}${marksSvg(d.marks, d.box.h1, 1 / k)}</g>` };
+/** Planches de façades : 4 par planche si l'échelle le permet, sinon 2 par planche au 1:100. */
+function elevSheets(opt, F) {
+  const sides = ['s', 'n', 'e', 'w'], X0 = 26, Y0 = 16, X1 = F.w - 10 - F.col - 6, Y1 = F.h - 16;
+  const ds0 = sides.map(sd => ({ sd, d: elevation(sd, .01) })).filter(x => x.d);
+  if (!ds0.length) return [];
+  const g4 = { c: 2, r: 2 }, g2 = { c: 2, r: 1 }, cell = g => ({ W: (X1 - X0) / g.c, H: (Y1 - Y0) / g.r - 14 });
+  const ok = (sc, g) => ds0.every(x => fits(x.d, 1000 / sc, cell(g).W - 2, cell(g).H));
+  const lay = [[50, g4], [100, g4], [50, g2], [100, g2], [200, g4]].find(([sc, g]) => ok(sc, g)) || [200, g4], [sc, g] = lay, k = 1000 / sc, q = 1 / k, { W, H } = cell(g), per = g.c * g.r;
+  const ds = sides.map(sd => ({ sd, d: elevation(sd, q) })).filter(x => x.d), out = [];
+  const leg = [[Rc(0, 0, 10, 3.4, .5, '#fff'), 'Mur vu'], [Rc(1, 0, 8, 3.4, .5, '#fff') + Rc(1.6, .5, 6.8, 2.4, .25, 'none'), 'Menuiserie (fenêtre, porte)'], [Rc(0, 0, 10, 3.4, .5, '#e9e9e9'), 'Toiture'], [Rc(0, 0, 10, 3.4, .25, 'none', ' stroke-dasharray="2 1.2"'), 'Partie enterrée'], [Ln(0, 1.7, 10, 1.7, .7), 'Terrain (approché)']];
+  for (let p0 = 0; p0 < ds.length; p0 += per) {
+    let body = '';
+    ds.slice(p0, p0 + per).forEach(({ sd, d }, j) => {
+      const cx0 = X0 + (j % g.c) * W, cy0 = Y0 + Math.floor(j / g.c) * (H + 14);
+      body += place(d, k, cx0 + 1, cy0, cx0 + W - 1, cy0 + H);
+      body += T(cx0 + W / 2, cy0 + H + 6, up('Façade ' + sideName(sd, opt.north)), { fs: 3.2, b: 1, a: 'middle' }) + T(cx0 + W / 2, cy0 + H + 9.6, `Échelle 1:${sc}`, { fs: 2, a: 'middle' });
+    });
+    out.push({ sc, p: { title: 'Façades', view: '', body, mid: levelsMid(), legend: leg, note: 'Altitudes en mètres. Façades nommées d\'après la flèche du Nord.' } });
+  }
+  return out;
+}
+function sectSheet(opt, F) {
+  const cut = cutDef(opt); if (!cut) return null;
+  const X0 = 26, Y0 = 16, X1 = F.w - 10 - F.col - 6, Y1 = F.h - 24, W = X1 - X0, H = Y1 - Y0;
+  const d0 = section(cut, .01); if (!d0) return null;
+  const sc = SCALES.find(s => fits(d0, 1000 / s, W, H)) || 200, k = 1000 / sc, q = 1 / k;
+  const d = section(cut, q);
+  d.svg = `<defs><pattern id="hps" width="${1.4 * q}" height="${1.4 * q}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${1.4 * q}" height="${1.4 * q}" fill="#fff"/><path d="M0 0V${1.4 * q}" stroke="#000" stroke-width="${.13 * q}"/></pattern></defs>` + d.svg;
+  const leg = [[Rc(0, 0, 10, 3.4, .5, '#fff') + hatchRect([0, 1.7], [10, 1.7], 3.4, 1), 'Élément coupé (mur, plancher, toit)'], [Rc(0, .6, 10, 2.2, 0, '#000'), 'Cloison coupée'], [Ln(0, 1.7, 10, 1.7, .5), 'Plafond sous rampants'], [Ln(0, 1.7, 10, 1.7, .7), 'Terrain (approché)']];
+  return { sc, p: { title: 'Coupe A-A', view: 'COUPE A-A', body: place(d, k, X0, Y0, X1, Y1), mid: levelsMid(['Trait de coupe repéré A-A sur les plans.']), legend: leg, note: 'Altitudes en mètres, relatives au rez-de-chaussée.' } };
 }
 /** « Plan du rez-de-chaussée », « Plan de l'étage », « Plan des combles »… */
 function planOf(n) {
@@ -282,7 +336,11 @@ function planOf(n) {
 export const printLevels = opt => { const L = levels().filter(l => roomsOf(l.id).length || wallsOf(l.id).length); return opt.lv ? L.filter(l => opt.lv.includes(l.id)) : L };
 export function pages(opt = popt()) {
   const L = printLevels(opt), F = FMT[opt.fmt] || FMT.A3, sc = pickScale(L.map(l => l.id), F);
-  return { sc, svgs: L.map((l, i) => pageSvg(l, i, L.length, sc, opt)), L };
+  const extra = [];
+  if (L.length && opt.elev) extra.push(...elevSheets(opt, F));
+  if (L.length && opt.sect) { const S2 = sectSheet(opt, F); if (S2) extra.push(S2) }
+  const N = L.length + extra.length;
+  return { sc, L, svgs: [...L.map((l, i) => pageSvg(l, i, N, sc, opt)), ...extra.map((x, j) => sheet(opt, x.sc, L.length + j, N, x.p))] };
 }
 export async function downloadPdf() {
   const opt = popt(), { svgs, L, sc } = pages(opt), F = FMT[opt.fmt] || FMT.A3;
@@ -298,9 +356,9 @@ export async function downloadPdf() {
     }
   } finally { host.remove() }
   const name = meta().name || 'Ma maison';
-  doc.setProperties({ title: `${name} — plans (1:${sc})`, subject: L.map(l => l.n).join(', '), creator: 'Ma Réno' });
+  doc.setProperties({ title: `${name} — plans, façades et coupe`, subject: L.map(l => l.n).join(', '), creator: 'Ma Réno' });
   doc.save(`${name.replace(/[\\/:*?"<>|]+/g, '-')} - plans ${opt.fmt} 1-${sc}.pdf`);
-  toast(`PDF prêt : ${L.length} planche${L.length > 1 ? 's' : ''} à l'échelle 1:${sc}`, false);
+  toast(`PDF prêt : ${svgs.length} planche${svgs.length > 1 ? 's' : ''}`, false);
 }
 
 // ------------------------------------------------------------------ fiche
@@ -308,9 +366,9 @@ export function vPrint() {
   const o = popt(), all = levels().filter(l => roomsOf(l.id).length || wallsOf(l.id).length), { sc, svgs } = pages(o), ro = S.ro ? ' disabled' : '';
   const sel = (k, opts, v) => `<select class="f" data-pf="${k}"${ro}>${Object.entries(opts).map(([a, b]) => `<option value="${a}"${a === v ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
   return `${back('Plan')}<p class="kick">Document</p><h2>Plans en PDF</h2>
-  <p class="lead">Une planche par niveau, à l'échelle, avec cotes, surfaces, légende et cartouche, comme un plan d'architecte.</p>
+  <p class="lead">Une planche par niveau, à l'échelle, avec cotes, surfaces, légende et cartouche, plus les façades et une coupe, comme un dossier d'architecte.</p>
   <div class="pvw" data-pzoom title="Agrandir l'aperçu">${svgs[all.findIndex(l => l.id === S.lvl)] || svgs[0] || '<p class="note">Rien à imprimer pour l\'instant.</p>'}</div>
-  <button class="b p w" data-pdf style="margin-top:12px"${svgs.length ? '' : ' disabled'}>Télécharger le PDF (${svgs.length} planche${svgs.length > 1 ? 's' : ''}, 1:${sc})</button>
+  <button class="b p w" data-pdf style="margin-top:12px"${svgs.length ? '' : ' disabled'}>Télécharger le PDF (${svgs.length} planche${svgs.length > 1 ? 's' : ''})</button>
   <h3>Niveaux</h3>
   <div class="rt">${all.map(l => `<button data-plv="${esc(l.id)}" aria-pressed="${!o.lv || o.lv.includes(l.id)}"${ro}>${esc(l.n)}</button>`).join('')}</div>
   <h3>Mise en page</h3>
@@ -321,8 +379,13 @@ export function vPrint() {
    <label class="full">Maître d'ouvrage<input class="f" data-pf="mo" placeholder="Nom du propriétaire" value="${esc(o.mo)}"${ro}></label>
    <label class="full">Adresse du chantier<input class="f" data-pf="addr" placeholder="12 rue des Lilas, 44000 Nantes" value="${esc(o.addr)}"${ro}></label></div>
   <label class="chkl"><input type="checkbox" data-pf="inner"${o.inner ? ' checked' : ''}${ro}> Cotes intérieures des pièces</label>
+  <h3>Façades et coupe</h3>
+  <label class="chkl"><input type="checkbox" data-pf="elev"${o.elev ? ' checked' : ''}${ro}> Planche des façades (4 élévations)</label>
+  <label class="chkl"><input type="checkbox" data-pf="sect"${o.sect ? ' checked' : ''}${ro}> Coupe A-A (trait de coupe reporté sur les plans)</label>
+  ${o.sect ? `<div class="fg"><label>Sens de la coupe${sel('cutDir', { auto: 'Automatique (par l\'escalier)', x: 'Trait vertical sur le plan', y: 'Trait horizontal sur le plan' }, o.cutDir || 'auto')}</label>
+   <label>Position (m, vide = auto)<input class="f" type="number" step=".1" inputmode="decimal" data-pf="cutAt" placeholder="auto" value="${esc(o.cutAt ?? '')}"${ro}></label></div>` : ''}
   <p class="note">L'échelle est choisie pour que tous les niveaux tiennent sur la planche (1:50 si possible, sinon 1:100). Nord : 0 = vers le haut du plan, sens des aiguilles d'une montre.</p>
-  <p class="note">Cotes et surfaces sont prises aux faces des murs, d'après les épaisseurs du niveau (fiche du plan) : faites-les vérifier sur place avant de commander ou de construire. Pour un permis de construire, le dossier demande d'autres pièces (plan de situation, plan de masse, façades, coupe).</p>`;
+  <p class="note">Cotes et surfaces sont prises aux faces des murs, d'après les épaisseurs du niveau (fiche du plan) : faites-les vérifier sur place avant de commander ou de construire. Façades et coupe sont déduites de la maquette (toiture schématique à deux pans, terrain supposé plat) : pour un permis de construire, il faudra aussi un plan de situation et un plan de masse.</p>`;
 }
 function setOpt(patch) { const M = meta(); commit('', () => put('meta', { ...M, id: 'house', print: { ...popt(), ...patch } })) }
 
