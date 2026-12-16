@@ -8,7 +8,10 @@ import { back } from './panels';
 import { commit, put } from './save';
 import { C, S, esc, fromU, lvlName, mm, r3, toU, uid, unit, ust } from './state';
 import { V } from './vars';
-import { wSnap, wallUnder } from './walls';
+import { wSnap, wallUnder, wallsOf } from './walls';
+import { OK, opens } from './openings';
+import { segDist } from './geom';
+import { roomsOf, rsides } from './state';
 
 /** Profils de poutre. b : largeur d'aile en mm selon la hauteur (tables usuelles). */
 const IPN_B = { 80: 42, 100: 50, 120: 58, 140: 66, 160: 74, 180: 82, 200: 90, 220: 98, 240: 106, 260: 113, 280: 119, 300: 125 };
@@ -96,6 +99,22 @@ export function beamOver(o) {
 }
 export const onBearing = o => { const w = wallUnder(o); return !!w && w.k === 'porteur' };
 
+/** Mur qui porte une poutre : son étendue le long de la poutre (t0..t1, 0 = premier appui) et les ouvertures percées dedans. */
+export function beamWall(s){const L=beamLen(s);if(L<.05)return null;const ux=(s.b[0]-s.a[0])/L,uy=(s.b[1]-s.a[1])/L,mid=[(s.a[0]+s.b[0])/2,(s.a[1]+s.b[1])/2];
+ const along=(a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);return l>.05&&Math.abs(dx/l*uy-dz/l*ux)<.05&&segDist(mid,a,b)<.12};
+ const T=p=>(p[0]-s.a[0])*ux+(p[1]-s.a[1])*uy;
+ const dw=wallsOf(s.lvl).find(w=>along(w.a,w.b)),sd=!dw&&roomsOf(s.lvl).filter(r=>r.type!=='exterieur').flatMap(r=>rsides(r)).filter(q=>along(q.a,q.b)).sort((p,q)=>q.L-p.L)[0];
+ const seg=dw?[dw.a,dw.b]:sd?[sd.a,sd.b]:null,wt=dw?(+dw.t||.07):sd?.12:0;
+ const tw0=seg?Math.min(0,T(seg[0]),T(seg[1])):0,tw1=seg?Math.max(L,T(seg[0]),T(seg[1])):L;
+ const ops=opens(s.lvl).filter(o=>{const t=T([o.x,o.y]),n=Math.abs((o.x-s.a[0])*uy-(o.y-s.a[1])*ux),par=o.dir==='h'?Math.abs(uy)<.05:Math.abs(ux)<.05;return par&&n<.15&&t>tw0&&t<tw1})
+  .map(o=>{const t=T([o.x,o.y]),w=+o.w||.8;return{o,t,t0:t-w/2,t1:t+w/2,top:(+o.sill||0)+(+o.h||2),sill:+o.sill||0}});
+ return{L,ux,uy,wt,tw0,tw1,ops,under:ops.filter(u=>u.t>0&&u.t<L)}}
+/** Ouvre le mur sous la poutre : un passage entre ses appuis (20 cm de chaque côté), assez bas pour passer sous elle. */
+export function openUnder(s){const B=beamWall(s);if(!B||!B.wt)return;const h=Math.abs(B.uy)<.05,v=Math.abs(B.ux)<.05;if(!h&&!v)return;
+ const w=r3(Math.max(.5,B.L-.4)),H=+(C.levels[s.lvl]||{}).h||2.5,hh=r3(Math.min(2.04,H-(+s.sz||200)/1000-.05)),id=uid('o');
+ const c=[r3((s.a[0]+s.b[0])/2),r3((s.a[1]+s.b[1])/2)];
+ commit('Mur ouvert sous la poutre',()=>put('openings',{id,lvl:s.lvl,kind:'passage',dir:h?'h':'v',x:c[0],y:c[1],w,h:hh,sill:0,hinge:0,side:1,cond:'renover',notes:''}))}
+
 // --- déplacement : la poutre entière, ou une de ses extrémités
 export function sMove(s, dx, dy) { return s.kind === 'poteau' ? { ...s, x: r3(s.x + dx), y: r3(s.y + dy) } : { ...s, a: [r3(s.a[0] + dx), r3(s.a[1] + dy)], b: [r3(s.b[0] + dx), r3(s.b[1] + dy)] } }
 export function sDrag(d, p, u) {
@@ -126,6 +145,7 @@ export function vStruct(s) {
    <label>Longueur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.2)}" max="${toU(20)}" inputmode="decimal" data-sf="len" value="${toU(L)}"${ro}></label>
    <label>État${cond}</label>
    <label class="full">Notes<textarea class="f" data-sf="notes" placeholder="Ouverture séjour-cuisine, appuis sur sommiers béton, étais pendant la pose…"${ro}>${esc(s.notes || '')}</textarea></label></div>
+  ${(()=>{const B=beamWall(s);return B&&B.wt&&!B.under.length&&!S.ro&&(Math.abs(B.ux)<.05||Math.abs(B.uy)<.05)?`<div class="row2" style="margin-top:12px"><button class="b s" data-sopen>Ouvrir le mur sous la poutre</button></div><p class="note">Crée un passage de ${mm(Math.max(.5,B.L-.4))} entre les appuis ; réglez-le ensuite (porte, baie…) dans sa fiche.</p>`:B&&B.under.length?`<p class="note">Reprend le mur au-dessus de : ${B.under.map(u=>esc((OK[u.o.kind]?.n||'ouverture').toLowerCase())).join(', ')}.</p>`:''})()}
   <p class="note" style="color:var(--ink)"><b>À faire valider :</b> le profil d'une poutre se calcule selon la portée et ce qu'elle porte. Faites-le dimensionner par un bureau d'études structure avant d'ouvrir un mur porteur, et prévoyez au moins 20 cm d'appui de chaque côté.</p>
   <p class="note">Glissez la poutre pour la déplacer, ou un rond orange pour régler une extrémité. Elle est dessinée en pointillés car elle passe au-dessus du plan de coupe.</p>
   ${S.ro ? '' : `<button class="del" data-idel="${esc(s.id)}">Supprimer cette poutre</button>`}`;
@@ -133,8 +153,9 @@ export function vStruct(s) {
 
 export function init() {
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-sprof],[data-skind],[data-ipnover]'); if (!b || S.ro) return; const d = b.dataset;
+    const b = e.target.closest('[data-sprof],[data-skind],[data-ipnover],[data-sopen]'); if (!b || S.ro) return; const d = b.dataset;
     if (d.skind) { S.structKind = d.skind; V.sc = null; import('./tools').then(m => m.toolsUI()); import('./plan').then(m => m.drawPlan()); return }
+    if (d.sopen !== undefined) { const s = C.items[S.v.id]; if (s) openUnder(s); return }
     if (d.ipnover) { const o = C.openings[d.ipnover]; if (o) beamOver(o); return }
     const s = S.v.k === 'item' && C.items[S.v.id]; if (!s || s.kind !== 'poutre') return;
     if (d.sprof && d.sprof !== s.p) { const P = PROF[d.sprof], sz = P.sizes.includes(+s.sz) ? +s.sz : P.sizes.reduce((a, x) => Math.abs(x - (+s.sz || 200)) < Math.abs(a - (+s.sz || 200)) ? x : a); commit('Profil modifié', () => put('items', { ...s, p: d.sprof, sz, bw: P.bw || s.bw || 0 })) }

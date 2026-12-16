@@ -2,7 +2,7 @@
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { area, roomCat, roomColor, roomWork } from './derive';
 import { isStair, itemsOf, stairOf, stairsOf } from './items';
-import { PMAT, PROF, beamLen, beamW } from './struct';
+import { PMAT, PROF, beamW, beamWall } from './struct';
 import { EK, ccol, cdevs, circs, devs, fr, live, roomAt, tab, ucol } from './elec';
 import { onWall, opMesh, opens, wallRun } from './openings';
 import { back, pl, sheet } from './panels';
@@ -276,26 +276,26 @@ function stairs3(s,y){const g=stairOf(s),wood=mat('#b88a5e',{roughness:.7});
  for(const sd of[-1,1]){const m=new THREE.Mesh(gg,sm),[x,z]=g.P(g.L/2,sd*(g.fw/2+.02));m.scale.set(len,.2,.04);m.position.set(x,y+g.H/2-.06,z);
   // la boîte s'allonge selon x ; on l'oriente dans le sens de montée puis on l'incline
   m.rotation.order='YXZ';m.rotation.y=-g.rot*Math.PI/180;m.rotation.z=ang;m.castShadow=true;G3.grp.add(m)}}
-/** Poutre ou poteau. Une poutre posée le long d'une ouverture se place juste au-dessus d'elle (c'est son rôle : reprendre
-    le mur au-dessus du trou), sinon sous le plafond. Hc : hauteur de coupe (niveau seul) : la poutre reste pleine, et le haut
-    du mur qui la porte (coupé dans cette vue) est montré en transparence autour d'elle. */
-function struct3(s,y,Hc,H){const gg=geo('ubx',()=>new THREE.BoxGeometry(1,1,1)),sel=S.v.k==='item'&&S.v.id===s.id,cut=Hc<H-.01;
- const part=(m,l,h,w,x,yy,z,ry)=>{if(h<=.001)return;const o=new THREE.Mesh(gg,m);o.scale.set(l,h,w);o.position.set(x,yy,z);o.rotation.y=ry||0;o.castShadow=!m.transparent;G3.grp.add(o)};
- const M=c=>(o)=>mat(sel?'#ff5b1f':c,o);
- if(s.kind==='poteau'){const c=+s.c||.2;part(M((PMAT[s.p]||PMAT.acier).c)({roughness:.6,metalness:s.p==='acier'?.4:0}),c,H,c,s.x,y+H/2,s.y);return}
- const L=beamLen(s);if(L<.05)return;const P=PROF[s.p]||PROF.IPN,h=(+s.sz||200)/1000,ux=(s.b[0]-s.a[0])/L,uy=(s.b[1]-s.a[1])/L,ry=-Math.atan2(uy,ux),cx=(s.a[0]+s.b[0])/2,cz=(s.a[1]+s.b[1])/2;
- // ouvertures sous la poutre : dans son axe, entre ses deux appuis
- const under=opens(s.lvl).filter(o=>{const t=(o.x-s.a[0])*ux+(o.y-s.a[1])*uy,n=Math.abs((o.x-s.a[0])*uy-(o.y-s.a[1])*ux),par=o.dir==='h'?Math.abs(uy)<.05:Math.abs(ux)<.05;return par&&n<.15&&t>0&&t<L});
- const lint=under.length?Math.max(...under.map(o=>(+o.sill||0)+(+o.h||2))):0,bot=Math.min(H-h,lint||H-h),top=y+bot+h;
- // au-dessus d'une ouverture, elle déborde un peu du mur des deux côtés pour rester visible
- // mur qui porte la poutre : mur tracé ou côté de pièce dans son axe
- const mid=[cx,cz],along=(a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);return l>.05&&Math.abs(dx/l*uy-dz/l*ux)<.05&&segDist(mid,a,b)<.12};
- const dw=wallsOf(s.lvl).find(w=>along(w.a,w.b)),wt=dw?(+dw.t||.07):roomsOf(s.lvl).some(r=>r.type!=='exterieur'&&rsides(r).some(sd=>along(sd.a,sd.b)))?.12:0;
- const w=wt?Math.max(beamW(s),wt+.03):beamW(s);
- if(cut&&wt&&H>Hc+.01){const gm=mat('#e9e2d6',{transparent:true,opacity:.45,depthWrite:false});part(gm,L,H-Hc,wt,cx,y+Hc+(H-Hc)/2,cz,ry)}
- const col=P.metal?'#55606e':s.p==='bois'?'#a8743f':'#a19c92',m=M(col)({roughness:P.metal?.45:.85,metalness:P.metal?.5:0});
- if(P.metal){const tf=Math.max(.008,h*.075);part(m,L,tf,w,cx,top-tf/2,cz,ry);part(m,L,tf,w,cx,top-h+tf/2,cz,ry);part(m,L,h-2*tf,Math.max(.006,w*.12),cx,top-h/2,cz,ry)}
- else part(m,L,h,w,cx,top-h/2,cz,ry)}
+/** Poutre ou poteau. Une poutre posée sur une ouverture se place juste au-dessus d'elle (elle reprend le mur au-dessus du trou),
+    sinon sous le plafond. Hc : hauteur de coupe (niveau seul). Le mur qui porte la poutre est alors montré en entier (plein, avec
+    son trou) : on voit la poutre dans son mur plutôt qu'en l'air. */
+function struct3(s,y,Hc,H,wallM){const gg=geo('ubx',()=>new THREE.BoxGeometry(1,1,1)),sel=S.v.k==='item'&&S.v.id===s.id,cut=Hc<H-.01;
+ const part=(m,l,h,w,x,yy,z,ry)=>{if(h<=.001||l<=.001)return;const o=new THREE.Mesh(gg,m);o.scale.set(l,h,w);o.position.set(x,yy,z);o.rotation.y=ry||0;o.castShadow=true;o.receiveShadow=true;G3.grp.add(o)};
+ if(s.kind==='poteau'){const c=+s.c||.2;part(mat(sel?'#ff5b1f':(PMAT[s.p]||PMAT.acier).c,{roughness:.6,metalness:s.p==='acier'?.4:0}),c,H,c,s.x,y+H/2,s.y);return}
+ const B=beamWall(s);if(!B)return;const{L,ux,uy,wt,under}=B,P=PROF[s.p]||PROF.IPN,h=(+s.sz||200)/1000,ry=-Math.atan2(uy,ux);
+ const at=(t,yy,l,hh,w,m)=>part(m,l,hh,w,s.a[0]+ux*t,yy,s.a[1]+uy*t,ry);
+ const lint=under.length?Math.max(...under.map(u=>u.top)):0,bot=Math.min(H-h,lint||H-h),top=y+bot+h;
+ // mur coupé dans cette vue : on le montre en entier (d'un bout à l'autre, jusqu'au plafond), percé de ses ouvertures
+ if(cut&&wt){const iv=B.ops.map(u=>[Math.max(B.tw0,u.t0),Math.min(B.tw1,u.t1),u]).filter(v=>v[1]>v[0]).sort((p,q)=>p[0]-q[0]),wm=wallM||mat('#f2ede4');
+  const band=(t0,t1,b0,b1)=>{if(t1-t0>.005&&b1>b0+.005)at((t0+t1)/2,y+(b0+b1)/2,t1-t0,b1-b0,wt,wm)};
+  let cur=B.tw0;for(const[t0,t1,u]of iv){band(cur,t0,Hc,H);band(Math.max(cur,t0),t1,Math.max(Hc,u.top),H);if(u.sill>Hc)band(Math.max(cur,t0),t1,Hc,u.sill);cur=Math.max(cur,t1)}
+  band(cur,B.tw1,Hc,H)}
+ // au-dessus d'un trou ou dans un mur, elle déborde un peu des deux faces pour rester visible
+ const w=wt?Math.max(beamW(s),wt+.03):beamW(s),m=mat(sel?'#ff5b1f':P.metal?'#55606e':s.p==='bois'?'#a8743f':'#a19c92',{roughness:P.metal?.45:.85,metalness:P.metal?.5:0});
+ // dans un mur : bande pleine sur les deux faces (on ne voit que ça d'un IPN encastré) ; seule : profil en I
+ if(wt)at(L/2,top-h/2,L,h,wt+.04,m);
+ else if(P.metal){const tf=Math.max(.008,h*.075);at(L/2,top-tf/2,L,tf,w,m);at(L/2,top-h+tf/2,L,tf,w,m);at(L/2,top-h/2,L,h-2*tf,Math.max(.006,w*.12),m)}
+ else at(L/2,top-h/2,L,h,w,m)}
 /** Sol d'une pièce de forme libre : dalle de 16 cm découpée au contour. */
 function floorPoly(r,y,m){const P=rpts(r),sh=new THREE.Shape();P.forEach(([x,z],i)=>i?sh.lineTo(x,z):sh.moveTo(x,z));sh.closePath();
  const g=new THREE.ExtrudeGeometry(sh,{depth:.16,bevelEnabled:false});g.rotateX(Math.PI/2);const o=new THREE.Mesh(g,m);o.position.y=y;o.receiveShadow=true;o.userData.room=r.id;G3.grp.add(o)}
@@ -323,7 +323,7 @@ export function build3(fit){
    else{const gm=mat('#ffffff',{transparent:true,opacity:.4});for(const sd of rsides(r))slab(sd,.06,.9,y,y+.45,gm,r.id)}
    for(const[px,pz]of rpts(r)){bb.x0=Math.min(bb.x0,px);bb.z0=Math.min(bb.z0,pz);bb.x1=Math.max(bb.x1,px);bb.z1=Math.max(bb.z1,pz)}bb.y0=Math.min(bb.y0,y);bb.y1=Math.max(bb.y1,y+H)}
   walls3(l.id,y,H,cut,xr,tr,capM,wallM,bb);
-  if(!xr)for(const it of itemsOf(l.id))isStair(it)?stairs3(it,y):struct3(it,y,H,+l.h||2.5);
+  if(!xr)for(const it of itemsOf(l.id))isStair(it)?stairs3(it,y):struct3(it,y,H,+l.h||2.5,wallM);
   if(!xr)for(const o of opens(l.id))if(roomsOf(l.id).some(r=>r.type!=='exterieur'&&onWall(o,r))||wallUnder(o))opMesh(o,y,H);
  });
  if(N3())toolsUI();G3.segs=[];{const F=foc3(),Fe=F&&(F.k==='circ'||F.k==='edev')?F:F?{k:'none'}:null,Fp=F&&(F.k==='pt'||F.k==='pdev')?F:F?{k:'none',ids:new Set()}:null;if(S.n3.e)elec3(Y,HH,Fe);if(S.n3.p)plomb3(Y,HH,Fp)}
