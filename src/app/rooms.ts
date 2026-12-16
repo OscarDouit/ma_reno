@@ -3,7 +3,7 @@
 import { faces, labelPt, polyArea, segDist, union } from './geom';
 import { onWall, opens } from './openings';
 import { commit, del, put, toast } from './save';
-import { C, S, fromPoly, inRoom, roomsOf, rpts, uid } from './state';
+import { C, S, fromPoly, inRoom, r3, rArea, roomsOf, rpts, uid } from './state';
 import { wallsOf } from './walls';
 
 /** Pièces du même niveau qui touchent celle-ci par un côté (fusion possible). */
@@ -35,11 +35,21 @@ export function autoRooms(lid) {
   const W = wallsOf(lid).map(w => [w.a, w.b]);
   if (!W.length) return 0;
   const R = roomsOf(lid).flatMap(r => { const p = rpts(r); return p.map((q, i) => [q, p[(i + 1) % p.length]]) });
+  const F = faces([...W, ...R]), onWall = P => P.some((q, i) => { const n = P[(i + 1) % P.length], m = [(q[0] + n[0]) / 2, (q[1] + n[1]) / 2]; return W.some(([a, b]) => segDist(m, a, b) < .005) });
   let made = 0;
-  for (const P of faces([...W, ...R])) {
+  // Une cloison qui traverse une pièce la coupe : la plus grande part garde la pièce (nom, tâches), les autres deviennent des pièces.
+  // On ignore les parts recouvertes par une autre pièce posée dedans (un WC dessiné dans l'entrée ne coupe rien).
+  for (const r of roomsOf(lid)) {
+    const parts = F.filter(P => { const [x, y] = labelPt(P); return inRoom(r, x, y) && !roomsOf(lid).some(o => o.id !== r.id && inRoom(o, x, y) && rArea(o) < rArea(r)) });
+    if (parts.length < 2 || parts.some(P => polyArea(P) < .8) || !parts.some(onWall)) continue;
+    parts.sort((p, q) => polyArea(q) - polyArea(p));
+    put('rooms', { ...r, ...fromPoly(parts[0]) });
+    for (const P of parts.slice(1)) { put('rooms', { id: uid('r'), lvl: lid, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', cond: r.cond || 'renover', notes: '', floor: '', ...fromPoly(P) }); made++ }
+  }
+  for (const P of F) {
     if (polyArea(P) < .8) continue; // un placard de moins de 0,8 m² ne devient pas une pièce
     // il faut au moins un mur tracé autour : un vide entre des pièces n'en devient pas une à lui seul
-    if (!P.some((q, i) => { const n = P[(i + 1) % P.length], m = [(q[0] + n[0]) / 2, (q[1] + n[1]) / 2]; return W.some(([a, b]) => segDist(m, a, b) < .005) })) continue;
+    if (!onWall(P)) continue;
     const [x, y] = labelPt(P);
     if (roomsOf(lid).some(r => inRoom(r, x, y))) continue;
     const id = uid('r');
@@ -58,17 +68,35 @@ export function init() {
   });
 }
 
-/** Murs tracés qui ne servent qu'à fermer la pièce : posés sur son contour, et sur celui d'aucune autre pièce. */
-export function ownWalls(r) {
-  const on = (q, w) => { const p = rpts(q); return [w.a, w.b, [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2]].every(m => p.some((v, i) => segDist(m, v, p[(i + 1) % p.length]) < .01)) };
-  const others = roomsOf(r.lvl).filter(o => o.id !== r.id);
-  return wallsOf(r.lvl).filter(w => on(r, w) && !others.some(o => on(o, w)));
+/** Ce qu'il faut faire des murs tracés quand la pièce disparaît : les parts posées sur son contour, et sur celui
+    d'aucune autre pièce, s'en vont ; un mur qui longeait aussi une voisine est raccourci à la part qui la borde. */
+export function wallCuts(r) {
+  const on = (q, m) => { const p = rpts(q); return p.some((v, i) => segDist(m, v, p[(i + 1) % p.length]) < .01) };
+  const others = roomsOf(r.lvl).filter(o => o.id !== r.id), gone = [], cut = [];
+  for (const w of wallsOf(r.lvl)) {
+    const dx = w.b[0] - w.a[0], dy = w.b[1] - w.a[1], L2 = dx * dx + dy * dy; if (L2 < 1e-9) continue;
+    const at = t => [w.a[0] + dx * t, w.a[1] + dy * t];
+    // coupures : les sommets des pièces posés sur le mur
+    const ts = [0, 1];
+    for (const q of [r, ...others]) for (const v of rpts(q)) if (segDist(v, w.a, w.b) < .01) ts.push(((v[0] - w.a[0]) * dx + (v[1] - w.a[1]) * dy) / L2);
+    const T = [...new Set(ts.map(t => Math.round(Math.max(0, Math.min(1, t)) * 1e6) / 1e6))].sort((a, b) => a - b);
+    const keep = [];
+    for (let k = 1; k < T.length; k++) { const m = at((T[k - 1] + T[k]) / 2), K = !on(r, m) || others.some(o => on(o, m)); const l = keep[keep.length - 1]; if (K) l && l[1] === T[k - 1] ? (l[1] = T[k]) : keep.push([T[k - 1], T[k]]) }
+    if (keep.length === 1 && keep[0][0] === 0 && keep[0][1] === 1) continue; // mur intact
+    gone.push(w); for (const [t0, t1] of keep) if ((t1 - t0) * Math.sqrt(L2) > .01) cut.push({ ...w, a: at(t0).map(r3), b: at(t1).map(r3) });
+  }
+  return { gone, cut };
 }
 
-/** Supprime une pièce et les murs tracés qui l'entouraient (ceux partagés avec une voisine restent). */
+/** Supprime une pièce et les murs tracés qui l'entouraient (ceux partagés avec une voisine restent, raccourcis s'il le faut). */
 export function delRoom(id) {
   const r = C.rooms[id]; if (!r) return;
-  const ws = ownWalls(r);
+  const { gone, cut } = wallCuts(r), n = gone.filter(g => !cut.some(c => c.id === g.id)).length;
   S.sel = null; S.v = { k: 'home' };
-  commit(ws.length ? `Pièce et ${ws.length > 1 ? ws.length + ' murs' : 'son mur'} supprimés` : 'Pièce supprimée', () => { del('rooms', id); for (const w of ws) del('walls', w.id) });
+  commit((n > 0 ? `Pièce et ${n > 1 ? n + ' murs' : 'son mur'} supprimés` : 'Pièce supprimée') + (cut.length ? ' · murs voisins raccourcis' : ''), () => {
+    del('rooms', id);
+    for (const w of gone) del('walls', w.id);
+    const used = new Set();
+    for (const w of cut) { const nid = used.has(w.id) ? uid('w') : w.id; used.add(w.id); put('walls', { ...w, id: nid }) }
+  });
 }
