@@ -68,8 +68,10 @@ export function wallKindRule(w, k) {
 }
 
 /** Une poutre passe au-dessus de l'ouverture (dans son axe, entre ses appuis). */
-export function hasBeamOver(o) {
-  return Object.values(C.items || {}).some(s => {
+export const hasBeamOver = o => !!beamOverOf(o);
+/** Poutre posée au-dessus de l'ouverture (dans l'axe du mur), sinon undefined. */
+export function beamOverOf(o) {
+  return Object.values(C.items || {}).find(s => {
     if (s.lvl !== o.lvl || s.kind !== 'poutre') return false;
     const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]); if (L < .05) return false;
     const ux = (s.b[0] - s.a[0]) / L, uy = (s.b[1] - s.a[1]) / L, t = (o.x - s.a[0]) * ux + (o.y - s.a[1]) * uy, n = Math.abs((o.x - s.a[0]) * uy - (o.y - s.a[1]) * ux);

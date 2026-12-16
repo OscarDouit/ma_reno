@@ -157,6 +157,8 @@ export function vStruct(s) {
 
 export function init() {
   document.addEventListener('click', e => {
+    const iv = e.target.closest('[data-iview]');
+    if (iv && C.items[iv.dataset.iview]) { S.selO = null; S.sel = null; S.selW = null; S.v = { k: 'item', id: iv.dataset.iview }; import('./panels').then(m => m.sheet()); import('./plan').then(m => m.drawPlan()); return }
     const b = e.target.closest('[data-sprof],[data-skind],[data-ipnover],[data-sopen]'); if (!b || S.ro) return; const d = b.dataset;
     if (d.skind) { S.structKind = d.skind; V.sc = null; import('./tools').then(m => m.toolsUI()); import('./plan').then(m => m.drawPlan()); return }
     if (d.sopen !== undefined) { const s = C.items[S.v.id]; if (s) openUnder(s); return }
