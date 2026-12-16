@@ -276,12 +276,19 @@ function stairs3(s,y){const g=stairOf(s),wood=mat('#b88a5e',{roughness:.7});
  for(const sd of[-1,1]){const m=new THREE.Mesh(gg,sm),[x,z]=g.P(g.L/2,sd*(g.fw/2+.02));m.scale.set(len,.2,.04);m.position.set(x,y+g.H/2-.06,z);
   // la boîte s'allonge selon x ; on l'oriente dans le sens de montée puis on l'incline
   m.rotation.order='YXZ';m.rotation.y=-g.rot*Math.PI/180;m.rotation.z=ang;m.castShadow=true;G3.grp.add(m)}}
-/** Poutre (sous le plafond, profil en I pour l'acier) ou poteau (du sol au plafond). */
-function struct3(s,y,H){const gg=geo('ubx',()=>new THREE.BoxGeometry(1,1,1)),sel=S.v.k==='item'&&S.v.id===s.id;
- const part=(m,l,h,w,x,yy,z,ry)=>{const o=new THREE.Mesh(gg,m);o.scale.set(l,h,w);o.position.set(x,yy,z);o.rotation.y=ry||0;o.castShadow=true;G3.grp.add(o)};
- if(s.kind==='poteau'){const c=+s.c||.2,m=mat(sel?'#ff5b1f':(PMAT[s.p]||PMAT.acier).c,{roughness:.6,metalness:s.p==='acier'?.4:0});part(m,c,H,c,s.x,y+H/2,s.y);return}
- const L=beamLen(s);if(L<.05)return;const P=PROF[s.p]||PROF.IPN,h=(+s.sz||200)/1000,w=beamW(s),ry=-Math.atan2(s.b[1]-s.a[1],s.b[0]-s.a[0]),cx=(s.a[0]+s.b[0])/2,cz=(s.a[1]+s.b[1])/2,top=y+H;
- const m=mat(sel?'#ff5b1f':P.metal?'#55606e':s.p==='bois'?'#a8743f':'#a19c92',{roughness:P.metal?.45:.85,metalness:P.metal?.5:0});
+/** Poutre ou poteau. Une poutre posée le long d'une ouverture se place juste au-dessus d'elle (c'est son rôle : reprendre
+    le mur au-dessus du trou), sinon sous le plafond. Hc : hauteur de coupe (niveau seul) ; ce qui la dépasse est montré en transparence. */
+function struct3(s,y,Hc,H){const gg=geo('ubx',()=>new THREE.BoxGeometry(1,1,1)),sel=S.v.k==='item'&&S.v.id===s.id,cut=Hc<H-.01;
+ const part=(m,l,h,w,x,yy,z,ry)=>{if(h<=.001)return;const o=new THREE.Mesh(gg,m);o.scale.set(l,h,w);o.position.set(x,yy,z);o.rotation.y=ry||0;o.castShadow=!m.transparent;G3.grp.add(o)};
+ const M=(c,o,ghost)=>mat(sel?'#ff5b1f':c,ghost?{...o,transparent:true,opacity:.35,depthWrite:false}:o);
+ if(s.kind==='poteau'){const c=+s.c||.2,o={roughness:.6,metalness:s.p==='acier'?.4:0},col=(PMAT[s.p]||PMAT.acier).c;part(M(col,o),c,Hc,c,s.x,y+Hc/2,s.y);if(cut)part(M(col,o,1),c,H-Hc,c,s.x,y+Hc+(H-Hc)/2,s.y);return}
+ const L=beamLen(s);if(L<.05)return;const P=PROF[s.p]||PROF.IPN,h=(+s.sz||200)/1000,ux=(s.b[0]-s.a[0])/L,uy=(s.b[1]-s.a[1])/L,ry=-Math.atan2(uy,ux),cx=(s.a[0]+s.b[0])/2,cz=(s.a[1]+s.b[1])/2;
+ // ouvertures sous la poutre : dans son axe, entre ses deux appuis
+ const under=opens(s.lvl).filter(o=>{const t=(o.x-s.a[0])*ux+(o.y-s.a[1])*uy,n=Math.abs((o.x-s.a[0])*uy-(o.y-s.a[1])*ux),par=o.dir==='h'?Math.abs(uy)<.05:Math.abs(ux)<.05;return par&&n<.15&&t>0&&t<L});
+ const lint=under.length?Math.max(...under.map(o=>(+o.sill||0)+(+o.h||2))):0,bot=Math.min(H-h,lint||H-h),top=y+bot+h;
+ // au-dessus d'une ouverture, elle déborde un peu du mur des deux côtés pour rester visible
+ const w=under.length?Math.max(beamW(s),.15):beamW(s),ghost=cut&&bot+h>Hc+.01;
+ const col=P.metal?'#55606e':s.p==='bois'?'#a8743f':'#a19c92',o={roughness:P.metal?.45:.85,metalness:P.metal?.5:0},m=M(col,o,ghost);
  if(P.metal){const tf=Math.max(.008,h*.075);part(m,L,tf,w,cx,top-tf/2,cz,ry);part(m,L,tf,w,cx,top-h+tf/2,cz,ry);part(m,L,h-2*tf,Math.max(.006,w*.12),cx,top-h/2,cz,ry)}
  else part(m,L,h,w,cx,top-h/2,cz,ry)}
 /** Sol d'une pièce de forme libre : dalle de 16 cm découpée au contour. */
@@ -311,7 +318,7 @@ export function build3(fit){
    else{const gm=mat('#ffffff',{transparent:true,opacity:.4});for(const sd of rsides(r))slab(sd,.06,.9,y,y+.45,gm,r.id)}
    for(const[px,pz]of rpts(r)){bb.x0=Math.min(bb.x0,px);bb.z0=Math.min(bb.z0,pz);bb.x1=Math.max(bb.x1,px);bb.z1=Math.max(bb.z1,pz)}bb.y0=Math.min(bb.y0,y);bb.y1=Math.max(bb.y1,y+H)}
   walls3(l.id,y,H,cut,xr,tr,capM,wallM,bb);
-  if(!xr)for(const it of itemsOf(l.id))isStair(it)?stairs3(it,y):struct3(it,y,+l.h||2.5);
+  if(!xr)for(const it of itemsOf(l.id))isStair(it)?stairs3(it,y):struct3(it,y,H,+l.h||2.5);
   if(!xr)for(const o of opens(l.id))if(roomsOf(l.id).some(r=>r.type!=='exterieur'&&onWall(o,r))||wallUnder(o))opMesh(o,y,H);
  });
  if(N3())toolsUI();G3.segs=[];{const F=foc3(),Fe=F&&(F.k==='circ'||F.k==='edev')?F:F?{k:'none'}:null,Fp=F&&(F.k==='pt'||F.k==='pdev')?F:F?{k:'none',ids:new Set()}:null;if(S.n3.e)elec3(Y,HH,Fe);if(S.n3.p)plomb3(Y,HH,Fp)}
