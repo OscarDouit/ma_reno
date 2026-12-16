@@ -141,12 +141,14 @@ export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.
  <button class="del" data-odel="${esc(o.id)}">Supprimer ${K.t==='door'&&K.sym!=='none'?'cette porte':'cette ouverture'}</button>
  <p class="note">Glissez l'ouverture le long des murs pour la déplacer ; les flèches la décalent de 1 cm (Maj : 10 cm).</p>`}
 // 3D : mur découpé autour des ouvertures
-export function wallRun(dir,line,a0,a1,H,y,off,wm,rid,ops){const t=.12;
+/** h0 : ne construire que la partie du mur au-dessus de h0 (haut de mur montré en transparence, vue détaillée). */
+export function wallRun(dir,line,a0,a1,H,y,off,wm,rid,ops,h0=0){const t=.12;
  const iv=ops.filter(o=>o.dir===dir&&Math.abs((dir==='h'?o.y:o.x)-line)<.2).map(o=>{const c=dir==='h'?o.x:o.y,b=+o.sill||0;return{s:Math.max(a0,c-o.w/2),e:Math.min(a1,c+o.w/2),b,top:b+(+o.h||2)}}).filter(v=>v.e-v.s>.05).sort((p,q)=>p.s-q.s);
- const seg=(s,e,b0,b1)=>{if(e-s<.01||b1-b0<.01)return;const m=(s+e)/2,yc=y+(b0+b1)/2;dir==='h'?box(e-s,b1-b0,t,wm,m,yc,off,rid):box(t,b1-b0,e-s,wm,off,yc,m,rid)};
+ const seg=(s,e,b0,b1)=>{b0=Math.max(b0,h0);if(e-s<.01||b1-b0<.01)return;const m=(s+e)/2,yc=y+(b0+b1)/2;dir==='h'?box(e-s,b1-b0,t,wm,m,yc,off,rid):box(t,b1-b0,e-s,wm,off,yc,m,rid)};
  let cur=a0;for(const v of iv){if(v.s>cur)seg(cur,v.s,0,H);const s=Math.max(cur,v.s);if(v.e>s){seg(s,v.e,0,Math.min(H,v.b));seg(s,v.e,Math.min(H,v.top),H)}cur=Math.max(cur,v.e)}
  seg(cur,a1,0,H)}
-export function opMesh(o,y,H){const b=+o.sill||0,top=Math.min(H,b+(+o.h||2));if(top-b<.02)return;const w=+o.w||.8,h=o.dir==='h',k=o.kind,K=OK[k]||OK.porte;
+/** det : vue détaillée, on montre aussi les battants des portes intérieures (ouverts, du côté où ils s'ouvrent). */
+export function opMesh(o,y,H,det){const b=+o.sill||0,top=Math.min(H,b+(+o.h||2));if(top-b<.02)return;const w=+o.w||.8,h=o.dir==='h',k=o.kind,K=OK[k]||OK.porte;
  const sel=o.id===S.selO,glass=()=>mat(sel?'#ff5b1f':'#8fd0f2',{transparent:true,opacity:.5,roughness:.15}),yc=y+(b+top)/2;
  const pane=(m,th,ww=w-.04,hh=top-b,yy=yc,dt=0)=>h?box(ww,hh,th,m,o.x+dt,yy,o.y):box(th,hh,ww,m,o.x,yy,o.y+dt);
  const bar=(dt,m)=>h?box(.05,top-b,.07,m,o.x+dt,yc,o.y):box(.07,top-b,.05,m,o.x,yc,o.y+dt);
@@ -156,6 +158,9 @@ export function opMesh(o,y,H){const b=+o.sill||0,top=Math.min(H,b+(+o.h||2));if(
  else if(K.glass){pane(glass(),.03);const fm=mat(k==='verriere'?'#1d1f24':'#ffffff');
   if(k==='verriere'){const m=Math.max(1,Math.round(w/.35));for(let i=0;i<=m;i++)bar(-w/2+i*w/m,fm);pane(fm,.06,w,.04,b+y+.02);pane(fm,.06,w,.04,top+y-.02);pane(fm,.06,w,.035,yc)}
   else if(K.sym==='win2')bar(0,fm);
-  else if(k==='baie'){bar(-.03,fm);bar(.03,fm)}}}
+  else if(k==='baie'){bar(-.03,fm);bar(.03,fm)}}
+ if(det&&(K.sym==='leaf1'&&k!=='entree'||K.sym==='leaf2')){const s=o.side||1,lm=mat(sel?'#ff5b1f':'#d9cbb0',{roughness:.7});
+  const leaf=(at,len)=>h?box(.035,top-b,len,lm,o.x+at,yc,o.y+s*len/2):box(len,top-b,.035,lm,o.x+s*len/2,yc,o.y+at);
+  if(K.sym==='leaf2'){leaf(-w/2+.02,w/2);leaf(w/2-.02,w/2)}else leaf((o.hinge?1:-1)*(w/2-.02),w-.04)}}
 
 export function init(){}
