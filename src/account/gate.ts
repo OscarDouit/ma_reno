@@ -105,7 +105,7 @@ async function afterLogin(email: string) {
   const code = pref.invite;
   if (code) {
     pref.invite = null;
-    show(`<p class="kick">Ouverture de l'invitation…</p>`);
+    hide(); // l'animation de chargement de l'app reste visible pendant ce temps
     const { data, error } = await sb!.rpc('join_house', { invite_code: code });
     if (error) return homeScreen(email, "Cette invitation n'est plus valable : demandez un nouveau lien.");
     return location.replace(houseUrl(data as string));
@@ -113,7 +113,7 @@ async function afterLogin(email: string) {
   const m = houseParam();
   if (!m) return homeScreen(email);
   if (m === 'local') return openLocal();
-  show(`<p class="kick">Ouverture…</p>`);
+  hide(); // pas d'écran intermédiaire : l'animation de chargement de l'app suffit
   let houses: House[];
   try {
     houses = await myHouses();
