@@ -33,6 +33,7 @@ public/               icônes de l'application
 | `items` | Éléments posés dans les pièces (escaliers) : sens de montée, accroche aux murs, arrivée au niveau du dessus, fiche |
 | `struct` | Structure : poutres (IPN, IPE, HEB, bois, béton) et poteaux, IPN au-dessus d'une ouverture dans un mur porteur, rendu plan et 3D, fiche |
 | `rules` | Règles de pose : galandage en mur porteur signalé (IPN sur la porte et sa poche), poutre appuyée sur porteur / façade / poteaux, porte d'entrée et de garage en façade, verrière à l'intérieur, type d'un mur verrouillé par ce qu'il porte, vérification de ce qui est déjà posé (fiche du plan, repères au plan) |
+| `print` | Plans en PDF vectoriel (jsPDF + svg2pdf, chargés à la demande) : une planche A3/A4 par niveau à l'échelle 1:50/1:100, murs hachurés ou pochés, ouvertures, chaînes de cotes, surfaces, structure, Nord, échelle graphique, légende et cartouche ; fiche de réglages (Ctrl+P sur le plan) |
 | `rooms` | Fusion de deux pièces voisines en une seule (forme libre), retour au rectangle, pièce créée quand des murs se referment |
 | `geom` | Géométrie des contours : surface, union de deux pièces, faces fermées d'un ensemble de murs, point d'étiquette |
 | `scene3d` | Maquette 3D, réseaux en 3D, câblage (boîtes, navettes) |

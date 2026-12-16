@@ -59,7 +59,7 @@ export function opSummary(list){const n={};for(const o of list){const k=(OK[o.ki
 export function opWhere(o){const rs=roomsOf(o.lvl).filter(r=>r.type!=='exterieur'&&onWall(o,r)).map(r=>r.n);const w=!rs.length&&wallUnder(o);return rs.length>1?'Entre '+rs.join(' et '):rs.length?'Mur extérieur · '+rs[0]:w?(WT[w.k]||WT.cloison).n:'Hors des murs'}
 export function opSvg(o,u,T,mode){// mode : '', 'on', 'ghost'
  const h=o.dir==='h',P=(t,n)=>h?[o.x+t,o.y+n]:[o.x+n,o.y+t],w=+o.w||.8,s=o.side||1,k=OK[o.kind]||OK.porte;
- const col=mode==='icon'?'currentColor':mode==='on'?'var(--acc)':mode==='ghost'?'var(--acc)':'#16171b',PAP=mode==='icon'?'none':'var(--paper)',sw=1.4*u,op=mode==='ghost'?' opacity=".7"':'';
+ const col=mode==='icon'?'currentColor':mode==='print'?'#000':mode==='on'?'var(--acc)':mode==='ghost'?'var(--acc)':'#16171b',PAP=mode==='icon'?'none':mode==='print'?'#fff':'var(--paper)',sw=1.4*u,op=mode==='ghost'?' opacity=".7"':'';
  const R=(t0,t1,n0,n1,f,st,extra='')=>{const a=P(t0,n0),b=P(t1,n1);return`<rect x="${Math.min(a[0],b[0])}" y="${Math.min(a[1],b[1])}" width="${Math.abs(b[0]-a[0])}" height="${Math.abs(b[1]-a[1])}" fill="${f}" stroke="${st}" stroke-width="${sw}"${extra}/>`};
  const Lp=(t0,n0,t1,n1,wd=sw,da='')=>{const a=P(t0,n0),b=P(t1,n1);return`<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="${col}" stroke-width="${wd}"${da?` stroke-dasharray="${da}"`:''} fill="none"/>`};
  const leaf=(th,len,dirT,wd)=>{// charnière en th, ouverture vers +dirT le long du mur
@@ -85,7 +85,7 @@ export function opSvg(o,u,T,mode){// mode : '', 'on', 'ghost'
   case'high':g+=R(-w/2,w/2,-T/2,T/2,PAP,col,` stroke-dasharray="${3*u} ${2*u}"`)+Lp(-w/2,0,w/2,0,sw,`${3*u} ${2*u}`);break;
   case'glass':{g+=frame()+Lp(-w/2,0,w/2,0,sw);const m=Math.max(1,Math.round(w/.35));for(let i=1;i<m;i++)g+=Lp(-w/2+i*w/m,-T/2,-w/2+i*w/m,T/2,1.8*u);break}
   default:g+=frame()+Lp(-w/2,0,w/2,0,sw)}
- if(mode==='icon')return g;
+ if(mode==='icon'||mode==='print')return g;
  const hit=R(-w/2-4*u,w/2+4*u,-Math.max(T,14*u),Math.max(T,14*u),'transparent','none');
  return`<g${mode==='ghost'?' pointer-events="none"':` data-open="${esc(o.id)}" style="cursor:${S.tool==='select'?'move':'inherit'}"`}${op}>${hit}${g}</g>`}
 /** Petit dessin du type d'ouverture (boutons de choix). */

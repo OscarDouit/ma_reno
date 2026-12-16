@@ -1,5 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { vPrint } from './print';
 import { checkAll } from './rules';
 import { vCalque } from './calque';
 import { area, roomInfo, roomState, span } from './derive';
@@ -45,6 +46,7 @@ export function vPlanHome(){
  return`<p class="kick">Plan</p><h2>${esc(M.name)}</h2>
  <p class="lead">${pl(L.length,'niveau')}, ${pl(Object.keys(C.rooms).length,'pièce')}, ${m2(tot)} tracés.</p>
  <div class="row2"><button class="b" data-go="fiche">Fiche de la maison</button><button class="b" data-calque>${cl&&cl.bg?'Plan en fond':'Importer un plan'}</button></div>
+ <button class="b w" data-gopdf style="margin-top:8px">Plans en PDF (cotés, à l'échelle)</button>
  <div class="row2" style="margin-top:8px"><button class="b" data-gotoelec>${IC.bolt} Électricité</button><button class="b" data-gotoplomb>${IC.drop} Plomberie</button></div>
  ${unitPick()}
  <h3>${esc(cl?cl.n:'')}</h3>
@@ -169,6 +171,7 @@ export function sheet(){
  else if(v.k==='budget')h=vBudget();
  else if(v.k==='fiche')h=vFiche();
  else if(v.k==='calque'&&S.mode==='plan')h=vCalque();
+ else if(v.k==='print'&&S.mode==='plan')h=vPrint();
  else if(v.k==='open'&&S.mode==='plan'&&C.openings[v.id])h=vOpen(C.openings[v.id]);
  else if(v.k==='wall'&&S.mode==='plan'&&C.walls[v.id])h=vWall(C.walls[v.id]);
  else if(v.k==='item'&&S.mode==='plan'&&C.items&&C.items[v.id])h=vItem(C.items[v.id]);
