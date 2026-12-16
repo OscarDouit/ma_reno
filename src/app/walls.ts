@@ -93,7 +93,9 @@ export function wallsSvg(lid, u, ghost) {
     o += `<g${ghost ? '' : ` data-wall="${esc(w.id)}" style="cursor:${S.tool === 'select' ? 'move' : 'inherit'}"`}>`;
     if (!ghost) o += `<line ${L} stroke="transparent" stroke-width="${Math.max(t, 16 * u)}"/>`;
     if (sel) o += `<line ${L} stroke="var(--acc)" stroke-width="${t + 7 * u}"/>`;
-    o += `<line ${L} stroke="#16171b" stroke-width="${t + (P ? 2.4 : 1.6) * u}"/><line ${L} stroke="${P ? 'url(#hpw)' : '#bdb8ae'}" stroke-width="${Math.max(u, t - (P ? 2.4 : 1.6) * u)}"/>`;
+    // une cloison se dessine comme les murs des pièces (trait plein) ; un porteur garde ses hachures
+    o += P ? `<line ${L} stroke="#16171b" stroke-width="${t + 2.4 * u}"/><line ${L} stroke="url(#hpw)" stroke-width="${Math.max(u, t - 2.4 * u)}"/>`
+      : `<line ${L} stroke="#16171b" stroke-width="${Math.max(.1, 5 * u)}"/>`;
     o += '</g>';
   }
   const s = !ghost && S.selW && ws.find(w => w.id === S.selW);
@@ -112,7 +114,7 @@ export function wallPreview(u) {
   let o = '';
   if (V.wc) {
     const a = V.wc.a, L = Math.hypot(h.x - a[0], h.y - a[1]), m = [(a[0] + h.x) / 2, (a[1] + h.y) / 2];
-    o += `<line x1="${a[0]}" y1="${a[1]}" x2="${h.x}" y2="${h.y}" stroke="${k === 'porteur' ? '#26282e' : '#8f8a80'}" stroke-opacity=".7" stroke-width="${t}" stroke-linecap="square" pointer-events="none"/>
+    o += `<line x1="${a[0]}" y1="${a[1]}" x2="${h.x}" y2="${h.y}" stroke="#26282e" stroke-opacity=".7" stroke-width="${k === 'porteur' ? t : Math.max(.1, 5 * u)}" stroke-linecap="square" pointer-events="none"/>
     <line x1="${a[0]}" y1="${a[1]}" x2="${h.x}" y2="${h.y}" stroke="var(--acc)" stroke-width="${1.5 * u}" stroke-dasharray="${6 * u} ${4 * u}" pointer-events="none"/>`;
     if (L > .02) o += `<text x="${m[0]}" y="${m[1]}" dy="${-12 * u}" text-anchor="middle" font-size="${14 * u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke" pointer-events="none">${cm(L)}</text>`;
     o += `<circle cx="${a[0]}" cy="${a[1]}" r="${4 * u}" fill="var(--acc)" pointer-events="none"/>`;

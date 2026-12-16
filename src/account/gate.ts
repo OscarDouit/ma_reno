@@ -277,7 +277,7 @@ function thumb(plan: Summary['plan']) {
   const sw = Math.max(W, H) / 110;
   const wall = ({ w: [ax, ay, bx, by], k, t }: ThumbWall) => {
     const P = k === 'porteur', th = Math.max(+(t ?? 0) || (P ? 0.2 : 0.07), sw * (P ? 2.6 : 1.5));
-    return `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${P ? 'var(--ink)' : '#7d786e'}" stroke-width="${th}" stroke-linecap="square"/>`;
+    return `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="var(--ink)" stroke-width="${th}" stroke-linecap="square"/>`;
   };
   return `<svg viewBox="${x0 - pad} ${y0 - pad} ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${rooms
     .map((r) => { const t = r[4]; return `<polygon points="${roomPts(r).map((q) => q.join(',')).join(' ')}" fill="${(TYPES as any)[t]?.c ?? '#ddd'}" stroke="var(--ink)" stroke-width="${sw}"${t === 'exterieur' ? ` stroke-dasharray="${sw * 3}" fill-opacity=".45"` : ''}/>`; })

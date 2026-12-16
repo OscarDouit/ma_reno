@@ -1,6 +1,6 @@
 // @ts-nocheck
 /* Pièces de forme libre : fusion de deux pièces voisines, et pièces créées quand des murs se referment. */
-import { faces, labelPt, polyArea, union } from './geom';
+import { faces, labelPt, polyArea, segDist, union } from './geom';
 import { onWall, opens } from './openings';
 import { commit, del, put, toast } from './save';
 import { C, S, fromPoly, inRoom, roomsOf, rpts, uid } from './state';
@@ -31,9 +31,15 @@ export function toRect(id) { const r = C.rooms[id]; if (r) commit('Pièce redeve
 /** À appeler dans un commit après un changement de murs : chaque espace fermé par des murs qui n'est pas
     déjà une pièce en devient une. Renvoie le nombre de pièces créées. */
 export function autoRooms(lid) {
-  const F = faces(wallsOf(lid).map(w => [w.a, w.b])); let made = 0;
-  for (const P of F) {
+  // Les bords des pièces déjà là ferment aussi le contour : un mur tracé contre une pièce voisine suffit.
+  const W = wallsOf(lid).map(w => [w.a, w.b]);
+  if (!W.length) return 0;
+  const R = roomsOf(lid).flatMap(r => { const p = rpts(r); return p.map((q, i) => [q, p[(i + 1) % p.length]]) });
+  let made = 0;
+  for (const P of faces([...W, ...R])) {
     if (polyArea(P) < .8) continue; // un placard de moins de 0,8 m² ne devient pas une pièce
+    // il faut au moins un mur tracé autour : un vide entre des pièces n'en devient pas une à lui seul
+    if (!P.some((q, i) => { const n = P[(i + 1) % P.length], m = [(q[0] + n[0]) / 2, (q[1] + n[1]) / 2]; return W.some(([a, b]) => segDist(m, a, b) < .005) })) continue;
     const [x, y] = labelPt(P);
     if (roomsOf(lid).some(r => inRoom(r, x, y))) continue;
     const id = uid('r');
