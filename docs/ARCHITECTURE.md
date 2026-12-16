@@ -31,6 +31,7 @@ public/               icônes de l'application
 | `plomb` | Plomberie : catalogue, diamètres, débits, évacuations, matériel |
 | `walls` | Murs tracés trait par trait (cloisons, murs porteurs) : accroche, rendu plan, fiche |
 | `items` | Éléments posés dans les pièces (escaliers) : sens de montée, accroche aux murs, arrivée au niveau du dessus, fiche |
+| `struct` | Structure : poutres (IPN, IPE, HEB, bois, béton) et poteaux, IPN au-dessus d'une ouverture dans un mur porteur, rendu plan et 3D, fiche |
 | `rooms` | Fusion de deux pièces voisines en une seule (forme libre), retour au rectangle, pièce créée quand des murs se referment |
 | `geom` | Géométrie des contours : surface, union de deux pièces, faces fermées d'un ensemble de murs, point d'étiquette |
 | `scene3d` | Maquette 3D, réseaux en 3D, câblage (boîtes, navettes) |

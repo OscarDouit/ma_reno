@@ -1,7 +1,8 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { area, roomCat, roomColor, roomWork } from './derive';
-import { itemsOf, stairOf } from './items';
+import { isStair, itemsOf, stairOf, stairsOf } from './items';
+import { PMAT, PROF, beamLen, beamW } from './struct';
 import { EK, ccol, cdevs, circs, devs, fr, live, roomAt, tab, ucol } from './elec';
 import { onWall, opMesh, opens, wallRun } from './openings';
 import { back, pl, sheet } from './panels';
@@ -263,7 +264,7 @@ const MKB={
 function roomMark(r,y){const k=roomCat(r);if(!MKB[k])return;const g=new THREE.Group(),s=Math.max(.55,Math.min(1.1,rroom(r)*1.1));
  MKB[k](g);g.scale.setScalar(s);let[px,pz]=rlabel(r);
  // le repère évite les escaliers posés dans la pièce
- const st=itemsOf(r.lvl).map(stairOf),free=(x,z)=>!st.some(q=>x>q.x0-.2&&x<q.x1+.2&&z>q.y0-.2&&z<q.y1+.2);
+ const st=stairsOf(r.lvl).map(stairOf),free=(x,z)=>!st.some(q=>x>q.x0-.2&&x<q.x1+.2&&z>q.y0-.2&&z<q.y1+.2);
  if(!free(px,pz)){const c=[[.5,.25],[.5,.75],[.25,.5],[.75,.5],[.25,.25],[.75,.25],[.25,.75],[.75,.75],[.12,.12],[.88,.12],[.12,.88],[.88,.88]].map(([a,b])=>[r.x+a*r.w,r.y+b*r.d]).find(([x,z])=>free(x,z)&&inRoom(r,x,z));if(c){[px,pz]=c;g.scale.multiplyScalar(.8)}}
  g.position.set(px,y+.002,pz);if(k==='doing'||k==='done')(G3.marks||(G3.marks=[])).push(g);G3.grp.add(g)}
 /** Le panneau et le fanion se tournent vers la caméra (rotation autour de la verticale seulement). */
@@ -275,6 +276,14 @@ function stairs3(s,y){const g=stairOf(s),wood=mat('#b88a5e',{roughness:.7});
  for(const sd of[-1,1]){const m=new THREE.Mesh(gg,sm),[x,z]=g.P(g.L/2,sd*(g.fw/2+.02));m.scale.set(len,.2,.04);m.position.set(x,y+g.H/2-.06,z);
   // la boîte s'allonge selon x ; on l'oriente dans le sens de montée puis on l'incline
   m.rotation.order='YXZ';m.rotation.y=-g.rot*Math.PI/180;m.rotation.z=ang;m.castShadow=true;G3.grp.add(m)}}
+/** Poutre (sous le plafond, profil en I pour l'acier) ou poteau (du sol au plafond). */
+function struct3(s,y,H){const gg=geo('ubx',()=>new THREE.BoxGeometry(1,1,1)),sel=S.v.k==='item'&&S.v.id===s.id;
+ const part=(m,l,h,w,x,yy,z,ry)=>{const o=new THREE.Mesh(gg,m);o.scale.set(l,h,w);o.position.set(x,yy,z);o.rotation.y=ry||0;o.castShadow=true;G3.grp.add(o)};
+ if(s.kind==='poteau'){const c=+s.c||.2,m=mat(sel?'#ff5b1f':(PMAT[s.p]||PMAT.acier).c,{roughness:.6,metalness:s.p==='acier'?.4:0});part(m,c,H,c,s.x,y+H/2,s.y);return}
+ const L=beamLen(s);if(L<.05)return;const P=PROF[s.p]||PROF.IPN,h=(+s.sz||200)/1000,w=beamW(s),ry=-Math.atan2(s.b[1]-s.a[1],s.b[0]-s.a[0]),cx=(s.a[0]+s.b[0])/2,cz=(s.a[1]+s.b[1])/2,top=y+H;
+ const m=mat(sel?'#ff5b1f':P.metal?'#55606e':s.p==='bois'?'#a8743f':'#a19c92',{roughness:P.metal?.45:.85,metalness:P.metal?.5:0});
+ if(P.metal){const tf=Math.max(.008,h*.075);part(m,L,tf,w,cx,top-tf/2,cz,ry);part(m,L,tf,w,cx,top-h+tf/2,cz,ry);part(m,L,h-2*tf,Math.max(.006,w*.12),cx,top-h/2,cz,ry)}
+ else part(m,L,h,w,cx,top-h/2,cz,ry)}
 /** Sol d'une pièce de forme libre : dalle de 16 cm découpée au contour. */
 function floorPoly(r,y,m){const P=rpts(r),sh=new THREE.Shape();P.forEach(([x,z],i)=>i?sh.lineTo(x,z):sh.moveTo(x,z));sh.closePath();
  const g=new THREE.ExtrudeGeometry(sh,{depth:.16,bevelEnabled:false});g.rotateX(Math.PI/2);const o=new THREE.Mesh(g,m);o.position.y=y;o.receiveShadow=true;o.userData.room=r.id;G3.grp.add(o)}
@@ -302,7 +311,7 @@ export function build3(fit){
    else{const gm=mat('#ffffff',{transparent:true,opacity:.4});for(const sd of rsides(r))slab(sd,.06,.9,y,y+.45,gm,r.id)}
    for(const[px,pz]of rpts(r)){bb.x0=Math.min(bb.x0,px);bb.z0=Math.min(bb.z0,pz);bb.x1=Math.max(bb.x1,px);bb.z1=Math.max(bb.z1,pz)}bb.y0=Math.min(bb.y0,y);bb.y1=Math.max(bb.y1,y+H)}
   walls3(l.id,y,H,cut,xr,tr,capM,wallM,bb);
-  if(!xr)for(const it of itemsOf(l.id))stairs3(it,y);
+  if(!xr)for(const it of itemsOf(l.id))isStair(it)?stairs3(it,y):struct3(it,y,+l.h||2.5);
   if(!xr)for(const o of opens(l.id))if(roomsOf(l.id).some(r=>r.type!=='exterieur'&&onWall(o,r))||wallUnder(o))opMesh(o,y,H);
  });
  if(N3())toolsUI();G3.segs=[];{const F=foc3(),Fe=F&&(F.k==='circ'||F.k==='edev')?F:F?{k:'none'}:null,Fp=F&&(F.k==='pt'||F.k==='pdev')?F:F?{k:'none',ids:new Set()}:null;if(S.n3.e)elec3(Y,HH,Fe);if(S.n3.p)plomb3(Y,HH,Fp)}

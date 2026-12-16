@@ -3,6 +3,7 @@
 import { assetSrc } from '../platform/platform';
 import { area } from './derive';
 import { iDragEnd, iDragMove, iDragStart, itemsSvg, placeItem, hoverItem } from './items';
+import { structClick, structHover } from './struct';
 import { placeDev, wiresSvg } from './elec';
 import { OK, nearWall, opGeo, opSvg, opens, placeOpen } from './openings';
 import { renderAll, sheet } from './panels';
@@ -164,7 +165,9 @@ $('#plan').addEventListener('pointerdown',e=>{
   else if(addWall(q))endChain();
   toolsUI();drawPlan();return}
  if(S.tool==='stair'){placeItem(p,pu());return}
- const gi=e.target.closest('[data-item]');
+ if(S.tool==='struct'){structClick(p,pu());renderAll();return}
+ const gi=e.target.closest('[data-item]'),ih=e.target.closest('[data-ih]');
+ if(S.tool==='select'&&ih&&gi&&C.items[gi.dataset.item]&&!S.ro){V.drag=iDragStart(gi.dataset.item,p,ih.dataset.ih);try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}
  if(S.tool==='select'&&gi&&!h&&C.items[gi.dataset.item]){const id=gi.dataset.item;S.sel=null;S.selO=null;S.selW=null;if(S.v.k!=='item'||S.v.id!==id){S.v={k:'item',id};sheet()}
   V.drag=iDragStart(id,p);try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}
  if(S.v.k==='item'&&S.tool==='select'&&g){S.v={k:'home'}}
@@ -198,6 +201,7 @@ $('#plan').addEventListener('pointermove',e=>{
  if(V.drag&&(V.drag.mode==='wend'||V.drag.mode==='wmove')){wDragMove(V.drag,pt(e),pu(),e.shiftKey);drawPlan();return}
  if(V.drag&&V.drag.mode==='imove'){iDragMove(V.drag,pt(e),pu());drawPlan();return}
  if(!V.drag&&S.tool==='stair'&&!NET()&&S.ready&&C.levels[S.lvl]){hoverItem(pt(e),pu());drawPlan();return}
+ if(!V.drag&&S.tool==='struct'&&!NET()&&S.ready&&C.levels[S.lvl]){structHover(pt(e),pu());drawPlan();return}
  if(!V.drag)return;
  if(V.drag.mode==='omove'){const p=pt(e);if(!V.drag.moved&&Math.hypot(p.x-V.drag.p.x,p.y-V.drag.p.y)<.04)return;V.drag.moved=true;const nw=nearWall(p,+V.drag.o.w||.8);
   if(nw){V.drag.r={...V.drag.r,dir:nw.dir,x:nw.x,y:nw.y,side:nw.dir===V.drag.o.dir?V.drag.r.side:nw.side}}drawPlan();return}

@@ -1,5 +1,5 @@
 // @ts-nocheck
-/* Éléments posés dans les pièces (pour l'instant : l'escalier).
+/* Éléments posés dans les pièces : escaliers ici, poutres et poteaux dans struct.ts.
    Un élément : { id, lvl, kind:'escalier', x, y (centre), w (largeur de passage), l (longueur au sol), rot (sens de montée) }.
    rot : 0 = monte vers la droite, 90 = vers le bas du plan, 180 = vers la gauche, 270 = vers le haut.
    L'escalier monte du niveau où il est posé jusqu'au niveau du dessus ; son arrivée (trémie) est dessinée
@@ -11,8 +11,11 @@ import { drawPlan } from './plan';
 import { toolsUI } from './tools';
 import { V } from './vars';
 import { wallsOf } from './walls';
+import { isStruct, sDrag, sMove, structGhost, structName, structSvg, vStruct } from './struct';
 
-export const IK = { escalier: { n: 'Escalier' } };
+export const IK = { escalier: { n: 'Escalier' }, poutre: { n: 'Poutre' }, poteau: { n: 'Poteau' } };
+export const isStair = s => (s.kind || 'escalier') === 'escalier';
+export const stairsOf = lid => itemsOf(lid).filter(isStair);
 export const itemsOf = lid => Object.values(C.items || {}).filter(s => s.lvl === lid);
 const lvlAt = (lid, k) => { const L = levels(), i = L.findIndex(l => l.id === lid); return i < 0 ? null : L[i + k] || null };
 export const lvlAbove = lid => lvlAt(lid, 1);
@@ -53,9 +56,14 @@ export const selItem = () => S.v.k === 'item' && C.items && C.items[S.v.id] ? S.
 /** Éléments d'un niveau, plus l'arrivée des escaliers du niveau du dessous. `ghost` : calque. */
 export function itemsSvg(lid, u, ghost) {
   let o = '';
-  const dn = lvlBelow(lid); if (dn && !ghost) for (const s of itemsOf(dn.id)) o += stairSvg(s, u, 'up');
+  const dn = lvlBelow(lid); if (dn && !ghost) for (const s of stairsOf(dn.id)) o += stairSvg(s, u, 'up');
   const sel = selItem();
-  for (const s0 of itemsOf(lid)) { const s = !ghost && V.drag && V.drag.mode === 'imove' && V.drag.id === s0.id ? V.drag.r : s0; o += ghost ? `<g pointer-events="none" opacity=".5">${stairSvg(s, u, 'ghost')}</g>` : stairSvg(s, u, s.id === sel ? 'sel' : '') }
+  // escaliers d'abord, structure par-dessus (une poutre passe au-dessus de tout)
+  for (const s0 of [...itemsOf(lid)].sort((a, b) => +isStruct(a) - +isStruct(b))) {
+    const s = !ghost && V.drag && V.drag.mode === 'imove' && V.drag.id === s0.id ? V.drag.r : s0, D = isStruct(s) ? structSvg : stairSvg;
+    o += ghost ? `<g pointer-events="none" opacity=".5">${D(s, u, 'ghost')}</g>` : D(s, u, s.id === sel ? 'sel' : '');
+  }
+  if (!ghost) o += structGhost(u);
   if (!ghost && S.tool === 'stair' && S.hov && S.hov.k === 'stair' && !V.drag) o += stairSvg({ ...newStair(S.hov), id: '_g' }, u, 'ghost');
   return o;
 }
@@ -90,19 +98,22 @@ export function placeItem(p, u) {
   commit('Escalier posé', () => put('items', { ...s, ...q, id }));
 }
 
-export function delItem(id) { if (S.v.k === 'item') S.v = { k: 'home' }; commit('Escalier supprimé', () => del('items', id)) }
-export function rotItem(id, to) { const s = C.items[id]; if (!s) return; const r = to === undefined ? (normRot(s.rot) + 90) % 360 : normRot(to); if (r !== normRot(s.rot)) commit('Escalier tourné', () => put('items', { ...s, rot: r })) }
-export function moveItem(id, dx, dy) { const s = C.items[id]; if (s) commit('', () => put('items', { ...s, x: r3(s.x + dx), y: r3(s.y + dy) })) }
+const nm = s => isStruct(s) ? structName(s) : 'Escalier';
+export function delItem(id) { const s = C.items[id]; if (!s) return; if (S.v.k === 'item') S.v = { k: 'home' }; commit(`${nm(s)} supprimé${s.kind === 'poutre' && !/^IP|^HE/.test(nm(s)) ? 'e' : ''}`, () => del('items', id)) }
+export function rotItem(id, to) { const s = C.items[id]; if (!s || !isStair(s)) return; const r = to === undefined ? (normRot(s.rot) + 90) % 360 : normRot(to); if (r !== normRot(s.rot)) commit('Escalier tourné', () => put('items', { ...s, rot: r })) }
+export function moveItem(id, dx, dy) { const s = C.items[id]; if (s) commit('', () => put('items', isStruct(s) ? sMove(s, dx, dy) : { ...s, x: r3(s.x + dx), y: r3(s.y + dy) })) }
 
-export function iDragStart(id, p) { const s = C.items[id]; return s ? { mode: 'imove', id, o: { ...s }, r: { ...s }, p, moved: false } : null }
+export function iDragStart(id, p, end) { const s = C.items[id]; return s ? { mode: 'imove', id, o: { ...s }, r: { ...s }, p, end, moved: false } : null }
 export function iDragMove(d, p, u) {
-  if (!d.moved && Math.hypot(p.x - d.p.x, p.y - d.p.y) < .04) return; d.moved = true;
+  if (!d.moved && !d.end && Math.hypot(p.x - d.p.x, p.y - d.p.y) < .04) return; d.moved = true;
+  if (isStruct(d.o)) { sDrag(d, p, u); return }
   const q = snapItem(d.o, { x: d.o.x + p.x - d.p.x, y: d.o.y + p.y - d.p.y }, u); d.r = { ...d.r, ...q };
 }
-export function iDragEnd(d) { const s = C.items[d.id]; if (s && d.moved && (d.r.x !== s.x || d.r.y !== s.y)) commit('Escalier déplacé', () => put('items', { ...s, x: d.r.x, y: d.r.y })); else renderAll() }
+export function iDragEnd(d) { const s = C.items[d.id]; if (s && d.moved && JSON.stringify(d.r) !== JSON.stringify(s)) commit(`${nm(s)} déplacé${s.kind === 'poutre' && !/^IP|^HE/.test(nm(s)) ? 'e' : ''}`, () => put('items', isStruct(s) ? d.r : { ...s, x: d.r.x, y: d.r.y })); else renderAll() }
 
 const ARW = { 270: ['↑', 'vers le haut du plan'], 0: ['→', 'vers la droite'], 90: ['↓', 'vers le bas du plan'], 180: ['←', 'vers la gauche'] };
 export function vItem(s) {
+  if (isStruct(s)) return vStruct(s);
   const g = stairOf(s), up = lvlAbove(s.lvl), cm = v => Math.round(v * 100);
   return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · élément</p><h2>Escalier</h2>
   <p class="lead">${up ? `Monte au niveau « ${esc(up.n)} »` : 'Pas de niveau au-dessus : il monte sous le plafond'} · ${g.n} marches de ${cm(g.sh)} cm</p>
