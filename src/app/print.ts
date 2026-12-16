@@ -16,6 +16,7 @@ import { isStair, itemsOf, lvlBelow, stairOf } from './items';
 import { beamLen, beamW, isStruct, structName } from './struct';
 import { commit, put, toast } from './save';
 import { back } from './panels';
+import { bodySvg, netArea, netPts, opBand, wallModel } from './thick';
 
 export const FMT = { A3: { w: 420, h: 297, col: 108, cart: 64 }, A4: { w: 297, h: 210, col: 84, cart: 56 } };
 export const PHASES = { projet: 'Projet', existant: 'État existant', travaux: 'Plan de travaux' };
@@ -38,18 +39,18 @@ const ptsBox = P => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [
 function extent(lid) {
   const P = [];
   for (const r of roomsOf(lid)) P.push(...rpts(r));
+  P.push(...wallModel(lid).outer);
   for (const w of wallsOf(lid)) P.push(w.a, w.b);
   for (const s of itemsOf(lid)) { if (isStair(s)) { const g = stairOf(s); P.push([g.x0, g.y0], [g.x1, g.y1]) } else if (s.kind === 'poutre') P.push(s.a, s.b); else P.push([s.x, s.y]) }
   return P.length ? ptsBox(P) : null;
 }
 /** Emprise du bâti (pièces intérieures et murs) : c'est elle que cotent les chaînes extérieures. */
 function built(lid) {
-  const P = [];
+  const P = [...wallModel(lid).outer];
   for (const r of roomsOf(lid)) if (r.type !== 'exterieur') P.push(...rpts(r));
   for (const w of wallsOf(lid)) P.push(w.a, w.b);
   return P.length ? ptsBox(P) : null;
 }
-
 /** Zone de dessin d'une planche (en mm), hors colonne de droite et réserve des cotes. */
 function area(F) {
   const x0 = 20, y0 = 10, x1 = F.w - 10, y1 = F.h - 10, cx = x1 - F.col;
@@ -88,10 +89,10 @@ function chain(vals, dir, at, from, k, fs = 2, ext = true) {
 }
 /** Valeurs d'une façade : sommets et tableaux des baies proches du bord du bâti. */
 function facade(lid, B, side) {
-  const tol = .3, h = side === 'n' || side === 's', edge = { n: B.y0, s: B.y1, w: B.x0, e: B.x1 }[side], v = [];
-  for (const r of roomsOf(lid)) if (r.type !== 'exterieur') for (const [x, y] of rpts(r)) if (Math.abs((h ? y : x) - edge) < tol) v.push(h ? x : y);
-  for (const w of wallsOf(lid)) for (const p of [w.a, w.b]) if (Math.abs((h ? p[1] : p[0]) - edge) < tol) v.push(h ? p[0] : p[1]);
-  for (const o of opens(lid)) if ((o.dir === 'h') === h && Math.abs((h ? o.y : o.x) - edge) < tol) { const c = h ? o.x : o.y, w = +o.w || .8; v.push(c - w / 2, c + w / 2) }
+  const tol = .06, h = side === 'n' || side === 's', edge = { n: B.y0, s: B.y1, w: B.x0, e: B.x1 }[side], v = [], m = wallModel(lid), deep = m.T.ext + .35;
+  for (const p of m.outer) if (Math.abs((h ? p[1] : p[0]) - edge) < tol) v.push(h ? p[0] : p[1]);
+  for (const w of wallsOf(lid)) for (const p of [w.a, w.b]) if (Math.abs((h ? p[1] : p[0]) - edge) < tol + .2) v.push(h ? p[0] : p[1]);
+  for (const o of opens(lid)) if ((o.dir === 'h') === h && Math.abs((h ? o.y : o.x) - edge) < deep) { const c = h ? o.x : o.y, w = +o.w || .8; v.push(c - w / 2, c + w / 2) }
   return v;
 }
 
@@ -121,7 +122,8 @@ function levelSvg(l, k, opt) {
   const dn = lvlBelow(lid);
   if (dn) for (const s of itemsOf(dn.id).filter(isStair)) { const g = stairOf(s); o += Rc(g.x0, g.y0, g.x1 - g.x0, g.y1 - g.y0, .18 * q, 'none', ` stroke-dasharray="${2 * q} ${1.2 * q}"`) }
   // murs des pièces (pochés)
-  for (const r of ins) o += poly(rpts(r), `fill="none" stroke="#000" stroke-width="${.1}" stroke-linejoin="miter" stroke-miterlimit="10"`);
+  o += `<defs><pattern id="hpp" width="${1.4 * q}" height="${1.4 * q}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${1.4 * q}" height="${1.4 * q}" fill="#fff"/><path d="M0 0V${1.4 * q}" stroke="#000" stroke-width="${.13 * q}"/></pattern></defs>`;
+  o += bodySvg(lid, .1 * q, undefined, undefined, '#000', 'url(#hpp)', .35 * q);
   // murs tracés : cloisons pochées, porteurs hachurés
   const ws = wallsOf(lid).sort((a, b) => (a.k === 'porteur') - (b.k === 'porteur'));
   for (const w of ws) {
@@ -139,9 +141,9 @@ function levelSvg(l, k, opt) {
   // ouvertures : dessin habituel du plan, en noir, puis repère de dimensions
   const T0 = .1;
   for (const op of opens(lid)) {
-    const wu = wallUnder(op), Tw = wu ? Math.max(T0, (+wu.t || .07) + .25 * q * 2) : T0;
-    o += opSvg(op, .25 * q, Tw, 'print');
-    const K = OK[op.kind] || OK.porte, w = +op.w || .8, hh = +op.h || K.h, h = op.dir === 'h', s = op.side || 1, n = -s * (Tw / 2 + 2.6 * q);
+    const wu = wallUnder(op), ob = opBand(op), Tw = ob ? ob.T : wu ? Math.max(T0, (+wu.t || .07) + .25 * q * 2) : wallModel(lid).T.int;
+    o += ob ? opSvg(ob.o, .25 * q, Tw, 'print') : opSvg(op, .25 * q, Tw, 'print');
+    const K = OK[op.kind] || OK.porte, w = +op.w || .8, hh = +op.h || K.h, h = op.dir === 'h', s = op.side || 1, oc = ob ? ob.o : op, n = -s * (Tw / 2 + 2.6 * q) + (h ? oc.y - op.y : oc.x - op.x);
     const lbl = `${Math.round(w * 100)}×${Math.round(hh * 100)}` + (+op.sill > 0 ? ` all.${Math.round(+op.sill * 100)}` : '');
     const [x, y] = h ? [op.x, op.y + n] : [op.x + n, op.y];
     o += h ? T(x, y + .7 * q, lbl, { fs: 1.6 * q, a: 'middle' }) : T(0, 0, lbl, { fs: 1.6 * q, a: 'middle', tr: `translate(${x + .7 * q} ${y}) rotate(-90)` });
@@ -162,13 +164,13 @@ function levelSvg(l, k, opt) {
   for (const r of rs) {
     const [lx, ly] = rlabel(r), R = rroom(r), big = R * k > 9, f = big ? 2.6 : 2;
     o += T(lx, ly - .3 * q, up(r.n || (TYPES[r.type] || TYPES.autre).n), { fs: f * q, a: 'middle', b: 1 });
-    o += T(lx, ly + (f + .6) * q, `${n2(rArea(r))} m²`, { fs: (f - .4) * q, a: 'middle' });
+    o += T(lx, ly + (f + .6) * q, `${n2(netArea(r))} m²`, { fs: (f - .4) * q, a: 'middle' });
     if (r.type !== 'exterieur') o += T(lx, ly + (2 * f + .6) * q, `HSP ${n2(H)}`, { fs: 1.6 * q, a: 'middle', c: '#333' });
-    if (opt.inner && r.type !== 'exterieur' && !isPoly(r) && r.w * k > 22 && r.d * k > 22) {
-      const off = Math.min(5.5 * q, r.d / 4);
-      o += chain([r.x, r.x + r.w], 'h', r.y + off + 1.6 * q, 0, k, 1.7, false);
-      const offv = Math.min(5.5 * q, r.w / 4);
-      o += chain([r.y, r.y + r.d], 'v', r.x + offv + 1.6 * q, 0, k, 1.7, false);
+    const N = netPts(r), nb = ptsBox(N), rect = N.length === 4 && N.every(([x, y]) => (Math.abs(x - nb.x0) < .002 || Math.abs(x - nb.x1) < .002) && (Math.abs(y - nb.y0) < .002 || Math.abs(y - nb.y1) < .002));
+    if (opt.inner && r.type !== 'exterieur' && rect && (nb.x1 - nb.x0) * k > 22 && (nb.y1 - nb.y0) * k > 22) {
+      const off = Math.min(5.5 * q, (nb.y1 - nb.y0) / 4), offv = Math.min(5.5 * q, (nb.x1 - nb.x0) / 4);
+      o += chain([nb.x0, nb.x1], 'h', nb.y0 + off + 1.6 * q, 0, k, 1.7, false);
+      o += chain([nb.y0, nb.y1], 'v', nb.x0 + offv + 1.6 * q, 0, k, 1.7, false);
     }
   }
   // chaînes de cotes extérieures : détail puis hors-tout, sur les quatre côtés
@@ -219,21 +221,21 @@ export function pageSvg(l, i, N, sc, opt) {
   o += T(px, y + 2, 'ORIENTATION', { fs: 2, b: 1 }) + northArrow(px + 9, y + 14, 6.5, opt.north) + T(px + 22, y + 2, 'ÉCHELLE', { fs: 2, b: 1 }) + T(px + 22, y + 8, `1:${sc}`, { fs: 4.2, b: 1 }) + scaleBar(px + 22, y + 13, sc, cw - 34);
   y += 28; o += Ln(CX, y, X1, y, .25);
   // tableau des surfaces
-  const rs = roomsOf(l.id), ins = rs.filter(r => r.type !== 'exterieur').sort((a, b) => rArea(b) - rArea(a)), ext = rs.filter(r => r.type === 'exterieur');
+  const rs = roomsOf(l.id), ins = rs.filter(r => r.type !== 'exterieur').sort((a, b) => netArea(b) - netArea(a)), ext = rs.filter(r => r.type === 'exterieur');
   const legH = 40, top = y, room = Y1 - F.cart - legH - top - 16, rowH = opt.fmt === 'A4' ? 3.6 : 4.1, maxRows = Math.max(1, Math.floor(room / rowH) - 2);
   y += 6; o += T(px, y, 'SURFACES', { fs: 2.2, b: 1 }) + T(X1 - 5, y, 'm²', { fs: 2, a: 'end' });
   y += 1.5; o += Ln(px, y, X1 - 5, y, .25);
   const list = [...ins, ...ext], show = list.slice(0, list.length > maxRows ? maxRows - 1 : maxRows);
-  for (const r of show) { y += rowH; o += T(px, y - 1, (r.type === 'exterieur' ? '(ext.) ' : '') + (r.n || ''), { fs: 2.1, c: r.type === 'exterieur' ? '#555' : '#000' }) + T(X1 - 5, y - 1, n2(rArea(r)), { fs: 2.1, a: 'end' }) }
+  for (const r of show) { y += rowH; o += T(px, y - 1, (r.type === 'exterieur' ? '(ext.) ' : '') + (r.n || ''), { fs: 2.1, c: r.type === 'exterieur' ? '#555' : '#000' }) + T(X1 - 5, y - 1, n2(netArea(r)), { fs: 2.1, a: 'end' }) }
   if (show.length < list.length) { y += rowH; o += T(px, y - 1, `… et ${list.length - show.length} autre(s)`, { fs: 2, it: 1 }) }
   y += 1.5; o += Ln(px, y, X1 - 5, y, .25); y += rowH;
-  o += T(px, y - .6, 'Total intérieur', { fs: 2.2, b: 1 }) + T(X1 - 5, y - .6, n2(ins.reduce((a, r) => a + rArea(r), 0)), { fs: 2.2, b: 1, a: 'end' });
-  y += 3.6; o += T(px, y, 'Surfaces au sol mesurées à l\'axe des murs.', { fs: 1.7, it: 1, c: '#333' });
+  o += T(px, y - .6, 'Total intérieur', { fs: 2.2, b: 1 }) + T(X1 - 5, y - .6, n2(ins.reduce((a, r) => a + netArea(r), 0)), { fs: 2.2, b: 1, a: 'end' });
+  y += 3.6; o += T(px, y, 'Surfaces nettes, aux faces intérieures des murs.', { fs: 1.7, it: 1, c: '#333' });
   // légende
   let ly = Y1 - F.cart - legH; o += Ln(CX, ly, X1, ly, .25); ly += 6; o += T(px, ly, 'LÉGENDE', { fs: 2.2, b: 1 }); ly += 3;
   const sw = (fig, txt) => { const s = `<g transform="translate(${px} ${ly})">${fig}</g>` + T(px + 14, ly + 2.6, txt, { fs: 2 }); ly += 5.6; return s };
-  o += sw(Rc(0, 0, 10, 3.4, .5, '#fff') + hatchRect([0, 1.7], [10, 1.7], 3.4, 1), 'Mur porteur');
-  o += sw(Rc(0, .6, 10, 2.2, 0, '#000'), 'Mur, cloison');
+  o += sw(Rc(0, 0, 10, 3.4, .5, '#fff') + hatchRect([0, 1.7], [10, 1.7], 3.4, 1), 'Façade, mur porteur');
+  o += sw(Rc(0, .6, 10, 2.2, 0, '#000'), 'Mur intérieur, cloison');
   o += sw(Rc(0, 0, 10, 3.4, .3, 'none', ' stroke-dasharray="2.4 1.2"'), 'Poutre (au-dessus du plan de coupe)');
   o += sw(Rc(0, 0, 3.4, 3.4, .35, '#000'), 'Poteau');
   o += sw(T(0, 2.6, '90×215', { fs: 1.8 }), 'Baie : largeur × hauteur (cm), allège');
@@ -253,7 +255,7 @@ export function pageSvg(l, i, N, sc, opt) {
   let cx2 = CX; const gh = 9.5;
   cells.forEach(([a, b], j) => { const w = cw * ws[j]; if (j) o += Ln(cx2, cy, cx2, cy + gh, .25); o += T(cx2 + 1.8, cy + 3.2, a, { fs: 1.7, c: '#333' }) + T(cx2 + 1.8, cy + 7.6, b, { fs: 2.6, b: 1 }); cx2 += w });
   cy += gh; o += Ln(CX, cy, X1, cy, .25);
-  o += T(px, cy + 3.6, 'Cotes en mètres, à l\'axe des murs. À vérifier sur place avant toute exécution.', { fs: 1.6 });
+  o += T(px, cy + 3.6, `Cotes en mètres, aux faces des murs (façades ${Math.round(wallModel(l.id).T.ext * 100)} cm). À vérifier sur place.`, { fs: 1.6 });
   o += T(px, cy + 6.4, 'Document établi avec Ma Réno — sans valeur d\'étude technique.', { fs: 1.6, c: '#333' });
   return o + '</svg>';
 }
@@ -310,7 +312,7 @@ export function vPrint() {
    <label class="full">Adresse du chantier<input class="f" data-pf="addr" placeholder="12 rue des Lilas, 44000 Nantes" value="${esc(o.addr)}"${ro}></label></div>
   <label class="chkl"><input type="checkbox" data-pf="inner"${o.inner ? ' checked' : ''}${ro}> Cotes intérieures des pièces</label>
   <p class="note">L'échelle est choisie pour que tous les niveaux tiennent sur la planche (1:50 si possible, sinon 1:100). Nord : 0 = vers le haut du plan, sens des aiguilles d'une montre.</p>
-  <p class="note">Les cotes sont prises à l'axe des murs tels que dessinés : faites-les vérifier sur place avant de commander ou de construire. Pour un permis de construire, le dossier demande d'autres pièces (plan de situation, plan de masse, façades, coupe).</p>`;
+  <p class="note">Cotes et surfaces sont prises aux faces des murs, d'après les épaisseurs du niveau (fiche du plan) : faites-les vérifier sur place avant de commander ou de construire. Pour un permis de construire, le dossier demande d'autres pièces (plan de situation, plan de masse, façades, coupe).</p>`;
 }
 function setOpt(patch) { const M = meta(); commit('', () => put('meta', { ...M, id: 'house', print: { ...popt(), ...patch } })) }
 

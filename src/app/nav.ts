@@ -237,6 +237,6 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.r
   if(k==='pos'){const n=fu(v);commit('Ouverture déplacée',()=>put('openings',o.dir==='h'?{...o,x:n}:{...o,y:n}));return}
   commit('Ouverture modifiée',()=>put('openings',{...o,[k]:v}))}
  else if(d.mf){const M=meta();let v=el.value;if(d.mf==='env'||d.mf==='marge')v=Math.max(0,+v||0);commit('Fiche mise à jour',()=>put('meta',{...M,id:'house',[d.mf]:v}))}
- else if(d.lf&&C.levels[d.id]){const l=C.levels[d.id];let v=el.value;if(d.lf==='h')v=Math.min(6,Math.max(1.5,fu(v)||2.5));else v=v.trim()||l.n;commit('Niveau modifié',()=>put('levels',{...l,[d.lf]:v}))}
+ else if(d.lf&&C.levels[d.id]){const l=C.levels[d.id];let v=el.value;if(d.lf==='h')v=Math.min(6,Math.max(1.5,fu(v)||2.5));else if(d.lf==='ext'||d.lf==='int'){const x=fu(v);if(!(x>0)){sheet();return}v=Math.round(Math.min(d.lf==='ext'?1.2:.6,Math.max(.03,x))*1000)/1000}else v=v.trim()||l.n;commit('Niveau modifié',()=>put('levels',{...l,[d.lf]:v}))}
 });
 }

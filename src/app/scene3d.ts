@@ -10,6 +10,7 @@ import { drawPlan } from './plan';
 import { PK, ROT, pBack, pCalc, pNear, pNet, pdevs, plive } from './plomb';
 import { $, C, S, elevs, esc, inRoom, isPoly, levels, lvlName, r3, rlabel, roomsOf, rpts, rroom, rsides } from './state';
 import { segDist } from './geom';
+import { opBand, wallModel } from './thick';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import * as THREE from 'three';
 import { toolsUI } from './tools';
@@ -316,18 +317,24 @@ export function build3(fit){
    if(PY)floorPoly(r,y,fm);else box(r.w,.16,r.d,fm,cx,y-.08,cz,r.id);
    if(!xr&&S.color!=='type')roomMark(r,y);
    if(r.type!=='exterieur'){const wm=[wallM,wallM,cut?capM:wallM,wallM,wallM,wallM],OP=opens(l.id);
-    // murs de la pièce le long de ses côtés, sauf là où un mur tracé trait par trait existe déjà
-    for(const sd of rsides(r)){if(covered(sd))continue;
-     if(sd.h){const a0=Math.min(sd.a[0],sd.b[0]),a1=Math.max(sd.a[0],sd.b[0]);wallRun('h',sd.a[1],a0,a1,H,y,sd.a[1]+sd.n[1]*t/2,wm,r.id,OP);if(ghost)wallRun('h',sd.a[1],a0,a1,HF,y,sd.a[1]+sd.n[1]*t/2,ghost,r.id,OP,H)}
-     else if(sd.v){const a0=Math.min(sd.a[1],sd.b[1]),a1=Math.max(sd.a[1],sd.b[1]),k=PY?0:t;wallRun('v',sd.a[0],a0+k,a1-k,H,y,sd.a[0]+sd.n[0]*t/2,wm,r.id,OP);if(ghost)wallRun('v',sd.a[0],a0+k,a1-k,HF,y,sd.a[0]+sd.n[0]*t/2,ghost,r.id,OP,H)}
-     else{slab(sd,t,H,y,y+H/2,wm,r.id);if(ghost)slab(sd,t,HF-H,y,y+H+(HF-H)/2,ghost,r.id)}}}
+   }
    else{const gm=mat('#ffffff',{transparent:true,opacity:.4});for(const sd of rsides(r))slab(sd,.06,.9,y,y+.45,gm,r.id)}
    for(const[px,pz]of rpts(r)){bb.x0=Math.min(bb.x0,px);bb.z0=Math.min(bb.z0,pz);bb.x1=Math.max(bb.x1,px);bb.z1=Math.max(bb.z1,pz)}bb.y0=Math.min(bb.y0,y);bb.y1=Math.max(bb.y1,y+H)}
+  // murs dans leur épaisseur réelle (thick.ts) : façades vers l'extérieur, murs intérieurs centrés
+  {const WM=wallModel(l.id),wmA=[wallM,wallM,cut?capM:wallM,wallM,wallM,wallM],OPl=opens(l.id);
+   const put3=(a,b,u,t,c,q,rid)=>{// c : décalage du milieu du mur le long de la normale extérieure ; q : points d'emprise
+    const m=[u[1],-u[0]],ax=Math.abs(u[1])<1e-6?'h':Math.abs(u[0])<1e-6?'v':null;
+    if(ax){const k=ax==='h'?0:1,vs=q.map(p=>p[k]),a0=Math.min(...vs),a1=Math.max(...vs),line=ax==='h'?a[1]:a[0],off=line+(ax==='h'?m[1]:m[0])*c;
+     wallRun(ax,line,a0,a1,H,y,off,wmA,rid,OPl,0,t);if(ghost)wallRun(ax,line,a0,a1,HF,y,off,ghost,rid,OPl,H,t)}
+    else{const A=[a[0]+m[0]*c,a[1]+m[1]*c],B=[b[0]+m[0]*c,b[1]+m[1]*c],sd={a:A,b:B,L:Math.hypot(B[0]-A[0],B[1]-A[1]),n:[0,0]};if(sd.L<.01)return;slab(sd,t,H,y,y+H/2,wmA,rid);if(ghost)slab(sd,t,HF-H,y,y+H+(HF-H)/2,ghost,rid)}};
+   for(const s of WM.fac)if(!s.w)put3(s.a,s.b,s.u,s.o1-s.o0,(s.o0+s.o1)/2,s.q,s.rid);
+   for(const s of WM.inner){const e=s.t/2;put3(s.a,s.b,s.u,s.t,0,[[s.a[0]-s.u[0]*e,s.a[1]-s.u[1]*e],[s.b[0]+s.u[0]*e,s.b[1]+s.u[1]*e]],s.rid)}
+   for(const p of WM.outer){bb.x0=Math.min(bb.x0,p[0]);bb.z0=Math.min(bb.z0,p[1]);bb.x1=Math.max(bb.x1,p[0]);bb.z1=Math.max(bb.z1,p[1])}}
   walls3(l.id,y,H,cut,xr,tr,capM,wallM,bb);if(ghost)walls3(l.id,y,HF,false,xr,tr,capM,ghost[0],bb,H);
   // vue simple d'un niveau coupé : ni ouvertures ni structure ; vue détaillée : tout, à pleine hauteur
   const simple=cut&&v3set().length&&!det;
   if(!xr)for(const it of itemsOf(l.id))isStair(it)?stairs3(it,y):simple?0:struct3(it,y,det?HF:H,HF,wallM,det);
-  if(!xr&&!simple)for(const o of opens(l.id))if(roomsOf(l.id).some(r=>r.type!=='exterieur'&&onWall(o,r))||wallUnder(o))opMesh(o,y,det?HF:H,det);
+  if(!xr&&!simple)for(const o of opens(l.id))if(roomsOf(l.id).some(r=>r.type!=='exterieur'&&onWall(o,r))||wallUnder(o)){const ob=opBand(o);opMesh(ob?ob.o:o,y,det?HF:H,det)}
  });
  if(N3())toolsUI();G3.segs=[];{const F=foc3(),Fe=F&&(F.k==='circ'||F.k==='edev')?F:F?{k:'none'}:null,Fp=F&&(F.k==='pt'||F.k==='pdev')?F:F?{k:'none',ids:new Set()}:null;if(S.n3.e)elec3(Y,HH,Fe);if(S.n3.p)plomb3(Y,HH,Fp)}
  ibFlush();
@@ -337,7 +344,7 @@ export function build3(fit){
  // pas de gazon si un niveau enterré est affiché : il le cacherait
  if(!stack&&!xr&&g&&V.includes(g)&&!(v3set().length&&V.some(l=>l.o<g.o))){const pl=new THREE.Mesh(new THREE.CircleGeometry(Math.max(bb.x1-bb.x0,bb.z1-bb.z0)*.95+2,64),mat('#86b06a'));pl.rotation.x=-Math.PI/2;pl.position.set((bb.x0+bb.x1)/2,-.17,(bb.z0+bb.z1)/2);pl.receiveShadow=true;G3.grp.add(pl)}
  if(!v3set().length&&!S.explode&&S.roof&&!xr&&top){const rs=roomsOf(top.id).filter(r=>r.type!=='exterieur');
-  if(rs.length){const x0=Math.min(...rs.map(r=>r.x)),x1=Math.max(...rs.map(r=>r.x+r.w)),z0=Math.min(...rs.map(r=>r.y)),z1=Math.max(...rs.map(r=>r.y+r.d)),b=E[top.id]+(+top.h||2.5);
+  if(rs.length){const ow=wallModel(top.id).outer,xs=[...rs.flatMap(r=>rpts(r).map(p=>p[0])),...ow.map(p=>p[0])],zs=[...rs.flatMap(r=>rpts(r).map(p=>p[1])),...ow.map(p=>p[1])],x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs),b=E[top.id]+(+top.h||2.5);
    const along=(x1-x0)>=(z1-z0),A=along?[x0,x1]:[z0,z1],B=along?[z0,z1]:[x0,x1],o=.45,hr=(B[1]-B[0])*.42,bm=(B[0]+B[1])/2;
    const P=(a,yy,bv)=>along?[a,yy,bv]:[bv,yy,a];
    const q=(p1,p2,p3,p4)=>[...p1,...p2,...p3,...p1,...p3,...p4];

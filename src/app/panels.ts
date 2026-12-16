@@ -1,6 +1,7 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { vPrint } from './print';
+import { thick } from './thick';
 import { checkAll } from './rules';
 import { vCalque } from './calque';
 import { area, roomInfo, roomState, span } from './derive';
@@ -50,6 +51,7 @@ export function vPlanHome(){
  <div class="row2" style="margin-top:8px"><button class="b" data-gotoelec>${IC.bolt} Électricité</button><button class="b" data-gotoplomb>${IC.drop} Plomberie</button></div>
  ${unitPick()}
  <h3>${esc(cl?cl.n:'')}</h3>
+ ${cl?`<div class="fg" style="margin-bottom:10px"><label>Épaisseur des façades (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.05)}" max="${toU(1.2)}" inputmode="decimal" data-lf="ext" data-id="${esc(cl.id)}" value="${toU(thick(cl).ext)}"${S.ro?' disabled':''}></label><label>Murs intérieurs (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.03)}" max="${toU(.6)}" inputmode="decimal" data-lf="int" data-id="${esc(cl.id)}" value="${toU(thick(cl).int)}"${S.ro?' disabled':''}></label></div><p class="note" style="margin-top:-4px">Les façades partent vers l'extérieur depuis le bord des pièces : dessinez vos pièces avec leurs cotes intérieures, mesurées au mètre. Surfaces et cotes du PDF sont prises aux faces des murs.</p>`:''}
  ${rs.length?`<div class="rooms">${rs.map(r=>`<button data-room="${esc(r.id)}"><b>${esc(r.n)}</b><small>${esc((TYPES[r.type]||TYPES.autre).n)} · ${m2(area(r))}</small></button>`).join('')}</div>`:'<p class="note" style="font-size:15px">Aucune pièce : glissez sur la grille avec l\'outil « Tracer une pièce ».</p>'}
  
  ${S.lvl&&L.indexOf(cl)>0?'<button class="b s" data-copybelow style="margin-top:10px">Copier les pièces du niveau du dessous</button>':''}

@@ -96,7 +96,7 @@ export function wallsSvg(lid, u, ghost) {
     if (sel) o += `<line ${L} stroke="var(--acc)" stroke-width="${t + 7 * u}"/>`;
     // une cloison se dessine comme les murs des pièces (trait plein) ; un porteur garde ses hachures
     o += P ? `<line ${L} stroke="#16171b" stroke-width="${t + 2.4 * u}"/><line ${L} stroke="url(#hpw)" stroke-width="${Math.max(u, t - 2.4 * u)}"/>`
-      : `<line ${L} stroke="#16171b" stroke-width="${Math.max(.1, 5 * u)}"/>`;
+      : `<line ${L} stroke="#16171b" stroke-width="${Math.max(t, 2 * u)}"/>`;
     o += '</g>';
   }
   const s = !ghost && S.selW && ws.find(w => w.id === S.selW);

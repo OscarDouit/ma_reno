@@ -2,6 +2,7 @@
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { assetSrc } from '../platform/platform';
 import { area } from './derive';
+import { bodySvg, opBand } from './thick';
 import { iDragEnd, iDragMove, iDragStart, itemsSvg, placeItem, hoverItem } from './items';
 import { structClick, structHover } from './struct';
 import { checkSvg, openRule } from './rules';
@@ -85,16 +86,18 @@ export function drawPlan(){
  for(const r of rs){const t=TYPES[r.type]||TYPES.autre,on=r.id===S.sel;
   o+=NET()?`<g pointer-events="none" opacity=".55">${shapeSvg(r,`fill="${t.c}" fill-opacity="${B?.25:.45}"`)}`:`<g data-room="${esc(r.id)}" style="cursor:${S.tool==='draw'||S.tool==='wall'?'crosshair':'move'}">${shapeSvg(r,`fill="${t.c}" fill-opacity="${B?(on?.6:.32):on?.95:.75}"`)}`;
   if(r.type==='exterieur')o+=shapeSvg(r,'fill="url(#hx)"');
-  o+=shapeSvg(r,`fill="none" stroke="#16171b" stroke-linejoin="miter" stroke-width="${r.type==='exterieur'?2*u:Math.max(.1,5*u)}"${r.type==='exterieur'?` stroke-dasharray="${6*u} ${4*u}"`:''}`);
+  if(r.type==='exterieur')o+=shapeSvg(r,`fill="none" stroke="#16171b" stroke-width="${2*u}" stroke-dasharray="${6*u} ${4*u}"`);
   const[lx,ly]=rlabel(r),lw=isPoly(r)?rroom(r)*2:r.w,ld=isPoly(r)?rroom(r)*2:r.d;
   if(r.n){const f=Math.max(9*u,Math.min(fs,lw/Math.max(4,r.n.length*.62),ld/3.2));
   o+=`<text x="${lx}" y="${ly-f*.15}" text-anchor="middle" font-size="${f}" font-weight="700" fill="#16171b" pointer-events="none">${esc(r.n)}</text><text x="${lx}" y="${ly+f*1.05}" text-anchor="middle" font-size="${f*.82}" fill="#16171b" fill-opacity=".7" pointer-events="none">${m2(area(r))}</text>`}
   else if(r.w>0)o+=`<text x="${r.x+r.w/2}" y="${r.y+r.d/2+5*u}" text-anchor="middle" font-size="${14*u}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(r.w)} × ${mm(r.d)}</text>`;
   o+='</g>';
  }
+ // murs dans leur épaisseur réelle : façades vers l'extérieur, murs intérieurs centrés
+ o+=NET()?`<g pointer-events="none" opacity=".55">${bodySvg(cur.id,u,rs)}</g>`:`<g pointer-events="none">${bodySvg(cur.id,u,rs)}</g>`;
  o+=overlaySvg(u);
  const T0=Math.max(.1,5*u),EL=NET();o+=EL?`<g pointer-events="none">${wallsSvg(cur.id,u,true)}</g>`:wallsSvg(cur.id,u,false);o+=itemsSvg(cur.id,u,EL,'base');
- if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:q,wu=wallUnder(oo);o+=opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,oo.id===S.selO?'on':'')}if(EL)o+='</g>';
+ if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:q,wu=wallUnder(oo);const ob=opBand(oo);o+=ob?opSvg(ob.o,u,ob.T,oo.id===S.selO?'on':''):opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,oo.id===S.selO?'on':'')}if(EL)o+='</g>';
  o+=itemsSvg(cur.id,u,EL,'struct');
  if(!EL)o+=checkSvg(cur.id,u);
  if(EL){o+=(PL()?pipesSvg:wiresSvg)(cur.id,u);for(const q of dList(cur.id)){const dd=V.drag&&V.drag.id===q.id?V.drag.r:q;o+=dSvg(dd,u,dd.id===S.selD)}

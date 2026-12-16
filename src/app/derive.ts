@@ -2,6 +2,7 @@
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { COND, DAY, RSL, TODAY, TYPES } from './ref';
 import { S, end, pd, rArea, tasks } from './state';
+import { netArea } from './thick';
 
 export function stAt(t){if(S.at===TODAY)return t.st;const a=pd(t.d),b=end(t);return S.at>=b?'done':S.at>=a?'doing':'todo'}
 export function roomInfo(id){const ts=tasks().filter(t=>(t.rooms||[]).includes(id));if(!ts.length)return{s:'none',p:0,n:0};
@@ -14,7 +15,8 @@ export function roomCat(r){const s=roomInfo(r.id).s;return s==='none'?'ok':s}
 /** Avancement des travaux de la pièce, en mots (étiquettes de la vue maison). */
 export const roomWork=r=>RSL[roomInfo(r.id).s];
 export function roomState(r){const i=roomInfo(r.id);return i.s!=='none'?RSL[i.s]:COND[r.cond]||''}
-export const area=r=>rArea(r);
+/** Surface nette : entre les faces intérieures des murs (voir thick.ts). */
+export const area=r=>netArea(r);
 export const span=()=>{const T=tasks();if(!T.length)return[TODAY-30*DAY,TODAY+30*DAY];return[Math.min(...T.map(t=>pd(t.d)),TODAY),Math.max(...T.map(end),TODAY+DAY)]};
 
 export function init(){}
