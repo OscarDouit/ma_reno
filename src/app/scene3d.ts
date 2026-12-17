@@ -25,23 +25,23 @@ export function init3(){
   G3.r.shadowMap.enabled=true;G3.r.shadowMap.type=THREE.PCFShadowMap;
   // rendu identique au prototype (three r128) : couleurs non converties, intensités ×π
   THREE.ColorManagement.enabled=false;G3.r.outputColorSpace=THREE.LinearSRGBColorSpace;el.appendChild(G3.r.domElement);
-  G3.sc=new THREE.Scene();G3.oc=new THREE.OrthographicCamera(-10,10,10,-10,-200,400);G3.pc=new THREE.PerspectiveCamera(FOV,1,.1,3000);G3.cam=G3.pc;
+  G3.sc=new THREE.Scene();G3.cam=new THREE.PerspectiveCamera(FOV,1,.1,3000);
   G3.sc.add(new THREE.HemisphereLight(0xffffff,0x8a7a66,.62*Math.PI));
   const dl=new THREE.DirectionalLight(0xffffff,.6*Math.PI);dl.castShadow=true;dl.shadow.mapSize.set(2048,2048);
   Object.assign(dl.shadow.camera,{left:-25,right:25,top:25,bottom:-25,near:1,far:120});dl.shadow.bias=-.0008;G3.sc.add(dl);G3.sc.add(dl.target);G3.dl=dl;
   G3.grp=new THREE.Group();G3.sc.add(G3.grp);
-  G3.ctl=new OrbitControls(G3.cam,G3.r.domElement);G3.ctl.enableDamping=false;G3.ctl.minPolarAngle=0;G3.ctl.maxPolarAngle=1.45;G3.ctl.minZoom=.4;G3.ctl.maxZoom=6;G3.ctl.screenSpacePanning=true;
+  G3.ctl=new OrbitControls(G3.cam,G3.r.domElement);G3.ctl.enableDamping=false;G3.ctl.minPolarAngle=.15;G3.ctl.maxPolarAngle=1.45;G3.ctl.screenSpacePanning=true;
   // la molette / le pincement zooment vers le pointeur (et non vers le centre) ; double-clic : recentrer sur le point visé
   G3.ctl.zoomToCursor=true;
   // clic molette maintenu : déplacer la vue (comme dans le plan) ; clic droit aussi
   G3.ctl.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.PAN,RIGHT:THREE.MOUSE.PAN};
   G3.r.domElement.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
-  G3.ctl.addEventListener('change',()=>{if(G3.cam===G3.oc&&G3.ctl.getPolarAngle()>.03)toPersp();render3()});
+  G3.ctl.addEventListener('change',render3);
   G3.ray=new THREE.Raycaster();let down=null;
   G3.r.domElement.addEventListener('pointerdown',e=>down={x:e.clientX,y:e.clientY});
   G3.r.domElement.addEventListener('dblclick',e=>{const rc=G3.r.domElement.getBoundingClientRect(),v=new THREE.Vector2((e.clientX-rc.left)/rc.width*2-1,-(e.clientY-rc.top)/rc.height*2+1);
    G3.ray.setFromCamera(v,G3.cam);const h=G3.ray.intersectObjects(G3.grp.children,true)[0];if(!h)return;const d=h.point.clone().sub(G3.ctl.target);
-   G3.ctl.target.add(d);G3.cam.position.add(d);if(G3.cam.isPerspectiveCamera){const o=G3.cam.position.clone().sub(G3.ctl.target);G3.cam.position.copy(G3.ctl.target).add(o.multiplyScalar(Math.max(G3.ctl.minDistance/o.length(),1/1.6)))}else{G3.cam.zoom=Math.min(G3.ctl.maxZoom,G3.cam.zoom*1.6);G3.cam.updateProjectionMatrix()}G3.ctl.update()});
+   G3.ctl.target.add(d);G3.cam.position.add(d);{const o=G3.cam.position.clone().sub(G3.ctl.target);G3.cam.position.copy(G3.ctl.target).add(o.multiplyScalar(Math.max(G3.ctl.minDistance/o.length(),1/1.6)))}G3.ctl.update()});
   G3.r.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>6)return;down=null;
    const rc=G3.r.domElement.getBoundingClientRect(),v=new THREE.Vector2((e.clientX-rc.left)/rc.width*2-1,-(e.clientY-rc.top)/rc.height*2+1);
    G3.ray.setFromCamera(v,G3.cam);const hs=G3.ray.intersectObjects(G3.grp.children,true),dh=N3()&&hs.find(x=>x.object.userData.dev),hit=hs.find(roomOf),sn=N3()&&!dh&&((()=>{const h=hs.find(netOf);return h?netOf(h):null})()||segAt(e.clientX-rc.left,e.clientY-rc.top,rc.width,rc.height));
@@ -52,13 +52,9 @@ export function init3(){
  }catch(e){G3.ok=false;G3.r=null}
 }
 export function size3(){if(!G3.r)return;const el=$('#three'),W=el.clientWidth||1,H=el.clientHeight||1;G3.r.setSize(W,H);const s=G3.s||10,a=W/H;
- Object.assign(G3.oc,{left:-s*a,right:s*a,top:s,bottom:-s});G3.oc.updateProjectionMatrix();G3.pc.aspect=a;G3.pc.updateProjectionMatrix()}
+ G3.cam.aspect=a;G3.cam.updateProjectionMatrix()}
 /** Objectif long (champ vertical, degrés) : perspective naturelle, peu de déformation, comme une photo prise de loin. */
 const FOV=28,TAN=Math.tan(FOV*Math.PI/360);
-/** Passer d'une caméra à l'autre en gardant la même image au point visé : demi-hauteur visible s = distance × tan(champ/2). */
-function toPersp(){const t=G3.ctl.target,s=(G3.s||10)/(G3.oc.zoom||1),dir=G3.oc.position.clone().sub(t).normalize();
- G3.pc.position.copy(t).add(dir.multiplyScalar(s/TAN));G3.pc.up.set(0,1,0);G3.pc.lookAt(t);G3.cam=G3.pc;G3.ctl.object=G3.pc;G3.ctl.update();import('./tools').then(m=>m.toolsUI())}
-export const isTop3=()=>G3.cam===G3.oc;
 export const MAT={};export function mat(c,o={}){const k=c+JSON.stringify(o);return MAT[k]||(MAT[k]=new THREE.MeshStandardMaterial({color:c,roughness:.92,metalness:0,...o}))}
 const IB=new Map(),DUM=new THREE.Object3D();
 // Murs, sols, marches : une boîte unité partagée, instanciée par matériau (voir ibFlush).
@@ -363,8 +359,7 @@ export function build3(fit){
  const cx=(bb.x0+bb.x1)/2,cz=(bb.z0+bb.z1)/2,cy=(bb.y0+bb.y1)/2;
  G3.dl.target.position.set(cx,0,cz);G3.dl.position.set(cx-14,26,cz+18);
  if(fit||!G3.fitted){const el3=$('#three'),Hs=el3.clientHeight||600,Ws=el3.clientWidth||800;
-  if(G3.cam!==G3.pc){G3.cam=G3.pc;G3.ctl.object=G3.pc}G3.oc.zoom=1;G3.oc.updateProjectionMatrix();
-  G3.ctl.target.set(cx,cy,cz);const az=-Math.PI/4,el=.6,D=60;G3.cam.position.set(cx+D*Math.cos(el)*Math.sin(az),cy+D*Math.sin(el),cz+D*Math.cos(el)*Math.cos(az));G3.cam.lookAt(cx,cy,cz);G3.cam.updateMatrixWorld();
+    G3.ctl.target.set(cx,cy,cz);const az=-Math.PI/4,el=.6,D=60;G3.cam.position.set(cx+D*Math.cos(el)*Math.sin(az),cy+D*Math.sin(el),cz+D*Math.cos(el)*Math.cos(az));G3.cam.lookAt(cx,cy,cz);G3.cam.updateMatrixWorld();
   // cadrage : on projette les 8 coins de la maison dans l'axe de la caméra, pour remplir la vue quelle que soit sa forme
   const M=G3.cam.matrixWorldInverse,c0=new THREE.Vector3(cx,cy,cz).applyMatrix4(M);let hx=0,hy=0;
   for(const x of[bb.x0,bb.x1])for(const y of[bb.y0,bb.y1])for(const z of[bb.z0,bb.z1]){const v=new THREE.Vector3(x,y,z).applyMatrix4(M);hx=Math.max(hx,Math.abs(v.x-c0.x));hy=Math.max(hy,Math.abs(v.y-c0.y))}
@@ -375,12 +370,6 @@ export function build3(fit){
  render3();
 }
 /** Vue de dessus : caméra à la verticale, nord en haut comme sur le plan (pas de perspective : un carré reste carré). */
-export function top3(){if(!G3.ctl)return;const t=G3.ctl.target;
- if(G3.cam===G3.oc){// second appui : retour à la vue 3/4 en perspective
-  G3.oc.position.set(t.x+Math.sin(-Math.PI/4),t.y+1.2,t.z+Math.cos(-Math.PI/4));toPersp();render3();return}
- // même cadrage : demi-hauteur visible au point visé
- const d=G3.pc.position.distanceTo(t);G3.oc.zoom=(G3.s||10)/Math.max(.5,d*TAN);G3.oc.updateProjectionMatrix();
- G3.oc.up.set(0,1,0);G3.oc.position.set(t.x,t.y+100,t.z+1e-4);G3.oc.lookAt(t);G3.cam=G3.oc;G3.ctl.object=G3.oc;G3.ctl.update();render3();import('./tools').then(m=>m.toolsUI())}
 export function render3(){if(!G3.r||S.mode!=='3d')return;faceMarks();G3.r.render(G3.sc,G3.cam);labels3()}
 export function labels3(){
  const bx=$('#labels');if(S.mode!=='3d'||!G3.r){bx.innerHTML='';return}
