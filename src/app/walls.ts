@@ -252,6 +252,7 @@ export function vSide(v) {
   const where = v.out ? (nm.length ? 'Façade · ' + nm.join(', ') : 'Façade') : nm.length > 1 ? 'Entre ' + nm.join(' et ') : nm.length ? 'Bord de ' + nm[0] : 'Mur intérieur';
   return `${back('Plan')}<p class="kick">${esc(lvlName(v.lvl))} · ${v.out ? 'mur de façade' : 'mur intérieur'}</p><h2>${esc(where)}</h2>
   <div class="rt" style="margin-top:14px">${Object.entries(WT).map(([x, w]) => `<button data-sk="${x}" aria-pressed="${x === k}">${w.n}</button>`).join('')}</div>
+  ${v.out ? '' : `<p class="note" style="margin:14px 0 6px;font-weight:600;color:var(--ink)">Statut</p><div class="rt phs">${Object.entries(PH_W).map(([x, n]) => `<button data-sph="${x}" class="ph-${x}" aria-pressed="${x === 'garde'}"${S.ro ? ' disabled' : ''}>${n}</button>`).join('')}</div>`}
   <div class="fg">
    <label>Longueur (${unit()})<input class="f" type="number" value="${toU(wlen(v))}" disabled></label>
    <label>Épaisseur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.02)}" max="${toU(.8)}" inputmode="decimal" data-sf="t" value="${toU(v.t)}"></label>
@@ -321,14 +322,15 @@ export function sideDragEnd(dr) {
 }
 
 /** Le côté devient un mur tracé, puis sa fiche s'ouvre. */
-function sideToWall(v, k, t) {
+function sideToWall(v, k, t, ph) {
   // un mur tracé est déjà posé dans l'axe de ce côté : c'est lui qu'on convertit (jamais un second mur par-dessus)
   const L = wlen(v), ux = (v.b[0] - v.a[0]) / L, uy = (v.b[1] - v.a[1]) / L;
   const old = wallsOf(v.lvl).find(w => { const l = wlen(w); if (l < .05) return false; const par = Math.abs((w.b[0] - w.a[0]) / l * uy - (w.b[1] - w.a[1]) / l * ux) < .05, m = [(v.a[0] + v.b[0]) / 2, (v.a[1] + v.b[1]) / 2]; return par && segD(m, w.a, w.b) < Math.max(+w.t || .07, t) / 2 + .15 });
-  const w = old ? { ...old, k, t: r3(t) } : { id: uid('w'), lvl: v.lvl, a: v.a, b: v.b, k, t: r3(t) };
+  const w = old ? { ...old, k, t: r3(t) } : { id: uid('w'), lvl: v.lvl, a: v.a, b: v.b, k, t: r3(t) }; if (ph) w.ph = ph;
   if (k === 'cloison') { const no = wallKindRule(w, k); if (no) { toast(no, false); return } }
-  S.selW = w.id; S.sel = null; S.v = { k: 'wall', id: w.id };
-  commit(k === 'porteur' ? 'Mur porteur créé sur le côté' : 'Cloison créée sur le côté', () => put('walls', w));
+  if (ph && !inState(ph)) { S.selW = null; S.v = { k: 'home' }; toast(ph === 'demol' ? 'Mur à démolir : visible en jaune en mode Projet' : 'Mur à construire : visible en rouge en mode Projet', true) }
+  else { S.selW = w.id; S.sel = null; S.v = { k: 'wall', id: w.id } }
+  commit(ph ? 'Mur : ' + PH_W[ph].toLowerCase() : k === 'porteur' ? 'Mur porteur créé sur le côté' : 'Cloison créée sur le côté', () => put('walls', w));
 }
 
 /** Le mur tracé est posé sur un côté de pièce (il en fixe le type et l'épaisseur) : le côté correspondant, sinon null. */
@@ -342,6 +344,8 @@ export function delWall(id) { const w = C.walls[id]; S.selW = null; S.v = { k: '
 export function init() {
   document.addEventListener('click', e => {
     const sk = e.target.closest('[data-sk]');
+    const sp = e.target.closest('[data-sph]');
+    if (sp && !S.ro && S.v.k === 'side') { const v = S.v, k = sideKind(v), ph = sp.dataset.sph; if (ph !== 'garde') sideToWall(v, k, v.out ? v.t : WT[k].t, ph); return }
     if (sk && !S.ro && S.v.k === 'side') { const v = S.v, k = sk.dataset.sk; if (k !== sideKind(v)) sideToWall(v, k, v.out ? v.t : WT[k].t); return }
     const b = e.target.closest('[data-wk],[data-wdel],[data-wph]'); if (!b || S.ro) return; const d = b.dataset, w = C.walls[S.selW];
     if (d.wph && w && wPh(w) !== d.wph) { commit('Mur : ' + PH_W[d.wph].toLowerCase(), () => put('walls', { ...w, ph: d.wph })); if (!inState(d.wph)) { S.selW = null; S.v = { k: 'home' } } import('./panels').then(m => m.sheet()); import('./plan').then(m => m.drawPlan()); return }

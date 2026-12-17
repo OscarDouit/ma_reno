@@ -9,7 +9,7 @@ import { hsp, lowH } from './surfaces';
 import { ceilAt, roofModel } from './elev';
 import { OK, opens } from './openings';
 import { beamOverOf, opAt } from './rules';
-import { opPh, wPh } from './phase';
+import { isStr, opPh, sPh, wPh } from './phase';
 import { PROF } from './struct';
 import { EK } from './elec';
 import { PK } from './plomb';
@@ -45,6 +45,9 @@ export const POSTES_O = [
   { id: 'mpneuf', n: 'Murs porteurs à construire (maçonnerie)', lot: 'autre', u: 'm²', f: 45, mo: 95, m: 'mpneuf' },
   { id: 'demcl', n: 'Cloisons à démolir (et évacuation)', lot: 'demol', u: 'm²', f: 4, mo: 30, m: 'demcl' },
   { id: 'demmp', n: 'Murs porteurs à démolir (avec étaiement)', lot: 'demol', u: 'm²', f: 40, mo: 260, m: 'demmp', warn: 1 },
+  { id: 'pout', n: 'Poutres à poser (hors ouvertures chiffrées)', lot: 'demol', u: 'ml', f: 90, mo: 220, m: 'pout', warn: 1 },
+  { id: 'potx', n: 'Poteaux à poser', lot: 'demol', u: 'u', f: 150, mo: 350, m: 'potx', warn: 1 },
+  { id: 'strdep', n: 'Poutres et poteaux à déposer', lot: 'demol', u: 'u', f: 10, mo: 250, m: 'strdep', warn: 1 },
   { id: 'pint', n: 'Portes intérieures (bloc-porte)', lot: 'menu', u: 'u', f: 180, mo: 170, m: 'pint' },
   { id: 'fen', n: 'Fenêtres et portes-fenêtres', lot: 'menu', u: 'm²', f: 520, mo: 230, m: 'fen' },
   { id: 'pent', n: 'Porte d\'entrée', lot: 'menu', u: 'u', f: 1400, mo: 400, m: 'pent' },
@@ -112,17 +115,17 @@ export function measureHouse() {
 
 /** Ouvertures et murs tracés de la maison, d'après leur statut : percements, rebouchages, menuiseries, cloisons et murs à construire ou démolir. */
 export function measureOps() {
-  const M = { opcl: 0, oplin: 0, opipn: 0, betud: 0, opfac: 0, opbou: 0, oprep: 0, pint: 0, fen: 0, pent: 0, clneuf: 0, mpneuf: 0, demcl: 0, demmp: 0 };
+  const M = { opcl: 0, oplin: 0, opipn: 0, betud: 0, opfac: 0, opbou: 0, oprep: 0, pint: 0, fen: 0, pent: 0, clneuf: 0, mpneuf: 0, demcl: 0, demmp: 0, pout: 0, potx: 0, strdep: 0 }, used = new Set();
   for (const o of Object.values(C.openings || {})) {
     if (!C.levels[o.lvl]) continue;
     const d = opDims(o), K = d.K, ph = opPh(o);
     if (ph === 'demol') { M.opbou++; continue }
     if (ph === 'reprise') { if (K.sym !== 'none') M.oprep++; continue }
     if (ph === 'neuf') {
-      const W = opAt(o);
+      const W = opAt(o), b0 = beamOverOf(o); if (b0) used.add(b0.id);
       if (W.ext) M.opfac++;
       else if (W.porteur === true) {
-        const bm = beamOverOf(o), ipn = bm ? !!PROF[bm.p]?.metal : (o.kind === 'galandage' || d.w > LIN_MAX);
+        const bm = b0, ipn = bm ? !!PROF[bm.p]?.metal : (o.kind === 'galandage' || d.w > LIN_MAX);
         if (ipn) { M.opipn++; M.betud++ } else M.oplin++;
       } else M.opcl++;
     }
@@ -130,6 +133,12 @@ export function measureOps() {
     if (o.kind === 'entree') M.pent++;
     else if (K.glass && K.ext) M.fen += d.w * d.h;
     else if (K.t === 'door' && K.sym !== 'none' && o.kind !== 'garage') M.pint++;
+  }
+  // structure : une poutre posée au-dessus d'une ouverture à créer est déjà comptée avec elle
+  for (const it of Object.values(C.items || {})) {
+    if (!C.levels[it.lvl] || !isStr(it)) continue; const ph = sPh(it);
+    if (ph === 'demol') M.strdep++;
+    else if (ph === 'neuf' && !used.has(it.id)) { if (it.kind === 'poteau') M.potx++; else M.pout += len(it.a, it.b) }
   }
   for (const w of Object.values(C.walls || {})) {
     const l = C.levels[w.lvl]; if (!l) continue;

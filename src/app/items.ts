@@ -4,6 +4,7 @@
    rot : 0 = monte vers la droite, 90 = vers le bas du plan, 180 = vers la gauche, 270 = vers le haut.
    L'escalier monte du niveau où il est posé jusqu'au niveau du dessus ; son arrivée (trémie) est dessinée
    en pointillés au plan de ce niveau-là. */
+import { inState, isStr, keepAsDemol, sPh } from './phase';
 import { back, renderAll, sheet } from './panels';
 import { commit, del, put, toast } from './save';
 import { beamRule } from './rules';
@@ -17,7 +18,7 @@ import { isStruct, sDrag, sMove, structGhost, structName, structSvg, vStruct } f
 export const IK = { escalier: { n: 'Escalier' }, poutre: { n: 'Poutre' }, poteau: { n: 'Poteau' } };
 export const isStair = s => (s.kind || 'escalier') === 'escalier';
 export const stairsOf = lid => itemsOf(lid).filter(isStair);
-export const itemsOf = lid => Object.values(C.items || {}).filter(s => s.lvl === lid);
+export const itemsOf = lid => Object.values(C.items || {}).filter(s => s.lvl === lid && (!isStr(s) || inState(sPh(s))));
 const lvlAt = (lid, k) => { const L = levels(), i = L.findIndex(l => l.id === lid); return i < 0 ? null : L[i + k] || null };
 export const lvlAbove = lid => lvlAt(lid, 1);
 export const lvlBelow = lid => lvlAt(lid, -1);
@@ -101,7 +102,7 @@ export function placeItem(p, u) {
 }
 
 const nm = s => isStruct(s) ? structName(s) : 'Escalier';
-export function delItem(id) { const s = C.items[id]; if (!s) return; if (S.v.k === 'item') S.v = { k: 'home' }; commit(`${nm(s)} supprimé${s.kind === 'poutre' && !/^IP|^HE/.test(nm(s)) ? 'e' : ''}`, () => del('items', id)) }
+export function delItem(id) { const s = C.items[id]; if (!s) return; if (S.v.k === 'item') S.v = { k: 'home' }; if (isStr(s) && keepAsDemol(s)) { commit(`${nm(s)} : à déposer (en jaune)`, () => put('items', { ...s, ph: 'demol' })); return } commit(`${nm(s)} supprimé${s.kind === 'poutre' && !/^IP|^HE/.test(nm(s)) ? 'e' : ''}`, () => del('items', id)) }
 export function rotItem(id, to) { const s = C.items[id]; if (!s || !isStair(s)) return; const r = to === undefined ? (normRot(s.rot) + 90) % 360 : normRot(to); if (r !== normRot(s.rot)) commit('Escalier tourné', () => put('items', { ...s, rot: r })) }
 export function moveItem(id, dx, dy) { const s = C.items[id]; if (s) commit('', () => put('items', isStruct(s) ? sMove(s, dx, dy) : { ...s, x: r3(s.x + dx), y: r3(s.y + dy) })) }
 

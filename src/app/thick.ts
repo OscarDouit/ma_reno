@@ -7,6 +7,7 @@
    - mur tracé à la main posé sur un côté : centré, avec sa propre épaisseur (il remplace les deux cas ci-dessus).
    On en tire : les bandes de mur à dessiner, le contour extérieur (cotes hors-tout), la position des baies
    dans l'épaisseur, et le contour net de chaque pièce (faces intérieures : cotes et surfaces réelles). */
+import { inState, wPh } from './phase';
 import { C, roomsOf, rpts } from './state';
 import { WT, wallsOf } from './walls';
 import { orient, polyArea, segDist, simplify } from './geom';
@@ -54,19 +55,21 @@ const memo = new Map();
 /** Modèle des murs d'un niveau (mis en cache tant que pièces, murs et épaisseurs ne changent pas). */
 export function wallModel(lid, rs = roomsOf(lid), ws = wallsOf(lid)) {
   const l = C.levels[lid], T = thick(l);
-  const key = JSON.stringify([T, rs.map(r => [r.id, r.type === 'exterieur', rpts(r)]), ws.map(w => [w.id, w.a, w.b, w.t, w.k])]);
+  // murs tracés absents de l'état affiché (démolis en projet, à construire en existant) : sur un côté de pièce, il n'y a pas de mur
+  const hid = Object.values(C.walls || {}).filter(w => w.lvl === lid && !inState(wPh(w)));
+  const key = JSON.stringify([T, rs.map(r => [r.id, r.type === 'exterieur', rpts(r)]), ws.map(w => [w.id, w.a, w.b, w.t, w.k]), hid.map(w => [w.id, w.a, w.b])]);
   const hit = memo.get(lid); if (hit && hit.key === key) return hit.m;
-  const m = build(rs, ws, T); memo.set(lid, { key, m }); return m;
+  const m = build(rs, ws, T, hid); memo.set(lid, { key, m }); return m;
 }
 
-function build(rs, ws, T) {
+function build(rs, ws, T, hid = []) {
   const ins = rs.filter(r => r.type !== 'exterieur').map(r => ({ r, P: orient(simplify(rpts(r))) })).filter(x => x.P.length >= 3 && polyArea(x.P) > 1e-4);
   const pts = [...ins.flatMap(x => x.P), ...ws.flatMap(w => [w.a, w.b])];
   const all = [];
   for (const x of ins) for (const s of splitSides(x.P, pts)) all.push({ ...s, rid: x.r.id });
   // un morceau de côté parcouru en sens inverse par une autre pièce est un mur intérieur ; sinon c'est une façade
   const dir = new Map(); for (const s of all) dir.set(K(s.a) + '>' + K(s.b), s);
-  for (const s of all) { s.out = !dir.has(K(s.b) + '>' + K(s.a)); s.m = [-s.n[0], -s.n[1]]; s.w = coverWall(ws, s) }
+  for (const s of all) { s.out = !dir.has(K(s.b) + '>' + K(s.a)); s.m = [-s.n[0], -s.n[1]]; s.w = coverWall(ws, s); s.gap = !s.out && !s.w && !!coverWall(hid, s) }
   // bandes de façade : de o0 à o1 le long de la normale extérieure m
   const fac0 = all.filter(s => s.out);
   // en bord de maison, tout mur part vers l'extérieur depuis le bord de la pièce : le mur tracé avec son épaisseur, sinon celle des façades
@@ -90,13 +93,13 @@ function build(rs, ws, T) {
   }
   // murs intérieurs (une seule fois par côté commun), hors murs tracés qui se dessinent eux-mêmes
   const inner = [], seen = new Set();
-  for (const s of all) if (!s.out && !s.w) { const k = [K(s.a), K(s.b)].sort().join('|'); if (seen.has(k)) continue; seen.add(k); inner.push({ a: s.a, b: s.b, t: T.int, u: s.u, rid: s.rid }) }
+  for (const s of all) if (!s.out && !s.w && !s.gap) { const k = [K(s.a), K(s.b)].sort().join('|'); if (seen.has(k)) continue; seen.add(k); inner.push({ a: s.a, b: s.b, t: T.int, u: s.u, rid: s.rid }) }
   // murs tracés posés sur une façade : ils font partie de la bande de façade
   const onFac = new Set(fac.filter(s => s.w).map(s => s.w.id));
   // contour net de chaque pièce : chaque côté recule vers l'intérieur de la demi-épaisseur qui lui revient
   const net = {};
   for (const x of ins) {
-    const S = all.filter(s => s.rid === x.r.id).map(s => ({ ...s, d: s.out ? -s.o0 : s.w ? wt(s.w) / 2 : T.int / 2 }));
+    const S = all.filter(s => s.rid === x.r.id).map(s => ({ ...s, d: s.out ? -s.o0 : s.w ? wt(s.w) / 2 : s.gap ? 0 : T.int / 2 }));
     const P = [];
     for (let i = 0; i < S.length; i++) {
       const p = S[(i + S.length - 1) % S.length], s = S[i];

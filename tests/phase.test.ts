@@ -38,3 +38,26 @@ describe('statuts', () => {
     expect(delOp({ id: 'x', dir: 'h', ph: 'garde' })[0]).toBe('Ouverture supprimée');
   });
 });
+
+describe('murs des pièces et structure', () => {
+  it('un mur tracé démoli sur un côté de pièce : plus de mur en projet, les pièces s\'agrandissent jusqu\'à l\'axe', async () => {
+    const { wallModel, netArea } = await import('../src/app/thick');
+    (C.levels as any).l1 = { id: 'l1', n: 'RDC', o: 0, ext: .3, int: .1 };
+    (C.rooms as any).a = { id: 'a', lvl: 'l1', n: 'a', type: 'autre', x: 0, y: 0, w: 4, d: 3 };
+    (C.rooms as any).b = { id: 'b', lvl: 'l1', n: 'b', type: 'autre', x: 4, y: 0, w: 3, d: 3 };
+    (C.walls as any).w = { id: 'w', lvl: 'l1', a: [4, 0], b: [4, 3], k: 'cloison', t: .07, ph: 'demol' };
+    setPhase('existant');
+    expect(wallModel('l1').inner.length).toBe(0); // le mur tracé (conservé ici) se dessine lui-même
+    const A0 = netArea(C.rooms.a as any);
+    setPhase('projet');
+    expect(wallModel('l1').inner.length).toBe(0); // démoli : aucun mur entre a et b
+    expect(netArea(C.rooms.a as any)).toBeGreaterThan(A0);
+  });
+  it('poutres : anciennes « à poser » = à créer ; masquées en existant', async () => {
+    const { itemsOf } = await import('../src/app/items');
+    (C.items as any).p = { id: 'p', kind: 'poutre', lvl: 'l1', a: [0, 0], b: [2, 0], p: 'IPN', cond: 'renover' };
+    (C.items as any).q = { id: 'q', kind: 'poutre', lvl: 'l1', a: [0, 1], b: [2, 1], p: 'IPN', cond: 'bon' };
+    setPhase('existant'); expect(itemsOf('l1').map((x: any) => x.id)).toEqual(['q']);
+    setPhase('projet'); expect(itemsOf('l1').length).toBe(2);
+  });
+});

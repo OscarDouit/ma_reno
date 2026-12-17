@@ -18,7 +18,12 @@ export const COL_DEMOL = '#e0b100', COL_NEUF = '#d8322a';
 /** Statut d'une ouverture (les anciennes données sont reprises : « existante » / état). */
 export const opPh = o => o.ph || (o.exist === false ? 'neuf' : ({ bon: 'garde', rafraichir: 'reprise', renover: 'remplace' })[o.cond] || 'garde');
 export const wPh = w => w.ph || 'garde';
-export const isNew = x => (x.kind !== undefined && x.dir ? opPh(x) : wPh(x)) === 'neuf';
+export const PH_S = { garde: 'En place', demol: 'À déposer', neuf: 'À poser' };
+/** Statut d'une poutre ou d'un poteau (ancien état : « à poser » = à créer, sinon en place). */
+export const sPh = s => s.ph || (s.cond === 'renover' || !s.cond ? 'neuf' : 'garde');
+export const isStr = x => x && (x.kind === 'poutre' || x.kind === 'poteau');
+/** Statut de n'importe quel élément : ouverture, poutre / poteau, mur tracé. */
+export const phOf = x => x.dir ? opPh(x) : isStr(x) ? sPh(x) : wPh(x);
 
 const LS = 'mareno.phase';
 /** Mode du plan : 'existant' ou 'projet'. */
@@ -29,7 +34,7 @@ export const inState = (ph, mode = phase()) => mode === 'existant' ? ph !== 'neu
 /** Statut donné à ce qu'on dessine maintenant. */
 export const newPh = () => phase() === 'projet' ? 'neuf' : 'garde';
 /** Supprimer : en projet, un élément existant n'est pas effacé mais marqué « à supprimer ». */
-export const keepAsDemol = x => phase() === 'projet' && (x.dir ? opPh(x) : wPh(x)) !== 'neuf';
+export const keepAsDemol = x => phase() === 'projet' && phOf(x) !== 'neuf';
 /** Éléments masqués dans le mode courant, dessinés en surimpression en projet. */
 export const demolOps = lid => Object.values(C.openings || {}).filter(o => o.lvl === lid && opPh(o) === 'demol');
 export const demolWalls = lid => Object.values(C.walls || {}).filter(w => w.lvl === lid && wPh(w) === 'demol');
@@ -46,6 +51,13 @@ export function phaseSvg(lid, u, band) {
     const { c, T } = band(q), h = q.dir === 'h', w = +q.w || .8, W = h ? w : T, H = h ? T : w, x = c.x - W / 2, y = c.y - H / 2;
     o += ph === 'neuf' ? `<rect x="${x - 2 * u}" y="${y - 2 * u}" width="${W + 4 * u}" height="${H + 4 * u}" fill="none" stroke="${COL_NEUF}" stroke-width="${2 * u}" pointer-events="none"/>`
       : `<g data-open="${q.id}" style="cursor:pointer"><rect x="${x}" y="${y}" width="${W}" height="${H}" fill="${COL_DEMOL}" fill-opacity=".85" stroke="${S.selO === q.id ? 'var(--acc)' : '#16171b'}" stroke-width="${(S.selO === q.id ? 3 : 1) * u}" stroke-dasharray="${S.selO === q.id ? '' : `${4 * u} ${3 * u}`}"/></g>`;
+  }
+  // poutres et poteaux : à poser en rouge, à déposer en jaune
+  for (const it of Object.values(C.items || {})) {
+    if (it.lvl !== lid || !isStr(it)) continue; const ph = sPh(it); if (ph !== 'neuf' && ph !== 'demol') continue;
+    const col = ph === 'neuf' ? COL_NEUF : COL_DEMOL, sel = S.v.k === 'item' && S.v.id === it.id;
+    if (it.kind === 'poteau') { const r = (+it.c || .2) / 2 + 3 * u; o += ph === 'neuf' ? `<rect x="${it.x - r}" y="${it.y - r}" width="${2 * r}" height="${2 * r}" fill="none" stroke="${col}" stroke-width="${2 * u}" pointer-events="none"/>` : `<g data-item="${it.id}" style="cursor:pointer"><rect x="${it.x - r}" y="${it.y - r}" width="${2 * r}" height="${2 * r}" fill="${col}" fill-opacity=".85" stroke="${sel ? 'var(--acc)' : '#16171b'}" stroke-width="${(sel ? 3 : 1) * u}" stroke-dasharray="${sel ? '' : `${4 * u} ${3 * u}`}"/></g>` }
+    else { const L = `x1="${it.a[0]}" y1="${it.a[1]}" x2="${it.b[0]}" y2="${it.b[1]}"`; o += ph === 'neuf' ? `<line ${L} stroke="${col}" stroke-opacity=".35" stroke-width="${14 * u}" pointer-events="none"/>` : `<g data-item="${it.id}" style="cursor:pointer"><line ${L} stroke="transparent" stroke-width="${16 * u}"/><line ${L} stroke="${sel ? 'var(--acc)' : col}" stroke-opacity=".9" stroke-width="${8 * u}"/><line ${L} stroke="#16171b" stroke-width="${1.2 * u}" stroke-dasharray="${6 * u} ${4 * u}"/></g>` }
   }
   return o;
 }

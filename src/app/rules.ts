@@ -2,7 +2,7 @@
 /* Règles de pose : ce qui ne peut factuellement aller que sur un mur porteur, ou que sur une cloison, en façade ou à l'intérieur.
    Le type d'un mur se lit ainsi : un mur tracé garde le sien (porteur / cloison) ; un bord de pièce qui donne sur l'extérieur
    est une façade, porteuse ; un bord entre deux pièces sans mur tracé dessus est de type inconnu (rien n'est refusé dessus). */
-import { inState, opPh } from './phase';
+import { inState, opPh, sPh } from './phase';
 import { C, S, inRoom, roomsOf, rsides } from './state';
 import { segDist } from './geom';
 import { wallsOf } from './walls';
@@ -85,7 +85,7 @@ export const hasBeamOver = o => !!beamOverOf(o);
 /** Poutre posée au-dessus de l'ouverture (dans l'axe du mur), sinon undefined. */
 export function beamOverOf(o) {
   return Object.values(C.items || {}).find(s => {
-    if (s.lvl !== o.lvl || s.kind !== 'poutre') return false;
+    if (s.lvl !== o.lvl || s.kind !== 'poutre' || sPh(s) === 'demol') return false;
     const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]); if (L < .05) return false;
     const ux = (s.b[0] - s.a[0]) / L, uy = (s.b[1] - s.a[1]) / L, t = (o.x - s.a[0]) * ux + (o.y - s.a[1]) * uy, n = Math.abs((o.x - s.a[0]) * uy - (o.y - s.a[1]) * ux);
     return (o.dir === 'h' ? Math.abs(uy) < .05 : Math.abs(ux) < .05) && n < .15 && t > 0 && t < L;
@@ -107,7 +107,7 @@ export function checkAll() {
     if (openWarn(o)) out.push({ lvl: o.lvl, k: 'warn', ref: { k: 'open', id: o.id }, x: o.x, y: o.y, msg: 'Galandage dans un mur porteur sans IPN ni poutre sur la porte et sa poche.' });
     else if (inDrawnPorteur(o)) out.push({ lvl: o.lvl, k: 'warn', ref: { k: 'open', id: o.id }, x: o.x, y: o.y, msg: 'Ouverture dans un mur porteur sans linteau ni poutre au-dessus.' });
   }
-  for (const s of Object.values(C.items || {})) if (s.kind === 'poutre') {
+  for (const s of Object.values(C.items || {})) if (s.kind === 'poutre' && inState(sPh(s))) {
     const e = beamRule(s); if (e) out.push({ lvl: s.lvl, k: 'err', ref: { k: 'item', id: s.id }, x: (s.a[0] + s.b[0]) / 2, y: (s.a[1] + s.b[1]) / 2, msg: e });
   }
   return out;

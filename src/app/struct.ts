@@ -4,6 +4,7 @@
    Poutre : { id, lvl, kind:'poutre', a:[x,y], b:[x,y], p: profil, sz: hauteur en mm, bw: largeur en mm (bois, béton), notes, cond }
    Poteau : { id, lvl, kind:'poteau', x, y, p: matériau, c: côté de la section en m, notes, cond }
    Une poutre est dessinée sous le plafond du niveau où elle est posée (au plan : en pointillés, car au-dessus du plan de coupe). */
+import { PH_S, inState, newPh, sPh } from './phase';
 import { back } from './panels';
 import { commit, put, toast } from './save';
 import { beamRule, issueBox } from './rules';
@@ -83,12 +84,12 @@ export function structHover(p, u) { V.shov = wSnap(p, u, V.sc, false, null, true
 /** Clic de l'outil : un poteau se pose d'un clic ; une poutre se trace en deux points. Renvoie l'id posé. */
 export function structClick(p, u) {
   const K = kindNow(), q = wSnap(p, u, V.sc, false, null, K.k !== 'poteau'), id = uid('i');
-  if (K.k === 'poteau') { select(id); commit('Poteau posé', () => put('items', { id, kind: 'poteau', lvl: S.lvl, x: q.x, y: q.y, c: .2, p: K.p, cond: 'renover', notes: '' })); return id }
+  if (K.k === 'poteau') { select(id); commit('Poteau posé', () => put('items', { id, kind: 'poteau', lvl: S.lvl, x: q.x, y: q.y, c: .2, p: K.p, cond: 'renover', ph: newPh(), notes: '' })); return id }
   if (!V.sc) { V.sc = [q.x, q.y]; return null }
   const a = V.sc, b = [q.x, q.y]; V.sc = null;
   if (Math.hypot(b[0] - a[0], b[1] - a[1]) < .1) return null;
   { const no = beamRule({ lvl: S.lvl, a, b }); if (no) { toast(no, false); return null } }
-  select(id); commit(`${(PROF[K.p] || PROF.IPN).n} posé${K.p === 'beton' ? '' : 'e'}`.replace('IPN posée', 'IPN posé'), () => put('items', { id, ...newBeam(a, b, K.p) }));
+  select(id); commit(`${(PROF[K.p] || PROF.IPN).n} posé${K.p === 'beton' ? '' : 'e'}`.replace('IPN posée', 'IPN posé'), () => put('items', { id, ...newBeam(a, b, K.p), ph: newPh() }));
   return id;
 }
 function select(id) { S.tool = 'select'; V.shov = null; S.sel = null; S.selO = null; S.selW = null; S.v = { k: 'item', id } }
@@ -100,7 +101,7 @@ export function beamOver(o, p = 'IPN') {
   const a = h ? [r3(o.x + t0), o.y] : [o.x, r3(o.y + t0)], b = h ? [r3(o.x + t1), o.y] : [o.x, r3(o.y + t1)], id = uid('i');
   S.selO = null; S.v = { k: 'item', id };
   const B = newBeam(a, b, PROF[p] ? p : 'IPN'); if (p === 'beton') B.sz = 200;
-  commit((p === 'beton' ? 'Linteau posé' : p === 'bois' ? 'Poutre bois posée' : 'IPN posé') + ' au-dessus de l\'ouverture', () => put('items', { id, ...B, lvl: o.lvl, notes: '' }));
+  commit((p === 'beton' ? 'Linteau posé' : p === 'bois' ? 'Poutre bois posée' : 'IPN posé') + ' au-dessus de l\'ouverture', () => put('items', { id, ...B, lvl: o.lvl, ph: 'neuf', notes: '' }));
 }
 export const onBearing = o => { const w = wallUnder(o); return !!w && w.k === 'porteur' };
 
@@ -130,25 +131,23 @@ export function sDrag(d, p, u) {
   d.r = sMove(o, q.x - g[0], q.y - g[1]);
 }
 
+const stPh = s => `<p class="note" style="margin:14px 0 6px;font-weight:600;color:var(--ink)">Statut</p><div class="rt phs">${Object.entries(PH_S).map(([k, n]) => `<button data-stph="${k}" class="ph-${k}" aria-pressed="${k === sPh(s)}"${S.ro ? ' disabled' : ''}>${n}</button>`).join('')}</div>`;
 export function vStruct(s) {
   const ro = S.ro ? ' disabled' : '';
   const sel = (k, opts, v) => `<select class="f" data-sf="${k}"${ro}>${opts.map(([a, b]) => `<option value="${a}"${String(a) === String(v) ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
-  const cond = sel('cond', [['renover', 'À poser'], ['rafraichir', 'À vérifier'], ['bon', 'En place, bon état']], s.cond || 'renover');
-  if (s.kind === 'poteau') return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · structure</p><h2>${esc(structName(s))}</h2>${issueBox('item',s.id)}
+  if (s.kind === 'poteau') return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · structure</p><h2>${esc(structName(s))}</h2>${issueBox('item',s.id)}${stPh(s)}
   <div class="fg"><label>Matériau${sel('p', Object.entries(PMAT).map(([k, x]) => [k, x.n]), s.p)}</label>
    <label>Section (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.05)}" max="${toU(1)}" inputmode="decimal" data-sf="c" value="${toU(+s.c || .2)}"${ro}></label>
-   <label>État${cond}</label><span></span>
    <label class="full">Notes<textarea class="f" data-sf="notes" placeholder="Reprend la poutre du séjour, plot béton en pied…"${ro}>${esc(s.notes || '')}</textarea></label></div>
   <p class="note">Glissez le poteau pour le déplacer ; il s'accroche aux angles et aux murs.</p>
   ${S.ro ? '' : `<button class="del" data-idel="${esc(s.id)}">Supprimer ce poteau</button>`}`;
   const P = PROF[s.p] || PROF.IPN, L = beamLen(s);
-  return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · structure</p><h2>${esc(structName(s))}</h2>${issueBox('item',s.id)}
+  return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · structure</p><h2>${esc(structName(s))}</h2>${issueBox('item',s.id)}${stPh(s)}
   <p class="lead">Longueur ${mm(L)} · largeur ${Math.round(beamW(s) * 1000)} mm</p>
   <div class="rt" style="margin-top:14px">${Object.entries(PROF).map(([k, x]) => `<button data-sprof="${k}" aria-pressed="${k === s.p}"${ro}>${esc(x.n)}</button>`).join('')}</div>
   <div class="fg"><label>Hauteur du profil${sel('sz', P.sizes.map(h => [h, h + ' mm']), +s.sz || 200)}</label>
    ${P.metal ? '<span></span>' : `<label>Largeur (mm)<input class="f" type="number" step="10" min="40" max="600" inputmode="numeric" data-sf="bw" value="${+s.bw || P.bw}"${ro}></label>`}
    <label>Longueur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.2)}" max="${toU(20)}" inputmode="decimal" data-sf="len" value="${toU(L)}"${ro}></label>
-   <label>État${cond}</label>
    <label class="full">Notes<textarea class="f" data-sf="notes" placeholder="Ouverture séjour-cuisine, appuis sur sommiers béton, étais pendant la pose…"${ro}>${esc(s.notes || '')}</textarea></label></div>
   ${(()=>{const B=beamWall(s);return B&&B.wt&&!B.under.length&&!S.ro&&(Math.abs(B.ux)<.05||Math.abs(B.uy)<.05)?`<div class="row2" style="margin-top:12px"><button class="b s" data-sopen>Ouvrir le mur sous la poutre</button></div><p class="note">Crée un passage de ${mm(Math.max(.5,B.L-.4))} entre les appuis ; réglez-le ensuite (porte, baie…) dans sa fiche.</p>`:B&&B.under.length?`<p class="kick" style="margin-top:18px">Sous la poutre</p><div class="row2">${B.under.map(u=>`<button class="b s" data-osel="${esc(u.o.id)}">${esc(OK[u.o.kind]?.n||'Ouverture')} · ${mm(+u.o.w||.8)}</button>`).join('')}</div><p class="note">La poutre reprend le mur au-dessus. Touchez l'ouverture pour la régler (ou cliquez une 2<sup>e</sup> fois sur la poutre dans le plan).</p>`:''})()}
   <p class="note" style="color:var(--ink)"><b>À faire valider :</b> le profil d'une poutre se calcule selon la portée et ce qu'elle porte. Faites-le dimensionner par un bureau d'études structure avant d'ouvrir un mur porteur, et prévoyez au moins 20 cm d'appui de chaque côté.</p>
@@ -162,7 +161,8 @@ export function init() {
     if (iv && C.items[iv.dataset.iview]) { S.selO = null; S.sel = null; S.selW = null; S.v = { k: 'item', id: iv.dataset.iview }; import('./panels').then(m => m.sheet()); import('./plan').then(m => m.drawPlan()); return }
     const os = e.target.closest('[data-osel]');
     if (os && C.openings[os.dataset.osel]) { S.sel = null; S.selW = null; S.selO = os.dataset.osel; S.oview = null; S.v = { k: 'open', id: os.dataset.osel }; import('./panels').then(m => m.sheet()); import('./plan').then(m => m.drawPlan()); return }
-    const b = e.target.closest('[data-sprof],[data-skind],[data-ipnover],[data-sopen]'); if (!b || S.ro) return; const d = b.dataset;
+    const b = e.target.closest('[data-sprof],[data-skind],[data-ipnover],[data-sopen],[data-stph]'); if (!b || S.ro) return; const d = b.dataset;
+    if (d.stph) { const s = S.v.k === 'item' && C.items[S.v.id]; if (!s || sPh(s) === d.stph && s.ph) return; commit(structName(s) + ' : ' + PH_S[d.stph].toLowerCase(), () => put('items', { ...s, ph: d.stph })); if (!inState(d.stph)) { S.v = { k: 'home' }; toast(d.stph === 'neuf' ? 'À poser : visible en rouge en mode Projet' : 'À déposer : visible en jaune en mode Projet', true) } import('./panels').then(m => m.sheet()); import('./plan').then(m => m.drawPlan()); return }
     if (d.skind) { S.structKind = d.skind; V.sc = null; import('./tools').then(m => m.toolsUI()); import('./plan').then(m => m.drawPlan()); return }
     if (d.sopen !== undefined) { const s = C.items[S.v.id]; if (s) openUnder(s); return }
     if (d.ipnover) { const o = C.openings[d.ipnover]; if (o) beamOver(o, d.bp || 'IPN'); return }
