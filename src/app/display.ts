@@ -11,6 +11,7 @@ export const SHOW = {
   structure: 'Poutres et poteaux',
   travaux: 'Couleurs des travaux (projet)',
   anomalies: 'Alertes (à compléter, mal placé)',
+  avancement: 'Avancement des travaux (pastilles)',
 };
 /** Outil qui crée ce détail : tant qu'il est actif, le détail reste visible. */
 const TOOL = { cotes: 'cote', reperes: 'metre', structure: 'struct' };

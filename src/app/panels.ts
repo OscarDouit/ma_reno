@@ -1,5 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { vBoard, vWfCfg, tickets, isDone } from './wf';
 import { vPrint } from './print';
 import { vSite } from './site';
 import { qtyBlock, vQty } from './qty';
@@ -162,11 +163,12 @@ export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.f
  ${byL.map(({l,rs})=>`<p class="note" style="margin:10px 0 6px">${esc(l.n)}</p><div class="rt">${rs.map(r=>`<button data-rt="${esc(r.id)}" aria-pressed="${(t.rooms||[]).includes(r.id)}">${esc(r.n)}</button>`).join('')}</div>`).join('')||'<p class="note">Tracez des pièces sur le plan pour les rattacher.</p>'}
  <p class="note">Fin prévue le ${fd(end(t),{day:'numeric',month:'long',year:'numeric'})}. Chaque changement est enregistré tout de suite.</p>
  <button class="del" data-del="${esc(t.id)}">Supprimer cette tâche</button>`}
+const boardBtn=()=>{const T=tickets(),d=T.filter(isDone).length,b=T.filter(x=>x.blk).length;return`<button class="big" data-goboard><span>Suivi des travaux${b?` · <b style="color:#d8322a">${b} bloqué${b>1?'s':''}</b>`:''}</span><b>${T.length?`${d} / ${T.length}`:'—'}</b><small>${T.length?'éléments terminés':'portes, murs, poutres avec des travaux'}</small></button>`};
 export function vPlanning(){const T=tasks().sort((x,y)=>pd(x.d)-pd(y.d));
- if(!T.length)return`<p class="kick">Planning</p><h2>Aucune tâche pour l'instant</h2><p class="lead">Ajoutez les travaux prévus : ils se placent sur la frise et dans les pièces.</p><button class="b p w" data-new>Nouvelle tâche</button>`;
+ if(!T.length)return`<p class="kick">Planning</p><h2>Aucune tâche pour l'instant</h2><p class="lead">Ajoutez les travaux prévus : ils se placent sur la frise et dans les pièces.</p><button class="b p w" data-new>Nouvelle tâche</button>${boardBtn()}`;
  const[a,b]=span(),pc=t=>(t-a)/(b-a)*100,last=Math.max(...T.map(end)),wk=Math.max(0,Math.ceil((last-TODAY)/(7*DAY)));
  let o=`<p class="kick">Du ${fd(Math.min(...T.map(t=>pd(t.d))),{day:'numeric',month:'long'})} au ${fd(last,{day:'numeric',month:'long',year:'numeric'})}</p><h2>${wk?`Encore ${pl(wk,'semaine')} de chantier`:'Chantier terminé'}</h2>
- <p class="lead">Faites glisser la frise sous la maison pour la voir à une date donnée.</p>`;let m='';
+ <p class="lead">Faites glisser la frise sous la maison pour la voir à une date donnée.</p>${boardBtn()}`;let m='';
  for(const t of T){const k=fd(pd(t.d),{month:'long',year:'numeric'});if(k!==m){m=k;o+=`<h3>${k[0].toUpperCase()+k.slice(1)}</h3>`}
   o+=row(t,`<div class="trk" aria-hidden="true"><i style="--c:${(LOTS[t.lot]||LOTS.autre).c};left:${pc(pd(t.d))}%;width:${Math.max(1.5,pc(end(t))-pc(pd(t.d)))}%"></i><em style="left:${pc(TODAY)}%"></em></div>`)}
  return o+'<button class="b p w" data-new>Nouvelle tâche</button>'}
@@ -191,6 +193,8 @@ export function sheet(){
  if(!levels().length&&v.k!=='planning'&&v.k!=='budget')h=vStart();
  else if(v.k==='task')h=vTask(v.id);
  else if(v.k==='planning')h=vPlanning();
+ else if(v.k==='board')h=back('Planning')+vBoard();
+ else if(v.k==='wfcfg')h=back(v.from&&v.from.k==='board'?'Suivi des travaux':'Retour')+vWfCfg();
  else if(v.k==='budget')h=vBudget();
  else if(v.k==='qty')h=back('Budget')+vQty();
  else if(v.k==='fiche')h=vFiche();
@@ -209,7 +213,7 @@ export function sheet(){
  else if(v.k==='room'&&C.rooms[v.id])h=S.mode==='plan'?vRoomPlan(C.rooms[v.id]):vRoom3(C.rooms[v.id]);
  else h=S.mode==='plan'?vPlanHome():vHome();
  sc.innerHTML=banner()+h;
- const cur=v.k==='planning'||v.k==='budget'?v.k:v.k==='qty'?'budget':S.mode==='plan'?'plan':'maison';
+ const cur=v.k==='board'?'planning':v.k==='planning'||v.k==='budget'?v.k:v.k==='qty'?'budget':S.mode==='plan'?'plan':'maison';
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===cur));
  $('#bname').textContent=meta().name||'Ma maison';
 }

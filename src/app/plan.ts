@@ -1,5 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { wfSvg } from './wf';
 import { show } from './display';
 import { phaseSvg } from './phase';
 import { assetSrc } from '../platform/platform';
@@ -105,6 +106,7 @@ export function drawPlan(){
  if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:V.drag&&V.drag.mode==='side'&&V.drag.os&&V.drag.os[q.id]||q,wu=wallUnder(oo);const ob=opBand(oo);o+=ob?opSvg(ob.o,u,ob.T,oo.id===S.selO?'on':''):opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,oo.id===S.selO?'on':'')}if(EL)o+='</g>';
  if(!EL&&show('travaux'))o+=phaseSvg(cur.id,u,q=>{const ob=opBand(q),wu=wallUnder(q);return ob?{c:ob.o,T:ob.T}:{c:q,T:Math.max(T0,(wu?+wu.t||.07:.1)+2*u)}});o+=show('structure')||EL?itemsSvg(cur.id,u,EL,'struct'):'';
  if(!EL&&show('anomalies'))o+=checkSvg(cur.id,u);
+ if(!EL&&show('avancement'))o+=wfSvg(cur.id,u);
  if(EL){o+=(PL()?pipesSvg:wiresSvg)(cur.id,u);for(const q of dList(cur.id)){const dd=V.drag&&V.drag.id===q.id?V.drag.r:q;o+=dSvg(dd,u,dd.id===S.selD)}
   if(S.hov&&S.tool==='dev'&&!V.drag)o+=`<g opacity=".6" pointer-events="none">${dSvg({id:'_g',kind:dKind(),x:S.hov.x,y:S.hov.y,wd:S.hov.wd,st:'neuf'},u,false).replace(/data-dev="[^"]*"/,'')}</g>`}
  {const so=S.selO&&C.openings[S.selO];if(!EL&&so&&so.lvl===cur.id&&S.tool==='select'){const oo=V.drag&&V.drag.id===so.id?V.drag.r:so,g=opGeo(oo,S.oview);
@@ -147,7 +149,7 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;
  if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(d.keep){drawPlan();toolsUI();return}if(!d.moved&&(S.sel||S.selD||S.selW||S.v.k==='item'||S.v.k==='side')){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
  if(d.mode==='dmove'){const q=C[DC()][d.id];if(q&&d.moved&&(d.r.x!==d.o.x||d.r.y!==d.o.y))commit('Appareil déplacé',()=>put(DC(),{...q,x:d.r.x,y:d.r.y,wd:d.r.wd}));else drawPlan();return}
  if(d.mode==='new'){d.r.w=r3(d.r.w);d.r.d=r3(d.r.d);if(d.r.w>=.5&&d.r.d>=.5){const n=roomsOf(S.lvl).length+1,id=uid('r');
-   S.sel=id;S.v={k:'room',id};S.tool='select';
+   S.sel=id;S.v={k:'room',id};
    commit('Pièce créée',()=>put('rooms',{...d.r,id,n:'Pièce '+n,type:'autre',cond:'renover',notes:'',floor:''}));
    setTimeout(()=>{const i=$('#r-n');if(i){i.focus();i.select()}},60)}else drawPlan()}
  else{const ch=['x','y','w','d'].some(k=>d.r[k]!==d.o[k]);if(ch&&C.rooms[d.id])commit(d.mode==='move'?'Pièce déplacée':'Pièce redimensionnée',()=>put('rooms',{...C.rooms[d.id],x:d.r.x,y:d.r.y,w:d.r.w,d:d.r.d}));else renderAll()}}

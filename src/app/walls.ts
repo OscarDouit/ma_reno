@@ -3,6 +3,7 @@
    Un mur : { id, lvl, a:[x,y], b:[x,y], k:'cloison'|'porteur', t: épaisseur en m }.
    Les extrémités s'accrochent aux autres murs (bouts et milieu de trait) et aux angles des pièces :
    c'est ce qui permet de les relier. */
+import { wfBlock } from './wf';
 import { show } from './display';
 import { PH_W, COL_DEMOL, COL_NEUF, demolWalls, inState, keepAsDemol, newPh, opPh, phase, wPh } from './phase';
 import { back, renderAll, sheet } from './panels';
@@ -198,6 +199,7 @@ export function vWall(w) {
   return `${back('Plan')}<p class="kick">${esc(lvlName(w.lvl))} · mur</p><h2>${WT[k].n}</h2>
   <div class="rt" style="margin-top:14px">${Object.entries(WT).map(([x, v]) => `<button data-wk="${x}" aria-pressed="${x === k}">${v.n}</button>`).join('')}</div>
   <p class="note" style="margin:14px 0 6px;font-weight:600;color:var(--ink)">Statut</p><div class="rt phs">${Object.entries(PH_W).map(([x, n]) => `<button data-wph="${x}" class="ph-${x}" aria-pressed="${x === wPh(w)}"${S.ro ? ' disabled' : ''}>${n}</button>`).join('')}</div>
+  ${wfBlock(w)}
   ${wPh(w) === 'demol' && w.k === 'porteur' ? '<p class="note" style="margin-top:6px">Démolir un mur porteur : il faut une poutre (IPN) dimensionnée par un bureau d\'études et un étaiement pendant les travaux.</p>' : ''}
   <div class="fg">
    <label>Longueur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.01)}" inputmode="decimal" data-wf="len" value="${toU(wlen(w))}"></label>

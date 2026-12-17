@@ -97,7 +97,7 @@ export function newStair(c) {
 export function hoverItem(p, u) { const s = newStair(p), q = snapItem(s, p, u); S.hov = { k: 'stair', x: q.x, y: q.y } }
 export function placeItem(p, u) {
   const s = newStair(p), q = snapItem(s, p, u), id = uid('i');
-  S.hov = null; S.tool = 'select'; S.sel = null; S.selO = null; S.selW = null; S.v = { k: 'item', id };
+  S.hov = null; S.sel = null; S.selO = null; S.selW = null; S.v = { k: 'item', id };
   commit('Escalier posé', () => put('items', { ...s, ...q, id }));
 }
 
