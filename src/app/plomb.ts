@@ -1,5 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { pillL } from './phase';
 import { EK, EST, ckIc, devPos, devSvg, devs, fr, live, roomAt } from './elec';
 import { back } from './panels';
 import { commit, put, toast } from './save';
@@ -119,7 +120,7 @@ export function pSum(d,c){const K=PK[d.kind]||{},a=[];if(K.sink)return'Collecte 
 export function vPdev(d){const K=PK[d.kind]||PK.lavabo,c=pCalc(d),r=roomAt(d.lvl,d.x,d.y);
  const L=(a,b)=>`<div class="lr"><span>${a}</span><span class="v">${b}</span></div>`;
  return`${back('Plomberie')}<p class="kick">${esc(lvlName(d.lvl))}${r?' · '+esc(r.n):''}</p><h2>${esc(K.n)}</h2>
- <div class="rt" style="margin-top:14px">${Object.entries(EST).map(([k,v])=>`<button data-dst="${k}" aria-pressed="${(d.st||'neuf')===k}">${v}</button>`).join('')}</div>
+ <div class="pills">${pillL('État','dst',Object.entries(EST),d.st||'neuf')}</div>
  ${K.ef&&!K.ec&&!K.src&&['lv','ll'].includes(d.kind)?`<label class="ck2"><input type="checkbox" data-pf="ec"${d.ec?' checked':''}> Raccordé aussi à l'eau chaude</label>`:''}
  ${c.ef?`<h3>Eau froide</h3>${L('Tuyau',`PER Ø${c.ef.per} · cuivre ${c.ef.cu}`)}${L('Diamètre intérieur mini',`${K.d||10} mm`)}${L('Depuis',c.ef.src?esc(PK[c.ef.src.kind].n)+(c.ef.src.lvl!==d.lvl?' ('+esc(lvlName(c.ef.src.lvl))+')':''):'—')}${c.ef.len?L('Longueur estimée',c.ef.len+' m'):''}`:''}
  ${c.ec?`<h3>Eau chaude</h3>${L('Tuyau',`PER Ø${c.ec.per} · cuivre ${c.ec.cu}`)}${c.ec.dist!=null?L('Distance au ballon',fr(c.ec.dist)+' m')+L('Eau à tirer avant le chaud',fr(c.ec.vol)+' L'):''}${c.ec.len?L('Longueur estimée',c.ec.len+' m'):''}`:''}

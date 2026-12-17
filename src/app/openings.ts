@@ -1,7 +1,7 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { wfBlock, wfHist } from './wf';
-import { PH_O, inState, newPh, opPh, phRow, wPh } from './phase';
+import { PH_O, inState, newPh, opPh, phRow, pill, pillL, wPh } from './phase';
 import { back, pl } from './panels';
 import { commit, put, toast } from './save';
 import { box, mat } from './scene3d';
@@ -119,7 +119,7 @@ export const pushLeft=o=>{const s=o.side||1,hg=o.hinge?1:-1;return o.dir==='h'?h
 export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.sym==='glass'||+o.sill>0,G=opGeo(o,S.oview);
  return`${back('Plan')}<p class="kick">${esc(lvlName(o.lvl))} · ${esc(opWhere(o))}</p><h2>${esc(K.n)}</h2>${issueBox('open',o.id)}
  ${phBlock(o)}
- ${['door','win'].map(t=>`<p class="note" style="margin:14px 0 0;font-weight:600;color:var(--ink)">${t==='door'?'Portes':'Fenêtres et vitrages'}</p><div class="okg">${Object.entries(OK).filter(([,x])=>x.t===t).map(([k,x])=>`<button data-okind="${k}" aria-pressed="${k===o.kind}">${opIcon(k)}<span>${esc(x.n)}</span></button>`).join('')}</div>`).join('')}
+ <div class="pills okp"><span class="oki" aria-hidden="true">${opIcon(o.kind)}</span><label class="pl"><span>Type</span><select class="pill" data-pick="okind"${S.ro?' disabled':''}>${['door','win'].map(t=>`<optgroup label="${t==='door'?'Portes':'Fenêtres et vitrages'}">${Object.entries(OK).filter(([,x])=>x.t===t).map(([k,x])=>`<option value="${k}"${k===o.kind?' selected':''}>${esc(x.n)}</option>`).join('')}</optgroup>`).join('')}</select></label></div>
  <div class="fg f4">
   <label>Largeur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.3)}" inputmode="decimal" data-of="w" value="${toU(o.w)}"></label>
   <label>Hauteur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.3)}" inputmode="decimal" data-of="h" value="${toU(o.h)}"></label>
@@ -128,15 +128,13 @@ export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.
  </div>
  ${G?`<p class="note" style="margin:18px 0 0;font-weight:600;color:var(--ink)">Position sur le mur <span style="font-weight:400;color:var(--mute)">· vue depuis ${esc(G.r.n)}, face au mur</span></p>
  <div class="fg" style="margin-top:8px"><label>À gauche (${unit()})<input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-of="dl" value="${toU(G.dL)}"></label><label>À droite (${unit()})<input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-of="dr" value="${toU(G.dR)}"></label></div>
- ${G.other?`<div class="row2" style="margin-top:8px"><button class="b s" data-oview="${esc(G.other.id)}">Voir depuis ${esc(G.other.n)}</button></div>`:''}
- <div class="row2" style="margin-top:8px"><button class="b s" data-ocorner="l">⇤ Gauche</button><button class="b s" data-ocenter>Centrer</button><button class="b s" data-ocorner="r">Droite ⇥</button></div>`:''}
+ <div class="pw" style="margin-top:8px;flex-wrap:wrap"><button class="pbtn" data-ocorner="l" title="Contre le mur de gauche" aria-label="Contre le mur de gauche">⇤</button><button class="pbtn" data-ocenter title="Centrer sur le mur" aria-label="Centrer sur le mur">↔</button><button class="pbtn" data-ocorner="r" title="Contre le mur de droite" aria-label="Contre le mur de droite">⇥</button>${G.other?`<button class="b s" style="margin:0 0 0 6px;flex:1" data-oview="${esc(G.other.id)}">Voir depuis ${esc(G.other.n)}</button>`:''}</div>`:''}
  ${K.swing||K.hinge?(()=>{const rs=G?G.rooms:[],
    to=s=>{const r=rs.find(x=>wallSide(o,x).n===s);return r?r.n:rs.length?'l\'extérieur':(s>0?'un côté':'l\'autre côté')};
    const sl=K.sym==='slide'||K.sym==='pocket';
-   return`<p class="note" style="margin:18px 0 0;font-weight:600;color:var(--ink)">${sl?'Panneau':'Sens d\'ouverture'}</p>
-   ${K.swing?`<div class="rt" style="margin-top:8px">${[1,-1].map(s=>`<button data-oside="${s}" aria-pressed="${(o.side||1)===s}">${sl?'Coulisse côté':'S\'ouvre vers'} ${esc(to(s))}</button>`).join('')}</div>`:''}
-   ${sl?`<div class="rt" style="margin-top:6px"><button data-ohinge="0" aria-pressed="${!o.hinge}">Se range d'un côté</button><button data-ohinge="1" aria-pressed="${!!o.hinge}">De l'autre</button></div>`:''}
-   ${K.door&&K.hinge?`<div class="rt" style="margin-top:6px"><button data-opush="l" aria-pressed="${pushLeft(o)}">Poussant gauche</button><button data-opush="r" aria-pressed="${!pushLeft(o)}">Poussant droit</button></div><p class="note" style="margin-top:6px">Poussant gauche : en poussant la porte, ses gonds sont à votre gauche.</p>`:''}`})():''}
+   return`<div class="pills">${K.swing?pillL(sl?'Coulisse côté':'S\'ouvre vers','oside',[1,-1].map(s=>[String(s),esc(to(s))]),String(o.side||1)):''}
+   ${sl?pillL('Se range','ohinge',[['0','D\'un côté'],['1','De l\'autre']],o.hinge?'1':'0'):''}
+   ${K.door&&K.hinge?`<label class="pl" title="Poussant gauche : en poussant la porte, ses gonds sont à votre gauche."><span>Gonds</span>${pill('opush',[['l','Poussant gauche'],['r','Poussant droit']],pushLeft(o)?'l':'r')}</label>`:''}</div>`})():''}
  <div class="fg"><label>Menuiserie<select class="f" data-of="mat">${Object.entries(OMAT).map(([k,v])=>`<option value="${k}"${k===(o.mat||'')?' selected':''}>${v}</option>`).join('')}</select></label>
  ${K.glass?`<label>Vitrage<select class="f" data-of="glz">${Object.entries(OGLZ).map(([k,v])=>`<option value="${k}"${k===(o.glz||'')?' selected':''}>${v}</option>`).join('')}</select></label>`:'<span></span>'}
  ${K.ext?`<label>Volets<select class="f" data-of="shut">${Object.entries(OSHUT).map(([k,v])=>`<option value="${k}"${k===(o.shut||'')?' selected':''}>${v}</option>`).join('')}</select></label><span></span>`:''}</div>

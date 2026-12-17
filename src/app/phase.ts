@@ -65,7 +65,9 @@ export function phaseSvg(lid, u, band) {
 /** Menu compact (au lieu d'une rangée de boutons) : son choix est relayé comme un clic sur [data-<key>="valeur"]. */
 export const pill = (key, opts, cur, attrs = '') => `<select class="pill" data-pick="${key}"${attrs}${S.ro ? ' disabled' : ''}>${opts.map(([v, n]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
 /** Ligne « Statut » (+ « Avancement » à côté). */
-export const phRow = (key, labels, cur, extra = '', title = '') => `<div class="pills"><label class="pl"${title ? ` title="${title}"` : ''}><span>Statut</span>${pill(key, Object.entries(labels), cur, ` data-ph="${cur}"`)}</label>${extra}</div>`;
+export const phRow = (key, labels, cur, extra = '', title = '', pre = '') => `<div class="pills">${pre}<label class="pl"${title ? ` title="${title}"` : ''}><span>Statut</span>${pill(key, Object.entries(labels), cur, ` data-ph="${cur}"`)}</label>${extra}</div>`;
+/** Menu compact avec son intitulé. */
+export const pillL = (lab, key, opts, cur, attrs = '') => `<label class="pl"><span>${lab}</span>${pill(key, opts, cur, attrs)}</label>`;
 
 export function init() {
   document.addEventListener('change', e => {

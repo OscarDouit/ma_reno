@@ -4,6 +4,7 @@
    rot : 0 = monte vers la droite, 90 = vers le bas du plan, 180 = vers la gauche, 270 = vers le haut.
    L'escalier monte du niveau où il est posé jusqu'au niveau du dessus ; son arrivée (trémie) est dessinée
    en pointillés au plan de ce niveau-là. */
+import { pillL } from './phase';
 import { inState, isStr, keepAsDemol, sPh } from './phase';
 import { back, renderAll, sheet } from './panels';
 import { commit, del, put, toast } from './save';
@@ -120,8 +121,7 @@ export function vItem(s) {
   const g = stairOf(s), up = lvlAbove(s.lvl), cm = v => Math.round(v * 100);
   return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · élément</p><h2>Escalier</h2>
   <p class="lead">${up ? `Monte au niveau « ${esc(up.n)} »` : 'Pas de niveau au-dessus : il monte sous le plafond'} · ${g.n} marches de ${cm(g.sh)} cm</p>
-  <p class="kick" style="margin-top:16px">Sens de montée</p>
-  <div class="rt">${[270, 0, 90, 180].map(r => `<button data-irot="${r}" aria-pressed="${g.rot === r}" title="Monte ${ARW[r][1]}" aria-label="Monte ${ARW[r][1]}" style="font-size:18px">${ARW[r][0]}</button>`).join('')}</div>
+  <div class="pills">${pillL('Sens de montée', 'irot', [270, 0, 90, 180].map(r => [String(r), ARW[r][0] + ' Monte ' + ARW[r][1]]), String(g.rot))}</div>
   <div class="fg">
    <label>Largeur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.4)}" max="${toU(3)}" inputmode="decimal" data-if="w" value="${toU(g.fw)}"></label>
    <label>Longueur au sol (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.5)}" max="${toU(12)}" inputmode="decimal" data-if="l" value="${toU(g.L)}"></label>

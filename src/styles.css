@@ -451,3 +451,4 @@ button.lr.pgo{width:100%;display:flex}
 .pbtn{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--rule);background:var(--paper);font-size:18px;font-weight:700;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .pbtn.on{background:#d8322a;border-color:#d8322a;color:#fff}
 .pills .wfbn{flex-basis:100%;margin:0}
+.okp{align-items:flex-end}.okp .oki{display:inline-flex;width:34px;height:34px;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:10px;flex:none}.okp .oki svg{width:26px;height:26px}

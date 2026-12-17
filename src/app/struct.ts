@@ -5,7 +5,7 @@
    Poteau : { id, lvl, kind:'poteau', x, y, p: matériau, c: côté de la section en m, notes, cond }
    Une poutre est dessinée sous le plafond du niveau où elle est posée (au plan : en pointillés, car au-dessus du plan de coupe). */
 import { wfBlock, wfHist } from './wf';
-import { PH_S, inState, newPh, phRow, sPh } from './phase';
+import { PH_S, inState, newPh, phRow, pillL, sPh } from './phase';
 import { back } from './panels';
 import { commit, put, toast } from './save';
 import { beamRule, issueBox } from './rules';
@@ -146,7 +146,7 @@ export function vStruct(s) {
   const P = PROF[s.p] || PROF.IPN, L = beamLen(s);
   return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · structure</p><h2>${esc(structName(s))}</h2>${issueBox('item',s.id)}${stPh(s)}
   <p class="lead">Longueur ${mm(L)} · largeur ${Math.round(beamW(s) * 1000)} mm</p>
-  <div class="rt" style="margin-top:14px">${Object.entries(PROF).map(([k, x]) => `<button data-sprof="${k}" aria-pressed="${k === s.p}"${ro}>${esc(x.n)}</button>`).join('')}</div>
+  <div class="pills">${pillL('Profil', 'sprof', Object.entries(PROF).map(([k, x]) => [k, esc(x.n)]), s.p)}</div>
   <div class="fg"><label>Hauteur du profil${sel('sz', P.sizes.map(h => [h, h + ' mm']), +s.sz || 200)}</label>
    ${P.metal ? '<span></span>' : `<label>Largeur (mm)<input class="f" type="number" step="10" min="40" max="600" inputmode="numeric" data-sf="bw" value="${+s.bw || P.bw}"${ro}></label>`}
    <label>Longueur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.2)}" max="${toU(20)}" inputmode="decimal" data-sf="len" value="${toU(L)}"${ro}></label>
