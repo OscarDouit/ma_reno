@@ -98,7 +98,7 @@ export function init() {
   document.addEventListener('click', e => {
     const t = e.target.closest("[data-pmk]");
     if (t) { const k = t.closest('.pk'); k.classList.contains('open') ? closeMenus() : openMenu(k); return }
-    if (e.target.closest('.pmo')) { const b = e.target.closest('.pk').querySelector('.pill'); closeMenus(); b.focus({ preventScroll: true }) }
+    if (e.target.closest('.pk .pmo')) { const b = e.target.closest('.pk').querySelector('.pill'); closeMenus(); b.focus({ preventScroll: true }) }
   });
   document.addEventListener('pointerdown', e => { if (!e.target.closest('.pk.open')) closeMenus() }, true);
   document.addEventListener('scroll', e => { if (!e.target.closest || !e.target.closest('.pmenu')) closeMenus() }, true);

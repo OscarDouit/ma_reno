@@ -33,9 +33,10 @@ import * as select from './app/select';
 import * as phase from './app/phase';
 import * as display from './app/display';
 import * as wf from './app/wf';
+import * as sx from './app/sx';
 
 setAssetListener(() => save.schedule());
-for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, print, site, qty, pay, guides, select, phase, display, wf, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
+for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, print, site, qty, pay, guides, select, phase, display, wf, sx, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
 start();
 
 // Application installable et utilisable hors ligne (service worker généré au build).

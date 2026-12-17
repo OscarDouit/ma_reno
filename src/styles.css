@@ -465,3 +465,12 @@ button.lr.pgo{width:100%;display:flex}
 .pbtn.on{background:#d8322a;border-color:#d8322a;color:#fff}
 .pills .wfbn{flex-basis:100%;margin:0}
 .okp{align-items:flex-end}.okp .oki{display:inline-flex;width:34px;height:34px;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:10px;flex:none}.okp .oki svg{width:26px;height:26px}
+
+/* listes déroulantes maison (remplacent l'affichage natif des <select>) */
+select.sxh{display:none!important}
+button.sx{display:flex;align-items:center;text-align:left;cursor:pointer;padding-right:34px;background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.5 6 8.5 10 4.5' fill='none' stroke='%2361646d' stroke-width='1.8'/%3E%3C/svg%3E") no-repeat right 12px center;min-width:0}
+button.sx>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.sx.f{font-size:16px;color:var(--ink);font-weight:500;min-height:46px;border:1.5px solid var(--rule);border-radius:10px;padding:8px 34px 8px 10px;width:100%}
+button.sx:disabled{cursor:default;opacity:.6}
+button.sx.open{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
+.pmenu .pmo:disabled{opacity:.45;cursor:default}
