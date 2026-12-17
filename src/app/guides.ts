@@ -4,6 +4,7 @@
    - Partir d'un point (angle, bout de mur, repère) : on pose un point de repère à la distance voulue.
    Les repères (par niveau, dans level.guides) servent de points d'accroche : murs, poutres, poteaux,
    pièces, portes et fenêtres s'y accrochent, ainsi qu'à leurs croisements avec les murs. */
+import { show } from './display';
 import { inState, opPh } from './phase';
 import { commit, put, toast } from './save';
 import { C, S, esc, fromU, unit, r3, roomsOf, rsides, uid } from './state';
@@ -26,7 +27,7 @@ const segsOf = lid => [...roomsOf(lid).flatMap(r => rsides(r).map(s => [s.a, s.b
 
 /** Accroches apportées par les repères : points (repères, croisements entre repères et avec les murs) et lignes. */
 export function guideSnap(lid) {
-  const G = guidesOf(lid); if (!G.length) return { pts: [], lines: [] };
+  const G = show('reperes') ? guidesOf(lid) : []; if (!G.length) return { pts: [], lines: [] };
   const Ls = G.filter(g => g.k === 'l'), pts = G.filter(g => g.k === 'p').map(g => g.p), lines = Ls.map(g => [[g.p[0] - g.u[0] * 500, g.p[1] - g.u[1] * 500], [g.p[0] + g.u[0] * 500, g.p[1] + g.u[1] * 500]]);
   for (let i = 0; i < Ls.length; i++) for (let j = i + 1; j < Ls.length; j++) { const a = Ls[i], b = Ls[j], d = crs(a.u, b.u); if (Math.abs(d) < 1e-6) continue; const t = crs([b.p[0] - a.p[0], b.p[1] - a.p[1]], b.u) / d; pts.push([a.p[0] + a.u[0] * t, a.p[1] + a.u[1] * t]) }
   for (const g of Ls) for (const [a, b] of segsOf(lid)) {
@@ -271,8 +272,8 @@ export const annSel = (k, id) => (S.v.k === 'annot' && S.v.g === k && S.v.id ===
 /** Repère ou cote sous le point (à quelques pixels), sinon null. */
 export function annotAt(lid, p, u) {
   const P = [p.x, p.y]; let best = null, bd = 6 * u;
-  for (const d of dimsOf(lid)) { const g = dimGeo(d), dd = Math.min(segDist(P, g.A, g.B), Math.hypot(P[0] - (g.A[0] + g.B[0]) / 2, P[1] - (g.A[1] + g.B[1]) / 2) - 10 * u); if (dd < bd) { bd = dd; best = { g: 'd', id: d.id } } }
-  for (const g of guidesOf(lid)) { const dd = g.k === 'p' ? Math.hypot(P[0] - g.p[0], P[1] - g.p[1]) - 3 * u : Math.abs(crs([P[0] - g.p[0], P[1] - g.p[1]], g.u)), dp = g.o ? Math.min(segDist(P, g.o, g.p), Math.hypot(P[0] - (g.o[0] + g.p[0]) / 2, P[1] - (g.o[1] + g.p[1]) / 2) - 10 * u) : 1e9; const dm = Math.min(dd, dp); if (dm < bd) { bd = dm; best = { g: 'g', id: g.id } } }
+  for (const d of show('cotes') ? dimsOf(lid) : []) { const g = dimGeo(d), dd = Math.min(segDist(P, g.A, g.B), Math.hypot(P[0] - (g.A[0] + g.B[0]) / 2, P[1] - (g.A[1] + g.B[1]) / 2) - 10 * u); if (dd < bd) { bd = dd; best = { g: 'd', id: d.id } } }
+  for (const g of show('reperes') ? guidesOf(lid) : []) { const dd = g.k === 'p' ? Math.hypot(P[0] - g.p[0], P[1] - g.p[1]) - 3 * u : Math.abs(crs([P[0] - g.p[0], P[1] - g.p[1]], g.u)), dp = g.o ? Math.min(segDist(P, g.o, g.p), Math.hypot(P[0] - (g.o[0] + g.p[0]) / 2, P[1] - (g.o[1] + g.p[1]) / 2) - 10 * u) : 1e9; const dm = Math.min(dd, dp); if (dm < bd) { bd = dm; best = { g: 'g', id: g.id } } }
   return best;
 }
 /** Supprimer des repères et des cotes (dans le geste en cours si within). */

@@ -414,3 +414,12 @@ button.lr.pgo{width:100%;display:flex}
 .phs button[aria-pressed="true"].ph-demol{background:#e0b100;border-color:#e0b100;color:#16171b}
 .phs button[aria-pressed="true"]:not(.ph-neuf):not(.ph-demol){background:var(--ink);border-color:var(--ink);color:var(--paper)}
 .phlg{display:grid;gap:4px;margin-top:8px;padding-top:8px;border-top:1px solid var(--rule);font-size:13px}.phlg span{display:flex;align-items:center;gap:8px}.phlg i{width:14px;height:6px;border-radius:2px;display:inline-block}
+/* affichage du plan */
+.dispg{position:relative}.dispg>button{display:inline-flex;align-items:center;gap:6px}
+.dispn{font-size:11px;font-weight:700;color:var(--acc);margin-left:2px}
+.dispm{position:absolute;top:calc(100% + 8px);left:0;z-index:30;min-width:270px;display:grid;gap:2px;padding:12px;border-radius:14px;background:var(--paper);border:1px solid var(--rule);box-shadow:0 10px 30px rgba(0,0,0,.14);pointer-events:auto}
+.dispm b{font-size:13px;margin-bottom:6px}
+.dispm label{display:flex;align-items:center;gap:10px;font-size:14px;padding:6px 2px;cursor:pointer}
+.dispm input{width:18px;height:18px;accent-color:var(--acc)}
+.dispa{display:flex;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid var(--rule)}.dispa button{flex:1;min-height:34px;border-radius:9px;border:1.5px solid var(--rule);background:var(--paper);font-size:13px;font-weight:600}
+@media(max-width:860px){.dispm{position:fixed;top:64px;left:12px;right:12px}}

@@ -1,5 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { show } from './display';
 import { phaseSvg } from './phase';
 import { assetSrc } from '../platform/platform';
 import { area } from './derive';
@@ -88,11 +89,11 @@ export function drawPlan(){
  if(V.drag&&V.drag.mode==='new')rs.push(V.drag.r);
  const fs=Math.min(16*u,.45);
  for(const r of rs){const t=TYPES[r.type]||TYPES.autre,on=r.id===S.sel;
-  o+=NET()?`<g pointer-events="none" opacity=".55">${shapeSvg(r,`fill="${t.c}" fill-opacity="${B?.25:.45}"`)}`:`<g data-room="${esc(r.id)}" style="cursor:${S.tool==='draw'||S.tool==='wall'?'crosshair':'move'}">${shapeSvg(r,`fill="${t.c}" fill-opacity="${B?(on?.6:.32):on?.95:.75}"`)}`;
+  o+=NET()?`<g pointer-events="none" opacity=".55">${shapeSvg(r,`fill="${t.c}" fill-opacity="${B?.25:.45}"`)}`:`<g data-room="${esc(r.id)}" style="cursor:${S.tool==='draw'||S.tool==='wall'?'crosshair':'move'}">${shapeSvg(r,`fill="${show('couleurs')||on?t.c:'#ffffff'}" fill-opacity="${B?(on?.6:.32):on?.95:show('couleurs')?.75:.9}"`)}`;
   if(r.type==='exterieur')o+=shapeSvg(r,'fill="url(#hx)"');
   if(r.type==='exterieur')o+=shapeSvg(r,`fill="none" stroke="#16171b" stroke-width="${2*u}" stroke-dasharray="${6*u} ${4*u}"`);
   const[lx,ly]=rlabel(r),lw=isPoly(r)?rroom(r)*2:r.w,ld=isPoly(r)?rroom(r)*2:r.d;
-  if(r.n){const f=Math.max(9*u,Math.min(fs,lw/Math.max(4,r.n.length*.62),ld/3.2));
+  if(!show('noms')){}else if(r.n){const f=Math.max(9*u,Math.min(fs,lw/Math.max(4,r.n.length*.62),ld/3.2));
   o+=`<text x="${lx}" y="${ly-f*.15}" text-anchor="middle" font-size="${f}" font-weight="700" fill="#16171b" pointer-events="none">${esc(r.n)}</text><text x="${lx}" y="${ly+f*1.05}" text-anchor="middle" font-size="${f*.82}" fill="#16171b" fill-opacity=".7" pointer-events="none">${m2(area(r))}</text>`}
   else if(r.w>0)o+=`<text x="${r.x+r.w/2}" y="${r.y+r.d/2+5*u}" text-anchor="middle" font-size="${14*u}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(r.w)} × ${mm(r.d)}</text>`;
   o+='</g>';
@@ -102,8 +103,8 @@ export function drawPlan(){
  o+=overlaySvg(u);
  const T0=Math.max(.1,5*u),EL=NET();o+=EL?`<g pointer-events="none">${wallsSvg(cur.id,u,true)}</g>`:wallsSvg(cur.id,u,false);if(!EL)o+=sideSvg(cur.id,u);o+=itemsSvg(cur.id,u,EL,'base');
  if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:V.drag&&V.drag.mode==='side'&&V.drag.os&&V.drag.os[q.id]||q,wu=wallUnder(oo);const ob=opBand(oo);o+=ob?opSvg(ob.o,u,ob.T,oo.id===S.selO?'on':''):opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,oo.id===S.selO?'on':'')}if(EL)o+='</g>';
- if(!EL)o+=phaseSvg(cur.id,u,q=>{const ob=opBand(q),wu=wallUnder(q);return ob?{c:ob.o,T:ob.T}:{c:q,T:Math.max(T0,(wu?+wu.t||.07:.1)+2*u)}});o+=itemsSvg(cur.id,u,EL,'struct');
- if(!EL)o+=checkSvg(cur.id,u);
+ if(!EL&&show('travaux'))o+=phaseSvg(cur.id,u,q=>{const ob=opBand(q),wu=wallUnder(q);return ob?{c:ob.o,T:ob.T}:{c:q,T:Math.max(T0,(wu?+wu.t||.07:.1)+2*u)}});o+=show('structure')||EL?itemsSvg(cur.id,u,EL,'struct'):'';
+ if(!EL&&show('anomalies'))o+=checkSvg(cur.id,u);
  if(EL){o+=(PL()?pipesSvg:wiresSvg)(cur.id,u);for(const q of dList(cur.id)){const dd=V.drag&&V.drag.id===q.id?V.drag.r:q;o+=dSvg(dd,u,dd.id===S.selD)}
   if(S.hov&&S.tool==='dev'&&!V.drag)o+=`<g opacity=".6" pointer-events="none">${dSvg({id:'_g',kind:dKind(),x:S.hov.x,y:S.hov.y,wd:S.hov.wd,st:'neuf'},u,false).replace(/data-dev="[^"]*"/,'')}</g>`}
  {const so=S.selO&&C.openings[S.selO];if(!EL&&so&&so.lvl===cur.id&&S.tool==='select'){const oo=V.drag&&V.drag.id===so.id?V.drag.r:so,g=opGeo(oo,S.oview);
@@ -127,7 +128,7 @@ export function drawPlan(){
    if(curBg(1)&&curBg(1).cal)o+=`<text x="${(a.x+b.x)/2}" y="${(a.y+b.y)/2-10*u}" text-anchor="middle" font-size="${14*u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4*u}" paint-order="stroke" pointer-events="none">${mm(ln)}</text>`}
   for(const q of S.cal)o+=`<circle cx="${q.x}" cy="${q.y}" r="${r}" fill="var(--paper)" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"/><path d="M${q.x-r*2} ${q.y}h${r*4}M${q.x} ${q.y-r*2}v${r*4}" stroke="var(--acc)" stroke-width="${1.2*u}" pointer-events="none"/>`}
  if(!EL)o+=wallPreview(u);
- if(!EL)o+=guidesSvg(cur.id,u,V.vbP)+dimsSvg(cur.id,u)+multiSvg(cur.id,u);
+ if(!EL)o+=(show('reperes')?guidesSvg(cur.id,u,V.vbP):'')+(show('cotes')?dimsSvg(cur.id,u):'')+multiSvg(cur.id,u);
  svg.innerHTML=o;
 }
 /** Mètres par pixel écran. */

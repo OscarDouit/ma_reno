@@ -3,6 +3,7 @@
    Un mur : { id, lvl, a:[x,y], b:[x,y], k:'cloison'|'porteur', t: épaisseur en m }.
    Les extrémités s'accrochent aux autres murs (bouts et milieu de trait) et aux angles des pièces :
    c'est ce qui permet de les relier. */
+import { show } from './display';
 import { PH_W, COL_DEMOL, COL_NEUF, demolWalls, inState, keepAsDemol, newPh, opPh, phase, wPh } from './phase';
 import { back, renderAll, sheet } from './panels';
 import { GRID } from './ref';
@@ -124,14 +125,14 @@ export function wallsSvg(lid, u, ghost) {
     if (!ghost) o += `<line ${L} stroke="transparent" stroke-width="${Math.max(t, 16 * u)}"/>`;
     if (sel) o += `<line ${L} stroke="var(--acc)" stroke-width="${t + 7 * u}"/>`;
     // une cloison se dessine comme les murs des pièces (trait plein) ; un porteur garde ses hachures
-    const ink = !ghost && phase() === 'projet' && wPh(w) === 'neuf' ? COL_NEUF : '#16171b';
+    const ink = !ghost && phase() === 'projet' && wPh(w) === 'neuf' && show('travaux') ? COL_NEUF : '#16171b';
     if (!sh) o += P ? `<line ${L} stroke="${ink}" stroke-width="${t + 2.4 * u}"/><line ${L} stroke="url(#hpw)" stroke-width="${Math.max(u, t - 2.4 * u)}"/>`
       : `<line ${L} stroke="${ink}" stroke-width="${Math.max(t, 2 * u)}"/>`;
     else if (ink !== '#16171b') o += `<line ${L} stroke="${ink}" stroke-opacity=".55" stroke-width="${Math.max(t, 2 * u)}"/>`;
     o += '</g>';
   }
   // en projet : murs à démolir, en jaune (convention des plans de travaux), toujours cliquables
-  if (!ghost && phase() === 'projet') for (const w of demolWalls(lid)) {
+  if (!ghost && phase() === 'projet' && show('travaux')) for (const w of demolWalls(lid)) {
     const t = Math.max(+w.t || WT[w.k]?.t || .07, 2 * u), L = `x1="${w.a[0]}" y1="${w.a[1]}" x2="${w.b[0]}" y2="${w.b[1]}" stroke-linecap="butt"`;
     o += `<g data-wall="${esc(w.id)}" style="cursor:pointer"><line ${L} stroke="transparent" stroke-width="${Math.max(t, 16 * u)}"/>${w.id === S.selW ? `<line ${L} stroke="var(--acc)" stroke-width="${t + 7 * u}"/>` : ''}<line ${L} stroke="${COL_DEMOL}" stroke-opacity=".9" stroke-width="${t}"/><line ${L} stroke="#16171b" stroke-width="${1.2 * u}" stroke-dasharray="${6 * u} ${4 * u}"/></g>`;
   }

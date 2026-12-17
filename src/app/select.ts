@@ -3,6 +3,7 @@
    - de gauche à droite : ce qui est entièrement dans le cadre ;
    - de droite à gauche : tout ce que le cadre touche.
    La sélection (S.multi) se supprime d'un coup (Suppr ou bouton de la fiche). */
+import { show } from './display';
 import { inState, isStr, keepAsDemol, opPh } from './phase';
 import { commit, del, put } from './save';
 import { C, S, esc, lvlName, rpts, roomsOf } from './state';
@@ -39,6 +40,7 @@ export function boxPick(lid, a, b) {
   for (const w of wallsOf(lid)) if (segPick(w.a, w.b, R, win)) M.walls.push(w.id);
   for (const o of Object.values(C.openings || {})) if (o.lvl === lid && inState(opPh(o))) { const h = o.dir === 'h', w = (+o.w || .8) / 2, A = h ? [o.x - w, o.y] : [o.x, o.y - w], B = h ? [o.x + w, o.y] : [o.x, o.y + w]; if (segPick(A, B, R, win)) M.openings.push(o.id) }
   for (const it of itemsOf(lid)) {
+    if (isStr(it) && !show('structure')) continue;
     let ok = false;
     if (isStair(it)) { const g = stairOf(it); ok = polyPick([[g.x0, g.y0], [g.x1, g.y0], [g.x1, g.y1], [g.x0, g.y1]], R, win) }
     else if (it.kind === 'poteau') ok = inR([it.x, it.y], R);
@@ -46,8 +48,8 @@ export function boxPick(lid, a, b) {
     if (ok) M.items.push(it.id);
   }
   // une ligne de repère est infinie (jamais « entièrement » dans un cadre) : prise dès que le cadre la croise, dans les deux sens
-  for (const g of guidesOf(lid)) if (g.k === 'p' ? inR(g.p, R) : segHit([g.p[0] - g.u[0] * 500, g.p[1] - g.u[1] * 500], [g.p[0] + g.u[0] * 500, g.p[1] + g.u[1] * 500], R)) M.guides.push(g.id);
-  for (const d of dimsOf(lid)) { const g = dimGeo(d); if (segPick(g.A, g.B, R, win)) M.dims.push(d.id) }
+  for (const g of show('reperes') ? guidesOf(lid) : []) if (g.k === 'p' ? inR(g.p, R) : segHit([g.p[0] - g.u[0] * 500, g.p[1] - g.u[1] * 500], [g.p[0] + g.u[0] * 500, g.p[1] + g.u[1] * 500], R)) M.guides.push(g.id);
+  for (const d of show('cotes') ? dimsOf(lid) : []) { const g = dimGeo(d); if (segPick(g.A, g.B, R, win)) M.dims.push(d.id) }
   return M;
 }
 export const multiCount = M => M ? Object.values(M).reduce((n, l) => n + l.length, 0) : 0;
