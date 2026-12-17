@@ -30,7 +30,7 @@ export function backTo(){const v=S.v;S.confirm=null;
  if(v.k==='qty'){S.v=v.from&&v.from.k!=='qty'?v.from:{k:'home'};renderAll();$('#sheet').scrollTop=0;return}
  if(NET()&&S.mode==='plan'){S.v={k:'home'};S.selD=null;renderAll();$('#sheet').scrollTop=0;return}
  if(S.mode==='3d'&&['dev','circ','net3'].includes(v.k)){S.v={k:'home'};S.selD=null;renderAll();$('#sheet').scrollTop=0;return}
- if(v.k==='wall'||v.k==='item'){S.v={k:'home'};S.selW=null;drawPlan();sheet();$('#sheet').scrollTop=0;return}
+ if(v.k==='wall'||v.k==='item'||v.k==='side'){S.v={k:'home'};S.selW=null;drawPlan();sheet();$('#sheet').scrollTop=0;return}
  if(v.k==='open'){S.v={k:'home'};S.selO=null;drawPlan();sheet();$('#sheet').scrollTop=0;return}
  if(v.k==='calque'){S.v={k:'home'};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';renderAll();$('#sheet').scrollTop=0;return}
  if(v.k==='task'&&v.from&&v.from.k!=='task'&&(v.from.k!=='room'||C.rooms[v.from.id]))S.v=v.from;
@@ -119,7 +119,7 @@ document.addEventListener('keydown',e=>{const inF=e.target.matches('input,select
   if(!mod&&!e.shiftKey){let t={v:'select',r:'draw',p:'draw',m:'wall',h:'pan',d:'door',f:'win',g:'stair',i:'struct'}[k.toLowerCase()];if(NET()&&t&&!['select','pan'].includes(t))t=null;
    if(k.toLowerCase()==='e'){setLayer(S.layer==='elec'?'archi':'elec');return}
    if(k.toLowerCase()==='o'){setLayer(S.layer==='plomb'?'archi':'plomb');return}
-   if(t&&!(S.ro&&t!=='select'&&t!=='pan')){S.tool=t;S.cal=[];S.hov=null;endChain();V.whov=null;V.sc=null;V.shov=null;if(t!=='select'&&S.selW){S.selW=null;if(S.v.k==='wall')S.v={k:'home'}}if(t!=='select'){S.selO=null;if(S.v.k==='open')S.v={k:'home'}}if(t==='draw'){S.sel=null;if(S.v.k==='room')S.v={k:'home'}}if(S.v.k==='calque'&&t!=='select')S.v={k:'home'};$('#plan').style.cursor=t==='pan'?'grab':'';renderAll();return}}
+   if(t&&!(S.ro&&t!=='select'&&t!=='pan')){S.tool=t;S.cal=[];S.hov=null;endChain();V.whov=null;V.sc=null;V.shov=null;if(t!=='select'&&S.selW){S.selW=null;if(S.v.k==='wall')S.v={k:'home'}}if(t!=='select'){S.selO=null;if(S.v.k==='open'||S.v.k==='side')S.v={k:'home'}}if(t==='draw'){S.sel=null;if(S.v.k==='room')S.v={k:'home'}}if(S.v.k==='calque'&&t!=='select')S.v={k:'home'};$('#plan').style.cursor=t==='pan'?'grab':'';renderAll();return}}
   const pv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[k];
   if(pv&&!((S.sel&&C.rooms[S.sel]||!NET()&&selItem()||S.selO&&C.openings[S.selO]||NET()&&S.selD&&C[DC()][S.selD])&&S.tool==='select'&&!S.ro)){e.preventDefault();const f=e.shiftKey?.4:.12;panBy(pv[0]*V.vbP[2]*f,pv[1]*V.vbP[3]*f);return}}
  if(e.key==='Escape'&&S.tool==='wall'&&endChain()){toolsUI();drawPlan();return}

@@ -17,7 +17,7 @@ import { $, C, S, esc, isPoly, levels, m2, mm, r3, rlabel, roomsOf, rpts, rroom,
 export const shapeSvg=(r,at)=>isPoly(r)?`<polygon points="${rpts(r).map(p=>p.join(',')).join(' ')}" ${at}/>`:`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" ${at}/>`;
 import { toolsUI } from './tools';
 import { V } from './vars';
-import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg } from './walls';
+import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideSvg } from './walls';
 
 V.drag=null,V.vbP=[-2,-2,16,12];export const Z={k:1,cx:0,cy:0,free:false},PTR=new Map();V.pinch=null,V.space=false,V.overPlan=false;export const ZMIN=.25,ZMAX=40;
 // calque : image de fond du niveau, positionnée en mètres
@@ -96,7 +96,7 @@ export function drawPlan(){
  // murs dans leur épaisseur réelle : façades vers l'extérieur, murs intérieurs centrés
  {const wsD=wallsOf(cur.id).map(w=>V.drag&&V.drag.ws&&V.drag.ws[w.id]||w);o+=`<g pointer-events="none"${NET()?' opacity=".55"':''}>${bodySvg(cur.id,u,rs,wsD)}</g>`}
  o+=overlaySvg(u);
- const T0=Math.max(.1,5*u),EL=NET();o+=EL?`<g pointer-events="none">${wallsSvg(cur.id,u,true)}</g>`:wallsSvg(cur.id,u,false);o+=itemsSvg(cur.id,u,EL,'base');
+ const T0=Math.max(.1,5*u),EL=NET();o+=EL?`<g pointer-events="none">${wallsSvg(cur.id,u,true)}</g>`:wallsSvg(cur.id,u,false);if(!EL)o+=sideSvg(cur.id,u);o+=itemsSvg(cur.id,u,EL,'base');
  if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:q,wu=wallUnder(oo);const ob=opBand(oo);o+=ob?opSvg(ob.o,u,ob.T,oo.id===S.selO?'on':''):opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,oo.id===S.selO?'on':'')}if(EL)o+='</g>';
  o+=itemsSvg(cur.id,u,EL,'struct');
  if(!EL)o+=checkSvg(cur.id,u);
@@ -135,7 +135,7 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;
  if(d.mode==='wend'||d.mode==='wmove'){wDragEnd(d);return}
  if(d.mode==='imove'){iDragEnd(d);return}
  if(d.mode==='omove'){const o=C.openings[d.id],no=o&&d.moved&&openRule({...o,dir:d.r.dir,x:d.r.x,y:d.r.y});if(no){toast(no,false);drawPlan();return}if(o&&d.moved&&['x','y','dir','side'].some(k=>d.r[k]!==d.o[k]))commit('Ouverture déplacée',()=>put('openings',{...o,dir:d.r.dir,x:d.r.x,y:d.r.y,side:d.r.side}));else drawPlan();return}
- if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(d.keep){drawPlan();toolsUI();return}if(!d.moved&&(S.sel||S.selD||S.selW||S.v.k==='item')){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
+ if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(d.keep){drawPlan();toolsUI();return}if(!d.moved&&(S.sel||S.selD||S.selW||S.v.k==='item'||S.v.k==='side')){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
  if(d.mode==='dmove'){const q=C[DC()][d.id];if(q&&d.moved&&(d.r.x!==d.o.x||d.r.y!==d.o.y))commit('Appareil déplacé',()=>put(DC(),{...q,x:d.r.x,y:d.r.y,wd:d.r.wd}));else drawPlan();return}
  if(d.mode==='new'){d.r.w=r3(d.r.w);d.r.d=r3(d.r.d);if(d.r.w>=.5&&d.r.d>=.5){const n=roomsOf(S.lvl).length+1,id=uid('r');
    S.sel=id;S.v={k:'room',id};S.tool='select';
@@ -184,6 +184,8 @@ $('#plan').addEventListener('pointerdown',e=>{
  if(S.tool==='select'&&gw&&!h&&C.walls[gw.dataset.wall]){const id=gw.dataset.wall;if(S.selW!==id||S.v.k!=='wall'){S.selW=id;S.sel=null;S.selO=null;S.v={k:'wall',id};sheet()}
   V.drag=wDragStart(id,null,p);try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}
  if(S.selW&&S.tool==='select'){S.selW=null;if(S.v.k==='wall'){S.v={k:'home'};sheet()}}
+ if(S.tool==='select'&&!h){const sd=sideAt(S.lvl,p,pu());if(sd){S.sel=null;S.selO=null;S.selW=null;S.v=sd;sheet();drawPlan();return}}
+ if(S.v.k==='side'){S.v={k:'home'};sheet()}
  if(S.tool==='cal'){S.cal=S.cal.length>=2?[p]:[...S.cal,p];drawPlan();sheet();if(S.cal.length===2)setTimeout(()=>{const i=$('#cal-d');if(i)i.focus()},60);return}
  if(S.tool==='bg'){const B=curBg();if(!B)return;V.drag={mode:'bg',id:'_bg',o:{x:B.x,y:B.y},r:{x:B.x,y:B.y},p}}
  else if(S.tool==='draw'){const E=edges(),x=sx(p.x,E),y=sy(p.y,E);V.drag={mode:'new',id:'_new',sx:x,sy:y,r:{id:'_new',lvl:S.lvl,n:'',type:'autre',x,y,w:0,d:0}}}

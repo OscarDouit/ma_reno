@@ -13,7 +13,7 @@ import { toolsUI } from './tools';
 import { V } from './vars';
 import { autoRooms } from './rooms';
 import { wallKindRule } from './rules';
-import { wallShift } from './thick';
+import { wallShift, wallModel } from './thick';
 /** Changement de murs : si des murs se referment, la pièce qu'ils entourent est créée dans le même geste (une seule annulation). */
 function wcommit(msg, fn, lid = S.lvl) { let made = 0; commit('', () => { fn(); made = autoRooms(lid) }); toast(made ? `${msg} · ${made > 1 ? made + ' pièces créées' : 'pièce créée'}` : msg) }
 
@@ -171,17 +171,77 @@ export function vWall(w) {
   <button class="del" data-wdel="${esc(w.id)}">Supprimer ce mur</button>`;
 }
 
+
+/* ── Côté de pièce : un mur « implicite » (contour d'une pièce, sans mur tracé dessus).
+   Un clic dessus le sélectionne seul ; dès qu'on change son type ou son épaisseur, il devient un mur tracé à part entière. */
+const segD = (p, a, b) => { const q = proj(p, a, b); return Math.hypot(q[0] - p[0], q[1] - p[1]) };
+/** Côté de pièce sous le point p (façade dans son épaisseur, mur intérieur à ± t/2), hors murs tracés. */
+export function sideAt(lid, p, u) {
+  const m = wallModel(lid), tol = 4 * u, P = [p.x, p.y];
+  let best = null, bd = Infinity;
+  for (const s of m.fac) {
+    if (s.w) continue;
+    const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]); if (L < .01) continue;
+    const t = (P[0] - s.a[0]) * s.u[0] + (P[1] - s.a[1]) * s.u[1], o = (P[0] - s.a[0]) * s.m[0] + (P[1] - s.a[1]) * s.m[1];
+    if (t < -tol || t > L + tol || o < s.o0 - tol || o > s.o1 + tol) continue;
+    const d = Math.abs(o - (s.o0 + s.o1) / 2); if (d < bd) { bd = d; best = { a: s.a, b: s.b, out: 1, t: s.o1 - s.o0 } }
+  }
+  for (const s of m.inner) {
+    const d = segD(P, s.a, s.b); if (d > s.t / 2 + tol || d >= bd) continue;
+    bd = d; best = { a: s.a, b: s.b, out: 0, t: s.t };
+  }
+  if (!best) return null;
+  // pièces bordées par ce côté
+  const rids = [...new Set(m.all.filter(x => x.out === !!best.out && segD([(x.a[0] + x.b[0]) / 2, (x.a[1] + x.b[1]) / 2], best.a, best.b) < .01 && Math.abs(crs2(x.u, best)) < .02).map(x => x.rid))];
+  return { k: 'side', lvl: lid, a: best.a.map(r3), b: best.b.map(r3), out: best.out, t: r3(best.t), rids };
+}
+function crs2(u, s) { const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) || 1; return u[0] * (s.b[1] - s.a[1]) / L - u[1] * (s.b[0] - s.a[0]) / L }
+/** Surbrillance du côté sélectionné. */
+export function sideSvg(lid, u) {
+  const v = S.v; if (v.k !== 'side' || v.lvl !== lid) return '';
+  const m = wallModel(lid), f = v.out && m.fac.find(s => !s.w && near(s.a, v.a) && near(s.b, v.b));
+  const ang = Math.atan2(v.b[1] - v.a[1], v.b[0] - v.a[0]) * 180 / Math.PI, up = ang > 90 || ang < -90 ? ang + 180 : ang;
+  let o = '<g pointer-events="none">', c;
+  if (f) { o += `<polygon points="${f.q.map(q => q.join(',')).join(' ')}" fill="var(--acc)" fill-opacity=".55" stroke="var(--acc)" stroke-width="${2.5 * u}"/>`; c = [(f.q[0][0] + f.q[1][0] + f.q[2][0] + f.q[3][0]) / 4, (f.q[0][1] + f.q[1][1] + f.q[2][1] + f.q[3][1]) / 4] }
+  else { o += `<line x1="${v.a[0]}" y1="${v.a[1]}" x2="${v.b[0]}" y2="${v.b[1]}" stroke="var(--acc)" stroke-opacity=".7" stroke-width="${Math.max(v.t, 2 * u) + 5 * u}"/>`; c = [(v.a[0] + v.b[0]) / 2, (v.a[1] + v.b[1]) / 2] }
+  o += `<text transform="translate(${c[0]} ${c[1]}) rotate(${up})" dy="${-v.t / 2 - 8 * u}" text-anchor="middle" font-size="${13 * u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke">${cm(wlen(v))}</text>`;
+  return o + '</g>';
+}
+const sideKind = v => v.out ? 'porteur' : 'cloison';
+export function vSide(v) {
+  const k = sideKind(v), nm = v.rids.map(id => C.rooms[id] && C.rooms[id].n).filter(Boolean);
+  const where = v.out ? (nm.length ? 'Façade · ' + nm.join(', ') : 'Façade') : nm.length > 1 ? 'Entre ' + nm.join(' et ') : nm.length ? 'Bord de ' + nm[0] : 'Mur intérieur';
+  return `${back('Plan')}<p class="kick">${esc(lvlName(v.lvl))} · ${v.out ? 'mur de façade' : 'mur intérieur'}</p><h2>${esc(where)}</h2>
+  <div class="rt" style="margin-top:14px">${Object.entries(WT).map(([x, w]) => `<button data-sk="${x}" aria-pressed="${x === k}">${w.n}</button>`).join('')}</div>
+  <div class="fg">
+   <label>Longueur (${unit()})<input class="f" type="number" value="${toU(wlen(v))}" disabled></label>
+   <label>Épaisseur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.02)}" max="${toU(.8)}" inputmode="decimal" data-sf="t" value="${toU(v.t)}"></label>
+  </div>
+  <p class="note">Ce mur suit le contour ${nm.length > 1 ? 'des pièces' : 'de la pièce'} : il prend ${v.out ? 'l\'épaisseur des façades' : 'l\'épaisseur des cloisons'} réglée pour le niveau. Changez son type ou son épaisseur : il devient un mur à part, que vous pourrez aussi supprimer pour revenir au réglage du niveau.</p>`;
+}
+/** Le côté devient un mur tracé, puis sa fiche s'ouvre. */
+function sideToWall(v, k, t) {
+  const w = { id: uid('w'), lvl: v.lvl, a: v.a, b: v.b, k, t: r3(t) };
+  if (k === 'cloison') { const no = wallKindRule(w, k); if (no) { toast(no, false); return } }
+  S.selW = w.id; S.sel = null; S.v = { k: 'wall', id: w.id };
+  commit(k === 'porteur' ? 'Mur porteur créé sur le côté' : 'Cloison créée sur le côté', () => put('walls', w));
+}
+
 export function delWall(id) { S.selW = null; S.v = { k: 'home' }; commit('Mur supprimé', () => del('walls', id)) }
 
 export function init() {
   document.addEventListener('click', e => {
+    const sk = e.target.closest('[data-sk]');
+    if (sk && !S.ro && S.v.k === 'side') { const v = S.v, k = sk.dataset.sk; if (k !== sideKind(v)) sideToWall(v, k, v.out ? v.t : WT[k].t); return }
     const b = e.target.closest('[data-wk],[data-wdel]'); if (!b || S.ro) return; const d = b.dataset, w = C.walls[S.selW];
     if (d.wdel) { delWall(d.wdel); return }
     if (d.wk && w && w.k !== d.wk) { const no = wallKindRule(w, d.wk); if (no) { toast(no, false); return } }
     if (d.wk && w && w.k !== d.wk) commit(d.wk === 'porteur' ? 'Mur passé en porteur' : 'Mur passé en cloison', () => put('walls', { ...w, k: d.wk, t: WT[d.wk].t }));
   });
   document.addEventListener('change', e => {
-    const el = e.target, k = el.dataset && el.dataset.wf, w = C.walls[S.selW]; if (!k || !w || S.ro) return;
+    const el = e.target;
+    if (el.dataset && el.dataset.sf && !S.ro && S.v.k === 'side') { const v = S.v, t = Math.min(.8, Math.max(.02, fromU(el.value) || v.t)); if (Math.abs(t - v.t) > 1e-4) sideToWall(v, sideKind(v), t); return }
+    const k = el.dataset && el.dataset.wf, w = C.walls[S.selW]; if (!k || !w || S.ro) return;
     if (k === 't') { const t = Math.min(.8, Math.max(.02, fromU(el.value) || .07)); commit('Mur modifié', () => put('walls', { ...w, t: r3(t) })); return }
     const L = Math.max(.01, fromU(el.value) || wlen(w)), l0 = wlen(w) || 1, ux = (w.b[0] - w.a[0]) / l0, uy = (w.b[1] - w.a[1]) / l0, nb = [r3(w.a[0] + ux * L), r3(w.a[1] + uy * L)];
     // les murs accrochés à l'extrémité qui bouge suivent
@@ -193,7 +253,7 @@ export function init() {
   });
   document.addEventListener('keydown', e => {
     const t = e.target, ds = t.dataset || {};
-    if (e.key === 'Enter' && ds.wf) { e.preventDefault(); t.blur(); return }
+    if (e.key === 'Enter' && (ds.wf || ds.sf)) { e.preventDefault(); t.blur(); return }
     if (ds.wlen !== undefined) {
       e.stopPropagation();
       if (e.key === 'Enter') { e.preventDefault(); typedLen(t.value); t.value = '' }

@@ -79,7 +79,8 @@ export function beamOverOf(o) {
   });
 }
 /** Ouverture dans un mur tracé en porteur. */
-const inDrawnPorteur = o => { const W = opAt(o); return !!W.wall && W.wall.k === 'porteur' };
+// en façade, une baie a toujours son linteau (comme sur les façades non tracées) : l'alerte ne vise que les porteurs intérieurs
+const inDrawnPorteur = o => { const W = opAt(o); return !!W.wall && W.wall.k === 'porteur' && !W.ext };
 
 /** Vérification de tout ce qui est posé : [{ lvl, k:'err'|'warn', ref:{k:'open'|'item', id}, x, y, msg }].
     err : contraire aux règles de pose ; warn : possible, mais il manque quelque chose (souvent l'IPN). */

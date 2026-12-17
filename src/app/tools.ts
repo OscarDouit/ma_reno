@@ -149,12 +149,12 @@ $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!
  if(d.lvlsolo!==undefined){S.planShow=[];S.lvlOpen=false;toolsUI();drawPlan();return}
  // plan : un clic change de niveau (sans calque) ; Maj+clic ou appui long ajoute / retire un niveau en calque
  if(d.lvl&&d.lvl!==S.lvl)S.planShow=[];
- if(d.lvl){S.lvl=d.lvl;S.sel=null;S.selO=null;if(S.v.k==='item')S.v={k:'home'};endChain();if(S.selW){S.selW=null;if(S.v.k==='wall')S.v={k:'home'}}if(S.v.k==='open')S.v={k:'home'};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';if(S.v.k==='room')S.v={k:'home'};renderAll()}
+ if(d.lvl){S.lvl=d.lvl;S.sel=null;S.selO=null;if(S.v.k==='item')S.v={k:'home'};endChain();if(S.selW){S.selW=null;if(S.v.k==='wall')S.v={k:'home'}}if(S.v.k==='open'||S.v.k==='side')S.v={k:'home'};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';if(S.v.k==='room')S.v={k:'home'};renderAll()}
  else if(d.addlvl!==undefined)addLevel(+d.addlvl<0?-1:1);
  else if(d.calque!==undefined){openCalque()}
  else if(d.layer){setLayer(d.layer)}
  else if(d.zoom!==undefined){const z=+d.zoom;if(z===0)fitPlan();else zoomAt(z>0?1.6:1/1.6)}
- else if(d.tool){S.tool=d.tool;S.cal=[];S.hov=null;endChain();V.whov=null;V.sc=null;V.shov=null;if(d.tool!=='select'&&S.selW){S.selW=null;if(S.v.k==='wall'){S.v={k:'home'};sheet()}}if(d.tool!=='select'){S.selO=null;if(S.v.k==='open'){S.v={k:'home'};sheet()}}if(S.v.k==='calque'){S.v={k:'home'};sheet()}if(d.tool==='draw'){S.sel=null;if(S.v.k==='room'){S.v={k:'home'};sheet()}}toolsUI();drawPlan()}
+ else if(d.tool){S.tool=d.tool;S.cal=[];S.hov=null;endChain();V.whov=null;V.sc=null;V.shov=null;if(d.tool!=='select'&&S.selW){S.selW=null;if(S.v.k==='wall'){S.v={k:'home'};sheet()}}if(d.tool!=='select'){S.selO=null;if(S.v.k==='open'||S.v.k==='side'){S.v={k:'home'};sheet()}}if(S.v.k==='calque'){S.v={k:'home'};sheet()}if(d.tool==='draw'){S.sel=null;if(S.v.k==='room'){S.v={k:'home'};sheet()}}toolsUI();drawPlan()}
  else if(d.v3){// un clic sur un niveau n'affiche que lui ; les clics suivants en ajoutent ou en retirent
   let s=v3set();if(d.v3==='all')s=[];else if(!s.length)s=[d.v3];else if(s.includes(d.v3)){if(s.length>1)s=s.filter(x=>x!==d.v3)}else s=[...s,d.v3];
   S.view3=s.length?s:'all';toolsUI();build3(true)}

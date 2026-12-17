@@ -22,7 +22,7 @@ import { IC, toolsUI } from './tools';
 import { toast } from './save';
 import { loaderHtml } from './loader';
 import { V } from './vars';
-import { vWall } from './walls';
+import { vWall, vSide } from './walls';
 import { vItem } from './items';
 import { mergeable } from './rooms';
 
@@ -198,6 +198,7 @@ export function sheet(){
  else if(v.k==='site'&&S.mode==='plan')h=back('Plans en PDF')+vSite();
  else if(v.k==='open'&&S.mode==='plan'&&C.openings[v.id])h=vOpen(C.openings[v.id]);
  else if(v.k==='wall'&&S.mode==='plan'&&C.walls[v.id])h=vWall(C.walls[v.id]);
+ else if(v.k==='side'&&S.mode==='plan')h=vSide(v);
  else if(v.k==='item'&&S.mode==='plan'&&C.items&&C.items[v.id])h=vItem(C.items[v.id]);
  else if(v.k==='net3'&&S.mode==='3d')h=vNet3(v.t);
  else if((S.mode==='plan'||v.k==='dev')&&PL()){h=v.k==='dev'&&C.plomb[v.id]?vPdev(C.plomb[v.id]):v.k==='mat'?vPMat():vPlomb()}
