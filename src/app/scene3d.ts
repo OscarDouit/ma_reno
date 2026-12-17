@@ -30,7 +30,7 @@ export function init3(){
   const dl=new THREE.DirectionalLight(0xffffff,.6*Math.PI);dl.castShadow=true;dl.shadow.mapSize.set(2048,2048);
   Object.assign(dl.shadow.camera,{left:-25,right:25,top:25,bottom:-25,near:1,far:120});dl.shadow.bias=-.0008;G3.sc.add(dl);G3.sc.add(dl.target);G3.dl=dl;
   G3.grp=new THREE.Group();G3.sc.add(G3.grp);
-  G3.ctl=new OrbitControls(G3.cam,G3.r.domElement);G3.ctl.enableDamping=false;G3.ctl.minPolarAngle=.15;G3.ctl.maxPolarAngle=1.45;G3.ctl.minZoom=.4;G3.ctl.maxZoom=6;G3.ctl.screenSpacePanning=true;
+  G3.ctl=new OrbitControls(G3.cam,G3.r.domElement);G3.ctl.enableDamping=false;G3.ctl.minPolarAngle=0;G3.ctl.maxPolarAngle=1.45;G3.ctl.minZoom=.4;G3.ctl.maxZoom=6;G3.ctl.screenSpacePanning=true;
   // la molette / le pincement zooment vers le pointeur (et non vers le centre) ; double-clic : recentrer sur le point visé
   G3.ctl.zoomToCursor=true;
   // clic molette maintenu : déplacer la vue (comme dans le plan) ; clic droit aussi
@@ -364,6 +364,8 @@ export function build3(fit){
   const ui=Hs/Math.max(200,Hs-Math.min(170,Hs*.22));G3.s=Math.max(hy,hx*Hs/Ws,2)*1.1*ui;size3();G3.cam.updateProjectionMatrix();G3.ctl.update();G3.fitted=1}
  render3();
 }
+/** Vue de dessus : caméra à la verticale, nord en haut comme sur le plan (pas de perspective : un carré reste carré). */
+export function top3(){if(!G3.ctl)return;const t=G3.ctl.target;G3.cam.up.set(0,1,0);G3.cam.position.set(t.x,t.y+60,t.z+1e-4);G3.cam.lookAt(t);G3.ctl.update();render3()}
 export function render3(){if(!G3.r||S.mode!=='3d')return;faceMarks();G3.r.render(G3.sc,G3.cam);labels3()}
 export function labels3(){
  const bx=$('#labels');if(S.mode!=='3d'||!G3.r){bx.innerHTML='';return}

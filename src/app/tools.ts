@@ -7,7 +7,7 @@ import { pl, renderAll, sheet } from './panels';
 import { Z, ZMIN, drawPlan, fitPlan, ovCol, pshow, zoomAt } from './plan';
 import { DK, NET, PK, PL, dIcon, dKind, pdevs, plive } from './plomb';
 import { commit, del, put } from './save';
-import { CND, MARK, N3, markSvg, PCOL, PNAME, build3, foc3, v3set, visLevels } from './scene3d';
+import { CND, MARK, N3, markSvg, PCOL, PNAME, build3, foc3, top3, v3set, visLevels } from './scene3d';
 import { TYPES } from './ref';
 import { roomCat } from './derive';
 import { WT, endChain, wallsOf } from './walls';
@@ -100,7 +100,7 @@ export function toolsUI(){
   $('#hint').innerHTML=`<span>${hn}</span>`;
  }else{
   t.innerHTML=`${lvlStack(`<button data-v3="all" aria-pressed="${!v3set().length}" title="Afficher tous les niveaux" class="all"><span class="ln">Toute la maison</span><span class="ls">Tout</span></button>${L.slice().reverse().map(l=>`<button data-v3="${esc(l.id)}" aria-pressed="${v3set().includes(l.id)}"${l.ground?' class="gnd"':''} title="${esc(l.n)}">${lname(l.n)}</button>`).join('')}`,false)}
-  ${legend()}<div class="tz-top">${(()=>{const b=`${v3set().length!==1?`<button data-ex aria-pressed="${S.explode}" title="Écarte les étages pour voir chaque niveau">Vue éclatée</button>`:''}${v3set().length&&!N3()?`<button data-det aria-pressed="${!!S.detail}" title="Murs en transparence, portes, fenêtres et structure (IPN, poteaux). Désactivé : vue simple, sans détails.">Détails</button>`:''}${N3()?'':`<button data-col aria-pressed="${S.color!=='type'}" title="Afficher sur chaque pièce le repère de ses travaux : plot (à venir), panneau (en travaux), drapeau (terminée)">Repères travaux</button>`}${S.view3==='all'&&!S.explode&&!N3()?`<button data-roof aria-pressed="${S.roof}">Toit</button>`:''}`;return b?`<div class="grp" role="group" aria-label="Affichage">${b}</div>`:''})()}
+  ${legend()}<div class="tz-top">${(()=>{const b=`${v3set().length!==1?`<button data-ex aria-pressed="${S.explode}" title="Écarte les étages pour voir chaque niveau">Vue éclatée</button>`:''}${v3set().length&&!N3()?`<button data-det aria-pressed="${!!S.detail}" title="Murs en transparence, portes, fenêtres et structure (IPN, poteaux). Désactivé : vue simple, sans détails.">Détails</button>`:''}${N3()?'':`<button data-col aria-pressed="${S.color!=='type'}" title="Afficher sur chaque pièce le repère de ses travaux : plot (à venir), panneau (en travaux), drapeau (terminée)">Repères travaux</button>`}<button data-top3 title="Caméra à la verticale, nord en haut comme sur le plan">Dessus</button>${S.view3==='all'&&!S.explode&&!N3()?`<button data-roof aria-pressed="${S.roof}">Toit</button>`:''}`;return b?`<div class="grp" role="group" aria-label="Affichage">${b}</div>`:''})()}
   <div class="grp" role="group" aria-label="Réseaux"><button data-n3="e" title="Afficher le réseau électrique" aria-label="Électricité" aria-pressed="${S.n3.e}">${IC.bolt}<span class="lbl">Électricité</span></button><button data-n3="p" title="Afficher la plomberie" aria-label="Plomberie" aria-pressed="${S.n3.p}">${IC.drop}<span class="lbl">Plomberie</span></button>${S.n3.e?`<button data-pnt title="Montrer phase, neutre et terre dans tous les câbles" aria-pressed="${!!S.pnt}"><span class="pnt"><i style="background:#b03a2e"></i><i style="background:#1f6fd1"></i><i style="background:repeating-linear-gradient(90deg,#2e9d3a 0 3px,#f2d024 3px 6px)"></i></span><span class="lbl">Conducteurs</span></button>`:''}</div></div>`;
   $('#hint').innerHTML='';
   // la liste dépliée ne doit pas sortir de la vue : on la limite à la place au-dessus de la barre (elle défile au-delà)
@@ -158,6 +158,7 @@ $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!
  else if(d.v3){// un clic sur un niveau n'affiche que lui ; les clics suivants en ajoutent ou en retirent
   let s=v3set();if(d.v3==='all')s=[];else if(!s.length)s=[d.v3];else if(s.includes(d.v3)){if(s.length>1)s=s.filter(x=>x!==d.v3)}else s=[...s,d.v3];
   S.view3=s.length?s:'all';toolsUI();build3(true)}
+ else if(d.top3!==undefined){top3()}
  else if(d.ex!==undefined){S.explode=!S.explode;toolsUI();build3(true)}
  else if(d.det!==undefined){S.detail=!S.detail;toolsUI();build3(true)}
  else if(d.col!==undefined){S.color=S.color==='type'?'state':'type';toolsUI();build3()}
