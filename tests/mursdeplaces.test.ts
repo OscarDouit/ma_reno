@@ -55,3 +55,13 @@ describe('accroche des poutres', () => {
     expect(wSnap({ x: -.05, y: 2 }, .01, null, false).x).toBe(0);
   });
 });
+
+describe('poutre qui traverse une façade', () => {
+  it('s\'arrête sur l\'axe du mur', () => {
+    (S as any).lvl = 'l1';
+    const q = wSnap({ x: -.7, y: 2.03 }, .01, [3, 2], false, null, true);
+    expect([q.x, q.y]).toEqual([-.15, 2]);
+    const r = wSnap({ x: -.25, y: 1 }, .01, null, false, null, true);
+    expect(r.x).toBeCloseTo(-.15, 3);
+  });
+});

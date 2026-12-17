@@ -52,6 +52,21 @@ export function wSnap(p, u, from, free, skip, beam) {
   let best = null, bd = tol;
   for (const [q, j] of pts) { const d = Math.hypot(q[0] - p.x, q[1] - p.y); if (d < bd - 1e-9 || (j && d <= bd + 1e-9 && best && !best.j)) { bd = d; best = { x: r3(q[0]), y: r3(q[1]), k: 'pt', j: !!j } } }
   if (best) return best;
+  // poutre : une extrémité dans l'épaisseur d'une façade, ou qui la traverse (jusqu'à 1 m dehors), se pose sur l'axe du mur
+  if (beam) for (const f of wallModel(S.lvl).fac) {
+    const L = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]), om = (f.o0 + f.o1) / 2;
+    const tt = (p.x - f.a[0]) * f.u[0] + (p.y - f.a[1]) * f.u[1], oo = (p.x - f.a[0]) * f.m[0] + (p.y - f.a[1]) * f.m[1];
+    if (tt < -f.o1 || tt > L + f.o1 || oo < f.o0 - 2 * u || oo > f.o1 + 1) continue;
+    let q = [f.a[0] + f.u[0] * tt + f.m[0] * om, f.a[1] + f.u[1] * tt + f.m[1] * om];
+    // depuis le départ de la poutre : on garde sa direction (droite si elle l'est presque) et elle s'arrête sur l'axe
+    if (from) {
+      let dx = p.x - from[0], dy = p.y - from[1];
+      if (!free) { if (Math.abs(dy) < .14 * Math.abs(dx)) dy = 0; else if (Math.abs(dx) < .14 * Math.abs(dy)) dx = 0 }
+      const den = dx * f.m[0] + dy * f.m[1];
+      if (Math.abs(den) > 1e-6) { const k = ((f.a[0] + f.m[0] * om - from[0]) * f.m[0] + (f.a[1] + f.m[1] * om - from[1]) * f.m[1]) / den; if (k > 0) q = [from[0] + dx * k, from[1] + dy * k] }
+    }
+    return { x: r3(q[0]), y: r3(q[1]), k: 'on', j: false };
+  }
   let x = p.x, y = p.y, lock = null;
   if (from && !free) {
     const dx = x - from[0], dy = y - from[1], a = Math.abs(Math.atan2(dy, dx) * 180 / Math.PI) % 90;
