@@ -6,7 +6,7 @@
    Une poutre est dessinée sous le plafond du niveau où elle est posée (au plan : en pointillés, car au-dessus du plan de coupe). */
 import { back } from './panels';
 import { commit, put, toast } from './save';
-import { beamRule } from './rules';
+import { beamRule, issueBox } from './rules';
 import { C, S, esc, fromU, lvlName, mm, r3, toU, uid, unit, ust } from './state';
 import { V } from './vars';
 import { wSnap, wallUnder, wallsOf } from './walls';
@@ -133,7 +133,7 @@ export function vStruct(s) {
   const ro = S.ro ? ' disabled' : '';
   const sel = (k, opts, v) => `<select class="f" data-sf="${k}"${ro}>${opts.map(([a, b]) => `<option value="${a}"${String(a) === String(v) ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
   const cond = sel('cond', [['renover', 'À poser'], ['rafraichir', 'À vérifier'], ['bon', 'En place, bon état']], s.cond || 'renover');
-  if (s.kind === 'poteau') return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · structure</p><h2>${esc(structName(s))}</h2>
+  if (s.kind === 'poteau') return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · structure</p><h2>${esc(structName(s))}</h2>${issueBox('item',s.id)}
   <div class="fg"><label>Matériau${sel('p', Object.entries(PMAT).map(([k, x]) => [k, x.n]), s.p)}</label>
    <label>Section (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.05)}" max="${toU(1)}" inputmode="decimal" data-sf="c" value="${toU(+s.c || .2)}"${ro}></label>
    <label>État${cond}</label><span></span>
@@ -141,7 +141,7 @@ export function vStruct(s) {
   <p class="note">Glissez le poteau pour le déplacer ; il s'accroche aux angles et aux murs.</p>
   ${S.ro ? '' : `<button class="del" data-idel="${esc(s.id)}">Supprimer ce poteau</button>`}`;
   const P = PROF[s.p] || PROF.IPN, L = beamLen(s);
-  return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · structure</p><h2>${esc(structName(s))}</h2>
+  return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · structure</p><h2>${esc(structName(s))}</h2>${issueBox('item',s.id)}
   <p class="lead">Longueur ${mm(L)} · largeur ${Math.round(beamW(s) * 1000)} mm</p>
   <div class="rt" style="margin-top:14px">${Object.entries(PROF).map(([k, x]) => `<button data-sprof="${k}" aria-pressed="${k === s.p}"${ro}>${esc(x.n)}</button>`).join('')}</div>
   <div class="fg"><label>Hauteur du profil${sel('sz', P.sizes.map(h => [h, h + ' mm']), +s.sz || 200)}</label>

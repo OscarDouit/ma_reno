@@ -7,7 +7,7 @@ import { $, C, S, axSides, esc, lvlName, r3, roomsOf, toU, uid, unit, ust } from
 import { V } from './vars';
 import { WT, wallUnder } from './walls';
 import { onBearing } from './struct';
-import { beamOverOf, openRule, openWarn } from './rules';
+import { beamOverOf, issueBox, openRule, openWarn } from './rules';
 
 // ouverture : {id,lvl,kind,dir:'h'|'v',x,y (milieu, sur la ligne du mur),w,h,sill,hinge:0|1,side:1|-1,cond,notes}
 // Catalogue. t : outil qui la pose (porte / fenêtre) ; sym : dessin sur le plan ; cat : nom dans les résumés ;
@@ -112,7 +112,7 @@ export function setDist(o,g,which,v){const w=g.w;let c;
 // poussant gauche : en poussant la porte, les paumelles sont à gauche
 export const pushLeft=o=>{const s=o.side||1,hg=o.hinge?1:-1;return o.dir==='h'?hg*s>0:-hg*s>0};
 export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.sym==='glass'||+o.sill>0,G=opGeo(o,S.oview);
- return`${back('Plan')}<p class="kick">${esc(lvlName(o.lvl))} · ${esc(opWhere(o))}</p><h2>${esc(K.n)}</h2>
+ return`${back('Plan')}<p class="kick">${esc(lvlName(o.lvl))} · ${esc(opWhere(o))}</p><h2>${esc(K.n)}</h2>${issueBox('open',o.id)}
  ${['door','win'].map(t=>`<p class="note" style="margin:14px 0 0;font-weight:600;color:var(--ink)">${t==='door'?'Portes':'Fenêtres et vitrages'}</p><div class="okg">${Object.entries(OK).filter(([,x])=>x.t===t).map(([k,x])=>`<button data-okind="${k}" aria-pressed="${k===o.kind}">${opIcon(k)}<span>${esc(x.n)}</span></button>`).join('')}</div>`).join('')}
  <div class="fg f4">
   <label>Largeur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.3)}" inputmode="decimal" data-of="w" value="${toU(o.w)}"></label>

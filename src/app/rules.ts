@@ -111,6 +111,12 @@ export function checkAll() {
   return out;
 }
 /** Repères au plan autour des éléments à revoir du niveau. */
+/** Anomalies d'un élément, à afficher en tête de sa fiche (même texte que la vérification du plan). */
+export function issueBox(k, id) {
+  const A = checkAll().filter(c => c.ref.k === k && c.ref.id === id); if (!A.length) return '';
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  return `<div class="chk iss">${A.map(c => `<div class="${c.k}"><i aria-hidden="true">!</i><span><b>${c.k === 'err' ? 'Mal placé' : 'À compléter'}</b>${esc(c.msg)}${c.k === 'warn' && k === 'open' && !S.ro ? `<button class="b s" data-ipnover="${esc(id)}" style="margin-top:8px">Poser un IPN au-dessus</button>` : ''}</span></div>`).join('')}</div>`;
+}
 export function checkSvg(lid, u) {
   return checkAll().filter(c => c.lvl === lid).map(c => { const col = c.k === 'err' ? '#d8322a' : '#e08a00', r = 16 * u;
     return `<g pointer-events="none"><circle cx="${c.x}" cy="${c.y}" r="${r}" fill="${col}" fill-opacity=".12" stroke="${col}" stroke-width="${2.2 * u}" stroke-dasharray="${5 * u} ${3 * u}"/><circle cx="${c.x + r * .75}" cy="${c.y - r * .75}" r="${7 * u}" fill="${col}"/><text x="${c.x + r * .75}" y="${c.y - r * .75}" dy="${3.8 * u}" text-anchor="middle" font-size="${10.5 * u}" font-weight="900" fill="#fff">!</text></g>` }).join('');
