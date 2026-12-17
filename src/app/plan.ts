@@ -16,7 +16,8 @@ import { $, C, S, esc, isPoly, levels, m2, mm, r3, rlabel, roomsOf, rpts, rroom,
 /** Forme d'une pièce en SVG (rectangle ou contour libre). */
 export const shapeSvg=(r,at)=>isPoly(r)?`<polygon points="${rpts(r).map(p=>p.join(',')).join(' ')}" ${at}/>`:`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" ${at}/>`;
 import { toolsUI } from './tools';
-import { guideXY, guidesSvg, metreDown, metreMove } from './guides';
+import { annotAt, coteDown, coteMove, dimsSvg, guideXY, guidesSvg, metreDown, metreMove } from './guides';
+import { boxPick, emptyMulti, multiSvg, setMulti } from './select';
 import { V } from './vars';
 import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideSvg, sideDragMove, sideDragEnd, wallSide } from './walls';
 
@@ -125,7 +126,7 @@ export function drawPlan(){
    if(curBg(1)&&curBg(1).cal)o+=`<text x="${(a.x+b.x)/2}" y="${(a.y+b.y)/2-10*u}" text-anchor="middle" font-size="${14*u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4*u}" paint-order="stroke" pointer-events="none">${mm(ln)}</text>`}
   for(const q of S.cal)o+=`<circle cx="${q.x}" cy="${q.y}" r="${r}" fill="var(--paper)" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"/><path d="M${q.x-r*2} ${q.y}h${r*4}M${q.x} ${q.y-r*2}v${r*4}" stroke="var(--acc)" stroke-width="${1.2*u}" pointer-events="none"/>`}
  if(!EL)o+=wallPreview(u);
- if(!EL)o+=guidesSvg(cur.id,u,V.vbP);
+ if(!EL)o+=guidesSvg(cur.id,u,V.vbP)+dimsSvg(cur.id,u)+multiSvg(cur.id,u);
  svg.innerHTML=o;
 }
 /** Mètres par pixel écran. */
@@ -138,6 +139,8 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;
  if(d.mode==='wend'||d.mode==='wmove'){wDragEnd(d);return}
  if(d.mode==='imove'){iDragEnd(d);return}
  if(d.mode==='side'){sideDragEnd(d);return}
+ if(d.mode==='box'){if(!d.moved&&d.room&&C.rooms[d.room]){S.multi=null;S.selW=null;S.selO=null;S.sel=d.room;S.v={k:'room',id:d.room};sheet();drawPlan();return}if(!d.moved){S.sel=null;S.selW=null;S.selO=null;S.multi=null;if(S.v.k!=='home'&&['room','wall','open','item','side','annot','multi'].includes(S.v.k)){S.v={k:'home'};sheet()}drawPlan();return}
+  const M=boxPick(S.lvl,d.a,d.b);if(d.add&&S.multi&&S.v.k==='multi')for(const k of Object.keys(M))M[k]=[...new Set([...S.multi[k],...M[k]])];setMulti(M);sheet();drawPlan();return}
  if(d.mode==='omove'){const o=C.openings[d.id],no=o&&d.moved&&openRule({...o,dir:d.r.dir,x:d.r.x,y:d.r.y});if(no){toast(no,false);drawPlan();return}if(o&&d.moved&&['x','y','dir','side'].some(k=>d.r[k]!==d.o[k]))commit('Ouverture déplacée',()=>put('openings',{...o,dir:d.r.dir,x:d.r.x,y:d.r.y,side:d.r.side}));else drawPlan();return}
  if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(d.keep){drawPlan();toolsUI();return}if(!d.moved&&(S.sel||S.selD||S.selW||S.v.k==='item'||S.v.k==='side')){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
  if(d.mode==='dmove'){const q=C[DC()][d.id];if(q&&d.moved&&(d.r.x!==d.o.x||d.r.y!==d.o.y))commit('Appareil déplacé',()=>put(DC(),{...q,x:d.r.x,y:d.r.y,wd:d.r.wd}));else drawPlan();return}
@@ -178,6 +181,7 @@ $('#plan').addEventListener('pointerdown',e=>{
   toolsUI();drawPlan();return}
  if(S.tool==='stair'){placeItem(p,pu());return}
  if(S.tool==='metre'){metreDown(p,pu(),e.shiftKey);toolsUI();drawPlan();return}
+ if(S.tool==='cote'){coteDown(p,pu(),e.shiftKey);toolsUI();drawPlan();return}
  if(S.tool==='struct'){structClick(p,pu());renderAll();return}
  const gi=e.target.closest('[data-item]'),ih=e.target.closest('[data-ih]');
  if(S.tool==='select'&&ih&&gi&&C.items[gi.dataset.item]&&!S.ro){V.drag=iDragStart(gi.dataset.item,p,ih.dataset.ih);try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}
@@ -189,13 +193,17 @@ $('#plan').addEventListener('pointerdown',e=>{
  if(S.tool==='select'&&gw&&!h&&C.walls[gw.dataset.wall]){const id=gw.dataset.wall;if(S.selW!==id||S.v.k!=='wall'){S.selW=id;S.sel=null;S.selO=null;S.v={k:'wall',id};sheet()}
   {const sd=wallSide(C.walls[id]);V.drag=sd&&!S.ro?{mode:'side',v:sd,p,off:0,c:{x:e.clientX,y:e.clientY}}:wDragStart(id,null,p)};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}
  if(S.selW&&S.tool==='select'){S.selW=null;if(S.v.k==='wall'){S.v={k:'home'};sheet()}}
+ if(S.tool==='select'&&!h){const an=annotAt(S.lvl,p,pu());if(an){S.sel=null;S.selO=null;S.selW=null;S.v={k:'annot',lvl:S.lvl,...an};sheet();drawPlan();return}}
  if(S.tool==='select'&&!h){const sd=sideAt(S.lvl,p,pu());if(sd){S.sel=null;S.selO=null;S.selW=null;if(S.v.k!=='side'||S.v.a+''!==sd.a+''||S.v.b+''!==sd.b+''){S.v=sd;sheet()}if(!S.ro){V.drag={mode:'side',v:S.v,p,off:0,c:{x:e.clientX,y:e.clientY}};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}}drawPlan();return}}
  if(S.v.k==='side'){S.v={k:'home'};sheet()}
  if(S.tool==='cal'){S.cal=S.cal.length>=2?[p]:[...S.cal,p];drawPlan();sheet();if(S.cal.length===2)setTimeout(()=>{const i=$('#cal-d');if(i)i.focus()},60);return}
  if(S.tool==='bg'){const B=curBg();if(!B)return;V.drag={mode:'bg',id:'_bg',o:{x:B.x,y:B.y},r:{x:B.x,y:B.y},p}}
  else if(S.tool==='draw'){const E=edges(),x=sx(p.x,E),y=sy(p.y,E);V.drag={mode:'new',id:'_new',sx:x,sy:y,r:{id:'_new',lvl:S.lvl,n:'',type:'autre',x,y,w:0,d:0}}}
  else if(h&&S.sel&&C.rooms[S.sel]){const r=C.rooms[S.sel];V.drag={mode:'resize',h:h.dataset.h,id:r.id,o:{...r},r:{...r},p}}
+ // à la souris, glisser depuis une pièce non sélectionnée trace un cadre de sélection ; un simple clic la sélectionne
+ else if(g&&S.tool==='select'&&e.pointerType==='mouse'&&!S.ro&&!(S.sel===g.dataset.room&&S.v.k==='room')){V.drag={mode:'box',a:p,b:p,c:{x:e.clientX,y:e.clientY},moved:false,add:e.shiftKey,room:g.dataset.room}}
  else if(g){const id=g.dataset.room;if(S.sel!==id||S.v.k!=='room'){S.sel=id;S.v={k:'room',id};sheet()}const r=C.rooms[id];V.drag={mode:'move',id,o:{...r},r:{...r},p}}
+ else if(S.tool==='select'&&e.pointerType==='mouse'&&!S.ro){V.drag={mode:'box',a:p,b:p,c:{x:e.clientX,y:e.clientY},moved:false,add:e.shiftKey}}
  else{V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false}}
  if(V.drag&&V.drag.mode!=='pan'&&V.drag.mode!=='bg')V.drag.E=edges(V.drag.id);
  try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();
@@ -215,6 +223,8 @@ $('#plan').addEventListener('pointermove',e=>{
   if(!V.whov||q.x!==V.whov.x||q.y!==V.whov.y||q.k!==V.whov.k){V.whov=q;drawPlan()}return}
  if(V.drag&&(V.drag.mode==='wend'||V.drag.mode==='wmove')){wDragMove(V.drag,pt(e),pu(),e.shiftKey);drawPlan();return}
  if(V.drag&&V.drag.mode==='imove'){iDragMove(V.drag,pt(e),pu());drawPlan();return}
+ if(!V.drag&&S.tool==='cote'&&!NET()&&S.ready&&C.levels[S.lvl]){coteMove(pt(e),pu(),e.shiftKey);drawPlan();return}
+ if(V.drag&&V.drag.mode==='box'){if(!V.drag.moved&&Math.hypot(e.clientX-V.drag.c.x,e.clientY-V.drag.c.y)<5)return;V.drag.moved=true;V.drag.b=pt(e);drawPlan();return}
  if(!V.drag&&S.tool==='metre'&&!NET()&&S.ready&&C.levels[S.lvl]){metreMove(pt(e),pu(),e.shiftKey);drawPlan();return}
  if(!V.drag&&S.tool==='stair'&&!NET()&&S.ready&&C.levels[S.lvl]){hoverItem(pt(e),pu());drawPlan();return}
  if(!V.drag&&S.tool==='struct'&&!NET()&&S.ready&&C.levels[S.lvl]){structHover(pt(e),pu());drawPlan();return}

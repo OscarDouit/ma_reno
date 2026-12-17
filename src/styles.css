@@ -395,3 +395,4 @@ button.lr.pgo{width:100%;display:flex}
 .tz-dock .grp{position:relative;pointer-events:auto;flex:none}
 .tz-dock .gcap{position:absolute;left:12px;top:-9px;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);background:var(--paper);padding:0 5px;border-radius:5px;line-height:15px;pointer-events:none}
 @media(max-width:860px){.tz-dock{padding-top:10px}}
+.msel{margin:10px 0 4px;padding-left:18px;line-height:1.7}

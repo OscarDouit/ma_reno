@@ -147,8 +147,9 @@ export function guidesSvg(lid, u, vb) {
   for (const g of G) {
     if (g.k === 'l') {
       const t = (c[0] - g.p[0]) * g.u[0] + (c[1] - g.p[1]) * g.u[1], m = [g.p[0] + g.u[0] * t, g.p[1] + g.u[1] * t];
-      o += `<line x1="${m[0] - g.u[0] * R}" y1="${m[1] - g.u[1] * R}" x2="${m[0] + g.u[0] * R}" y2="${m[1] + g.u[1] * R}" stroke="${col}" stroke-opacity=".75" stroke-width="${1.2 * u}" stroke-dasharray="${8 * u} ${5 * u}"/>`;
-    } else o += cross(g.p, u, col);
+      const on = annSel('g', g.id);
+      o += `<line x1="${m[0] - g.u[0] * R}" y1="${m[1] - g.u[1] * R}" x2="${m[0] + g.u[0] * R}" y2="${m[1] + g.u[1] * R}" stroke="${on ? 'var(--acc)' : col}" stroke-opacity="${on ? 1 : .75}" stroke-width="${(on ? 2.5 : 1.2) * u}" stroke-dasharray="${8 * u} ${5 * u}"/>`;
+    } else o += cross(g.p, u, annSel('g', g.id) ? 'var(--acc)' : col);
   }
   if (S.tool === 'metre') {
     const m = V.mt, t = m && m.t;
@@ -168,6 +169,10 @@ export function guidesSvg(lid, u, vb) {
 const cross = (p, u, col) => { const r = 6 * u; return `<path d="M${p[0] - r} ${p[1] - r}L${p[0] + r} ${p[1] + r}M${p[0] - r} ${p[1] + r}L${p[0] + r} ${p[1] - r}" stroke="${col}" stroke-width="${2 * u}"/>` };
 
 export function init() {
+  document.addEventListener('click', e => {
+    if (!e.target.closest('[data-annotdel]') || S.v.k !== 'annot') return;
+    const v = S.v; S.v = { k: 'home' }; delAnnots(v.lvl, v.g === 'g' ? [v.id] : [], v.g === 'd' ? [v.id] : []);
+  });
   document.addEventListener('keydown', e => {
     const t = e.target, ds = t.dataset || {};
     if (ds.mlen !== undefined) {
@@ -181,4 +186,69 @@ export function init() {
       const i = document.querySelector('[data-mlen]'); if (i) { e.preventDefault(); e.stopPropagation(); i.value = e.key; i.focus() }
     }
   }, true);
+}
+
+/* ── Cotes (outil Cote) : { id, a, b, o } par niveau (level.dims) ; o : décalage de la ligne de cote le long de la normale ── */
+export const dimsOf = lid => (C.levels[lid] && Array.isArray(C.levels[lid].dims) ? C.levels[lid].dims : []);
+export function dimGeo(d) {
+  const L = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) || 1, u = [(d.b[0] - d.a[0]) / L, (d.b[1] - d.a[1]) / L], n = [-u[1], u[0]], o = +d.o || 0;
+  return { L, u, n, A: [d.a[0] + n[0] * o, d.a[1] + n[1] * o], B: [d.b[0] + n[0] * o, d.b[1] + n[1] * o] };
+}
+/** Clics de l'outil Cote : 1er point, 2e point, puis position de la ligne de cote. */
+export function coteDown(p, u, free) {
+  const c = V.ct;
+  if (!c) { const q = mSnap(p, u, null, free); V.ct = { a: [q.x, q.y] }; return }
+  if (!c.b) { const q = mSnap(p, u, c.a, free), b = [q.x, q.y]; if (Math.hypot(b[0] - c.a[0], b[1] - c.a[1]) < .01) return; c.b = b; c.o = 0; return }
+  const d = { id: uid('d'), a: c.a, b: c.b, o: coteOff(c, p) }; V.ct = null;
+  if (S.ro) return;
+  const l = C.levels[S.lvl]; if (l) commit('Cote ajoutée · ' + cm(dimGeo(d).L), () => put('levels', { ...l, dims: [...dimsOf(S.lvl), d] }));
+}
+const coteOff = (c, p) => { const g = dimGeo({ a: c.a, b: c.b, o: 0 }); return Math.round(((p.x - c.a[0]) * g.n[0] + (p.y - c.a[1]) * g.n[1]) * 100) / 100 };
+export function coteMove(p, u, free) {
+  const c = V.ct; if (!c) { V.mth = mSnap(p, u, null, free); return }
+  if (!c.b) c.h = (q => [q.x, q.y])(mSnap(p, u, c.a, free)); else c.o = coteOff(c, p);
+}
+export const coteCancel = () => { const had = !!V.ct; V.ct = null; return had };
+
+/** Dessin d'une cote : lignes d'attache, ligne de cote, traits obliques aux bouts, valeur. */
+export function dimSvg(d, u, col = '#16171b') {
+  const g = dimGeo(d), s = (+d.o || 0) >= 0 ? 1 : -1, gap = 4 * u, ext = 6 * u, tk = 5 * u;
+  const ang = Math.atan2(g.u[1], g.u[0]) * 180 / Math.PI, up = ang > 90 || ang < -90 ? ang + 180 : ang, mid = [(g.A[0] + g.B[0]) / 2, (g.A[1] + g.B[1]) / 2];
+  const ex = (p, P) => { const k = Math.abs(+d.o || 0) > gap ? 1 : 0; return k ? `<line x1="${p[0] + g.n[0] * s * gap}" y1="${p[1] + g.n[1] * s * gap}" x2="${P[0] + g.n[0] * s * ext}" y2="${P[1] + g.n[1] * s * ext}" stroke="${col}" stroke-width="${u}"/>` : '' };
+  const tick = P => `<line x1="${P[0] - (g.u[0] + g.n[0]) * tk}" y1="${P[1] - (g.u[1] + g.n[1]) * tk}" x2="${P[0] + (g.u[0] + g.n[0]) * tk}" y2="${P[1] + (g.u[1] + g.n[1]) * tk}" stroke="${col}" stroke-width="${2 * u}"/>`;
+  const sd = up === ang ? -1 : 1; // texte du côté opposé aux pièces si possible
+  return ex(d.a, g.A) + ex(d.b, g.B) + `<line x1="${g.A[0] - g.u[0] * ext}" y1="${g.A[1] - g.u[1] * ext}" x2="${g.B[0] + g.u[0] * ext}" y2="${g.B[1] + g.u[1] * ext}" stroke="${col}" stroke-width="${1.2 * u}"/>` + tick(g.A) + tick(g.B)
+    + `<text transform="translate(${mid[0]} ${mid[1]}) rotate(${up})" dy="${(s * sd > 0 ? 15 : -6) * u}" text-anchor="middle" font-size="${12.5 * u}" font-weight="700" fill="${col}" stroke="var(--paper)" stroke-width="${3.5 * u}" paint-order="stroke">${cm(g.L)}</text>`;
+}
+export function dimsSvg(lid, u) {
+  let o = '<g pointer-events="none">';
+  for (const d of dimsOf(lid)) o += dimSvg(d, u, annSel('d', d.id) ? 'var(--acc)' : '#16171b');
+  const c = S.tool === 'cote' && V.ct, col = '#2f6fd6';
+  if (S.tool === 'cote' && !c && V.mth) o += `<circle cx="${V.mth.x}" cy="${V.mth.y}" r="${5 * u}" fill="${V.mth.k === 'pt' ? col : 'none'}" stroke="${col}" stroke-width="${2 * u}"/>`;
+  if (c) { o += `<circle cx="${c.a[0]}" cy="${c.a[1]}" r="${4 * u}" fill="${col}"/>`; if (c.b) o += dimSvg(c, u, col); else if (c.h) o += dimSvg({ a: c.a, b: c.h, o: 0 }, u, col) }
+  return o + '</g>';
+}
+
+/* ── Sélection d'un repère ou d'une cote ── */
+export const annSel = (k, id) => (S.v.k === 'annot' && S.v.g === k && S.v.id === id) || (S.v.k === 'multi' && S.multi && (k === 'g' ? S.multi.guides : S.multi.dims).includes(id));
+/** Repère ou cote sous le point (à quelques pixels), sinon null. */
+export function annotAt(lid, p, u) {
+  const P = [p.x, p.y]; let best = null, bd = 6 * u;
+  for (const d of dimsOf(lid)) { const g = dimGeo(d), dd = Math.min(segDist(P, g.A, g.B), Math.hypot(P[0] - (g.A[0] + g.B[0]) / 2, P[1] - (g.A[1] + g.B[1]) / 2) - 10 * u); if (dd < bd) { bd = dd; best = { g: 'd', id: d.id } } }
+  for (const g of guidesOf(lid)) { const dd = g.k === 'p' ? Math.hypot(P[0] - g.p[0], P[1] - g.p[1]) - 3 * u : Math.abs(crs([P[0] - g.p[0], P[1] - g.p[1]], g.u)); if (dd < bd) { bd = dd; best = { g: 'g', id: g.id } } }
+  return best;
+}
+/** Supprimer des repères et des cotes (dans le geste en cours si within). */
+export function delAnnots(lid, gIds, dIds, within) {
+  const l = C.levels[lid]; if (!l || (!gIds.length && !dIds.length)) return;
+  const f = () => put('levels', { ...l, guides: guidesOf(lid).filter(g => !gIds.includes(g.id)), dims: dimsOf(lid).filter(d => !dIds.includes(d.id)) });
+  if (within) f(); else commit(gIds.length + dIds.length > 1 ? 'Repères et cotes supprimés' : gIds.length ? 'Repère supprimé' : 'Cote supprimée', f);
+}
+export function vAnnot(v) {
+  const d = v.g === 'd' && dimsOf(v.lvl).find(x => x.id === v.id), g = v.g === 'g' && guidesOf(v.lvl).find(x => x.id === v.id);
+  if (!d && !g) return '';
+  const back = `<button class="back" data-back><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>Plan</button>`;
+  return `${back}<p class="kick">${d ? 'Cote' : 'Repère'}</p><h2>${d ? cm(dimGeo(d).L) : g.k === 'l' ? 'Ligne de repère' : 'Point de repère'}</h2>
+  <p class="note">${d ? 'Cote posée avec l\'outil Cote : elle mesure la distance entre ses deux points.' : 'Repère tracé avec le Mètre : les murs, poutres, pièces, portes et fenêtres s\'y accrochent.'} Suppr pour l'effacer.</p>
+  ${S.ro ? '' : `<button class="del" data-annotdel>Supprimer ${d ? 'cette cote' : 'ce repère'}</button>`}`;
 }
