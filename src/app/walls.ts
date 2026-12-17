@@ -3,7 +3,7 @@
    Un mur : { id, lvl, a:[x,y], b:[x,y], k:'cloison'|'porteur', t: épaisseur en m }.
    Les extrémités s'accrochent aux autres murs (bouts et milieu de trait) et aux angles des pièces :
    c'est ce qui permet de les relier. */
-import { wfBlock } from './wf';
+import { wfBlock, wfHist } from './wf';
 import { show } from './display';
 import { PH_W, COL_DEMOL, COL_NEUF, demolWalls, inState, keepAsDemol, newPh, opPh, phase, wPh } from './phase';
 import { back, renderAll, sheet } from './panels';
@@ -206,7 +206,7 @@ export function vWall(w) {
    <label>Épaisseur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.02)}" max="${toU(.8)}" inputmode="decimal" data-wf="t" value="${toU(+w.t || WT[k].t)}"></label>
   </div>
   <p class="note">${k === 'porteur' ? 'Un mur porteur soutient la structure : ne le percez ou ne le supprimez pas sans l\'avis d\'un professionnel (ouverture = linteau ou IPN).' : 'Une cloison sépare les pièces sans rien porter.'} Faites glisser un rond orange pour déplacer une extrémité : les murs qui y sont reliés suivent.</p>
-  ${wallSide(w) ? `<p class="note">Ce mur est un côté de pièce : glissez-le, les pièces suivent. Le retirer lui rend l'épaisseur réglée pour le niveau, sans toucher aux pièces.</p><button class="del" data-wdel="${esc(w.id)}">Revenir au mur par défaut</button>` : `<button class="del" data-wdel="${esc(w.id)}">Supprimer ce mur</button>`}`;
+  ${wallSide(w) ? `<p class="note">Ce mur est un côté de pièce : glissez-le, les pièces suivent. Le retirer lui rend l'épaisseur réglée pour le niveau, sans toucher aux pièces.</p><button class="del" data-wdel="${esc(w.id)}">Revenir au mur par défaut</button>` : `<button class="del" data-wdel="${esc(w.id)}">Supprimer ce mur</button>`}${wfHist(w)}`;
 }
 
 

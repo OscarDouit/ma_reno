@@ -439,3 +439,4 @@ button.lr.pgo{width:100%;display:flex}
 .wfempty{color:var(--mute);font-size:13px;margin:4px 0}
 .wfcfg{display:grid;gap:6px;margin-bottom:8px}.wfr{display:flex;gap:6px;align-items:center}.wfr .f{flex:1;margin:0}.wfr input[type=color]{width:36px;height:36px;border:0;padding:0;background:none}
 .wfr button{width:36px;height:36px;border-radius:8px;border:1.5px solid var(--rule);background:var(--paper)}
+.wfhd{margin-top:18px}.wfhd summary small{color:var(--mute);font-weight:600;margin-left:6px}

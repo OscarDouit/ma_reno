@@ -39,12 +39,17 @@ const fdt = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month
 export function wfBlock(x) {
   if (!isTicket(x)) return '';
   const L = steps(typeOf(x)), cur = stepOf(x), i = L.indexOf(cur), ro = S.ro ? ' disabled' : '', nx = L[i + 1];
-  const H = (x.wfh || []).slice(-4).reverse().map(h => `<li><b>${h.b === true ? 'Bloqué' : h.b === false ? 'Débloqué' : esc((L.find(s => s.id === h.s) || { n: h.s }).n)}</b> · ${esc(h.by || '')} · ${fdt(h.t)}</li>`).join('');
   return `<p class="note" style="margin:16px 0 6px;font-weight:600;color:var(--ink)">Avancement</p>
   <div class="wfst">${L.map((s, j) => `<button data-wfs="${s.id}" aria-pressed="${s.id === cur.id}" class="${j < i ? 'past' : ''}" style="--c:${s.c}"${ro}>${esc(s.n)}</button>`).join('')}</div>
   <div class="row2 wfact">${nx ? `<button class="b s" data-wfs="${nx.id}"${ro}>Passer à « ${esc(nx.n)} »</button>` : ''}<button class="b s${x.blk ? ' wfblk' : ''}" data-wfb="${x.blk ? 0 : 1}"${ro}>${x.blk ? 'Débloquer' : 'Signaler bloqué'}</button></div>
   ${x.blk ? '<p class="note wfbn">Bloqué : en attente (artisan, matériau, autorisation…).</p>' : ''}
-  ${H ? `<ul class="wfh">${H}</ul>` : ''}`;
+`;
+}
+/** Historique complet des actions, tout en bas de la fiche, replié. */
+export function wfHist(x) {
+  const Hs = x.wfh || []; if (!Hs.length) return '';
+  const L = steps(typeOf(x)), lab = h => h.b === true ? 'Bloqué' : h.b === false ? 'Débloqué' : (L.find(s => s.id === h.s) || { n: h.s }).n;
+  return `<details class="add wfhd"${S.wfHistOpen ? ' open' : ''}><summary>Historique des actions <small>${Hs.length}</small></summary><ul class="wfh">${Hs.slice().reverse().map(h => `<li><b>${esc(lab(h))}</b> · ${esc(h.by || '')} · ${fdt(h.t)}</li>`).join('')}</ul></details>`;
 }
 
 /** Pastilles d'avancement sur le plan (couleur de l'étape ; cerclée de rouge si bloqué). */
@@ -111,6 +116,7 @@ async function openEl(t, id) {
 }
 
 export function init() {
+  document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('wfhd')) S.wfHistOpen = e.target.open }, true);
   const re = () => import('./panels').then(m => m.sheet());
   const el = () => { const v = S.v, k = v.k === 'open' ? 'openings' : v.k === 'wall' ? 'walls' : v.k === 'item' ? 'items' : null; return k && C[k][v.id] };
   document.addEventListener('click', e => {
