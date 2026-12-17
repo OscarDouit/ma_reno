@@ -245,11 +245,11 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.r
  else if(d.cf&&S.v.k==='circ'&&C.circuits[S.v.id]){const c=C.circuits[S.v.id],k=d.cf;let v=el.value;if(k==='n')v=v.trim()||c.n;if(k==='sec'||k==='A'||k==='grp')v=+v;
   if(k==='type'){const t=CT[v];commit('Circuit modifié',()=>put('circuits',{...c,type:v,sec:t.sec,A:t.A}));return}
   commit('Circuit modifié',()=>put('circuits',{...c,[k]:v}))}
- else if(d.of&&S.v.k==='open'&&C.openings[S.v.id]){const o=C.openings[S.v.id],k=d.of;let v=el.value;
+ else if(d.of&&S.v.k==='open'&&C.openings[S.v.id]){const o=C.openings[S.v.id],k=d.of;let v=el.type==='checkbox'?el.checked:el.value;
   if(k==='w'||k==='h')v=Math.max(.3,fu(v));if(k==='sill')v=Math.max(0,fu(v));
   if(k==='dl'||k==='dr'){const g=opGeo(o,S.oview);if(!g)return;const n=setDist(o,g,k==='dl'?'l':'r',Math.max(0,fu(v)));commit('Ouverture déplacée',()=>put('openings',n));return}
   if(k==='pos'){const n=fu(v);commit('Ouverture déplacée',()=>put('openings',o.dir==='h'?{...o,x:n}:{...o,y:n}));return}
-  commit('Ouverture modifiée',()=>put('openings',{...o,[k]:v}))}
+  commit(k==='exist'?(v?'Ouverture existante : linteau en place':'Ouverture à créer'):'Ouverture modifiée',()=>put('openings',{...o,[k]:v}));if(k==='exist'){sheet();drawPlan()}}
  else if(d.mf){const M=meta();let v=el.value;if(d.mf==='env'||d.mf==='marge')v=Math.max(0,+v||0);commit('Fiche mise à jour',()=>put('meta',{...M,id:'house',[d.mf]:v}))}
  else if(d.lf&&C.levels[d.id]){const l=C.levels[d.id];let v=el.value;if(d.lf==='h')v=Math.min(6,Math.max(1.5,fu(v)||2.5));else if(d.lf==='ext'||d.lf==='int'){const x=fu(v);if(!(x>0)){sheet();return}v=Math.round(Math.min(d.lf==='ext'?1.2:.6,Math.max(.03,x))*1000)/1000}else v=v.trim()||l.n;commit('Niveau modifié',()=>put('levels',{...l,[d.lf]:v}))}
 });
