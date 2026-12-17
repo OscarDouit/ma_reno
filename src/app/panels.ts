@@ -205,7 +205,7 @@ export function sheet(){
  else if(v.k==='room'&&C.rooms[v.id])h=S.mode==='plan'?vRoomPlan(C.rooms[v.id]):vRoom3(C.rooms[v.id]);
  else h=S.mode==='plan'?vPlanHome():vHome();
  sc.innerHTML=banner()+h;
- const cur=v.k==='planning'||v.k==='budget'?v.k:S.mode==='plan'?'plan':'maison';
+ const cur=v.k==='planning'||v.k==='budget'?v.k:v.k==='qty'&&v.from&&v.from.k==='budget'?'budget':S.mode==='plan'?'plan':'maison';
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===cur));
  $('#bname').textContent=meta().name||'Ma maison';
 }
