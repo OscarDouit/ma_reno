@@ -93,13 +93,14 @@ export function structClick(p, u) {
 }
 function select(id) { S.tool = 'select'; V.shov = null; S.sel = null; S.selO = null; S.selW = null; S.v = { k: 'item', id } }
 
-/** IPN au-dessus d'une ouverture : même axe que le mur, 20 cm d'appui de chaque côté. */
-export function beamOver(o) {
+/** Linteau ou IPN au-dessus d'une ouverture : même axe que le mur, 20 cm d'appui de chaque côté. */
+export function beamOver(o, p = 'IPN') {
   // galandage : la poutre couvre aussi la poche où la porte se range (côté de o.hinge)
   const w = +o.w || .8, pk = o.kind === 'galandage' ? (o.hinge ? 1 : -1) * w * 1.45 : 0, t0 = Math.min(-w / 2, pk) - .2, t1 = Math.max(w / 2, pk) + .2, h = o.dir === 'h';
   const a = h ? [r3(o.x + t0), o.y] : [o.x, r3(o.y + t0)], b = h ? [r3(o.x + t1), o.y] : [o.x, r3(o.y + t1)], id = uid('i');
   S.selO = null; S.v = { k: 'item', id };
-  commit('IPN posé au-dessus de l\'ouverture', () => put('items', { id, ...newBeam(a, b, 'IPN'), lvl: o.lvl, notes: '' }));
+  const B = newBeam(a, b, PROF[p] ? p : 'IPN'); if (p === 'beton') B.sz = 200;
+  commit((p === 'beton' ? 'Linteau posé' : p === 'bois' ? 'Poutre bois posée' : 'IPN posé') + ' au-dessus de l\'ouverture', () => put('items', { id, ...B, lvl: o.lvl, notes: '' }));
 }
 export const onBearing = o => { const w = wallUnder(o); return !!w && w.k === 'porteur' };
 
@@ -164,7 +165,7 @@ export function init() {
     const b = e.target.closest('[data-sprof],[data-skind],[data-ipnover],[data-sopen]'); if (!b || S.ro) return; const d = b.dataset;
     if (d.skind) { S.structKind = d.skind; V.sc = null; import('./tools').then(m => m.toolsUI()); import('./plan').then(m => m.drawPlan()); return }
     if (d.sopen !== undefined) { const s = C.items[S.v.id]; if (s) openUnder(s); return }
-    if (d.ipnover) { const o = C.openings[d.ipnover]; if (o) beamOver(o); return }
+    if (d.ipnover) { const o = C.openings[d.ipnover]; if (o) beamOver(o, d.bp || 'IPN'); return }
     const s = S.v.k === 'item' && C.items[S.v.id]; if (!s || s.kind !== 'poutre') return;
     if (d.sprof && d.sprof !== s.p) { const P = PROF[d.sprof], sz = P.sizes.includes(+s.sz) ? +s.sz : P.sizes.reduce((a, x) => Math.abs(x - (+s.sz || 200)) < Math.abs(a - (+s.sz || 200)) ? x : a); commit('Profil modifié', () => put('items', { ...s, p: d.sprof, sz, bw: P.bw || s.bw || 0 })) }
   });

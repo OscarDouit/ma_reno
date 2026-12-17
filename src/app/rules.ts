@@ -102,8 +102,8 @@ export function checkAll() {
     const e = openRule(o);
     if (e) { out.push({ lvl: o.lvl, k: 'err', ref: { k: 'open', id: o.id }, x: o.x, y: o.y, msg: e }); continue }
     if (hasBeamOver(o)) continue;
-    if (openWarn(o)) out.push({ lvl: o.lvl, k: 'warn', ref: { k: 'open', id: o.id }, x: o.x, y: o.y, msg: 'Galandage dans un mur porteur sans IPN sur la porte et sa poche.' });
-    else if (inDrawnPorteur(o)) out.push({ lvl: o.lvl, k: 'warn', ref: { k: 'open', id: o.id }, x: o.x, y: o.y, msg: 'Ouverture dans un mur porteur sans IPN ni linteau au-dessus.' });
+    if (openWarn(o)) out.push({ lvl: o.lvl, k: 'warn', ref: { k: 'open', id: o.id }, x: o.x, y: o.y, msg: 'Galandage dans un mur porteur sans IPN ni poutre sur la porte et sa poche.' });
+    else if (inDrawnPorteur(o)) out.push({ lvl: o.lvl, k: 'warn', ref: { k: 'open', id: o.id }, x: o.x, y: o.y, msg: 'Ouverture dans un mur porteur sans linteau ni poutre au-dessus.' });
   }
   for (const s of Object.values(C.items || {})) if (s.kind === 'poutre') {
     const e = beamRule(s); if (e) out.push({ lvl: s.lvl, k: 'err', ref: { k: 'item', id: s.id }, x: (s.a[0] + s.b[0]) / 2, y: (s.a[1] + s.b[1]) / 2, msg: e });
@@ -112,10 +112,19 @@ export function checkAll() {
 }
 /** Repères au plan autour des éléments à revoir du niveau. */
 /** Anomalies d'un élément, à afficher en tête de sa fiche (même texte que la vérification du plan). */
+/** Boutons pour poser ce qui manque au-dessus d'une ouverture : linteau (petite ouverture, en premier) ou IPN (grande ouverture, galandage). */
+export function beamBtns(id, cls = 'b w') {
+  const o = C.openings[id]; if (!o) return '';
+  const big = o.kind === 'galandage' || (+o.w || .8) > LINTEAU_MAX;
+  const L = `<button class="${cls}" data-ipnover="${id}" data-bp="beton" title="Linteau béton, 20 cm d'appui de chaque côté">Poser un linteau</button>`, I = `<button class="${cls}" data-ipnover="${id}" data-bp="IPN" title="IPN acier, 20 cm d'appui de chaque côté">Poser un IPN</button>`;
+  return `<div class="row2 bmb">${big ? I + L : L + I}</div>`;
+}
+/** Au-delà de cette largeur (m), on propose d'abord l'IPN plutôt qu'un linteau. */
+export const LINTEAU_MAX = 1.2;
 export function issueBox(k, id) {
   const A = checkAll().filter(c => c.ref.k === k && c.ref.id === id); if (!A.length) return '';
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  return `<div class="chk iss">${A.map(c => `<div class="${c.k}"><i aria-hidden="true">!</i><span><b>${c.k === 'err' ? 'Mal placé' : 'À compléter'}</b>${esc(c.msg)}</span></div>`).join('')}</div>${A.some(c => c.k === 'warn') && k === 'open' && !S.ro ? `<button class="b w" data-ipnover="${esc(id)}" style="margin:0 0 4px">Poser un IPN au-dessus</button>` : ''}`;
+  return `<div class="chk iss">${A.map(c => `<div class="${c.k}"><i aria-hidden="true">!</i><span><b>${c.k === 'err' ? 'Mal placé' : 'À compléter'}</b>${esc(c.msg)}</span></div>`).join('')}</div>${A.some(c => c.k === 'warn') && k === 'open' && !S.ro ? beamBtns(id) : ''}`;
 }
 export function checkSvg(lid, u) {
   return checkAll().filter(c => c.lvl === lid).map(c => { const col = c.k === 'err' ? '#d8322a' : '#e08a00', r = 16 * u;
