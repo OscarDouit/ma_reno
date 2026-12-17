@@ -5,7 +5,7 @@
    c'est ce qui permet de les relier. */
 import { wfBlock, wfHist } from './wf';
 import { show } from './display';
-import { PH_W, COL_DEMOL, COL_NEUF, demolWalls, inState, keepAsDemol, newPh, opPh, phase, wPh } from './phase';
+import { phRow, PH_W, COL_DEMOL, COL_NEUF, demolWalls, inState, keepAsDemol, newPh, opPh, phase, wPh } from './phase';
 import { back, renderAll, sheet } from './panels';
 import { GRID } from './ref';
 import { commit, del, put } from './save';
@@ -198,8 +198,7 @@ export function vWall(w) {
   const k = w.k === 'porteur' ? 'porteur' : 'cloison';
   return `${back('Plan')}<p class="kick">${esc(lvlName(w.lvl))} · mur</p><h2>${WT[k].n}</h2>
   <div class="rt" style="margin-top:14px">${Object.entries(WT).map(([x, v]) => `<button data-wk="${x}" aria-pressed="${x === k}">${v.n}</button>`).join('')}</div>
-  <p class="note" style="margin:14px 0 6px;font-weight:600;color:var(--ink)">Statut</p><div class="rt phs">${Object.entries(PH_W).map(([x, n]) => `<button data-wph="${x}" class="ph-${x}" aria-pressed="${x === wPh(w)}"${S.ro ? ' disabled' : ''}>${n}</button>`).join('')}</div>
-  ${wfBlock(w)}
+  ${phRow('wph', PH_W, wPh(w), wfBlock(w))}
   ${wPh(w) === 'demol' && w.k === 'porteur' ? '<p class="note" style="margin-top:6px">Démolir un mur porteur : il faut une poutre (IPN) dimensionnée par un bureau d\'études et un étaiement pendant les travaux.</p>' : ''}
   <div class="fg">
    <label>Longueur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.01)}" inputmode="decimal" data-wf="len" value="${toU(wlen(w))}"></label>
@@ -255,7 +254,7 @@ export function vSide(v) {
   const where = v.out ? (nm.length ? 'Façade · ' + nm.join(', ') : 'Façade') : nm.length > 1 ? 'Entre ' + nm.join(' et ') : nm.length ? 'Bord de ' + nm[0] : 'Mur intérieur';
   return `${back('Plan')}<p class="kick">${esc(lvlName(v.lvl))} · ${v.out ? 'mur de façade' : 'mur intérieur'}</p><h2>${esc(where)}</h2>
   <div class="rt" style="margin-top:14px">${Object.entries(WT).map(([x, w]) => `<button data-sk="${x}" aria-pressed="${x === k}">${w.n}</button>`).join('')}</div>
-  ${v.out ? '' : `<p class="note" style="margin:14px 0 6px;font-weight:600;color:var(--ink)">Statut</p><div class="rt phs">${Object.entries(PH_W).map(([x, n]) => `<button data-sph="${x}" class="ph-${x}" aria-pressed="${x === 'garde'}"${S.ro ? ' disabled' : ''}>${n}</button>`).join('')}</div>`}
+  ${v.out ? '' : phRow('sph', PH_W, 'garde')}
   <div class="fg">
    <label>Longueur (${unit()})<input class="f" type="number" value="${toU(wlen(v))}" disabled></label>
    <label>Épaisseur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.02)}" max="${toU(.8)}" inputmode="decimal" data-sf="t" value="${toU(v.t)}"></label>

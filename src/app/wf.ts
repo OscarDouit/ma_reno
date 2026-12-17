@@ -5,7 +5,7 @@
 import { C, S, esc, levels, lvlName, meta } from './state';
 import { commit, put } from './save';
 import { mode } from '../account/session';
-import { PH_O, PH_S, PH_W, isStr, phOf, setPhase, inState } from './phase';
+import { PH_O, PH_S, PH_W, isStr, phOf, pill, setPhase, inState } from './phase';
 import { OK } from './openings';
 import { structName } from './struct';
 
@@ -35,15 +35,11 @@ export function setStep(x, sid) { const L = steps(typeOf(x)), s = L.find(q => q.
 export function setBlocked(x, v) { save(x, { blk: !!v, h: { b: !!v } }, v ? `${ticketName(x)} : bloqué` : `${ticketName(x)} : débloqué`) }
 
 const fdt = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' ' + new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-/** Bloc « Avancement » d'une fiche. */
+/** « Avancement » compact, à côté du statut : menu des étapes, étape suivante, drapeau bloqué. */
 export function wfBlock(x) {
   if (!isTicket(x)) return '';
   const L = steps(typeOf(x)), cur = stepOf(x), i = L.indexOf(cur), ro = S.ro ? ' disabled' : '', nx = L[i + 1];
-  return `<p class="note" style="margin:16px 0 6px;font-weight:600;color:var(--ink)">Avancement</p>
-  <div class="wfst">${L.map((s, j) => `<button data-wfs="${s.id}" aria-pressed="${s.id === cur.id}" class="${j < i ? 'past' : ''}" style="--c:${s.c}"${ro}>${esc(s.n)}</button>`).join('')}</div>
-  <div class="row2 wfact">${nx ? `<button class="b s" data-wfs="${nx.id}"${ro}>Passer à « ${esc(nx.n)} »</button>` : ''}<button class="b s${x.blk ? ' wfblk' : ''}" data-wfb="${x.blk ? 0 : 1}"${ro}>${x.blk ? 'Débloquer' : 'Signaler bloqué'}</button></div>
-  ${x.blk ? '<p class="note wfbn">Bloqué : en attente (artisan, matériau, autorisation…).</p>' : ''}
-`;
+  return `<label class="pl"><span>Avancement</span><span class="pw">${pill('wfs', L.map(s => [s.id, esc(s.n)]), cur.id, ` style="--c:${cur.c}" data-wf="1"`)}${nx ? `<button class="pbtn" data-wfs="${nx.id}" title="Passer à « ${esc(nx.n)} »" aria-label="Passer à « ${esc(nx.n)} »"${ro}>›</button>` : ''}<button class="pbtn${x.blk ? ' on' : ''}" data-wfb="${x.blk ? 0 : 1}" title="${x.blk ? 'Débloquer' : 'Signaler bloqué (en attente d\'un artisan, d\'un matériau…)'}" aria-pressed="${!!x.blk}"${ro}>⚑</button></span></label>${x.blk ? '<p class="note wfbn">Bloqué : en attente.</p>' : ''}`;
 }
 /** Historique complet des actions, tout en bas de la fiche, replié. */
 export function wfHist(x) {

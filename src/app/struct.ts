@@ -5,7 +5,7 @@
    Poteau : { id, lvl, kind:'poteau', x, y, p: matériau, c: côté de la section en m, notes, cond }
    Une poutre est dessinée sous le plafond du niveau où elle est posée (au plan : en pointillés, car au-dessus du plan de coupe). */
 import { wfBlock, wfHist } from './wf';
-import { PH_S, inState, newPh, sPh } from './phase';
+import { PH_S, inState, newPh, phRow, sPh } from './phase';
 import { back } from './panels';
 import { commit, put, toast } from './save';
 import { beamRule, issueBox } from './rules';
@@ -133,18 +133,18 @@ export function sDrag(d, p, u) {
   d.r = sMove(o, q.x - g[0], q.y - g[1]);
 }
 
-const stPh = s => `<p class="note" style="margin:14px 0 6px;font-weight:600;color:var(--ink)">Statut</p><div class="rt phs">${Object.entries(PH_S).map(([k, n]) => `<button data-stph="${k}" class="ph-${k}" aria-pressed="${k === sPh(s)}"${S.ro ? ' disabled' : ''}>${n}</button>`).join('')}</div>`;
+const stPh = s => phRow('stph', PH_S, sPh(s), wfBlock(s));
 export function vStruct(s) {
   const ro = S.ro ? ' disabled' : '';
   const sel = (k, opts, v) => `<select class="f" data-sf="${k}"${ro}>${opts.map(([a, b]) => `<option value="${a}"${String(a) === String(v) ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
-  if (s.kind === 'poteau') return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · structure</p><h2>${esc(structName(s))}</h2>${issueBox('item',s.id)}${stPh(s)}${wfBlock(s)}
+  if (s.kind === 'poteau') return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · structure</p><h2>${esc(structName(s))}</h2>${issueBox('item',s.id)}${stPh(s)}
   <div class="fg"><label>Matériau${sel('p', Object.entries(PMAT).map(([k, x]) => [k, x.n]), s.p)}</label>
    <label>Section (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.05)}" max="${toU(1)}" inputmode="decimal" data-sf="c" value="${toU(+s.c || .2)}"${ro}></label>
    <label class="full">Notes<textarea class="f" data-sf="notes" placeholder="Reprend la poutre du séjour, plot béton en pied…"${ro}>${esc(s.notes || '')}</textarea></label></div>
   <p class="note">Glissez le poteau pour le déplacer ; il s'accroche aux angles et aux murs.</p>
   ${S.ro ? '' : `<button class="del" data-idel="${esc(s.id)}">Supprimer ce poteau</button>`}${wfHist(s)}`;
   const P = PROF[s.p] || PROF.IPN, L = beamLen(s);
-  return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · structure</p><h2>${esc(structName(s))}</h2>${issueBox('item',s.id)}${stPh(s)}${wfBlock(s)}
+  return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · structure</p><h2>${esc(structName(s))}</h2>${issueBox('item',s.id)}${stPh(s)}
   <p class="lead">Longueur ${mm(L)} · largeur ${Math.round(beamW(s) * 1000)} mm</p>
   <div class="rt" style="margin-top:14px">${Object.entries(PROF).map(([k, x]) => `<button data-sprof="${k}" aria-pressed="${k === s.p}"${ro}>${esc(x.n)}</button>`).join('')}</div>
   <div class="fg"><label>Hauteur du profil${sel('sz', P.sizes.map(h => [h, h + ' mm']), +s.sz || 200)}</label>

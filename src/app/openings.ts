@@ -1,7 +1,7 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { wfBlock, wfHist } from './wf';
-import { PH_NOTE, PH_O, inState, newPh, opPh, wPh } from './phase';
+import { PH_O, inState, newPh, opPh, phRow, wPh } from './phase';
 import { back, pl } from './panels';
 import { commit, put, toast } from './save';
 import { box, mat } from './scene3d';
@@ -118,7 +118,7 @@ export function setDist(o,g,which,v){const w=g.w;let c;
 export const pushLeft=o=>{const s=o.side||1,hg=o.hinge?1:-1;return o.dir==='h'?hg*s>0:-hg*s>0};
 export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.sym==='glass'||+o.sill>0,G=opGeo(o,S.oview);
  return`${back('Plan')}<p class="kick">${esc(lvlName(o.lvl))} · ${esc(opWhere(o))}</p><h2>${esc(K.n)}</h2>${issueBox('open',o.id)}
- ${phBlock(o)}${wfBlock(o)}
+ ${phBlock(o)}
  ${['door','win'].map(t=>`<p class="note" style="margin:14px 0 0;font-weight:600;color:var(--ink)">${t==='door'?'Portes':'Fenêtres et vitrages'}</p><div class="okg">${Object.entries(OK).filter(([,x])=>x.t===t).map(([k,x])=>`<button data-okind="${k}" aria-pressed="${k===o.kind}">${opIcon(k)}<span>${esc(x.n)}</span></button>`).join('')}</div>`).join('')}
  <div class="fg f4">
   <label>Largeur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.3)}" inputmode="decimal" data-of="w" value="${toU(o.w)}"></label>
@@ -171,9 +171,8 @@ export function opMesh(o,y,H,det){const b=+o.sill||0,top=Math.min(H,b+(+o.h||2))
   if(K.sym==='leaf2'){leaf(-w/2+.02,w/2);leaf(w/2-.02,w/2)}else leaf((o.hinge?1:-1)*(w/2-.02),w-.04)}}
 
 /** Statut de l'ouverture : existante (conservée, à reprendre, à remplacer, à supprimer) ou à créer. */
-function phBlock(o){const ph=opPh(o),ro=S.ro?' disabled':'';
- return`<p class="note" style="margin:14px 0 6px;font-weight:600;color:var(--ink)">Statut</p><div class="rt phs">${Object.entries(PH_O).map(([k,n])=>`<button data-oph="${k}" class="ph-${k}" aria-pressed="${k===ph}"${ro}>${n}</button>`).join('')}</div>
- <p class="note" style="margin-top:6px">${PH_NOTE[ph]}${!o.ph&&o.exist==null?' (déduit de l\'ancien état : choisissez pour confirmer)':''}${ph==='neuf'&&opAt(o).ext?' En façade, une déclaration préalable en mairie est en général nécessaire.':''}</p>`}
+function phBlock(o){const ph=opPh(o);
+ return phRow('oph',PH_O,ph,wfBlock(o),!o.ph&&o.exist==null?'Déduit de l\'ancien état : choisissez pour confirmer':'')+(ph==='neuf'&&opAt(o).ext?'<p class="note" style="margin-top:6px">En façade, une déclaration préalable en mairie est en général nécessaire.</p>':'')}
 export function init(){
  document.addEventListener('click',e=>{const b=e.target.closest('[data-oph]');if(!b||S.ro||S.v.k!=='open')return;const o=C.openings[S.v.id];if(!o)return;const v=b.dataset.oph;
   if(opPh(o)===v&&o.ph)return;const n={...o,ph:v};delete n.exist;commit('Ouverture : '+PH_O[v].toLowerCase(),()=>put('openings',n));

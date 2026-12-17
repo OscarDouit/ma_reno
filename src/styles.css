@@ -440,3 +440,14 @@ button.lr.pgo{width:100%;display:flex}
 .wfcfg{display:grid;gap:6px;margin-bottom:8px}.wfr{display:flex;gap:6px;align-items:center}.wfr .f{flex:1;margin:0}.wfr input[type=color]{width:36px;height:36px;border:0;padding:0;background:none}
 .wfr button{width:36px;height:36px;border-radius:8px;border:1.5px solid var(--rule);background:var(--paper)}
 .wfhd{margin-top:18px}.wfhd summary small{color:var(--mute);font-weight:600;margin-left:6px}
+/* statut et avancement compacts */
+.pills{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin-top:14px}
+.pl{display:grid;gap:4px}.pl>span:first-child{font-size:12.5px;font-weight:600;color:var(--mute)}
+.pw{display:flex;gap:4px;align-items:center}
+.pill{appearance:none;-webkit-appearance:none;min-height:36px;padding:0 30px 0 12px;border-radius:999px;border:1.5px solid var(--rule);background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.5 6 8.5 10 4.5' fill='none' stroke='%2361646d' stroke-width='1.8'/%3E%3C/svg%3E") no-repeat right 11px center;font:inherit;font-size:14px;font-weight:700;color:var(--ink);cursor:pointer}
+.pill[data-ph="neuf"]{background-color:#d8322a;border-color:#d8322a;color:#fff}
+.pill[data-ph="demol"]{background-color:#e0b100;border-color:#e0b100}
+.pill[data-wf]{border-color:var(--c);box-shadow:inset 4px 0 0 var(--c)}
+.pbtn{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--rule);background:var(--paper);font-size:18px;font-weight:700;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.pbtn.on{background:#d8322a;border-color:#d8322a;color:#fff}
+.pills .wfbn{flex-basis:100%;margin:0}

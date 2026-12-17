@@ -62,7 +62,16 @@ export function phaseSvg(lid, u, band) {
   return o;
 }
 
+/** Menu compact (au lieu d'une rangée de boutons) : son choix est relayé comme un clic sur [data-<key>="valeur"]. */
+export const pill = (key, opts, cur, attrs = '') => `<select class="pill" data-pick="${key}"${attrs}${S.ro ? ' disabled' : ''}>${opts.map(([v, n]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
+/** Ligne « Statut » (+ « Avancement » à côté). */
+export const phRow = (key, labels, cur, extra = '', title = '') => `<div class="pills"><label class="pl"${title ? ` title="${title}"` : ''}><span>Statut</span>${pill(key, Object.entries(labels), cur, ` data-ph="${cur}"`)}</label>${extra}</div>`;
+
 export function init() {
+  document.addEventListener('change', e => {
+    const el = e.target, k = el.dataset && el.dataset.pick; if (!k) return;
+    const b = document.createElement('button'); b.hidden = true; b.setAttribute('data-' + k, el.value); el.after(b); b.click(); b.remove();
+  });
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-phase]'); if (!b) return; const p = b.dataset.phase; if (p === phase()) return;
     setPhase(p); S.selO = null; S.selW = null; S.multi = null;
