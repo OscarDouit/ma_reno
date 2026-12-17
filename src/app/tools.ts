@@ -1,5 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { phase } from './phase';
 import { openCalque, setLayer } from './calque';
 import { USE, cdevs, circs, cuse, devs, roomAt, ucol } from './elec';
 import { OK, opIcon, opens } from './openings';
@@ -26,7 +27,7 @@ function roomLeg(R,col=S.color){const n={},chip=(c,t,k)=>`<span class="lgr${k?' 
 /* Plan : petite légende repliable des types de pièces du niveau affiché (repliée par défaut sur téléphone). */
 const plegOpen=()=>{const v=localStorage.getItem('mareno-pleg');return v?v==='1':!compact()};
 function planLeg(){const R=roomsOf(S.lvl);if(!R.length)return'';const op=plegOpen();
- return`<div class="pleg lgb${op?'':' shut'}"><button class="plegt" data-pleg aria-expanded="${op}" title="${op?'Replier':'Afficher'} la légende des couleurs">${op?'Légende':'<i class="plegi"></i>Légende'}<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 4.5 6 8.5 10 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>${op?roomLeg(R,'type'):''}</div>`}
+ return`<div class="pleg lgb${op?'':' shut'}"><button class="plegt" data-pleg aria-expanded="${op}" title="${op?'Replier':'Afficher'} la légende des couleurs">${op?'Légende':'<i class="plegi"></i>Légende'}<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 4.5 6 8.5 10 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>${op?roomLeg(R,'type')+(phase()==='projet'?`<div class="phlg"><span><i style="background:#e0b100"></i>À supprimer / démolir</span><span><i style="background:#d8322a"></i>À créer / construire</span></div>`:''):''}</div>`}
 function legend(){const F=foc3(),fc=F&&F.k==='circ'?F.id:null,cur=fc&&C.circuits[fc],o=[];
  if(S.n3.e){const CL=circs().filter(c=>c.type!=='com'&&cdevs(c).length);
   if(cur)o.push(`<button class="lgx" data-c3="" title="Revoir tous les circuits" style="--c:${ucol(cur)}"><i></i><span>${esc(cur.n||'Circuit')}</span>${XI}</button>`);
@@ -85,7 +86,7 @@ export function toolsUI(){
  const L=levels(),t=$('#tools');
  if(!L.length||!S.ready){t.innerHTML='';$('#hint').innerHTML='';return}
  if(S.mode==='plan'){
-  const EL=NET(),lay=`<div class="grp" role="group" aria-label="Calque affiché"><button data-layer="archi" aria-pressed="${!EL}">Pièces</button><button data-layer="elec" aria-pressed="${S.layer==='elec'}">${IC.bolt}<span class="lbl">Électricité</span></button><button data-layer="plomb" aria-pressed="${PL()}">${IC.drop}<span class="lbl">Plomberie</span></button></div>`;
+  const EL=NET(),lay=`<div class="grp" role="group" aria-label="Calque affiché"><button data-layer="archi" aria-pressed="${!EL}">Pièces</button><button data-layer="elec" aria-pressed="${S.layer==='elec'}">${IC.bolt}<span class="lbl">Électricité</span></button><button data-layer="plomb" aria-pressed="${PL()}">${IC.drop}<span class="lbl">Plomberie</span></button></div><div class="grp phg" role="group" aria-label="État de la maison" title="Existant : la maison telle qu'achetée. Projet : après travaux (jaune = à supprimer, rouge = à créer)."><button data-phase="existant" aria-pressed="${phase()==='existant'}">Existant</button><button data-phase="projet" aria-pressed="${phase()==='projet'}">Projet</button></div>`;
   const wk=S.tool==='wall'&&!S.ro&&!EL?`<div class="grp wk" role="group" aria-label="Type de mur">${Object.entries(WT).map(([k,w])=>`<button data-wkind="${k}" aria-pressed="${(S.wallKind||'cloison')===k}" title="Tracer : ${w.n.toLowerCase()}"><i class="wsw ${k}"></i>${k==='porteur'?'Porteur':w.n}</button>`).join('')}${V.wc?`<label class="wlen" title="Tapez la longueur du prochain trait puis Entrée"><input data-wlen type="text" inputmode="decimal" enterkeyhint="done" placeholder="${fmtN(2.5)}" aria-label="Longueur du trait en ${UNITS[unit()].n.toLowerCase()}" autocomplete="off"><span>${unit()}</span></label>`:''}</div>`:'';
   const ok=(S.tool==='door'||S.tool==='win')&&!S.ro&&!EL?`<div class="tz-okp"><div class="grp okp" role="group" aria-label="Modèle à poser">${Object.entries(OK).filter(([,x])=>x.t===S.tool).map(([k,x])=>`<button data-okpick="${k}" aria-pressed="${(S.tool==='door'?S.lastDoor:S.lastWin)===k}" title="Poser : ${esc(x.n.toLowerCase())}">${opIcon(k)}<span>${esc(x.n)}</span></button>`).join('')}</div></div>`:'';
   const sk=S.tool==='struct'&&!S.ro&&!EL?`<div class="tz-okp"><div class="grp okp" role="group" aria-label="Élément à poser">${Object.entries(SK).map(([k,x])=>`<button data-skind="${k}" aria-pressed="${(S.structKind||'ipn')===k}"><span>${esc(x.n)}</span></button>`).join('')}</div></div>`:'';

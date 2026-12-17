@@ -4,6 +4,7 @@
    - Partir d'un point (angle, bout de mur, repère) : on pose un point de repère à la distance voulue.
    Les repères (par niveau, dans level.guides) servent de points d'accroche : murs, poutres, poteaux,
    pièces, portes et fenêtres s'y accrochent, ainsi qu'à leurs croisements avec les murs. */
+import { inState, opPh } from './phase';
 import { commit, put, toast } from './save';
 import { C, S, esc, fromU, unit, r3, roomsOf, rsides, uid } from './state';
 import { V } from './vars';
@@ -62,7 +63,7 @@ export function metreGeo(lid) {
   for (const w of m.inner) band(w.a, w.b, w.t);
   for (const w of wallsOf(lid)) if (!m.onFac.has(w.id)) band(w.a, w.b, Math.max(+w.t || .07, .02));
   // ouvertures : les deux tableaux, d'une face du mur à l'autre
-  for (const o of Object.values(C.openings || {})) if (o.lvl === lid) {
+  for (const o of Object.values(C.openings || {})) if (o.lvl === lid && inState(opPh(o))) {
     const B = opBand(o), c = B ? B.o : o, t = B ? B.T : T.int || DEF.int, h = o.dir === 'h', w = +o.w || .8;
     for (const e of [-w / 2, w / 2]) { const a = h ? [c.x + e, c.y - t / 2] : [c.x - t / 2, c.y + e], b = h ? [c.x + e, c.y + t / 2] : [c.x + t / 2, c.y + e]; segs.push([a, b]); pts.push(a, b, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]) }
   }

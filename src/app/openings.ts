@@ -1,5 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { PH_NOTE, PH_O, inState, newPh, opPh, wPh } from './phase';
 import { back, pl } from './panels';
 import { commit, put, toast } from './save';
 import { box, mat } from './scene3d';
@@ -33,7 +34,7 @@ export const OK={
 export const OMAT={'':'Non précisé',bois:'Bois',pvc:'PVC',alu:'Aluminium',acier:'Acier',mixte:'Bois-alu'};
 export const OGLZ={'':'Non précisé',simple:'Simple vitrage',double:'Double vitrage',triple:'Triple vitrage'};
 export const OSHUT={'':'Non précisé',aucun:'Aucun',battants:'Volets battants',roulants:'Volets roulants',persiennes:'Persiennes'};
-export const opens=lid=>Object.values(C.openings).filter(o=>o.lvl===lid);
+export const opens=lid=>Object.values(C.openings).filter(o=>o.lvl===lid&&inState(opPh(o)));
 // mur le plus proche d'un point : bords des pièces (hors terrasses)
 export function nearWall(p,w,lid=S.lvl,thr){thr=thr||Math.max(.35,18*V.vbP[2]/Math.max(1,$('#stage').clientWidth));let best=null;
  for(const r of roomsOf(lid)){if(r.type==='exterieur')continue;
@@ -41,7 +42,7 @@ export function nearWall(p,w,lid=S.lvl,thr){thr=thr||Math.max(.35,18*V.vbP[2]/Ma
    const al=dir==='h'?p.x:p.y,pe=dir==='h'?p.y:p.x;if(al<a0-.05||al>a1+.05)continue;const dd=Math.abs(pe-line);
    if(dd<thr&&(!best||dd<best.dd))best={dd,dir,line,a0,a1,al,side:pe<line?-1:1}}}
  // murs tracés trait par trait (seulement les horizontaux et verticaux)
- for(const w of Object.values(C.walls||{}).filter(x=>x.lvl===lid)){const h=Math.abs(w.a[1]-w.b[1])<.002,v=Math.abs(w.a[0]-w.b[0])<.002;if(!h&&!v)continue;
+ for(const w of Object.values(C.walls||{}).filter(x=>x.lvl===lid&&inState(wPh(x)))){const h=Math.abs(w.a[1]-w.b[1])<.002,v=Math.abs(w.a[0]-w.b[0])<.002;if(!h&&!v)continue;
   const dir=h?'h':'v',line=h?w.a[1]:w.a[0],a0=Math.min(h?w.a[0]:w.a[1],h?w.b[0]:w.b[1]),a1=Math.max(h?w.a[0]:w.a[1],h?w.b[0]:w.b[1]);
   const al=dir==='h'?p.x:p.y,pe=dir==='h'?p.y:p.x;if(al<a0-.05||al>a1+.05)continue;const dd=Math.abs(pe-line);
   if(dd<thr&&(!best||dd<best.dd-.01))best={dd,dir,line,a0,a1,al,side:pe<line?-1:1}}
@@ -99,8 +100,8 @@ export function placeOpen(p){const kind=S.tool==='door'?S.lastDoor:S.lastWin,K=O
  if(!nw){toast('Touchez un mur pour y placer l\'ouverture',false);return}
  const no=openRule({lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y});if(no){toast(no,false);return}
  const id=uid('o');S.selO=id;S.sel=null;S.v={k:'open',id};
- const wn=openWarn({lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y});
- commit(K.n+' ajoutée'+(wn?' · mur porteur : prévoir l\'IPN sur la porte et sa poche':''),()=>put('openings',{id,lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y,w:K.w,h:K.h,sill:K.s,hinge:0,side:nw.side,cond:'renover',notes:''}))}
+ const ph=newPh(),wn=ph==='neuf'&&openWarn({lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y});
+ commit(K.n+' ajoutée'+(wn?' · mur porteur : prévoir l\'IPN sur la porte et sa poche':''),()=>put('openings',{id,lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y,w:K.w,h:K.h,sill:K.s,hinge:0,side:nw.side,ph,notes:''}))}
 // repères « gauche / droite » : vus depuis l'intérieur de la pièce, face au mur
 export function opGeo(o,rid){const rs=roomsOf(o.lvl).filter(r=>r.type!=='exterieur'&&onWall(o,r));if(!rs.length)return null;
  const h=o.dir==='h',side=o.side||1;
@@ -116,6 +117,7 @@ export function setDist(o,g,which,v){const w=g.w;let c;
 export const pushLeft=o=>{const s=o.side||1,hg=o.hinge?1:-1;return o.dir==='h'?hg*s>0:-hg*s>0};
 export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.sym==='glass'||+o.sill>0,G=opGeo(o,S.oview);
  return`${back('Plan')}<p class="kick">${esc(lvlName(o.lvl))} · ${esc(opWhere(o))}</p><h2>${esc(K.n)}</h2>${issueBox('open',o.id)}
+ ${phBlock(o)}
  ${['door','win'].map(t=>`<p class="note" style="margin:14px 0 0;font-weight:600;color:var(--ink)">${t==='door'?'Portes':'Fenêtres et vitrages'}</p><div class="okg">${Object.entries(OK).filter(([,x])=>x.t===t).map(([k,x])=>`<button data-okind="${k}" aria-pressed="${k===o.kind}">${opIcon(k)}<span>${esc(x.n)}</span></button>`).join('')}</div>`).join('')}
  <div class="fg f4">
   <label>Largeur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.3)}" inputmode="decimal" data-of="w" value="${toU(o.w)}"></label>
@@ -137,12 +139,11 @@ export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.
  <div class="fg"><label>Menuiserie<select class="f" data-of="mat">${Object.entries(OMAT).map(([k,v])=>`<option value="${k}"${k===(o.mat||'')?' selected':''}>${v}</option>`).join('')}</select></label>
  ${K.glass?`<label>Vitrage<select class="f" data-of="glz">${Object.entries(OGLZ).map(([k,v])=>`<option value="${k}"${k===(o.glz||'')?' selected':''}>${v}</option>`).join('')}</select></label>`:'<span></span>'}
  ${K.ext?`<label>Volets<select class="f" data-of="shut">${Object.entries(OSHUT).map(([k,v])=>`<option value="${k}"${k===(o.shut||'')?' selected':''}>${v}</option>`).join('')}</select></label><span></span>`:''}</div>
- <p class="note" style="margin:18px 0 6px;font-weight:600;color:var(--ink)">Ouverture</p><div class="rt" style="margin-bottom:6px"><button data-oexist="1" aria-pressed="${o.exist===true}"${S.ro?' disabled':''}>Existante</button><button data-oexist="0" aria-pressed="${o.exist===false}"${S.ro?' disabled':''}>À créer</button></div>${o.exist==null?'<p class="note" style="margin-top:0">Non précisé : comptée comme existante dans le budget.</p>':o.exist===false&&opAt(o).ext?'<p class="note" style="margin-top:0">Créer une ouverture en façade change l\'aspect extérieur : une déclaration préalable en mairie est en général nécessaire.</p>':''}
- <div class="fg"><label>État<select class="f" data-of="cond">${Object.entries({renover:'À remplacer',rafraichir:'À reprendre',bon:'Bon état'}).map(([k,v])=>`<option value="${k}"${k===o.cond?' selected':''}>${v}</option>`).join('')}</select></label><span></span>
+
+ <div class="fg">
  <label class="full">Notes<textarea class="f" data-of="notes" placeholder="${win?'Simple vitrage bois, volets battants, à motoriser…':'Porte isoplane, serrure 3 points, à décaler…'}">${esc(o.notes||'')}</textarea></label></div>
- <div class="row2" style="margin-top:12px"><button class="b s" data-odup="${esc(o.id)}">Dupliquer</button>${(()=>{const bm=beamOverOf(o);const nm=bm&&(bm.p==='beton'?'le linteau':bm.p==='bois'?'la poutre':"l'IPN");return bm?`<button class="b s" data-iview="${esc(bm.id)}">Voir ${nm}</button>${S.ro?'':`<button class="b s" data-idel="${esc(bm.id)}">Supprimer ${nm}</button>`}`:''})()}</div>${!beamOverOf(o)&&!o.exist&&(onBearing(o)||openWarn(o))&&!S.ro&&!issueBox('open',o.id).includes('data-ipnover')?beamBtns(o.id,'b s'):''}
- ${o.exist&&!beamOverOf(o)&&onBearing(o)?'<p class="note">Ouverture existante : son linteau est déjà en place.</p>':''}
- ${o.exist&&!beamOverOf(o)?'':openWarn(o)?`<p class="note" style="color:var(--ink)"><b>Structure :</b> ${esc(openWarn(o))}</p>`:onBearing(o)?'<p class="note">Ouverture dans un mur porteur : il faut un linteau (porte, petite fenêtre) ou un IPN / une poutre (grande ouverture) au-dessus, dimensionné par un maçon ou un bureau d\'études.</p>':''}
+ <div class="row2" style="margin-top:12px"><button class="b s" data-odup="${esc(o.id)}">Dupliquer</button>${(()=>{const bm=beamOverOf(o);const nm=bm&&(bm.p==='beton'?'le linteau':bm.p==='bois'?'la poutre':"l'IPN");return bm?`<button class="b s" data-iview="${esc(bm.id)}">Voir ${nm}</button>${S.ro?'':`<button class="b s" data-idel="${esc(bm.id)}">Supprimer ${nm}</button>`}`:''})()}</div>${!beamOverOf(o)&&opPh(o)==='neuf'&&(onBearing(o)||openWarn(o))&&!S.ro&&!issueBox('open',o.id).includes('data-ipnover')?beamBtns(o.id,'b s'):''}
+ ${opPh(o)!=='neuf'&&!beamOverOf(o)?'':openWarn(o)?`<p class="note" style="color:var(--ink)"><b>Structure :</b> ${esc(openWarn(o))}</p>`:onBearing(o)?'<p class="note">Ouverture dans un mur porteur : il faut un linteau (porte, petite fenêtre) ou un IPN / une poutre (grande ouverture) au-dessus, dimensionné par un maçon ou un bureau d\'études.</p>':''}
  <button class="del" data-odel="${esc(o.id)}">Supprimer ${K.t==='door'&&K.sym!=='none'?'cette porte':'cette ouverture'}</button>
  <p class="note">Glissez l'ouverture le long des murs pour la déplacer ; les flèches la décalent de 1 cm (Maj : 10 cm).</p>`}
 // 3D : mur découpé autour des ouvertures
@@ -168,7 +169,13 @@ export function opMesh(o,y,H,det){const b=+o.sill||0,top=Math.min(H,b+(+o.h||2))
   const leaf=(at,len)=>h?box(.035,top-b,len,lm,o.x+at,yc,o.y+s*len/2):box(len,top-b,.035,lm,o.x+s*len/2,yc,o.y+at);
   if(K.sym==='leaf2'){leaf(-w/2+.02,w/2);leaf(w/2-.02,w/2)}else leaf((o.hinge?1:-1)*(w/2-.02),w-.04)}}
 
+/** Statut de l'ouverture : existante (conservée, à reprendre, à remplacer, à supprimer) ou à créer. */
+function phBlock(o){const ph=opPh(o),ro=S.ro?' disabled':'';
+ return`<p class="note" style="margin:14px 0 6px;font-weight:600;color:var(--ink)">Statut</p><div class="rt phs">${Object.entries(PH_O).map(([k,n])=>`<button data-oph="${k}" class="ph-${k}" aria-pressed="${k===ph}"${ro}>${n}</button>`).join('')}</div>
+ <p class="note" style="margin-top:6px">${PH_NOTE[ph]}${!o.ph&&o.exist==null?' (déduit de l\'ancien état : choisissez pour confirmer)':''}${ph==='neuf'&&opAt(o).ext?' En façade, une déclaration préalable en mairie est en général nécessaire.':''}</p>`}
 export function init(){
- document.addEventListener('click',e=>{const b=e.target.closest('[data-oexist]');if(!b||S.ro||S.v.k!=='open')return;const o=C.openings[S.v.id];if(!o)return;const v=b.dataset.oexist==='1';
-  if(o.exist===v)return;commit(v?'Ouverture existante':'Ouverture à créer',()=>put('openings',{...o,exist:v}));import('./panels').then(m=>m.sheet());import('./plan').then(m=>m.drawPlan())});
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-oph]');if(!b||S.ro||S.v.k!=='open')return;const o=C.openings[S.v.id];if(!o)return;const v=b.dataset.oph;
+  if(opPh(o)===v&&o.ph)return;const n={...o,ph:v};delete n.exist;commit('Ouverture : '+PH_O[v].toLowerCase(),()=>put('openings',n));
+  if(!inState(v)){S.selO=null;S.v={k:'home'};toast(v==='neuf'?'Ouverture à créer : visible en mode Projet':'Ouverture à supprimer : visible en jaune en mode Projet',true)}
+  import('./panels').then(m=>m.sheet());import('./plan').then(m=>m.drawPlan())});
 }

@@ -3,6 +3,7 @@
    Un mur : { id, lvl, a:[x,y], b:[x,y], k:'cloison'|'porteur', t: épaisseur en m }.
    Les extrémités s'accrochent aux autres murs (bouts et milieu de trait) et aux angles des pièces :
    c'est ce qui permet de les relier. */
+import { PH_W, COL_DEMOL, COL_NEUF, demolWalls, inState, keepAsDemol, newPh, opPh, phase, wPh } from './phase';
 import { back, renderAll, sheet } from './panels';
 import { GRID } from './ref';
 import { commit, del, put } from './save';
@@ -21,7 +22,7 @@ import { polyArea, signedArea, simplify } from './geom';
 function wcommit(msg, fn, lid = S.lvl) { let made = 0; commit('', () => { fn(); made = autoRooms(lid) }); toast(made ? `${msg} · ${made > 1 ? made + ' pièces créées' : 'pièce créée'}` : msg) }
 
 export const WT = { cloison: { n: 'Cloison', t: .07 }, porteur: { n: 'Mur porteur', t: .2 } };
-export const wallsOf = lid => Object.values(C.walls || {}).filter(w => w.lvl === lid);
+export const wallsOf = lid => Object.values(C.walls || {}).filter(w => w.lvl === lid && inState(wPh(w)));
 export const wlen = w => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
 const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < .002;
 /** Pas d'accroche à la souris : 1 cm (les murs se règlent au centimètre). */
@@ -100,7 +101,7 @@ export function wallUnder(o) {
 export function wallOpens(w) {
   const L = wlen(w); if (L < .01) return [];
   const ux = (w.b[0] - w.a[0]) / L, uy = (w.b[1] - w.a[1]) / L;
-  return Object.values(C.openings).filter(o => o.lvl === w.lvl && wallUnder(o) === w).map(o => {
+  return Object.values(C.openings).filter(o => o.lvl === w.lvl && inState(opPh(o)) && wallUnder(o) === w).map(o => {
     const c = (o.x - w.a[0]) * ux + (o.y - w.a[1]) * uy, ow = +o.w || .8;
     return { t0: Math.max(0, c - ow / 2), t1: Math.min(L, c + ow / 2), sill: +o.sill || 0, h: +o.h || 2.04 };
   }).filter(q => q.t1 > q.t0).sort((a, b) => a.t0 - b.t0);
@@ -123,9 +124,16 @@ export function wallsSvg(lid, u, ghost) {
     if (!ghost) o += `<line ${L} stroke="transparent" stroke-width="${Math.max(t, 16 * u)}"/>`;
     if (sel) o += `<line ${L} stroke="var(--acc)" stroke-width="${t + 7 * u}"/>`;
     // une cloison se dessine comme les murs des pièces (trait plein) ; un porteur garde ses hachures
-    if (!sh) o += P ? `<line ${L} stroke="#16171b" stroke-width="${t + 2.4 * u}"/><line ${L} stroke="url(#hpw)" stroke-width="${Math.max(u, t - 2.4 * u)}"/>`
-      : `<line ${L} stroke="#16171b" stroke-width="${Math.max(t, 2 * u)}"/>`;
+    const ink = !ghost && phase() === 'projet' && wPh(w) === 'neuf' ? COL_NEUF : '#16171b';
+    if (!sh) o += P ? `<line ${L} stroke="${ink}" stroke-width="${t + 2.4 * u}"/><line ${L} stroke="url(#hpw)" stroke-width="${Math.max(u, t - 2.4 * u)}"/>`
+      : `<line ${L} stroke="${ink}" stroke-width="${Math.max(t, 2 * u)}"/>`;
+    else if (ink !== '#16171b') o += `<line ${L} stroke="${ink}" stroke-opacity=".55" stroke-width="${Math.max(t, 2 * u)}"/>`;
     o += '</g>';
+  }
+  // en projet : murs à démolir, en jaune (convention des plans de travaux), toujours cliquables
+  if (!ghost && phase() === 'projet') for (const w of demolWalls(lid)) {
+    const t = Math.max(+w.t || WT[w.k]?.t || .07, 2 * u), L = `x1="${w.a[0]}" y1="${w.a[1]}" x2="${w.b[0]}" y2="${w.b[1]}" stroke-linecap="butt"`;
+    o += `<g data-wall="${esc(w.id)}" style="cursor:pointer"><line ${L} stroke="transparent" stroke-width="${Math.max(t, 16 * u)}"/>${w.id === S.selW ? `<line ${L} stroke="var(--acc)" stroke-width="${t + 7 * u}"/>` : ''}<line ${L} stroke="${COL_DEMOL}" stroke-opacity=".9" stroke-width="${t}"/><line ${L} stroke="#16171b" stroke-width="${1.2 * u}" stroke-dasharray="${6 * u} ${4 * u}"/></g>`;
   }
   const s = !ghost && S.selW && ws.find(w => w.id === S.selW);
   if (s && S.tool === 'select') {
@@ -160,7 +168,7 @@ export function addWall(q) {
   if (Math.hypot(b[0] - a[0], b[1] - a[1]) < .005) return true;
   const k = S.wallKind || 'cloison', id = uid('w');
   const joined = !!q.j; // rejoint un autre mur ou le point de départ : la chaîne s'arrête
-  wcommit(k === 'porteur' ? 'Mur porteur ajouté' : 'Cloison ajoutée', () => put('walls', { id, lvl: S.lvl, a: [r3(a[0]), r3(a[1])], b: [r3(b[0]), r3(b[1])], k, t: WT[k].t }));
+  wcommit(k === 'porteur' ? 'Mur porteur ajouté' : 'Cloison ajoutée', () => put('walls', { id, lvl: S.lvl, a: [r3(a[0]), r3(a[1])], b: [r3(b[0]), r3(b[1])], k, t: WT[k].t, ph: newPh() }));
   V.wc.a = b; V.wc.last = id;
   return joined;
 }
@@ -188,6 +196,8 @@ export function vWall(w) {
   const k = w.k === 'porteur' ? 'porteur' : 'cloison';
   return `${back('Plan')}<p class="kick">${esc(lvlName(w.lvl))} · mur</p><h2>${WT[k].n}</h2>
   <div class="rt" style="margin-top:14px">${Object.entries(WT).map(([x, v]) => `<button data-wk="${x}" aria-pressed="${x === k}">${v.n}</button>`).join('')}</div>
+  <p class="note" style="margin:14px 0 6px;font-weight:600;color:var(--ink)">Statut</p><div class="rt phs">${Object.entries(PH_W).map(([x, n]) => `<button data-wph="${x}" class="ph-${x}" aria-pressed="${x === wPh(w)}"${S.ro ? ' disabled' : ''}>${n}</button>`).join('')}</div>
+  ${wPh(w) === 'demol' && w.k === 'porteur' ? '<p class="note" style="margin-top:6px">Démolir un mur porteur : il faut une poutre (IPN) dimensionnée par un bureau d\'études et un étaiement pendant les travaux.</p>' : ''}
   <div class="fg">
    <label>Longueur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.01)}" inputmode="decimal" data-wf="len" value="${toU(wlen(w))}"></label>
    <label>Épaisseur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.02)}" max="${toU(.8)}" inputmode="decimal" data-wf="t" value="${toU(+w.t || WT[k].t)}"></label>
@@ -283,7 +293,7 @@ export function moveSide(v, off) {
     rooms.push({ ...r, ...fromPoly(R) });
   }
   for (const w of wallsOf(v.lvl)) { const a = onSeg(w.a), b = onSeg(w.b); if (a || b) walls.push({ ...w, a: a ? mv(w.a) : w.a, b: b ? mv(w.b) : w.b }) }
-  for (const o of Object.values(C.openings || {})) if (o.lvl === v.lvl && onSeg([o.x, o.y]) && (o.dir === 'h') === (Math.abs(u[0]) > Math.abs(u[1]))) { const q = mv([o.x, o.y]); openings.push({ ...o, x: q[0], y: q[1] }) }
+  for (const o of Object.values(C.openings || {})) if (o.lvl === v.lvl && inState(opPh(o)) && onSeg([o.x, o.y]) && (o.dir === 'h') === (Math.abs(u[0]) > Math.abs(u[1]))) { const q = mv([o.x, o.y]); openings.push({ ...o, x: q[0], y: q[1] }) }
   // poutre logée dans ce mur : elle suit
   const items = Object.values(C.items || {}).filter(x => x.lvl === v.lvl && x.kind === 'poutre' && x.a && onLine(x.a) && onLine(x.b) && Math.min(tOf(x.a), tOf(x.b)) < L && Math.max(tOf(x.a), tOf(x.b)) > 0).map(x => ({ ...x, a: mv(x.a), b: mv(x.b) }));
   return { rooms, walls, openings, items };
@@ -327,13 +337,14 @@ export function wallSide(w) {
   const on = S0.reduce((a, s) => a + Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), 0); if (on < .5 * wlen(w)) return null;
   return { k: 'side', lvl: w.lvl, a: w.a, b: w.b, out: S0.some(s => s.out) ? 1 : 0, t: +w.t || WT[w.k].t, rids: [...new Set(S0.map(s => s.rid))], wid: w.id };
 }
-export function delWall(id) { S.selW = null; S.v = { k: 'home' }; commit('Mur supprimé', () => del('walls', id)) }
+export function delWall(id) { const w = C.walls[id]; S.selW = null; S.v = { k: 'home' }; if (w && keepAsDemol(w)) { commit('Mur à démolir (en jaune)', () => put('walls', { ...w, ph: 'demol' })); return } commit('Mur supprimé', () => del('walls', id)) }
 
 export function init() {
   document.addEventListener('click', e => {
     const sk = e.target.closest('[data-sk]');
     if (sk && !S.ro && S.v.k === 'side') { const v = S.v, k = sk.dataset.sk; if (k !== sideKind(v)) sideToWall(v, k, v.out ? v.t : WT[k].t); return }
-    const b = e.target.closest('[data-wk],[data-wdel]'); if (!b || S.ro) return; const d = b.dataset, w = C.walls[S.selW];
+    const b = e.target.closest('[data-wk],[data-wdel],[data-wph]'); if (!b || S.ro) return; const d = b.dataset, w = C.walls[S.selW];
+    if (d.wph && w && wPh(w) !== d.wph) { commit('Mur : ' + PH_W[d.wph].toLowerCase(), () => put('walls', { ...w, ph: d.wph })); if (!inState(d.wph)) { S.selW = null; S.v = { k: 'home' } } import('./panels').then(m => m.sheet()); import('./plan').then(m => m.drawPlan()); return }
     if (d.wdel) { delWall(d.wdel); return }
     if (d.wk && w && w.k !== d.wk) { const no = wallKindRule(w, d.wk); if (no) { toast(no, false); return } }
     if (d.wk && w && w.k !== d.wk) commit(d.wk === 'porteur' ? 'Mur passé en porteur' : 'Mur passé en cloison', () => put('walls', { ...w, k: d.wk, t: WT[d.wk].t }));

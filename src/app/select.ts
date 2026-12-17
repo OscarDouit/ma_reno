@@ -3,6 +3,7 @@
    - de gauche à droite : ce qui est entièrement dans le cadre ;
    - de droite à gauche : tout ce que le cadre touche.
    La sélection (S.multi) se supprime d'un coup (Suppr ou bouton de la fiche). */
+import { inState, keepAsDemol, opPh } from './phase';
 import { commit, del, put } from './save';
 import { C, S, esc, lvlName, rpts, roomsOf } from './state';
 import { wallsOf } from './walls';
@@ -36,7 +37,7 @@ export function boxPick(lid, a, b) {
   const R = { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) }, win = b.x >= a.x, M = emptyMulti();
   for (const r of roomsOf(lid)) if (polyPick(rpts(r), R, win)) M.rooms.push(r.id);
   for (const w of wallsOf(lid)) if (segPick(w.a, w.b, R, win)) M.walls.push(w.id);
-  for (const o of Object.values(C.openings || {})) if (o.lvl === lid) { const h = o.dir === 'h', w = (+o.w || .8) / 2, A = h ? [o.x - w, o.y] : [o.x, o.y - w], B = h ? [o.x + w, o.y] : [o.x, o.y + w]; if (segPick(A, B, R, win)) M.openings.push(o.id) }
+  for (const o of Object.values(C.openings || {})) if (o.lvl === lid && inState(opPh(o))) { const h = o.dir === 'h', w = (+o.w || .8) / 2, A = h ? [o.x - w, o.y] : [o.x, o.y - w], B = h ? [o.x + w, o.y] : [o.x, o.y + w]; if (segPick(A, B, R, win)) M.openings.push(o.id) }
   for (const it of itemsOf(lid)) {
     let ok = false;
     if (isStair(it)) { const g = stairOf(it); ok = polyPick([[g.x0, g.y0], [g.x1, g.y0], [g.x1, g.y1], [g.x0, g.y1]], R, win) }
@@ -61,9 +62,9 @@ export function delMulti() {
   const M = S.multi; if (!M || S.ro) return; const lid = S.v.lvl || S.lvl, n = multiCount(M);
   S.multi = null; S.v = { k: 'home' };
   commit(n > 1 ? `${n} éléments supprimés` : 'Élément supprimé', () => {
-    for (const id of M.openings) del('openings', id);
+    for (const id of M.openings) { const o = C.openings[id]; if (o && keepAsDemol(o)) put('openings', { ...o, ph: 'demol' }); else del('openings', id) }
     for (const id of M.items) del('items', id);
-    for (const id of M.walls) del('walls', id);
+    for (const id of M.walls) { const w = C.walls[id]; if (w && keepAsDemol(w)) put('walls', { ...w, ph: 'demol' }); else del('walls', id) }
     // pièces : comme une suppression simple, murs qui les entouraient compris
     for (const id of M.rooms) { const r = C.rooms[id]; if (!r) continue; const { gone, cut } = wallCuts(r); del('rooms', id); for (const w of gone) del('walls', w.id); for (const w of cut) put('walls', w) }
     delAnnots(lid, M.guides, M.dims, true);

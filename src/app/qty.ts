@@ -9,6 +9,7 @@ import { hsp, lowH } from './surfaces';
 import { ceilAt, roofModel } from './elev';
 import { OK, opens } from './openings';
 import { beamOverOf, opAt } from './rules';
+import { opPh, wPh } from './phase';
 import { PROF } from './struct';
 import { EK } from './elec';
 import { PK } from './plomb';
@@ -38,6 +39,12 @@ export const POSTES_O = [
   { id: 'opipn', n: 'Ouverture créée dans un mur porteur, avec IPN', lot: 'demol', u: 'u', f: 900, mo: 2800, m: 'opipn', warn: 1 },
   { id: 'betud', n: 'Étude de structure (bureau d\'études)', lot: 'demol', u: 'u', f: 0, mo: 900, m: 'betud', pro: 1 },
   { id: 'opfac', n: 'Ouverture créée en façade', lot: 'demol', u: 'u', f: 300, mo: 1900, m: 'opfac', warn: 1 },
+  { id: 'opbou', n: 'Ouverture supprimée (rebouchée)', lot: 'demol', u: 'u', f: 90, mo: 450, m: 'opbou' },
+  { id: 'oprep', n: 'Menuiseries reprises (révision, peinture)', lot: 'menu', u: 'u', f: 25, mo: 95, m: 'oprep' },
+  { id: 'clneuf', n: 'Cloisons à construire', lot: 'iso', u: 'm²', f: 25, mo: 35, m: 'clneuf', tva: .1 },
+  { id: 'mpneuf', n: 'Murs porteurs à construire (maçonnerie)', lot: 'autre', u: 'm²', f: 45, mo: 95, m: 'mpneuf' },
+  { id: 'demcl', n: 'Cloisons à démolir (et évacuation)', lot: 'demol', u: 'm²', f: 4, mo: 30, m: 'demcl' },
+  { id: 'demmp', n: 'Murs porteurs à démolir (avec étaiement)', lot: 'demol', u: 'm²', f: 40, mo: 260, m: 'demmp', warn: 1 },
   { id: 'pint', n: 'Portes intérieures (bloc-porte)', lot: 'menu', u: 'u', f: 180, mo: 170, m: 'pint' },
   { id: 'fen', n: 'Fenêtres et portes-fenêtres', lot: 'menu', u: 'm²', f: 520, mo: 230, m: 'fen' },
   { id: 'pent', n: 'Porte d\'entrée', lot: 'menu', u: 'u', f: 1400, mo: 400, m: 'pent' },
@@ -57,7 +64,8 @@ const perim = P => P.reduce((s, p, i) => s + len(p, P[(i + 1) % P.length]), 0);
 /** Ouvertures posées sur le contour d'une pièce (au plan, sur ses côtés). */
 function roomOpens(r) {
   const P = rpts(r), out = [];
-  for (const o of opens(r.lvl)) {
+  for (const o of Object.values(C.openings || {})) {
+    if (o.lvl !== r.lvl || opPh(o) === 'demol') continue; // la maison après travaux
     const h = o.dir === 'h';
     for (let i = 0; i < P.length; i++) {
       const a = P[i], b = P[(i + 1) % P.length];
@@ -102,13 +110,15 @@ export function measureHouse() {
   return { fac: Math.max(0, fac), toit };
 }
 
-/** Ouvertures de la maison : percements à créer et menuiseries à poser ou remplacer. */
+/** Ouvertures et murs tracés de la maison, d'après leur statut : percements, rebouchages, menuiseries, cloisons et murs à construire ou démolir. */
 export function measureOps() {
-  const M = { opcl: 0, oplin: 0, opipn: 0, betud: 0, opfac: 0, pint: 0, fen: 0, pent: 0 };
+  const M = { opcl: 0, oplin: 0, opipn: 0, betud: 0, opfac: 0, opbou: 0, oprep: 0, pint: 0, fen: 0, pent: 0, clneuf: 0, mpneuf: 0, demcl: 0, demmp: 0 };
   for (const o of Object.values(C.openings || {})) {
     if (!C.levels[o.lvl]) continue;
-    const d = opDims(o), K = d.K, cr = o.exist === false;
-    if (cr) {
+    const d = opDims(o), K = d.K, ph = opPh(o);
+    if (ph === 'demol') { M.opbou++; continue }
+    if (ph === 'reprise') { if (K.sym !== 'none') M.oprep++; continue }
+    if (ph === 'neuf') {
       const W = opAt(o);
       if (W.ext) M.opfac++;
       else if (W.porteur === true) {
@@ -116,10 +126,16 @@ export function measureOps() {
         if (ipn) { M.opipn++; M.betud++ } else M.oplin++;
       } else M.opcl++;
     }
-    if (!cr && o.cond !== 'renover') continue;
+    if (ph !== 'neuf' && ph !== 'remplace') continue;
     if (o.kind === 'entree') M.pent++;
     else if (K.glass && K.ext) M.fen += d.w * d.h;
     else if (K.t === 'door' && K.sym !== 'none' && o.kind !== 'garage') M.pint++;
+  }
+  for (const w of Object.values(C.walls || {})) {
+    const l = C.levels[w.lvl]; if (!l) continue;
+    const ph = wPh(w), A = len(w.a, w.b) * (+l.h || 2.5), P = w.k === 'porteur';
+    if (ph === 'neuf') M[P ? 'mpneuf' : 'clneuf'] += A;
+    else if (ph === 'demol') { M[P ? 'demmp' : 'demcl'] += A; if (P) M.betud++ }
   }
   return M;
 }
@@ -134,7 +150,7 @@ export function price(id, c = qcfg()) {
   return { f: f ?? P.f, mo: mo ?? P.mo };
 }
 /** TVA : 10 % pour un artisan dans un logement de plus de 2 ans (5,5 % pour l'isolation) ; 20 % sur les matériaux achetés soi-même. */
-export const tvaPro = P => P.lot === 'iso' ? .055 : .1;
+export const tvaPro = P => P.tva ?? (P.lot === 'iso' ? .055 : .1);
 export const TVA_MOI = .2;
 const keyOf = (r, P) => (r ? r.id : 'maison') + '|' + P.id;
 /** Qui fait : 'moi' ou 'pro' (ligne, sinon lot, sinon choix par défaut). */
@@ -194,9 +210,9 @@ export function vQty() {
       ${my.map(x => lineRow(x, ro)).join('')}</details>`;
     }
   }
-  const ol = L.filter(x => POSTES_O.includes(x.P)), nu = Object.values(C.openings || {}).filter(o => C.levels[o.lvl] && o.exist == null).length;
-  h += `<h3>Ouvertures</h3>${ol.length ? ol.map(x => lineRow(x, ro)).join('') : '<p class="note">Aucune ouverture à créer ni menuiserie à remplacer.</p>'}
-  <p class="note">D'après la fiche de chaque porte et fenêtre : « À créer » compte le percement (cloison, mur porteur avec linteau ou IPN, façade) ; l'état « À remplacer » compte la menuiserie.${nu ? ` ${nu} ouverture${nu > 1 ? 's' : ''} sans précision (existante ou à créer) ${nu > 1 ? 'sont comptées' : 'est comptée'} comme existante${nu > 1 ? 's' : ''}.` : ''}</p>`;
+  const ol = L.filter(x => POSTES_O.includes(x.P)), nu = Object.values(C.openings || {}).filter(o => C.levels[o.lvl] && !o.ph && o.exist == null).length;
+  h += `<h3>Ouvertures et murs</h3>${ol.length ? ol.map(x => lineRow(x, ro)).join('') : '<p class="note">Aucune ouverture à créer ni menuiserie à remplacer.</p>'}
+  <p class="note">D'après le statut de chaque porte, fenêtre et mur tracé : « À créer » compte le percement (cloison, mur porteur avec linteau ou IPN, façade) et la menuiserie ; « À remplacer » la menuiserie ; « À supprimer » le rebouchage ; murs « À construire » et « À démolir » sur leur hauteur d'étage.${nu ? ` ${nu} ouverture${nu > 1 ? 's ont' : ' a'} un statut déduit de l'ancien état : vérifiez-le dans leur fiche.` : ''}</p>`;
   const mh = L.filter(x => POSTES_M.includes(x.P));
   if (mh.length) h += `<h3>Maison entière</h3>${mh.map(x => lineRow(x, ro)).join('')}`;
   h += `<details class="add" id="qpx"${openQ.has('#px') ? ' open' : ''}><summary>Prix unitaires (HT)</summary><div class="qpx"><div class="qpxh"><span></span><span>Matériaux</span><span>Pose</span></div>${ALL.map(P => { const p = price(P.id, c); return `<label><span>${esc(P.n)}<small>${esc((LOTS[P.lot] || LOTS.autre).n)} · moyenne ${pu(P.f)} + ${pu(P.mo)} / ${P.u}</small></span><span class="sdi"><input class="f" type="number" min="0" step="1" inputmode="decimal" data-qpf="${P.id}" value="${Math.round(p.f * 100) / 100}" aria-label="Matériaux : ${esc(P.n)}"${ro}><em>€</em></span><span class="sdi"><input class="f" type="number" min="0" step="1" inputmode="decimal" data-qpm="${P.id}" value="${Math.round(p.mo * 100) / 100}" aria-label="Pose : ${esc(P.n)}"${ro}><em>€</em></span></label>` }).join('')}</div></details>

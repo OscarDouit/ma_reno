@@ -2,6 +2,7 @@
 /* Règles de pose : ce qui ne peut factuellement aller que sur un mur porteur, ou que sur une cloison, en façade ou à l'intérieur.
    Le type d'un mur se lit ainsi : un mur tracé garde le sien (porteur / cloison) ; un bord de pièce qui donne sur l'extérieur
    est une façade, porteuse ; un bord entre deux pièces sans mur tracé dessus est de type inconnu (rien n'est refusé dessus). */
+import { inState, opPh } from './phase';
 import { C, S, inRoom, roomsOf, rsides } from './state';
 import { segDist } from './geom';
 import { wallsOf } from './walls';
@@ -99,9 +100,10 @@ const inDrawnPorteur = o => { const W = opAt(o); return !!W.wall && W.wall.k ===
 export function checkAll() {
   const out = [];
   for (const o of Object.values(C.openings)) {
+    if (!inState(opPh(o))) continue; // masquée dans ce mode (à créer en existant, supprimée en projet)
     const e = openRule(o);
     if (e) { out.push({ lvl: o.lvl, k: 'err', ref: { k: 'open', id: o.id }, x: o.x, y: o.y, msg: e }); continue }
-    if (hasBeamOver(o) || o.exist) continue; // ouverture déjà là : son linteau existe
+    if (hasBeamOver(o) || opPh(o) !== 'neuf') continue; // ouverture existante : son linteau est déjà là
     if (openWarn(o)) out.push({ lvl: o.lvl, k: 'warn', ref: { k: 'open', id: o.id }, x: o.x, y: o.y, msg: 'Galandage dans un mur porteur sans IPN ni poutre sur la porte et sa poche.' });
     else if (inDrawnPorteur(o)) out.push({ lvl: o.lvl, k: 'warn', ref: { k: 'open', id: o.id }, x: o.x, y: o.y, msg: 'Ouverture dans un mur porteur sans linteau ni poutre au-dessus.' });
   }
@@ -117,7 +119,7 @@ export function beamBtns(id, cls = 'b w') {
   const o = C.openings[id]; if (!o) return '';
   const big = o.kind === 'galandage' || (+o.w || .8) > LINTEAU_MAX;
   const L = `<button class="${cls}" data-ipnover="${id}" data-bp="beton" title="Linteau béton, 20 cm d'appui de chaque côté">Poser un linteau</button>`, I = `<button class="${cls}" data-ipnover="${id}" data-bp="IPN" title="IPN acier, 20 cm d'appui de chaque côté">Poser un IPN</button>`;
-  return `<div class="row2 bmb">${big ? I + L : L + I}</div><label class="chkl" style="margin:4px 0 8px"><input type="checkbox" data-of="exist"> Ouverture existante (linteau déjà en place)</label>`;
+  return `<div class="row2 bmb">${big ? I + L : L + I}</div><p class="note" style="margin:2px 0 10px">Elle existe déjà ? <button class="lnk" data-oph="garde">Marquer comme existante</button> (son linteau est en place).</p>`;
 }
 /** Au-delà de cette largeur (m), on propose d'abord l'IPN plutôt qu'un linteau. */
 export const LINTEAU_MAX = 1.2;

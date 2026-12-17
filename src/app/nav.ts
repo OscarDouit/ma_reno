@@ -1,5 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { delOp } from './phase';
 import { delAnnots } from './guides';
 import { delMulti } from './select';
 import { applyCal, detect, importBg, newRoom, openCalque, setLayer } from './calque';
@@ -140,7 +141,7 @@ document.addEventListener('keydown',e=>{const inF=e.target.matches('input,select
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();delItem(id);return}
   const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:.01;if(mv){e.preventDefault();moveItem(id,mv[0]*st,mv[1]*st);return}}
  if(S.mode==='plan'&&S.selO&&C.openings[S.selO]&&!S.ro){const o=C.openings[S.selO];
-  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();S.selO=null;S.v={k:'home'};commit('Ouverture supprimée',()=>del('openings',o.id));return}
+  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();S.selO=null;S.v={k:'home'};commit(...delOp(o));return}
   const mv={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key],ok=o.dir==='h'?/Left|Right/.test(e.key):/Up|Down/.test(e.key);
   if(mv&&ok){e.preventDefault();const st=(e.shiftKey?.1:.01)*mv;commit('',()=>put('openings',o.dir==='h'?{...o,x:r3(o.x+st)}:{...o,y:r3(o.y+st)}));return}}
  if(S.mode==='plan'&&S.sel&&C.rooms[S.sel]&&!S.ro){
@@ -196,7 +197,7 @@ document.addEventListener('click',e=>{
  else if(d.opush){const o=C.openings[S.v.id];if(!o)return;if(pushLeft(o)===(d.opush==='l'))return;commit('Sens d\'ouverture modifié',()=>put('openings',{...o,hinge:o.hinge?0:1}))}
  else if(d.ocenter!==undefined||d.ocorner){const o=C.openings[S.v.id],g=o&&opGeo(o,S.oview);if(!g)return;
   const n=d.ocorner?setDist(o,g,d.ocorner,0):setDist(o,g,'l',r3((g.a1-g.a0-g.w)/2));commit('Ouverture déplacée',()=>put('openings',n))}
- else if(d.odel){const id=d.odel;S.selO=null;S.v={k:'home'};commit('Ouverture supprimée',()=>del('openings',id))}
+ else if(d.odel){const o=C.openings[d.odel];S.selO=null;S.v={k:'home'};if(o)commit(...delOp(o))}
  else if(d.odup){const o=C.openings[d.odup];if(!o)return;const id=uid('o'),off=(+o.w||.8)+.3,n=o.dir==='h'?{...o,id,x:r3(o.x+off)}:{...o,id,y:r3(o.y+off)},no=openRule(n);if(no){toast(no,false);return}S.selO=id;S.v={k:'open',id};commit('Ouverture dupliquée',()=>put('openings',o.dir==='h'?{...o,id,x:r3(o.x+off)}:{...o,id,y:r3(o.y+off)}))}
  else if(d.adj){const r=C.rooms[S.v.id];if(!r)return;const W=3,D=3,id=uid('r'),n={e:{x:r.x+r.w,y:r.y,w:W,d:r.d},w:{x:r.x-W,y:r.y,w:W,d:r.d},s:{x:r.x,y:r.y+r.d,w:r.w,d:D},n:{x:r.x,y:r.y-D,w:r.w,d:D}}[d.adj];
   for(const k in n)n[k]=r3(n[k]);newRoom(n)}
