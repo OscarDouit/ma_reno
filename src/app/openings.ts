@@ -8,6 +8,7 @@ import { V } from './vars';
 import { WT, wallUnder } from './walls';
 import { onBearing } from './struct';
 import { beamOverOf, issueBox, openRule, openWarn } from './rules';
+import { guideCuts } from './guides';
 
 // ouverture : {id,lvl,kind,dir:'h'|'v',x,y (milieu, sur la ligne du mur),w,h,sill,hinge:0|1,side:1|-1,cond,notes}
 // Catalogue. t : outil qui la pose (porte / fenêtre) ; sym : dessin sur le plan ; cat : nom dans les résumés ;
@@ -46,7 +47,9 @@ export function nearWall(p,w,lid=S.lvl,thr){thr=thr||Math.max(.35,18*V.vbP[2]/Ma
   if(dd<thr&&(!best||dd<best.dd-.01))best={dd,dir,line,a0,a1,al,side:pe<line?-1:1}}
  if(!best)return null;const{dir,line,a0,a1}=best;
  // au centimètre, compté depuis le début du mur : les distances aux angles tombent juste
- const c=a1-a0>=w?Math.min(a1-w/2,Math.max(a0+w/2,a0+Math.round((best.al-w/2-a0)*100)/100+w/2)):(a0+a1)/2;
+ let c=a1-a0>=w?Math.min(a1-w/2,Math.max(a0+w/2,a0+Math.round((best.al-w/2-a0)*100)/100+w/2)):(a0+a1)/2;
+ // repères (outil Mètre) : le milieu ou un bord de l'ouverture s'y accroche
+ if(a1-a0>=w){const tol=10*V.vbP[2]/Math.max(1,$('#stage').clientWidth);let bc=null,bd=tol;for(const g of guideCuts(lid,dir,line))for(const k of[g,g-w/2,g+w/2]){const dd=Math.abs(k-best.al);if(dd<bd&&k>=a0+w/2-1e-6&&k<=a1-w/2+1e-6){bd=dd;bc=k}}if(bc!=null)c=bc}
  return{dir,x:r3(dir==='h'?c:line),y:r3(dir==='h'?line:c),side:best.side}}
 /** Côté de la pièce sur lequel est posée l'ouverture (le plus proche), ou null. */
 export function wallSide(o,r){if(o.lvl!==r.lvl)return null;const c=o.dir==='h'?o.x:o.y,ln=o.dir==='h'?o.y:o.x;

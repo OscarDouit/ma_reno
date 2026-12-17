@@ -14,6 +14,7 @@ import { V } from './vars';
 import { autoRooms } from './rooms';
 import { wallKindRule } from './rules';
 import { wallShift, wallModel } from './thick';
+import { guideSnap } from './guides';
 import { fromPoly } from './state';
 import { polyArea, signedArea, simplify } from './geom';
 /** Changement de murs : si des murs se referment, la pièce qu'ils entourent est créée dans le même geste (une seule annulation). */
@@ -47,6 +48,7 @@ export function wSnap(p, u, from, free, skip, beam) {
   for (const w of ws) pts.push([w.a, 1], [w.b, 1]);
   for (const r of roomsOf(S.lvl)) for (const q of rpts(r)) pts.push([q]);
   if (V.wc) pts.push([V.wc.s, 1]);
+  const GS = guideSnap(S.lvl); for (const q of GS.pts) pts.push([q]);
   const FA = beam ? facAxes(S.lvl) : [];
   for (const [a, b, m] of FA) pts.push([a], [b], [m]);
   let best = null, bd = tol;
@@ -73,7 +75,7 @@ export function wSnap(p, u, from, free, skip, beam) {
     if (a < 8 || a > 82) { if (Math.abs(dx) > Math.abs(dy)) { y = from[1]; lock = 'h' } else { x = from[0]; lock = 'v' } }
   }
   let on = null, od = tol, oj = false;
-  for (const [a, b, j] of [...ws.map(w => [w.a, w.b, 1]), ...FA.map(([a, b]) => [a, b]), ...roomSegs(S.lvl)]) {
+  for (const [a, b, j] of [...ws.map(w => [w.a, w.b, 1]), ...FA.map(([a, b]) => [a, b]), ...roomSegs(S.lvl), ...GS.lines]) {
     const q = proj([x, y], a, b), d = Math.hypot(q[0] - x, q[1] - y);
     if (d < od) { od = d; on = q; oj = !!j }
   }

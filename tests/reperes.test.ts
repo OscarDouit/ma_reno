@@ -1,0 +1,30 @@
+// Outil Mètre : les repères deviennent des points d'accroche.
+import { beforeEach, describe, expect, it } from 'vitest';
+import { C, S } from '../src/app/state';
+import { guideCuts, guideSnap, guideXY } from '../src/app/guides';
+import { wSnap } from '../src/app/walls';
+
+beforeEach(() => {
+  for (const k of ['levels', 'rooms', 'openings', 'walls', 'items'] as const) (C as any)[k] = {};
+  (C.levels as any).l1 = { id: 'l1', n: 'RDC', o: 0, guides: [{ id: 'g1', k: 'l', p: [1.2, 0], u: [0, 1] }, { id: 'g2', k: 'l', p: [0, 2], u: [1, 0] }, { id: 'g3', k: 'p', p: [3, 3] }] };
+  (C.rooms as any).a = { id: 'a', lvl: 'l1', n: 'a', type: 'autre', x: 0, y: 0, w: 5, d: 4 };
+  (S as any).lvl = 'l1';
+});
+
+describe('repères', () => {
+  it('croisements entre repères et avec les murs', () => {
+    const P = guideSnap('l1').pts.map(p => p.join(','));
+    expect(P).toContain('1.2,2');   // deux repères
+    expect(P).toContain('1.2,0');   // repère × bord de pièce
+    expect(P).toContain('5,2');
+    expect(P).toContain('3,3');     // point de repère
+  });
+  it('un mur s\'accroche au croisement', () => {
+    const q = wSnap({ x: 1.23, y: 1.97 }, .01, null, false);
+    expect([q.x, q.y]).toEqual([1.2, 2]);
+  });
+  it('ouvertures et pièces : positions le long d\'un mur, axes droits', () => {
+    expect(guideCuts('l1', 'h', 0)).toContain(1.2);
+    expect(guideXY('l1')).toEqual({ xs: [1.2, 3], ys: [2, 3] });
+  });
+});

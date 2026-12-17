@@ -16,6 +16,7 @@ import { $, C, S, esc, isPoly, levels, m2, mm, r3, rlabel, roomsOf, rpts, rroom,
 /** Forme d'une pièce en SVG (rectangle ou contour libre). */
 export const shapeSvg=(r,at)=>isPoly(r)?`<polygon points="${rpts(r).map(p=>p.join(',')).join(' ')}" ${at}/>`:`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" ${at}/>`;
 import { toolsUI } from './tools';
+import { guideXY, guidesSvg, metreDown, metreMove } from './guides';
 import { V } from './vars';
 import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideSvg, sideDragMove, sideDragEnd, wallSide } from './walls';
 
@@ -41,7 +42,8 @@ export function zoomAt(f,cx,cy){// cx,cy : point (m) qui reste fixe
  Z.cx=cx+(.5-fx)*w*s;Z.cy=cy+(.5-fy)*h*s;Z.k=k;drawPlan();toolsUI()}
 // aimantation : bords des autres pièces (niveau courant et dessous), sinon au centimètre
 export function edges(skip){const L=levels(),cur=C.levels[S.lvl],b=L[L.indexOf(cur)-1],xs=[],ys=[];
- for(const r of [...roomsOf(S.lvl),...(b?roomsOf(b.id):[])])if(r.id!==skip){if(isPoly(r))for(const[x,y]of rpts(r)){xs.push(x);ys.push(y)}else{xs.push(r.x,r.x+r.w);ys.push(r.y,r.y+r.d)}}return{xs,ys}}
+ for(const r of [...roomsOf(S.lvl),...(b?roomsOf(b.id):[])])if(r.id!==skip){if(isPoly(r))for(const[x,y]of rpts(r)){xs.push(x);ys.push(y)}else{xs.push(r.x,r.x+r.w);ys.push(r.y,r.y+r.d)}}
+ {const g=guideXY(S.lvl);xs.push(...g.xs);ys.push(...g.ys)}return{xs,ys}}
 export function mag(v,list){const t=9*V.vbP[2]/Math.max(1,$('#stage').clientWidth);let best=null,bd=t;for(const c of list){const d=Math.abs(c-v);if(d<bd){bd=d;best=c}}return best}
 const cs=v=>r3(Math.round(v*100)/100);
 export const sx=(v,E)=>{const m=mag(v,E.xs);return m!=null?r3(m):cs(v)},sy=(v,E)=>{const m=mag(v,E.ys);return m!=null?r3(m):cs(v)};
@@ -123,6 +125,7 @@ export function drawPlan(){
    if(curBg(1)&&curBg(1).cal)o+=`<text x="${(a.x+b.x)/2}" y="${(a.y+b.y)/2-10*u}" text-anchor="middle" font-size="${14*u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4*u}" paint-order="stroke" pointer-events="none">${mm(ln)}</text>`}
   for(const q of S.cal)o+=`<circle cx="${q.x}" cy="${q.y}" r="${r}" fill="var(--paper)" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"/><path d="M${q.x-r*2} ${q.y}h${r*4}M${q.x} ${q.y-r*2}v${r*4}" stroke="var(--acc)" stroke-width="${1.2*u}" pointer-events="none"/>`}
  if(!EL)o+=wallPreview(u);
+ if(!EL)o+=guidesSvg(cur.id,u,V.vbP);
  svg.innerHTML=o;
 }
 /** Mètres par pixel écran. */
@@ -174,6 +177,7 @@ $('#plan').addEventListener('pointerdown',e=>{
   else if(addWall(q))endChain();
   toolsUI();drawPlan();return}
  if(S.tool==='stair'){placeItem(p,pu());return}
+ if(S.tool==='metre'){metreDown(p,pu(),e.shiftKey);toolsUI();drawPlan();return}
  if(S.tool==='struct'){structClick(p,pu());renderAll();return}
  const gi=e.target.closest('[data-item]'),ih=e.target.closest('[data-ih]');
  if(S.tool==='select'&&ih&&gi&&C.items[gi.dataset.item]&&!S.ro){V.drag=iDragStart(gi.dataset.item,p,ih.dataset.ih);try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}
@@ -211,6 +215,7 @@ $('#plan').addEventListener('pointermove',e=>{
   if(!V.whov||q.x!==V.whov.x||q.y!==V.whov.y||q.k!==V.whov.k){V.whov=q;drawPlan()}return}
  if(V.drag&&(V.drag.mode==='wend'||V.drag.mode==='wmove')){wDragMove(V.drag,pt(e),pu(),e.shiftKey);drawPlan();return}
  if(V.drag&&V.drag.mode==='imove'){iDragMove(V.drag,pt(e),pu());drawPlan();return}
+ if(!V.drag&&S.tool==='metre'&&!NET()&&S.ready&&C.levels[S.lvl]){metreMove(pt(e),pu(),e.shiftKey);drawPlan();return}
  if(!V.drag&&S.tool==='stair'&&!NET()&&S.ready&&C.levels[S.lvl]){hoverItem(pt(e),pu());drawPlan();return}
  if(!V.drag&&S.tool==='struct'&&!NET()&&S.ready&&C.levels[S.lvl]){structHover(pt(e),pu());drawPlan();return}
  if(!V.drag)return;

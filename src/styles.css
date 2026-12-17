@@ -385,3 +385,8 @@ button.lr.pgo{width:100%;display:flex}
 .chk.iss{margin:12px 0 4px}
 .chk.iss>div{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;border:1.5px solid #d8322a40;background:#d8322a0d;font-size:13.5px;line-height:1.35}
 .chk.iss>div.warn{border-color:#e08a0055;background:#e08a000f}
+
+/* outil Mètre */
+.wk .mtn{padding:0 10px;font-size:13.5px;font-weight:600;color:var(--mute);white-space:nowrap}
+.tz-okp .mtg{display:flex;flex-wrap:nowrap;width:max-content;max-width:100%;align-items:center;pointer-events:auto}.mtg button{white-space:nowrap}.mtg .wlen{border-left:0}
+.tz-dock .nolbl .lbl{display:none}
