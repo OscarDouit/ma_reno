@@ -150,7 +150,7 @@ function toBudget() {
     for (const t of Object.values(C.tasks)) if (t.src === MARK && !lots[t.lot] && t.st === 'todo' && !+t.s) put('tasks', { ...t, b: 0 });
     for (const [k, x] of Object.entries(lots)) {
       const b = Math.round(x.tot / 10) * 10, ex = Object.values(C.tasks).find(t => t.src === MARK && t.lot === k);
-      if (ex) put('tasks', { ...ex, b, rooms: [...x.rooms] });
+      if (ex) put('tasks', { ...ex, ...((ex.dv || []).some(d => d.ok) ? {} : { b }), rooms: [...x.rooms] });
       else put('tasks', { id: uid('t'), t: `${(LOTS[k] || LOTS.autre).n} — d'après le métré`, lot: k, rooms: [...x.rooms], d: today, w: 2, b, s: 0, st: 'todo', a: '', src: MARK });
       n++;
     }

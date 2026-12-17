@@ -3,6 +3,7 @@
 import { vPrint } from './print';
 import { vSite } from './site';
 import { qtyBlock, vQty } from './qty';
+import { budgetBlocks, retained, taskBlocks } from './pay';
 import { thick } from './thick';
 import { CMB, PLAF, houseSurf, hsp, lowH, roomSurf } from './surfaces';
 import { checkAll } from './rules';
@@ -150,11 +151,12 @@ export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.f
  <div class="fg">
   <label>Début<input class="f" type="date" data-f="d" value="${esc(t.d)}"></label>
   <label>Durée (semaines)<input class="f" type="number" data-f="w" min="1" max="104" value="${esc(t.w)}"></label>
-  <label>Budget prévu (€)<input class="f" type="number" data-f="b" min="0" step="100" value="${esc(t.b)}"></label>
-  <label>Déjà payé (€)<input class="f" type="number" data-f="s" min="0" step="100" value="${esc(t.s)}"></label>
+  <label>Budget prévu (€)<input class="f" type="number" data-f="b" min="0" step="100" value="${esc(t.b)}"${retained(t)?' disabled title="Fixé par le devis retenu"':''}></label>
+  <label>Déjà payé (€)<input class="f" type="number" data-f="s" min="0" step="100" value="${esc(t.s)}"${(t.pay||[]).length?' disabled title="Somme des paiements cochés"':''}></label>
   <label>Lot<select class="f" data-f="lot">${opt(LOTS,t.lot)}</select></label>
   <label>Artisan<input class="f" data-f="a" value="${esc(t.a)}"></label>
  </div>
+ ${taskBlocks(t)}
  <h3 style="font-size:16px">Pièces concernées</h3>
  ${byL.map(({l,rs})=>`<p class="note" style="margin:10px 0 6px">${esc(l.n)}</p><div class="rt">${rs.map(r=>`<button data-rt="${esc(r.id)}" aria-pressed="${(t.rooms||[]).includes(r.id)}">${esc(r.n)}</button>`).join('')}</div>`).join('')||'<p class="note">Tracez des pièces sur le plan pour les rattacher.</p>'}
  <p class="note">Fin prévue le ${fd(end(t),{day:'numeric',month:'long',year:'numeric'})}. Chaque changement est enregistré tout de suite.</p>
@@ -177,8 +179,7 @@ export function vBudget(){const M=meta(),{tb,ts}=totals(),mg=Math.round(tb*(+M.m
  <div class="leg"><span style="--c:var(--ink)">Payé</span><span style="--c:color-mix(in srgb,var(--ink) 30%,transparent)">Reste à payer</span><span style="--c:var(--tape)">Imprévus</span><span style="--c:var(--rule)">Libre</span></div>
  <div class="fg"><label>Enveloppe totale (€)<input class="f" type="number" step="1000" min="0" data-mf="env" value="${esc(M.env)}"></label><label>Imprévus (%)<input class="f" type="number" min="0" max="50" data-mf="marge" value="${esc(M.marge)}"></label></div>
  ${lots.length?`<h3>Par lot</h3>${lots.map(l=>`<div class="lr" style="--c:${LOTS[l.k].c}"><span>${LOTS[l.k].n}</span><span class="v">${eur(l.b)} <small>· ${eur(l.s)} payés</small></span><div class="bar" style="width:${l.b/mx*100}%"><i style="width:${l.b?Math.min(100,l.s/l.b*100):0}%"></i></div></div>`).join('')}`:''}
- <h3>Devis à comparer</h3>${Object.entries(groups).map(([g,ds])=>{const lo=Math.min(...ds.map(d=>+d.m||0));return`<div class="dvg"><b>${esc(g)}</b>${ds.map(d=>`<button class="dvr${d.ok?' on':''}" data-dv="${d.i}" aria-pressed="${!!d.ok}"><span class="ck"></span><span class="n">${esc(d.a)}<small>${+d.m===lo?'Le moins cher':'+'+eur(d.m-lo)}</small></span><span class="m">${eur(d.m)}</span></button>`).join('')}</div>`}).join('')||'<p class="note">Aucun devis pour l\'instant.</p>'}
- <details class="add"><summary>Ajouter un devis</summary><div class="fg"><label class="full">Pour quels travaux<input class="f" id="dv-g" placeholder="Pompe à chaleur"></label><label>Artisan<input class="f" id="dv-a"></label><label>Montant (€)<input class="f" id="dv-m" type="number" min="0" step="100"></label></div><button class="b s" data-dvadd style="margin-top:10px">Ajouter</button></details>
+ ${budgetBlocks()}
  <h3>Aides attendues</h3>${(M.aides||[]).map(a=>`<div class="lr"><span>${esc(a.n)}<br><small>${esc(a.s)}</small></span><span class="v">${eur(a.m)}</span></div>`).join('')||'<p class="note">Aucune aide saisie.</p>'}
  <details class="add"><summary>Ajouter une aide</summary><div class="fg"><label class="full">Nom<input class="f" id="ai-n" placeholder="MaPrimeRénov'"></label><label>Montant (€)<input class="f" id="ai-m" type="number" min="0" step="100"></label><label>Où en est-elle<input class="f" id="ai-s" placeholder="À demander"></label></div><button class="b s" data-aiadd style="margin-top:10px">Ajouter</button></details>
  <p class="note">Montants d'aides indicatifs : vos droits dépendent de vos revenus et des travaux, à vérifier sur france-renov.gouv.fr.</p>`}

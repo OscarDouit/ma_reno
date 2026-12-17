@@ -9,7 +9,7 @@ import { DC, NET, PK, PL, pPos, pdevs } from './plomb';
 import { GRID, NXT, TODAY, TYPES } from './ref';
 import { clone, commit, del, put, toast, undo, wq } from './save';
 import { build3, selectRoom } from './scene3d';
-import { $, BLOBS, C, CAP, DEFMETA, S, fu, levels, meta, r3, roomsOf, uid, ymd } from './state';
+import { $, BLOBS, C, CAP, DEFMETA, S, fu, levels, meta, pd, r3, roomsOf, uid, ymd } from './state';
 import { addLevel, delLevel, toolsUI } from './tools';
 import { delWall, endChain } from './walls';
 import { delItem, moveItem, rotItem, selItem } from './items';
@@ -87,9 +87,14 @@ export function loadSample(){
   autoGroups().forEach(([c,g])=>put('circuits',{...c,grp:g}));
   P.forEach(([lvl,kind,x,y,st],i)=>{const q=pPos(kind,{x,y},lvl);put('plomb',{id:'p-ex'+i,lvl,kind,x:q.x,y:q.y,wd:q.wd,st:st||'neuf',ec:0,slope:2,vol:PK[kind].vol||0,notes:''})});
   put('items',{id:'i-ex0',lvl:'l1',kind:'escalier',x:7.85,y:4.5,w:.9,l:2.1,rot:0});
-  T.forEach(([t,lot,rooms,d,w,b,s,st,a],i)=>put('tasks',{id:'t-ex'+i,t,lot,rooms,d,w,b,s,st,a}));
+  const DV={7:[['Thermique Dubois',12500,1],['Clim & Confort',14200,0],['Énergie Ouest',13100,0]],9:[['Plomberie Garnier',11000,1],['Bains Design',13800,0]],10:[["Isol'Habitat",5200,0],['Combles Conseil',4800,0]]};
+  T.forEach(([t,lot,rooms,d,w,b,s,st,a],i)=>{const o={id:'t-ex'+i,t,lot,rooms,d,w,b,s,st,a};
+   if(DV[i])o.dv=DV[i].map(([a2,m,ok],j)=>({id:'d-ex'+i+'-'+j,a:a2,m,d:'2026-08-'+String(20+j).padStart(2,'0'),v:'2027-02-28',ok}));
+   // échéancier 30/40/30 ; les paiements faits couvrent ce qui était déjà payé
+   if(b&&!/Nous-mêmes/.test(a)&&(s||DV[i]&&DV[i].some(x=>x[2]))){const st0=pd(d),ws=w*7*864e5,parts=[['Acompte à la signature (30 %)',.3,st0-14*864e5],['Situation de travaux (40 %)',.4,st0+ws/2],['Solde à la réception (30 %)',.3,st0+ws]];let cum=0;
+    o.pay=parts.map(([n,f,t0],j)=>{const m=Math.round(b*f);cum+=m;const p=cum<=s+1||(j===0&&s>0)?1:0;return{id:'p-ex'+i+'-'+j,n,m,d:ymd(t0),p,pd:p?ymd(t0):''}});o.s=o.pay.filter(x=>x.p).reduce((x,y)=>x+y.m,0)}
+   put('tasks',o)});
   put('meta',{...DEFMETA,id:'house',name:'Maison de 1920 (exemple)',year:'1920',dpe:'F',dpeGoal:'C',heat:'Chaudière fioul',sewer:"Tout-à-l'égout",env:130000,marge:10,
-   devis:[{g:'Pompe à chaleur',a:'Thermique Dubois',m:12500,ok:1},{g:'Pompe à chaleur',a:'Clim & Confort',m:14200,ok:0},{g:'Pompe à chaleur',a:'Énergie Ouest',m:13100,ok:0},{g:'Salle de bain',a:'Plomberie Garnier',m:11000,ok:1},{g:'Salle de bain',a:'Bains Design',m:13800,ok:0}],
    aides:[{n:"MaPrimeRénov' (PAC + isolation)",m:9000,s:'Demande déposée'},{n:"Certificats d'économie d'énergie",m:2500,s:'À demander'}]})});
  go('maison');
 }
