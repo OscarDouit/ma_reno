@@ -2,6 +2,7 @@
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { vPrint } from './print';
 import { vSite } from './site';
+import { qtyBlock, vQty } from './qty';
 import { thick } from './thick';
 import { CMB, PLAF, houseSurf, hsp, lowH, roomSurf } from './surfaces';
 import { checkAll } from './rules';
@@ -48,6 +49,7 @@ export function vPlanHome(){
  const L=levels(),M=meta(),tot=Object.values(C.rooms).filter(r=>r.type!=='exterieur').reduce((a,r)=>a+area(r),0),cl=C.levels[S.lvl],rs=roomsOf(S.lvl);
  return`<p class="kick">Plan</p><h2>${esc(M.name)}</h2>
  <p class="lead">${pl(L.length,'niveau')}, ${pl(Object.keys(C.rooms).length,'pièce')}, ${m2(tot)} tracés.</p>
+ <button class="b w" data-goqty>Quantités et estimation des travaux</button>
  <div class="row2"><button class="b" data-go="fiche">Fiche de la maison</button><button class="b" data-calque>${cl&&cl.bg?'Plan en fond':'Importer un plan'}</button></div>
  <button class="b w" data-gopdf style="margin-top:8px">Plans en PDF (cotés, à l'échelle)</button>
  <div class="row2" style="margin-top:8px"><button class="b" data-gotoelec>${IC.bolt} Électricité</button><button class="b" data-gotoplomb>${IC.drop} Plomberie</button></div>
@@ -98,6 +100,7 @@ export function vRoomPlan(r){
   <label>Position Y (${unit()})<input class="f" type="number" step="${ust()}" inputmode="decimal" data-rf="y" value="${toU(r.y)}"></label>
  </div>
  ${surfBlock(r)}
+ ${qtyBlock(r)}
  <div class="fg"><label class="full">Sol actuel<input class="f" data-rf="floor" value="${esc(r.floor||'')}" placeholder="Parquet, carrelage, moquette…"></label>
  <label class="full">Notes<textarea class="f" data-rf="notes" placeholder="Fissures, humidité, ce qu'il faut garder…">${esc(r.notes||'')}</textarea></label></div>
  <p class="note" style="margin:14px 0 0">${roomOpens(r).length?'Ouvertures : '+esc(opSummary(roomOpens(r))):'Aucune porte ni fenêtre : utilisez les outils Porte et Fenêtre.'}</p>
@@ -170,6 +173,7 @@ export function vBudget(){const M=meta(),{tb,ts}=totals(),mg=Math.round(tb*(+M.m
  const groups={};(M.devis||[]).forEach((d,i)=>{(groups[d.g]=groups[d.g]||[]).push({...d,i})});
  return`<p class="kick">Budget</p><h2>${!+M.env?'Fixez votre enveloppe':left>=0?`${eur(left)} encore libres`:`${eur(-left)} de dépassement`}</h2>
  <p class="lead">${eur(ts)} déjà payés, ${eur(tb-ts)} restent à payer, et ${eur(mg)} gardés pour les imprévus.</p>
+ ${Object.keys(C.rooms).length?'<button class="b w" data-goqty>Estimer d\'après les quantités de la maquette</button>':''}
  <div class="stack"><i style="width:${w(ts)}%;background:var(--ink)"></i><i style="width:${w(tb-ts)}%;background:color-mix(in srgb,var(--ink) 30%,transparent)"></i><i style="width:${w(mg)}%;background:repeating-linear-gradient(-45deg,var(--tape) 0 6px,#ffe9a0 6px 12px)"></i></div>
  <div class="leg"><span style="--c:var(--ink)">Payé</span><span style="--c:color-mix(in srgb,var(--ink) 30%,transparent)">Reste à payer</span><span style="--c:var(--tape)">Imprévus</span><span style="--c:var(--rule)">Libre</span></div>
  <div class="fg"><label>Enveloppe totale (€)<input class="f" type="number" step="1000" min="0" data-mf="env" value="${esc(M.env)}"></label><label>Imprévus (%)<input class="f" type="number" min="0" max="50" data-mf="marge" value="${esc(M.marge)}"></label></div>
@@ -187,6 +191,7 @@ export function sheet(){
  else if(v.k==='task')h=vTask(v.id);
  else if(v.k==='planning')h=vPlanning();
  else if(v.k==='budget')h=vBudget();
+ else if(v.k==='qty')h=back(v.from&&v.from.k==='budget'?'Budget':v.from&&v.from.k==='room'&&C.rooms[v.from.id]?esc(C.rooms[v.from.id].n):S.mode==='plan'?'Plan':'Maison')+vQty();
  else if(v.k==='fiche')h=vFiche();
  else if(v.k==='calque'&&S.mode==='plan')h=vCalque();
  else if(v.k==='print'&&S.mode==='plan')h=vPrint();

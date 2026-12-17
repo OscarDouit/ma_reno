@@ -27,6 +27,7 @@ export function go(name,push=true){
  renderAll();if(was!==S.mode&&S.mode==='3d')build3(true);$('#sheet').scrollTop=0}
 export function backTo(){const v=S.v;S.confirm=null;
  if(v.k==='site'){S.v={k:'print'};sheet();$('#sheet').scrollTop=0;return}
+ if(v.k==='qty'){S.v=v.from&&v.from.k!=='qty'?v.from:{k:'home'};renderAll();$('#sheet').scrollTop=0;return}
  if(NET()&&S.mode==='plan'){S.v={k:'home'};S.selD=null;renderAll();$('#sheet').scrollTop=0;return}
  if(S.mode==='3d'&&['dev','circ','net3'].includes(v.k)){S.v={k:'home'};S.selD=null;renderAll();$('#sheet').scrollTop=0;return}
  if(v.k==='wall'||v.k==='item'){S.v={k:'home'};S.selW=null;drawPlan();sheet();$('#sheet').scrollTop=0;return}

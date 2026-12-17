@@ -169,7 +169,7 @@ function cross(P, ax, at) {
   return out;
 }
 /** Hauteur sous plafond d'une pièce en un point (rampants compris). */
-function ceilAt(r, x, y) {
+export function ceilAt(r, x, y) {
   const H = hsp(r); if (!r.plaf) return H;
   const lo = lowH(r), P = netPts(r), ax = /x|w|e/.test(r.plaf) ? 0 : 1, vs = P.map(p => p[ax]), v0 = Math.min(...vs), v1 = Math.max(...vs), v = ax ? y : x;
   if (r.plaf[0] === '2') { const D = (v1 - v0) / 2; return lo + (H - lo) * Math.min(1, Math.max(0, Math.min(v - v0, v1 - v) / D)) }
