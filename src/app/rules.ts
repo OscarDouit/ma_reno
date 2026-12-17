@@ -115,7 +115,7 @@ export function checkAll() {
 export function issueBox(k, id) {
   const A = checkAll().filter(c => c.ref.k === k && c.ref.id === id); if (!A.length) return '';
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  return `<div class="chk iss">${A.map(c => `<div class="${c.k}"><i aria-hidden="true">!</i><span><b>${c.k === 'err' ? 'Mal placé' : 'À compléter'}</b>${esc(c.msg)}${c.k === 'warn' && k === 'open' && !S.ro ? `<button class="b s" data-ipnover="${esc(id)}" style="margin-top:8px">Poser un IPN au-dessus</button>` : ''}</span></div>`).join('')}</div>`;
+  return `<div class="chk iss">${A.map(c => `<div class="${c.k}"><i aria-hidden="true">!</i><span><b>${c.k === 'err' ? 'Mal placé' : 'À compléter'}</b>${esc(c.msg)}</span></div>`).join('')}</div>${A.some(c => c.k === 'warn') && k === 'open' && !S.ro ? `<button class="b w" data-ipnover="${esc(id)}" style="margin:0 0 4px">Poser un IPN au-dessus</button>` : ''}`;
 }
 export function checkSvg(lid, u) {
   return checkAll().filter(c => c.lvl === lid).map(c => { const col = c.k === 'err' ? '#d8322a' : '#e08a00', r = 16 * u;
