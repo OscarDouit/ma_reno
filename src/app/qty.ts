@@ -138,7 +138,7 @@ export function qtyBlock(r) {
   if (r.type === 'exterieur') return '';
   const m = measure(r), t = lines().filter(x => x.r && x.r.id === r.id && x.on).reduce((a, x) => a + x.tot, 0);
   return `<h3>Quantités</h3><div class="qm"><span>Sol <b>${f2(m.sol)} m²</b></span><span>Murs <b>${f2(m.murs)} m²</b></span><span>Plafond <b>${f2(m.plaf)} m²</b></span><span>Plinthes <b>${f2(m.plint)} ml</b></span></div>
-  <button class="b w" data-goqty>Estimation des travaux${t ? ' : ' + eur(t) : ''}</button>`;
+  <button class="b w" data-goqty>Estimation dans le budget${t ? ' : ' + eur(t) : ''}</button>`;
 }
 
 // ------------------------------------------------------------------ budget et export
@@ -172,7 +172,7 @@ export function init() {
   document.addEventListener('toggle', e => { const d = e.target, k = d && (d.id === 'qpx' ? '#px' : d.dataset && d.dataset.qr); if (k) d.open ? openQ.add(k) : openQ.delete(k) }, true);
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-goqty],[data-qbud],[data-qcsv],[data-qpxgo]'); if (!b) return; const d = b.dataset;
-    if (d.goqty !== undefined) { S.v = { k: 'qty', from: S.v }; import('./panels').then(m => m.sheet()); return }
+    if (d.goqty !== undefined) { import('./nav').then(n => { n.go('budget'); S.v = { k: 'qty', from: { k: 'budget' } }; import('./panels').then(m => { m.renderAll(); const sh = document.querySelector('#sheet'); if (sh) sh.scrollTop = 0 }) }); return }
     if (d.qcsv !== undefined) { csv(); return }
     if (d.qpxgo !== undefined) { const x = document.getElementById('qpx'); if (x) { x.open = true; openQ.add('#px'); x.scrollIntoView({ behavior: 'smooth', block: 'start' }) } return }
     if (S.ro) return;

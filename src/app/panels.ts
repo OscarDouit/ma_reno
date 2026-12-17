@@ -49,7 +49,6 @@ export function vPlanHome(){
  const L=levels(),M=meta(),tot=Object.values(C.rooms).filter(r=>r.type!=='exterieur').reduce((a,r)=>a+area(r),0),cl=C.levels[S.lvl],rs=roomsOf(S.lvl);
  return`<p class="kick">Plan</p><h2>${esc(M.name)}</h2>
  <p class="lead">${pl(L.length,'niveau')}, ${pl(Object.keys(C.rooms).length,'pièce')}, ${m2(tot)} tracés.</p>
- <button class="b w" data-goqty>Quantités et estimation des travaux</button>
  <div class="row2"><button class="b" data-go="fiche">Fiche de la maison</button><button class="b" data-calque>${cl&&cl.bg?'Plan en fond':'Importer un plan'}</button></div>
  <button class="b w" data-gopdf style="margin-top:8px">Plans en PDF (cotés, à l'échelle)</button>
  <div class="row2" style="margin-top:8px"><button class="b" data-gotoelec>${IC.bolt} Électricité</button><button class="b" data-gotoplomb>${IC.drop} Plomberie</button></div>
@@ -191,7 +190,7 @@ export function sheet(){
  else if(v.k==='task')h=vTask(v.id);
  else if(v.k==='planning')h=vPlanning();
  else if(v.k==='budget')h=vBudget();
- else if(v.k==='qty')h=back(v.from&&v.from.k==='budget'?'Budget':v.from&&v.from.k==='room'&&C.rooms[v.from.id]?esc(C.rooms[v.from.id].n):S.mode==='plan'?'Plan':'Maison')+vQty();
+ else if(v.k==='qty')h=back('Budget')+vQty();
  else if(v.k==='fiche')h=vFiche();
  else if(v.k==='calque'&&S.mode==='plan')h=vCalque();
  else if(v.k==='print'&&S.mode==='plan')h=vPrint();
@@ -205,7 +204,7 @@ export function sheet(){
  else if(v.k==='room'&&C.rooms[v.id])h=S.mode==='plan'?vRoomPlan(C.rooms[v.id]):vRoom3(C.rooms[v.id]);
  else h=S.mode==='plan'?vPlanHome():vHome();
  sc.innerHTML=banner()+h;
- const cur=v.k==='planning'||v.k==='budget'?v.k:v.k==='qty'&&v.from&&v.from.k==='budget'?'budget':S.mode==='plan'?'plan':'maison';
+ const cur=v.k==='planning'||v.k==='budget'?v.k:v.k==='qty'?'budget':S.mode==='plan'?'plan':'maison';
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===cur));
  $('#bname').textContent=meta().name||'Ma maison';
 }
