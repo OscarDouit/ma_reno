@@ -106,7 +106,7 @@ export function byLot(L = lines()) { const o = {}; for (const x of L) if (x.on) 
 const openQ = new Set();
 const f2 = v => v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fq = (v, u) => u === 'u' ? String(Math.round(v)) : f2(v);
-const lineRow = (x, ro) => `<label class="qln${x.on ? '' : ' off'}"><input type="checkbox" data-qon="${esc((x.r ? x.r.id : 'maison') + '|' + x.P.id)}"${x.on ? ' checked' : ''}${ro}><span>${esc(x.P.n)}<small>${fq(x.q, x.P.u)} ${x.P.u} × ${eur(x.pu)}</small></span><b>${x.on ? eur(x.tot) : '—'}</b></label>`;
+const lineRow = (x, ro) => { const k = (x.r ? x.r.id : 'maison') + '|' + x.P.id, id = 'q-' + k.replace(/[^\w-]/g, '_'); return `<div class="qln${x.on ? '' : ' off'}"><input type="checkbox" id="${esc(id)}" data-qon="${esc(k)}"${x.on ? ' checked' : ''}${ro}><label for="${esc(id)}">${esc(x.P.n)}<small>${fq(x.q, x.P.u)} ${x.P.u} ×</small></label><span class="qpu"><input class="f" type="number" min="0" step="1" inputmode="decimal" data-qpx="${x.P.id}" value="${x.pu}" aria-label="Prix unitaire : ${esc(x.P.n)}" title="Prix unitaire, appliqué à toutes les pièces"${ro}><em>€/${x.P.u}</em></span><b>${x.on ? eur(x.tot) : '—'}</b></div>` };
 
 export function vQty() {
   const c = qcfg(), L = lines(c), ro = S.ro ? ' disabled' : '', lots = byLot(L), total = Object.values(lots).reduce((a, x) => a + x.tot, 0);
@@ -115,7 +115,8 @@ export function vQty() {
   <div class="qtot"><span>Estimation des travaux cochés</span><b>${eur(total)}</b></div>
   <div class="qlots">${Object.entries(lots).sort((a, b) => b[1].tot - a[1].tot).map(([k, x]) => `<div><i style="background:${(LOTS[k] || LOTS.autre).c};width:${total ? Math.max(2, x.tot / total * 100) : 0}%"></i><span>${esc((LOTS[k] || LOTS.autre).n)}</span><b>${eur(x.tot)}</b></div>`).join('')}</div>
   <button class="b p w" data-qbud${ro}${total ? '' : ' disabled'}>Reporter dans le budget (une tâche par lot)</button>
-  <button class="b w" data-qcsv>Télécharger le métré (tableur)</button>`;
+  <div class="row2"><button class="b" data-qpxgo>Modifier les prix unitaires</button><button class="b" data-qcsv>Télécharger le métré</button></div>
+  <p class="note">Chaque prix se modifie aussi directement sur sa ligne : il s'applique alors à toutes les pièces.</p>`;
   for (const l of levels()) {
     const rs = rooms().filter(r => r.lvl === l.id); if (!rs.length) continue;
     h += `<h3>${esc(l.n)}</h3>`;
@@ -128,7 +129,7 @@ export function vQty() {
   }
   const mh = L.filter(x => !x.r);
   if (mh.length) h += `<h3>Maison entière</h3>${mh.map(x => lineRow(x, ro)).join('')}`;
-  h += `<details class="add"><summary>Prix unitaires</summary><div class="qpx">${ALL.map(P => `<label><span>${esc(P.n)}<small>${esc((LOTS[P.lot] || LOTS.autre).n)} · prix moyen ${eur(P.p)} / ${P.u}</small></span><span class="sdi"><input class="f" type="number" min="0" step="1" inputmode="decimal" data-qpx="${P.id}" value="${price(P.id, c)}"${ro}><em>€/${P.u}</em></span></label>`).join('')}</div></details>
+  h += `<details class="add" id="qpx"${openQ.has('#px') ? ' open' : ''}><summary>Prix unitaires</summary><div class="qpx">${ALL.map(P => `<label><span>${esc(P.n)}<small>${esc((LOTS[P.lot] || LOTS.autre).n)} · prix moyen ${eur(P.p)} / ${P.u}</small></span><span class="sdi"><input class="f" type="number" min="0" step="1" inputmode="decimal" data-qpx="${P.id}" value="${price(P.id, c)}"${ro}><em>€/${P.u}</em></span></label>`).join('')}</div></details>
   <p class="note">Mesures aux faces intérieures des murs ; murs ouvertures déduites, plafonds sous rampants en surface réelle, faïence sur 2 m de haut. Prix moyens indicatifs fourniture et pose, hors taxes, très variables selon la région et les matériaux : seuls les devis font foi. Les cases suivent l'état de chaque pièce (à rénover, à rafraîchir, bon état) tant que vous ne les changez pas.</p>`;
   return h;
 }
@@ -168,11 +169,12 @@ function csv() {
 const setCfg = patch => { const M = meta(); commit('', () => put('meta', { ...M, id: 'house', qty: { ...qcfg(), ...patch } })); import('./panels').then(m => m.sheet()) };
 
 export function init() {
-  document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.qr) d.open ? openQ.add(d.dataset.qr) : openQ.delete(d.dataset.qr) }, true);
+  document.addEventListener('toggle', e => { const d = e.target, k = d && (d.id === 'qpx' ? '#px' : d.dataset && d.dataset.qr); if (k) d.open ? openQ.add(k) : openQ.delete(k) }, true);
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-goqty],[data-qbud],[data-qcsv]'); if (!b) return; const d = b.dataset;
+    const b = e.target.closest('[data-goqty],[data-qbud],[data-qcsv],[data-qpxgo]'); if (!b) return; const d = b.dataset;
     if (d.goqty !== undefined) { S.v = { k: 'qty', from: S.v }; import('./panels').then(m => m.sheet()); return }
     if (d.qcsv !== undefined) { csv(); return }
+    if (d.qpxgo !== undefined) { const x = document.getElementById('qpx'); if (x) { x.open = true; openQ.add('#px'); x.scrollIntoView({ behavior: 'smooth', block: 'start' }) } return }
     if (S.ro) return;
     if (d.qbud !== undefined) toBudget();
   });
