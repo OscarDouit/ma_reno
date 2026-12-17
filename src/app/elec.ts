@@ -183,7 +183,7 @@ export function vDev(d){const K=EK[d.kind]||EK.prise,r=roomAt(d.lvl,d.x,d.y),c=C
  <div class="pills">${pillL('État','dst',Object.entries(EST),d.st||'neuf')}</div>
  ${K.ct?`<div class="fg"><label class="full">Circuit<select class="f" data-df="circ">${cs.map(x=>`<option value="${esc(x.id)}"${x.id===d.circ?' selected':''}>${esc(x.n)} · ${x.type==='com'?'courant faible':`${fr(x.sec)} mm² ${x.A} A`}</option>`).join('')}<option value="_new">+ Nouveau circuit</option>${d.circ?'':'<option value="" selected>Aucun</option>'}</select></label></div>
  ${c?`<button class="crow" data-circ="${esc(c.id)}" style="margin-top:8px"><i style="--c:${ccol(c)}"></i><span><b>${esc(c.n)}</b><small>${c.type==='com'?'Courant faible':`${fr(c.sec)} mm² · disjoncteur ${c.A} A · ${CT[c.type]?.max<99?`${cPts(c)}/${cMax(c)} points`:''}`}</small></span></button>`:''}`:''}
- <div class="fg f4">${K.ceil?'':`<label>Hauteur (${unit()})<input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-df="h" value="${toU(d.h)}"></label>`}
+ <div class="fg f4">${K.ceil?'':`<label>Hauteur<span class="uin"><input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-df="h" value="${toU(d.h)}"><i>${unit()}</i></span></label>`}
   ${K.pw?`<label>Puissance (W)<input class="f" type="number" step="50" min="0" inputmode="numeric" data-df="pw" value="${d.pw||0}"></label>`:''}</div>
  ${hNote(d,K)}
  ${c?vCond(dCond(d),c.sec,K,d):''}

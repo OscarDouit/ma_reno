@@ -200,8 +200,8 @@ export function vWall(w) {
   ${phRow('wph', PH_W, wPh(w), wfBlock(w), '', pillL('Type', 'wk', Object.entries(WT).map(([x, v]) => [x, v.n]), k))}
   ${wPh(w) === 'demol' && w.k === 'porteur' ? '<p class="note" style="margin-top:6px">Démolir un mur porteur : il faut une poutre (IPN) dimensionnée par un bureau d\'études et un étaiement pendant les travaux.</p>' : ''}
   <div class="fg">
-   <label>Longueur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.01)}" inputmode="decimal" data-wf="len" value="${toU(wlen(w))}"></label>
-   <label>Épaisseur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.02)}" max="${toU(.8)}" inputmode="decimal" data-wf="t" value="${toU(+w.t || WT[k].t)}"></label>
+   <label>Longueur<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.01)}" inputmode="decimal" data-wf="len" value="${toU(wlen(w))}"><i>${unit()}</i></span></label>
+   <label>Épaisseur<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.02)}" max="${toU(.8)}" inputmode="decimal" data-wf="t" value="${toU(+w.t || WT[k].t)}"><i>${unit()}</i></span></label>
   </div>
   <p class="note">${k === 'porteur' ? 'Un mur porteur soutient la structure : ne le percez ou ne le supprimez pas sans l\'avis d\'un professionnel (ouverture = linteau ou IPN).' : 'Une cloison sépare les pièces sans rien porter.'} Faites glisser un rond orange pour déplacer une extrémité : les murs qui y sont reliés suivent.</p>
   ${wallSide(w) ? `<p class="note">Ce mur est un côté de pièce : glissez-le, les pièces suivent. Le retirer lui rend l'épaisseur réglée pour le niveau, sans toucher aux pièces.</p><button class="del" data-wdel="${esc(w.id)}">Revenir au mur par défaut</button>` : `<button class="del" data-wdel="${esc(w.id)}">Supprimer ce mur</button>`}${wfHist(w)}`;
@@ -254,8 +254,8 @@ export function vSide(v) {
   return `${back('Plan')}<p class="kick">${esc(lvlName(v.lvl))} · ${v.out ? 'mur de façade' : 'mur intérieur'}</p><h2>${esc(where)}</h2>
   ${v.out ? `<div class="pills">${pillL('Type', 'sk', Object.entries(WT).map(([x, w]) => [x, w.n]), k)}</div>` : phRow('sph', PH_W, 'garde', '', '', pillL('Type', 'sk', Object.entries(WT).map(([x, w]) => [x, w.n]), k))}
   <div class="fg">
-   <label>Longueur (${unit()})<input class="f" type="number" value="${toU(wlen(v))}" disabled></label>
-   <label>Épaisseur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.02)}" max="${toU(.8)}" inputmode="decimal" data-sf="t" value="${toU(v.t)}"></label>
+   <label>Longueur<span class="uin"><input class="f" type="number" value="${toU(wlen(v))}" disabled><i>${unit()}</i></span></label>
+   <label>Épaisseur<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.02)}" max="${toU(.8)}" inputmode="decimal" data-sf="t" value="${toU(v.t)}"><i>${unit()}</i></span></label>
   </div>
   <p class="note">Ce mur suit le contour ${nm.length > 1 ? 'des pièces' : 'de la pièce'} : il prend ${v.out ? 'l\'épaisseur des façades' : 'l\'épaisseur des cloisons'} réglée pour le niveau. Glissez-le pour le déplacer : les pièces de part et d'autre suivent. Changez son type ou son épaisseur : il devient un mur à part, que vous pourrez aussi supprimer pour revenir au réglage du niveau.</p>`;
 }

@@ -121,13 +121,13 @@ export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.
  ${phBlock(o)}
  <div class="pills okp"><span class="oki" aria-hidden="true">${opIcon(o.kind)}</span>${pillL('Type','okind',['door','win'].flatMap(t=>[{g:t==='door'?'Portes':'Fenêtres et vitrages'},...Object.entries(OK).filter(([,x])=>x.t===t).map(([k,x])=>[k,esc(x.n)])]),o.kind)}</div>
  <div class="fg f4">
-  <label>Largeur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.3)}" inputmode="decimal" data-of="w" value="${toU(o.w)}"></label>
-  <label>Hauteur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.3)}" inputmode="decimal" data-of="h" value="${toU(o.h)}"></label>
-  ${win?`<label>Allège (${unit()})<input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-of="sill" value="${toU(o.sill||0)}"></label>`:''}
-  ${G?'':`<label>Position (${unit()})<input class="f" type="number" step="${ust()}" inputmode="decimal" data-of="pos" value="${toU(o.dir==='h'?o.x:o.y)}"></label>`}
+  <label>Largeur<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.3)}" inputmode="decimal" data-of="w" value="${toU(o.w)}"><i>${unit()}</i></span></label>
+  <label>Hauteur<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.3)}" inputmode="decimal" data-of="h" value="${toU(o.h)}"><i>${unit()}</i></span></label>
+  ${win?`<label>Allège<span class="uin"><input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-of="sill" value="${toU(o.sill||0)}"><i>${unit()}</i></span></label>`:''}
+  ${G?'':`<label>Position<span class="uin"><input class="f" type="number" step="${ust()}" inputmode="decimal" data-of="pos" value="${toU(o.dir==='h'?o.x:o.y)}"><i>${unit()}</i></span></label>`}
  </div>
  ${G?`<p class="note" style="margin:18px 0 0;font-weight:600;color:var(--ink)">Position sur le mur <span style="font-weight:400;color:var(--mute)">· vue depuis ${esc(G.r.n)}, face au mur</span></p>
- <div class="fg" style="margin-top:8px"><label>À gauche (${unit()})<input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-of="dl" value="${toU(G.dL)}"></label><label>À droite (${unit()})<input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-of="dr" value="${toU(G.dR)}"></label></div>
+ <div class="fg" style="margin-top:8px"><label>À gauche<span class="uin"><input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-of="dl" value="${toU(G.dL)}"><i>${unit()}</i></span></label><label>À droite<span class="uin"><input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-of="dr" value="${toU(G.dR)}"><i>${unit()}</i></span></label></div>
  <div class="pw" style="margin-top:8px;flex-wrap:wrap"><button class="pbtn" data-ocorner="l" title="Contre le mur de gauche" aria-label="Contre le mur de gauche">⇤</button><button class="pbtn" data-ocenter title="Centrer sur le mur" aria-label="Centrer sur le mur">↔</button><button class="pbtn" data-ocorner="r" title="Contre le mur de droite" aria-label="Contre le mur de droite">⇥</button>${G.other?`<button class="b s" style="margin:0 0 0 6px;flex:1" data-oview="${esc(G.other.id)}">Voir depuis ${esc(G.other.n)}</button>`:''}</div>`:''}
  ${K.swing||K.hinge?(()=>{const rs=G?G.rooms:[],
    to=s=>{const r=rs.find(x=>wallSide(o,x).n===s);return r?r.n:rs.length?'l\'extérieur':(s>0?'un côté':'l\'autre côté')};
@@ -135,9 +135,9 @@ export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.
    return`<div class="pills">${K.swing?pillL(sl?'Coulisse côté':'S\'ouvre vers','oside',[1,-1].map(s=>[String(s),esc(to(s))]),String(o.side||1)):''}
    ${sl?pillL('Se range','ohinge',[['0','D\'un côté'],['1','De l\'autre']],o.hinge?'1':'0'):''}
    ${K.door&&K.hinge?`<div class="pl" title="Poussant gauche : en poussant la porte, ses gonds sont à votre gauche."><span>Gonds</span>${pill('opush',[['l','Poussant gauche'],['r','Poussant droit']],pushLeft(o)?'l':'r')}</div>`:''}</div>`})():''}
- <div class="fg"><label>Menuiserie<select class="f" data-of="mat">${Object.entries(OMAT).map(([k,v])=>`<option value="${k}"${k===(o.mat||'')?' selected':''}>${v}</option>`).join('')}</select></label>
- ${K.glass?`<label>Vitrage<select class="f" data-of="glz">${Object.entries(OGLZ).map(([k,v])=>`<option value="${k}"${k===(o.glz||'')?' selected':''}>${v}</option>`).join('')}</select></label>`:'<span></span>'}
- ${K.ext?`<label>Volets<select class="f" data-of="shut">${Object.entries(OSHUT).map(([k,v])=>`<option value="${k}"${k===(o.shut||'')?' selected':''}>${v}</option>`).join('')}</select></label><span></span>`:''}</div>
+ <div class="pills">${pillL('Menuiserie','fset',Object.entries(OMAT).map(([k,v])=>['of:mat:'+k,v]),'of:mat:'+(o.mat||''))}
+ ${K.glass?pillL('Vitrage','fset',Object.entries(OGLZ).map(([k,v])=>['of:glz:'+k,v]),'of:glz:'+(o.glz||'')):''}
+ ${K.ext?pillL('Volets','fset',Object.entries(OSHUT).map(([k,v])=>['of:shut:'+k,v]),'of:shut:'+(o.shut||'')):''}</div>
 
  <div class="fg">
  <label class="full">Notes<textarea class="f" data-of="notes" placeholder="${win?'Simple vitrage bois, volets battants, à motoriser…':'Porte isoplane, serrure 3 points, à décaler…'}">${esc(o.notes||'')}</textarea></label></div>
