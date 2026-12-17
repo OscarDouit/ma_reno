@@ -28,3 +28,20 @@ describe('repères', () => {
     expect(guideXY('l1')).toEqual({ xs: [1.2, 3], ys: [2, 3] });
   });
 });
+
+describe('accroches du Mètre', () => {
+  it('face intérieure, axe et face extérieure de la façade', async () => {
+    const { mSnap } = await import('../src/app/guides');
+    (C.levels as any).l1.guides = [];
+    expect(mSnap({ x: -.29, y: 2.03 }, .005, null, false)).toMatchObject({ x: -.3, k: 'on' });
+    expect(mSnap({ x: -.16, y: 2.03 }, .005, null, false)).toMatchObject({ x: -.15, k: 'on' });
+    expect(mSnap({ x: .01, y: 2.03 }, .005, null, false)).toMatchObject({ x: 0, k: 'on' });
+  });
+  it('tableaux d\'une ouverture', async () => {
+    const { mSnap } = await import('../src/app/guides');
+    (C.levels as any).l1.guides = [];
+    (C.openings as any).o1 = { id: 'o1', lvl: 'l1', kind: 'porte', dir: 'h', x: 2, y: 4, w: .9 };
+    const q = mSnap({ x: 1.56, y: 4.06 }, .005, null, false);
+    expect(q.x).toBeCloseTo(1.55, 3);
+  });
+});

@@ -7,7 +7,10 @@
 import { commit, put, toast } from './save';
 import { C, S, fromU, r3, roomsOf, rsides, uid } from './state';
 import { V } from './vars';
-import { cm, wSnap, wallsOf } from './walls';
+import { cm, wallsOf } from './walls';
+import { DEF, opBand, thick, wallModel } from './thick';
+import { isStair, itemsOf, stairOf } from './items';
+import { beamW } from './struct';
 
 /** Repères d'un niveau : { id, k:'l', p, u } (ligne infinie de direction u) ou { id, k:'p', p } (point). */
 export const guidesOf = lid => (C.levels[lid] && Array.isArray(C.levels[lid].guides) ? C.levels[lid].guides : []);
@@ -49,16 +52,56 @@ export function guideXY(lid) {
   return { xs, ys };
 }
 
-/** Direction de la ligne (mur, bord de pièce, repère) qui passe par q, sinon null. */
-function lineAt(lid, q) {
-  for (const g of guidesOf(lid)) if (g.k === 'l' && Math.abs(crs([q[0] - g.p[0], q[1] - g.p[1]], g.u)) < .004) return g.u;
-  let best = null, bd = .004;
-  for (const [a, b] of segsOf(lid)) { const d = segDist(q, a, b); if (d < bd) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > .01) { bd = d; best = [(b[0] - a[0]) / L, (b[1] - a[1]) / L] } } }
-  return best;
+
+/* ── Accroches du Mètre : faces intérieure et extérieure des murs, leur axe, contours des éléments ── */
+const off2 = (a, b, n, d) => [[a[0] + n[0] * d, a[1] + n[1] * d], [b[0] + n[0] * d, b[1] + n[1] * d]];
+export function metreGeo(lid) {
+  const m = wallModel(lid), segs = [], pts = [], T = thick(C.levels[lid]);
+  const band = (a, b, t) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .01) return; const n = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; for (const d of [-t / 2, 0, t / 2]) { const sg = off2(a, b, n, d); segs.push(sg); pts.push(...sg) } };
+  for (const f of m.fac) if (f.q) { const [q0, q1, q2, q3] = f.q, mid = [[(q0[0] + q3[0]) / 2, (q0[1] + q3[1]) / 2], [(q1[0] + q2[0]) / 2, (q1[1] + q2[1]) / 2]]; segs.push([q0, q1], [q3, q2], mid); pts.push(q0, q1, q2, q3, ...mid) }
+  for (const w of m.inner) band(w.a, w.b, w.t);
+  for (const w of wallsOf(lid)) if (!m.onFac.has(w.id)) band(w.a, w.b, Math.max(+w.t || .07, .02));
+  // ouvertures : les deux tableaux, d'une face du mur à l'autre
+  for (const o of Object.values(C.openings || {})) if (o.lvl === lid) {
+    const B = opBand(o), c = B ? B.o : o, t = B ? B.T : T.int || DEF.int, h = o.dir === 'h', w = +o.w || .8;
+    for (const e of [-w / 2, w / 2]) { const a = h ? [c.x + e, c.y - t / 2] : [c.x - t / 2, c.y + e], b = h ? [c.x + e, c.y + t / 2] : [c.x + t / 2, c.y + e]; segs.push([a, b]); pts.push(a, b, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]) }
+  }
+  // escaliers, poutres, poteaux : leur contour
+  const rect = P => { for (let i = 0; i < 4; i++) { segs.push([P[i], P[(i + 1) % 4]]); pts.push(P[i]) } };
+  for (const it of itemsOf(lid)) {
+    if (isStair(it)) { const g = stairOf(it); rect([[g.x0, g.y0], [g.x1, g.y0], [g.x1, g.y1], [g.x0, g.y1]]) }
+    else if (it.kind === 'poteau') { const c = (+it.c || .2) / 2; rect([[it.x - c, it.y - c], [it.x + c, it.y - c], [it.x + c, it.y + c], [it.x - c, it.y + c]]) }
+    else if (it.a && it.b) { const L = Math.hypot(it.b[0] - it.a[0], it.b[1] - it.a[1]); if (L < .01) continue; const n = [-(it.b[1] - it.a[1]) / L, (it.b[0] - it.a[0]) / L], w = beamW(it) / 2, A = off2(it.a, it.b, n, -w), B = off2(it.a, it.b, n, w); rect([A[0], A[1], B[1], B[0]]); segs.push([it.a, it.b]) }
+  }
+  for (const r of roomsOf(lid)) for (const s of rsides(r)) { segs.push([s.a, s.b]); pts.push(s.a) }
+  const G = guideSnap(lid); pts.push(...G.pts); segs.push(...G.lines);
+  return { segs, pts };
+}
+/** Point accroché pour le Mètre : { x, y, k:'pt'|'on'|'grid', u (direction de la ligne visée) }. */
+export function mSnap(p, u, from, free) {
+  const tol = 12 * u, { segs, pts } = metreGeo(S.lvl);
+  // les points (angles, tableaux) accrochent de moins loin que les lignes : on peut partir d'une face près d'une fenêtre
+  let best = null, bd = 7 * u;
+  for (const q of pts) { const d = Math.hypot(q[0] - p.x, q[1] - p.y); if (d < bd) { bd = d; best = { x: r3(q[0]), y: r3(q[1]), k: 'pt' } } }
+  if (best) return best;
+  let x = p.x, y = p.y, lock = null;
+  if (from && !free) { const dx = x - from[0], dy = y - from[1], a = Math.abs(Math.atan2(dy, dx) * 180 / Math.PI) % 90; if (a < 8 || a > 82) { if (Math.abs(dx) > Math.abs(dy)) { y = from[1]; lock = 'h' } else { x = from[0]; lock = 'v' } } }
+  let on = null, od = tol, dir = null;
+  for (const [a, b] of segs) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; if (L2 < 1e-6) continue;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)), q = [a[0] + t * dx, a[1] + t * dy], d = Math.hypot(q[0] - x, q[1] - y);
+    if (d < od) { od = d; on = q; const L = Math.sqrt(L2); dir = [dx / L, dy / L] }
+  }
+  if (on) {
+    // verrou horizontal / vertical : on garde la coordonnée verrouillée et on coupe la ligne visée
+    if (lock === 'h' && Math.abs(dir[1]) > 1e-6) on = [on[0] + (y - on[1]) * dir[0] / dir[1], y]; else if (lock === 'v' && Math.abs(dir[0]) > 1e-6) on = [x, on[1] + (x - on[0]) * dir[1] / dir[0]];
+    return { x: r3(on[0]), y: r3(on[1]), k: 'on', u: dir };
+  }
+  return { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, k: 'grid' };
 }
 
 /* ── Outil ── */
-const snapAt = (p, u, from, free) => wSnap(p, u, from, free);
+const snapAt = (p, u, from, free) => mSnap(p, u, from, free);
 /** Mesure en cours vers le point p (et Maj : angle libre) : { a, b, d, line } où line = ligne de repère prévue. */
 function track(p, u, free) {
   const m = V.mt; if (!m) return null;
@@ -73,7 +116,7 @@ function track(p, u, free) {
 export function metreDown(p, u, free) {
   if (!V.mt) {
     const q = snapAt(p, u, null, free), a = [q.x, q.y];
-    V.mt = { a, u: q.k === 'pt' ? null : lineAt(S.lvl, a), h: a };
+    V.mt = { a, u: q.k === 'on' ? q.u : null, h: a };
     return;
   }
   const t = track(p, u, free); finish(t);
@@ -109,7 +152,8 @@ export function guidesSvg(lid, u, vb) {
   }
   if (S.tool === 'metre') {
     const m = V.mt, t = m && m.t;
-    if (!m && V.mth) o += `<circle cx="${V.mth.x}" cy="${V.mth.y}" r="${5 * u}" fill="none" stroke="${col}" stroke-width="${2 * u}"/>`;
+    // survol : un rond sur un point, un trait sur la ligne visée (un repère parallèle partira de là)
+    if (!m && V.mth) { const h = V.mth; o += h.k === 'on' && h.u ? `<line x1="${h.x - h.u[0] * 16 * u}" y1="${h.y - h.u[1] * 16 * u}" x2="${h.x + h.u[0] * 16 * u}" y2="${h.y + h.u[1] * 16 * u}" stroke="${col}" stroke-width="${4 * u}" stroke-linecap="round"/><circle cx="${h.x}" cy="${h.y}" r="${3 * u}" fill="${col}"/>` : `<circle cx="${h.x}" cy="${h.y}" r="${5 * u}" fill="${h.k === 'pt' ? col : 'none'}" stroke="${col}" stroke-width="${2 * u}"/>` }
     if (m) o += `<circle cx="${m.a[0]}" cy="${m.a[1]}" r="${5 * u}" fill="${col}"/>`;
     if (t && t.d > .005) {
       if (t.line) o += `<line x1="${t.b[0] - t.line.u[0] * R}" y1="${t.b[1] - t.line.u[1] * R}" x2="${t.b[0] + t.line.u[0] * R}" y2="${t.b[1] + t.line.u[1] * R}" stroke="${col}" stroke-width="${1.6 * u}" stroke-dasharray="${8 * u} ${5 * u}"/>`;
