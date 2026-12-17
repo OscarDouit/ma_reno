@@ -112,6 +112,12 @@ export function init() {
     const j = e.key === 'Home' ? 0 : e.key === 'End' ? L.length - 1 : Math.max(0, Math.min(L.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
     L[j]?.focus();
   });
+  // choix d'une pastille relayé comme la saisie d'un champ : data-fset="attribut:clé:valeur"
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-fset]'); if (!b || b.matches('.pill')) return; const [at, k, ...v] = b.dataset.fset.split(':');
+    const i = document.createElement('input'); i.type = 'hidden'; i.setAttribute('data-' + at, k); i.value = v.join(':');
+    (b.closest('#sheet') || document.body).append(i); i.dispatchEvent(new Event('change', { bubbles: true })); i.remove();
+  });
   document.addEventListener('change', e => {
     const el = e.target, k = el.dataset && el.dataset.pick; if (!k) return;
     const b = document.createElement('button'); b.hidden = true; b.setAttribute('data-' + k, el.value); el.after(b); b.click(); b.remove();

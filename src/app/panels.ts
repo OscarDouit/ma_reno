@@ -16,6 +16,7 @@ import { OK, opSummary, roomOpens, vOpen } from './openings';
 import { structName } from './struct';
 import { drawPlan } from './plan';
 import { DC, PL, vPMat, vPdev, vPlomb } from './plomb';
+import { pillL } from './phase';
 import { COND, DAY, DPE, LOTS, STL, TODAY, TYPES } from './ref';
 import { G3, build3, init3, size3, vNet3 } from './scene3d';
 import { $, C, S, UNITS, end, esc, eur, fd, fmtN, isPoly, levels, lvlName, m2, meta, mm, pd, roomsOf, setUnit, tasks, toU, unit, ust } from './state';
@@ -75,11 +76,14 @@ export function vPlanHome(){
   <dt>V &nbsp;·&nbsp; R &nbsp;·&nbsp; H</dt><dd>Sélection · Tracer une pièce · Main</dd><dt>M</dt><dd>Tracer un mur : tapez une longueur en cm puis Entrée pour un trait exact ; recliquez le dernier point ou Échap pour finir</dd><dt>D &nbsp;·&nbsp; F</dt><dd>Poser une porte · une fenêtre</dd><dt>E &nbsp;·&nbsp; O</dt><dd>Calque électricité · plomberie</dd>
   <dt>Ctrl+D &nbsp;·&nbsp; Suppr</dt><dd>Dupliquer · Supprimer la pièce</dd><dt>Ctrl+Z &nbsp;·&nbsp; Échap</dt><dd>Annuler · Quitter l'outil</dd></dl></details>`;
 }
-function surfBlock(r){if(r.type==='exterieur')return'';const S0=roomSurf(r),ro=S.ro?' disabled':'',num=(k,v,mn,mx)=>`<input class="f" type="number" step="${ust()}" min="${toU(mn)}" max="${toU(mx)}" inputmode="decimal" data-rf="${k}" value="${toU(v)}"${ro}>`;
+/** Champ numérique avec son unité dans le champ. */
+const uin=(attrs,v)=>`<span class="uin"><input class="f" type="number" inputmode="decimal" step="${ust()}" ${attrs} value="${v}"${S.ro?' disabled':''}><i>${unit()}</i></span>`;
+export const COND_C={bon:'#1f9d55',rafraichir:'#e08a00',renover:'#d8322a'};
+function surfBlock(r){if(r.type==='exterieur')return'';const S0=roomSurf(r),ro=S.ro?' disabled':'',num=(k,v,mn,mx)=>uin(`min="${toU(mn)}" max="${toU(mx)}" data-rf="${k}"`,toU(v));
  return`<h3>Hauteur et surfaces</h3>
- <div class="fg"><label>${r.plaf?'Hauteur au faîtage':'Hauteur sous plafond'} (${unit()})${num('hsp',hsp(r),1,8)}</label>
+ <div class="fg"><label>${r.plaf?'Hauteur au faîtage':'Hauteur sous plafond'}${num('hsp',hsp(r),1,8)}</label>
   <label>Plafond<select class="f" data-rf="plaf"${ro}>${Object.entries(PLAF).map(([k,v])=>`<option value="${k}"${k===(r.plaf||'')?' selected':''}>${esc(v)}</option>`).join('')}</select></label>
-  ${r.plaf?`<label>Hauteur au pied du rampant (${unit()})${num('lo',lowH(r),0,8)}</label><span></span>`:''}
+  ${r.plaf?`<label>Hauteur au pied du rampant${num('lo',lowH(r),0,8)}</label><span></span>`:''}
   ${r.type==='combles'?`<label class="full">Combles<select class="f" data-rf="cmb"${ro}>${Object.entries(CMB).map(([k,v])=>`<option value="${k}"${k===(r.cmb||'non')?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`:''}</div>
  <div class="facts f3" style="margin-top:12px"><div>Surface nette<b>${m2(S0.net)}</b></div><div>Habitable<b>${m2(S0.hab)}</b></div><div>De plancher<b>${m2(S0.sdp)}</b></div></div>
  <p class="note">${[S0.why,S0.whyP,S0.low>.05?`${m2(S0.low)} sous 1,80 m de hauteur, non comptés`:''].filter(Boolean).map(esc).join(' · ')||'Toute la surface compte.'}</p>`}
@@ -90,17 +94,12 @@ function surfHome(){const H=houseSurf();if(!H.net)return'';
 export function vRoomPlan(r){
  return`${back('Plan')}<p class="kick">${esc(lvlName(r.lvl))} · ${m2(area(r))}</p>
  <input class="tt" id="r-n" data-rf="n" value="${esc(r.n)}" aria-label="Nom de la pièce">
- <div class="fg">
-  <label>Type<select class="f" data-rf="type">${opt(TYPES,r.type)}</select></label>
-  <label>État actuel<select class="f" data-rf="cond">${opt(COND,r.cond)}</select></label>
- </div>
- ${isPoly(r)?`<p class="note" style="margin:14px 0 0">Pièce de forme libre (${m2(area(r))}). Faites-la glisser pour la déplacer.</p><button class="b s" style="margin-top:8px" data-rrect="${esc(r.id)}">Redevenir un rectangle</button>`:''}
- <div class="fg f4">${isPoly(r)?'':`
-  <label>Largeur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.5)}" inputmode="decimal" data-rf="w" value="${toU(r.w)}"></label>
-  <label>Profondeur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.5)}" inputmode="decimal" data-rf="d" value="${toU(r.d)}"></label>`}
-  <label>Position X (${unit()})<input class="f" type="number" step="${ust()}" inputmode="decimal" data-rf="x" value="${toU(r.x)}"></label>
-  <label>Position Y (${unit()})<input class="f" type="number" step="${ust()}" inputmode="decimal" data-rf="y" value="${toU(r.y)}"></label>
- </div>
+ <div class="pills">${pillL('Type','fset',Object.entries(TYPES).map(([k,t])=>['rf:type:'+k,esc(t.n),t.c]),'rf:type:'+r.type)}
+  ${pillL('État actuel','fset',Object.entries(COND).map(([k,n])=>['rf:cond:'+k,esc(n),COND_C[k]]),'rf:cond:'+r.cond)}</div>
+ ${isPoly(r)?`<p class="note" style="margin:14px 0 0">Pièce de forme libre (${m2(area(r))}). Faites-la glisser pour la déplacer.</p><button class="b s" style="margin-top:8px" data-rrect="${esc(r.id)}">Redevenir un rectangle</button>`:`
+ <div class="dimr"><label>Largeur${uin(`min="${toU(.5)}" data-rf="w" aria-label="Largeur"`,toU(r.w))}</label><span class="dimx" aria-hidden="true">×</span><label>Profondeur${uin(`min="${toU(.5)}" data-rf="d" aria-label="Profondeur"`,toU(r.d))}</label><span class="dimeq">= <b>${m2(area(r))}</b></span></div>`}
+ <details class="dpos"><summary>Position précise sur le plan</summary><p class="note" style="margin:6px 0 0">Distance du coin haut-gauche de la pièce à l'origine du plan. Le plus simple reste de la faire glisser sur le plan.</p>
+  <div class="fg" style="margin-top:8px"><label>Depuis la gauche (X)${uin('data-rf="x"',toU(r.x))}</label><label>Depuis le haut (Y)${uin('data-rf="y"',toU(r.y))}</label></div></details>
  ${surfBlock(r)}
  ${qtyBlock(r)}
  <div class="fg"><label class="full">Sol actuel<input class="f" data-rf="floor" value="${esc(r.floor||'')}" placeholder="Parquet, carrelage, moquette…"></label>

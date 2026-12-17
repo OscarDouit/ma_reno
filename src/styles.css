@@ -474,3 +474,15 @@ button.sx.f{font-size:16px;color:var(--ink);font-weight:500;min-height:46px;bord
 button.sx:disabled{cursor:default;opacity:.6}
 button.sx.open{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
 .pmenu .pmo:disabled{opacity:.45;cursor:default}
+
+/* champs numériques : sans flèches natives, unité dans le champ */
+input.f[type=number]{-moz-appearance:textfield;appearance:textfield}
+input.f[type=number]::-webkit-inner-spin-button,input.f[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.uin{position:relative;display:block}.uin input.f{padding-right:44px}
+.uin>i{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-style:normal;font-size:14px;font-weight:600;color:var(--mute);pointer-events:none}
+.dimr{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:4px 10px;align-items:end;margin-top:16px}
+.dimr label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
+.dimx{font-size:20px;color:var(--mute);padding-bottom:10px}
+.dimeq{padding-bottom:12px;font-size:15px;color:var(--mute);white-space:nowrap}.dimeq b{color:var(--ink)}
+@media (max-width:420px){.dimr{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.dimeq{grid-column:1/-1;padding:0}}
+.dpos{margin-top:12px}.dpos summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--mute)}
