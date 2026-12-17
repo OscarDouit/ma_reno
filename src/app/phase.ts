@@ -62,14 +62,56 @@ export function phaseSvg(lid, u, band) {
   return o;
 }
 
-/** Menu compact (au lieu d'une rangée de boutons) : son choix est relayé comme un clic sur [data-<key>="valeur"]. */
-export const pill = (key, opts, cur, attrs = '') => `<select class="pill" data-pick="${key}"${attrs}${S.ro ? ' disabled' : ''}>${opts.map(([v, n]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
+/** Couleur de fond de chaque statut. */
+export const PH_COL = { garde: '#7d8a96', reprise: '#2f8f9d', remplace: '#8a5cd0', demol: COL_DEMOL, neuf: COL_NEUF };
+/** Texte lisible sur une couleur de fond. */
+export const inkOn = c => { const h = String(c || '').replace('#', ''); if (h.length < 6) return '#fff'; const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255); return .299 * r + .587 * g + .114 * b > .62 ? '#16171b' : '#fff' };
+/**
+ * Menu compact (au lieu d'une rangée de boutons), avec sa propre liste déroulante.
+ * opts : [valeur, libellé, couleur?] ou { g: 'Titre de groupe' }.
+ * Chaque choix est un bouton [data-<key>="valeur"] : les gestionnaires de clic existants s'appliquent tels quels.
+ */
+export const pill = (key, opts, cur, attrs = '') => {
+  const sel = opts.find(x => Array.isArray(x) && String(x[0]) === String(cur)) || opts.find(Array.isArray) || [];
+  const col = sel[2], fill = col ? ` style="--c:${col};--ci:${inkOn(col)}" data-fill="1"` : '';
+  return `<span class="pk"><button type="button" class="pill" data-pmk="${key}" aria-haspopup="listbox" aria-expanded="false"${fill}${attrs}${S.ro ? ' disabled' : ''}>${sel[1] ?? ''}</button><span class="pmenu" role="listbox" hidden>${opts.map(x => Array.isArray(x)
+    ? `<button type="button" role="option" class="pmo" data-${key}="${x[0]}" aria-selected="${String(x[0]) === String(cur)}">${x[2] ? `<i style="background:${x[2]}"></i>` : ''}<span>${x[1]}</span></button>`
+    : `<b class="pmg">${x.g}</b>`).join('')}</span></span>`;
+};
 /** Ligne « Statut » (+ « Avancement » à côté). */
-export const phRow = (key, labels, cur, extra = '', title = '', pre = '') => `<div class="pills">${pre}<label class="pl"${title ? ` title="${title}"` : ''}><span>Statut</span>${pill(key, Object.entries(labels), cur, ` data-ph="${cur}"`)}</label>${extra}</div>`;
+export const phRow = (key, labels, cur, extra = '', title = '', pre = '') => `<div class="pills">${pre}<div class="pl"${title ? ` title="${title}"` : ''}><span>Statut</span>${pill(key, Object.entries(labels).map(([k, n]) => [k, n, PH_COL[k]]), cur, ` data-ph="${cur}"`)}</div>${extra}</div>`;
 /** Menu compact avec son intitulé. */
-export const pillL = (lab, key, opts, cur, attrs = '') => `<label class="pl"><span>${lab}</span>${pill(key, opts, cur, attrs)}</label>`;
+export const pillL = (lab, key, opts, cur, attrs = '') => `<div class="pl"><span>${lab}</span>${pill(key, opts, cur, attrs)}</div>`;
+
+/* --- ouverture / fermeture des listes --- */
+const closeMenus = (except = null) => document.querySelectorAll('.pk.open').forEach(k => { if (k === except) return; k.classList.remove('open'); k.querySelector('.pmenu').hidden = true; k.querySelector('.pill').setAttribute('aria-expanded', 'false') });
+function openMenu(k) {
+  closeMenus(k); const b = k.querySelector('.pill'), m = k.querySelector('.pmenu'); k.classList.add('open'); m.hidden = false; b.setAttribute('aria-expanded', 'true');
+  const r = b.getBoundingClientRect(), vh = innerHeight, vw = innerWidth; m.style.minWidth = r.width + 'px'; m.style.maxHeight = '';
+  const h = m.offsetHeight, w = m.offsetWidth, below = vh - r.bottom - 8, up = h > below && r.top > below;
+  m.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + 'px';
+  if (up) { m.style.top = ''; m.style.bottom = (vh - r.top + 6) + 'px'; m.style.maxHeight = (r.top - 14) + 'px' } else { m.style.bottom = ''; m.style.top = (r.bottom + 6) + 'px'; m.style.maxHeight = below + 'px' }
+  (m.querySelector('[aria-selected="true"]') || m.querySelector('.pmo'))?.focus({ preventScroll: true });
+}
 
 export function init() {
+  document.addEventListener('click', e => {
+    const t = e.target.closest("[data-pmk]");
+    if (t) { const k = t.closest('.pk'); k.classList.contains('open') ? closeMenus() : openMenu(k); return }
+    if (e.target.closest('.pmo')) { const b = e.target.closest('.pk').querySelector('.pill'); closeMenus(); b.focus({ preventScroll: true }) }
+  });
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.pk.open')) closeMenus() }, true);
+  document.addEventListener('scroll', e => { if (!e.target.closest || !e.target.closest('.pmenu')) closeMenus() }, true);
+  addEventListener('resize', () => closeMenus());
+  document.addEventListener('keydown', e => {
+    const k = e.target.closest && e.target.closest('.pk'); if (!k) return;
+    if (e.key === 'Escape' && k.classList.contains('open')) { e.preventDefault(); closeMenus(); k.querySelector('.pill').focus(); return }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return; e.preventDefault();
+    if (!k.classList.contains('open')) { openMenu(k); return }
+    const L = [...k.querySelectorAll('.pmo')], i = L.indexOf(document.activeElement);
+    const j = e.key === 'Home' ? 0 : e.key === 'End' ? L.length - 1 : Math.max(0, Math.min(L.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
+    L[j]?.focus();
+  });
   document.addEventListener('change', e => {
     const el = e.target, k = el.dataset && el.dataset.pick; if (!k) return;
     const b = document.createElement('button'); b.hidden = true; b.setAttribute('data-' + k, el.value); el.after(b); b.click(); b.remove();

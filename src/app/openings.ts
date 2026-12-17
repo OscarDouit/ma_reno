@@ -119,7 +119,7 @@ export const pushLeft=o=>{const s=o.side||1,hg=o.hinge?1:-1;return o.dir==='h'?h
 export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.sym==='glass'||+o.sill>0,G=opGeo(o,S.oview);
  return`${back('Plan')}<p class="kick">${esc(lvlName(o.lvl))} · ${esc(opWhere(o))}</p><h2>${esc(K.n)}</h2>${issueBox('open',o.id)}
  ${phBlock(o)}
- <div class="pills okp"><span class="oki" aria-hidden="true">${opIcon(o.kind)}</span><label class="pl"><span>Type</span><select class="pill" data-pick="okind"${S.ro?' disabled':''}>${['door','win'].map(t=>`<optgroup label="${t==='door'?'Portes':'Fenêtres et vitrages'}">${Object.entries(OK).filter(([,x])=>x.t===t).map(([k,x])=>`<option value="${k}"${k===o.kind?' selected':''}>${esc(x.n)}</option>`).join('')}</optgroup>`).join('')}</select></label></div>
+ <div class="pills okp"><span class="oki" aria-hidden="true">${opIcon(o.kind)}</span>${pillL('Type','okind',['door','win'].flatMap(t=>[{g:t==='door'?'Portes':'Fenêtres et vitrages'},...Object.entries(OK).filter(([,x])=>x.t===t).map(([k,x])=>[k,esc(x.n)])]),o.kind)}</div>
  <div class="fg f4">
   <label>Largeur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.3)}" inputmode="decimal" data-of="w" value="${toU(o.w)}"></label>
   <label>Hauteur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.3)}" inputmode="decimal" data-of="h" value="${toU(o.h)}"></label>
@@ -134,7 +134,7 @@ export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.
    const sl=K.sym==='slide'||K.sym==='pocket';
    return`<div class="pills">${K.swing?pillL(sl?'Coulisse côté':'S\'ouvre vers','oside',[1,-1].map(s=>[String(s),esc(to(s))]),String(o.side||1)):''}
    ${sl?pillL('Se range','ohinge',[['0','D\'un côté'],['1','De l\'autre']],o.hinge?'1':'0'):''}
-   ${K.door&&K.hinge?`<label class="pl" title="Poussant gauche : en poussant la porte, ses gonds sont à votre gauche."><span>Gonds</span>${pill('opush',[['l','Poussant gauche'],['r','Poussant droit']],pushLeft(o)?'l':'r')}</label>`:''}</div>`})():''}
+   ${K.door&&K.hinge?`<div class="pl" title="Poussant gauche : en poussant la porte, ses gonds sont à votre gauche."><span>Gonds</span>${pill('opush',[['l','Poussant gauche'],['r','Poussant droit']],pushLeft(o)?'l':'r')}</div>`:''}</div>`})():''}
  <div class="fg"><label>Menuiserie<select class="f" data-of="mat">${Object.entries(OMAT).map(([k,v])=>`<option value="${k}"${k===(o.mat||'')?' selected':''}>${v}</option>`).join('')}</select></label>
  ${K.glass?`<label>Vitrage<select class="f" data-of="glz">${Object.entries(OGLZ).map(([k,v])=>`<option value="${k}"${k===(o.glz||'')?' selected':''}>${v}</option>`).join('')}</select></label>`:'<span></span>'}
  ${K.ext?`<label>Volets<select class="f" data-of="shut">${Object.entries(OSHUT).map(([k,v])=>`<option value="${k}"${k===(o.shut||'')?' selected':''}>${v}</option>`).join('')}</select></label><span></span>`:''}</div>
