@@ -20,7 +20,7 @@ export function wallAt(lid, p, ux, uy) {
   const nx = -uy, ny = ux, d = .25, A = inside(lid, p[0] + nx * d, p[1] + ny * d), B = inside(lid, p[0] - nx * d, p[1] - ny * d), ext = A !== B;
   return { porteur: w ? w.k === 'porteur' : ext ? true : null, ext, wall: w };
 }
-const opAt = o => wallAt(o.lvl, [o.x, o.y], o.dir === 'h' ? 1 : 0, o.dir === 'h' ? 0 : 1);
+export const opAt = o => wallAt(o.lvl, [o.x, o.y], o.dir === 'h' ? 1 : 0, o.dir === 'h' ? 0 : 1);
 
 /** Ouverture : null si elle a le droit d'être là, sinon la raison. */
 export function openRule(o) {

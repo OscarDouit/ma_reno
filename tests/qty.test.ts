@@ -33,3 +33,30 @@ describe('métré', () => {
     expect(Object.keys(byLot(L))).toEqual(['peint']);
   });
 });
+
+describe('ouvertures et qui fait', () => {
+  const op = (id: string, more: any) => ((C.openings as any)[id] = { id, lvl: 'l0', kind: 'porte', dir: 'v', x: 4, y: 1.5, w: .83, h: 2.04, cond: 'bon', ...more });
+  beforeEach(() => { room('a', 0, 0, 4, 3); room('b', 4, 0, 3, 3) });
+  it('percement selon le mur : cloison, porteur (linteau / IPN), façade', async () => {
+    const { measureOps } = await import('../src/app/qty');
+    op('c', { exist: false });
+    (C.walls as any).w = { id: 'w', lvl: 'l0', a: [4, 0], b: [4, 3], k: 'porteur', t: .2 };
+    let M = measureOps(); expect(M.oplin).toBe(1); expect(M.opcl).toBe(0); expect(M.pint).toBe(1);
+    op('c', { exist: false, w: 1.6, kind: 'double' }); M = measureOps(); expect(M.opipn).toBe(1); expect(M.betud).toBe(1);
+    delete (C.walls as any).w; M = measureOps(); expect(M.opcl).toBe(1);
+    op('c', { exist: true, cond: 'bon' }); M = measureOps(); expect(M.opcl + M.pint).toBe(0);
+    op('f', { kind: 'fenetre', dir: 'h', x: 1, y: 0, w: 1, h: 1, exist: false }); M = measureOps(); expect(M.opfac).toBe(1); expect(M.fen).toBeCloseTo(1, 6);
+  });
+  it('moi : matériaux seuls à 20 % ; artisan : matériaux + pose à 10 %', () => {
+    const x = lines().find(l => l.P.id === 'pmur')!;
+    expect(x.pro).toBeCloseTo(x.q * (7 + 21) * 1.1, 6);
+    expect(x.moi).toBeCloseTo(x.q * 7 * 1.2, 6);
+    (C as any).meta = { id: 'house', qty: { who: { def: 'moi' } } };
+    expect(lines().find(l => l.P.id === 'pmur')!.tot).toBeCloseTo(x.moi, 6);
+  });
+  it('un ancien prix global est réparti entre matériaux et pose', async () => {
+    const { price } = await import('../src/app/qty');
+    (C as any).meta = { id: 'house', qty: { p: { pmur: 56 } } };
+    expect(price('pmur')).toEqual({ f: 14, mo: 42 });
+  });
+});

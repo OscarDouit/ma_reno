@@ -7,7 +7,7 @@ import { $, C, S, axSides, esc, lvlName, r3, roomsOf, toU, uid, unit, ust } from
 import { V } from './vars';
 import { WT, wallUnder } from './walls';
 import { onBearing } from './struct';
-import { beamBtns, beamOverOf, issueBox, openRule, openWarn } from './rules';
+import { beamBtns, beamOverOf, issueBox, opAt, openRule, openWarn } from './rules';
 import { guideCuts } from './guides';
 
 // ouverture : {id,lvl,kind,dir:'h'|'v',x,y (milieu, sur la ligne du mur),w,h,sill,hinge:0|1,side:1|-1,cond,notes}
@@ -137,10 +137,11 @@ export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.
  <div class="fg"><label>Menuiserie<select class="f" data-of="mat">${Object.entries(OMAT).map(([k,v])=>`<option value="${k}"${k===(o.mat||'')?' selected':''}>${v}</option>`).join('')}</select></label>
  ${K.glass?`<label>Vitrage<select class="f" data-of="glz">${Object.entries(OGLZ).map(([k,v])=>`<option value="${k}"${k===(o.glz||'')?' selected':''}>${v}</option>`).join('')}</select></label>`:'<span></span>'}
  ${K.ext?`<label>Volets<select class="f" data-of="shut">${Object.entries(OSHUT).map(([k,v])=>`<option value="${k}"${k===(o.shut||'')?' selected':''}>${v}</option>`).join('')}</select></label><span></span>`:''}</div>
+ <p class="note" style="margin:18px 0 6px;font-weight:600;color:var(--ink)">Ouverture</p><div class="rt" style="margin-bottom:6px"><button data-oexist="1" aria-pressed="${o.exist===true}"${S.ro?' disabled':''}>Existante</button><button data-oexist="0" aria-pressed="${o.exist===false}"${S.ro?' disabled':''}>À créer</button></div>${o.exist==null?'<p class="note" style="margin-top:0">Non précisé : comptée comme existante dans le budget.</p>':o.exist===false&&opAt(o).ext?'<p class="note" style="margin-top:0">Créer une ouverture en façade change l\'aspect extérieur : une déclaration préalable en mairie est en général nécessaire.</p>':''}
  <div class="fg"><label>État<select class="f" data-of="cond">${Object.entries({renover:'À remplacer',rafraichir:'À reprendre',bon:'Bon état'}).map(([k,v])=>`<option value="${k}"${k===o.cond?' selected':''}>${v}</option>`).join('')}</select></label><span></span>
  <label class="full">Notes<textarea class="f" data-of="notes" placeholder="${win?'Simple vitrage bois, volets battants, à motoriser…':'Porte isoplane, serrure 3 points, à décaler…'}">${esc(o.notes||'')}</textarea></label></div>
  <div class="row2" style="margin-top:12px"><button class="b s" data-odup="${esc(o.id)}">Dupliquer</button>${(()=>{const bm=beamOverOf(o);const nm=bm&&(bm.p==='beton'?'le linteau':bm.p==='bois'?'la poutre':"l'IPN");return bm?`<button class="b s" data-iview="${esc(bm.id)}">Voir ${nm}</button>${S.ro?'':`<button class="b s" data-idel="${esc(bm.id)}">Supprimer ${nm}</button>`}`:''})()}</div>${!beamOverOf(o)&&!o.exist&&(onBearing(o)||openWarn(o))&&!S.ro&&!issueBox('open',o.id).includes('data-ipnover')?beamBtns(o.id,'b s'):''}
- ${!beamOverOf(o)&&o.exist?`<label class="chkl" style="margin-top:10px"><input type="checkbox" data-of="exist"${o.exist?' checked':''}${S.ro?' disabled':''}> Ouverture existante (linteau déjà en place)</label>`:''}
+ ${o.exist&&!beamOverOf(o)&&onBearing(o)?'<p class="note">Ouverture existante : son linteau est déjà en place.</p>':''}
  ${o.exist&&!beamOverOf(o)?'':openWarn(o)?`<p class="note" style="color:var(--ink)"><b>Structure :</b> ${esc(openWarn(o))}</p>`:onBearing(o)?'<p class="note">Ouverture dans un mur porteur : il faut un linteau (porte, petite fenêtre) ou un IPN / une poutre (grande ouverture) au-dessus, dimensionné par un maçon ou un bureau d\'études.</p>':''}
  <button class="del" data-odel="${esc(o.id)}">Supprimer ${K.t==='door'&&K.sym!=='none'?'cette porte':'cette ouverture'}</button>
  <p class="note">Glissez l'ouverture le long des murs pour la déplacer ; les flèches la décalent de 1 cm (Maj : 10 cm).</p>`}
@@ -167,4 +168,7 @@ export function opMesh(o,y,H,det){const b=+o.sill||0,top=Math.min(H,b+(+o.h||2))
   const leaf=(at,len)=>h?box(.035,top-b,len,lm,o.x+at,yc,o.y+s*len/2):box(len,top-b,.035,lm,o.x+s*len/2,yc,o.y+at);
   if(K.sym==='leaf2'){leaf(-w/2+.02,w/2);leaf(w/2-.02,w/2)}else leaf((o.hinge?1:-1)*(w/2-.02),w-.04)}}
 
-export function init(){}
+export function init(){
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-oexist]');if(!b||S.ro||S.v.k!=='open')return;const o=C.openings[S.v.id];if(!o)return;const v=b.dataset.oexist==='1';
+  if(o.exist===v)return;commit(v?'Ouverture existante':'Ouverture à créer',()=>put('openings',{...o,exist:v}));import('./panels').then(m=>m.sheet());import('./plan').then(m=>m.drawPlan())});
+}

@@ -8,6 +8,8 @@ import { netPts, netArea, wallModel } from './thick';
 import { hsp, lowH } from './surfaces';
 import { ceilAt, roofModel } from './elev';
 import { OK, opens } from './openings';
+import { beamOverOf, opAt } from './rules';
+import { PROF } from './struct';
 import { EK } from './elec';
 import { PK } from './plomb';
 import { commit, put, toast } from './save';
@@ -15,27 +17,39 @@ import { inPoly } from './site';
 
 const HAB = ['sejour', 'cuisine', 'chambre', 'sdb', 'wc', 'entree', 'escalier', 'bureau', 'buanderie', 'combles', 'autre'];
 const WET = ['sdb', 'wc', 'cuisine', 'buanderie', 'entree'];
-/** Postes chiffrés. m : mesure de la pièce ; on(r) : coché par défaut, selon le type et l'état de la pièce. */
+/** Postes chiffrés, prix moyens HT à l'unité : f = fourniture (matériaux, location de matériel), mo = main-d'œuvre d'un artisan.
+    m : mesure ; on(r) : coché par défaut selon le type et l'état de la pièce ; pro : toujours confié à un professionnel ; warn : rappel si fait soi-même. */
 export const POSTES = [
-  { id: 'pmur', n: 'Peinture des murs', lot: 'peint', u: 'm²', p: 28, m: 'murs', on: r => r.cond !== 'bon' && HAB.includes(r.type) },
-  { id: 'pplaf', n: 'Peinture des plafonds', lot: 'peint', u: 'm²', p: 32, m: 'plaf', on: r => r.cond !== 'bon' && HAB.includes(r.type) },
-  { id: 'carr', n: 'Carrelage au sol', lot: 'sol', u: 'm²', p: 85, m: 'sol', on: r => r.cond === 'renover' && WET.includes(r.type) },
-  { id: 'parq', n: 'Parquet', lot: 'sol', u: 'm²', p: 75, m: 'sol', on: r => r.cond === 'renover' && ['sejour', 'chambre', 'bureau'].includes(r.type) },
-  { id: 'plint', n: 'Plinthes', lot: 'sol', u: 'ml', p: 18, m: 'plint', on: r => r.cond === 'renover' && HAB.includes(r.type) && r.type !== 'sdb' && r.type !== 'wc' },
-  { id: 'faien', n: 'Faïence murale (hauteur 2 m)', lot: 'sol', u: 'm²', p: 70, m: 'faience', on: r => r.cond === 'renover' && r.type === 'sdb' },
-  { id: 'doubl', n: 'Doublage isolant des murs extérieurs', lot: 'iso', u: 'm²', p: 65, m: 'mext', on: () => false },
-  { id: 'isor', n: 'Isolation des rampants / plafond sous combles', lot: 'iso', u: 'm²', p: 70, m: 'plafToit', on: r => r.cond === 'renover' },
-  { id: 'elec', n: 'Électricité (prises, points lumineux, commandes)', lot: 'elec', u: 'u', p: 95, m: 'pts', on: r => r.cond === 'renover' },
-  { id: 'plomb', n: 'Plomberie (appareils posés et raccordés)', lot: 'plomb', u: 'u', p: 450, m: 'san', on: r => r.cond === 'renover' },
-  { id: 'fen', n: 'Remplacement des fenêtres', lot: 'menu', u: 'm²', p: 750, m: 'vitre', on: () => false },
-  { id: 'pint', n: 'Portes intérieures', lot: 'menu', u: 'u', p: 380, m: 'portes', on: () => false },
+  { id: 'pmur', n: 'Peinture des murs', lot: 'peint', u: 'm²', f: 7, mo: 21, m: 'murs', on: r => r.cond !== 'bon' && HAB.includes(r.type) },
+  { id: 'pplaf', n: 'Peinture des plafonds', lot: 'peint', u: 'm²', f: 7, mo: 25, m: 'plaf', on: r => r.cond !== 'bon' && HAB.includes(r.type) },
+  { id: 'carr', n: 'Carrelage au sol', lot: 'sol', u: 'm²', f: 35, mo: 50, m: 'sol', on: r => r.cond === 'renover' && WET.includes(r.type) },
+  { id: 'parq', n: 'Parquet', lot: 'sol', u: 'm²', f: 40, mo: 35, m: 'sol', on: r => r.cond === 'renover' && ['sejour', 'chambre', 'bureau'].includes(r.type) },
+  { id: 'plint', n: 'Plinthes', lot: 'sol', u: 'ml', f: 6, mo: 12, m: 'plint', on: r => r.cond === 'renover' && HAB.includes(r.type) && r.type !== 'sdb' && r.type !== 'wc' },
+  { id: 'faien', n: 'Faïence murale (hauteur 2 m)', lot: 'sol', u: 'm²', f: 30, mo: 40, m: 'faience', on: r => r.cond === 'renover' && r.type === 'sdb' },
+  { id: 'doubl', n: 'Doublage isolant des murs extérieurs', lot: 'iso', u: 'm²', f: 28, mo: 37, m: 'mext', on: () => false },
+  { id: 'isor', n: 'Isolation des rampants / plafond sous combles', lot: 'iso', u: 'm²', f: 25, mo: 45, m: 'plafToit', on: r => r.cond === 'renover' },
+  { id: 'elec', n: 'Électricité (prises, points lumineux, commandes)', lot: 'elec', u: 'u', f: 30, mo: 65, m: 'pts', on: r => r.cond === 'renover' },
+  { id: 'plomb', n: 'Plomberie (appareils posés et raccordés)', lot: 'plomb', u: 'u', f: 200, mo: 250, m: 'san', on: r => r.cond === 'renover' },
+];
+/** Ouvertures : percements (selon le mur et ce qui est posé au-dessus) et menuiseries, d'après l'état de chaque ouverture. */
+export const POSTES_O = [
+  { id: 'opcl', n: 'Ouverture créée dans une cloison', lot: 'demol', u: 'u', f: 40, mo: 260, m: 'opcl' },
+  { id: 'oplin', n: 'Ouverture créée dans un mur porteur, avec linteau', lot: 'demol', u: 'u', f: 180, mo: 1300, m: 'oplin', warn: 1 },
+  { id: 'opipn', n: 'Ouverture créée dans un mur porteur, avec IPN', lot: 'demol', u: 'u', f: 900, mo: 2800, m: 'opipn', warn: 1 },
+  { id: 'betud', n: 'Étude de structure (bureau d\'études)', lot: 'demol', u: 'u', f: 0, mo: 900, m: 'betud', pro: 1 },
+  { id: 'opfac', n: 'Ouverture créée en façade', lot: 'demol', u: 'u', f: 300, mo: 1900, m: 'opfac', warn: 1 },
+  { id: 'pint', n: 'Portes intérieures (bloc-porte)', lot: 'menu', u: 'u', f: 180, mo: 170, m: 'pint' },
+  { id: 'fen', n: 'Fenêtres et portes-fenêtres', lot: 'menu', u: 'm²', f: 520, mo: 230, m: 'fen' },
+  { id: 'pent', n: 'Porte d\'entrée', lot: 'menu', u: 'u', f: 1400, mo: 400, m: 'pent' },
 ];
 /** Postes de la maison entière. */
 export const POSTES_M = [
-  { id: 'rav', n: 'Ravalement des façades', lot: 'autre', u: 'm²', p: 55, m: 'fac' },
-  { id: 'couv', n: 'Réfection de la couverture', lot: 'toit', u: 'm²', p: 140, m: 'toit' },
+  { id: 'rav', n: 'Ravalement des façades', lot: 'autre', u: 'm²', f: 12, mo: 43, m: 'fac' },
+  { id: 'couv', n: 'Réfection de la couverture', lot: 'toit', u: 'm²', f: 60, mo: 80, m: 'toit' },
 ];
-const ALL = [...POSTES, ...POSTES_M];
+const ALL = [...POSTES, ...POSTES_O, ...POSTES_M];
+/** Au-delà de cette largeur, une ouverture dans un porteur sans poutre tracée est comptée avec un IPN. */
+const LIN_MAX = 1.2;
 
 // ------------------------------------------------------------------ mesures
 const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -88,16 +102,55 @@ export function measureHouse() {
   return { fac: Math.max(0, fac), toit };
 }
 
+/** Ouvertures de la maison : percements à créer et menuiseries à poser ou remplacer. */
+export function measureOps() {
+  const M = { opcl: 0, oplin: 0, opipn: 0, betud: 0, opfac: 0, pint: 0, fen: 0, pent: 0 };
+  for (const o of Object.values(C.openings || {})) {
+    if (!C.levels[o.lvl]) continue;
+    const d = opDims(o), K = d.K, cr = o.exist === false;
+    if (cr) {
+      const W = opAt(o);
+      if (W.ext) M.opfac++;
+      else if (W.porteur === true) {
+        const bm = beamOverOf(o), ipn = bm ? !!PROF[bm.p]?.metal : (o.kind === 'galandage' || d.w > LIN_MAX);
+        if (ipn) { M.opipn++; M.betud++ } else M.oplin++;
+      } else M.opcl++;
+    }
+    if (!cr && o.cond !== 'renover') continue;
+    if (o.kind === 'entree') M.pent++;
+    else if (K.glass && K.ext) M.fen += d.w * d.h;
+    else if (K.t === 'door' && K.sym !== 'none' && o.kind !== 'garage') M.pint++;
+  }
+  return M;
+}
+
 // ------------------------------------------------------------------ estimation
-export const qcfg = () => ({ p: {}, on: {}, ...(meta().qty || {}) });
-export const price = (id, c = qcfg()) => { const v = c.p[id]; return v != null && v !== '' && isFinite(+v) ? +v : ALL.find(x => x.id === id).p };
-export const isOn = (r, P, c = qcfg()) => { const k = (r ? r.id : 'maison') + '|' + P.id, v = c.on[k]; return v != null ? !!v : r ? !!P.on(r) : false };
+export const qcfg = () => { const q = meta().qty || {}; return { p: {}, pf: {}, pm: {}, on: {}, ...q, who: { def: 'pro', lot: {}, line: {}, ...(q.who || {}) } } };
+const num = v => v != null && v !== '' && isFinite(+v) ? +v : null;
+/** Prix unitaires HT { f, mo } d'un poste (un ancien prix global saisi est réparti dans les mêmes proportions). */
+export function price(id, c = qcfg()) {
+  const P = ALL.find(x => x.id === id); let f = num(c.pf[id]), mo = num(c.pm[id]);
+  const old = num(c.p[id]); if (f == null && mo == null && old != null && P.f + P.mo > 0) { const k = old / (P.f + P.mo); return { f: P.f * k, mo: P.mo * k } }
+  return { f: f ?? P.f, mo: mo ?? P.mo };
+}
+/** TVA : 10 % pour un artisan dans un logement de plus de 2 ans (5,5 % pour l'isolation) ; 20 % sur les matériaux achetés soi-même. */
+export const tvaPro = P => P.lot === 'iso' ? .055 : .1;
+export const TVA_MOI = .2;
+const keyOf = (r, P) => (r ? r.id : 'maison') + '|' + P.id;
+/** Qui fait : 'moi' ou 'pro' (ligne, sinon lot, sinon choix par défaut). */
+export const whoOf = (k, P, c = qcfg()) => P.pro ? 'pro' : c.who.line[k] || c.who.lot[P.lot] || c.who.def || 'pro';
+export const isOn = (r, P, c = qcfg()) => { const v = c.on[keyOf(r, P)]; return v != null ? !!v : r ? !!P.on(r) : !!P.m && POSTES_O.includes(P) };
 export const rooms = () => levels().flatMap(l => roomsOf(l.id).filter(r => r.type !== 'exterieur').sort((a, b) => (a.n || '').localeCompare(b.n || '')));
-/** Lignes chiffrées : { r (ou null), P, q, pu, tot, on }. */
+function mk(r, P, q, c, m) {
+  const k = keyOf(r, P), { f, mo } = price(P.id, c), pro = q * (f + mo) * (1 + tvaPro(P)), moi = P.pro ? pro : q * f * (1 + TVA_MOI), who = whoOf(k, P, c);
+  return { r, P, k, q, f, mo, who, pro, moi, tot: who === 'moi' ? moi : pro, on: isOn(r, P, c), m };
+}
+/** Lignes chiffrées : { r (ou null), P, k, q, f, mo, who, pro, moi, tot (TTC selon qui fait), on }. */
 export function lines(c = qcfg()) {
   const out = [];
-  for (const r of rooms()) { const m = measure(r); for (const P of POSTES) { const q = m[P.m] || 0; if (q <= 0) continue; const pu = price(P.id, c); out.push({ r, P, q, pu, tot: q * pu, on: isOn(r, P, c), m }) } }
-  const M = measureHouse(); for (const P of POSTES_M) { const q = M[P.m] || 0; if (q <= 0) continue; const pu = price(P.id, c); out.push({ r: null, P, q, pu, tot: q * pu, on: isOn(null, P, c) }) }
+  for (const r of rooms()) { const m = measure(r); for (const P of POSTES) { const q = m[P.m] || 0; if (q > 0) out.push(mk(r, P, q, c, m)) } }
+  const O = measureOps(); for (const P of POSTES_O) { const q = O[P.m] || 0; if (q > 0) out.push(mk(null, P, q, c)) }
+  const M = measureHouse(); for (const P of POSTES_M) { const q = M[P.m] || 0; if (q > 0) out.push(mk(null, P, q, c)) }
   return out;
 }
 export function byLot(L = lines()) { const o = {}; for (const x of L) if (x.on) { const k = x.P.lot; (o[k] = o[k] || { tot: 0, rooms: new Set(), n: 0 }); o[k].tot += x.tot; o[k].n++; if (x.r) o[k].rooms.add(x.r.id) } return o }
@@ -106,31 +159,48 @@ export function byLot(L = lines()) { const o = {}; for (const x of L) if (x.on) 
 const openQ = new Set();
 const f2 = v => v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fq = (v, u) => u === 'u' ? String(Math.round(v)) : f2(v);
-const lineRow = (x, ro) => { const k = (x.r ? x.r.id : 'maison') + '|' + x.P.id, id = 'q-' + k.replace(/[^\w-]/g, '_'); return `<div class="qln${x.on ? '' : ' off'}"><input type="checkbox" id="${esc(id)}" data-qon="${esc(k)}"${x.on ? ' checked' : ''}${ro}><label for="${esc(id)}">${esc(x.P.n)}<small>${fq(x.q, x.P.u)} ${x.P.u} ×</small></label><span class="qpu"><input class="f" type="number" min="0" step="1" inputmode="decimal" data-qpx="${x.P.id}" value="${x.pu}" aria-label="Prix unitaire : ${esc(x.P.n)}" title="Prix unitaire, appliqué à toutes les pièces"${ro}><em>€/${x.P.u}</em></span><b>${x.on ? eur(x.tot) : '—'}</b></div>` };
+const e0 = v => eur(Math.round(v));
+const pu = v => (Math.round(v * 100) / 100).toLocaleString('fr-FR') + ' €';
+const lineRow = (x, ro) => {
+  const id = 'q-' + x.k.replace(/[^\w-]/g, '_'), moi = x.who === 'moi';
+  const detail = moi ? `${pu(x.f)} de matériaux` : `${pu(x.f)} + ${pu(x.mo)} pose`;
+  return `<div class="qln${x.on ? '' : ' off'}"><input type="checkbox" id="${esc(id)}" data-qon="${esc(x.k)}"${x.on ? ' checked' : ''}${ro}><label for="${esc(id)}">${esc(x.P.n)}<small>${fq(x.q, x.P.u)} ${x.P.u} × ${detail}</small>${moi && x.P.warn && x.on ? '<small class="qwarn">Dimensionnement par un bureau d\'études, étaiement obligatoire.</small>' : ''}</label>`
+    + (x.P.pro ? '<span class="qwho pro" title="Toujours confié à un professionnel">Pro</span>' : `<button class="qwho${moi ? ' moi' : ''}" data-qwho="${esc(x.k)}" title="Qui fait : cliquez pour changer"${ro}>${moi ? 'Moi' : 'Artisan'}</button>`)
+    + `<b>${x.on ? e0(x.tot) : '—'}</b></div>` };
+const seg = (attr, v, ro) => `<span class="qseg"><button ${attr}="pro" aria-pressed="${v === 'pro'}"${ro}>Artisan</button><button ${attr}="moi" aria-pressed="${v === 'moi'}"${ro}>Moi</button></span>`;
 
 export function vQty() {
-  const c = qcfg(), L = lines(c), ro = S.ro ? ' disabled' : '', lots = byLot(L), total = Object.values(lots).reduce((a, x) => a + x.tot, 0);
+  const c = qcfg(), L = lines(c), ro = S.ro ? ' disabled' : '', lots = byLot(L), on = L.filter(x => x.on);
+  const total = on.reduce((a, x) => a + x.tot, 0), tPro = on.reduce((a, x) => a + x.pro, 0), tMoi = on.reduce((a, x) => a + x.moi, 0);
+  const usedLots = [...new Set(L.map(x => x.P.lot))];
   let h = `<p class="kick">Budget</p><h2>Quantités et estimation</h2>
-  <p class="lead">Les surfaces et quantités sont mesurées sur la maquette, pièce par pièce. Cochez les travaux prévus : l'estimation se calcule avec des prix moyens, à remplacer par ceux de vos devis.</p>
-  <div class="qtot"><span>Estimation des travaux cochés</span><b>${eur(total)}</b></div>
-  <div class="qlots">${Object.entries(lots).sort((a, b) => b[1].tot - a[1].tot).map(([k, x]) => `<div><i style="background:${(LOTS[k] || LOTS.autre).c};width:${total ? Math.max(2, x.tot / total * 100) : 0}%"></i><span>${esc((LOTS[k] || LOTS.autre).n)}</span><b>${eur(x.tot)}</b></div>`).join('')}</div>
+  <p class="lead">Les surfaces et quantités sont mesurées sur la maquette, pièce par pièce, et les ouvertures d'après leur état. Cochez les travaux prévus et dites qui les fait : vous-même (matériaux seulement) ou un artisan (matériaux et pose).</p>
+  <div class="qtot"><span>Estimation selon vos choix (TTC)</span><b>${e0(total)}</b></div>
+  <div class="qcmp"><span>Tout par des artisans <b>${e0(tPro)}</b></span><span>Tout moi-même <b>${e0(tMoi)}</b></span>${tPro > total + 1 ? `<span class="sv">Économie en faisant vous-même <b>${e0(tPro - total)}</b></span>` : ''}</div>
+  <div class="qlots">${Object.entries(lots).sort((a, b) => b[1].tot - a[1].tot).map(([k, x]) => `<div><i style="background:${(LOTS[k] || LOTS.autre).c};width:${total ? Math.max(2, x.tot / total * 100) : 0}%"></i><span>${esc((LOTS[k] || LOTS.autre).n)}</span><b>${e0(x.tot)}</b></div>`).join('')}</div>
   <button class="b p w" data-qbud${ro}${total ? '' : ' disabled'}>Reporter dans le budget (une tâche par lot)</button>
   <div class="row2"><button class="b" data-qpxgo>Modifier les prix unitaires</button><button class="b" data-qcsv>Télécharger le métré</button></div>
-  <p class="note">Chaque prix se modifie aussi directement sur sa ligne : il s'applique alors à toutes les pièces.</p>`;
+  <h3>Qui fait les travaux ?</h3>
+  <div class="qwhol"><div><span><b>Par défaut</b></span>${seg('data-qwdef', c.who.def || 'pro', ro)}</div>
+  ${usedLots.map(k => `<div><span><i style="background:${(LOTS[k] || LOTS.autre).c}"></i>${esc((LOTS[k] || LOTS.autre).n)}</span>${seg('data-qwlot="' + k + '" data-qw', c.who.lot[k] || c.who.def || 'pro', ro)}</div>`).join('')}</div>
+  <p class="note">Chaque ligne peut aussi être changée à part (bouton Artisan / Moi), par exemple : vous ouvrez la cloison, le maçon pose l'IPN. Les travaux d'isolation faits soi-même n'ouvrent pas droit aux aides (MaPrimeRénov', CEE), réservées aux artisans RGE.</p>`;
   for (const l of levels()) {
     const rs = rooms().filter(r => r.lvl === l.id); if (!rs.length) continue;
     h += `<h3>${esc(l.n)}</h3>`;
     for (const r of rs) {
       const m = measure(r), my = L.filter(x => x.r === r), t = my.filter(x => x.on).reduce((a, x) => a + x.tot, 0);
-      h += `<details class="qroom" data-qr="${esc(r.id)}"${openQ.has(r.id) ? ' open' : ''}><summary><span>${esc(r.n || (TYPES[r.type] || {}).n || 'Pièce')}<small>${f2(m.sol)} m² · ${{ renover: 'à rénover', rafraichir: 'à rafraîchir', bon: 'bon état' }[r.cond] || ''}</small></span><b>${t ? eur(t) : '—'}</b></summary>
+      h += `<details class="qroom" data-qr="${esc(r.id)}"${openQ.has(r.id) ? ' open' : ''}><summary><span>${esc(r.n || (TYPES[r.type] || {}).n || 'Pièce')}<small>${f2(m.sol)} m² · ${{ renover: 'à rénover', rafraichir: 'à rafraîchir', bon: 'bon état' }[r.cond] || ''}</small></span><b>${t ? e0(t) : '—'}</b></summary>
       <div class="qm"><span>Sol <b>${f2(m.sol)} m²</b></span><span>Murs <b>${f2(m.murs)} m²</b></span><span>Plafond <b>${f2(m.plaf)} m²</b></span><span>Plinthes <b>${f2(m.plint)} ml</b></span><span>Périmètre <b>${f2(m.per)} ml</b></span><span>Ouvertures <b>${m.portes + m.fen}</b></span></div>
       ${my.map(x => lineRow(x, ro)).join('')}</details>`;
     }
   }
-  const mh = L.filter(x => !x.r);
+  const ol = L.filter(x => POSTES_O.includes(x.P)), nu = Object.values(C.openings || {}).filter(o => C.levels[o.lvl] && o.exist == null).length;
+  h += `<h3>Ouvertures</h3>${ol.length ? ol.map(x => lineRow(x, ro)).join('') : '<p class="note">Aucune ouverture à créer ni menuiserie à remplacer.</p>'}
+  <p class="note">D'après la fiche de chaque porte et fenêtre : « À créer » compte le percement (cloison, mur porteur avec linteau ou IPN, façade) ; l'état « À remplacer » compte la menuiserie.${nu ? ` ${nu} ouverture${nu > 1 ? 's' : ''} sans précision (existante ou à créer) ${nu > 1 ? 'sont comptées' : 'est comptée'} comme existante${nu > 1 ? 's' : ''}.` : ''}</p>`;
+  const mh = L.filter(x => POSTES_M.includes(x.P));
   if (mh.length) h += `<h3>Maison entière</h3>${mh.map(x => lineRow(x, ro)).join('')}`;
-  h += `<details class="add" id="qpx"${openQ.has('#px') ? ' open' : ''}><summary>Prix unitaires</summary><div class="qpx">${ALL.map(P => `<label><span>${esc(P.n)}<small>${esc((LOTS[P.lot] || LOTS.autre).n)} · prix moyen ${eur(P.p)} / ${P.u}</small></span><span class="sdi"><input class="f" type="number" min="0" step="1" inputmode="decimal" data-qpx="${P.id}" value="${price(P.id, c)}"${ro}><em>€/${P.u}</em></span></label>`).join('')}</div></details>
-  <p class="note">Mesures aux faces intérieures des murs ; murs ouvertures déduites, plafonds sous rampants en surface réelle, faïence sur 2 m de haut. Prix moyens indicatifs fourniture et pose, hors taxes, très variables selon la région et les matériaux : seuls les devis font foi. Les cases suivent l'état de chaque pièce (à rénover, à rafraîchir, bon état) tant que vous ne les changez pas.</p>`;
+  h += `<details class="add" id="qpx"${openQ.has('#px') ? ' open' : ''}><summary>Prix unitaires (HT)</summary><div class="qpx"><div class="qpxh"><span></span><span>Matériaux</span><span>Pose</span></div>${ALL.map(P => { const p = price(P.id, c); return `<label><span>${esc(P.n)}<small>${esc((LOTS[P.lot] || LOTS.autre).n)} · moyenne ${pu(P.f)} + ${pu(P.mo)} / ${P.u}</small></span><span class="sdi"><input class="f" type="number" min="0" step="1" inputmode="decimal" data-qpf="${P.id}" value="${Math.round(p.f * 100) / 100}" aria-label="Matériaux : ${esc(P.n)}"${ro}><em>€</em></span><span class="sdi"><input class="f" type="number" min="0" step="1" inputmode="decimal" data-qpm="${P.id}" value="${Math.round(p.mo * 100) / 100}" aria-label="Pose : ${esc(P.n)}"${ro}><em>€</em></span></label>` }).join('')}</div></details>
+  <p class="note">Prix moyens indicatifs hors taxes, très variables selon la région et les matériaux : seuls les devis font foi. Montants TTC : TVA à 10 % pour un artisan dans un logement de plus de 2 ans (5,5 % pour l'isolation), 20 % sur les matériaux que vous achetez vous-même. Fait vous-même, seuls les matériaux (et la location de matériel) sont comptés. Les cases suivent l'état de chaque pièce et de chaque ouverture tant que vous ne les changez pas.</p>`;
   return h;
 }
 /** Bloc compact dans la fiche d'une pièce. */
@@ -161,8 +231,8 @@ function csv() {
   const L = lines(), q = v => '"' + String(v).replace(/"/g, '""') + '"', n = v => String(Math.round(v * 100) / 100).replace('.', ',');
   const rows = [['Niveau', 'Pièce', 'Sol (m²)', 'Murs (m²)', 'Plafond (m²)', 'Plinthes (ml)', 'Périmètre (ml)', 'HSP (m)', 'Portes', 'Fenêtres'].map(q).join(';')];
   for (const r of rooms()) { const m = measure(r); rows.push([C.levels[r.lvl]?.n || '', r.n || '', n(m.sol), n(m.murs), n(m.plaf), n(m.plint), n(m.per), n(m.H), m.portes, m.fen].map((v, i) => i < 2 ? q(v) : v).join(';')) }
-  rows.push('', ['Pièce', 'Poste', 'Lot', 'Quantité', 'Unité', 'Prix unitaire (€)', 'Montant (€)'].map(q).join(';'));
-  for (const x of L) if (x.on) rows.push([q(x.r ? x.r.n : 'Maison'), q(x.P.n), q((LOTS[x.P.lot] || LOTS.autre).n), n(x.q), q(x.P.u), n(x.pu), n(x.tot)].join(';'));
+  rows.push('', ['Pièce', 'Poste', 'Lot', 'Qui fait', 'Quantité', 'Unité', 'Matériaux HT (€/u)', 'Pose HT (€/u)', 'Montant TTC (€)'].map(q).join(';'));
+  for (const x of L) if (x.on) rows.push([q(x.r ? x.r.n : POSTES_O.includes(x.P) ? 'Ouvertures' : 'Maison'), q(x.P.n), q((LOTS[x.P.lot] || LOTS.autre).n), q(x.P.pro ? 'Professionnel' : x.who === 'moi' ? 'Moi' : 'Artisan'), n(x.q), q(x.P.u), n(x.f), n(x.who === 'moi' && !x.P.pro ? 0 : x.mo), n(x.tot)].join(';'));
   const blob = new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `${(meta().name || 'Ma maison').replace(/[\\/:*?"<>|]+/g, '-')} - métré.csv`; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 1000);
 }
@@ -171,16 +241,25 @@ const setCfg = patch => { const M = meta(); commit('', () => put('meta', { ...M,
 export function init() {
   document.addEventListener('toggle', e => { const d = e.target, k = d && (d.id === 'qpx' ? '#px' : d.dataset && d.dataset.qr); if (k) d.open ? openQ.add(k) : openQ.delete(k) }, true);
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-goqty],[data-qbud],[data-qcsv],[data-qpxgo]'); if (!b) return; const d = b.dataset;
+    const b = e.target.closest('[data-goqty],[data-qbud],[data-qcsv],[data-qpxgo],[data-qwho],[data-qwdef],[data-qwlot]'); if (!b) return; const d = b.dataset;
     if (d.goqty !== undefined) { import('./nav').then(n => { n.go('budget'); S.v = { k: 'qty', from: { k: 'budget' } }; import('./panels').then(m => { m.renderAll(); const sh = document.querySelector('#sheet'); if (sh) sh.scrollTop = 0 }) }); return }
     if (d.qcsv !== undefined) { csv(); return }
     if (d.qpxgo !== undefined) { const x = document.getElementById('qpx'); if (x) { x.open = true; openQ.add('#px'); x.scrollIntoView({ behavior: 'smooth', block: 'start' }) } return }
     if (S.ro) return;
-    if (d.qbud !== undefined) toBudget();
+    if (d.qbud !== undefined) { toBudget(); return }
+    const w = e.target.closest('[data-qwho],[data-qwdef],[data-qwlot]'); if (!w) return; const W = w.dataset, c = qcfg();
+    if (W.qwdef) setCfg({ who: { ...c.who, def: W.qwdef } });
+    else if (W.qwlot) { const lot = { ...c.who.lot, [W.qwlot]: W.qw }; if (W.qw === (c.who.def || 'pro')) delete lot[W.qwlot]; setCfg({ who: { ...c.who, lot } }) }
+    else if (W.qwho) { const x = lines(c).find(l => l.k === W.qwho); if (!x) return; const nv = x.who === 'moi' ? 'pro' : 'moi', base = c.who.lot[x.P.lot] || c.who.def || 'pro', line = { ...c.who.line }; if (nv === base) delete line[W.qwho]; else line[W.qwho] = nv; setCfg({ who: { ...c.who, line } }) }
   });
   document.addEventListener('change', e => {
     const el = e.target, d = el.dataset || {}; if (S.ro) return;
     if (d.qon) { const c = qcfg(); setCfg({ on: { ...c.on, [d.qon]: el.checked } }) }
-    else if (d.qpx) { const c = qcfg(), v = parseFloat(String(el.value).replace(',', '.')); setCfg({ p: { ...c.p, [d.qpx]: isFinite(v) && v >= 0 ? v : null } }) }
+    else if (d.qpf || d.qpm) {
+      const c = qcfg(), id = d.qpf || d.qpm, v = parseFloat(String(el.value).replace(',', '.')), cur = price(id, c), val = isFinite(v) && v >= 0 ? v : null;
+      // le prix global d'avant est remplacé par les deux prix
+      const pf = { ...c.pf, [id]: d.qpf ? val : (c.pf[id] ?? cur.f) }, pm = { ...c.pm, [id]: d.qpm ? val : (c.pm[id] ?? cur.mo) }, p = { ...c.p }; delete p[id];
+      setCfg({ pf, pm, p });
+    }
   });
 }
