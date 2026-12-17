@@ -17,7 +17,7 @@ import { $, C, S, esc, isPoly, levels, m2, mm, r3, rlabel, roomsOf, rpts, rroom,
 export const shapeSvg=(r,at)=>isPoly(r)?`<polygon points="${rpts(r).map(p=>p.join(',')).join(' ')}" ${at}/>`:`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" ${at}/>`;
 import { toolsUI } from './tools';
 import { V } from './vars';
-import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideSvg, sideDragMove, sideDragEnd } from './walls';
+import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideSvg, sideDragMove, sideDragEnd, wallSide } from './walls';
 
 V.drag=null,V.vbP=[-2,-2,16,12];export const Z={k:1,cx:0,cy:0,free:false},PTR=new Map();V.pinch=null,V.space=false,V.overPlan=false;export const ZMIN=.25,ZMAX=40;
 // calque : image de fond du niveau, positionnée en mètres
@@ -183,7 +183,7 @@ $('#plan').addEventListener('pointerdown',e=>{
  const gw=e.target.closest('[data-wall]'),wh=e.target.closest('[data-wh]');
  if(S.tool==='select'&&wh&&S.selW&&C.walls[S.selW]){V.drag=wDragStart(S.selW,wh.dataset.wh,p);try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}
  if(S.tool==='select'&&gw&&!h&&C.walls[gw.dataset.wall]){const id=gw.dataset.wall;if(S.selW!==id||S.v.k!=='wall'){S.selW=id;S.sel=null;S.selO=null;S.v={k:'wall',id};sheet()}
-  V.drag=wDragStart(id,null,p);try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}
+  {const sd=wallSide(C.walls[id]);V.drag=sd&&!S.ro?{mode:'side',v:sd,p,off:0,c:{x:e.clientX,y:e.clientY}}:wDragStart(id,null,p)};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}
  if(S.selW&&S.tool==='select'){S.selW=null;if(S.v.k==='wall'){S.v={k:'home'};sheet()}}
  if(S.tool==='select'&&!h){const sd=sideAt(S.lvl,p,pu());if(sd){S.sel=null;S.selO=null;S.selW=null;if(S.v.k!=='side'||S.v.a+''!==sd.a+''||S.v.b+''!==sd.b+''){S.v=sd;sheet()}if(!S.ro){V.drag={mode:'side',v:S.v,p,off:0,c:{x:e.clientX,y:e.clientY}};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}}drawPlan();return}}
  if(S.v.k==='side'){S.v={k:'home'};sheet()}

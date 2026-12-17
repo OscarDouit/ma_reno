@@ -170,7 +170,7 @@ export function vWall(w) {
    <label>Épaisseur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.02)}" max="${toU(.8)}" inputmode="decimal" data-wf="t" value="${toU(+w.t || WT[k].t)}"></label>
   </div>
   <p class="note">${k === 'porteur' ? 'Un mur porteur soutient la structure : ne le percez ou ne le supprimez pas sans l\'avis d\'un professionnel (ouverture = linteau ou IPN).' : 'Une cloison sépare les pièces sans rien porter.'} Faites glisser un rond orange pour déplacer une extrémité : les murs qui y sont reliés suivent.</p>
-  <button class="del" data-wdel="${esc(w.id)}">Supprimer ce mur</button>`;
+  ${wallSide(w) ? `<p class="note">Ce mur est un côté de pièce : glissez-le, les pièces suivent. Le retirer lui rend l'épaisseur réglée pour le niveau, sans toucher aux pièces.</p><button class="del" data-wdel="${esc(w.id)}">Revenir au mur par défaut</button>` : `<button class="del" data-wdel="${esc(w.id)}">Supprimer ce mur</button>`}`;
 }
 
 
@@ -279,6 +279,7 @@ export function sideDragEnd(dr) {
   if (dr.bad) { toast(dr.bad, false); drawPlan(); return }
   const m = moveSide(dr.v, dr.off); if (m.err) { toast(m.err, false); drawPlan(); return }
   const L = wlen(dr.v), n = [-(dr.v.b[1] - dr.v.a[1]) / L, (dr.v.b[0] - dr.v.a[0]) / L], sh = q => [r3(q[0] + n[0] * dr.off), r3(q[1] + n[1] * dr.off)];
+  if (dr.v.wid) { S.selW = dr.v.wid; S.v = { k: 'wall', id: dr.v.wid }; commit('Mur déplacé de ' + cm(Math.abs(dr.off)), () => { for (const r of m.rooms) put('rooms', r); for (const w of m.walls) put('walls', w); for (const o of m.openings) put('openings', o); for (const x of m.items) put('items', x) }); return }
   S.v = { ...dr.v, a: sh(dr.v.a), b: sh(dr.v.b) };
   commit('Mur déplacé de ' + cm(Math.abs(dr.off)), () => { for (const r of m.rooms) put('rooms', r); for (const w of m.walls) put('walls', w); for (const o of m.openings) put('openings', o); for (const x of m.items) put('items', x) });
   // le côté a pu changer d'étendue (décroché) : on le relit au même endroit
@@ -288,12 +289,21 @@ export function sideDragEnd(dr) {
 
 /** Le côté devient un mur tracé, puis sa fiche s'ouvre. */
 function sideToWall(v, k, t) {
-  const w = { id: uid('w'), lvl: v.lvl, a: v.a, b: v.b, k, t: r3(t) };
+  // un mur tracé est déjà posé dans l'axe de ce côté : c'est lui qu'on convertit (jamais un second mur par-dessus)
+  const L = wlen(v), ux = (v.b[0] - v.a[0]) / L, uy = (v.b[1] - v.a[1]) / L;
+  const old = wallsOf(v.lvl).find(w => { const l = wlen(w); if (l < .05) return false; const par = Math.abs((w.b[0] - w.a[0]) / l * uy - (w.b[1] - w.a[1]) / l * ux) < .05, m = [(v.a[0] + v.b[0]) / 2, (v.a[1] + v.b[1]) / 2]; return par && segD(m, w.a, w.b) < Math.max(+w.t || .07, t) / 2 + .15 });
+  const w = old ? { ...old, k, t: r3(t) } : { id: uid('w'), lvl: v.lvl, a: v.a, b: v.b, k, t: r3(t) };
   if (k === 'cloison') { const no = wallKindRule(w, k); if (no) { toast(no, false); return } }
   S.selW = w.id; S.sel = null; S.v = { k: 'wall', id: w.id };
   commit(k === 'porteur' ? 'Mur porteur créé sur le côté' : 'Cloison créée sur le côté', () => put('walls', w));
 }
 
+/** Le mur tracé est posé sur un côté de pièce (il en fixe le type et l'épaisseur) : le côté correspondant, sinon null. */
+export function wallSide(w) {
+  const m = wallModel(w.lvl), S0 = m.all.filter(s => s.w && s.w.id === w.id); if (!S0.length) return null;
+  const on = S0.reduce((a, s) => a + Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), 0); if (on < .5 * wlen(w)) return null;
+  return { k: 'side', lvl: w.lvl, a: w.a, b: w.b, out: S0.some(s => s.out) ? 1 : 0, t: +w.t || WT[w.k].t, rids: [...new Set(S0.map(s => s.rid))], wid: w.id };
+}
 export function delWall(id) { S.selW = null; S.v = { k: 'home' }; commit('Mur supprimé', () => del('walls', id)) }
 
 export function init() {
