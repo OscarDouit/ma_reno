@@ -62,7 +62,7 @@ export function itemsSvg(lid, u, ghost, part = '') {
   const sel = selItem();
   // escaliers d'abord, structure par-dessus (une poutre passe au-dessus de tout)
   for (const s0 of [...itemsOf(lid)].filter((s) => part === 'base' ? !isStruct(s) : part === 'struct' ? isStruct(s) : true).sort((a, b) => +isStruct(a) - +isStruct(b))) {
-    const s = !ghost && V.drag && V.drag.mode === 'imove' && V.drag.id === s0.id ? V.drag.r : s0, D = isStruct(s) ? structSvg : stairSvg;
+    const s = !ghost && V.drag && V.drag.mode === 'imove' && V.drag.id === s0.id ? V.drag.r : !ghost && V.drag && V.drag.mode === 'side' && V.drag.is && V.drag.is[s0.id] || s0, D = isStruct(s) ? structSvg : stairSvg;
     o += ghost ? `<g pointer-events="none" opacity=".5">${D(s, u, 'ghost')}</g>` : D(s, u, s.id === sel ? 'sel' : '');
   }
   if (!ghost && part !== 'base') o += structGhost(u);

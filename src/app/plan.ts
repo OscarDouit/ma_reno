@@ -17,7 +17,7 @@ import { $, C, S, esc, isPoly, levels, m2, mm, r3, rlabel, roomsOf, rpts, rroom,
 export const shapeSvg=(r,at)=>isPoly(r)?`<polygon points="${rpts(r).map(p=>p.join(',')).join(' ')}" ${at}/>`:`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" ${at}/>`;
 import { toolsUI } from './tools';
 import { V } from './vars';
-import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideSvg } from './walls';
+import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideSvg, sideDragMove, sideDragEnd } from './walls';
 
 V.drag=null,V.vbP=[-2,-2,16,12];export const Z={k:1,cx:0,cy:0,free:false},PTR=new Map();V.pinch=null,V.space=false,V.overPlan=false;export const ZMIN=.25,ZMAX=40;
 // calque : image de fond du niveau, positionnée en mètres
@@ -80,7 +80,7 @@ export function drawPlan(){
   if(S.tool==='bg')o+=`<rect x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" fill="none" stroke="var(--acc)" stroke-width="${3*u}" stroke-dasharray="${10*u} ${6*u}" pointer-events="none"/>`}
  const below=L[L.indexOf(cur)-1];
  if(below)o+=roomsOf(below.id).map(r=>shapeSvg(r,`fill="none" stroke="var(--mute)" stroke-width="${1.5*u}" stroke-dasharray="${6*u} ${5*u}" pointer-events="none"`)).join('');
- const rs=roomsOf(cur.id).map(r=>V.drag&&V.drag.id===r.id?V.drag.r:r);
+ const rs=roomsOf(cur.id).map(r=>V.drag&&V.drag.id===r.id?V.drag.r:V.drag&&V.drag.mode==='side'&&V.drag.rs&&V.drag.rs[r.id]||r);
  if(V.drag&&V.drag.mode==='new')rs.push(V.drag.r);
  const fs=Math.min(16*u,.45);
  for(const r of rs){const t=TYPES[r.type]||TYPES.autre,on=r.id===S.sel;
@@ -97,7 +97,7 @@ export function drawPlan(){
  {const wsD=wallsOf(cur.id).map(w=>V.drag&&V.drag.ws&&V.drag.ws[w.id]||w);o+=`<g pointer-events="none"${NET()?' opacity=".55"':''}>${bodySvg(cur.id,u,rs,wsD)}</g>`}
  o+=overlaySvg(u);
  const T0=Math.max(.1,5*u),EL=NET();o+=EL?`<g pointer-events="none">${wallsSvg(cur.id,u,true)}</g>`:wallsSvg(cur.id,u,false);if(!EL)o+=sideSvg(cur.id,u);o+=itemsSvg(cur.id,u,EL,'base');
- if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:q,wu=wallUnder(oo);const ob=opBand(oo);o+=ob?opSvg(ob.o,u,ob.T,oo.id===S.selO?'on':''):opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,oo.id===S.selO?'on':'')}if(EL)o+='</g>';
+ if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:V.drag&&V.drag.mode==='side'&&V.drag.os&&V.drag.os[q.id]||q,wu=wallUnder(oo);const ob=opBand(oo);o+=ob?opSvg(ob.o,u,ob.T,oo.id===S.selO?'on':''):opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,oo.id===S.selO?'on':'')}if(EL)o+='</g>';
  o+=itemsSvg(cur.id,u,EL,'struct');
  if(!EL)o+=checkSvg(cur.id,u);
  if(EL){o+=(PL()?pipesSvg:wiresSvg)(cur.id,u);for(const q of dList(cur.id)){const dd=V.drag&&V.drag.id===q.id?V.drag.r:q;o+=dSvg(dd,u,dd.id===S.selD)}
@@ -134,6 +134,7 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;
  if(d.mode==='wall'){if(d.moved&&V.wc&&V.whov){addWall(V.whov);endChain()}toolsUI();drawPlan();return}
  if(d.mode==='wend'||d.mode==='wmove'){wDragEnd(d);return}
  if(d.mode==='imove'){iDragEnd(d);return}
+ if(d.mode==='side'){sideDragEnd(d);return}
  if(d.mode==='omove'){const o=C.openings[d.id],no=o&&d.moved&&openRule({...o,dir:d.r.dir,x:d.r.x,y:d.r.y});if(no){toast(no,false);drawPlan();return}if(o&&d.moved&&['x','y','dir','side'].some(k=>d.r[k]!==d.o[k]))commit('Ouverture déplacée',()=>put('openings',{...o,dir:d.r.dir,x:d.r.x,y:d.r.y,side:d.r.side}));else drawPlan();return}
  if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(d.keep){drawPlan();toolsUI();return}if(!d.moved&&(S.sel||S.selD||S.selW||S.v.k==='item'||S.v.k==='side')){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
  if(d.mode==='dmove'){const q=C[DC()][d.id];if(q&&d.moved&&(d.r.x!==d.o.x||d.r.y!==d.o.y))commit('Appareil déplacé',()=>put(DC(),{...q,x:d.r.x,y:d.r.y,wd:d.r.wd}));else drawPlan();return}
@@ -184,7 +185,7 @@ $('#plan').addEventListener('pointerdown',e=>{
  if(S.tool==='select'&&gw&&!h&&C.walls[gw.dataset.wall]){const id=gw.dataset.wall;if(S.selW!==id||S.v.k!=='wall'){S.selW=id;S.sel=null;S.selO=null;S.v={k:'wall',id};sheet()}
   V.drag=wDragStart(id,null,p);try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}
  if(S.selW&&S.tool==='select'){S.selW=null;if(S.v.k==='wall'){S.v={k:'home'};sheet()}}
- if(S.tool==='select'&&!h){const sd=sideAt(S.lvl,p,pu());if(sd){S.sel=null;S.selO=null;S.selW=null;S.v=sd;sheet();drawPlan();return}}
+ if(S.tool==='select'&&!h){const sd=sideAt(S.lvl,p,pu());if(sd){S.sel=null;S.selO=null;S.selW=null;if(S.v.k!=='side'||S.v.a+''!==sd.a+''||S.v.b+''!==sd.b+''){S.v=sd;sheet()}if(!S.ro){V.drag={mode:'side',v:S.v,p,off:0,c:{x:e.clientX,y:e.clientY}};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}}drawPlan();return}}
  if(S.v.k==='side'){S.v={k:'home'};sheet()}
  if(S.tool==='cal'){S.cal=S.cal.length>=2?[p]:[...S.cal,p];drawPlan();sheet();if(S.cal.length===2)setTimeout(()=>{const i=$('#cal-d');if(i)i.focus()},60);return}
  if(S.tool==='bg'){const B=curBg();if(!B)return;V.drag={mode:'bg',id:'_bg',o:{x:B.x,y:B.y},r:{x:B.x,y:B.y},p}}
@@ -213,6 +214,7 @@ $('#plan').addEventListener('pointermove',e=>{
  if(!V.drag&&S.tool==='stair'&&!NET()&&S.ready&&C.levels[S.lvl]){hoverItem(pt(e),pu());drawPlan();return}
  if(!V.drag&&S.tool==='struct'&&!NET()&&S.ready&&C.levels[S.lvl]){structHover(pt(e),pu());drawPlan();return}
  if(!V.drag)return;
+ if(V.drag.mode==='side'){if(!V.drag.moved&&Math.hypot(e.clientX-V.drag.c.x,e.clientY-V.drag.c.y)<5)return;V.drag.moved=true;if(sideDragMove(V.drag,pt(e)))drawPlan();return}
  if(V.drag.mode==='omove'){const p=pt(e);if(!V.drag.moved&&Math.hypot(p.x-V.drag.p.x,p.y-V.drag.p.y)<.04)return;V.drag.moved=true;const nw=nearWall(p,+V.drag.o.w||.8);
   if(nw){V.drag.r={...V.drag.r,dir:nw.dir,x:nw.x,y:nw.y,side:nw.dir===V.drag.o.dir?V.drag.r.side:nw.side}}drawPlan();return}
  if(V.drag.mode==='pan'){const dx=e.clientX-V.drag.c.x,dy=e.clientY-V.drag.c.y;if(!V.drag.moved&&Math.hypot(dx,dy)<5)return;V.drag.moved=true;

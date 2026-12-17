@@ -5,6 +5,7 @@
 import { C, S, inRoom, roomsOf, rsides } from './state';
 import { segDist } from './geom';
 import { wallsOf } from './walls';
+import { wallModel } from './thick';
 
 const inside = (lid, x, y) => roomsOf(lid).some(r => r.type !== 'exterieur' && inRoom(r, x, y));
 /** Mur tracé posé sur le segment a-b (dans son axe). */
@@ -35,8 +36,17 @@ export function openWarn(o) {
   return null;
 }
 export const onPorteur = o => opAt(o).porteur === true;
+/** Point pris dans l'épaisseur d'une façade (bande dessinée, ± 5 cm), sinon null ; avec la direction du mur. */
+function inFac(lid, p) {
+  for (const f of wallModel(lid).fac) {
+    const L = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]), t = (p[0] - f.a[0]) * f.u[0] + (p[1] - f.a[1]) * f.u[1], o = (p[0] - f.a[0]) * f.m[0] + (p[1] - f.a[1]) * f.m[1];
+    if (t > -f.o1 - .05 && t < L + f.o1 + .05 && o > f.o0 - .05 && o < f.o1 + .05) return f;
+  }
+  return null;
+}
 /** Une extrémité de poutre est appuyée : sur un mur porteur, une façade ou un poteau. */
 function supported(lid, p) {
+  if (inFac(lid, p)) return true;
   if (Object.values(C.items || {}).some(s => s.lvl === lid && s.kind === 'poteau' && Math.hypot(s.x - p[0], s.y - p[1]) < (+s.c || .2) / 2 + .15)) return true;
   if (wallsOf(lid).some(w => w.k === 'porteur' && segDist(p, w.a, w.b) < .25)) return true;
   // bord de pièce sans cloison tracée dessus : mur de type inconnu, qui peut porter
@@ -52,6 +62,8 @@ export function beamRule(s) {
   // dans une cloison : possible seulement si la poutre s'appuie à ses deux bouts (la cloison, elle, ne porte rien)
   if (W.wall && W.wall.k === 'cloison') return supported(s.lvl, s.a) && supported(s.lvl, s.b) ? null : 'Une cloison ne porte rien : appuyez la poutre à ses deux bouts sur des murs porteurs, une façade ou des poteaux, ou passez ce mur en porteur.';
   if (W.porteur === true) return null;
+  // posée dans l'épaisseur d'une façade, dans son axe
+  { const F = inFac(s.lvl, [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2]); if (F && Math.abs(F.u[0] * uy - F.u[1] * ux) < .05) return null }
   // bord entre deux pièces, sans mur tracé : type inconnu, on laisse faire
   const m = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2];
   if (!W.wall && roomsOf(s.lvl).some(r => r.type !== 'exterieur' && rsides(r).some(sd => Math.abs((sd.b[0] - sd.a[0]) / sd.L * uy - (sd.b[1] - sd.a[1]) / sd.L * ux) < .05 && segDist(m, sd.a, sd.b) < .05))) return null;

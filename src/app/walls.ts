@@ -14,6 +14,8 @@ import { V } from './vars';
 import { autoRooms } from './rooms';
 import { wallKindRule } from './rules';
 import { wallShift, wallModel } from './thick';
+import { fromPoly } from './state';
+import { polyArea, signedArea, simplify } from './geom';
 /** Changement de murs : si des murs se referment, la pièce qu'ils entourent est créée dans le même geste (une seule annulation). */
 function wcommit(msg, fn, lid = S.lvl) { let made = 0; commit('', () => { fn(); made = autoRooms(lid) }); toast(made ? `${msg} · ${made > 1 ? made + ' pièces créées' : 'pièce créée'}` : msg) }
 
@@ -199,6 +201,10 @@ function crs2(u, s) { const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) || 
 /** Surbrillance du côté sélectionné. */
 export function sideSvg(lid, u) {
   const v = S.v; if (v.k !== 'side' || v.lvl !== lid) return '';
+  if (V.drag && V.drag.mode === 'side' && V.drag.off) {
+    const L = wlen(v), n = [-(v.b[1] - v.a[1]) / L, (v.b[0] - v.a[0]) / L], f = V.drag.off, A = [v.a[0] + n[0] * f, v.a[1] + n[1] * f], B = [v.b[0] + n[0] * f, v.b[1] + n[1] * f], c = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], col = V.drag.bad ? '#d8322a' : 'var(--acc)';
+    return `<g pointer-events="none"><line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="${col}" stroke-opacity=".7" stroke-width="${Math.max(v.t, 2 * u) + 5 * u}"/><text x="${c[0]}" y="${c[1]}" dy="${-12 * u}" text-anchor="middle" font-size="${13 * u}" font-weight="800" fill="${col}" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke">${f > 0 ? '+' : '−'}${cm(Math.abs(f))}</text></g>`;
+  }
   const m = wallModel(lid), f = v.out && m.fac.find(s => !s.w && near(s.a, v.a) && near(s.b, v.b));
   const ang = Math.atan2(v.b[1] - v.a[1], v.b[0] - v.a[0]) * 180 / Math.PI, up = ang > 90 || ang < -90 ? ang + 180 : ang;
   let o = '<g pointer-events="none">', c;
@@ -217,8 +223,69 @@ export function vSide(v) {
    <label>Longueur (${unit()})<input class="f" type="number" value="${toU(wlen(v))}" disabled></label>
    <label>Épaisseur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.02)}" max="${toU(.8)}" inputmode="decimal" data-sf="t" value="${toU(v.t)}"></label>
   </div>
-  <p class="note">Ce mur suit le contour ${nm.length > 1 ? 'des pièces' : 'de la pièce'} : il prend ${v.out ? 'l\'épaisseur des façades' : 'l\'épaisseur des cloisons'} réglée pour le niveau. Changez son type ou son épaisseur : il devient un mur à part, que vous pourrez aussi supprimer pour revenir au réglage du niveau.</p>`;
+  <p class="note">Ce mur suit le contour ${nm.length > 1 ? 'des pièces' : 'de la pièce'} : il prend ${v.out ? 'l\'épaisseur des façades' : 'l\'épaisseur des cloisons'} réglée pour le niveau. Glissez-le pour le déplacer : les pièces de part et d'autre suivent. Changez son type ou son épaisseur : il devient un mur à part, que vous pourrez aussi supprimer pour revenir au réglage du niveau.</p>`;
 }
+
+/** Déplacer un côté de pièce de `off` (m) le long de sa normale : les sommets posés dessus suivent, dans toutes les pièces du niveau.
+    Une pièce dont le côté ne coïncide qu'en partie reçoit un décroché. Suivent aussi les ouvertures du côté et les murs tracés accrochés.
+    Renvoie { rooms, walls, openings } (objets modifiés) ou { err }. */
+export function moveSide(v, off) {
+  const L = wlen(v); if (L < .01) return { err: 'Mur trop court.' };
+  const u = [(v.b[0] - v.a[0]) / L, (v.b[1] - v.a[1]) / L], n = [-u[1], u[0]], d = [n[0] * off, n[1] * off], E = .002;
+  const mv = q => [r3(q[0] + d[0]), r3(q[1] + d[1])];
+  const onLine = q => Math.abs((q[0] - v.a[0]) * n[0] + (q[1] - v.a[1]) * n[1]) < E;
+  const tOf = q => (q[0] - v.a[0]) * u[0] + (q[1] - v.a[1]) * u[1];
+  const onSeg = q => onLine(q) && tOf(q) > -E && tOf(q) < L + E;
+  const rooms = [], walls = [], openings = [];
+  for (const r of roomsOf(v.lvl)) {
+    const P0 = rpts(r);
+    if (!P0.some(onSeg)) continue;
+    // 1. les bouts du côté qui tombent au milieu d'une arête alignée deviennent des sommets
+    const P = [];
+    for (let i = 0; i < P0.length; i++) {
+      const X = P0[i], Y = P0[(i + 1) % P0.length]; P.push(X);
+      if (onLine(X) && onLine(Y)) { const tx = tOf(X), ty = tOf(Y); for (const t of (tx < ty ? [0, L] : [L, 0])) if ((t - tx) * (t - ty) < -1e-6) P.push(t ? v.b : v.a) }
+    }
+    // 2. sommets sur le côté : déplacés ; si l'arête voisine alignée sort du côté, un sommet fixe reste (décroché)
+    const Q = [];
+    for (let i = 0; i < P.length; i++) {
+      const V0 = P[i]; if (!onSeg(V0)) { Q.push(V0); continue }
+      const pr = P[(i + P.length - 1) % P.length], nx = P[(i + 1) % P.length];
+      if (onLine(pr) && !onSeg(pr)) Q.push(V0);
+      Q.push(mv(V0));
+      if (onLine(nx) && !onSeg(nx)) Q.push(V0);
+    }
+    const R = simplify(Q);
+    if (R.length < 3 || polyArea(R) < .25 || Math.sign(signedArea(R)) !== Math.sign(signedArea(P0))) return { err: `${r.n || 'Une pièce'} deviendrait trop petite.` };
+    rooms.push({ ...r, ...fromPoly(R) });
+  }
+  for (const w of wallsOf(v.lvl)) { const a = onSeg(w.a), b = onSeg(w.b); if (a || b) walls.push({ ...w, a: a ? mv(w.a) : w.a, b: b ? mv(w.b) : w.b }) }
+  for (const o of Object.values(C.openings || {})) if (o.lvl === v.lvl && onSeg([o.x, o.y]) && (o.dir === 'h') === (Math.abs(u[0]) > Math.abs(u[1]))) { const q = mv([o.x, o.y]); openings.push({ ...o, x: q[0], y: q[1] }) }
+  // poutre logée dans ce mur : elle suit
+  const items = Object.values(C.items || {}).filter(x => x.lvl === v.lvl && x.kind === 'poutre' && x.a && onLine(x.a) && onLine(x.b) && Math.min(tOf(x.a), tOf(x.b)) < L && Math.max(tOf(x.a), tOf(x.b)) > 0).map(x => ({ ...x, a: mv(x.a), b: mv(x.b) }));
+  return { rooms, walls, openings, items };
+}
+export const sideDragMove = (dr, p) => {
+  const L = wlen(dr.v), n = [-(dr.v.b[1] - dr.v.a[1]) / L, (dr.v.b[0] - dr.v.a[0]) / L];
+  const off = Math.round(((p.x - dr.p.x) * n[0] + (p.y - dr.p.y) * n[1]) * 100) / 100;
+  if (off === dr.off) return false;
+  const m = moveSide(dr.v, off); dr.off = off;
+  if (m.err) { dr.bad = m.err; return true }
+  dr.bad = null; dr.rs = Object.fromEntries(m.rooms.map(r => [r.id, r])); dr.ws = Object.fromEntries(m.walls.map(w => [w.id, w])); dr.os = Object.fromEntries(m.openings.map(o => [o.id, o])); dr.is = Object.fromEntries(m.items.map(o => [o.id, o]));
+  return true;
+};
+export function sideDragEnd(dr) {
+  if (!dr.off) { drawPlan(); return }
+  if (dr.bad) { toast(dr.bad, false); drawPlan(); return }
+  const m = moveSide(dr.v, dr.off); if (m.err) { toast(m.err, false); drawPlan(); return }
+  const L = wlen(dr.v), n = [-(dr.v.b[1] - dr.v.a[1]) / L, (dr.v.b[0] - dr.v.a[0]) / L], sh = q => [r3(q[0] + n[0] * dr.off), r3(q[1] + n[1] * dr.off)];
+  S.v = { ...dr.v, a: sh(dr.v.a), b: sh(dr.v.b) };
+  commit('Mur déplacé de ' + cm(Math.abs(dr.off)), () => { for (const r of m.rooms) put('rooms', r); for (const w of m.walls) put('walls', w); for (const o of m.openings) put('openings', o); for (const x of m.items) put('items', x) });
+  // le côté a pu changer d'étendue (décroché) : on le relit au même endroit
+  const c = [(S.v.a[0] + S.v.b[0]) / 2, (S.v.a[1] + S.v.b[1]) / 2], sd = sideAt(dr.v.lvl, { x: c[0] - n[0] * (dr.v.out ? dr.v.t / 2 : 0), y: c[1] - n[1] * (dr.v.out ? dr.v.t / 2 : 0) }, .001);
+  if (sd) S.v = sd; sheet();
+}
+
 /** Le côté devient un mur tracé, puis sa fiche s'ouvre. */
 function sideToWall(v, k, t) {
   const w = { id: uid('w'), lvl: v.lvl, a: v.a, b: v.b, k, t: r3(t) };

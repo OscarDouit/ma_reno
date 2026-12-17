@@ -52,7 +52,6 @@ export function vPlanHome(){
  <p class="lead">${pl(L.length,'niveau')}, ${pl(Object.keys(C.rooms).length,'pièce')}, ${m2(tot)} tracés.</p>
  <div class="row2"><button class="b" data-go="fiche">Fiche de la maison</button><button class="b" data-calque>${cl&&cl.bg?'Plan en fond':'Importer un plan'}</button></div>
  <button class="b w" data-gopdf style="margin-top:8px">Plans en PDF (cotés, à l'échelle)</button>
- <div class="row2" style="margin-top:8px"><button class="b" data-gotoelec>${IC.bolt} Électricité</button><button class="b" data-gotoplomb>${IC.drop} Plomberie</button></div>
  ${unitPick()}
  <h3>${esc(cl?cl.n:'')}</h3>
  ${cl?`<div class="fg" style="margin-bottom:10px"><label>Épaisseur des façades (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.05)}" max="${toU(1.2)}" inputmode="decimal" data-lf="ext" data-id="${esc(cl.id)}" value="${toU(thick(cl).ext)}"${S.ro?' disabled':''}></label><label>Murs intérieurs (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.03)}" max="${toU(.6)}" inputmode="decimal" data-lf="int" data-id="${esc(cl.id)}" value="${toU(thick(cl).int)}"${S.ro?' disabled':''}></label></div><p class="note" style="margin-top:-4px">Les façades partent vers l'extérieur depuis le bord des pièces : dessinez vos pièces avec leurs cotes intérieures, mesurées au mètre. Surfaces et cotes du PDF sont prises aux faces des murs.</p>`:''}

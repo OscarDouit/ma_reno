@@ -149,7 +149,7 @@ export function vStruct(s) {
    <label>Longueur (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.2)}" max="${toU(20)}" inputmode="decimal" data-sf="len" value="${toU(L)}"${ro}></label>
    <label>État${cond}</label>
    <label class="full">Notes<textarea class="f" data-sf="notes" placeholder="Ouverture séjour-cuisine, appuis sur sommiers béton, étais pendant la pose…"${ro}>${esc(s.notes || '')}</textarea></label></div>
-  ${(()=>{const B=beamWall(s);return B&&B.wt&&!B.under.length&&!S.ro&&(Math.abs(B.ux)<.05||Math.abs(B.uy)<.05)?`<div class="row2" style="margin-top:12px"><button class="b s" data-sopen>Ouvrir le mur sous la poutre</button></div><p class="note">Crée un passage de ${mm(Math.max(.5,B.L-.4))} entre les appuis ; réglez-le ensuite (porte, baie…) dans sa fiche.</p>`:B&&B.under.length?`<p class="note">Reprend le mur au-dessus de : ${B.under.map(u=>esc((OK[u.o.kind]?.n||'ouverture').toLowerCase())).join(', ')}.</p>`:''})()}
+  ${(()=>{const B=beamWall(s);return B&&B.wt&&!B.under.length&&!S.ro&&(Math.abs(B.ux)<.05||Math.abs(B.uy)<.05)?`<div class="row2" style="margin-top:12px"><button class="b s" data-sopen>Ouvrir le mur sous la poutre</button></div><p class="note">Crée un passage de ${mm(Math.max(.5,B.L-.4))} entre les appuis ; réglez-le ensuite (porte, baie…) dans sa fiche.</p>`:B&&B.under.length?`<p class="kick" style="margin-top:18px">Sous la poutre</p><div class="row2">${B.under.map(u=>`<button class="b s" data-osel="${esc(u.o.id)}">${esc(OK[u.o.kind]?.n||'Ouverture')} · ${mm(+u.o.w||.8)}</button>`).join('')}</div><p class="note">La poutre reprend le mur au-dessus. Touchez l'ouverture pour la régler (ou cliquez une 2<sup>e</sup> fois sur la poutre dans le plan).</p>`:''})()}
   <p class="note" style="color:var(--ink)"><b>À faire valider :</b> le profil d'une poutre se calcule selon la portée et ce qu'elle porte. Faites-le dimensionner par un bureau d'études structure avant d'ouvrir un mur porteur, et prévoyez au moins 20 cm d'appui de chaque côté.</p>
   <p class="note">Glissez la poutre pour la déplacer, ou un rond orange pour régler une extrémité. Elle est dessinée en pointillés car elle passe au-dessus du plan de coupe.</p>
   ${S.ro ? '' : `<button class="del" data-idel="${esc(s.id)}">Supprimer cette poutre</button>`}`;
@@ -159,6 +159,8 @@ export function init() {
   document.addEventListener('click', e => {
     const iv = e.target.closest('[data-iview]');
     if (iv && C.items[iv.dataset.iview]) { S.selO = null; S.sel = null; S.selW = null; S.v = { k: 'item', id: iv.dataset.iview }; import('./panels').then(m => m.sheet()); import('./plan').then(m => m.drawPlan()); return }
+    const os = e.target.closest('[data-osel]');
+    if (os && C.openings[os.dataset.osel]) { S.sel = null; S.selW = null; S.selO = os.dataset.osel; S.oview = null; S.v = { k: 'open', id: os.dataset.osel }; import('./panels').then(m => m.sheet()); import('./plan').then(m => m.drawPlan()); return }
     const b = e.target.closest('[data-sprof],[data-skind],[data-ipnover],[data-sopen]'); if (!b || S.ro) return; const d = b.dataset;
     if (d.skind) { S.structKind = d.skind; V.sc = null; import('./tools').then(m => m.toolsUI()); import('./plan').then(m => m.drawPlan()); return }
     if (d.sopen !== undefined) { const s = C.items[S.v.id]; if (s) openUnder(s); return }
