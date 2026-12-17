@@ -5,7 +5,7 @@
    Les repères (par niveau, dans level.guides) servent de points d'accroche : murs, poutres, poteaux,
    pièces, portes et fenêtres s'y accrochent, ainsi qu'à leurs croisements avec les murs. */
 import { commit, put, toast } from './save';
-import { C, S, fromU, r3, roomsOf, rsides, uid } from './state';
+import { C, S, esc, fromU, unit, r3, roomsOf, rsides, uid } from './state';
 import { V } from './vars';
 import { cm, wallsOf } from './walls';
 import { DEF, opBand, thick, wallModel } from './thick';
@@ -121,12 +121,12 @@ export function metreDown(p, u, free) {
   }
   const t = track(p, u, free); finish(t);
 }
-export function metreMove(p, u, free) { if (!V.mt) { V.mth = snapAt(p, u, null, free); return } V.mt.t = track(p, u, free) }
+export function metreMove(p, u, free) { V.cur = [p.x, p.y]; if (!V.mt) { V.mth = snapAt(p, u, null, free); return } V.mt.t = track(p, u, free) }
 function finish(t) {
   if (!t || t.d < .005) { V.mt = null; return }
   V.mtLast = t.d; V.mt = null;
   if (S.ro) { toast('Distance : ' + cm(t.d)); return }
-  const g = t.line ? { id: uid('g'), k: 'l', p: t.line.p, u: t.line.u.map(x => r3(x * 1e6) / 1e6) } : { id: uid('g'), k: 'p', p: t.b };
+  const o = [r3(t.a[0]), r3(t.a[1])], g = t.line ? { id: uid('g'), k: 'l', p: t.line.p, u: t.line.u.map(x => r3(x * 1e6) / 1e6), o } : { id: uid('g'), k: 'p', p: t.b, o };
   saveG(S.lvl, [...guidesOf(S.lvl), g], (t.line ? 'Repère tracé à ' : 'Point de repère à ') + cm(t.d));
 }
 /** Distance tapée au clavier : le repère se pose à cette distance, du côté du curseur. */
@@ -150,6 +150,7 @@ export function guidesSvg(lid, u, vb) {
       const on = annSel('g', g.id);
       o += `<line x1="${m[0] - g.u[0] * R}" y1="${m[1] - g.u[1] * R}" x2="${m[0] + g.u[0] * R}" y2="${m[1] + g.u[1] * R}" stroke="${on ? 'var(--acc)' : col}" stroke-opacity="${on ? 1 : .75}" stroke-width="${(on ? 2.5 : 1.2) * u}" stroke-dasharray="${8 * u} ${5 * u}"/>`;
     } else o += cross(g.p, u, annSel('g', g.id) ? 'var(--acc)' : col);
+    o += pull(g, u, annSel('g', g.id) ? 'var(--acc)' : col);
   }
   if (S.tool === 'metre') {
     const m = V.mt, t = m && m.t;
@@ -164,11 +165,32 @@ export function guidesSvg(lid, u, vb) {
       o += `<text transform="translate(${mid[0]} ${mid[1]}) rotate(${up})" dy="${-8 * u}" text-anchor="middle" font-size="${14 * u}" font-weight="800" fill="${col}" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke">${cm(t.d)}</text>`;
     }
   }
-  return o + '</g>';
+  return o + typedSvg(u) + '</g>';
+}
+/** Bulle de la valeur en cours de saisie, à côté du curseur. */
+function typedSvg(u) {
+  const on = (S.tool === 'metre' && V.mt) || (S.tool === 'cote' && V.ct);
+  if (!on || !V.typed || !V.cur) return '';
+  const txt = esc(V.typed) + ' ' + unit(), w = (txt.length * 8 + 14) * u, x = V.cur[0] + 14 * u, y = V.cur[1] + 14 * u;
+  return `<rect x="${x}" y="${y}" width="${w}" height="${22 * u}" rx="${5 * u}" fill="var(--ink)"/><text x="${x + w / 2}" y="${y + 15.5 * u}" text-anchor="middle" font-size="${13 * u}" font-weight="700" fill="var(--paper)">${txt}</text>`;
+}
+/** Distance tirée d'un repère : trait fin depuis son point de départ, flèches et cote. */
+function pull(g, u, col) {
+  if (!g.o) return '';
+  const a = g.o, b = g.p, d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < .005) return '';
+  const e = [(b[0] - a[0]) / d, (b[1] - a[1]) / d], n = [-e[1], e[0]], h = 5 * u, w = 2.5 * u;
+  const tip = (P, s) => `<path d="M${P[0]} ${P[1]}L${P[0] - s * e[0] * h + n[0] * w} ${P[1] - s * e[1] * h + n[1] * w}L${P[0] - s * e[0] * h - n[0] * w} ${P[1] - s * e[1] * h - n[1] * w}Z" fill="${col}"/>`;
+  const ang = Math.atan2(e[1], e[0]) * 180 / Math.PI, up = ang > 90.5 || ang < -89.5 ? ang + 180 : ang, mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${col}" stroke-width="${1 * u}"/>` + tip(b, 1) + tip(a, -1)
+    + `<text transform="translate(${mid[0]} ${mid[1]}) rotate(${up})" dy="${-5 * u}" text-anchor="middle" font-size="${11 * u}" font-weight="700" fill="${col}" stroke="var(--paper)" stroke-width="${3 * u}" paint-order="stroke">${cm(d)}</text>`;
 }
 const cross = (p, u, col) => { const r = 6 * u; return `<path d="M${p[0] - r} ${p[1] - r}L${p[0] + r} ${p[1] + r}M${p[0] - r} ${p[1] + r}L${p[0] + r} ${p[1] - r}" stroke="${col}" stroke-width="${2 * u}"/>` };
 
 export function init() {
+  // la valeur tapée suit le curseur dans le plan
+  document.addEventListener('input', e => {
+    if (e.target.dataset && e.target.dataset.mlen !== undefined) { V.typed = e.target.value; import('./plan').then(m => m.drawPlan()) }
+  });
   document.addEventListener('click', e => {
     if (!e.target.closest('[data-annotdel]') || S.v.k !== 'annot') return;
     const v = S.v; S.v = { k: 'home' }; delAnnots(v.lvl, v.g === 'g' ? [v.id] : [], v.g === 'd' ? [v.id] : []);
@@ -177,12 +199,12 @@ export function init() {
     const t = e.target, ds = t.dataset || {};
     if (ds.mlen !== undefined) {
       e.stopPropagation();
-      if (e.key === 'Enter') { e.preventDefault(); typedMetre(t.value); t.value = ''; import('./tools').then(m => m.toolsUI()); import('./plan').then(m => m.drawPlan()) }
-      else if (e.key === 'Escape') { e.preventDefault(); V.mt = null; import('./tools').then(m => m.toolsUI()); import('./plan').then(m => m.drawPlan()) }
+      if (e.key === 'Enter') { e.preventDefault(); (S.tool === 'cote' ? typedCote : typedMetre)(t.value); t.value = ''; V.typed = ''; import('./tools').then(m => m.toolsUI()); import('./plan').then(m => m.drawPlan()) }
+      else if (e.key === 'Escape') { e.preventDefault(); V.mt = null; V.ct = null; V.typed = ''; import('./tools').then(m => m.toolsUI()); import('./plan').then(m => m.drawPlan()) }
       return;
     }
     // pendant une mesure, taper un chiffre ouvre la saisie de distance
-    if (S.tool === 'metre' && V.mt && /^[0-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !t.matches('input,select,textarea')) {
+    if ((S.tool === 'metre' && V.mt || S.tool === 'cote' && V.ct) && /^[0-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !t.matches('input,select,textarea')) {
       const i = document.querySelector('[data-mlen]'); if (i) { e.preventDefault(); e.stopPropagation(); i.value = e.key; i.focus() }
     }
   }, true);
@@ -199,14 +221,28 @@ export function coteDown(p, u, free) {
   const c = V.ct;
   if (!c) { const q = mSnap(p, u, null, free); V.ct = { a: [q.x, q.y] }; return }
   if (!c.b) { const q = mSnap(p, u, c.a, free), b = [q.x, q.y]; if (Math.hypot(b[0] - c.a[0], b[1] - c.a[1]) < .01) return; c.b = b; c.o = 0; return }
-  const d = { id: uid('d'), a: c.a, b: c.b, o: coteOff(c, p) }; V.ct = null;
+  coteEnd(coteOff(c, p));
+}
+function coteEnd(o) {
+  const c = V.ct, d = { id: uid('d'), a: c.a, b: c.b, o }; V.ct = null;
   if (S.ro) return;
   const l = C.levels[S.lvl]; if (l) commit('Cote ajoutée · ' + cm(dimGeo(d).L), () => put('levels', { ...l, dims: [...dimsOf(S.lvl), d] }));
 }
 const coteOff = (c, p) => { const g = dimGeo({ a: c.a, b: c.b, o: 0 }); return Math.round(((p.x - c.a[0]) * g.n[0] + (p.y - c.a[1]) * g.n[1]) * 100) / 100 };
 export function coteMove(p, u, free) {
+  V.cur = [p.x, p.y];
   const c = V.ct; if (!c) { V.mth = mSnap(p, u, null, free); return }
   if (!c.b) c.h = (q => [q.x, q.y])(mSnap(p, u, c.a, free)); else c.o = coteOff(c, p);
+}
+/** Valeur tapée pendant une cote : longueur mesurée (2e point dans la direction du curseur), puis écart de la ligne de cote. */
+export function typedCote(v) {
+  const L = fromU(v), c = V.ct; if (!c || !(L > 0)) return;
+  if (!c.b) {
+    const h = c.h, d = h && Math.hypot(h[0] - c.a[0], h[1] - c.a[1]);
+    if (!d || d < .01) { toast('Placez d\'abord le curseur dans la direction voulue', false); return }
+    c.b = [r3(c.a[0] + (h[0] - c.a[0]) / d * L), r3(c.a[1] + (h[1] - c.a[1]) / d * L)]; c.o = 0; return;
+  }
+  coteEnd((c.o < 0 ? -1 : 1) * Math.round(L * 1000) / 1000);
 }
 export const coteCancel = () => { const had = !!V.ct; V.ct = null; return had };
 

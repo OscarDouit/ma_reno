@@ -93,7 +93,7 @@ export function multiSvg(lid, u) {
   }
   const d = V.drag && V.drag.mode === 'box' && V.drag.moved && V.drag;
   if (d) {
-    const win = d.b.x >= d.a.x, x = Math.min(d.a.x, d.b.x), y = Math.min(d.a.y, d.b.y), w = Math.abs(d.b.x - d.a.x), h = Math.abs(d.b.y - d.a.y), c = win ? '#2f6fd6' : '#1f9d55';
+    const win = d.b.x >= d.a.x, x = Math.min(d.a.x, d.b.x), y = Math.min(d.a.y, d.b.y), w = Math.abs(d.b.x - d.a.x), h = Math.abs(d.b.y - d.a.y), c = 'var(--acc)'; // fenêtre : trait plein ; capture : tirets
     o += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" fill-opacity=".07" stroke="${c}" stroke-width="${1.5 * u}"${win ? '' : ` stroke-dasharray="${6 * u} ${4 * u}"`}/>`;
   }
   return o + '</g>';
