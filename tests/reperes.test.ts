@@ -52,7 +52,7 @@ describe('sélection par cadre', () => {
     (C.rooms as any).b = { id: 'b', lvl: 'l1', n: 'b', type: 'autre', x: 5, y: 0, w: 3, d: 4 };
     (C.levels as any).l1.dims = [{ id: 'd1', a: [0, 5], b: [5, 5], o: 0 }];
     const W = boxPick('l1', { x: -1, y: -1 }, { x: 5.5, y: 6 });
-    expect(W.rooms).toEqual(['a']); expect(W.dims).toEqual(['d1']); expect(W.guides).toEqual(['g3']);
+    expect(W.rooms).toEqual(['a']); expect(W.dims).toEqual(['d1']); expect(W.guides.sort()).toEqual(['g1', 'g2', 'g3']); // les repères infinis sont pris dès qu'ils croisent le cadre
     const X = boxPick('l1', { x: 5.5, y: 1 }, { x: 4.5, y: 2 });
     expect(X.rooms.sort()).toEqual(['a', 'b']); expect(X.guides).toContain('g2');
   });

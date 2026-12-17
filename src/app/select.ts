@@ -44,8 +44,8 @@ export function boxPick(lid, a, b) {
     else if (it.a && it.b) ok = segPick(it.a, it.b, R, win);
     if (ok) M.items.push(it.id);
   }
-  // une ligne de repère est infinie : seul un cadre de capture (droite à gauche) la prend
-  for (const g of guidesOf(lid)) if (g.k === 'p' ? inR(g.p, R) : !win && segHit([g.p[0] - g.u[0] * 500, g.p[1] - g.u[1] * 500], [g.p[0] + g.u[0] * 500, g.p[1] + g.u[1] * 500], R)) M.guides.push(g.id);
+  // une ligne de repère est infinie (jamais « entièrement » dans un cadre) : prise dès que le cadre la croise, dans les deux sens
+  for (const g of guidesOf(lid)) if (g.k === 'p' ? inR(g.p, R) : segHit([g.p[0] - g.u[0] * 500, g.p[1] - g.u[1] * 500], [g.p[0] + g.u[0] * 500, g.p[1] + g.u[1] * 500], R)) M.guides.push(g.id);
   for (const d of dimsOf(lid)) { const g = dimGeo(d); if (segPick(g.A, g.B, R, win)) M.dims.push(d.id) }
   return M;
 }

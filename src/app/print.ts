@@ -19,6 +19,7 @@ import { back } from './panels';
 import { hsp, houseSurf, levelSurf, lowH, roomSurf, tallBand } from './surfaces';
 import { ATTRIB, altSol, baseBuilding, centroid, emprise, houseOnSite, inPoly, loadMap, mapImg, mapKey, polyArea, pts, selEdges, site, limitDims } from './site';
 import { alt, cutDef, cutMarkSvg, elevation, marksSvg, roofModel, section, sideName } from './elev';
+import { dimGeo, dimsOf } from './guides';
 import { bodySvg, netArea, netPts, opBand, wallModel, wallShift } from './thick';
 
 export const FMT = { A3: { w: 420, h: 297, col: 108, cart: 64 }, A4: { w: 297, h: 210, col: 84, cart: 56 } };
@@ -27,7 +28,7 @@ const SCALES = [50, 100, 200];
 const FONT = 'Helvetica, Arial, sans-serif';
 
 /** Réglages d'impression gardés avec la maison. */
-export const popt = () => ({ fmt: 'A3', phase: 'projet', ind: 'A', mo: '', addr: '', north: 0, inner: true, lv: null, elev: true, sect: true, cutDir: 'auto', cutAt: '', situ: true, masse: true, ...(meta().print || {}) });
+export const popt = () => ({ fmt: 'A3', phase: 'projet', ind: 'A', mo: '', addr: '', north: 0, inner: true, lv: null, elev: true, sect: true, cutDir: 'auto', cutAt: '', situ: true, masse: true, dims: true, ...(meta().print || {}) });
 
 // ------------------------------------------------------------------ outils
 const n2 = v => (Math.round(v * 100) / 100).toFixed(2).replace('.', ',');
@@ -180,6 +181,17 @@ function levelSvg(l, k, opt) {
       o += chain([nb.x0, nb.x1], 'h', nb.y0 + off + 1.6 * q, 0, k, 1.7, false);
       o += chain([nb.y0, nb.y1], 'v', nb.x0 + offv + 1.6 * q, 0, k, 1.7, false);
     }
+  }
+  // cotes additionnelles posées avec l'outil Cote
+  if (opt.dims) for (const d of dimsOf(lid)) {
+    const g = dimGeo(d), [ax, ay] = g.A, [bx, by] = g.B, sg = Math.sign(+d.o || 0), t = 1.3 * q;
+    if (sg) for (const [p, P] of [[d.a, g.A], [d.b, g.B]]) o += Ln(p[0] + g.n[0] * sg * 1.5 * q, p[1] + g.n[1] * sg * 1.5 * q, P[0] + g.n[0] * sg * 1.5 * q, P[1] + g.n[1] * sg * 1.5 * q, .13 * q);
+    o += Ln(ax - g.u[0] * 2 * q, ay - g.u[1] * 2 * q, bx + g.u[0] * 2 * q, by + g.u[1] * 2 * q, .18 * q);
+    const dx = (g.u[0] + g.n[0]) * t / Math.SQRT2 * 1.4, dy = (g.u[1] + g.n[1]) * t / Math.SQRT2 * 1.4;
+    for (const [x, y] of [g.A, g.B]) o += Ln(x - dx, y - dy, x + dx, y + dy, .4 * q);
+    let ang = Math.atan2(g.u[1], g.u[0]) * 180 / Math.PI; if (ang > 89.5) ang -= 180; else if (ang < -90.5) ang += 180;
+    const r = ang * Math.PI / 180, mx = (ax + bx) / 2 + Math.sin(r) * .9 * q, my = (ay + by) / 2 - Math.cos(r) * .9 * q;
+    o += T(0, 0, n2(g.L), { fs: 1.9 * q, a: 'middle', tr: `translate(${mx} ${my}) rotate(${Math.round(ang * 100) / 100})` });
   }
   // chaînes de cotes extérieures : détail puis hors-tout, sur les quatre côtés
   const B = built(lid);
@@ -496,6 +508,7 @@ export function vPrint() {
    <label class="full">Maître d'ouvrage<input class="f" data-pf="mo" placeholder="Nom du propriétaire" value="${esc(o.mo)}"${ro}></label>
    <label class="full">Adresse du chantier<input class="f" data-pf="addr" placeholder="12 rue des Lilas, 44000 Nantes" value="${esc(o.addr)}"${ro}></label></div>
   <label class="chkl"><input type="checkbox" data-pf="inner"${o.inner ? ' checked' : ''}${ro}> Cotes intérieures des pièces</label>
+  <label class="chkl"><input type="checkbox" data-pf="dims"${o.dims ? ' checked' : ''}${ro}> Cotes additionnelles (posées avec l'outil Cote)</label>
   <h3>Situation et plan de masse</h3>
   ${site() ? `<label class="chkl"><input type="checkbox" data-pf="situ"${o.situ ? ' checked' : ''}${ro}> Plan de situation (fond Plan IGN, 1:5000 et 1:25000)</label>
   <label class="chkl"><input type="checkbox" data-pf="masse"${o.masse ? ' checked' : ''}${ro}> Plan de masse (parcelle, bâti voisin, distances aux limites)</label>
