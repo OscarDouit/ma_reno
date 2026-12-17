@@ -36,13 +36,19 @@ const roomSegs = lid => roomsOf(lid).flatMap(r => rsides(r).map(sd => [sd.a, sd.
 
 /** Point accroché : bout de mur / angle de pièce, sinon point sur un mur, sinon pas de 1 cm.
     `from` : point de départ du trait (pour garder l'horizontale / la verticale), `free` : Maj enfoncée, `skip` : murs ignorés. */
-export function wSnap(p, u, from, free, skip) {
+/** Axe des façades (milieu de leur épaisseur), pour poser une poutre dans le mur : [a, b, milieu]. */
+function facAxes(lid) {
+  return wallModel(lid).fac.filter(f => f.q).map(f => { const a = [(f.q[0][0] + f.q[3][0]) / 2, (f.q[0][1] + f.q[3][1]) / 2], b = [(f.q[1][0] + f.q[2][0]) / 2, (f.q[1][1] + f.q[2][1]) / 2]; return [a, b, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]] });
+}
+export function wSnap(p, u, from, free, skip, beam) {
   const tol = 14 * u, ws = wallsOf(S.lvl).filter(w => !skip || !skip.has(w.id));
   // j : le point appartient à un mur (ou au départ de la chaîne) : y arriver termine la chaîne
   const pts = [];
   for (const w of ws) pts.push([w.a, 1], [w.b, 1]);
   for (const r of roomsOf(S.lvl)) for (const q of rpts(r)) pts.push([q]);
   if (V.wc) pts.push([V.wc.s, 1]);
+  const FA = beam ? facAxes(S.lvl) : [];
+  for (const [a, b, m] of FA) pts.push([a], [b], [m]);
   let best = null, bd = tol;
   for (const [q, j] of pts) { const d = Math.hypot(q[0] - p.x, q[1] - p.y); if (d < bd - 1e-9 || (j && d <= bd + 1e-9 && best && !best.j)) { bd = d; best = { x: r3(q[0]), y: r3(q[1]), k: 'pt', j: !!j } } }
   if (best) return best;
@@ -52,7 +58,7 @@ export function wSnap(p, u, from, free, skip) {
     if (a < 8 || a > 82) { if (Math.abs(dx) > Math.abs(dy)) { y = from[1]; lock = 'h' } else { x = from[0]; lock = 'v' } }
   }
   let on = null, od = tol, oj = false;
-  for (const [a, b, j] of [...ws.map(w => [w.a, w.b, 1]), ...roomSegs(S.lvl)]) {
+  for (const [a, b, j] of [...ws.map(w => [w.a, w.b, 1]), ...FA.map(([a, b]) => [a, b]), ...roomSegs(S.lvl)]) {
     const q = proj([x, y], a, b), d = Math.hypot(q[0] - x, q[1] - y);
     if (d < od) { od = d; on = q; oj = !!j }
   }

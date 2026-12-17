@@ -79,10 +79,10 @@ export function structGhost(u) {
   const s = { id: '_g', ...newBeam(V.sc, [h.x, h.y], K.p) };
   return structSvg(s, u, 'ghost') + `<text x="${(V.sc[0] + h.x) / 2}" y="${(V.sc[1] + h.y) / 2}" dy="${-12 * u}" text-anchor="middle" font-size="${12 * u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke" pointer-events="none">${mm(beamLen(s))}</text>`;
 }
-export function structHover(p, u) { V.shov = wSnap(p, u, V.sc, false) }
+export function structHover(p, u) { V.shov = wSnap(p, u, V.sc, false, null, true) }
 /** Clic de l'outil : un poteau se pose d'un clic ; une poutre se trace en deux points. Renvoie l'id posé. */
 export function structClick(p, u) {
-  const K = kindNow(), q = wSnap(p, u, V.sc, false), id = uid('i');
+  const K = kindNow(), q = wSnap(p, u, V.sc, false, null, K.k !== 'poteau'), id = uid('i');
   if (K.k === 'poteau') { select(id); commit('Poteau posé', () => put('items', { id, kind: 'poteau', lvl: S.lvl, x: q.x, y: q.y, c: .2, p: K.p, cond: 'renover', notes: '' })); return id }
   if (!V.sc) { V.sc = [q.x, q.y]; return null }
   const a = V.sc, b = [q.x, q.y]; V.sc = null;
@@ -123,9 +123,9 @@ export function openUnder(s){const B=beamWall(s);if(!B||!B.wt)return;const h=Mat
 export function sMove(s, dx, dy) { return s.kind === 'poteau' ? { ...s, x: r3(s.x + dx), y: r3(s.y + dy) } : { ...s, a: [r3(s.a[0] + dx), r3(s.a[1] + dy)], b: [r3(s.b[0] + dx), r3(s.b[1] + dy)] } }
 export function sDrag(d, p, u) {
   const o = d.o;
-  if (d.end) { const q = wSnap(p, u, o[d.end === 'a' ? 'b' : 'a'], false); d.r = { ...o, [d.end]: [q.x, q.y] }; return }
+  if (d.end) { const q = wSnap(p, u, o[d.end === 'a' ? 'b' : 'a'], false, null, true); d.r = { ...o, [d.end]: [q.x, q.y] }; return }
   // le point saisi s'accroche (bout de mur, angle) ; le reste suit
-  const g = o.kind === 'poteau' ? [o.x, o.y] : o.a, q = wSnap({ x: g[0] + p.x - d.p.x, y: g[1] + p.y - d.p.y }, u, null, false);
+  const g = o.kind === 'poteau' ? [o.x, o.y] : o.a, q = wSnap({ x: g[0] + p.x - d.p.x, y: g[1] + p.y - d.p.y }, u, null, false, null, o.kind !== 'poteau');
   d.r = sMove(o, q.x - g[0], q.y - g[1]);
 }
 

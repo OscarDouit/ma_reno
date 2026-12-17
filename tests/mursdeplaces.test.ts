@@ -1,7 +1,7 @@
 // Murs de pièce : glisser un côté, appuis de poutre en façade.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { C } from '../src/app/state';
-import { moveSide, sideAt } from '../src/app/walls';
+import { C, S } from '../src/app/state';
+import { moveSide, sideAt, wSnap } from '../src/app/walls';
 import { beamRule } from '../src/app/rules';
 
 const room = (id: string, x: number, y: number, w: number, d: number) => ((C.rooms as any)[id] = { id, lvl: 'l1', n: id, type: 'autre', x, y, w, d });
@@ -37,5 +37,21 @@ describe('poutre en façade', () => {
   });
   it('logée dans la façade', () => {
     expect(beamRule({ lvl: 'l1', a: [-.25, 1], b: [-.25, 3] })).toBeNull();
+  });
+});
+
+describe('accroche des poutres', () => {
+  it('s\'accroche au milieu de l\'épaisseur d\'une façade', () => {
+    (S as any).lvl = 'l1';
+    const q = wSnap({ x: -.11, y: 2 }, .01, null, false, null, true);
+    expect(q.x).toBeCloseTo(-.15, 3);
+    expect(beamRule({ lvl: 'l1', a: [q.x, q.y], b: [5, q.y] })).toBeNull();
+    // et au milieu de sa longueur
+    const m = wSnap({ x: -.13, y: 2.3 }, .01, null, false, null, true);
+    expect([m.x, m.y]).toEqual([-.15, 2.25]);
+  });
+  it('le tracé des murs garde l\'accroche au bord des pièces', () => {
+    (S as any).lvl = 'l1';
+    expect(wSnap({ x: -.05, y: 2 }, .01, null, false).x).toBe(0);
   });
 });
