@@ -390,3 +390,8 @@ button.lr.pgo{width:100%;display:flex}
 .wk .mtn{padding:0 10px;font-size:13.5px;font-weight:600;color:var(--mute);white-space:nowrap}
 .tz-okp .mtg{display:flex;flex-wrap:nowrap;width:max-content;max-width:100%;align-items:center;pointer-events:auto}.mtg button{white-space:nowrap}.mtg .wlen{border-left:0}
 .tz-dock .nolbl .lbl{display:none}
+/* barre d'outils : navigation | dessin | éléments du plan */
+.tz-dock{display:flex;gap:8px;align-items:flex-end}
+.tz-dock .grp{position:relative;pointer-events:auto;flex:none}
+.tz-dock .gcap{position:absolute;left:12px;top:-9px;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);background:var(--paper);padding:0 5px;border-radius:5px;line-height:15px;pointer-events:none}
+@media(max-width:860px){.tz-dock{padding-top:10px}}
