@@ -109,6 +109,8 @@ function rectRoof(b, zb, cfg, o0 = {}) {
   const key = (p, q) => [p, q].map(v => v.map(n => n.toFixed(3)).join(',')).sort().join('|'), cnt = {};
   for (const f of pans) f.P.forEach((p, i) => { const k = key(p, f.P[(i + 1) % f.P.length]); cnt[k] = (cnt[k] || 0) + 1 });
   if (cfg.type !== 'plat') for (const f of pans) f.P.forEach((p, i) => { const q = f.P[(i + 1) % f.P.length]; if (cnt[key(p, q)] > 1) return; faces.push({ k: 'edge', P: [p, q, [q[0], q[1], q[2] - th], [p[0], p[1], p[2] - th]], r }) });
+  // toit monté plus haut que les murs dessous (longère, grange) : murs prolongés jusqu'à sa base
+  if (o0.zw != null && zb - o0.zw > .02) { const z0 = o0.zw; for (const [p, q] of [[[x0, y0], [x1, y0]], [[x1, y0], [x1, y1]], [[x1, y1], [x0, y1]], [[x0, y1], [x0, y0]]]) faces.push({ k: 'wall', P: [[p[0], p[1], z0], [q[0], q[1], z0], [q[0], q[1], zb], [p[0], p[1], zb]], r }) }
   return { faces, pans, along, A, B, o, t, th, zb, eave, ridge, top: ridge, bm, type: cfg.type, pente: deg, box: { x0: x0 - o, x1: x1 + o, y0: y0 - o, y1: y1 + o } };
 }
 
@@ -158,8 +160,8 @@ function adjOf(x, SC, zb, Z) {
 export function roofGeom() {
   const top = topLevel(); if (!top) return null;
   const SC = roofSecs().filter(x => inState(x.ph || 'garde', curPh()) && x.x1 - x.x0 > .2 && x.y1 - x.y0 > .2); if (!SC.length) return null;
-  const Z = {}; for (const x of SC) Z[x.id] = baseZ(x);
-  const parts = SC.map(x => { const zb = Z[x.id], adj = x.type === '1p' && (x.dir || 'auto') === 'auto' ? (x.adj !== undefined && !roofDrawn() ? x.adj : adjOf(x, SC, zb, Z)) : null; return { r: x.id, n: x.n || 'Pan de toit', s: x, a: { adj }, G: rectRoof(x, zb, x, { r: x.id, adj }) } })
+  const Z = {}, ZA = {}; for (const x of SC) { ZA[x.id] = baseZ(x); Z[x.id] = x.zb != null && x.zb !== '' ? +x.zb : ZA[x.id] }
+  const parts = SC.map(x => { const zb = Z[x.id], adj = x.type === '1p' && (x.dir || 'auto') === 'auto' ? (x.adj !== undefined && !roofDrawn() ? x.adj : adjOf(x, SC, zb, Z)) : null; return { r: x.id, n: x.n || 'Pan de toit', s: x, a: { adj }, G: rectRoof(x, zb, x, { r: x.id, adj, zw: ZA[x.id] }) } })
     .sort((p, q) => area4(q.s) - area4(p.s));
   const M = parts[0].G, faces = parts.flatMap(p => p.G.faces), pans = parts.flatMap(p => p.G.pans); pans.forEach((p, i) => p.i = i);
   const box = { x0: Math.min(...parts.map(p => p.G.box.x0)), x1: Math.max(...parts.map(p => p.G.box.x1)), y0: Math.min(...parts.map(p => p.G.box.y0)), y1: Math.max(...parts.map(p => p.G.box.y1)) };

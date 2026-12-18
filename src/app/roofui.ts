@@ -10,12 +10,13 @@
 import { S, esc, levels, meta, roomsOf, uid } from './state';
 import { commit, put } from './save';
 import { PH_COL, newPh, phase, pillL } from './phase';
-import { RMATS, RTYPES, RWIN, ROOFLIVE, mainSec, panAt, roofCfg, roofChanges, roofDrawn, roofGeom, roofSecs, roofWins, toPan, winCorners } from './roof';
+import { RMATS, RTYPES, RWIN, ROOFLIVE, baseZ, mainSec, panAt, roofCfg, roofChanges, roofDrawn, roofGeom, roofSecs, roofWins, toPan, winCorners } from './roof';
 import { wallModel } from './thick';
 import { footprintPlan } from './site';
 
 const saveR = (v, msg = '') => { const M = meta(); commit(msg, () => put('meta', { ...M, id: 'house', roof: { ...(M.roof || {}), ...v } })) };
 const WPH = { garde: 'Existante', neuf: 'À créer', demol: 'À supprimer' };
+const fz = v => (+v).toFixed(2).replace('.', ',') + ' m';
 const SPH = { garde: 'Existant', neuf: 'À créer', demol: 'À supprimer' };
 let ADD = null, SEL = null, SELS = null, dr = null;
 const sheet = () => import('./panels').then(m => m.sheet());
@@ -128,7 +129,8 @@ export function vRoofEd() {
     ${s.type === '1p' ? pillL('Bas de la pente', 'rsf', Object.entries(LOW).map(([k, [n]]) => [f('low', k), n]), f('low', lowOf(s))) : ''}
     ${pillL('État', 'rsf', Object.entries(SPH).map(([k, n]) => [f('ph', k), n, PH_COL[k]]), f('ph', s.ph || 'garde'))}</div>
     ${s.type !== 'plat' ? `<label class="rfr"><span>Pente <b data-rfl="pente">${s.pente}°</b></span><input type="range" min="3" max="60" step="1" value="${s.pente}" data-rss="pente"${ro ? ' disabled' : ''}></label>
-    <label class="rfr"><span>Débord <b data-rfl="deb">${String(s.deb).replace('.', ',')} m</b></span><input type="range" min="0" max="1" step=".05" value="${s.deb}" data-rss="deb"${ro ? ' disabled' : ''}></label>` : ''}
+    <label class="rfr"><span>Débord <b data-rfl="deb">${String(s.deb).replace('.', ',')} m</b></span><input type="range" min="0" max="1" step=".05" value="${s.deb}" data-rss="deb"${ro ? ' disabled' : ''}></label>
+    ${(() => { const za = Math.round(baseZ(s) * 20) / 20, z = s.zb != null && s.zb !== '' ? +s.zb : za; return `<label class="rfr"><span>Base du toit <b data-rfl="zb">${fz(z)}</b>${s.zb != null && s.zb !== '' && !ro ? ' <button class="lnk" data-rszauto>Automatique</button>' : ' <small>automatique</small>'}</span><input type="range" min="${Math.max(.5, za - 3).toFixed(2)}" max="${(za + 4).toFixed(2)}" step=".05" value="${z}" data-rss="zb"${ro ? ' disabled' : ''}></label><p class="note" style="margin:-4px 0 0">Hauteur des murs sous ce toit, depuis le sol du rez-de-chaussée. Montez-la pour un volume plus haut que le reste (longère, grange) : le mur qui dépasse se dessine sur les façades.</p>` })()}` : ''}
     <div class="pills">${s.ph === 'neuf' ? pillL('Couverture', 'rsf', mats.map(([k, n, h]) => [f('mat', k), n, h]), f('mat', s.mat)) : pillL('Couverture existante', 'rsf', mats.map(([k, n, h]) => [f('mat', k), n, h]), f('mat', s.mat)) + pillL('Après travaux', 'rsf', [['matP:', 'Inchangée'], ...mats.map(([k, n, h]) => [f('matP', k), n, h])], f('matP', s.matP || ''))}</div>
     ${ro ? '' : `<button class="lnk dz" data-rsdel>${pj && s.ph === 'garde' ? 'Ce toit sera déposé (à supprimer)' : 'Supprimer ce pan de toit'}</button>`}</div>`;
   }
@@ -227,11 +229,12 @@ export function init() {
       const M = meta(), W = roofCfg().win; commit(keep ? 'Toit à déposer' : 'Pan de toit supprimé', () => put('meta', { ...M, id: 'house', roof: { ...(M.roof || {}), secs: L, win: keep ? W : W.filter(w => (w.r || 'main') !== SELS) } }));
       SELS = null; both(); return
     }
+    if (e.target.closest('[data-rszauto]') && SELS) { saveSecs(editable().map(x => { if (x.id !== SELS) return x; const y = { ...x }; delete y.zb; return y }), 'Base du toit automatique'); both(); return }
     if (e.target.closest('[data-rreset]')) { const M = meta(), R = { ...(M.roof || {}) }; delete R.secs; commit('Toiture recalculée', () => put('meta', { ...M, id: 'house', roof: R })); SELS = null; both(); return }
     const w = e.target.closest('[data-rfw]'); if (w && !w.matches('.pill') && SEL) { const [k, v] = w.dataset.rfw.split(':'); saveR({ win: roofCfg().win.map(x => x.id === SEL ? { ...x, [k]: v } : x) }, 'Fenêtre de toit'); both(); return }
     if (e.target.closest('[data-rfwdel]') && SEL) { saveR({ win: roofCfg().win.filter(x => x.id !== SEL) }, 'Fenêtre de toit supprimée'); SEL = null; both(); return }
   });
-  document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.rss; if (!k) return; const l = document.querySelector(`[data-rfl="${k}"]`); if (l) l.textContent = k === 'pente' ? e.target.value + '°' : String(e.target.value).replace('.', ',') + ' m'; if (SELS) { ROOFLIVE.secs = editable().map(x => x.id === SELS ? { ...x, [k]: +e.target.value } : x); plan() } });
+  document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.rss; if (!k) return; const l = document.querySelector(`[data-rfl="${k}"]`); if (l) l.textContent = k === 'pente' ? e.target.value + '°' : k === 'zb' ? fz(e.target.value) : String(e.target.value).replace('.', ',') + ' m'; if (SELS) { ROOFLIVE.secs = editable().map(x => x.id === SELS ? { ...x, [k]: +e.target.value } : x); plan() } });
   document.addEventListener('change', e => {
     const d = e.target.dataset || {};
     if (d.rss && SELS && !S.ro) { const L = editable(); ROOFLIVE.secs = null; saveSecs(L.map(x => x.id === SELS ? { ...x, [d.rss]: +e.target.value } : x), 'Pan de toit modifié'); both(); return }
