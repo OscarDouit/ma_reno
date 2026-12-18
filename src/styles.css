@@ -148,8 +148,10 @@ h3{font:700 18px/1.2 'Archivo Variable',Archivo,sans-serif;font-variation-settin
 .trk{position:relative;height:6px;border-radius:3px;background:var(--rule);margin:2px 0 10px 58px}
 .trk i{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--c)}
 .trk em{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--acc)}
-.rooms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
-.rooms button{background:var(--paper);border:1px solid var(--rule);border-radius:12px;text-align:left;padding:12px 14px 12px 24px;min-height:64px;display:grid;gap:4px;align-content:start}.rooms button:hover{border-color:var(--c,var(--ink))}
+.rooms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;margin-top:8px}
+.rooms button{background:none;border:0;border-bottom:1px solid var(--rule);border-radius:0;text-align:left;padding:12px 4px 12px 16px;min-height:64px;display:grid;gap:4px;align-content:start}
+.rooms button:last-child,.rooms button:nth-last-child(2):nth-child(odd){border-bottom:0}
+.rooms button:nth-child(odd)::after{content:'';position:absolute;right:-12px;top:12px;bottom:12px;width:1px;background:var(--rule)}
 .rooms button b{font-weight:600}
 .rooms small{color:var(--mute);font-size:13px}
 .rooms .prog{height:5px;margin-top:2px}
@@ -632,8 +634,9 @@ details.actd summary{display:grid;grid-template-columns:40px minmax(0,1fr);gap:1
 details.actd summary::-webkit-details-marker{display:none}
 details.actd[open]{grid-column:1/-1;border-color:var(--c)}
 details.actd .fg{padding:0 12px}details.actd>.b{margin:0 12px 12px}
-.rooms button{position:relative}.rooms button[style*="--c"]::before{content:'';position:absolute;left:11px;top:14px;bottom:14px;width:4px;background:var(--c)}
+.rooms button{position:relative}.rooms button[style*="--c"]::before{content:'';position:absolute;left:0;top:14px;bottom:14px;width:4px;background:var(--c)}
 .facn{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;align-items:start;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc) 7%,var(--paper));font-size:13.5px;color:var(--ink)}
 .facn>span{color:var(--acc);display:flex}
 details.lset{margin-top:18px}
 @media (max-width:520px){.acts .act,details.actd summary{grid-template-columns:1fr;gap:8px;align-items:start;align-content:start}.acts .act i,details.actd summary i{width:36px;height:36px}.acts2 .act{grid-template-columns:32px minmax(0,1fr);align-items:center}}
+.rooms button:last-child:nth-child(odd)::after{display:none}
