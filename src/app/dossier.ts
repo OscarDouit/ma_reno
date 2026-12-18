@@ -18,7 +18,7 @@ import { dossierPages, downloadDossier, popt, prepareMaps, situMap, withPhase } 
 import { photoOk, preparePhotos, vPhotos } from './photos';
 import { noticeOk, vNotice, writeNotice } from './notice';
 import { roofChanges } from './roof';
-import { vRoof } from './roofui';
+import { roofSummary } from './roofui';
 import { aspectOk, asp, prepareAspect, vAspect } from './aspect';
 import { insOk, mountInsert, prepareInsert, vInsert } from './insert';
 import { pill } from './phase';
@@ -104,6 +104,7 @@ const ST = { ok: ['Prête', 'ok'], part: ['À compléter', 'part'], todo: ['À f
 let V_MAPS = false;
 /** Ligne « Géoportail » sous les questions zone U et secteur protégé. */
 function geo(k, A) {
+  if (k === 'toit') return dpFacts().has ? `<small class="dpu dprf"><i>Toiture</i> ${esc(roofSummary())}${S.ro ? '' : ' <button class="lnk" data-roofgo>Dessiner la toiture →</button>'}</small>` : '';
   if (!['zoneU', 'prot'].includes(k) || !site()) return '';
   const u = urba(), t = urbaNote(k, u), au = urbaAns(u), ro = S.ro;
   if (!t) return '';
@@ -131,7 +132,6 @@ export function vDossier() {
   <h3>Votre situation</h3>
   <div class="dpq">${Q.map(([k, q, h, o]) => `<div class="dpqr"><div><b>${q}</b><small>${h}</small>${geo(k, A)}</div>${pill('dpq', (o || YN).map(([v, n]) => [k + ':' + v, n]), k + ':' + (A[k] === 'oui' && o ? 'mh' : A[k]))}</div>`).join('')}
   ${F.ouv.remplace.length ? `<div class="dpqr"><div><b>Les menuiseries remplacées changent-elles d'aspect ?</b><small>Matériau, couleur ou découpage différents. À l'identique, pas de démarche.</small></div>${pill('dpq', YN.map(([v, n]) => ['aspect:' + v, n]), 'aspect:' + A.aspect)}</div>` : ''}</div>
-  ${F.has ? vRoof() : ''}
   <div class="dpv" style="--c:${K[1]}"><span>Il vous faut</span><b>${K[0]}</b><small>${K[2]}</small>${V.archi ? '<em>Architecte obligatoire</em>' : ''}</div>
   <ul class="dpw">${V.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>
   ${V.k === 'pc' ? '<p class="note">Le permis de construire demande des pièces proches (PCMI1 à PCMI8) : sa préparation guidée arrive ensuite. Les plans en PDF restent disponibles depuis le Plan.</p>' : ''}

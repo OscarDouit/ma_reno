@@ -1,5 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { vRoofEd } from './roofui';
 import { vDossier } from './dossier';
 import { vBoard, vWfCfg, tickets, isDone } from './wf';
 import { vPrint } from './print';
@@ -16,7 +17,7 @@ import { scrub } from './frise';
 import { OK, opSummary, roomOpens, vOpen } from './openings';
 import { structName } from './struct';
 import { drawPlan } from './plan';
-import { DC, PL, vPMat, vPdev, vPlomb } from './plomb';
+import { DC, NET, PL, vPMat, vPdev, vPlomb } from './plomb';
 import { PH_R, inState, phRow, pillL } from './phase';
 import { COND, DAY, DPE, LOTS, STL, TODAY, TYPES } from './ref';
 import { G3, build3, init3, size3, vNet3 } from './scene3d';
@@ -200,6 +201,7 @@ export function sheet(){
  else if(v.k==='qty')h=back('Budget')+vQty();
  else if(v.k==='fiche')h=vFiche();
  else if(v.k==='dossier')h=vDossier();
+ else if(S.mode==='plan'&&S.roofEd&&!NET()&&['home','roof','room'].includes(v.k))h=vRoofEd();
  else if(v.k==='calque'&&S.mode==='plan')h=vCalque();
  else if(v.k==='print'&&S.mode==='plan')h=vPrint();
  else if(v.k==='site'&&S.mode==='plan')h=back('Plans en PDF')+vSite();

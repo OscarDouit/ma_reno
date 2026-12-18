@@ -19,6 +19,7 @@ import { $, C, S, esc, isPoly, levels, m2, mm, r3, rlabel, roomsOf, rpts, rroom,
 /** Forme d'une pièce en SVG (rectangle ou contour libre). */
 export const shapeSvg=(r,at)=>isPoly(r)?`<polygon points="${rpts(r).map(p=>p.join(',')).join(' ')}" ${at}/>`:`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" ${at}/>`;
 import { toolsUI } from './tools';
+import { roofEdSvg } from './roofui';
 import { annotAt, coteDown, coteMove, dimsSvg, guideXY, guidesSvg, metreDown, metreMove } from './guides';
 import { boxPick, emptyMulti, multiSvg, setMulti } from './select';
 import { V } from './vars';
@@ -81,6 +82,7 @@ export function drawPlan(){
  <pattern id="hx" width="${12*u}" height="${12*u}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V${12*u}" stroke="#16171b" stroke-opacity=".14" stroke-width="${3*u}"/></pattern>${wallDefs(u)}</defs>
  <rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="url(#g2)" data-bg="1"/>`;
  if(!cur){svg.innerHTML=o;return}
+ if(S.roofEd&&!NET()){svg.innerHTML=o+roofEdSvg(u);return}
  const B=curBg();
  if(B){o+=`<image href="${esc(assetSrc(B.url))}" x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" preserveAspectRatio="none" opacity="${Math.min(1,Math.max(.1,+B.op||.55))}" pointer-events="none"/>`;
   if(S.tool==='bg')o+=`<rect x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" fill="none" stroke="var(--acc)" stroke-width="${3*u}" stroke-dasharray="${10*u} ${6*u}" pointer-events="none"/>`}

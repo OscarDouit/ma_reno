@@ -2,7 +2,10 @@
 /* Toiture de la maison : un seul modèle pour la 3D, les façades, la coupe, les quantités et le plan de toiture.
    Réglages (meta.roof) : forme (2 pans, 4 pans, 1 pan, toit plat), sens du faîtage, pente, débord,
    couverture existante et projetée, fenêtres de toit (chacune avec son état : existante, à créer, à supprimer).
-   La toiture couvre le rectangle du dernier niveau habité (murs extérieurs compris).
+   La toiture est faite de « pans de toit » (meta.roof.secs) : des rectangles dessinés sur le plan de toiture,
+   chacun avec sa forme, son sens, sa pente, sa couverture et son état (existant, à créer, à supprimer).
+   Tant qu'on ne les a pas dessinés, ils sont déduits de la maison : le rectangle du dernier niveau habité,
+   plus un toit par extension sans étage au-dessus (réglages de meta.roof et meta.roof.ann).
    Coordonnées : x, y du plan (mètres), z vers le haut ; « faces » = polygones 3D [x, y, z]. */
 import { elevs, levels, meta, roomsOf, rpts, S } from './state';
 import { wallModel } from './thick';
@@ -15,17 +18,17 @@ export const RWIN = { '55x78': [.55, .78], '78x98': [.78, .98], '78x118': [.78, 
 const DEF = { type: '2p', dir: 'auto', flip: false, pente: 40, deb: .45, mat: 'ardoise', matP: '', win: [] };
 
 export const roofCfg = () => { const r = { ...DEF, ...(meta().roof || {}) }; if (r.type === 'plat') r.deb = Math.min(r.deb, .1); return r };
-/** Couverture dans l'état courant (ou ph). */
-export const roofMat = (ph = S.phase) => { const c = roofCfg(); return ph === 'projet' && c.matP ? c.matP : c.mat };
+/** Couverture du toit principal dans l'état courant (ou ph). */
+export const roofMat = (ph = S.phase) => { const m = mainSec(); return ph === 'projet' && m && m.matP ? m.matP : m ? m.mat : roofCfg().mat };
 const curPh = () => S.phase || 'existant';
 /** Fenêtres de toit visibles dans l'état courant. */
 export const roofWins = (ph = curPh()) => roofCfg().win.filter(w => inState(w.ph || 'garde', ph));
 /** La toiture change-t-elle entre existant et projet ? */
 export function roofChanges() {
-  const c = roofCfg(), nw = c.win.filter(w => w.ph === 'neuf'), dw = c.win.filter(w => w.ph === 'demol');
-  const am = Object.keys(c.ann || {}).some(k => { const a = annCfg(k); return a.matP && a.matP !== a.mat });
-  const mat = !!(c.matP && c.matP !== c.mat) || am;
-  return { neuf: nw, demol: dw, mat, main: !!(c.matP && c.matP !== c.mat), any: nw.length + dw.length > 0 || mat };
+  const c = roofCfg(), nw = c.win.filter(w => w.ph === 'neuf'), dw = c.win.filter(w => w.ph === 'demol'), SC = roofSecs(), m = mainSec();
+  const matS = SC.filter(x => x.ph !== 'neuf' && x.ph !== 'demol' && x.matP && x.matP !== x.mat);
+  const secs = SC.filter(x => x.ph === 'demol' || (x.ph === 'neuf' && !x.ext));
+  return { neuf: nw, demol: dw, mat: matS.length > 0, matS, secs, main: !!(m && m.matP && m.matP !== m.mat), any: nw.length + dw.length + matS.length + secs.length > 0 };
 }
 
 const topLevel = () => { const L = levels().filter(l => roomsOf(l.id).some(r => r.type !== 'exterieur')); return L[L.length - 1] || null };
@@ -109,17 +112,58 @@ function rectRoof(b, zb, cfg, o0 = {}) {
   return { faces, pans, along, A, B, o, t, th, zb, eave, ridge, top: ridge, bm, type: cfg.type, pente: deg, box: { x0: x0 - o, x1: x1 + o, y0: y0 - o, y1: y1 + o } };
 }
 
-/** Géométrie complète : toit principal (champs eave, ridge, top… de celui-ci) + toits des annexes ; faces et pans de tous. */
-export function roofGeom(cfg = roofCfg()) {
+// ------------------------------------------------------------------ pans de toit (sections)
+const area4 = x => (x.x1 - x.x0) * (x.y1 - x.y0);
+/** Pans de toit déduits de la maison (existant et projet confondus) : toit principal + extensions. */
+export function autoSecs() {
+  const o = S.phase, out = {}, c = roofCfg();
+  try {
+    for (const ph of ['existant', 'projet']) {
+      S.phase = ph; const top = topLevel(); if (!top) continue;
+      if (!out.main) { const pts = [...roomsOf(top.id).filter(r => r.type !== 'exterieur').flatMap(r => rpts(r)), ...wallModel(top.id).outer]; if (pts.length) out.main = { id: 'main', n: 'Maison', ...bboxOf(pts), type: c.type, dir: c.dir, flip: !!c.flip, pente: +c.pente, deb: +c.deb, mat: c.mat, matP: c.matP || '', ph: 'garde' } }
+      for (const a of annexes()) {
+        if (out[a.key]) { if (ph === 'projet' && out[a.key].ph === 'demol') out[a.key].ph = 'garde'; continue }
+        const k = annCfg(a.key); out[a.key] = { id: a.key, n: a.name, ...a.b, type: k.type, dir: k.dir, flip: !!k.flip, pente: +k.pente, deb: +k.deb, mat: k.mat, matP: k.matP || '', adj: a.adj, ph: ph === 'existant' ? 'demol' : 'neuf', ext: true };
+      }
+    }
+  } finally { S.phase = o }
+  return Object.values(out);
+}
+/** Pans de toit : ceux dessinés (meta.roof.secs), sinon ceux déduits de la maison. */
+/** Pans en cours de modification (glisser une poignée) : dessinés sans être enregistrés. */
+export const ROOFLIVE = { secs: null };
+export const roofSecs = () => { if (ROOFLIVE.secs) return ROOFLIVE.secs; const R = meta().roof; return R && Array.isArray(R.secs) ? R.secs : autoSecs() };
+export const roofDrawn = () => { const R = meta().roof; return !!(ROOFLIVE.secs || (R && Array.isArray(R.secs))) };
+/** Le pan principal : le plus grand des pans existants. */
+export function mainSec(SC = roofSecs()) { const L = SC.filter(x => x.ph !== 'neuf'); return (L.length ? L : SC).slice().sort((a, b) => area4(b) - area4(a))[0] || null }
+/** Hauteur où pose un pan : haut du plus haut niveau qui se trouve dessous. */
+export function baseZ(b) {
+  const L = levels(), E = elevs();
+  for (let i = L.length - 1; i >= 0; i--) {
+    const l = L[i], P = [...roomsOf(l.id).filter(r => r.type !== 'exterieur').map(rpts)], W = wallModel(l.id).outer; if (W.length > 2) P.push(W); if (!P.length) continue;
+    let n = 0, k = 0;
+    for (let a = 0; a < 5; a++) for (let c = 0; c < 5; c++) { n++; const pt = [b.x0 + (b.x1 - b.x0) * (a + .5) / 5, b.y0 + (b.y1 - b.y0) * (c + .5) / 5]; if (P.some(Q => inPoly2(pt, Q))) k++ }
+    if (k / n >= .3) return (E[l.id] ?? 0) + (+l.h || 2.5);
+  }
+  const g = L.find(l => l.ground) || L[0]; return g ? (E[g.id] ?? 0) + (+g.h || 2.5) : 2.5;
+}
+/** Côté d'un pan adossé à un autre pan plus haut (pour un appentis). */
+function adjOf(x, SC, zb, Z) {
+  const b = x, side = { x0: t => [b.x0 - .35, b.y0 + (b.y1 - b.y0) * t], x1: t => [b.x1 + .35, b.y0 + (b.y1 - b.y0) * t], y0: t => [b.x0 + (b.x1 - b.x0) * t, b.y0 - .35], y1: t => [b.x0 + (b.x1 - b.x0) * t, b.y1 + .35] };
+  const O = SC.filter(y => y !== x && Z[y.id] > zb + .3).map(y => [[y.x0, y.y0], [y.x1, y.y0], [y.x1, y.y1], [y.x0, y.y1]]);
+  let adj = null, best = 1; for (const [k, f] of Object.entries(side)) { const n = [.15, .35, .5, .65, .85].filter(t => O.some(Q => inPoly2(f(t), Q))).length; if (n > best) { best = n; adj = k } }
+  return adj;
+}
+/** Géométrie complète : pan principal (champs eave, ridge… de celui-ci) + autres pans ; faces et pans de tous. */
+export function roofGeom() {
   const top = topLevel(); if (!top) return null;
-  const rs = roomsOf(top.id).filter(r => r.type !== 'exterieur'), ow = wallModel(top.id).outer, E = elevs();
-  const pts = [...rs.flatMap(r => rpts(r)), ...ow]; if (!pts.length) return null;
-  const M = rectRoof(bboxOf(pts), E[top.id] + (+top.h || 2.5), cfg, { r: 'main' });
-  const parts = [{ r: 'main', n: 'Maison', G: M }];
-  for (const a of annexes()) parts.push({ r: a.key, n: a.name, a, G: rectRoof(a.b, a.zb, annCfg(a.key), { r: a.key, adj: a.adj }) });
-  const faces = parts.flatMap(p => p.G.faces), pans = parts.flatMap(p => p.G.pans); pans.forEach((p, i) => p.i = i);
+  const SC = roofSecs().filter(x => inState(x.ph || 'garde', curPh()) && x.x1 - x.x0 > .2 && x.y1 - x.y0 > .2); if (!SC.length) return null;
+  const Z = {}; for (const x of SC) Z[x.id] = baseZ(x);
+  const parts = SC.map(x => { const zb = Z[x.id], adj = x.type === '1p' && (x.dir || 'auto') === 'auto' ? (x.adj !== undefined && !roofDrawn() ? x.adj : adjOf(x, SC, zb, Z)) : null; return { r: x.id, n: x.n || 'Pan de toit', s: x, a: { adj }, G: rectRoof(x, zb, x, { r: x.id, adj }) } })
+    .sort((p, q) => area4(q.s) - area4(p.s));
+  const M = parts[0].G, faces = parts.flatMap(p => p.G.faces), pans = parts.flatMap(p => p.G.pans); pans.forEach((p, i) => p.i = i);
   const box = { x0: Math.min(...parts.map(p => p.G.box.x0)), x1: Math.max(...parts.map(p => p.G.box.x1)), y0: Math.min(...parts.map(p => p.G.box.y0)), y1: Math.max(...parts.map(p => p.G.box.y1)) };
-  return { ...M, faces, pans, box, parts, lvl: top.id };
+  return { ...M, top: Math.max(...parts.map(p => p.G.top)), faces, pans, box, parts, lvl: top.id };
 }
 
 /** Coordonnées locales (u le long de l'égout, v en remontant la pente) d'un point du plan sur un pan. */

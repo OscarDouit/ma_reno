@@ -8,7 +8,7 @@
 import { C, S, esc, levels, meta, roomsOf } from './state';
 import { commit, put, toast } from './save';
 import { site } from './site';
-import { RMATS, roofCfg, roofChanges } from './roof';
+import { RMATS, RTYPES, roofCfg, roofChanges } from './roof';
 import { opPh } from './phase';
 import { OK } from './openings';
 import { OMAT } from './openings';
@@ -41,7 +41,8 @@ export function autoDesc(F, V) {
   { const rc = roofChanges(), c = roofCfg();
     if (rc.neuf.length) parts.push(`création de ${pl(rc.neuf.length, 'fenêtre de toit', 'fenêtres de toit')} (${[...new Set(rc.neuf.map(w => (w.sz || '78x98').replace('x', ' × ')))].join(', ')} cm)`);
     if (rc.demol.length) parts.push(`suppression de ${pl(rc.demol.length, 'fenêtre de toit', 'fenêtres de toit')}`);
-    if (rc.mat) parts.push(`réfection de la couverture en ${(RMATS[c.matP]?.[0] || '').toLowerCase()}`);
+    if (rc.mat) parts.push(`réfection de la couverture en ${[...new Set(rc.matS.map(x => (RMATS[x.matP]?.[0] || '').toLowerCase()))].join(' et ')}`);
+    for (const x of rc.secs) parts.push(x.ph === 'neuf' ? `création d'une toiture ${RTYPES[x.type] ? RTYPES[x.type].toLowerCase().replace(/ \(.*\)/, '') : ''} en ${(RMATS[x.mat]?.[0] || '').toLowerCase()}${x.type !== 'plat' ? `, pente ${x.pente}°` : ''}${x.n ? ` (${x.n})` : ''}` : `dépose de la toiture${x.n ? ` (${x.n})` : ''}`);
     if (V.toit && !rc.any) parts.push('modification de la toiture') }
   const t = parts.join(' ; ');
   return t ? `Travaux sur une maison individuelle existante : ${t}.` : 'Travaux sur une maison individuelle existante.';

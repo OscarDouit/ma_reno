@@ -16,7 +16,7 @@ Cocher au fil de l'eau.
 
 - [ ] **Test sur la vraie maison** : photos de téléphone, vrai cadastre, vraie insertion DPC6
   (jusqu'ici : maison d'exemple et images de synthèse).
-- [ ] **Toit des maisons en L ou en T** : le toit principal suit la forme de la maison
+- [x] **Toit des maisons en L ou en T** (fait : plan de toiture dans l'onglet Plan, un pan de toit par aile) : le toit principal suit la forme de la maison
   au lieu d'un rectangle.
 - [ ] **Coupe du terrain (DPC3)** : saisir le profil du terrain naturel (pente, talus) ;
   aujourd'hui il est approché.

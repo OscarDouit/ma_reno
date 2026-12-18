@@ -599,3 +599,17 @@ input.f[type=number]::-webkit-inner-spin-button,input.f[type=number]::-webkit-ou
 .cft label:last-child{border-bottom:0}
 .cft span{display:grid;gap:2px;min-width:0;flex:1}.cft b{font-size:14px}.cft small{color:var(--mute);font-size:12.5px}
 .cft label>.f{flex:0 0 170px;width:170px}
+/* Plan de toiture (onglet Plan, bouton Toit) */
+.rsl{display:grid;gap:6px}
+.rsr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--paper);cursor:pointer;font:inherit;color:inherit}
+.rsr:hover{border-color:var(--mute)}
+.rsr.on{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 15%,transparent)}
+.rsr i{flex:none;width:20px;height:20px;border-radius:6px}
+.rsr span{display:grid;gap:1px;flex:1;min-width:0}.rsr b{font-size:14px}.rsr small{color:var(--mute);font-size:12.5px}
+.rsr em{flex:none;font-style:normal;font-size:12px;font-weight:700;padding:3px 8px;border-radius:20px;color:#fff;background:var(--c)}
+.rse{display:grid;gap:12px;margin-top:14px;padding:14px;border:1px solid var(--acc);border-radius:14px;background:color-mix(in srgb,var(--acc) 4%,var(--paper))}
+.rseh{display:flex;align-items:center;gap:10px}.rseh .f{flex:1;min-width:0}
+.rse .pills{display:flex;flex-wrap:wrap;gap:8px 14px}
+.lnk.dz{color:#c0392b;justify-self:start}
+.roofr button{font-weight:700}
+.dprf .lnk{margin-left:4px}
