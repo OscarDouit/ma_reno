@@ -22,7 +22,7 @@ const WPH = { garde: 'Existante', neuf: 'À créer', demol: 'À supprimer' };
 const ridTxt = (f, W, d) => { const e = (f - .5) * W; return Math.abs(e) < .03 ? 'au milieu' : `${Math.abs(e).toFixed(2).replace('.', ',')} m vers ${d === 'x' ? (e < 0 ? 'le haut du plan' : 'le bas du plan') : (e < 0 ? 'la gauche' : 'la droite')}` };
 const fz = v => (+v).toFixed(2).replace('.', ',') + ' m';
 const SPH = { garde: 'Existant', neuf: 'À créer', demol: 'À supprimer' };
-let ADD = null, SEL = null, SELS = null, dr = null, MES = null, SELD = null;
+let ADD = null, SEL = null, SELS = null, dr = null, MES = null, SELD = null, HOV = null;
 const sheet = () => import('./panels').then(m => m.sheet());
 const plan = () => import('./plan').then(m => m.drawPlan());
 const tools = () => import('./tools').then(m => m.toolsUI());
@@ -102,6 +102,7 @@ export function roofEdSvg(u) {
   if (wsel) o += winDimsSvg(G, wsel, u);
   if (show('cotes')) o += dimsSvg(G, u);
   if (MES && MES.a) o += mesSvg(G, u);
+  else if (ADD === 'mes' && HOV) o += snapRing(HOV, u);
   if (dr && dr.k === 'new' && dr.r) { const r = dr.r; o += `<rect x="${r.x0}" y="${r.y0}" width="${r.x1 - r.x0}" height="${r.y1 - r.y0}" fill="var(--acc)" fill-opacity=".12" stroke="var(--acc)" stroke-width="${2 * u}" stroke-dasharray="${6 * u} ${4 * u}" pointer-events="none"/>` }
   return o;
 }
@@ -132,7 +133,8 @@ function winDimsSvg(G, w, u) {
 /** Accroches du Mètre sur le plan de toiture : coins et bords des pans, des fenêtres, de la maison. */
 /** Point du Mètre : accroches, et depuis le premier point, verrou horizontal / vertical (Maj : angle libre). */
 function mesPt(x, y, t, free, from = MES && MES.a && !MES.done ? MES.a : null, skip = null) {
-  const a = from; if (!a || free) return mesSnap(x, y, t, skip);
+  const a = from, v = snapV([x, y], t * 1.6, skip); if (v) return v; // un point déjà tracé (bout de cote, coin) passe avant le verrou d'axe
+  if (!a || free) return mesSnap(x, y, t, skip);
   const dx = x - a[0], dy = y - a[1], ang = Math.abs(Math.atan2(dy, dx) * 180 / Math.PI) % 90; if (Math.hypot(dx, dy) < t || (ang > 8 && ang < 82)) return mesSnap(x, y, t, skip);
   const h = Math.abs(dx) >= Math.abs(dy), q = mesSnap(h ? x : a[0], h ? a[1] : y, t, skip);
   // on garde l'axe : seule la coordonnée libre profite de l'accroche
@@ -199,9 +201,12 @@ function dimsSvg(G, u) {
 }
 /** Mesure terminée : gardée comme cote du toit. */
 function keepMes(a, b) { if (Math.hypot(b[0] - a[0], b[1] - a[1]) < .01) return; saveR({ dims: [...rdims(), { id: uid('rd'), a: r3p(a), b: r3p(b) }] }, 'Cote ajoutée') }
+/** Cercle d'accroche : le Mètre est pris sur un point déjà tracé. */
+function snapRing(p, u) { return `<circle cx="${p[0]}" cy="${p[1]}" r="${9 * u}" fill="#2f6fd6" fill-opacity=".15" stroke="#2f6fd6" stroke-width="${1.5 * u}" pointer-events="none"/>` }
 function mesSvg(G, u) {
   const { a, b } = MES, col = '#2f6fd6'; if (!b) return `<circle cx="${a[0]}" cy="${a[1]}" r="${4 * u}" fill="#fff" stroke="${col}" stroke-width="${2 * u}" pointer-events="none"/>`;
-  return `<g pointer-events="none">${mesDraw(a, b, MES.typed ? `→ ${MES.typed} ${unit()}` : mesTxt(G, a, b), u, col, true)}</g>`;
+  const onV = !MES.typed && snapPolys(null).some(P => P.some(q => Math.abs(q[0] - b[0]) < 1e-6 && Math.abs(q[1] - b[1]) < 1e-6));
+  return (onV ? snapRing(b, u) : '') + `<g pointer-events="none">${mesDraw(a, b, MES.typed ? `→ ${MES.typed} ${unit()}` : mesTxt(G, a, b), u, col, true)}</g>`;
 }
 /** Barre du Mètre (comme sur le plan) : saisie de la distance pendant une mesure. */
 export function roofOkp() {
@@ -303,7 +308,7 @@ function snapLists(skip) {
 }
 const r2 = v => Math.round(v * 100) / 100;
 function sn(v, list, tol) { let b = null, bd = tol; for (const c of list) { const d = Math.abs(c - v); if (d < bd) { bd = d; b = c } } return b != null ? r2(b) : r2(v) }
-const tolU = () => { const svg = document.getElementById('plan'), vb = svg.viewBox.baseVal; return 10 * vb.width / Math.max(1, svg.clientWidth) };
+const tolU = (e = null) => { const svg = document.getElementById('plan'), vb = svg.viewBox.baseVal; return (e && e.pointerType === 'touch' ? 22 : 12) * vb.width / Math.max(1, svg.clientWidth) };
 const at = e => { const svg = document.getElementById('plan'), pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const r = pt.matrixTransform(svg.getScreenCTM().inverse()); return [r.x, r.y] };
 
 export function init() {
@@ -315,7 +320,7 @@ export function init() {
     if (dEl) { stop(); const d = rdims().find(z => z.id === dEl.dataset.rdim); if (!d) return; const t = tolU(), end = Math.hypot(x - d.a[0], y - d.a[1]) < t ? 'a' : Math.hypot(x - d.b[0], y - d.b[1]) < t ? 'b' : null;
       dr = { k: 'dim', id: d.id, end, p0: [x, y], o: { a: d.a, b: d.b }, t, moved: false }; SEL = null; SELS = null; return }
     if (SELD && !ADD) { SELD = null; plan(); tools() }
-    if (ADD === 'mes') { stop(); const q = mesPt(x, y, tolU(), e.shiftKey); if (!MES || !MES.a) MES = { a: q, b: null }; else { keepMes(MES.a, q); MES = null } both(); return }
+    if (ADD === 'mes') { stop(); const q = mesPt(x, y, tolU(e), e.shiftKey); HOV = null; if (!MES || !MES.a) MES = { a: q, b: null }; else { keepMes(MES.a, q); MES = null } both(); return }
     if (ADD === 'sec') { stop(); const L = snapLists(), t = tolU(), p = [sn(x, L.xs, t), sn(y, L.ys, t)]; dr = { k: 'new', a: p, L, t, r: null }; return }
     if (ADD === 'win') { const G = roofGeom(), pn = G && panAt(G, x, y); if (!pn) return; stop(); const [u, v] = toPan(pn, x, y), id = uid('rw'); saveR({ win: [...roofCfg().win, { id, r: pn.r, pan: pn.li, u: r2(u), v: r2(v), sz: '78x98', ph: newPh() }] }, 'Fenêtre de toit ajoutée'); ADD = null; SEL = id; SELS = null; S.v = { k: 'roof' }; both(); return }
     const h = e.target.closest('[data-rh]');
@@ -327,7 +332,8 @@ export function init() {
     if (SELS || SEL) { SELS = null; SEL = null; sheet(); plan() }
   }, true);
   document.addEventListener('pointermove', e => {
-    if (!dr && ADD === 'mes' && MES && MES.a && !MES.done && S.roofEd && e.target.closest && e.target.closest('#plan')) { const [x, y] = at(e); MES.b = mesPt(x, y, tolU(), e.shiftKey); plan(); return }
+    if (!dr && ADD === 'mes' && MES && MES.a && !MES.done && S.roofEd && e.target.closest && e.target.closest('#plan')) { const [x, y] = at(e); MES.b = mesPt(x, y, tolU(e), e.shiftKey); plan(); return }
+    if (!dr && ADD === 'mes' && S.roofEd && (!MES || !MES.a)) { const inP = e.target.closest && e.target.closest('#plan'), h = inP ? (([x, y]) => snapV([x, y], tolU(e) * 1.6))(at(e)) : null; if (String(h) !== String(HOV)) { HOV = h; plan() } }
     if (!dr) return; const [x, y] = at(e);
     if (dr.k === 'new') { const p = [sn(x, dr.L.xs, dr.t), sn(y, dr.L.ys, dr.t)], a = dr.a; dr.r = { x0: Math.min(a[0], p[0]), x1: Math.max(a[0], p[0]), y0: Math.min(a[1], p[1]), y1: Math.max(a[1], p[1]) }; plan(); return }
     if (dr.k === 'dim') {
@@ -383,7 +389,7 @@ export function init() {
     if (e.target.closest('[data-roofgo]')) { import('./nav').then(m => { m.go('plan'); enterRoof() }); return }
     if (e.target.closest('[data-lvl]') && S.roofEd) exitRoof();
     if (S.ro) return;
-    const ad = e.target.closest('[data-radd]'); if (ad) { const v = ad.dataset.radd || null; ADD = ADD === v ? null : v; MES = null; if (ADD) { SEL = null; SELS = null } S.v = { k: 'roof' }; both(); return }
+    const ad = e.target.closest('[data-radd]'); if (ad) { const v = ad.dataset.radd || null; ADD = ADD === v ? null : v; MES = null; HOV = null; if (ADD) { SEL = null; SELS = null } S.v = { k: 'roof' }; both(); return }
     const rs = e.target.closest('[data-rsel]'); if (rs) { SELS = rs.dataset.rsel || null; SEL = null; S.v = { k: 'roof' }; both(); return }
     if (e.target.closest('[data-rwsel]')) { SEL = null; both(); return }
     const p = e.target.closest('[data-rsf]'); if (p && !p.matches('.pill') && SELS) {
