@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { toolsUI } from './tools';
 import { WT, wallOpens, wallUnder, wallsOf, wlen } from './walls';
 import { V } from './vars';
+import { RMATS, roofGeom, roofMat, roofWins, winCorners } from './roof';
 
 export const G3={ok:true};
 export function init3(){
@@ -305,6 +306,14 @@ function floorPoly(r,y,m){const P=rpts(r),sh=new THREE.Shape();P.forEach(([x,z],
 /** Pan de mur (ou garde-corps) le long d'un côté quelconque, posé à l'intérieur de la pièce. */
 function slab(sd,t,h,y0,yc,m,rid){if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UBOX.userData.keep=1}const ux=(sd.b[0]-sd.a[0])/sd.L,uy=(sd.b[1]-sd.a[1])/sd.L;
  DUM.rotation.set(0,-Math.atan2(uy,ux),0);DUM.scale.set(sd.L,h,t);DUM.position.set((sd.a[0]+sd.b[0])/2+sd.n[0]*t/2,yc,(sd.a[1]+sd.b[1])/2+sd.n[1]*t/2);ibAdd(UBOX,m,null,rid||null,true)}
+/** Toiture (roof.ts) : pans à la couleur de la couverture, pignons et acrotères comme les murs, fenêtres de toit. */
+function roof3(G){const cm=mat((RMATS[roofMat()]||RMATS.ardoise)[1],{side:THREE.DoubleSide}),wm=mat('#efe7da',{side:THREE.DoubleSide}),em=mat('#2c3038',{side:THREE.DoubleSide}),gm=mat('#33414f',{roughness:.25,metalness:.2}),fm=mat('#e8e4dc');
+ for(const f of G.faces){const pos=[];for(let i=1;i<f.P.length-1;i++)for(const p of[f.P[0],f.P[i],f.P[i+1]])pos.push(p[0],p[2],p[1]);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();const o=new THREE.Mesh(g,f.k==='pan'?cm:f.k==='edge'?em:wm);o.castShadow=true;o.receiveShadow=true;G3.grp.add(o);
+  if(f.k==='pan'){const lp=[];f.P.forEach((p,i)=>{const q=f.P[(i+1)%f.P.length];lp.push(p[0],p[2]+.01,p[1],q[0],q[2]+.01,q[1])});const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));G3.grp.add(new THREE.LineSegments(lg,G3.rl||(G3.rl=new THREE.LineBasicMaterial({color:0x1b1e24}))))}}
+ for(const w of roofWins()){const c=winCorners(G,w);if(!c)continue;const ctr=c.reduce((a,p)=>[a[0]+p[0]/4,a[1]+p[1]/4,a[2]+p[2]/4],[0,0,0]);
+  for(const[k,m]of[[1,fm],[.82,gm]]){const pos=[];const q=c.map(p=>[ctr[0]+(p[0]-ctr[0])*k,ctr[1]+(p[1]-ctr[1])*k,ctr[2]+(p[2]-ctr[2])*k+(k<1?.012:0)]);for(const[i,j,l]of[[0,1,2],[0,2,3]])for(const p of[q[i],q[j],q[l]])pos.push(p[0],p[2],p[1]);
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();G3.grp.add(new THREE.Mesh(g,k<1?gm:mat('#e8e4dc',{side:THREE.DoubleSide})))}}}
 export function build3(fit){
  if(!G3.r||S.mode!=='3d')return;
  IB.clear();while(G3.grp.children.length){const c=G3.grp.children.pop();c.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose()})}
@@ -345,17 +354,7 @@ export function build3(fit){
  G3.dl.castShadow=!xr;
  // pas de gazon si un niveau enterré est affiché : il le cacherait
  if(!stack&&!xr&&g&&V.includes(g)&&!(v3set().length&&V.some(l=>l.o<g.o))){const pl=new THREE.Mesh(new THREE.CircleGeometry(Math.max(bb.x1-bb.x0,bb.z1-bb.z0)*.95+2,64),mat('#86b06a'));pl.rotation.x=-Math.PI/2;pl.position.set((bb.x0+bb.x1)/2,-.17,(bb.z0+bb.z1)/2);pl.receiveShadow=true;G3.grp.add(pl)}
- if(!v3set().length&&!S.explode&&S.roof&&!xr&&top){const rs=roomsOf(top.id).filter(r=>r.type!=='exterieur');
-  if(rs.length){const ow=wallModel(top.id).outer,xs=[...rs.flatMap(r=>rpts(r).map(p=>p[0])),...ow.map(p=>p[0])],zs=[...rs.flatMap(r=>rpts(r).map(p=>p[1])),...ow.map(p=>p[1])],x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs),b=E[top.id]+(+top.h||2.5);
-   const along=(x1-x0)>=(z1-z0),A=along?[x0,x1]:[z0,z1],B=along?[z0,z1]:[x0,x1],o=.45,hr=(B[1]-B[0])*.42,bm=(B[0]+B[1])/2;
-   const P=(a,yy,bv)=>along?[a,yy,bv]:[bv,yy,a];
-   const q=(p1,p2,p3,p4)=>[...p1,...p2,...p3,...p1,...p3,...p4];
-   const pos=[...q(P(A[0]-o,b-.2,B[0]-o),P(A[1]+o,b-.2,B[0]-o),P(A[1]+o,b+hr,bm),P(A[0]-o,b+hr,bm)),...q(P(A[0]-o,b-.2,B[1]+o),P(A[0]-o,b+hr,bm),P(A[1]+o,b+hr,bm),P(A[1]+o,b-.2,B[1]+o))];
-   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.computeVertexNormals();
-   const rf=new THREE.Mesh(geo,mat('#3d4552',{side:THREE.DoubleSide}));rf.castShadow=true;G3.grp.add(rf);
-   const gpos=[...P(A[0],b,B[0]),...P(A[0],b,B[1]),...P(A[0],b+hr,bm),...P(A[1],b,B[0]),...P(A[1],b+hr,bm),...P(A[1],b,B[1])];
-   const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(gpos,3));gg.computeVertexNormals();G3.grp.add(new THREE.Mesh(gg,mat('#efe7da',{side:THREE.DoubleSide})));
-   bb.y1=Math.max(bb.y1,b+hr)}}
+ if(!v3set().length&&!S.explode&&S.roof&&!xr&&top){const G=roofGeom();if(G){roof3(G);bb.y1=Math.max(bb.y1,G.top)}}
  const cx=(bb.x0+bb.x1)/2,cz=(bb.z0+bb.z1)/2,cy=(bb.y0+bb.y1)/2;
  G3.dl.target.position.set(cx,0,cz);G3.dl.position.set(cx-14,26,cz+18);
  if(fit||!G3.fitted){const el3=$('#three'),Hs=el3.clientHeight||600,Ws=el3.clientWidth||800;

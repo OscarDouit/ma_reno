@@ -17,6 +17,8 @@ import { wallsOf } from './walls';
 import { dossierPages, downloadDossier, popt, prepareMaps, situMap, withPhase } from './print';
 import { photoOk, preparePhotos, vPhotos } from './photos';
 import { noticeOk, vNotice, writeNotice } from './notice';
+import { roofChanges } from './roof';
+import { vRoof } from './roofui';
 import { aspectOk, asp, prepareAspect, vAspect } from './aspect';
 import { insOk, mountInsert, prepareInsert, vInsert } from './insert';
 import { pill } from './phase';
@@ -27,6 +29,7 @@ const pl = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`;
 /** Réponses aux questions : celles données à la main, sinon la détection du Géoportail de l'urbanisme, sinon « je ne sais pas ». */
 export function dpAns() {
   const dp = meta().dp || {}, au = urbaAns(), A = { zoneU: 'nsp', prot: 'nsp', vue: 'oui', aspect: 'oui', toit: 'non', terrain: 'non', ...dp }, auto = {};
+  if (roofChanges().any) au.toit = 'oui';
   for (const k in au) if (dp[k] == null || dp[k] === 'nsp') { A[k] = au[k]; auto[k] = true }
   A.auto = auto; A.prots = auto.prot ? urbaProts() : [A.prot === 'oui' ? 'mh' : A.prot];
   return A;
@@ -58,6 +61,7 @@ export function dpVerdict(F = dpFacts(), A = dpAns()) {
   else if (cree > 5) { k = 'dp'; why.push(`Vous créez ${m2(cree)} (entre 5 et ${U ? 40 : 20} m²) : déclaration préalable.`) }
   if (k === 'rien' && facade) { k = 'dp'; why.push('Vous modifiez l\'aspect extérieur (ouvertures créées, supprimées ou menuiseries d\'aspect différent) : déclaration préalable.') }
   else if (k === 'dp' && facade) why.push('Les façades changent aussi : elles sont décrites dans le même dossier.');
+  if (k === 'dp' && toit && !why.some(w => /toiture/.test(w))) why.push('La toiture change aussi (fenêtres de toit, couverture) : elle est décrite dans le même dossier.');
   if (k === 'rien' && toit) { k = 'dp'; why.push('Vous modifiez la toiture (fenêtre de toit, matériau, couleur) : déclaration préalable.') }
   if (k === 'rien' && prot) { k = 'dp'; why.push('En secteur protégé, même des travaux légers (ravalement, menuiseries) demandent une déclaration.') }
   if (k === 'rien') why.push(cree > 0 ? `Moins de 5 m² créés et rien ne change en façade : pas d'autorisation d'urbanisme.` : 'Rien ne change à l\'extérieur pour l\'instant : pas d\'autorisation d\'urbanisme. Passez le plan en mode Projet pour dessiner les travaux.');
@@ -74,7 +78,7 @@ export function dpPieces(F = dpFacts(), A = dpAns(), V = dpVerdict(F, A)) {
     { c: 'DPC1', n: 'Plan de situation', req: true, why: 'Obligatoire dans tous les cas.', st: S0 ? 'ok' : 'todo', todo: 'Situez la maison sur le cadastre.', act: S0 ? '' : 'gosite' },
     { c: 'DPC2', n: 'Plan de masse coté (avant / après)', req: vol, why: vol ? 'Le volume de la maison change.' : 'Seulement si le volume change (extension, démolition).', st: S0 ? 'ok' : 'todo', todo: 'Situez la maison sur le cadastre.', act: S0 ? '' : 'gosite' },
     { c: 'DPC3', n: 'Plan en coupe du terrain', req: A.terrain === 'oui', why: A.terrain === 'oui' ? 'Le profil du terrain change.' : 'Seulement si le profil du terrain change (terrassement, piscine…).', st: F.has ? 'part' : 'todo', todo: 'Coupe du bâtiment générée ; le terrain y est approché.' },
-    { c: 'DPC4', n: 'Façades et toitures (avant / après)', req: V.facade || V.toit || vol, why: V.facade || V.toit || vol ? 'Les façades ou la toiture changent.' : 'Seulement si les façades ou la toiture changent.', st: F.has ? (V.toit ? 'part' : 'ok') : 'todo', todo: V.toit ? 'La toiture est encore schématique dans la maquette.' : 'Tracez les pièces et les ouvertures.' },
+    { c: 'DPC4', n: 'Façades et toitures (avant / après)', req: V.facade || V.toit || vol, why: V.facade || V.toit || vol ? 'Les façades ou la toiture changent.' : 'Seulement si les façades ou la toiture changent.', st: F.has ? 'ok' : 'todo', todo: 'Tracez les pièces et les ouvertures.' },
     { c: 'DPC5', n: 'Représentation de l\'aspect extérieur', req: asp().on, why: asp().on ? 'Perspective 3D avant / après jointe.' : 'Facultative : si les façades ne suffisent pas à comprendre le projet.', st: asp().on ? aspectOk() : 'soon', todo: 'Vue 3D avant / après : à activer dans la section Aspect extérieur.' },
     { c: 'DPC6', n: 'Insertion du projet dans son environnement', req: vue && (V.facade || vol), why: 'Si le projet se voit depuis la rue ou en secteur protégé.', st: insOk(), todo: insOk() === 'todo' ? 'Ajoutez la photo de loin ou de près : la maquette y sera incrustée.' : 'Calez la maquette sur la photo (section Insertion).' },
     { c: 'DPC7', n: 'Photographie de près', req: vue, why: 'Situe le terrain dans son environnement proche.', st: photoOk('dpc7'), todo: photoOk('dpc7') === 'part' ? 'Placez le point de prise de vue.' : 'Ajoutez la photo (section Photographies).' },
@@ -83,7 +87,7 @@ export function dpPieces(F = dpFacts(), A = dpAns(), V = dpVerdict(F, A)) {
   ];
   return V.k === 'rien' ? P.map(p => ({ ...p, req: false })) : P;
 }
-export const dpNeed = (P = dpPieces()) => { const r = c => P.find(p => p.c === c).req; return { dpc2: r('DPC2'), dpc3: r('DPC3'), dpc4: r('DPC4'), dpc5: r('DPC5'), dpc6: r('DPC6'), dpc11: r('DPC11'), dpc7: r('DPC7'), dpc8: r('DPC8') } };
+export const dpNeed = (P = dpPieces()) => { const r = c => P.find(p => p.c === c).req; return { dpc2: r('DPC2'), dpc3: r('DPC3'), dpc4: r('DPC4'), dpc5: r('DPC5'), dpc6: r('DPC6'), dpc11: r('DPC11'), dpc7: r('DPC7'), dpc8: r('DPC8'), toit: dpAns().toit === 'oui' } };
 
 // ------------------------------------------------------------------ vue
 const Q = [
@@ -125,6 +129,7 @@ export function vDossier() {
   <h3>Votre situation</h3>
   <div class="dpq">${Q.map(([k, q, h, o]) => `<div class="dpqr"><div><b>${q}</b><small>${h}</small>${geo(k, A)}</div>${pill('dpq', (o || YN).map(([v, n]) => [k + ':' + v, n]), k + ':' + (A[k] === 'oui' && o ? 'mh' : A[k]))}</div>`).join('')}
   ${F.ouv.remplace.length ? `<div class="dpqr"><div><b>Les menuiseries remplacées changent-elles d'aspect ?</b><small>Matériau, couleur ou découpage différents. À l'identique, pas de démarche.</small></div>${pill('dpq', YN.map(([v, n]) => ['aspect:' + v, n]), 'aspect:' + A.aspect)}</div>` : ''}</div>
+  ${F.has ? vRoof() : ''}
   <div class="dpv" style="--c:${K[1]}"><span>Il vous faut</span><b>${K[0]}</b><small>${K[2]}</small>${V.archi ? '<em>Architecte obligatoire</em>' : ''}</div>
   <ul class="dpw">${V.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>
   ${V.k === 'pc' ? '<p class="note">Le permis de construire demande des pièces proches (PCMI1 à PCMI8) : sa préparation guidée arrive ensuite. Les plans en PDF restent disponibles depuis le Plan.</p>' : ''}

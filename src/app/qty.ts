@@ -7,6 +7,7 @@ import { LOTS, TYPES } from './ref';
 import { netPts, netArea, wallModel } from './thick';
 import { hsp, lowH } from './surfaces';
 import { ceilAt, roofModel } from './elev';
+import { roofArea } from './roof';
 import { OK, opens } from './openings';
 import { beamOverOf, opAt } from './rules';
 import { isStr, opPh, sPh, wPh } from './phase';
@@ -109,7 +110,7 @@ export function measure(r) {
 export function measureHouse() {
   let fac = 0; const L = levels(), g = L.find(l => l.ground) || L[0];
   for (const l of L) { if (g && l.o < g.o) continue; const H = (+l.h || 2.5) + .2; for (const s of wallModel(l.id).fac) fac += len(s.q[2], s.q[3]) * H; for (const o of opens(l.id)) { const d = opDims(o); if (d.K.ext || o.kind === 'entree' || o.kind === 'garage') fac -= d.w * d.h } }
-  const RM = roofModel(), toit = RM ? (RM.A[1] - RM.A[0] + 2 * RM.o) * 2 * Math.hypot((RM.B[1] - RM.B[0]) / 2 + RM.o, RM.hr) : 0;
+  const toit = roofArea();
   return { fac: Math.max(0, fac), toit };
 }
 

@@ -8,6 +8,7 @@
 import { C, S, esc, levels, meta, roomsOf } from './state';
 import { commit, put, toast } from './save';
 import { site } from './site';
+import { RMATS, roofCfg, roofChanges } from './roof';
 import { opPh } from './phase';
 import { OK } from './openings';
 import { OMAT } from './openings';
@@ -37,7 +38,11 @@ export function autoDesc(F, V) {
   if (F.ouv.neuf.length) parts.push(`création en façade de ${kinds(F.ouv.neuf)}`);
   if (F.ouv.demol.length) parts.push(`suppression (rebouchage) de ${kinds(F.ouv.demol)}`);
   if (F.ouv.remplace.length) { const m = [...new Set(F.ouv.remplace.map(o => OMAT[o.mat || ''] ).filter(x => x && x !== 'Non précisé'))]; parts.push(`remplacement de ${pl(F.ouv.remplace.length, 'menuiserie extérieure', 'menuiseries extérieures')}${m.length ? ' (' + m.join(', ').toLowerCase() + ')' : ''}`) }
-  if (V.toit) parts.push('modification de la toiture');
+  { const rc = roofChanges(), c = roofCfg();
+    if (rc.neuf.length) parts.push(`création de ${pl(rc.neuf.length, 'fenêtre de toit', 'fenêtres de toit')} (${[...new Set(rc.neuf.map(w => (w.sz || '78x98').replace('x', ' × ')))].join(', ')} cm)`);
+    if (rc.demol.length) parts.push(`suppression de ${pl(rc.demol.length, 'fenêtre de toit', 'fenêtres de toit')}`);
+    if (rc.mat) parts.push(`réfection de la couverture en ${(RMATS[c.matP]?.[0] || '').toLowerCase()}`);
+    if (V.toit && !rc.any) parts.push('modification de la toiture') }
   const t = parts.join(' ; ');
   return t ? `Travaux sur une maison individuelle existante : ${t}.` : 'Travaux sur une maison individuelle existante.';
 }

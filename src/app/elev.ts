@@ -9,6 +9,7 @@ import { OK, opens } from './openings';
 import { wallsOf, WT } from './walls';
 import { isStair, itemsOf, stairOf } from './items';
 import { hsp, lowH } from './surfaces';
+import { roofGeom, roofWins, roofZ, winCorners } from './roof';
 
 const FONT = 'Helvetica, Arial, sans-serif';
 const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${o.fs}"${o.b ? ' font-weight="bold"' : ''}${o.it ? ' font-style="italic"' : ''} fill="${o.c || '#000'}"${o.a ? ` text-anchor="${o.a}"` : ''}>${esc(s)}</text>`;
@@ -22,14 +23,27 @@ const LV = () => levels();
 const topLevel = () => { const L = LV().filter(l => roomsOf(l.id).some(r => r.type !== 'exterieur')); return L[L.length - 1] || null };
 
 /** Toit à deux pans de la vue 3D : faîtage dans la grande longueur, débord de 45 cm. */
-export function roofModel() {
-  const top = topLevel(); if (!top) return null;
-  const rs = roomsOf(top.id).filter(r => r.type !== 'exterieur'), ow = wallModel(top.id).outer, E = elevs();
-  const xs = [...rs.flatMap(r => rpts(r).map(p => p[0])), ...ow.map(p => p[0])], ys = [...rs.flatMap(r => rpts(r).map(p => p[1])), ...ow.map(p => p[1])];
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), b = E[top.id] + (+top.h || 2.5);
-  const along = (x1 - x0) >= (y1 - y0), A = along ? [x0, x1] : [y0, y1], B = along ? [y0, y1] : [x0, x1], o = .45, hr = (B[1] - B[0]) * .42, bm = (B[0] + B[1]) / 2;
-  return { along, A, B, o, hr, bm, b, eave: b - .2, ridge: b + hr, th: .22 };
+/** Toiture (roof.ts) ; ridge = sous-face au faîtage, ridge + th = point le plus haut. */
+export function roofModel() { const G = roofGeom(); return G ? { ...G, ridge: G.ridge - G.th } : null }
+/** Faces de toiture projetées sur une vue : h(x, y) abscisse, d(x, y) éloignement. Renvoie du SVG (y = -z). */
+export function roofSvg(G, h, d, q, wins = roofWins()) {
+  if (!G) return { svg: '', pts: [] };
+  const pts = [], F = G.faces.map(f => ({ f, d: f.P.reduce((a, p) => a + d(p[0], p[1]), 0) / f.P.length }));
+  F.sort((a, b) => b.d - a.d);
+  let svg = '';
+  for (const { f } of F) {
+    const P2 = f.P.map(p => [h(p[0], p[1]), -p[2]]); pts.push(...P2);
+    const area = P2.reduce((a, p, i) => { const q2 = P2[(i + 1) % P2.length]; return a + p[0] * q2[1] - q2[0] * p[1] }, 0);
+    if (Math.abs(area) < 1e-4) continue;
+    const st = f.k === 'wall' ? `fill="#fff" stroke="#000" stroke-width="${.5 * q}"` : f.k === 'edge' ? `fill="#d6d6d6" stroke="#000" stroke-width="${.35 * q}"` : `fill="#e9e9e9" stroke="#000" stroke-width="${.5 * q}"`;
+    svg += Pg(P2, st);
+    if (f.k === 'pan' && G.type !== 'plat') { const zs = P2.map(p => -p[1]), lo = Math.min(...zs), hi = Math.max(...zs); for (let z = lo + .3; z < hi - .05; z += .3) { const seg = hCut(P2, -z); if (seg) svg += Ln(seg[0], -z, seg[1], -z, .13 * q) } }
+    if (f.k === 'pan') for (const w of wins.filter(w => w.pan === f.i)) { const c = winCorners(G, w); if (c) svg += Pg(c.map(p => [h(p[0], p[1]), -p[2]]), `fill="#9aa4ae" stroke="#000" stroke-width="${.35 * q}"`) }
+  }
+  return { svg, pts };
 }
+/** Intersection d'une horizontale (y du SVG) avec un polygone convexe : [h0, h1] ou null. */
+function hCut(P, y) { const xs = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; if ((a[1] - y) * (b[1] - y) < 0) xs.push(a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1])) } return xs.length >= 2 ? [Math.min(...xs), Math.max(...xs)] : null }
 
 /** Vues depuis l'extérieur. h : abscisse vue de face (vers la droite de l'observateur) ; d : éloignement. */
 export const SIDES = {
@@ -102,21 +116,7 @@ export function elevation(side, q) {
   let svg = items.map(x => x.g).join('');
   // toit
   const RM = roofModel();
-  if (RM) {
-    const eaveSide = RM.along ? (side === 'n' || side === 's') : (side === 'e' || side === 'w');
-    const P = (a, bv) => RM.along ? [a, bv] : [bv, a], hp = (a, bv) => V.h(...P(a, bv));
-    if (eaveSide) {
-      const a = hp(RM.A[0] - RM.o, RM.B[0]), b = hp(RM.A[1] + RM.o, RM.B[0]), lo = Math.min(a, b), hi = Math.max(a, b);
-      let r = R(lo, RM.eave, hi, RM.ridge, `fill="#e9e9e9" stroke="#000" stroke-width="${.5 * q}"`);
-      for (let z = RM.eave + .3; z < RM.ridge - .05; z += .3) r += Ln(lo, -z, hi, -z, .13 * q);
-      svg += r; ext(lo, RM.eave); ext(hi, RM.ridge);
-    } else {
-      const g0 = hp(RM.A[0], RM.B[0]), g1 = hp(RM.A[0], RM.B[1]), gm = hp(RM.A[0], RM.bm), e0 = hp(RM.A[0], RM.B[0] - RM.o), e1 = hp(RM.A[0], RM.B[1] + RM.o);
-      svg += Pg([[g0, -RM.b], [gm, -RM.ridge], [g1, -RM.b]], `fill="#fff" stroke="#000" stroke-width="${.5 * q}"`);
-      svg += Pg([[e0, -RM.eave], [gm, -RM.ridge], [e1, -RM.eave], [e1, -(RM.eave + RM.th)], [gm, -(RM.ridge + RM.th)], [e0, -(RM.eave + RM.th)]], `fill="#e9e9e9" stroke="#000" stroke-width="${.5 * q}"`);
-      ext(Math.min(e0, e1), RM.eave); ext(Math.max(e0, e1), RM.ridge + RM.th);
-    }
-  }
+  if (RM) { const r = roofSvg(roofGeom(), V.h, V.d, q); svg += r.svg; for (const [hh, yy] of r.pts) ext(hh, -yy) }
   if (h0 > h1) return null;
   // terrain naturel (approché, sous le plancher du rez-de-chaussée)
   svg += Ln(h0 - .5, .2, h1 + .5, .2, .7 * q);
@@ -239,21 +239,15 @@ export function section(cut, q) {
       svg += `<path d="${d}" fill="none" stroke="#000" stroke-width="${.35 * q}"/>` + Ln(ts, -e, te, -(e + g.H), .25 * q);
     }
   });
-  // toit
+  // toit : profil du dessus de couverture le long de la coupe, épaisseur th ; pignons jusqu'au rampant
   const RM = roofModel();
   if (RM) {
-    const perp = RM.along ? ax === 'x' : ax === 'y'; // la coupe traverse le faîtage
-    if (perp) {
-      const e0 = RM.B[0] - RM.o, e1 = RM.B[1] + RM.o;
-      svg += Pg([[e0, -RM.eave], [RM.bm, -RM.ridge], [e1, -RM.eave], [e1, -(RM.eave + RM.th)], [RM.bm, -(RM.ridge + RM.th)], [e0, -(RM.eave + RM.th)]], hatch);
-      ext(e0, RM.eave); ext(e1, RM.ridge + RM.th);
-    } else {
-      const c = at, d = Math.abs(c - RM.bm), half = RM.bm - (RM.B[0] - RM.o), z = RM.ridge - (RM.ridge - RM.eave) * Math.min(1, d / half);
-      // pignons : les murs de façade coupés montent jusqu'au rampant
-      for (const [t0, t1] of topFac) if (z > topZ + .05) svg += R(t0, topZ, t1, z, hatch);
-      svg += R(RM.A[0] - RM.o, z, RM.A[1] + RM.o, z + RM.th, hatch); ext(RM.A[0] - RM.o, z); ext(RM.A[1] + RM.o, z + RM.th);
-      RM.cutZ = z + RM.th;
-    }
+    const G = roofGeom(), n = 240, lo = Math.min(G.box.x0, G.box.y0) - 1, span = Math.max(G.box.x1, G.box.y1) + 1 - lo, t0 = ax === 'x' ? G.box.y0 : G.box.x0, t1 = ax === 'x' ? G.box.y1 : G.box.x1;
+    const Z = []; for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n, [x, y] = PT(t), z = roofZ(G, x, y); Z.push([t, z]) }
+    let run = []; const flush = () => { if (run.length > 1) { svg += Pg([...run.map(([t, z]) => [t, -z]), ...run.slice().reverse().map(([t, z]) => [t, -(z - G.th)])], hatch); for (const [t, z] of run) ext(t, z) } run = [] };
+    for (const [t, z] of Z) { if (z == null) flush(); else run.push([t, z]) } flush();
+    for (const [a0, a1] of topFac) { const m = (a0 + a1) / 2, [x, y] = PT(m), z = roofZ(G, x, y); if (z != null && z - G.th > topZ + .05) svg += R(a0, topZ, a1, z - G.th, hatch) }
+    const zc = roofZ(G, ...PT((t0 + t1) / 2)); RM.cutZ = Math.max(...Z.filter(p => p[1] != null).map(p => p[1]), zc || 0);
   }
   if (h0 > h1) return null;
   for (const lb of labels) { const fs = Math.min(2.3 * q, lb.w / Math.max(4, lb.n.length * .62)); svg += T(lb.t, -lb.z, lb.n.toLocaleUpperCase('fr-FR'), { fs, a: 'middle', b: 1 }) + T(lb.t, -lb.z + fs * 1.4, lb.hs, { fs: fs * .8, a: 'middle' }) }

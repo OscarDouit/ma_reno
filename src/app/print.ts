@@ -11,6 +11,8 @@
 import { PV, photoSheet, preparePhotos, pvSvg } from './photos';
 import { insertSheet, prepareInsert } from './insert';
 import { aspectSheet, prepareAspect } from './aspect';
+import { RMATS, RTYPES, roofChanges, roofGeom, roofMat, roofWins } from './roof';
+import { roofTop as roofTopSvg } from './roofui';
 import { C, S, esc, elevs, levels, roomsOf, meta, rpts, rArea, rlabel, isPoly, rroom } from './state';
 import { TYPES } from './ref';
 import { WT, wallsOf, wallUnder } from './walls';
@@ -20,7 +22,7 @@ import { beamLen, beamW, isStruct, structName } from './struct';
 import { commit, put, toast } from './save';
 import { back } from './panels';
 import { hsp, houseSurf, levelSurf, lowH, roomSurf, tallBand } from './surfaces';
-import { ATTRIB, altSol, baseBuilding, centroid, emprise, houseOnSite, inPoly, loadMap, mapImg, mapKey, polyArea, pts, selEdges, site, limitDims } from './site';
+import { ATTRIB, altSol, baseBuilding, centroid, emprise, footprintPlan, houseOnSite, inPoly, loadMap, mapImg, mapKey, polyArea, pts, selEdges, site, limitDims } from './site';
 import { alt, cutDef, cutMarkSvg, elevation, marksSvg, roofModel, section, sideName } from './elev';
 import { dimGeo, dimsOf } from './guides';
 import { bodySvg, netArea, netPts, opBand, wallModel, wallShift } from './thick';
@@ -345,6 +347,23 @@ function sectSheet(opt, F) {
   const leg = [[Rc(0, 0, 10, 3.4, .5, '#fff') + hatchRect([0, 1.7], [10, 1.7], 3.4, 1), 'Élément coupé (mur, plancher, toit)'], [Rc(0, .6, 10, 2.2, 0, '#000'), 'Cloison coupée'], [Ln(0, 1.7, 10, 1.7, .5), 'Plafond sous rampants'], [Ln(0, 1.7, 10, 1.7, .7), 'Terrain (approché)']];
   return { sc, p: { title: 'Coupe A-A', view: 'COUPE A-A', body: place(d, k, X0, Y0, X1, Y1), mid: levelsMid(['Trait de coupe repéré A-A sur les plans.']), legend: leg, note: 'Altitudes en mètres, relatives au rez-de-chaussée.' } };
 }
+/** Plan de toiture (vue de dessus) dans l'état courant : pans, faîtage et arêtiers, pentes, fenêtres de toit. */
+function roofPlanSheet(opt, F) {
+  const G = roofGeom(); if (!G) return null;
+  const X0 = 26, Y0 = 16, X1 = F.w - 10 - F.col - 6, Y1 = F.h - 24, W = X1 - X0, H = Y1 - Y0, b = G.box, bw = b.x1 - b.x0 + 3, bh = b.y1 - b.y0 + 3;
+  const sc = SCALES.find(s => bw * 1000 / s <= W && bh * 1000 / s <= H) || 200, k = 1000 / sc, q = 1 / k;
+  const wins = roofWins(), FP = footprintPlan().P;
+  let svg = FP.map(P => `<path d="M${P.map(p => p.join(' ')).join('L')}Z" fill="none" stroke="#000" stroke-width="${.3 * q}" stroke-dasharray="${1.6 * q} ${1 * q}"/>`).join('') + roofTopSvg(G, wins, q);
+  // cotes hors tout
+  const dy = b.y1 + 1.2, dx = b.x1 + 1.2, L = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#000" stroke-width="${.25 * q}"/>`, tk = (x, y) => L(x - .07, y + .07, x + .07, y - .07);
+  svg += L(b.x0, dy, b.x1, dy) + tk(b.x0, dy) + tk(b.x1, dy) + T((b.x0 + b.x1) / 2, dy - .25, (b.x1 - b.x0).toFixed(2).replace('.', ','), { fs: 2.4 * q, a: 'middle' });
+  svg += L(dx, b.y0, dx, b.y1) + tk(dx, b.y0) + tk(dx, b.y1) + T(dx - .25, (b.y0 + b.y1) / 2, (b.y1 - b.y0).toFixed(2).replace('.', ','), { fs: 2.4 * q, a: 'middle', tr: `rotate(-90 ${dx - .25} ${(b.y0 + b.y1) / 2})` });
+  const ox = (X0 + X1) / 2 - ((b.x0 + b.x1) / 2) * k, oy = (Y0 + Y1) / 2 - ((b.y0 + b.y1) / 2) * k;
+  const body = `<g transform="translate(${ox} ${oy}) scale(${k})">${svg}</g>`;
+  const mat = RMATS[roofMat()]?.[0] || '', n = wins.length;
+  const leg = [[Rc(0, 0, 10, 3.4, .5, '#f1f1f1'), 'Pan de toiture'], [Rc(2.5, 0, 5, 3.4, .4, '#9aa4ae'), 'Fenêtre de toit (l × h en cm)'], [Ln(0, 1.7, 10, 1.7, .3) + `<path d="M10 1.7L8.4 1L8.4 2.4Z"/>`, 'Sens de la pente'], [Ln(0, 1.7, 10, 1.7, .3, ' stroke-dasharray="1.6 1"'), 'Contour de la maison (tous niveaux)']];
+  return { sc, p: { title: 'Plan de toiture', view: 'PLAN DE TOITURE', body, mid: (y, px) => { let o = ''; y += 6; o += T(px, y, 'TOITURE', { fs: 2.2, b: 1 }); for (const t of [RTYPES[G.type] + (G.type !== 'plat' ? `, pente ${G.pente}°` : ''), 'Couverture : ' + mat.toLowerCase(), n ? `${n} fenêtre${n > 1 ? 's' : ''} de toit` : 'Pas de fenêtre de toit', `Faîtage ${alt(G.top)}`]) { y += 3.4; o += T(px, y, t, { fs: 1.9, c: '#333' }) } return o }, legend: leg, note: 'Vue de dessus. Cotes hors tout en mètres, débords compris.' } };
+}
 /** « Plan du rez-de-chaussée », « Plan de l'étage », « Plan des combles »… */
 function planOf(n) {
   const s = String(n || 'niveau').trim(), lo = s.toLocaleLowerCase('fr-FR');
@@ -496,7 +515,8 @@ export function dossierSpecs(opt = popt(), D = {}) {
   if (site() && D.dpc2) { add('existant', 'DPC2', () => masseSheet(opt, F), 0); add('projet', 'DPC2', () => masseSheet(opt, F), 0) }
   if (has && D.dpc3) add('projet', 'DPC3', () => sectSheet(opt, F));
   if (has && D.dpc4) { const fit = ['existant', 'projet'].map(ph => withPhase(ph, () => elevLay(opt, F))).filter(Array.isArray), i0 = [0, 1, 2, 3, 4].find(i => fit.every(f => f[i])), li = i0 == null ? 4 : i0;
-    add('existant', 'DPC4', () => elevSheets(opt, F, li)); add('projet', 'DPC4', () => elevSheets(opt, F, li)) }
+    add('existant', 'DPC4', () => elevSheets(opt, F, li)); add('projet', 'DPC4', () => elevSheets(opt, F, li));
+    if (D.toit || roofChanges().any) { add('existant', 'DPC4', () => roofPlanSheet(opt, F)); add('projet', 'DPC4', () => roofPlanSheet(opt, F)) } }
   if (D.dpc5) { const x = aspectSheet(DA(F)); if (x) out.push({ ...x, ph: 'projet', code: 'DPC5', north: 0 }) }
   if (D.dpc6) { const x = insertSheet(DA(F)); if (x) out.push({ ...x, ph: 'projet', code: 'DPC6', north: 0 }) }
   for (const k of ['dpc7', 'dpc8']) if (D[k]) { const x = photoSheet(k, DA(F)); if (x) out.push({ ...x, ph: 'projet', code: PV[k].c, north: 0 }) }
