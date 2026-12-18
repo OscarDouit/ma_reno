@@ -24,7 +24,9 @@ const plan = () => import('./plan').then(m => m.drawPlan());
 const tools = () => import('./tools').then(m => m.toolsUI());
 const both = () => { plan(); sheet(); tools() };
 /** Pans de toit modifiables : à la première modification, les pans déduits sont enregistrés. */
-const editable = () => (ROOFLIVE.secs || roofSecs()).map(x => ({ ...x }));
+/** Sens du faîtage figé : couper ou agrandir un toit ne le fait plus tourner. */
+const dirOf = x => (x.dir || 'auto') !== 'auto' ? x.dir : (x.x1 - x.x0) >= (x.y1 - x.y0) ? 'x' : 'y';
+const editable = () => (ROOFLIVE.secs || roofSecs()).map(x => roofDrawn() || x.type !== '2p' ? { ...x } : { ...x, dir: dirOf(x) });
 const saveSecs = (L, msg) => saveR({ secs: L }, msg);
 const secById = id => (ROOFLIVE.secs || roofSecs()).find(x => x.id === id);
 const hidden = () => phase() === 'projet' ? 'demol' : 'neuf';
@@ -164,11 +166,11 @@ export function init() {
     if (ADD === 'sec') { stop(); const L = snapLists(), t = tolU(), p = [sn(x, L.xs, t), sn(y, L.ys, t)]; dr = { k: 'new', a: p, L, t, r: null }; return }
     if (ADD === 'win') { const G = roofGeom(), pn = G && panAt(G, x, y); if (!pn) return; stop(); const [u, v] = toPan(pn, x, y), id = uid('rw'); saveR({ win: [...roofCfg().win, { id, r: pn.r, pan: pn.li, u: r2(u), v: r2(v), sz: '78x98', ph: newPh() }] }, 'Fenêtre de toit ajoutée'); ADD = null; SEL = id; SELS = null; S.v = { k: 'roof' }; both(); return }
     const h = e.target.closest('[data-rh]');
-    if (h && SELS) { stop(); dr = { k: 'rs', id: SELS, h: h.dataset.rh, o: { ...secById(SELS) }, L: snapLists(SELS), t: tolU() }; return }
+    if (h && SELS) { stop(); dr = { k: 'rs', id: SELS, h: h.dataset.rh, o: editable().find(x => x.id === SELS), L: snapLists(SELS), t: tolU() }; return }
     const wEl = e.target.closest('[data-rwin]');
     if (wEl) { stop(); dr = { k: 'win', id: wEl.dataset.rwin, x0: x, y0: y, el: wEl, moved: false }; return }
     const sEl = e.target.closest('[data-rsec]');
-    if (sEl) { stop(); const id = sEl.dataset.rsec; if (SELS !== id || SEL) { SELS = id; SEL = null; S.v = { k: 'roof' }; sheet() } dr = { k: 'mv', id, a: [x, y], o: { ...secById(id) }, L: snapLists(id), t: tolU(), moved: false }; plan(); return }
+    if (sEl) { stop(); const id = sEl.dataset.rsec; if (SELS !== id || SEL) { SELS = id; SEL = null; S.v = { k: 'roof' }; sheet() } dr = { k: 'mv', id, a: [x, y], o: editable().find(x => x.id === id), L: snapLists(id), t: tolU(), moved: false }; plan(); return }
     if (SELS || SEL) { SELS = null; SEL = null; sheet(); plan() }
   }, true);
   document.addEventListener('pointermove', e => {
@@ -198,7 +200,7 @@ export function init() {
     if (d.k === 'new') {
       const r = d.r; if (r && r.x1 - r.x0 >= .5 && r.y1 - r.y0 >= .5) {
         const m = mainSec(), L = editable(), id = uid('rs');
-        L.push({ id, n: 'Pan ' + (L.length + 1), ...r, type: '2p', dir: 'auto', flip: false, pente: m && m.type !== 'plat' ? m.pente : 40, deb: m ? m.deb : .3, mat: m ? (m.matP || m.mat) : 'ardoise', matP: '', ph: newPh() });
+        L.push({ id, n: 'Pan ' + (L.length + 1), ...r, type: '2p', dir: m && m.type === '2p' ? dirOf(m) : 'auto', flip: false, pente: m && m.type !== 'plat' ? m.pente : 40, deb: m ? m.deb : .3, mat: m ? (m.matP || m.mat) : 'ardoise', matP: '', ph: newPh() });
         saveSecs(L, 'Pan de toit ajouté'); SELS = id; SEL = null; ADD = null; S.v = { k: 'roof' };
       }
       both(); return
