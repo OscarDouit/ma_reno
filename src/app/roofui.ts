@@ -149,6 +149,14 @@ function snapPolys(skip) {
 }
 /** Sommet le plus proche (ou null). */
 function snapV(p, t, skip) { let best = null, bd = t * .9; for (const P of snapPolys(skip)) for (const q of P) { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; best = [q[0], q[1]] } } return best }
+/** Accroche par axe : x du trait vertical le plus proche, y du trait horizontal le plus proche (angles de murs et de toit, croisements). */
+function axisSnap(p, t, skip) {
+  let x = null, y = null, bx = t, by = t;
+  for (const P of snapPolys(skip)) for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length];
+    if (Math.abs(a[0] - b[0]) < 1e-4 && p[1] >= Math.min(a[1], b[1]) - t && p[1] <= Math.max(a[1], b[1]) + t) { const d = Math.abs(p[0] - a[0]); if (d < bx) { bx = d; x = a[0] } }
+    if (Math.abs(a[1] - b[1]) < 1e-4 && p[0] >= Math.min(a[0], b[0]) - t && p[0] <= Math.max(a[0], b[0]) + t) { const d = Math.abs(p[1] - a[1]); if (d < by) { by = d; y = a[1] } } }
+  return { x, y, dx: x == null ? null : x - p[0], dy: y == null ? null : y - p[1] };
+}
 /** Accroche la plus proche d'un point (coin en priorité, sinon trait : murs de façade en pointillés, bords du toit, fenêtres, cotes), ou null. */
 function snapAny(p, t, skip) {
   const v = snapV(p, t, skip); if (v) return v; let best = null, bd = t;
@@ -158,6 +166,7 @@ function snapAny(p, t, skip) {
 }
 function mesSnap(x, y, t, skip = null) {
   const polys = snapPolys(skip); let best = snapV([x, y], t, skip), bd = t * .8; if (best) return best;
+  { const A = axisSnap([x, y], t, skip); if (A.x != null && A.y != null) return [A.x, A.y] }
   for (const P of polys) for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; if (L2 < 1e-6) continue;
     const k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)), q = [a[0] + k * dx, a[1] + k * dy], d = Math.hypot(q[0] - x, q[1] - y); if (d < bd) { bd = d; best = q } }
   return best || [Math.round(x * 100) / 100, Math.round(y * 100) / 100];
@@ -325,9 +334,12 @@ export function init() {
       if (!dr.moved && Math.hypot(x - dr.p0[0], y - dr.p0[1]) < dr.t * .5) return; dr.moved = true; const o = dr.o;
       if (dr.end) { const other = dr.end === 'a' ? o.b : o.a, q = r3p(mesPt(x, y, dr.t, e.shiftKey, other, dr.id)); dr.n = dr.end === 'a' ? { a: q, b: o.b } : { a: o.a, b: q } }
       else { let dx = x - dr.p0[0], dy = y - dr.p0[1]; const na = [o.a[0] + dx, o.a[1] + dy], nb = [o.b[0] + dx, o.b[1] + dy];
-        // un bout de la cote vient se poser sur un coin, un mur de façade ou le bord du toit : on prend le plus proche des deux
-        const c = [[na, snapAny(na, dr.t, dr.id)], [nb, snapAny(nb, dr.t, dr.id)]].filter(z => z[1]).sort((u, v) => Math.hypot(u[1][0] - u[0][0], u[1][1] - u[0][1]) - Math.hypot(v[1][0] - v[0][0], v[1][1] - v[0][1]))[0];
-        if (c) { dx += c[1][0] - c[0][0]; dy += c[1][1] - c[0][1] }
+        // chaque axe s'accroche à part : x sur un mur ou un bord vertical, y sur un horizontal (dans un angle, les deux), coins compris
+        let cx = null, cy = null;
+        for (const q of [na, nb]) { const v = snapV(q, dr.t, dr.id), A = axisSnap(q, dr.t, dr.id), ex = v ? v[0] - q[0] : A.dx, ey = v ? v[1] - q[1] : A.dy;
+          if (ex != null && (cx == null || Math.abs(ex) < Math.abs(cx))) cx = ex; if (ey != null && (cy == null || Math.abs(ey) < Math.abs(cy))) cy = ey }
+        if (cx == null && cy == null) { const c = [[na, snapAny(na, dr.t, dr.id)], [nb, snapAny(nb, dr.t, dr.id)]].filter(z => z[1]).sort((u, v) => Math.hypot(u[1][0] - u[0][0], u[1][1] - u[0][1]) - Math.hypot(v[1][0] - v[0][0], v[1][1] - v[0][1]))[0]; if (c) { cx = c[1][0] - c[0][0]; cy = c[1][1] - c[0][1] } }
+        dx += cx || 0; dy += cy || 0;
         dr.n = { a: r3p([o.a[0] + dx, o.a[1] + dy]), b: r3p([o.b[0] + dx, o.b[1] + dy]) } }
       plan(); return
     }
