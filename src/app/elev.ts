@@ -9,6 +9,7 @@ import { OK, opens } from './openings';
 import { wallsOf, WT } from './walls';
 import { isStair, itemsOf, stairOf } from './items';
 import { hsp, lowH } from './surfaces';
+import { roofCeil, underRoof } from './roof';
 import { atticH, roofGeom, roofWins, roofZ, winCorners } from './roof';
 
 const FONT = 'Helvetica, Arial, sans-serif';
@@ -178,6 +179,7 @@ function cross(P, ax, at) {
 }
 /** Hauteur sous plafond d'une pièce en un point (rampants compris). */
 export function ceilAt(r, x, y) {
+  if (underRoof(r)) return roofCeil(r, x, y);
   const H = hsp(r); if (!r.plaf) return H;
   const lo = lowH(r), P = netPts(r), ax = /x|w|e/.test(r.plaf) ? 0 : 1, vs = P.map(p => p[ax]), v0 = Math.min(...vs), v1 = Math.max(...vs), v = ax ? y : x;
   if (r.plaf[0] === '2') { const D = (v1 - v0) / 2; return lo + (H - lo) * Math.min(1, Math.max(0, Math.min(v - v0, v1 - v) / D)) }
@@ -226,9 +228,9 @@ export function section(cut, q) {
     for (const r of roomsOf(lid)) {
       if (r.type === 'exterieur') continue;
       for (const [t0, t1] of cross(netPts(r), ax, at)) {
-        if (r.plaf) { const n = 24; let d = ''; for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n, [x, y] = PT(t); d += (i ? 'L' : 'M') + t + ' ' + -(e + ceilAt(r, x, y)) } svg += `<path d="${d}" fill="none" stroke="#000" stroke-width="${.5 * q}"/>` }
+        if (r.plaf || underRoof(r)) { const n = 24; let d = ''; for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n, [x, y] = PT(t); d += (i ? 'L' : 'M') + t + ' ' + -(e + ceilAt(r, x, y)) } svg += `<path d="${d}" fill="none" stroke="#000" stroke-width="${.5 * q}"/>` }
         else if (Math.abs(hsp(r) - H) > .02) svg += Ln(t0, -(e + hsp(r)), t1, -(e + hsp(r)), .35 * q, ` stroke-dasharray="${2 * q} ${1 * q}"`);
-        labels.push({ t: (t0 + t1) / 2, z: e + Math.min(1.3, H * .5), n: r.n || '', w: t1 - t0, hs: r.plaf ? `HSP ${lowH(r).toFixed(2).replace('.', ',')} à ${hsp(r).toFixed(2).replace('.', ',')}` : `HSP ${hsp(r).toFixed(2).replace('.', ',')}` });
+        labels.push({ t: (t0 + t1) / 2, z: e + Math.min(1.3, H * .5), n: r.n || '', w: t1 - t0, hs: r.plaf || underRoof(r) ? `HSP ${lowH(r).toFixed(2).replace('.', ',')} à ${hsp(r).toFixed(2).replace('.', ',')}` : `HSP ${hsp(r).toFixed(2).replace('.', ',')}` });
       }
     }
     // escaliers dont la volée suit la coupe

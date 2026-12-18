@@ -5,9 +5,9 @@
 import { C, S, esc, eur, levels, roomsOf, rpts, meta, uid, ymd } from './state';
 import { LOTS, TYPES } from './ref';
 import { netPts, netArea, wallModel } from './thick';
-import { hsp, lowH } from './surfaces';
+import { hsp, lowH, roofCeilArea } from './surfaces';
 import { ceilAt, roofModel } from './elev';
-import { roofArea } from './roof';
+import { roofArea, underRoof } from './roof';
 import { OK, opens } from './openings';
 import { beamOverOf, opAt } from './rules';
 import { isStr, opPh, sPh, wPh } from './phase';
@@ -94,7 +94,8 @@ export function measure(r) {
   for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], n = 8; let hs = 0; for (let k = 0; k <= n; k++) { const t = k / n; hs += ceilAt(r, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) } murs += len(a, b) * hs / (n + 1) }
   // plafond : surface réelle (rampants inclinés)
   let plaf = sol;
-  if (r.plaf) { const lo = lowH(r), ax = /x|w|e/.test(r.plaf) ? 0 : 1, vs = P.map(p => p[ax]), D = (Math.max(...vs) - Math.min(...vs)) / (r.plaf[0] === '2' ? 2 : 1); if (D > 0) plaf = sol * Math.hypot(1, (H - lo) / D) }
+  if (underRoof(r)) plaf = roofCeilArea(r);
+  else if (r.plaf) { const lo = lowH(r), ax = /x|w|e/.test(r.plaf) ? 0 : 1, vs = P.map(p => p[ax]), D = (Math.max(...vs) - Math.min(...vs)) / (r.plaf[0] === '2' ? 2 : 1); if (D > 0) plaf = sol * Math.hypot(1, (H - lo) / D) }
   const ops = roomOpens(r); let ded = 0, portes = 0, fen = 0, vitre = 0, dw = 0, dedExt = 0;
   for (const o of ops) { const d = opDims(o); ded += d.w * d.h; if (d.s < .05) dw += d.w; if (d.K.glass && d.K.ext) { fen++; vitre += d.w * d.h; dedExt += d.w * d.h } else if (d.K.door && o.kind !== 'entree' && o.kind !== 'garage') portes++; else if (o.kind === 'entree' || o.kind === 'garage') dedExt += d.w * d.h }
   murs = Math.max(0, murs - ded);
@@ -103,7 +104,7 @@ export function measure(r) {
   const pts = Object.values(C.elec).filter(d => inR(d) && EK[d.kind] && ['prise', 'light', 'cmd', 'com'].includes(EK[d.kind].f)).length;
   const san = Object.values(C.plomb).filter(d => inR(d) && PK[d.kind] && (PK[d.kind].f === 'san' || PK[d.kind].f === 'cui')).length;
   const faience = r.type === 'sdb' ? Math.max(0, per * 2 - ops.reduce((a, o) => { const d = opDims(o); return a + d.w * Math.max(0, Math.min(2, d.s + d.h) - Math.min(2, d.s)) }, 0)) : 0;
-  const plafToit = (r.plaf || r.type === 'combles' || (topLvl() && r.lvl === topLvl().id)) ? plaf : 0;
+  const plafToit = (r.plaf || underRoof(r) || r.type === 'combles' || (topLvl() && r.lvl === topLvl().id)) ? plaf : 0;
   return { sol, plaf, murs, per, plint: Math.max(0, per - dw), H, portes, fen, vitre, pts, san, faience, mext, plafToit };
 }
 /** Mesures de la maison entière (enveloppe). */

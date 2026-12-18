@@ -8,7 +8,9 @@ import { vSite } from './site';
 import { qtyBlock, vQty } from './qty';
 import { budgetBlocks, retained, taskBlocks } from './pay';
 import { thick } from './thick';
-import { CMB, PLAF, houseSurf, hsp, lowH, roomSurf } from './surfaces';
+import { CMB, PLAF, houseSurf, hsp, lowH, roofOut, roomSurf } from './surfaces';
+import { atticH, underRoof } from './roof';
+const atticHt=r=>r.lo!=null&&r.lo!==''?+r.lo:(atticH(C.levels[r.lvl])??.8);
 import { checkAll } from './rules';
 import { vCalque } from './calque';
 import { area, roomInfo, roomState, span } from './derive';
@@ -81,12 +83,16 @@ export function vPlanHome(){
 /** Champ numérique avec son unité dans le champ. */
 const uin=(attrs,v)=>`<span class="uin"><input class="f" type="number" inputmode="decimal" step="${ust()}" ${attrs} value="${v}"${S.ro?' disabled':''}><i>${unit()}</i></span>`;
 export const COND_C={bon:'#1f9d55',rafraichir:'#e08a00',renover:'#d8322a'};
-function surfBlock(r){if(r.type==='exterieur')return'';const S0=roomSurf(r),ro=S.ro?' disabled':'',num=(k,v,mn,mx)=>uin(`min="${toU(mn)}" max="${toU(mx)}" data-rf="${k}"`,toU(v));
+function surfBlock(r){if(r.type==='exterieur')return'';const S0=roomSurf(r),ro=S.ro?' disabled':'',num=(k,v,mn,mx)=>uin(`min="${toU(mn)}" max="${toU(mx)}" data-rf="${k}"`,toU(v)),f2=x=>x.toFixed(2).replace('.',',');
+ const ur=underRoof(r),out=ur?roofOut(r):0,cmbSel=r.type==='combles'?`<label class="full">Combles<select class="f" data-rf="cmb"${ro}>${Object.entries(CMB).map(([k,v])=>`<option value="${k}"${k===(r.cmb||'non')?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`:'';
  return`<h3>Hauteur et surfaces</h3>
- <div class="fg"><label>${r.plaf?'Hauteur au faîtage':'Hauteur sous plafond'}${num('hsp',hsp(r),1,8)}</label>
+ ${ur?`<div class="facts f2"><div>Sous la toiture<b>${f2(lowH(r))} à ${f2(hsp(r))} m</b></div><div>Plafond plat<b>${+r.plafH>0?'à '+f2(+r.plafH)+' m':'non, rampants'}</b></div></div>
+ ${out>.05?`<p class="note warn">${m2(out)} de cette pièce dépassent de la toiture : agrandissez un pan de toit ou réduisez la pièce.</p>`:''}
+ <div class="fg" style="margin-top:10px"><label>Hauteur du muret${num('lo',C.levels[r.lvl]?atticHt(r):.8,0,3)}</label><label>Plafond plat à${uin(`min="${toU(1)}" max="${toU(8)}" data-rf="plafH" placeholder="aucun"`,+r.plafH>0?toU(+r.plafH):'')}</label><span></span>${cmbSel}</div>
+ <p class="note">Hauteurs calculées d'après le plan de toiture : modifiez la pente ou la base du toit pour les changer.</p>`:`<div class="fg"><label>${r.plaf?'Hauteur au faîtage':'Hauteur sous plafond'}${num('hsp',hsp(r),1,8)}</label>
   <label>Plafond<select class="f" data-rf="plaf"${ro}>${Object.entries(PLAF).map(([k,v])=>`<option value="${k}"${k===(r.plaf||'')?' selected':''}>${esc(v)}</option>`).join('')}</select></label>
   ${r.plaf?`<label>Hauteur au pied du rampant${num('lo',lowH(r),0,8)}</label><span></span>`:''}
-  ${r.type==='combles'?`<label class="full">Combles<select class="f" data-rf="cmb"${ro}>${Object.entries(CMB).map(([k,v])=>`<option value="${k}"${k===(r.cmb||'non')?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`:''}</div>
+  ${cmbSel}</div>`}
  <div class="facts f3" style="margin-top:12px"><div>Surface nette<b>${m2(S0.net)}</b></div><div>Habitable<b>${m2(S0.hab)}</b></div><div>De plancher<b>${m2(S0.sdp)}</b></div></div>
  <p class="note">${[S0.why,S0.whyP,S0.low>.05?`${m2(S0.low)} sous 1,80 m de hauteur, non comptés`:''].filter(Boolean).map(esc).join(' · ')||'Toute la surface compte.'}</p>`}
 function surfHome(){const H=houseSurf();if(!H.net)return'';

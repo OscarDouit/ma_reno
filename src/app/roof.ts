@@ -7,7 +7,7 @@
    Tant qu'on ne les a pas dessinés, ils sont déduits de la maison : le rectangle du dernier niveau habité,
    plus un toit par extension sans étage au-dessus (réglages de meta.roof et meta.roof.ann).
    Coordonnées : x, y du plan (mètres), z vers le haut ; « faces » = polygones 3D [x, y, z]. */
-import { elevs, levels, meta, roomsOf, rpts, S } from './state';
+import { C, elevs, levels, meta, roomsOf, rpts, S } from './state';
 import { wallModel } from './thick';
 import { inState } from './phase';
 
@@ -38,12 +38,12 @@ export function isAttic(l) {
 }
 /** Hauteur des murs d'un niveau de combles (murets sous rampants) ; null pour un niveau ordinaire. */
 export function atticH(l) {
-  if (!isAttic(l)) return null; const R = roomsOf(l.id).filter(r => r.type !== 'exterieur' && r.plaf), L = levels();
+  if (!isAttic(l)) return null; const R = roomsOf(l.id).filter(r => r.type !== 'exterieur' && (r.plaf || (r.lo != null && r.lo !== ''))), L = levels();
   if (L[L.length - 1] && L.filter(m => roomsOf(m.id).some(r => r.type !== 'exterieur') && !isAttic(m)).length === 0) return null;
   return R.length ? Math.min(...R.map(r => r.lo != null && r.lo !== '' ? +r.lo : .8)) : .8;
 }
 /** Niveau qui porte le toit : le plus haut niveau habité qui n'est pas des combles. */
-const topLevel = () => { const L = levels().filter(l => roomsOf(l.id).some(r => r.type !== 'exterieur')), N = L.filter(l => !isAttic(l)); return N[N.length - 1] || L[L.length - 1] || null };
+export const topLevel = () => { const L = levels().filter(l => roomsOf(l.id).some(r => r.type !== 'exterieur')), N = L.filter(l => !isAttic(l)); return N[N.length - 1] || L[L.length - 1] || null };
 
 // ------------------------------------------------------------------ extensions et annexes
 /** Réglages du toit d'une annexe (par défaut : appentis adossé à la maison, 15°, couverture de la maison). */
@@ -166,7 +166,7 @@ export function baseZ(b) {
     const l = L[i], P = [...roomsOf(l.id).filter(r => r.type !== 'exterieur').map(rpts)], W = wallModel(l.id).outer; if (W.length > 2) P.push(W); if (!P.length) continue;
     let n = 0, k = 0;
     for (let a = 0; a < 5; a++) for (let c = 0; c < 5; c++) { n++; const pt = [b.x0 + (b.x1 - b.x0) * (a + .5) / 5, b.y0 + (b.y1 - b.y0) * (c + .5) / 5]; if (P.some(Q => inPoly2(pt, Q))) k++ }
-    if (k / n >= .3) return (E[l.id] ?? 0) + (+l.h || 2.5);
+    if (k / n >= .3) { const A = L.slice(i + 1).find(m => atticH(m) != null); return A ? (E[A.id] ?? 0) + atticH(A) : (E[l.id] ?? 0) + (+l.h || 2.5) }
   }
   const g = L.find(l => l.ground) || L[0]; return g ? (E[g.id] ?? 0) + (+g.h || 2.5) : 2.5;
 }
@@ -219,4 +219,33 @@ export function roofArea(G = roofGeom()) {
   if (!G) return 0; let s = 0;
   for (const pn of G.pans) { let a = 0; const P = pn.P; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1] } s += Math.abs(a) / 2 / Math.cos(Math.atan(pn.t)) }
   return s;
+}
+
+// ------------------------------------------------------------------ combles calculés d'après le toit
+/** roofGeom mémorisé tant que la maquette ne change pas (les hauteurs des combles l'appellent souvent). */
+let GC = null;
+export function roofGeomC() {
+  const R = C.rooms || {}, k = JSON.stringify([meta().roof || null, C.levels, C.walls, S.phase, ROOFLIVE.secs]) + Object.values(R).map(r => [r.lvl, r.x, r.y, r.w, r.d, r.pts ? JSON.stringify(r.pts) : '', r.type, r.ph, r.plaf, r.lo].join(',')).join(';');
+  if (GC && GC.k === k) return GC.G; const G = roofGeom(); GC = { k, G }; return G;
+}
+/** La pièce est-elle sous la toiture (sur un niveau de combles couvert par le toit) ? Ses hauteurs viennent alors du toit. */
+export function underRoof(r) { const l = r && C.levels[r.lvl]; return !!(l && r.type !== 'exterieur' && atticH(l) != null && roofGeomC()) }
+/** Hauteur libre sous la toiture en un point de la pièce (plafond plat éventuel : r.plafH). 0 hors du toit. */
+export function roofCeil(r, x, y) {
+  const G = roofGeomC(); if (!G) return 0; const z = roofZ(G, x, y); if (z == null) return 0;
+  let h = z - G.th - (elevs()[r.lvl] ?? 0); if (+r.plafH > 0) h = Math.min(h, +r.plafH); return Math.max(0, h);
+}
+/** Lignes du plan où la hauteur sous toiture vaut h (limite des 1,80 m), dans le polygone P. */
+export function roofIso(r, P, h = 1.8) {
+  const G = roofGeomC(), out = []; if (!G || (+r.plafH > 0 && +r.plafH <= h)) return out; const E = elevs()[r.lvl] ?? 0;
+  const clip = (a, b, Q) => { let t0 = 0, t1 = 1; const n = Q.length; let sa = 0; for (let i = 0; i < n; i++) { const p = Q[i], q = Q[(i + 1) % n]; sa += p[0] * q[1] - q[0] * p[1] }
+    for (let i = 0; i < n; i++) { const p = Q[i], q = Q[(i + 1) % n], ex = q[0] - p[0], ey = q[1] - p[1], nx = sa > 0 ? -ey : ey, ny = sa > 0 ? ex : -ex;
+      const fa = (a[0] - p[0]) * nx + (a[1] - p[1]) * ny, fb = (b[0] - p[0]) * nx + (b[1] - p[1]) * ny; if (fa < 0 && fb < 0) return null; if (fa < 0) t0 = Math.max(t0, fa / (fa - fb)); else if (fb < 0) t1 = Math.min(t1, fa / (fa - fb)) }
+    return t1 - t0 > 1e-3 ? [[a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1]] : null };
+  for (const pn of G.pans) { if (!(pn.t > 1e-3)) continue;
+    const d = (E + h + G.th - pn.e0[2]) / pn.t, c = [pn.e0[0] + pn.D[0] * d, pn.e0[1] + pn.D[1] * d], L = 60, a = [c[0] - pn.U[0] * L, c[1] - pn.U[1] * L], b = [c[0] + pn.U[0] * L, c[1] + pn.U[1] * L];
+    const s1 = clip(a, b, pn.P.map(q => [q[0], q[1]])); if (!s1) continue; const N = 120, at = t => [s1[0][0] + (s1[1][0] - s1[0][0]) * t, s1[0][1] + (s1[1][1] - s1[0][1]) * t]; let st = null;
+    // parcours du segment : morceaux à l'intérieur de la pièce (même non convexe) et sous ce pan
+    for (let i = 0; i <= N; i++) { const t = i / N, q = at(t), ok = i < N && inPoly2(at((i + .5) / N), P) && panAt(G, ...at((i + .5) / N)) === pn; if (ok && st == null) st = t; if (!ok && st != null) { if (t - st > 1e-3) out.push([at(st), q]); st = null } } }
+  return out;
 }

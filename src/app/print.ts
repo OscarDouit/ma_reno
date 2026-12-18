@@ -11,7 +11,7 @@
 import { PV, photoSheet, preparePhotos, pvSvg } from './photos';
 import { insertSheet, prepareInsert } from './insert';
 import { aspectSheet, prepareAspect } from './aspect';
-import { RMATS, RTYPES, roofChanges, roofGeom, roofMat, roofWins } from './roof';
+import { RMATS, RTYPES, roofChanges, roofGeom, roofIso, roofMat, roofWins, underRoof } from './roof';
 import { roofTop as roofTopSvg } from './roofui';
 import { C, S, esc, elevs, levels, roomsOf, meta, rpts, rArea, rlabel, isPoly, rroom } from './state';
 import { TYPES } from './ref';
@@ -174,10 +174,12 @@ function levelSvg(l, k, opt) {
     const [lx, ly] = rlabel(r), R = rroom(r), big = R * k > 9, f = big ? 2.6 : 2;
     o += T(lx, ly - .3 * q, up(r.n || (TYPES[r.type] || TYPES.autre).n), { fs: f * q, a: 'middle', b: 1 });
     o += T(lx, ly + (f + .6) * q, `${n2(netArea(r))} m²`, { fs: (f - .4) * q, a: 'middle' });
-    if (r.type !== 'exterieur') o += T(lx, ly + (2 * f + .6) * q, r.plaf ? `HSP ${n2(lowH(r))} à ${n2(hsp(r))}` : `HSP ${n2(hsp(r))}`, { fs: 1.6 * q, a: 'middle', c: '#333' });
+    if (r.type !== 'exterieur') o += T(lx, ly + (2 * f + .6) * q, r.plaf || underRoof(r) ? `HSP ${n2(lowH(r))} à ${n2(hsp(r))}` : `HSP ${n2(hsp(r))}`, { fs: 1.6 * q, a: 'middle', c: '#333' });
     // limite des 1,80 m sous rampants (tirets), comme sur un plan de combles
     const bd = r.type !== 'exterieur' && tallBand(r);
-    if (bd && bd !== 'none') { const NB = ptsBox(netPts(r)); for (const v of [bd.a, bd.b]) { const edge = bd.ax ? (Math.abs(v - NB.y0) < .01 || Math.abs(v - NB.y1) < .01) : (Math.abs(v - NB.x0) < .01 || Math.abs(v - NB.x1) < .01); if (edge) continue;
+    if (bd && bd.roof) for (const [p1, p2] of roofIso(r, netPts(r))) { o += Ln(p1[0], p1[1], p2[0], p2[1], .25 * q, ` stroke-dasharray="${3 * q} ${1.5 * q}"`);
+      if (Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) > 1.2) { let an = Math.atan2(p2[1] - p1[1], p2[0] - p1[0]) * 180 / Math.PI; if (an > 90) an -= 180; if (an < -90) an += 180; const mx = (p1[0] + p2[0]) / 2, my = (p1[1] + p2[1]) / 2; o += T(0, 0, 'h = 1,80', { fs: 1.6 * q, it: 1, a: 'middle', tr: `translate(${mx} ${my}) rotate(${an}) translate(0 ${-.8 * q})` }) } }
+    else if (bd && bd !== 'none') { const NB = ptsBox(netPts(r)); for (const v of [bd.a, bd.b]) { const edge = bd.ax ? (Math.abs(v - NB.y0) < .01 || Math.abs(v - NB.y1) < .01) : (Math.abs(v - NB.x0) < .01 || Math.abs(v - NB.x1) < .01); if (edge) continue;
       const [x1, y1, x2, y2] = bd.ax ? [NB.x0, v, NB.x1, v] : [v, NB.y0, v, NB.y1]; o += Ln(x1, y1, x2, y2, .25 * q, ` stroke-dasharray="${3 * q} ${1.5 * q}"`);
       o += bd.ax ? T(NB.x0 + 2 * q, v - .8 * q, 'h = 1,80', { fs: 1.6 * q, it: 1 }) : T(0, 0, 'h = 1,80', { fs: 1.6 * q, it: 1, tr: `translate(${v - .8 * q} ${NB.y1 - 2 * q}) rotate(-90)` }) } }
     const N = netPts(r), nb = ptsBox(N), rect = N.length === 4 && N.every(([x, y]) => (Math.abs(x - nb.x0) < .002 || Math.abs(x - nb.x1) < .002) && (Math.abs(y - nb.y0) < .002 || Math.abs(y - nb.y1) < .002));

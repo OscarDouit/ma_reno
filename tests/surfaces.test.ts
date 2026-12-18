@@ -1,7 +1,8 @@
 // Surfaces habitable et de plancher (calcul indicatif).
 import { beforeEach, describe, expect, it } from 'vitest';
 import { C } from '../src/app/state';
-import { levelSurf, roomSurf } from '../src/app/surfaces';
+import { hsp, levelSurf, lowH, roomSurf } from '../src/app/surfaces';
+import { underRoof } from '../src/app/roof';
 
 const room = (id: string, lvl: string, x: number, y: number, w: number, d: number, more = {}) => ((C.rooms as any)[id] = { id, lvl, n: id, type: 'autre', x, y, w, d, ...more });
 beforeEach(() => {
@@ -45,10 +46,19 @@ describe('surfaces', () => {
     C.rooms.k.cmb = 'amg'; expect(roomSurf(C.rooms.k).hab).toBeCloseTo(16, 6);
   });
   it("escalier : marches retirées de l'habitable ; trémie retirée au niveau du dessus", () => {
-    room('a', 'l0', 0, 0, 4, 4); room('b', 'l1', 0, 0, 4, 4);
+    C.levels.l1.n = 'Étage'; room('a', 'l0', 0, 0, 4, 4); room('b', 'l1', 0, 0, 4, 4);
     (C.items as any).s = { id: 's', lvl: 'l0', kind: 'escalier', x: 2, y: 2, l: 3, w: 1, rot: 0 };
     expect(roomSurf(C.rooms.a).hab).toBeCloseTo(16 - 3, 6);
     expect(roomSurf(C.rooms.a).sdp).toBeCloseTo(16, 6);
     expect(roomSurf(C.rooms.b).sdp).toBeCloseTo(16 - 3, 6);
   });
+  it('combles sous la toiture : hauteurs et surface de plus de 1,80 m calculées d\'après le toit', () => {
+    room('a', 'l0', 0, 0, 8, 6); room('k', 'l1', 0, 0, 8, 6, { type: 'combles', cmb: 'amg' });
+    const k = C.rooms.k, s = roomSurf(k);
+    expect(underRoof(k)).toBe(true);
+    expect(hsp(k)).toBeGreaterThan(2.5); expect(lowH(k)).toBeLessThan(1.8);
+    expect(s.hab).toBeGreaterThan(5); expect(s.hab).toBeLessThan(s.net - 5); expect(s.low).toBeCloseTo(s.net - s.hab, 0);
+    (k as any).plafH = 1.7; expect(hsp(k)).toBeCloseTo(1.7, 6); expect(roomSurf(k).hab).toBe(0);
+  });
 });
+

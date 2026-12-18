@@ -7,10 +7,10 @@
    - Sélection : toucher un pan ; glisser pour le déplacer, poignées pour le redimensionner (aimantées aux murs).
    - « + Pan de toit » : tracer un rectangle. « + Fenêtre de toit » : toucher un pan.
    Tant qu'on n'a rien modifié, les pans sont déduits de la maison (roof.ts, autoSecs). */
-import { S, esc, levels, meta, roomsOf, uid } from './state';
+import { S, esc, elevs, levels, meta, roomsOf, rpts, uid } from './state';
 import { commit, put } from './save';
 import { PH_COL, newPh, phase, pillL } from './phase';
-import { RMATS, RTYPES, RWIN, ROOFLIVE, baseZ, mainSec, panAt, roofCfg, roofChanges, roofDrawn, roofGeom, roofSecs, roofWins, toPan, winCorners } from './roof';
+import { RMATS, RTYPES, RWIN, ROOFLIVE, atticH, baseZ, topLevel, mainSec, panAt, roofCfg, roofChanges, roofDrawn, roofGeom, roofSecs, roofWins, toPan, winCorners } from './roof';
 import { wallModel } from './thick';
 import { footprintPlan } from './site';
 
@@ -119,6 +119,19 @@ export function exitRoof() { if (!S.roofEd) return; S.roofEd = false; S.tool = '
 
 // ------------------------------------------------------------------ panneau
 const TY = () => Object.entries(RTYPES);
+/** Dessus du dernier niveau habité (là où commenceraient les combles). */
+const baseZ0 = () => { const t = topLevel(); return t ? (elevs()[t.id] ?? 0) + (+t.h || 2.5) + .2 : 0 };
+/** Crée le niveau des combles et une pièce « Combles » sur l'emprise du dernier niveau. */
+function makeAttic() {
+  const t = topLevel(), G = roofGeom(); if (!t || !G) return; const P = roomsOf(t.id).filter(r => r.type !== 'exterieur').flatMap(rpts); if (!P.length) return;
+  const xs = P.map(p => p[0]), ys = P.map(p => p[1]), x = Math.min(...xs), y = Math.min(...ys), L = levels(), id = uid('l'), rid = uid('r');
+  // sans muret : le toit reste où il est (il monte seulement de l'épaisseur du plancher)
+  const h = Math.max(1.5, Math.round((G.top - G.th - baseZ0() + .2) * 20) / 20);
+  S.lvl = id; S.roofEd = false; S.sel = null; S.v = { k: 'room', id: rid };
+  commit('Combles créés', () => { put('levels', { id, n: 'Combles', h, o: L[L.length - 1].o + 1, ground: false });
+    put('rooms', { id: rid, lvl: id, n: 'Combles', type: 'combles', cmb: 'able', lo: 0, cond: 'renover', notes: '', floor: '', ph: newPh(), x, y, w: Math.round((Math.max(...xs) - x) * 100) / 100, d: Math.round((Math.max(...ys) - y) * 100) / 100 }) });
+  both();
+}
 const LOW = { auto: ['Automatique (adossé)', 'auto', false], n: ['En haut du plan', 'x', false], s: ['En bas du plan', 'x', true], w: ['À gauche', 'y', false], e: ['À droite', 'y', true] };
 const lowOf = x => (x.dir || 'auto') === 'auto' ? 'auto' : x.dir === 'x' ? (x.flip ? 's' : 'n') : (x.flip ? 'e' : 'w');
 export function vRoofEd() {
@@ -140,8 +153,10 @@ export function vRoofEd() {
     ${ro ? '' : `<button class="lnk dz" data-rsdel>${pj && s.ph === 'garde' ? 'Ce toit sera déposé (à supprimer)' : 'Supprimer ce pan de toit'}</button>`}</div>`;
   }
   const wed = w && !ro ? `<div class="rse"><div class="rseh"><b>Fenêtre de toit</b><button class="lnk" data-rwsel>Fermer</button></div><div class="pills">${pillL('Taille', 'rfw', Object.keys(RWIN).map(k => ['sz:' + k, k.replace('x', ' × ') + ' cm']), 'sz:' + (w.sz || '78x98'))}${pillL('État', 'rfw', Object.entries(WPH).map(([k, n]) => ['ph:' + k, n, PH_COL[k]]), 'ph:' + (w.ph || 'garde'))}</div><button class="lnk dz" data-rfwdel>Supprimer cette fenêtre de toit</button></div>` : '';
+  const G = roofGeom(), noAttic = !ro && G && G.top - G.th - baseZ0() > 1.2 && !levels().some(l => atticH(l) != null);
   return `<p class="kick">Plan · ${pj ? 'après travaux' : 'existant'}</p><h2>Toiture</h2>
   <p class="lead">Un pan de toit par volume de la maison, chacun avec sa forme, son sens et sa pente. Façades, coupe, 3D et plan de toiture du dossier suivent.</p>
+  ${noAttic ? `<div class="rse"><div class="rseh"><b>Combles</b></div><p class="note" style="margin:0 0 8px">Sous ce toit, il y a ${fz(G.top - G.th - baseZ0())} au faîtage. Créez le niveau des combles : hauteurs et surfaces de plus de 1,80 m seront calculées d'après la toiture.</p><button class="b p" data-rattic>Créer les combles</button></div>` : ''}
   ${wed}${ed}
   <p class="ntl" style="margin-top:16px">Pans de toit</p><div class="rsl">${SC.filter(x => x.ph !== hidden()).map(row).join('')}</div>
   ${ro ? '' : `<div class="insb"><button class="b${ADD === 'sec' ? ' p' : ''}" data-radd="sec">+ Pan de toit</button><button class="b${ADD === 'win' ? ' p' : ''}" data-radd="win">+ Fenêtre de toit</button></div>`}
@@ -235,6 +250,7 @@ export function init() {
       SELS = null; both(); return
     }
     if (e.target.closest('[data-rszauto]') && SELS) { saveSecs(editable().map(x => { if (x.id !== SELS) return x; const y = { ...x }; delete y.zb; return y }), 'Base du toit automatique'); both(); return }
+    if (e.target.closest('[data-rattic]')) { makeAttic(); return }
     if (e.target.closest('[data-rreset]')) { const M = meta(), R = { ...(M.roof || {}) }; delete R.secs; commit('Toiture recalculée', () => put('meta', { ...M, id: 'house', roof: R })); SELS = null; both(); return }
     const w = e.target.closest('[data-rfw]'); if (w && !w.matches('.pill') && SEL) { const [k, v] = w.dataset.rfw.split(':'); saveR({ win: roofCfg().win.map(x => x.id === SEL ? { ...x, [k]: v } : x) }, 'Fenêtre de toit'); both(); return }
     if (e.target.closest('[data-rfwdel]') && SEL) { saveR({ win: roofCfg().win.filter(x => x.id !== SEL) }, 'Fenêtre de toit supprimée'); SEL = null; both(); return }

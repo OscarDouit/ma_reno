@@ -53,5 +53,5 @@ if (import.meta.env.PROD) {
 
 // Outils de diagnostic : ouvrir l'app avec ?debug expose l'état dans la console (window.__app).
 if (new URLSearchParams(location.search).has('debug')) {
-  (window as any).__app = { ref, state, save, plan, elec, plomb, scene3d, nav, walls, items, struct, rooms, guides };
+  (window as any).__app = { ref, state, save, plan, elec, plomb, scene3d, nav, panels, walls, items, struct, rooms, guides };
 }
