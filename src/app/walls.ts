@@ -14,7 +14,7 @@ import { toast } from './save';
 import { drawPlan } from './plan';
 import { toolsUI } from './tools';
 import { V } from './vars';
-import { autoRooms, mergeRooms } from './rooms';
+import { autoRooms, delRoom, mergeRooms } from './rooms';
 import { wallKindRule } from './rules';
 import { shellOf, wallShift, wallModel } from './thick';
 import { freezeShell } from './shell';
@@ -251,7 +251,14 @@ export function sideSvg(lid, u) {
 const sideKind = v => v.out ? 'porteur' : 'cloison';
 /** Mur entre deux pièces : le supprimer réunit les deux pièces en une seule (en projet, une cloison existante se démolit). */
 function mergeBtn(v) {
-  if (S.ro || v.out || v.wid || v.rids.length !== 2) return '';
+  if (S.ro || v.out || v.wid) return '';
+  if (v.rids.length === 1 && shellOf(v.lvl).length) {
+    // cloison entre une pièce et un espace sans pièce : elle n'existe que par la pièce
+    const r = C.rooms[v.rids[0]]; if (!r) return '';
+    if (phase() === 'projet' && (r.ph || 'garde') !== 'neuf') return '<p class="note">Pour supprimer cette cloison existante, choisissez « À démolir » ci-dessus.</p>';
+    return `<p class="note" style="margin-top:12px">Ce mur sépare « ${esc(r.n)} » d'un espace sans pièce. Le supprimer retire la pièce : son espace redevient libre (les autres murs restent).</p><button class="b w" data-sidefree>Supprimer ce mur et la pièce « ${esc(r.n)} »</button>`;
+  }
+  if (v.rids.length !== 2) return '';
   const [a, b] = v.rids.map(id => C.rooms[id]); if (!a || !b) return '';
   if (phase() === 'projet' && (a.ph || 'garde') !== 'neuf' && (b.ph || 'garde') !== 'neuf') return '<p class="note">Pour supprimer cette cloison existante, choisissez « À démolir » ci-dessus.</p>';
   return `<button class="b w" data-sidemerge style="margin-top:12px">Supprimer ce mur : réunir « ${esc(a.n)} » et « ${esc(b.n)} »</button>`;
@@ -354,6 +361,7 @@ export function delWall(id) { const w = C.walls[id]; S.selW = null; S.v = { k: '
 
 export function init() {
   document.addEventListener('click', e => {
+    if (e.target.closest('[data-sidefree]') && !S.ro && S.v.k === 'side') { const id = S.v.rids[0]; if (C.rooms[id]) { delRoom(id); renderAll() } return }
     if (e.target.closest('[data-sidemerge]') && !S.ro && S.v.k === 'side') { const [a, b] = S.v.rids.map(id => C.rooms[id]); if (a && b) { const [k, o] = rArea(a) >= rArea(b) ? [a, b] : [b, a]; mergeRooms(k.id, o.id); renderAll() } return }
     const sk = e.target.closest('[data-sk]');
     const sp = e.target.closest('[data-sph]');

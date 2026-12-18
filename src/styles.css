@@ -613,3 +613,27 @@ input.f[type=number]::-webkit-inner-spin-button,input.f[type=number]::-webkit-ou
 .lnk.dz{color:#c0392b;justify-self:start}
 .roofr button{font-weight:700}
 .dprf .lnk{margin-left:4px}
+/* panneau du niveau : en-tête, tuiles d'action colorées */
+.lvh{display:flex;gap:12px;align-items:center;margin:2px 0 14px}
+.lvh .lvb{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--ink);color:var(--paper)}
+.lvh h2{margin:0;line-height:1.05}
+.lvh p{margin:2px 0 0;color:var(--mute);font-size:14px}.lvh em{font-style:normal;color:var(--acc);font-weight:600}
+.acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.act{display:grid;grid-template-columns:40px minmax(0,1fr);gap:11px;align-items:center;text-align:left;padding:11px 12px;border:1px solid var(--rule);border-radius:14px;background:var(--paper);transition:border-color .15s,background .15s}
+.act:hover{border-color:var(--c);background:color-mix(in srgb,var(--c) 5%,var(--paper))}
+.act i{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c)}
+.act b{display:block;font-weight:650;line-height:1.2;font-size:15px}
+.act small{display:block;color:var(--mute);font-size:12.5px;line-height:1.3;margin-top:2px}
+.act.p{border-color:var(--c);background:color-mix(in srgb,var(--c) 7%,var(--paper))}
+.act.p i{background:var(--c);color:#fff}
+.acts2 .act{padding:8px 10px}.acts2 .act i{width:32px;height:32px}.acts2 .act{grid-template-columns:32px minmax(0,1fr)}
+details.actd{display:block;padding:0}
+details.actd summary{display:grid;grid-template-columns:40px minmax(0,1fr);gap:11px;align-items:center;padding:11px 12px;cursor:pointer;list-style:none}
+details.actd summary::-webkit-details-marker{display:none}
+details.actd[open]{grid-column:1/-1;border-color:var(--c)}
+details.actd .fg{padding:0 12px}details.actd>.b{margin:0 12px 12px}
+.rooms button{box-shadow:inset 4px 0 var(--c,transparent)}
+.facn{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;align-items:start;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc) 7%,var(--paper));font-size:13.5px;color:var(--ink)}
+.facn>span{color:var(--acc);display:flex}
+details.lset{margin-top:18px}
+@media (max-width:520px){.acts .act,details.actd summary{grid-template-columns:1fr;gap:8px;align-items:start;align-content:start}.acts .act i,details.actd summary i{width:36px;height:36px}.acts2 .act{grid-template-columns:32px minmax(0,1fr);align-items:center}}

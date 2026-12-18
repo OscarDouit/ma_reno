@@ -56,20 +56,29 @@ export function vStart(){return`<p class="kick">Bienvenue</p><h2>Commençons par
 /** Choix de l'unité des longueurs (personnel, gardé sur cet appareil). */
 export const unitPick=()=>`<div class="unitp"><span>Unité des longueurs</span><div class="rt" role="group" aria-label="Unité des longueurs">${Object.entries(UNITS).map(([k,u])=>`<button data-unit="${k}" aria-pressed="${unit()===k}" title="${u.n}">${k}</button>`).join('')}</div></div>`;
 export function vPlanHome(){
- const L=levels(),M=meta(),tot=Object.values(C.rooms).filter(r=>r.type!=='exterieur').reduce((a,r)=>a+area(r),0),cl=C.levels[S.lvl],rs=roomsOf(S.lvl);
- return`<p class="kick">Plan</p><h2>${esc(M.name)}</h2>
- <p class="lead">${pl(L.length,'niveau')}, ${pl(Object.keys(C.rooms).length,'pièce')}, ${m2(tot)} tracés.</p>
- <div class="row2"><button class="b" data-go="fiche">Fiche de la maison</button><button class="b" data-calque>${cl&&cl.bg?'Plan en fond':'Importer un plan'}</button></div>
- <button class="b w" data-gopdf style="margin-top:8px">Plans en PDF (cotés, à l'échelle)</button>
- ${unitPick()}
- <h3>${esc(cl?cl.n:'')}</h3>
- ${cl?`<div class="fg" style="margin-bottom:10px"><label>Épaisseur des façades (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.05)}" max="${toU(1.2)}" inputmode="decimal" data-lf="ext" data-id="${esc(cl.id)}" value="${toU(thick(cl).ext)}"${S.ro?' disabled':''}></label><label>Murs intérieurs (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.03)}" max="${toU(.6)}" inputmode="decimal" data-lf="int" data-id="${esc(cl.id)}" value="${toU(thick(cl).int)}"${S.ro?' disabled':''}></label></div><p class="note" style="margin-top:-4px">Les façades partent vers l'extérieur depuis le bord des pièces : dessinez vos pièces avec leurs cotes intérieures, mesurées au mètre. Surfaces et cotes du PDF sont prises aux faces des murs.</p>`:''}
- ${rs.length?`<div class="rooms">${rs.map(r=>`<button data-room="${esc(r.id)}"><b>${esc(r.n)}</b><small>${esc((TYPES[r.type]||TYPES.autre).n)} · ${m2(area(r))}</small></button>`).join('')}</div>`:'<p class="note" style="font-size:15px">Aucune pièce : glissez sur la grille avec l\'outil « Tracer une pièce ».</p>'}
- 
- ${S.lvl&&L.indexOf(cl)>0?'<button class="b s" data-copybelow style="margin-top:10px">Copier les pièces du niveau du dessous</button>':''}
- ${cl&&!S.ro?facBlock(cl,rs):''}
+ const L=levels(),M=meta(),cl=C.levels[S.lvl],rs=roomsOf(S.lvl),below=cl?L[L.indexOf(cl)-1]:null,ro=S.ro;
+ const lt=rs.filter(r=>r.type!=='exterieur').reduce((a,r)=>a+area(r),0),sh=cl?shellOf(cl.id):[];
+ const act=(attrs,ic,c,t,d,cls='')=>`<button class="act${cls}" ${attrs} style="--c:${c}"><i aria-hidden="true">${ic}</i><span><b>${t}</b><small>${d}</small></span></button>`;
+ const start=cl&&!rs.length&&!ro?`<h3>Pour commencer</h3><div class="acts">
+  ${!sh.length&&shellBelow(cl.id).length?act('data-shbelow',HI.fac,'#ff5b1f','Façades du dessous','Les murs extérieurs, prêts à remplir',' p'):''}
+  ${below&&roomsOf(below.id).length?act('data-copybelow',HI.copy,'#3b6fd8','Copier les pièces','Celles de « '+esc(below.n)+' », à modifier'):''}
+  ${act('data-picktool="draw"',HI.room,'#1f9d55','Tracer une pièce','Glissez un rectangle sur la grille')}
+  ${act('data-picktool="wall"',HI.wall,'#7b52d6','Tracer des cloisons','Les pièces se créent toutes seules')}
+  ${!sh.length?`<details class="act actd" style="--c:#d08a00"><summary><i aria-hidden="true">${HI.rect}</i><span><b>Façades sur mesure</b><small>Un rectangle aux cotes intérieures</small></span></summary>
+   <div class="fg"><label>Largeur${uin('id="sh-w" min="0"',toU(8))}</label><label>Profondeur${uin('id="sh-d" min="0"',toU(6))}</label></div><button class="b s p" data-shrect>Poser les façades</button></details>`:''}
+  ${act('data-calque',HI.img,'#0e8f8f',cl.bg?'Plan en fond':'Importer un plan','Une photo ou un PDF à décalquer')}
+ </div>`:'';
+ return`<p class="kick">Plan · ${esc(M.name)}</p>
+ <div class="lvh"><span class="lvb" aria-hidden="true">${HI.lvl}</span><div><h2>${esc(cl?cl.n:'Plan')}</h2><p>${rs.length?`${pl(rs.length,'pièce')} · ${m2(lt)}`:'Niveau vide'}${sh.length?' · <em>façades fixes</em>':''}</p></div></div>
+ ${start}
+ ${rs.length?`<div class="rooms">${rs.map(r=>`<button data-room="${esc(r.id)}" style="--c:${(TYPES[r.type]||TYPES.autre).c}"><b>${esc(r.n)}</b><small>${esc((TYPES[r.type]||TYPES.autre).n)} · ${m2(area(r))}</small></button>`).join('')}</div>
+ ${!ro?`<div class="acts acts2" style="margin-top:10px">${act('data-picktool="draw"',HI.room,'#1f9d55','Tracer une pièce','')}${act('data-picktool="wall"',HI.wall,'#7b52d6','Tracer une cloison','')}</div>`:''}`:''}
+ ${cl&&!ro&&sh.length?`<div class="facn"><span>${HI.fac}</span><div><b>Façades fixes</b> : supprimer ou redessiner les pièces ne les déplace pas.${rs.length?'<br><button class="lnk" data-shclear>Les faire suivre aux pièces</button>':''}</div></div>`:''}
+ <h3>La maison</h3>
+ <div class="acts">${act('data-go="fiche"',HI.home,'#3b6fd8','Fiche de la maison',pl(L.length,'niveau')+', '+pl(Object.keys(C.rooms).length,'pièce'))}${act('data-gopdf',HI.pdf,'#d8322a','Plans en PDF','Cotés, à l\'échelle')}${rs.length?act('data-calque',HI.img,'#0e8f8f',cl&&cl.bg?'Plan en fond':'Importer un plan','À décalquer'):''}</div>
  ${surfHome()}
  ${checkBlock()}
+ ${cl?`<details class="add lset"><summary>Réglages de « ${esc(cl.n)} » et unité</summary>${unitPick()}<div class="fg" style="margin:10px 0"><label>Épaisseur des façades (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.05)}" max="${toU(1.2)}" inputmode="decimal" data-lf="ext" data-id="${esc(cl.id)}" value="${toU(thick(cl).ext)}"${S.ro?' disabled':''}></label><label>Murs intérieurs (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.03)}" max="${toU(.6)}" inputmode="decimal" data-lf="int" data-id="${esc(cl.id)}" value="${toU(thick(cl).int)}"${S.ro?' disabled':''}></label></div><p class="note">Les façades partent vers l'extérieur depuis le bord des pièces : dessinez vos pièces avec leurs cotes intérieures, mesurées au mètre. Surfaces et cotes du PDF sont prises aux faces des murs.</p></details>`:''}
  <h3>Niveaux</h3>
  ${L.slice().reverse().map(l=>`<div class="lv"><label><span class="note" style="margin:0 0 2px;display:block">${l.ground?'Niveau du sol':'Nom'}</span><input class="f" data-lf="n" data-id="${esc(l.id)}" value="${esc(l.n)}" aria-label="Nom du niveau"></label><label><span class="note" style="margin:0 0 2px;display:block">Hauteur (${unit()})</span><input class="f" type="number" step="${ust()}" min="${toU(1.5)}" max="${toU(6)}" data-lf="h" data-id="${esc(l.id)}" value="${toU(l.h)}"></label><div style="display:flex;gap:6px;align-self:end"><button class="ic" data-lvlgo="${esc(l.id)}" aria-label="Afficher ${esc(l.n)}" title="Afficher"${l.id===S.lvl?' style="border-color:var(--ink)"':''}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M7 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>${L.length>1&&!S.ro?`<button class="ic" data-lvldel="${esc(l.id)}" aria-label="Supprimer ${esc(l.n)}" title="Supprimer"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M6 4V2h4v2M4.5 4l.8 10h5.4l.8-10" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>`:''}</div></div>`).join('')}
  ${S.confirm?.k==='lvl'&&C.levels[S.confirm.id]?`<p class="banner" style="margin-top:8px">Supprimer « ${esc(lvlName(S.confirm.id))} » et ses ${pl(roomsOf(S.confirm.id).length,'pièce')} ? <button class="b s" data-lvldel2="${esc(S.confirm.id)}" style="margin-left:6px;border-color:var(--acc);color:var(--acc)">Supprimer</button></p>`:''}
@@ -82,15 +91,16 @@ export function vPlanHome(){
   <dt>V &nbsp;·&nbsp; R &nbsp;·&nbsp; H</dt><dd>Sélection · Tracer une pièce · Main</dd><dt>M</dt><dd>Tracer un mur : tapez une longueur en cm puis Entrée pour un trait exact ; recliquez le dernier point ou Échap pour finir</dd><dt>D &nbsp;·&nbsp; F</dt><dd>Poser une porte · une fenêtre</dd><dt>E &nbsp;·&nbsp; O</dt><dd>Calque électricité · plomberie</dd>
   <dt>Ctrl+D &nbsp;·&nbsp; Suppr</dt><dd>Dupliquer · Supprimer la pièce</dd><dt>Ctrl+Z &nbsp;·&nbsp; Échap</dt><dd>Annuler · Quitter l'outil</dd></dl></details>`;
 }
-/** Façades du niveau : enveloppe fixe, ou à poser sur un niveau vide (reprises du dessous ou rectangle). */
-function facBlock(cl,rs){const sh=shellOf(cl.id);
- if(sh.length)return`<h3>Façades</h3><p class="note">Les façades de ce niveau sont fixes : supprimer, déplacer ou redessiner les pièces ne les modifie pas. Un espace sans pièce reste dans la maison, bordé de cloisons.</p>${rs.length?'<button class="lnk" data-shclear>Faire suivre les façades aux pièces</button>':''}`;
- if(rs.length)return'';
- const below=shellBelow(cl.id).length;
- return`<h3>Commencer par les façades</h3><p class="note">Posez d'abord les murs de façade, puis tracez les pièces ou les cloisons à l'intérieur.</p>
- ${below?'<button class="b w" data-shbelow>Reprendre les façades du niveau du dessous</button>':''}
- <div class="fg" style="margin-top:10px"><label>Largeur intérieure${uin('id="sh-w" min="0"',toU(8))}</label><label>Profondeur intérieure${uin('id="sh-d" min="0"',toU(6))}</label></div>
- <button class="b s" data-shrect style="margin-top:6px">Ajouter ce rectangle de façades</button>`}
+const HI={
+ fac:'<svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 4h14v12H3z" fill="none" stroke="currentColor" stroke-width="3"/></svg>',
+ copy:'<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="6" width="11" height="11" rx="2"/><path d="M3 13V4a1 1 0 0 1 1-1h9"/></svg>',
+ room:'<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="14" height="14" rx="1.5" stroke-dasharray="3 2"/><path d="M10 7v6M7 10h6"/></svg>',
+ wall:'<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3h14v14H3zM10 3v8h7"/></svg>',
+ rect:'<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="6" width="12" height="10"/><path d="M4 3h12M4 2v2M16 2v2"/></svg>',
+ img:'<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M3 13l4-4 3 3 2-2 5 5"/></svg>',
+ home:'<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l7-6 7 6v8H3z"/><path d="M8 17v-5h4v5"/></svg>',
+ pdf:'<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 2h7l4 4v12H5z"/><path d="M12 2v4h4M8 11h5M8 14h5"/></svg>',
+ lvl:'<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 3l8 4-8 4-8-4z"/><path d="M3 11l8 4 8-4M3 15l8 4 8-4"/></svg>'};
 /** Champ numérique avec son unité dans le champ. */
 const uin=(attrs,v)=>`<span class="uin"><input class="f" type="number" inputmode="decimal" step="${ust()}" ${attrs} value="${v}"${S.ro?' disabled':''}><i>${unit()}</i></span>`;
 export const COND_C={bon:'#1f9d55',rafraichir:'#e08a00',renover:'#d8322a'};
