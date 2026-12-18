@@ -48,7 +48,7 @@ export function camFor(p, I, w, h) {
 
 // ------------------------------------------------------------------ scène 3D à part
 let R = null;
-function rig() {
+export function rig() {
   if (R) return R;
   THREE.ColorManagement.enabled = false;
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -60,19 +60,19 @@ function rig() {
   return R = { r, sc, dl, grp, stamp: '' };
 }
 const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h.toString(36) };
-const modelStamp = () => hash(JSON.stringify([C.levels, C.rooms, C.walls, C.openings, C.items, (meta().print || {}).north, (meta().site || {}).dx, (meta().site || {}).dy]));
+export const modelStamp = () => hash(JSON.stringify([C.levels, C.rooms, C.walls, C.openings, C.items, (meta().print || {}).north, (meta().site || {}).dx, (meta().site || {}).dy]));
 
 /** Maquette en état projeté, toiture, sans gazon ni repères : construite par build3 dans la scène à part. */
-function buildModel(force = false) {
-  const X = rig(), st = modelStamp(); if (!force && X.stamp === st) return X;
+export function buildModel(ph = 'projet', lawn = false) {
+  const X = rig(), st = modelStamp() + ph + lawn; if (X.stamp === st) return X;
   const g0 = { ...G3 }, s0 = { mode: S.mode, view3: S.view3, explode: S.explode, detail: S.detail, roof: S.roof, color: S.color, sel: S.sel, selD: S.selD, n3: S.n3, phase: S.phase };
   const lab = document.getElementById('labels'), lh = lab ? lab.innerHTML : '', lc = lab ? lab.className : '';
   try {
     for (const k of Object.keys(G3)) delete G3[k];
     Object.assign(G3, { ok: true, r: X.r, sc: X.sc, dl: X.dl, grp: X.grp, cam: new THREE.PerspectiveCamera(), fitted: 1, marks: null, segs: [], s: 10 });
-    Object.assign(S, { mode: '3d', view3: 'all', explode: false, detail: false, roof: true, color: 'type', sel: null, selD: null, n3: { e: false, p: false }, phase: 'projet' });
+    Object.assign(S, { mode: '3d', view3: 'all', explode: false, detail: false, roof: true, color: 'type', sel: null, selD: null, n3: { e: false, p: false }, phase: ph });
     build3();
-    for (const o of [...X.grp.children]) if (o.geometry && o.geometry.type === 'CircleGeometry') X.grp.remove(o);
+    if (!lawn) for (const o of [...X.grp.children]) if (o.geometry && o.geometry.type === 'CircleGeometry') X.grp.remove(o);
   } finally {
     for (const k of Object.keys(G3)) delete G3[k]; Object.assign(G3, g0); Object.assign(S, s0);
     if (lab) { lab.innerHTML = lh; lab.className = lc }

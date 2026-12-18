@@ -17,6 +17,7 @@ import { wallsOf } from './walls';
 import { dossierPages, downloadDossier, popt, prepareMaps, situMap, withPhase } from './print';
 import { photoOk, preparePhotos, vPhotos } from './photos';
 import { noticeOk, vNotice, writeNotice } from './notice';
+import { aspectOk, asp, prepareAspect, vAspect } from './aspect';
 import { insOk, mountInsert, prepareInsert, vInsert } from './insert';
 import { pill } from './phase';
 import { ensureUrba, fetchUrba, urba, urbaAns, urbaNote, urbaProts } from './urba';
@@ -74,7 +75,7 @@ export function dpPieces(F = dpFacts(), A = dpAns(), V = dpVerdict(F, A)) {
     { c: 'DPC2', n: 'Plan de masse coté (avant / après)', req: vol, why: vol ? 'Le volume de la maison change.' : 'Seulement si le volume change (extension, démolition).', st: S0 ? 'ok' : 'todo', todo: 'Situez la maison sur le cadastre.', act: S0 ? '' : 'gosite' },
     { c: 'DPC3', n: 'Plan en coupe du terrain', req: A.terrain === 'oui', why: A.terrain === 'oui' ? 'Le profil du terrain change.' : 'Seulement si le profil du terrain change (terrassement, piscine…).', st: F.has ? 'part' : 'todo', todo: 'Coupe du bâtiment générée ; le terrain y est approché.' },
     { c: 'DPC4', n: 'Façades et toitures (avant / après)', req: V.facade || V.toit || vol, why: V.facade || V.toit || vol ? 'Les façades ou la toiture changent.' : 'Seulement si les façades ou la toiture changent.', st: F.has ? (V.toit ? 'part' : 'ok') : 'todo', todo: V.toit ? 'La toiture est encore schématique dans la maquette.' : 'Tracez les pièces et les ouvertures.' },
-    { c: 'DPC5', n: 'Représentation de l\'aspect extérieur', req: false, why: 'Seulement si les façades ne suffisent pas à comprendre le projet.', st: 'soon', todo: 'Rendu 3D avant / après : bientôt dans l\'app.' },
+    { c: 'DPC5', n: 'Représentation de l\'aspect extérieur', req: asp().on, why: asp().on ? 'Perspective 3D avant / après jointe.' : 'Facultative : si les façades ne suffisent pas à comprendre le projet.', st: asp().on ? aspectOk() : 'soon', todo: 'Vue 3D avant / après : à activer dans la section Aspect extérieur.' },
     { c: 'DPC6', n: 'Insertion du projet dans son environnement', req: vue && (V.facade || vol), why: 'Si le projet se voit depuis la rue ou en secteur protégé.', st: insOk(), todo: insOk() === 'todo' ? 'Ajoutez la photo de loin ou de près : la maquette y sera incrustée.' : 'Calez la maquette sur la photo (section Insertion).' },
     { c: 'DPC7', n: 'Photographie de près', req: vue, why: 'Situe le terrain dans son environnement proche.', st: photoOk('dpc7'), todo: photoOk('dpc7') === 'part' ? 'Placez le point de prise de vue.' : 'Ajoutez la photo (section Photographies).' },
     { c: 'DPC8', n: 'Photographie de loin', req: vue, why: 'Situe le terrain dans le paysage.', st: photoOk('dpc8'), todo: photoOk('dpc8') === 'part' ? 'Placez le point de prise de vue.' : 'Ajoutez la photo (section Photographies).' },
@@ -82,7 +83,7 @@ export function dpPieces(F = dpFacts(), A = dpAns(), V = dpVerdict(F, A)) {
   ];
   return V.k === 'rien' ? P.map(p => ({ ...p, req: false })) : P;
 }
-export const dpNeed = (P = dpPieces()) => { const r = c => P.find(p => p.c === c).req; return { dpc2: r('DPC2'), dpc3: r('DPC3'), dpc4: r('DPC4'), dpc6: r('DPC6'), dpc11: r('DPC11'), dpc7: r('DPC7'), dpc8: r('DPC8') } };
+export const dpNeed = (P = dpPieces()) => { const r = c => P.find(p => p.c === c).req; return { dpc2: r('DPC2'), dpc3: r('DPC3'), dpc4: r('DPC4'), dpc5: r('DPC5'), dpc6: r('DPC6'), dpc11: r('DPC11'), dpc7: r('DPC7'), dpc8: r('DPC8') } };
 
 // ------------------------------------------------------------------ vue
 const Q = [
@@ -110,7 +111,7 @@ function geo(k, A) {
 export function vDossier() {
   ensureUrba().then(ch => { if (ch && S.v.k === 'dossier') import('./panels').then(m => m.sheet()) });
   if (site() && !V_MAPS) { V_MAPS = true; prepareMaps({ ...popt(), situ: true }).then(n => { if (n && S.v.k === 'dossier') import('./panels').then(m => m.sheet()) }) }
-  preparePhotos().then(n => prepareInsert().then(m => { if ((n || m) && S.v.k === 'dossier') import('./panels').then(x => x.sheet()) }));
+  preparePhotos().then(n => prepareInsert().then(m => prepareAspect().then(a => { if ((n || m || a) && S.v.k === 'dossier') import('./panels').then(x => x.sheet()) })));
   setTimeout(mountInsert, 0);
   const F = dpFacts(), A = dpAns(), V = dpVerdict(F, A), P = dpPieces(F, A, V), K = KIND[V.k], ro = S.ro;
   const nOuv = F.ouv.neuf.length + F.ouv.demol.length + F.ouv.remplace.length, need = dpNeed(P);
@@ -130,6 +131,7 @@ export function vDossier() {
   ${V.k === 'dp' ? `<h3>Pièces à joindre <span class="dpn">${ready}/${req.length} prêtes</span></h3>
   <ul class="dpl">${req.map(row).join('')}</ul>
   ${vPhotos(need, situMap())}
+  ${vAspect()}
   ${vInsert(need)}
   ${vNotice(F, need)}
   ${svgs.length ? `<h3>Planches</h3><div class="dpth">${svgs.map((s, i) => `<div class="pvw dpm" data-dpz="${i}" title="Agrandir">${s}</div>`).join('')}</div>
