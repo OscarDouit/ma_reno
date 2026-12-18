@@ -87,7 +87,7 @@ export function drawPlan(){
  if(B){o+=`<image href="${esc(assetSrc(B.url))}" x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" preserveAspectRatio="none" opacity="${Math.min(1,Math.max(.1,+B.op||.55))}" pointer-events="none"/>`;
   if(S.tool==='bg')o+=`<rect x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" fill="none" stroke="var(--acc)" stroke-width="${3*u}" stroke-dasharray="${10*u} ${6*u}" pointer-events="none"/>`}
  const below=L[L.indexOf(cur)-1];
- if(below)o+=roomsOf(below.id).map(r=>shapeSvg(r,`fill="none" stroke="var(--mute)" stroke-width="${1.5*u}" stroke-dasharray="${6*u} ${5*u}" pointer-events="none"`)).join('');
+ if(below&&show('dessous'))o+=roomsOf(below.id).map(r=>shapeSvg(r,`fill="none" stroke="var(--mute)" stroke-width="${1.5*u}" stroke-dasharray="${6*u} ${5*u}" pointer-events="none"`)).join('');
  const rs=roomsOf(cur.id).map(r=>V.drag&&V.drag.id===r.id?V.drag.r:V.drag&&V.drag.mode==='side'&&V.drag.rs&&V.drag.rs[r.id]||r);
  if(V.drag&&V.drag.mode==='new')rs.push(V.drag.r);
  const fs=Math.min(16*u,.45);
