@@ -27,20 +27,21 @@ const topLevel = () => { const L = LV().filter(l => roomsOf(l.id).some(r => r.ty
 export function roofModel() { const G = roofGeom(); return G ? { ...G, ridge: G.ridge - G.th } : null }
 /** Faces de toiture projetées sur une vue : h(x, y) abscisse, d(x, y) éloignement. Renvoie du SVG (y = -z). */
 export function roofSvg(G, h, d, q, wins = roofWins()) {
-  if (!G) return { svg: '', pts: [] };
-  const pts = [], F = G.faces.map(f => ({ f, d: f.P.reduce((a, p) => a + d(p[0], p[1]), 0) / f.P.length }));
+  if (!G) return { svg: '', pts: [], items: [] };
+  const pts = [], items = [], F = G.faces.map(f => ({ f, d: f.P.reduce((a, p) => a + d(p[0], p[1]), 0) / f.P.length, dm: Math.min(...f.P.map(p => d(p[0], p[1]))) }));
   F.sort((a, b) => b.d - a.d);
   let svg = '';
-  for (const { f } of F) {
+  for (const { f, dm } of F) { const s0 = svg.length;
     const P2 = f.P.map(p => [h(p[0], p[1]), -p[2]]); pts.push(...P2);
     const area = P2.reduce((a, p, i) => { const q2 = P2[(i + 1) % P2.length]; return a + p[0] * q2[1] - q2[0] * p[1] }, 0);
     if (Math.abs(area) < 1e-4) continue;
     const st = f.k === 'wall' ? `fill="#fff" stroke="#000" stroke-width="${.5 * q}"` : f.k === 'edge' ? `fill="#d6d6d6" stroke="#000" stroke-width="${.35 * q}"` : `fill="#e9e9e9" stroke="#000" stroke-width="${.5 * q}"`;
     svg += Pg(P2, st);
     if (f.k === 'pan' && G.type !== 'plat') { const zs = P2.map(p => -p[1]), lo = Math.min(...zs), hi = Math.max(...zs); for (let z = lo + .3; z < hi - .05; z += .3) { const seg = hCut(P2, -z); if (seg) svg += Ln(seg[0], -z, seg[1], -z, .13 * q) } }
-    if (f.k === 'pan') for (const w of wins.filter(w => w.pan === f.i)) { const c = winCorners(G, w); if (c) svg += Pg(c.map(p => [h(p[0], p[1]), -p[2]]), `fill="#9aa4ae" stroke="#000" stroke-width="${.35 * q}"`) }
+    if (f.k === 'pan') for (const w of wins.filter(w => (w.r || 'main') === f.r && w.pan === f.li)) { const c = winCorners(G, w); if (c) svg += Pg(c.map(p => [h(p[0], p[1]), -p[2]]), `fill="#9aa4ae" stroke="#000" stroke-width="${.35 * q}"`) }
+    items.push({ d: f.r === 'main' ? dm : dm, g: svg.slice(s0), roof: 1 });
   }
-  return { svg, pts };
+  return { svg, pts, items };
 }
 /** Intersection d'une horizontale (y du SVG) avec un polygone convexe : [h0, h1] ou null. */
 function hCut(P, y) { const xs = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; if ((a[1] - y) * (b[1] - y) < 0) xs.push(a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1])) } return xs.length >= 2 ? [Math.min(...xs), Math.max(...xs)] : null }
@@ -112,11 +113,11 @@ export function elevation(side, q) {
       items.push({ d, g });
     }
   });
+  // toits (maison et extensions) triés avec les murs, du plus loin au plus proche
+  const RM = roofModel();
+  if (RM) { const r = roofSvg(roofGeom(), V.h, V.d, q); for (const [hh, yy] of r.pts) ext(hh, -yy); items.push(...r.items) }
   items.sort((p, r) => r.d - p.d);
   let svg = items.map(x => x.g).join('');
-  // toit
-  const RM = roofModel();
-  if (RM) { const r = roofSvg(roofGeom(), V.h, V.d, q); svg += r.svg; for (const [hh, yy] of r.pts) ext(hh, -yy) }
   if (h0 > h1) return null;
   // terrain naturel (approché, sous le plancher du rez-de-chaussée)
   svg += Ln(h0 - .5, .2, h1 + .5, .2, .7 * q);
