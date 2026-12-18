@@ -149,6 +149,13 @@ function snapPolys(skip) {
 }
 /** Sommet le plus proche (ou null). */
 function snapV(p, t, skip) { let best = null, bd = t * .9; for (const P of snapPolys(skip)) for (const q of P) { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; best = [q[0], q[1]] } } return best }
+/** Accroche la plus proche d'un point (coin en priorité, sinon trait : murs de façade en pointillés, bords du toit, fenêtres, cotes), ou null. */
+function snapAny(p, t, skip) {
+  const v = snapV(p, t, skip); if (v) return v; let best = null, bd = t;
+  for (const P of snapPolys(skip)) for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; if (L2 < 1e-6) continue;
+    const k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)), q = [a[0] + k * dx, a[1] + k * dy], d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; best = q } }
+  return best;
+}
 function mesSnap(x, y, t, skip = null) {
   const polys = snapPolys(skip); let best = snapV([x, y], t, skip), bd = t * .8; if (best) return best;
   for (const P of polys) for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; if (L2 < 1e-6) continue;
@@ -317,8 +324,10 @@ export function init() {
     if (dr.k === 'dim') {
       if (!dr.moved && Math.hypot(x - dr.p0[0], y - dr.p0[1]) < dr.t * .5) return; dr.moved = true; const o = dr.o;
       if (dr.end) { const other = dr.end === 'a' ? o.b : o.a, q = r3p(mesPt(x, y, dr.t, e.shiftKey, other, dr.id)); dr.n = dr.end === 'a' ? { a: q, b: o.b } : { a: o.a, b: q } }
-      else { let dx = x - dr.p0[0], dy = y - dr.p0[1]; const na = [o.a[0] + dx, o.a[1] + dy], nb = [o.b[0] + dx, o.b[1] + dy], sa = snapV(na, dr.t, dr.id), sb = !sa && snapV(nb, dr.t, dr.id);
-        if (sa) { dx += sa[0] - na[0]; dy += sa[1] - na[1] } else if (sb) { dx += sb[0] - nb[0]; dy += sb[1] - nb[1] }
+      else { let dx = x - dr.p0[0], dy = y - dr.p0[1]; const na = [o.a[0] + dx, o.a[1] + dy], nb = [o.b[0] + dx, o.b[1] + dy];
+        // un bout de la cote vient se poser sur un coin, un mur de façade ou le bord du toit : on prend le plus proche des deux
+        const c = [[na, snapAny(na, dr.t, dr.id)], [nb, snapAny(nb, dr.t, dr.id)]].filter(z => z[1]).sort((u, v) => Math.hypot(u[1][0] - u[0][0], u[1][1] - u[0][1]) - Math.hypot(v[1][0] - v[0][0], v[1][1] - v[0][1]))[0];
+        if (c) { dx += c[1][0] - c[0][0]; dy += c[1][1] - c[0][1] }
         dr.n = { a: r3p([o.a[0] + dx, o.a[1] + dy]), b: r3p([o.b[0] + dx, o.b[1] + dy]) } }
       plan(); return
     }
