@@ -9,7 +9,7 @@ import { OK, opens } from './openings';
 import { wallsOf, WT } from './walls';
 import { isStair, itemsOf, stairOf } from './items';
 import { hsp, lowH } from './surfaces';
-import { roofGeom, roofWins, roofZ, winCorners } from './roof';
+import { atticH, roofGeom, roofWins, roofZ, winCorners } from './roof';
 
 const FONT = 'Helvetica, Arial, sans-serif';
 const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${o.fs}"${o.b ? ' font-weight="bold"' : ''}${o.it ? ' font-style="italic"' : ''} fill="${o.c || '#000'}"${o.a ? ` text-anchor="${o.a}"` : ''}>${esc(s)}</text>`;
@@ -102,7 +102,7 @@ export function elevation(side, q) {
   let h0 = 1e9, h1 = -1e9, z0 = 1e9, z1 = -1e9;
   const ext = (h, z) => { h0 = Math.min(h0, h); h1 = Math.max(h1, h); z0 = Math.min(z0, z); z1 = Math.max(z1, z) };
   L.forEach((l, li) => {
-    const m = wallModel(l.id), H = +l.h || 2.5, e = E[l.id], below = e < -.05, top = li === L.length - 1;
+    const m = wallModel(l.id), H = atticH(l) ?? (+l.h || 2.5), e = E[l.id], below = e < -.05, top = li === L.length - 1;
     const zb = li === 0 ? e - .2 : e, zt = top ? e + H : e + H + .2;
     for (const s of m.fac) {
       if (Math.abs(s.m[0] - V.m[0]) > .01 || Math.abs(s.m[1] - V.m[1]) > .01) continue;
@@ -192,7 +192,7 @@ export function section(cut, q) {
   const ext = (h, z) => { h0 = Math.min(h0, h); h1 = Math.max(h1, h); z0 = Math.min(z0, z); z1 = Math.max(z1, z) };
   const labels = [], topFac = []; let topZ = 0;
   L.forEach((l, li) => {
-    const m = wallModel(l.id), H = +l.h || 2.5, e = E[l.id], top = li === L.length - 1, lid = l.id;
+    const m = wallModel(l.id), H = atticH(l) ?? (+l.h || 2.5), e = E[l.id], top = li === L.length - 1, lid = l.id;
     const spans = [];
     for (const s of m.fac) spans.push(...cross(s.q, ax, at));
     for (const r of roomsOf(lid)) if (r.type !== 'exterieur') spans.push(...cross(rpts(r), ax, at));

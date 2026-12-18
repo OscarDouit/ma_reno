@@ -31,7 +31,19 @@ export function roofChanges() {
   return { neuf: nw, demol: dw, mat: matS.length > 0, matS, secs, main: !!(m && m.matP && m.matP !== m.mat), any: nw.length + dw.length + matS.length + secs.length > 0 };
 }
 
-const topLevel = () => { const L = levels().filter(l => roomsOf(l.id).some(r => r.type !== 'exterieur')); return L[L.length - 1] || null };
+/** Niveau de combles : sous le toit (nom « Combles » / « Grenier », ou pièces toutes sous rampants ou de type combles). */
+export function isAttic(l) {
+  if (!l) return false; const R = roomsOf(l.id).filter(r => r.type !== 'exterieur');
+  return /comble|grenier/i.test(l.n || '') || (R.length > 0 && R.every(r => r.plaf || r.type === 'combles'));
+}
+/** Hauteur des murs d'un niveau de combles (murets sous rampants) ; null pour un niveau ordinaire. */
+export function atticH(l) {
+  if (!isAttic(l)) return null; const R = roomsOf(l.id).filter(r => r.type !== 'exterieur' && r.plaf), L = levels();
+  if (L[L.length - 1] && L.filter(m => roomsOf(m.id).some(r => r.type !== 'exterieur') && !isAttic(m)).length === 0) return null;
+  return R.length ? Math.min(...R.map(r => r.lo != null && r.lo !== '' ? +r.lo : .8)) : .8;
+}
+/** Niveau qui porte le toit : le plus haut niveau habité qui n'est pas des combles. */
+const topLevel = () => { const L = levels().filter(l => roomsOf(l.id).some(r => r.type !== 'exterieur')), N = L.filter(l => !isAttic(l)); return N[N.length - 1] || L[L.length - 1] || null };
 
 // ------------------------------------------------------------------ extensions et annexes
 /** Réglages du toit d'une annexe (par défaut : appentis adossé à la maison, 15°, couverture de la maison). */
@@ -48,8 +60,8 @@ export function annexes() {
   const L = levels(), E = elevs(), top = topLevel(), out = []; if (!top) return out;
   const live = l => roomsOf(l.id).filter(r => r.type !== 'exterieur');
   L.forEach((l, li) => {
-    if (l.id === top.id || (E[l.id] ?? 0) < -.05) return;
-    const U = L.slice(li + 1).flatMap(m => live(m).map(rpts)), R = live(l).filter(r => coverRatio(r, U) < .2);
+    if (l.id === top.id || isAttic(l) || (E[l.id] ?? 0) < -.05) return;
+    const U = L.slice(li + 1).filter(m => !isAttic(m)).flatMap(m => live(m).map(rpts)), R = live(l).filter(r => coverRatio(r, U) < .2);
     if (!R.length) return;
     // regroupe les pièces qui se touchent
     const G = R.map(r => ({ rs: [r], b: bboxOf(rpts(r)) })), near = (a, b) => a.x0 <= b.x1 + .35 && b.x0 <= a.x1 + .35 && a.y0 <= b.y1 + .35 && b.y0 <= a.y1 + .35;
@@ -150,6 +162,7 @@ export function mainSec(SC = roofSecs()) { const L = SC.filter(x => x.ph !== 'ne
 export function baseZ(b) {
   const L = levels(), E = elevs();
   for (let i = L.length - 1; i >= 0; i--) {
+    if (isAttic(L[i]) && atticH(L[i]) != null) continue;
     const l = L[i], P = [...roomsOf(l.id).filter(r => r.type !== 'exterieur').map(rpts)], W = wallModel(l.id).outer; if (W.length > 2) P.push(W); if (!P.length) continue;
     let n = 0, k = 0;
     for (let a = 0; a < 5; a++) for (let c = 0; c < 5; c++) { n++; const pt = [b.x0 + (b.x1 - b.x0) * (a + .5) / 5, b.y0 + (b.y1 - b.y0) * (c + .5) / 5]; if (P.some(Q => inPoly2(pt, Q))) k++ }
