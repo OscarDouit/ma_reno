@@ -6,7 +6,6 @@ import { S } from './state';
 export const SHOW = {
   noms: 'Noms et surfaces des pièces',
   couleurs: 'Couleurs des pièces',
-  dessous: 'Pièces du niveau du dessous (pointillés)',
   cotes: 'Cotes (outil Cote)',
   reperes: 'Repères du mètre',
   structure: 'Poutres et poteaux',
