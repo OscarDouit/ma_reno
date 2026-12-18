@@ -131,21 +131,26 @@ function winDimsSvg(G, w, u) {
 }
 /** Accroches du Mètre sur le plan de toiture : coins et bords des pans, des fenêtres, de la maison. */
 /** Point du Mètre : accroches, et depuis le premier point, verrou horizontal / vertical (Maj : angle libre). */
-function mesPt(x, y, t, free) {
-  const a = MES && MES.a && !MES.done ? MES.a : null; if (!a || free) return mesSnap(x, y, t);
-  const dx = x - a[0], dy = y - a[1], ang = Math.abs(Math.atan2(dy, dx) * 180 / Math.PI) % 90; if (Math.hypot(dx, dy) < t || (ang > 8 && ang < 82)) return mesSnap(x, y, t);
-  const h = Math.abs(dx) >= Math.abs(dy), q = mesSnap(h ? x : a[0], h ? a[1] : y, t);
+function mesPt(x, y, t, free, from = MES && MES.a && !MES.done ? MES.a : null, skip = null) {
+  const a = from; if (!a || free) return mesSnap(x, y, t, skip);
+  const dx = x - a[0], dy = y - a[1], ang = Math.abs(Math.atan2(dy, dx) * 180 / Math.PI) % 90; if (Math.hypot(dx, dy) < t || (ang > 8 && ang < 82)) return mesSnap(x, y, t, skip);
+  const h = Math.abs(dx) >= Math.abs(dy), q = mesSnap(h ? x : a[0], h ? a[1] : y, t, skip);
   // on garde l'axe : seule la coordonnée libre profite de l'accroche
   return h ? [q[0], a[1]] : [a[0], q[1]];
 }
-function mesSnap(x, y, t) {
+/** Contours qui accrochent le Mètre : pans, fenêtres, pans dessinés, maison, et les cotes déjà posées (bouts et traits). */
+function snapPolys(skip) {
   const G = roofGeom(), polys = [];
   if (G) { for (const pn of G.pans) polys.push(pn.P.map(p => [p[0], p[1]])); for (const w of roofWins()) { const cs = winCorners(G, w); if (cs) polys.push(cs.map(p => [p[0], p[1]])) } }
   for (const z of (ROOFLIVE.secs || roofSecs())) polys.push([[z.x0, z.y0], [z.x1, z.y0], [z.x1, z.y1], [z.x0, z.y1]]);
   try { polys.push(...footprintPlan().P) } catch (e) {}
-  let best = null, bd = t * .9;
-  for (const P of polys) for (const q of P) { const d = Math.hypot(q[0] - x, q[1] - y); if (d < bd) { bd = d; best = [q[0], q[1]] } }
-  if (best) return best; bd = t * .8;
+  for (const d of liveDims()) if (d.id !== skip) polys.push([d.a, d.b]);
+  return polys;
+}
+/** Sommet le plus proche (ou null). */
+function snapV(p, t, skip) { let best = null, bd = t * .9; for (const P of snapPolys(skip)) for (const q of P) { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; best = [q[0], q[1]] } } return best }
+function mesSnap(x, y, t, skip = null) {
+  const polys = snapPolys(skip); let best = snapV([x, y], t, skip), bd = t * .8; if (best) return best;
   for (const P of polys) for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; if (L2 < 1e-6) continue;
     const k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)), q = [a[0] + k * dx, a[1] + k * dy], d = Math.hypot(q[0] - x, q[1] - y); if (d < bd) { bd = d; best = q } }
   return best || [Math.round(x * 100) / 100, Math.round(y * 100) / 100];
@@ -168,19 +173,23 @@ function mesDraw(a, b, t, u, col, atEnd) {
     + `<rect x="${bx}" y="${by}" width="${tw}" height="${fs * 1.5}" rx="${4 * u}" fill="${col}"/><text x="${bx + 6 * u}" y="${by + fs * 1.08}" font-size="${fs}" font-weight="650" fill="#fff">${esc(t)}</text>`;
 }
 const rdims = () => (roofCfg().dims || []).filter(d => d && d.a && d.b);
+/** Cotes avec celle qu'on fait glisser à sa place provisoire. */
+const liveDims = () => rdims().map(d => dr && dr.k === 'dim' && dr.id === d.id && dr.n ? { ...d, ...dr.n } : d);
+const r3p = p => [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000];
 /** Cotes gardées sur la vue toit (sélectionnables). */
 function dimsSvg(G, u) {
-  return rdims().map(d => { const on = d.id === SELD; return `<g data-rdim="${esc(d.id)}" style="cursor:pointer">${mesDraw(d.a, d.b, mesTxt(G, d.a, d.b), u, on ? 'var(--acc)' : '#1d4fb8', false)}<line x1="${d.a[0]}" y1="${d.a[1]}" x2="${d.b[0]}" y2="${d.b[1]}" stroke="transparent" stroke-width="${14 * u}"/></g>` }).join('');
+  return liveDims().map(d => { const on = d.id === SELD || (dr && dr.k === 'dim' && dr.id === d.id), h = p => on ? `<circle cx="${p[0]}" cy="${p[1]}" r="${6 * u}" fill="#fff" stroke="var(--acc)" stroke-width="${2.5 * u}" style="cursor:move"/>` : '';
+    return `<g data-rdim="${esc(d.id)}" style="cursor:${ADD ? 'crosshair' : 'move'}">${mesDraw(d.a, d.b, mesTxt(G, d.a, d.b), u, on ? 'var(--acc)' : '#1d4fb8', false)}<line x1="${d.a[0]}" y1="${d.a[1]}" x2="${d.b[0]}" y2="${d.b[1]}" stroke="transparent" stroke-width="${14 * u}"/>${h(d.a)}${h(d.b)}</g>` }).join('');
 }
 /** Mesure terminée : gardée comme cote du toit. */
-function keepMes(a, b) { if (Math.hypot(b[0] - a[0], b[1] - a[1]) < .01) return; saveR({ dims: [...rdims(), { id: uid('rd'), a, b }] }, 'Cote ajoutée') }
+function keepMes(a, b) { if (Math.hypot(b[0] - a[0], b[1] - a[1]) < .01) return; saveR({ dims: [...rdims(), { id: uid('rd'), a: r3p(a), b: r3p(b) }] }, 'Cote ajoutée') }
 function mesSvg(G, u) {
   const { a, b } = MES, col = '#2f6fd6'; if (!b) return `<circle cx="${a[0]}" cy="${a[1]}" r="${4 * u}" fill="#fff" stroke="${col}" stroke-width="${2 * u}" pointer-events="none"/>`;
   return `<g pointer-events="none">${mesDraw(a, b, MES.typed ? `→ ${MES.typed} ${unit()}` : mesTxt(G, a, b), u, col, true)}</g>`;
 }
 /** Barre du Mètre (comme sur le plan) : saisie de la distance pendant une mesure. */
 export function roofOkp() {
-  if (SELD && ADD !== 'mes' && !S.ro) { const d = rdims().find(x => x.id === SELD); if (d) return `<div class="tz-okp"><div class="grp wk mtg" role="group" aria-label="Cote"><span class="mtn">Cote : ${mesTxt(roofGeom(), d.a, d.b)}</span><button data-rddel>Supprimer cette cote</button></div></div>` }
+  if (SELD && ADD !== 'mes' && !S.ro) { const d = rdims().find(x => x.id === SELD); if (d) { const L = mesLen(roofGeom(), d.a, d.b), v = L.dr != null && Math.abs(L.dr - L.dp) > .005 ? L.dr : L.dp; return `<div class="tz-okp"><div class="grp wk mtg" role="group" aria-label="Cote"><label class="wlen" title="Nouvelle longueur puis Entrée"><input data-rdlen type="text" inputmode="decimal" enterkeyhint="done" value="${String(toU(v)).replace('.', ',')}" aria-label="Longueur de la cote" autocomplete="off"><span>${unit()}</span></label><span class="mtn">${L.dr != null && Math.abs(L.dr - L.dp) > .005 ? 'sur le toit · ' + fm(L.dp) + ' en plan' : 'Longueur'}</span><button data-rddel>Supprimer</button></div></div>` } }
   if (ADD !== 'mes') return '';
   const on = MES && MES.a && !MES.done, G = roofGeom();
   return `<div class="tz-okp"><div class="grp wk mtg" role="group" aria-label="Mètre">${on ? `<label class="wlen" title="Tapez la distance puis Entrée"><input data-rmlen type="text" inputmode="decimal" enterkeyhint="done" placeholder="${String(toU(1.2)).replace('.', ',')}" aria-label="Distance" autocomplete="off"><span>${unit()}</span></label><span class="mtn">Distance : tapez la valeur, Entrée</span>`
@@ -287,7 +296,8 @@ export function init() {
     if (!S.roofEd || S.mode !== 'plan' || S.ro || e.button !== 0) return;
     const [x, y] = at(e), stop = () => { e.stopImmediatePropagation(); e.preventDefault(); try { pl.setPointerCapture(e.pointerId) } catch (_) {} };
     const dEl = !ADD && e.target.closest('[data-rdim]');
-    if (dEl) { stop(); SELD = dEl.dataset.rdim; SEL = null; SELS = null; plan(); sheet(); tools(); return }
+    if (dEl) { stop(); const d = rdims().find(z => z.id === dEl.dataset.rdim); if (!d) return; const t = tolU(), end = Math.hypot(x - d.a[0], y - d.a[1]) < t ? 'a' : Math.hypot(x - d.b[0], y - d.b[1]) < t ? 'b' : null;
+      dr = { k: 'dim', id: d.id, end, p0: [x, y], o: { a: d.a, b: d.b }, t, moved: false }; SEL = null; SELS = null; return }
     if (SELD && !ADD) { SELD = null; plan(); tools() }
     if (ADD === 'mes') { stop(); const q = mesPt(x, y, tolU(), e.shiftKey); if (!MES || !MES.a) MES = { a: q, b: null }; else { keepMes(MES.a, q); MES = null } both(); return }
     if (ADD === 'sec') { stop(); const L = snapLists(), t = tolU(), p = [sn(x, L.xs, t), sn(y, L.ys, t)]; dr = { k: 'new', a: p, L, t, r: null }; return }
@@ -304,6 +314,14 @@ export function init() {
     if (!dr && ADD === 'mes' && MES && MES.a && !MES.done && S.roofEd && e.target.closest && e.target.closest('#plan')) { const [x, y] = at(e); MES.b = mesPt(x, y, tolU(), e.shiftKey); plan(); return }
     if (!dr) return; const [x, y] = at(e);
     if (dr.k === 'new') { const p = [sn(x, dr.L.xs, dr.t), sn(y, dr.L.ys, dr.t)], a = dr.a; dr.r = { x0: Math.min(a[0], p[0]), x1: Math.max(a[0], p[0]), y0: Math.min(a[1], p[1]), y1: Math.max(a[1], p[1]) }; plan(); return }
+    if (dr.k === 'dim') {
+      if (!dr.moved && Math.hypot(x - dr.p0[0], y - dr.p0[1]) < dr.t * .5) return; dr.moved = true; const o = dr.o;
+      if (dr.end) { const other = dr.end === 'a' ? o.b : o.a, q = r3p(mesPt(x, y, dr.t, e.shiftKey, other, dr.id)); dr.n = dr.end === 'a' ? { a: q, b: o.b } : { a: o.a, b: q } }
+      else { let dx = x - dr.p0[0], dy = y - dr.p0[1]; const na = [o.a[0] + dx, o.a[1] + dy], nb = [o.b[0] + dx, o.b[1] + dy], sa = snapV(na, dr.t, dr.id), sb = !sa && snapV(nb, dr.t, dr.id);
+        if (sa) { dx += sa[0] - na[0]; dy += sa[1] - na[1] } else if (sb) { dx += sb[0] - nb[0]; dy += sb[1] - nb[1] }
+        dr.n = { a: r3p([o.a[0] + dx, o.a[1] + dy]), b: r3p([o.b[0] + dx, o.b[1] + dy]) } }
+      plan(); return
+    }
     if (dr.k === 'win') {
       if (!dr.moved && Math.hypot(x - dr.x0, y - dr.y0) < .15) return; dr.moved = true;
       const G = roofGeom(), pn = G && panAt(G, x, y); if (!pn) return; const [u, v] = toPan(pn, x, y);
@@ -333,6 +351,7 @@ export function init() {
       }
       both(); return
     }
+    if (d.k === 'dim') { if (d.moved && d.n) saveR({ dims: rdims().map(z => z.id === d.id ? { ...z, ...d.n } : z) }, d.end ? 'Cote allongée' : 'Cote déplacée'); SELD = d.id; S.v = { k: 'roof' }; both(); return }
     if (d.k === 'win') { if (d.moved && d.w) saveR({ win: roofCfg().win.map(x => x.id === d.id ? { ...x, ...d.w } : x) }, 'Fenêtre de toit déplacée'); SEL = d.id; SELS = null; S.v = { k: 'roof' }; both(); return }
     if (d.moved && ROOFLIVE.secs) saveSecs(ROOFLIVE.secs, d.k === 'mv' ? 'Pan de toit déplacé' : 'Pan de toit redimensionné');
     ROOFLIVE.secs = null; both();
@@ -371,6 +390,12 @@ export function init() {
   document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.rss; if (!k) return; const l = document.querySelector(`[data-rfl="${k}"]`); if (l) l.textContent = k === 'pente' ? e.target.value + '°' : k === 'zb' ? fz(e.target.value) : k === 'rid' ? ridTxt(+e.target.value, +e.target.dataset.w, e.target.dataset.d) : String(e.target.value).replace('.', ',') + ' m'; if (SELS) { ROOFLIVE.secs = editable().map(x => x.id === SELS ? { ...x, [k]: +e.target.value } : x); plan() } });
   // saisie de la distance du Mètre : aperçu en direct, Entrée pour poser
   document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.rmlen !== undefined && MES) { MES.typed = e.target.value; plan() } });
+  document.addEventListener('keydown', e => {
+    const t = e.target; if (!t.dataset || t.dataset.rdlen === undefined || !SELD) return; e.stopPropagation(); if (e.key !== 'Enter') return; e.preventDefault();
+    const d = rdims().find(z => z.id === SELD), v = fromU(t.value); if (!d || !(v > 0)) return; const dp = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]); if (dp < 1e-3) return;
+    const L = mesLen(roofGeom(), d.a, d.b), k = L.dr != null && L.dr > 0 ? dp / L.dr : 1, n = v * k;
+    saveR({ dims: rdims().map(z => z.id === SELD ? { ...z, b: r3p([d.a[0] + (d.b[0] - d.a[0]) / dp * n, d.a[1] + (d.b[1] - d.a[1]) / dp * n]) } : z) }, 'Longueur de la cote'); both();
+  }, true);
   document.addEventListener('keydown', e => {
     const t = e.target; if (!t.dataset || t.dataset.rmlen === undefined) return; e.stopPropagation();
     if (e.key === 'Escape') { e.preventDefault(); MES = null; both(); return }
