@@ -10,7 +10,7 @@
    Réglages dans meta.dp.notice ; PDF A4 (jsPDF), joint aussi au PDF du dossier. */
 import { C, S, esc, meta } from './state';
 import { commit, put, toast } from './save';
-import { OK, OMAT, OGLZ, OSHUT } from './openings';
+import { OK, OMAT, OGLZ, OSHUT, OCOL } from './openings';
 import { opPh, pill, pillL } from './phase';
 import { opSides, sideName } from './elev';
 import { site } from './site';
@@ -22,10 +22,8 @@ export const NOTE = () => ({ g: {}, p: {}, m: null, who: 'entreprise', start: ''
 const saveN = (fn, msg = '') => { const M = meta(), dp = M.dp || {}, n = NOTE(); fn(n); commit(msg, () => put('meta', { ...M, id: 'house', dp: { ...dp, notice: n } })) };
 const withPh = (ph, fn) => { const o = S.phase; S.phase = ph; try { return fn() } finally { S.phase = o } };
 
-export const TEINTES = [
-  ['9016', 'Blanc', '#f4f4ef'], ['9010', 'Blanc cassé', '#efeadb'], ['1015', 'Ivoire clair', '#e6d6b5'], ['7035', 'Gris clair', '#c5c7c4'],
-  ['7016', 'Gris anthracite', '#383e42'], ['6021', 'Vert pâle', '#89ac76'], ['5024', 'Bleu pastel', '#5d9bba'], ['3004', 'Rouge pourpre', '#6d2530'], ['bois', 'Bois naturel (lasure)', '#a8743f'],
-];
+/** Teintes des menuiseries : les mêmes que sur chaque ouverture (o.col), pour la notice et la 3D. */
+export const TEINTES = OCOL;
 export const teinteTxt = c => { const t = TEINTES.find(x => x[0] === c); return !c ? '' : t ? (/^\d/.test(t[0]) ? `${t[1]} (RAL ${t[0]})` : t[1]) : c };
 
 /** Postes de la notice hors menuiseries : choix d'existant, de projet, et précision. */
@@ -52,7 +50,7 @@ export function groups() {
     }
   }
   const val = (L, f) => { const s = new Set(L.map(f)); return s.size === 1 ? [...s][0] : s.size ? '*' : '' };
-  return Object.values(out).map(g => ({ ...g, sides: [...g.sides], mat: val(g.ops, o => o.mat || ''), glz: val(g.ops, o => o.glz || ''), shut: val(g.ops, o => o.shut || ''), dims: dims(g.ops) }))
+  return Object.values(out).map(g => ({ ...g, sides: [...g.sides], mat: val(g.ops, o => o.mat || ''), glz: val(g.ops, o => o.glz || ''), shut: val(g.ops, o => o.shut || ''), col: val(g.ops, o => o.col || ''), dims: dims(g.ops) }))
     .sort((a, b) => (a.st === b.st ? 0 : a.st === 'neuf' ? 1 : -1) || b.ops.length - a.ops.length);
 }
 const cm = v => Math.round(v * 100);
@@ -76,11 +74,13 @@ export function modals(F, G = groups()) {
 }
 
 /** État de la pièce pour le bordereau. */
+/** Teinte d'un groupe : celle des ouvertures (toutes la même), sinon l'ancienne saisie de la notice. */
+export const gCol = (g, N = NOTE()) => g.col && g.col !== '*' ? g.col : (N.g[g.key] || {}).col || '';
 export function noticeOk(F) {
   const G = groups(), N = NOTE(), P = POSTES.filter(p => !p.only || p.only(F));
   const changed = G.length || P.some(p => N.p[p.k] && N.p[p.k].pr && !/^Inchang/.test(N.p[p.k].pr));
   if (!changed) return 'todo';
-  const gOk = G.every(g => g.mat && g.mat !== '*' && (N.g[g.key] || {}).col);
+  const gOk = G.every(g => g.mat && g.mat !== '*' && gCol(g, N));
   const pOk = P.filter(p => p.only).every(p => N.p[p.k] && N.p[p.k].pr);
   return gOk && pOk ? 'ok' : 'part';
 }
@@ -97,7 +97,7 @@ export function vNotice(F, need) {
     return `<div class="ntg"><div class="ntgh"><b>${g.ops.length} × ${esc(g.n.toLowerCase())}</b><em class="ntst ${g.st}">${g.st === 'neuf' ? 'à créer' : 'à remplacer'}</em></div>
     <small>Façade${g.sides.length > 1 ? 's' : ''} ${esc(g.sides.join(', '))} · ${esc(g.dims)}</small>
     <div class="pills">${pillL('Matériau', 'nset', opts('mat', OMAT), 'ng:' + g.key + ':mat:' + f('mat'))}${g.glass ? pillL('Vitrage', 'nset', opts('glz', OGLZ), 'ng:' + g.key + ':glz:' + f('glz')) : ''}${g.ext ? pillL('Volets', 'nset', opts('shut', OSHUT), 'ng:' + g.key + ':shut:' + f('shut')) : ''}</div>
-    <p class="ntl">Teinte</p>${sw('g:' + g.key, n.col || '')}
+    <p class="ntl">Teinte${g.col === '*' ? ' <small>(différente selon les ouvertures : choisissez-en une pour toutes)</small>' : ''}</p>${sw('g:' + g.key, gCol(g, N))}
     <input class="f" placeholder="Détails : petits bois, profil, poignée, ventilation…" data-ntx="g:${esc(g.key)}:det" value="${esc(n.det || '')}"${ro ? ' disabled' : ''}></div>`;
   };
   const prow = p => {
@@ -131,7 +131,7 @@ export function noticeRows(F) {
     const n = N.g[g.key] || {}, carac = [g.mat && g.mat !== '*' ? OMAT[g.mat] : '', g.glass && g.glz && g.glz !== '*' ? OGLZ[g.glz].toLowerCase() : '', g.ext && g.shut && g.shut !== '*' && g.shut !== 'aucun' ? OSHUT[g.shut].toLowerCase() : ''].filter(Boolean).join(', ');
     rows.push([`${g.n}${g.ops.length > 1 ? ' (' + g.ops.length + ')' : ''}\nFaçade${g.sides.length > 1 ? 's' : ''} ${g.sides.join(', ')}\n${g.dims}`,
       g.st === 'neuf' ? 'Pas d\'ouverture (mur plein)' : 'Menuiserie existante à remplacer',
-      `${g.st === 'neuf' ? 'Création' : 'Remplacement'}${carac ? ' : ' + carac : ''}`, [teinteTxt(n.col), n.det].filter(Boolean).join('\n')]);
+      `${g.st === 'neuf' ? 'Création' : 'Remplacement'}${carac ? ' : ' + carac : ''}`, [teinteTxt(gCol(g, N)), n.det].filter(Boolean).join('\n')]);
   }
   const rc = roofChanges(), rf = mainSec() || roofCfg();
   if (rc.neuf.length) rows.push([`Fenêtres de toit (${rc.neuf.length})\n${[...new Set(rc.neuf.map(w => winLabel(w, ' x ') + ' cm'))].join(', ')}`, matTxt(rf.mat, rf.tei) || 'Couverture', 'Création : fenêtres de toit encastrées dans le plan de la couverture', N.p.velux?.col || 'Cadre gris anthracite, sans volet extérieur apparent']);
@@ -206,13 +206,13 @@ export function init() {
       else if (t === 'nw') saveN(n => { n[a] = b });
       sheet(); return;
     }
-    const c = e.target.closest('[data-ncol]'); if (c) { const [, key, col] = c.dataset.ncol.match(/^g:(.*):([^:]+)$/) || []; if (key) { saveN(n => { const cur = (n.g[key] || {}).col; n.g = { ...n.g, [key]: { ...(n.g[key] || {}), col: cur === col ? '' : col } } }); sheet() } return }
+    const c = e.target.closest('[data-ncol]'); if (c) { const [, key, col] = c.dataset.ncol.match(/^g:(.*):([^:]+)$/) || []; if (key) { const g = groups().find(x => x.key === key); if (g) { const nv = gCol(g) === col ? '' : col; commit('Teinte des menuiseries', () => { for (const o of g.ops) put('openings', { ...o, col: nv }) }); saveN(n => { if (n.g[key]) n.g = { ...n.g, [key]: { ...n.g[key], col: '' } } }) } sheet() } return }
     if (e.target.closest('[data-ndl]')) { import('./dossier').then(m => { const F = m.dpFacts(); downloadNotice(F, m.dpVerdict(F)) }) }
   });
   document.addEventListener('change', e => {
     if (S.ro) return; const t = e.target;
     if (t.dataset.nmod) { const ks = [...document.querySelectorAll('[data-nmod]')].filter(x => x.checked).map(x => x.dataset.nmod); saveN(n => { n.m = ks }); return }
-    if (t.dataset.ncolt) { const key = t.dataset.ncolt.replace(/^g:/, ''); saveN(n => { n.g = { ...n.g, [key]: { ...(n.g[key] || {}), col: t.value.trim() } } }); sheet(); return }
+    if (t.dataset.ncolt) { const key = t.dataset.ncolt.replace(/^g:/, ''), g = groups().find(x => x.key === key), v = t.value.trim(); if (g) commit('Teinte des menuiseries', () => { for (const o of g.ops) put('openings', { ...o, col: v }) }); sheet(); return }
     if (t.dataset.ntx) { const [k, a, ...r] = t.dataset.ntx.split(':'), v = t.value; if (k === 'w') saveN(n => { n[a] = v }); else if (k === 'p') saveN(n => { n.p = { ...n.p, [a]: { ...(n.p[a] || {}), [r[0]]: v } } }); else if (k === 'g') { const key = t.dataset.ntx.slice(2, t.dataset.ntx.lastIndexOf(':')), f = t.dataset.ntx.slice(t.dataset.ntx.lastIndexOf(':') + 1); saveN(n => { n.g = { ...n.g, [key]: { ...(n.g[key] || {}), [f]: v } } }) } }
   });
 }

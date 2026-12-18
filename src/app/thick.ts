@@ -142,7 +142,7 @@ export function opBand(o) {
     if (h ? Math.abs(s.u[1]) > .01 : Math.abs(s.u[0]) > .01) continue;
     if (segDist([o.x, o.y], s.a, s.b) > .02) continue;
     const c = (s.o0 + s.o1) / 2;
-    return { o: { ...o, x: o.x + s.m[0] * c, y: o.y + s.m[1] * c }, T: s.o1 - s.o0 };
+    return { o: { ...o, x: o.x + s.m[0] * c, y: o.y + s.m[1] * c }, T: s.o1 - s.o0, n: s.m };
   }
   return null;
 }

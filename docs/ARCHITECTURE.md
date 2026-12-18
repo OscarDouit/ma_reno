@@ -26,7 +26,7 @@ public/               icônes de l'application
 | `save` | Enregistrement, annulation, abonnement aux données |
 | `derive` | Valeurs calculées : avancement des pièces, couleurs |
 | `plan` | Éditeur de plan : grille, aimantation, zoom, navigation clavier |
-| `openings` | Portes et fenêtres, cotes gauche / droite |
+| `openings` | Portes et fenêtres, cotes gauche / droite ; teintes RAL (`OCOL`) de la menuiserie (`o.col`, par défaut selon le matériau) et des volets (`o.colV`), petits bois (`o.pb`) ; rendu 3D détaillé (`opMesh` : dormant en tableau près du nu extérieur, vantaux, vitrage, appui, volets battants / persiennes ouverts contre la façade, coffre et coulisses des volets roulants, porte d'entrée à panneaux, porte de garage à lames) |
 | `elec` | Électricité : catalogue, circuits, tableau, contrôles, matériel |
 | `plomb` | Plomberie : catalogue, diamètres, débits, évacuations, matériel |
 | `walls` | Murs tracés trait par trait (cloisons, murs porteurs) : accroche, rendu plan, fiche |
@@ -59,7 +59,7 @@ public/               icônes de l'application
 | `elev` | Façades (élévations des 4 côtés, menuiseries, toiture schématique à deux pans, parties enterrées) et coupe (planchers et murs coupés hachurés, cloisons pochées, baies, rampants, escalier en profil, pignons), altitudes relatives au RDC ; trait de coupe automatique le long de l'escalier |
 | `rooms` | Fusion de deux pièces voisines en une seule (forme libre), retour au rectangle, pièce créée quand des murs se referment |
 | `geom` | Géométrie des contours : surface, union de deux pièces, faces fermées d'un ensemble de murs, point d'étiquette |
-| `scene3d` | Maquette 3D, réseaux en 3D, câblage (boîtes, navettes) |
+| `scene3d` | Maquette 3D, réseaux en 3D, câblage (boîtes, navettes) ; couverture texturée selon la forme et la teinte (`roofTex`, canvas : ardoises, tuiles plates, canal, mécaniques, zinc, bac acier, chaume), gouttières et faîtage |
 | `tools` | Barres d'outils du plan et de la 3D |
 | `calque` | Import d'un plan existant, mise à l'échelle, détection |
 | `frise` | Frise du planning |

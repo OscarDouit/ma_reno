@@ -307,9 +307,38 @@ function floorPoly(r,y,m){const P=rpts(r),sh=new THREE.Shape();P.forEach(([x,z],
 function slab(sd,t,h,y0,yc,m,rid){if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UBOX.userData.keep=1}const ux=(sd.b[0]-sd.a[0])/sd.L,uy=(sd.b[1]-sd.a[1])/sd.L;
  DUM.rotation.set(0,-Math.atan2(uy,ux),0);DUM.scale.set(sd.L,h,t);DUM.position.set((sd.a[0]+sd.b[0])/2+sd.n[0]*t/2,yc,(sd.a[1]+sd.b[1])/2+sd.n[1]*t/2);ibAdd(UBOX,m,null,rid||null,true)}
 /** Toiture (roof.ts) : pans à la couleur de la couverture, pignons et acrotères comme les murs, fenêtres de toit. */
-function roof3(G){const cm=mat(matCol(roofMat(),roofTei()),{side:THREE.DoubleSide}),wm=mat('#efe7da',{side:THREE.DoubleSide}),em=mat('#2c3038',{side:THREE.DoubleSide}),gm=mat('#33414f',{roughness:.25,metalness:.2}),fm=mat('#e8e4dc');
+/** Texture de couverture dessinée (canvas) : rangs d'ardoises ou de tuiles selon la forme, joints du zinc, nervures du bac acier…
+   Renvoie { m (matériau), W, H (taille d'un motif en mètres) }. */
+const RTX={};
+function roofTex(k,col){const key=k+col;if(RTX[key])return RTX[key];
+ const fam=/^ard/.test(k)?'ard':/^tuilep/.test(k)?'plate':k==='tcanal'?'canal':/^t/.test(k)?'meca':k;
+ const D={ard:[.25,.16,4,6],plate:[k==='tuilepg'?.22:.17,k==='tuilepg'?.14:.1,5,8],canal:[.2,.38,5,3],meca:[.22,.34,5,3],zinc:[.5,1,2,1],bac:[.25,1,4,1],chaume:[1,1,1,1],vegetal:[1,1,1,1],membrane:[1,1,1,1]}[fam]||[1,1,1,1];
+ const [cw,rh,nc,nr]=D,W=cw*nc,H=rh*nr,px=256,c=document.createElement('canvas');c.width=px;c.height=Math.round(px*H/W);const g=c.getContext('2d'),sx=px/W,sy=c.height/H;
+ const base=new THREE.Color(col),sh=(f)=>{const q=base.clone().multiplyScalar(f);return'#'+q.getHexString()};let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
+ g.fillStyle=sh(1);g.fillRect(0,0,c.width,c.height);
+ if(fam==='ard'||fam==='plate'){for(let r=0;r<nr;r++){const off=r%2?cw/2:0;for(let i=-1;i<=nc;i++){const x=(i*cw+off)*sx,y=r*rh*sy;g.fillStyle=sh(.88+rnd()*.24);g.fillRect(x+1,y,cw*sx-2,rh*sy-2);g.fillStyle=sh(.6);g.fillRect(x+cw*sx-2,y,2,rh*sy)}g.fillStyle=sh(.55);g.fillRect(0,(r+1)*rh*sy-3,c.width,3)}}
+ else if(fam==='canal'||fam==='meca'){for(let i=0;i<nc;i++){const x0=i*cw*sx,gr=g.createLinearGradient(x0,0,x0+cw*sx,0);
+   if(fam==='canal'){gr.addColorStop(0,sh(.62));gr.addColorStop(.25,sh(1.12));gr.addColorStop(.5,sh(.95));gr.addColorStop(.75,sh(.7));gr.addColorStop(1,sh(.62))}
+   else{gr.addColorStop(0,sh(.7));gr.addColorStop(.35,sh(1.1));gr.addColorStop(.6,sh(.95));gr.addColorStop(.8,sh(.78));gr.addColorStop(1,sh(.7))}
+   g.fillStyle=gr;g.fillRect(x0,0,cw*sx,c.height)}
+  for(let r=0;r<nr;r++){const y=(r+1)*rh*sy;g.fillStyle=sh(.45);g.fillRect(0,y-4,c.width,4);for(let i=0;i<nc;i++){g.fillStyle='rgba(255,255,255,'+(rnd()*.08)+')';g.fillRect(i*cw*sx,r*rh*sy,cw*sx,rh*sy-4)}}}
+ else if(fam==='zinc'||fam==='bac'){for(let i=0;i<nc;i++){const x=i*cw*sx;if(fam==='zinc'){g.fillStyle=sh(1.25);g.fillRect(x,0,3,c.height);g.fillStyle=sh(.7);g.fillRect(x+3,0,4,c.height)}else{g.fillStyle=sh(.7);g.fillRect(x,0,cw*sx*.18,c.height);g.fillStyle=sh(1.18);g.fillRect(x+cw*sx*.18,0,cw*sx*.1,c.height)}}}
+ else if(fam==='chaume'){for(let i=0;i<2600;i++){const x=rnd()*c.width,y=rnd()*c.height;g.strokeStyle=sh(.65+rnd()*.6);g.lineWidth=1+rnd();g.beginPath();g.moveTo(x,y);g.lineTo(x+(rnd()-.5)*4,y+10+rnd()*14);g.stroke()}}
+ else if(fam==='vegetal'){for(let i=0;i<900;i++){g.fillStyle=sh(.6+rnd()*.7);g.beginPath();g.arc(rnd()*c.width,rnd()*c.height,2+rnd()*6,0,7);g.fill()}}
+ else{for(let i=0;i<500;i++){g.fillStyle=sh(.9+rnd()*.2);g.fillRect(rnd()*c.width,rnd()*c.height,3,3)}}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
+ return RTX[key]={m:new THREE.MeshStandardMaterial({map:t,side:THREE.DoubleSide,roughness:fam==='zinc'||fam==='bac'?.45:.9,metalness:fam==='zinc'?.25:0}),W,H}}
+/** Cylindre posé entre deux points (gouttière, faîtage). */
+function cyl(a,b,r,m){const v=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),L=v.length();if(L<.05)return;const o=new THREE.Mesh(geo('cyl12',()=>new THREE.CylinderGeometry(1,1,1,12)),m);o.scale.set(r,L,r);o.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());o.castShadow=true;G3.grp.add(o)}
+function roof3(G){G3.rdg=new Set();const cm=mat(matCol(roofMat(),roofTei()),{side:THREE.DoubleSide}),wm=mat('#efe7da',{side:THREE.DoubleSide}),em=mat('#2c3038',{side:THREE.DoubleSide}),gm=mat('#33414f',{roughness:.25,metalness:.2}),fm=mat('#e8e4dc');
  for(const f of G.faces){const pos=[];for(let i=1;i<f.P.length-1;i++)for(const p of[f.P[0],f.P[i],f.P[i+1]])pos.push(p[0],p[2],p[1]);
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();const o=new THREE.Mesh(g,f.k==='pan'?(f.col?mat(f.col,{side:THREE.DoubleSide}):cm):f.k==='edge'?em:wm);o.castShadow=true;o.receiveShadow=true;G3.grp.add(o);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();let pm=null;
+  if(f.k==='pan'&&f.U&&f.D&&f.e0){const tx=roofTex(f.mk||roofMat(),f.col||matCol(roofMat(),roofTei())),sl=Math.sqrt(1+(f.t||0)**2),uv=[];for(let i=0;i<pos.length;i+=3){const dx=pos[i]-f.e0[0],dy=pos[i+2]-f.e0[1];uv.push((dx*f.U[0]+dy*f.U[1])/tx.W,(dx*f.D[0]+dy*f.D[1])*sl/tx.H)}g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));pm=tx.m;
+   // gouttière le long de l'égout, faîtage en haut (pente seulement)
+   if(f.t>.05){const vv=f.P.map(p=>(p[0]-f.e0[0])*f.D[0]+(p[1]-f.e0[1])*f.D[1]),lo=Math.min(...vv),hi=Math.max(...vv),E=f.P.filter((p,i)=>vv[i]<lo+.01),R=f.P.filter((p,i)=>vv[i]>hi-.01),srt=L=>L.slice().sort((a,b)=>((a[0]-b[0])*f.U[0]+(a[1]-b[1])*f.U[1])),zg=mat('#9aa1a6',{roughness:.35,metalness:.4});
+    if(E.length>1){const e=srt(E),a=e[0],b=e[e.length-1];cyl([a[0]-f.D[0]*.06,a[2]-.07,a[1]-f.D[1]*.06],[b[0]-f.D[0]*.06,b[2]-.07,b[1]-f.D[1]*.06],.06,zg)}
+    if(R.length>1){const r=srt(R),a=r[0],b=r[r.length-1],k=[a,b].map(p=>p.map(v=>Math.round(v*100)).join()).sort().join('|');G3.rdg=G3.rdg||new Set();if(!G3.rdg.has(k)){G3.rdg.add(k);cyl([a[0],a[2]+.02,a[1]],[b[0],b[2]+.02,b[1]],.075,mat('#'+new THREE.Color(f.col||matCol(roofMat(),roofTei())).multiplyScalar(.8).getHexString(),{roughness:.85}))}}}}
+  const o=new THREE.Mesh(g,pm||(f.k==='pan'?(f.col?mat(f.col,{side:THREE.DoubleSide}):cm):f.k==='edge'?em:wm));o.castShadow=true;o.receiveShadow=true;G3.grp.add(o);
   if(f.k==='pan'){const lp=[];f.P.forEach((p,i)=>{const q=f.P[(i+1)%f.P.length];lp.push(p[0],p[2]+.01,p[1],q[0],q[2]+.01,q[1])});const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));G3.grp.add(new THREE.LineSegments(lg,G3.rl||(G3.rl=new THREE.LineBasicMaterial({color:0x1b1e24}))))}}
  for(const w of roofWins()){const c=winCorners(G,w);if(!c)continue;const ctr=c.reduce((a,p)=>[a[0]+p[0]/4,a[1]+p[1]/4,a[2]+p[2]/4],[0,0,0]);
   for(const[k,m]of[[1,fm],[.82,gm]]){const pos=[];const q=c.map(p=>[ctr[0]+(p[0]-ctr[0])*k,ctr[1]+(p[1]-ctr[1])*k,ctr[2]+(p[2]-ctr[2])*k+(k<1?.012:0)]);for(const[i,j,l]of[[0,1,2],[0,2,3]])for(const p of[q[i],q[j],q[l]])pos.push(p[0],p[2],p[1]);
@@ -345,7 +374,7 @@ export function build3(fit){
   // vue simple d'un niveau coupé : ni ouvertures ni structure ; vue détaillée : tout, à pleine hauteur
   const simple=cut&&v3set().length&&!det;
   if(!xr)for(const it of itemsOf(l.id))isStair(it)?stairs3(it,y):simple?0:struct3(it,y,det?HF:H,HF,wallM,det);
-  if(!xr&&!simple)for(const o of opens(l.id))if(roomsOf(l.id).some(r=>r.type!=='exterieur'&&onWall(o,r))||wallUnder(o)){const ob=opBand(o);opMesh(ob?ob.o:o,y,det?HF:H,det)}
+  if(!xr&&!simple)for(const o of opens(l.id))if(roomsOf(l.id).some(r=>r.type!=='exterieur'&&onWall(o,r))||wallUnder(o)){const ob=opBand(o);opMesh(ob?ob.o:o,y,det?HF:H,det,ob)}
  });
  if(N3())toolsUI();G3.segs=[];{const F=foc3(),Fe=F&&(F.k==='circ'||F.k==='edev')?F:F?{k:'none'}:null,Fp=F&&(F.k==='pt'||F.k==='pdev')?F:F?{k:'none',ids:new Set()}:null;if(S.n3.e)elec3(Y,HH,Fe);if(S.n3.p)plomb3(Y,HH,Fp)}
  ibFlush();

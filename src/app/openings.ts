@@ -35,6 +35,15 @@ export const OK={
 export const OMAT={'':'Non précisé',bois:'Bois',pvc:'PVC',alu:'Aluminium',acier:'Acier',mixte:'Bois-alu'};
 export const OGLZ={'':'Non précisé',simple:'Simple vitrage',double:'Double vitrage',triple:'Triple vitrage'};
 export const OSHUT={'':'Non précisé',aucun:'Aucun',battants:'Volets battants',roulants:'Volets roulants',persiennes:'Persiennes'};
+/** Teintes de menuiserie (RAL courants en secteur protégé) : [code, nom, couleur]. */
+export const OCOL=[['9016','Blanc','#f1f0ea'],['9010','Blanc cassé','#efeadb'],['1015','Ivoire clair','#e6d6b5'],['7035','Gris clair','#c5c7c4'],['7016','Gris anthracite','#383e42'],['7022','Gris terre d\'ombre','#4b4d46'],
+ ['6021','Vert pâle','#89ac76'],['6005','Vert mousse','#2f4538'],['5024','Bleu pastel','#5d9bba'],['5014','Bleu pigeon','#63789a'],['3004','Rouge pourpre','#6d2530'],['8017','Brun chocolat','#44322d'],['bois','Bois naturel (lasure)','#a8743f'],['chene','Chêne foncé','#6a4a2f']];
+/** Teinte par défaut d'après le matériau (une porte d'entrée sans précision : bois). */
+export const defCol=o=>o.mat==='bois'||(!o.mat&&o.kind==='entree')?'bois':o.mat==='alu'||o.mat==='acier'?'7016':'9016';
+export const colHex=c=>(OCOL.find(x=>x[0]===c)||[])[2]||(/^#/.test(c||'')?c:'#d8d8d4');
+export const opCol=o=>o.col||defCol(o);
+export const shutCol=o=>o.colV||opCol(o);
+const colPill=(lab,k,cur,none)=>pillL(lab,'fset',[['of:'+k+':',none],...OCOL.map(([c,n,h])=>['of:'+k+':'+c,n+(/^\d/.test(c)?' · RAL '+c:''),h])],'of:'+k+':'+(cur||''));
 export const opens=lid=>Object.values(C.openings).filter(o=>o.lvl===lid&&inState(opPh(o)));
 // mur le plus proche d'un point : bords des pièces (hors terrasses)
 export function nearWall(p,w,lid=S.lvl,thr){thr=thr||Math.max(.35,18*V.vbP[2]/Math.max(1,$('#stage').clientWidth));let best=null;
@@ -137,7 +146,10 @@ export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.
    ${K.door&&K.hinge?`<div class="pl" title="Poussant gauche : en poussant la porte, ses gonds sont à votre gauche."><span>Gonds</span>${pill('opush',[['l','Poussant gauche'],['r','Poussant droit']],pushLeft(o)?'l':'r')}</div>`:''}</div>`})():''}
  <div class="pills">${pillL('Menuiserie','fset',Object.entries(OMAT).map(([k,v])=>['of:mat:'+k,v]),'of:mat:'+(o.mat||''))}
  ${K.glass?pillL('Vitrage','fset',Object.entries(OGLZ).map(([k,v])=>['of:glz:'+k,v]),'of:glz:'+(o.glz||'')):''}
- ${K.ext?pillL('Volets','fset',Object.entries(OSHUT).map(([k,v])=>['of:shut:'+k,v]),'of:shut:'+(o.shut||'')):''}</div>
+ ${K.glass&&!['verriere','baie','oeil'].includes(o.kind)?pillL('Petits bois','fset',[['of:pb:0','Aucun'],['of:pb:1','1 traverse'],['of:pb:2','2 traverses'],['of:pb:3','3 traverses']],'of:pb:'+(+o.pb||0)):''}
+ ${K.ext?pillL('Volets','fset',Object.entries(OSHUT).map(([k,v])=>['of:shut:'+k,v]),'of:shut:'+(o.shut||'')):''}
+ ${o.kind==='passage'?'':colPill('Teinte','col',o.col,'Selon le matériau ('+(OCOL.find(x=>x[0]===defCol(o))||[])[1]+')')}
+ ${K.ext&&['battants','persiennes','roulants'].includes(o.shut)?colPill('Teinte des volets','colV',o.colV,'Comme la menuiserie'):''}</div>
 
  <div class="fg">
  <label class="full">Notes<textarea class="f" data-of="notes" placeholder="${win?'Simple vitrage bois, volets battants, à motoriser…':'Porte isoplane, serrure 3 points, à décaler…'}">${esc(o.notes||'')}</textarea></label></div>
@@ -153,17 +165,46 @@ export function wallRun(dir,line,a0,a1,H,y,off,wm,rid,ops,h0=0,t=.12){
  let cur=a0;for(const v of iv){if(v.s>cur)seg(cur,v.s,0,H);const s=Math.max(cur,v.s);if(v.e>s){seg(s,v.e,0,Math.min(H,v.b));seg(s,v.e,Math.min(H,v.top),H)}cur=Math.max(cur,v.e)}
  seg(cur,a1,0,H)}
 /** det : vue détaillée, on montre aussi les battants des portes intérieures (ouverts, du côté où ils s'ouvrent). */
-export function opMesh(o,y,H,det){const b=+o.sill||0,top=Math.min(H,b+(+o.h||2));if(top-b<.02)return;const w=+o.w||.8,h=o.dir==='h',k=o.kind,K=OK[k]||OK.porte;
- const sel=o.id===S.selO,glass=()=>mat(sel?'#ff5b1f':'#8fd0f2',{transparent:true,opacity:.5,roughness:.15}),yc=y+(b+top)/2;
- const pane=(m,th,ww=w-.04,hh=top-b,yy=yc,dt=0)=>h?box(ww,hh,th,m,o.x+dt,yy,o.y):box(th,hh,ww,m,o.x,yy,o.y+dt);
- const bar=(dt,m)=>h?box(.05,top-b,.07,m,o.x+dt,yc,o.y):box(.07,top-b,.05,m,o.x,yc,o.y+dt);
- if(k==='entree')pane(mat('#7a4b2e'),.06);
- else if(k==='garage')pane(mat('#c3c7cd'),.06);
- else if(k==='coulissante'){const hg=o.hinge?1:-1,n=(o.side||1)*.09;h?box(w,top-b,.03,mat('#d9cbb0'),o.x+hg*w*.5,yc,o.y+n):box(.03,top-b,w,mat('#d9cbb0'),o.x+n,yc,o.y+hg*w*.5)}
- else if(K.glass){pane(glass(),.03);const fm=mat(k==='verriere'?'#1d1f24':'#ffffff');
-  if(k==='verriere'){const m=Math.max(1,Math.round(w/.35));for(let i=0;i<=m;i++)bar(-w/2+i*w/m,fm);pane(fm,.06,w,.04,b+y+.02);pane(fm,.06,w,.04,top+y-.02);pane(fm,.06,w,.035,yc)}
-  else if(K.sym==='win2')bar(0,fm);
-  else if(k==='baie'){bar(-.03,fm);bar(.03,fm)}}
+/** Ouverture en 3D. ob (façade) : épaisseur T et normale n vers l'extérieur ; la menuiserie est posée en tableau, près du nu extérieur,
+   avec appui, volets ouverts contre la façade, petits bois, panneaux de porte. Teintes : o.col (menuiserie), o.colV (volets). */
+export function opMesh(o,y,H,det,ob){const b=+o.sill||0,top=Math.min(H,b+(+o.h||2));if(top-b<.02)return;const w=+o.w||.8,h=o.dir==='h',k=o.kind,K=OK[k]||OK.porte;
+ const sel=o.id===S.selO,hh=top-b,yc=y+(b+top)/2,ext=!!ob&&!!ob.n,T=ob?ob.T:.1,nn=ext?(h?ob.n[1]:ob.n[0]):1;
+ const fc=sel?'#ff5b1f':colHex(opCol(o)),FM=mat(fc,{roughness:/^(bois|chene)$/.test(opCol(o))?.75:.45}),VM=mat(sel?'#ff5b1f':colHex(shutCol(o)),{roughness:.7});
+ const GL=mat('#9cc3d5',{transparent:true,opacity:.38,roughness:.06,metalness:.15}),DK=mat('#2a2c30',{roughness:.5}),ST=mat('#d9d2c2',{roughness:.95});
+ // d : profondeur dans le mur, comptée depuis le milieu vers l'extérieur ; t : position le long du mur
+ const B=(t,len,yy,ht,d,th,m)=>{const dd=d*nn;if(h)box(len,ht,th,m,o.x+t,yy,o.y+dd);else box(th,ht,len,m,o.x+dd,yy,o.y+t)};
+ const fd=ext?T/2-Math.min(.1,T*.3):0,f=.055,fz=.07;
+ const frame=(m,t0=-w/2,t1=w/2,bot=true)=>{const L=t1-t0,c=(t0+t1)/2;B(t0+f/2,f,yc,hh,fd,fz,m);B(t1-f/2,f,yc,hh,fd,fz,m);B(c,L,y+top-f/2,f,fd,fz,m);if(bot)B(c,L,y+b+f/2,f,fd,fz,m)};
+ const glass=(t0,t1,y0,y1)=>B((t0+t1)/2,t1-t0,(y0+y1)/2,y1-y0,fd,.012,GL);
+ if(k==='verriere'){const n=Math.max(1,Math.round(w/.35)),fm=mat('#1d1f24');glass(-w/2,w/2,y+b,y+top);for(let i=0;i<=n;i++)B(-w/2+i*w/n,.04,yc,hh,0,.05,fm);B(0,w,y+b+.02,.04,0,.05,fm);B(0,w,y+top-.02,.04,0,.05,fm);B(0,w,yc,.035,0,.05,fm);return}
+ if(k==='coulissante'){const hg=o.hinge?1:-1,n=(o.side||1)*.09;B(hg*w*.5,w,yc,hh,n,.03,mat('#d9cbb0'));return}
+ if(k==='passage'||k==='galandage'&&!ext)return;
+ // appui de fenêtre côté extérieur
+ if(ext&&b>.1&&K.glass){const d0=fd-fz/2,d1=T/2+.04;B(0,w+.08,y+b-.025,.05,(d0+d1)/2,d1-d0,ST)}
+ if(K.glass){
+  frame(FM);const n=k==='baie'||K.sym==='win2'?2:1,iw=w-2*f,lw=iw/n,y0=y+b+f,y1=y+top-f,sf=.045;
+  for(let i=0;i<n;i++){const t0=-w/2+f+i*lw,t1=t0+lw,dz=k==='baie'?(i?.02:-.02):0;
+   if(k!=='fixe'&&k!=='oeil'&&k!=='soupirail'){B(t0+sf/2,sf,yc,y1-y0,fd+dz,.06,FM);B(t1-sf/2,sf,yc,y1-y0,fd+dz,.06,FM);B((t0+t1)/2,lw,y0+sf/2+.02,sf+.04,fd+dz,.06,FM);B((t0+t1)/2,lw,y1-sf/2,sf,fd+dz,.06,FM)}
+   glass(t0+sf,t1-sf,y0+sf,y1-sf);
+   // petits bois : demandés (o.pb) ou par défaut sur le bois d'une fenêtre ancienne
+   const pb=o.pb!=null?+o.pb:0;if(pb>0&&k!=='baie'){const rows=pb+1;for(let r=1;r<rows;r++)B((t0+t1)/2,lw-2*sf,y0+sf+(y1-y0-2*sf)*r/rows,.025,fd+.01,.03,FM);if(lw>.45)B((t0+t1)/2,.025,yc,y1-y0-2*sf,fd+.01,.03,FM)}}
+  if(n===2&&k!=='baie')B(0,.03,yc,y1-y0,fd+.02,.075,FM);
+  // volets
+  if(ext&&(o.shut==='battants'||o.shut==='persiennes')){const nv=w<.7?1:2,vw=w/nv,vd=T/2+.025;
+   for(let i=0;i<nv;i++){const s=nv===1?(o.hinge?1:-1):(i?1:-1),c=s*(w/2+vw/2+.02);B(c,vw,yc,hh,vd,.03,VM);
+    if(o.shut==='persiennes'){const nl=Math.floor(hh/.07);for(let j=1;j<nl;j++)B(c,vw-.06,y+b+j*hh/nl,.012,vd+.018,.01,mat('#1b1c1f',{transparent:true,opacity:.35}))}
+    else for(const fy of[.18,.5,.82])B(c,vw-.04,y+b+hh*fy,.09,vd+.02,.015,VM)}}
+  if(ext&&o.shut==='roulants'){const vd=fd+fz/2+.03;B(0,w,y+top-.16,.32,vd-.01,.05,VM);B(-w/2+.02,.035,yc,hh,vd,.04,VM);B(w/2-.02,.035,yc,hh,vd,.04,VM)}
+  return}
+ // portes
+ if(k==='garage'){frame(FM,-w/2,w/2,false);const pm=mat(fc,{roughness:.55});B(0,w-2*f,yc-f/2,hh-f,fd,.05,pm);for(let i=1;i<Math.round(hh/.5);i++)B(0,w-2*f,y+b+i*hh/Math.round(hh/.5),.015,fd+.027,.008,DK);return}
+ if(k==='entree'||ext){frame(FM,-w/2,w/2,false);const pm=mat(fc,{roughness:.6}),iw=w-2*f,lv=K.sym==='leaf2'?2:1,lw=iw/lv;
+  for(let i=0;i<lv;i++){const c=-w/2+f+lw*(i+.5);B(c,lw-.006,yc-f/2,hh-f,fd,.05,pm);
+   // panneaux moulurés (haut vitré pour une porte d'entrée)
+   const px=lw*.3,ph=(hh-f)*.36;B(c,lw-2*px*.5-.12,y+b+(hh-f)*.73,ph,fd+.028,.012,k==='entree'?GL:pm);B(c,lw-.24,y+b+(hh-f)*.27,ph,fd+.028,.012,pm);
+   const hx=c+(lv===2?(i?-1:1):(o.hinge?-1:1))*(lw/2-.08);B(hx,.025,y+b+1.02,.14,fd+.045,.03,DK)}
+  if(ext&&k==='entree')B(0,w+.06,y+b+.01,.03,T/2-.02,.18,ST);
+  return}
  if(det&&(K.sym==='leaf1'&&k!=='entree'||K.sym==='leaf2')){const s=o.side||1,lm=mat(sel?'#ff5b1f':'#d9cbb0',{roughness:.7});
   const leaf=(at,len)=>h?box(.035,top-b,len,lm,o.x+at,yc,o.y+s*len/2):box(len,top-b,.035,lm,o.x+s*len/2,yc,o.y+at);
   if(K.sym==='leaf2'){leaf(-w/2+.02,w/2);leaf(w/2-.02,w/2)}else leaf((o.hinge?1:-1)*(w/2-.02),w-.04)}}

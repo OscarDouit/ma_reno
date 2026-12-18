@@ -114,9 +114,9 @@ function rectRoof(b, zb, cfg, o0 = {}) {
   const A = along ? [x0, x1] : [y0, y1], B = along ? [y0, y1] : [x0, x1], L = A[1] - A[0], W = B[1] - B[0];
   const o = Math.max(0, +cfg.deb || 0), t = Math.tan(Math.max(0, Math.min(75, cfg.type === 'plat' ? 0 : +cfg.pente || 0)) * RAD), th = .22;
   const P = (a, b, z) => along ? [a, b, z] : [b, a, z];
-  const col = ph === 'projet' && cfg.ph !== 'neuf' ? matCol(secMatP(cfg), secTeiP(cfg)) : matCol(cfg.mat, cfg.tei), r = o0.r || 'main', deg = cfg.type === 'plat' ? 0 : +cfg.pente;
+  const col = ph === 'projet' && cfg.ph !== 'neuf' ? matCol(secMatP(cfg), secTeiP(cfg)) : matCol(cfg.mat, cfg.tei), mk = ph === 'projet' && cfg.ph !== 'neuf' ? secMatP(cfg) : cfg.mat, r = o0.r || 'main', deg = cfg.type === 'plat' ? 0 : +cfg.pente;
   const faces = [], pans = [];
-  const pan = (pts, e0, U, D, tt = t) => { const pn = { k: 'pan', P: pts.map(q => P(...q)), e0: P(...e0), U: along ? U : [U[1], U[0]], D: along ? D : [D[1], D[0]], t: tt, li: pans.length, r, col, deg: tt === t ? deg : Math.round(Math.atan(tt) / RAD) }; pans.push(pn); faces.push(pn) };
+  const pan = (pts, e0, U, D, tt = t) => { const pn = { k: 'pan', P: pts.map(q => P(...q)), e0: P(...e0), U: along ? U : [U[1], U[0]], D: along ? D : [D[1], D[0]], t: tt, li: pans.length, r, col, mk, deg: tt === t ? deg : Math.round(Math.atan(tt) / RAD) }; pans.push(pn); faces.push(pn) };
   const wall = pts => faces.push({ k: 'wall', P: pts.map(q => P(...q)), r });
   const zT = zb + th;
   // pas de débord du côté où le toit bute contre un autre pan de toit (o0.cut : côtés x0, x1, y0, y1)
