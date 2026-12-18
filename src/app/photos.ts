@@ -39,7 +39,7 @@ function tiff(v, t) {
   const str = (cnt, vo) => { const p = cnt > 4 ? t + u32(vo) : vo; let s = ''; for (let i = 0; i < cnt - 1 && p + i < v.byteLength; i++) s += String.fromCharCode(v.getUint8(p + i)); return s };
   const out = {}; let gps = 0, exif = 0;
   ifd(t + u32(t + 4), (tag, type, cnt, vo) => { if (tag === 0x8825) gps = t + u32(vo); if (tag === 0x8769) exif = t + u32(vo) });
-  if (exif) ifd(exif, (tag, type, cnt, vo) => { if (tag === 0x9003) out.date = str(cnt, vo) });
+  if (exif) ifd(exif, (tag, type, cnt, vo) => { if (tag === 0x9003) out.date = str(cnt, vo); if (tag === 0xa405 && type === 3) { const f = u16(vo); if (f > 5 && f < 1000) out.f35 = f } });
   if (gps) {
     const g = {};
     ifd(gps, (tag, type, cnt, vo) => {
@@ -74,6 +74,7 @@ async function addPhoto(k, file) {
   const { blob, w, h } = await shrink(file);
   let a; try { a = await CAP.assets.upload(blob) } catch (e) { toast('La photo n\'a pas pu être enregistrée', false); return }
   const old = photos()[k], s = site(), v = { f: { id: a.id, n: file.name.slice(0, 80), z: blob.size }, w, h, d: ex && ex.date ? ex.date.slice(0, 10).replace(/:/g, '-') : '' };
+  if (ex && ex.f35) v.f35 = ex.f35;
   if (ex && ex.lat != null && s) {
     const p = proj(s.lon, s.lat)(ex.lon, ex.lat);
     if (Math.hypot(p[0], p[1]) < 3000) { v.p = [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]; v.a = Math.round(ex.dir != null ? ex.dir : bearing(v.p, houseC())); v.src = ex.dir != null ? 'gps' : 'gps-pos' }

@@ -9,6 +9,7 @@
    - flèche du Nord, échelle graphique, légende et cartouche (projet, maître d'ouvrage, titre,
      phase, échelle, format, date, indice, numéro de planche). */
 import { PV, photoSheet, preparePhotos, pvSvg } from './photos';
+import { insertSheet, prepareInsert } from './insert';
 import { C, S, esc, elevs, levels, roomsOf, meta, rpts, rArea, rlabel, isPoly, rroom } from './state';
 import { TYPES } from './ref';
 import { WT, wallsOf, wallUnder } from './walls';
@@ -493,6 +494,7 @@ export function dossierSpecs(opt = popt(), D = {}) {
   if (site()) add('projet', 'DPC1', () => situSheet({ ...opt, situ: true }, F), 0);
   if (site() && D.dpc2) { add('existant', 'DPC2', () => masseSheet(opt, F), 0); add('projet', 'DPC2', () => masseSheet(opt, F), 0) }
   if (has && D.dpc3) add('projet', 'DPC3', () => sectSheet(opt, F));
+  if (D.dpc6) { const x = insertSheet(DA(F)); if (x) out.push({ ...x, ph: 'projet', code: 'DPC6', north: 0 }) }
   for (const k of ['dpc7', 'dpc8']) if (D[k]) { const x = photoSheet(k, DA(F)); if (x) out.push({ ...x, ph: 'projet', code: PV[k].c, north: 0 }) }
   if (has && D.dpc4) { const fit = ['existant', 'projet'].map(ph => withPhase(ph, () => elevLay(opt, F))).filter(Array.isArray), i0 = [0, 1, 2, 3, 4].find(i => fit.every(f => f[i])), li = i0 == null ? 4 : i0;
     add('existant', 'DPC4', () => elevSheets(opt, F, li)); add('projet', 'DPC4', () => elevSheets(opt, F, li)) }
@@ -500,7 +502,7 @@ export function dossierSpecs(opt = popt(), D = {}) {
 }
 export function dossierPages(opt = popt(), D = {}) {
   const sp = dossierSpecs(opt, D), N = sp.length;
-  return sp.map((x, i) => withPhase(x.ph, () => sheet(x.north === 0 ? { ...opt, north: 0 } : opt, x.sc, i, N, { ...x.p, code: x.code, ph: ['DPC1', 'DPC7', 'DPC8'].includes(x.code) ? '' : PH_LBL[x.ph] })));
+  return sp.map((x, i) => withPhase(x.ph, () => sheet(x.north === 0 ? { ...opt, north: 0 } : opt, x.sc, i, N, { ...x.p, code: x.code, ph: ['DPC1', 'DPC6', 'DPC7', 'DPC8'].includes(x.code) ? '' : PH_LBL[x.ph] })));
 }
 async function savePdf(svgs, fmt, title, file) {
   const F = FMT[fmt] || FMT.A3;
@@ -520,7 +522,7 @@ async function savePdf(svgs, fmt, title, file) {
 /** PDF des plans du dossier de déclaration préalable. */
 export async function downloadDossier(D) {
   const opt = popt(); if (site()) { toast('Chargement du fond de carte…', false); await prepareMaps({ ...opt, situ: true }) }
-  await preparePhotos();
+  await preparePhotos(); await prepareInsert();
   const svgs = dossierPages(opt, D); if (!svgs.length) { toast('Rien à exporter : situez la maison et tracez ses pièces.', false); return }
   const name = meta().name || 'Ma maison';
   await savePdf(svgs, opt.fmt, `${name} — déclaration préalable, pièces graphiques`, `${name} - Dossier DP - pieces DPC.pdf`);

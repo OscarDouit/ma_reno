@@ -37,9 +37,10 @@ import * as sx from './app/sx';
 import * as dossier from './app/dossier';
 import * as cerfa from './app/cerfa';
 import * as photos from './app/photos';
+import * as insert from './app/insert';
 
 setAssetListener(() => save.schedule());
-for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, print, site, qty, pay, guides, select, phase, display, wf, sx, dossier, cerfa, photos, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
+for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, print, site, qty, pay, guides, select, phase, display, wf, sx, dossier, cerfa, photos, insert, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
 start();
 
 // Application installable et utilisable hors ligne (service worker généré au build).
