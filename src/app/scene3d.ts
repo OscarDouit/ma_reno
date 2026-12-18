@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { toolsUI } from './tools';
 import { WT, wallOpens, wallUnder, wallsOf, wlen } from './walls';
 import { V } from './vars';
-import { RMATS, atticH, roofGeom, roofMat, roofWins, winCorners } from './roof';
+import { RMATS, atticH, matCol, roofGeom, roofMat, roofTei, roofWins, winCorners } from './roof';
 
 export const G3={ok:true};
 export function init3(){
@@ -307,7 +307,7 @@ function floorPoly(r,y,m){const P=rpts(r),sh=new THREE.Shape();P.forEach(([x,z],
 function slab(sd,t,h,y0,yc,m,rid){if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UBOX.userData.keep=1}const ux=(sd.b[0]-sd.a[0])/sd.L,uy=(sd.b[1]-sd.a[1])/sd.L;
  DUM.rotation.set(0,-Math.atan2(uy,ux),0);DUM.scale.set(sd.L,h,t);DUM.position.set((sd.a[0]+sd.b[0])/2+sd.n[0]*t/2,yc,(sd.a[1]+sd.b[1])/2+sd.n[1]*t/2);ibAdd(UBOX,m,null,rid||null,true)}
 /** Toiture (roof.ts) : pans à la couleur de la couverture, pignons et acrotères comme les murs, fenêtres de toit. */
-function roof3(G){const cm=mat((RMATS[roofMat()]||RMATS.ardoise)[1],{side:THREE.DoubleSide}),wm=mat('#efe7da',{side:THREE.DoubleSide}),em=mat('#2c3038',{side:THREE.DoubleSide}),gm=mat('#33414f',{roughness:.25,metalness:.2}),fm=mat('#e8e4dc');
+function roof3(G){const cm=mat(matCol(roofMat(),roofTei()),{side:THREE.DoubleSide}),wm=mat('#efe7da',{side:THREE.DoubleSide}),em=mat('#2c3038',{side:THREE.DoubleSide}),gm=mat('#33414f',{roughness:.25,metalness:.2}),fm=mat('#e8e4dc');
  for(const f of G.faces){const pos=[];for(let i=1;i<f.P.length-1;i++)for(const p of[f.P[0],f.P[i],f.P[i+1]])pos.push(p[0],p[2],p[1]);
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();const o=new THREE.Mesh(g,f.k==='pan'?(f.col?mat(f.col,{side:THREE.DoubleSide}):cm):f.k==='edge'?em:wm);o.castShadow=true;o.receiveShadow=true;G3.grp.add(o);
   if(f.k==='pan'){const lp=[];f.P.forEach((p,i)=>{const q=f.P[(i+1)%f.P.length];lp.push(p[0],p[2]+.01,p[1],q[0],q[2]+.01,q[1])});const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));G3.grp.add(new THREE.LineSegments(lg,G3.rl||(G3.rl=new THREE.LineBasicMaterial({color:0x1b1e24}))))}}

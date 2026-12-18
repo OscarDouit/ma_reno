@@ -13,7 +13,27 @@ import { inState } from './phase';
 
 const RAD = Math.PI / 180;
 export const RTYPES = { '2p': '2 pans', '4p': '4 pans (croupes)', '1p': '1 pan (appentis)', plat: 'Toit plat' };
-export const RMATS = { ardoise: ['Ardoise naturelle', '#3d4552'], tuile: ['Tuile terre cuite', '#a4553a'], tuilep: ['Tuile plate', '#8e4b35'], tuileb: ['Tuile béton', '#6f4a40'], zinc: ['Zinc', '#8c949b'], bac: ['Bac acier', '#4b5157'], membrane: ['Membrane (toit plat)', '#5d6168'], vegetal: ['Toiture végétalisée', '#6f8f4f'] };
+/** Couvertures : [libellé, couleur, ancienne valeur gardée pour les maisons existantes mais plus proposée]. Les tuiles par forme, c'est ce que la mairie demande. */
+export const RMATS = {
+  ardoise: ['Ardoise naturelle', '#3d4552'], ardfc: ['Ardoise fibres-ciment', '#42474e'],
+  tuilep: ['Tuile plate (petit moule)', '#8e4b35'], tuilepg: ['Tuile plate grand moule', '#94503a'],
+  tcanal: ['Tuile canal, tige de botte (tuile creuse)', '#b0623f'], tromane: ['Tuile romane', '#a85a3c'],
+  tmeca: ['Tuile mécanique à emboîtement (à côtes, losangée)', '#a4553a'], tflam: ['Tuile flamande, panne', '#9a4e36'],
+  tuileb: ['Tuile béton', '#6f4a40'], tuile: ['Tuile terre cuite (forme à préciser)', '#a4553a', 1],
+  chaume: ['Chaume', '#9b8456'], zinc: ['Zinc', '#8c949b'], bac: ['Bac acier', '#4b5157'], membrane: ['Membrane (toit plat)', '#5d6168'], vegetal: ['Toiture végétalisée', '#6f8f4f'],
+};
+/** Teintes de couverture, proposées selon le matériau. */
+export const RTEI = { rouge: ['Rouge', '#a8492f'], vieilli: ['Rouge vieilli, nuancé', '#93583f'], brun: ['Brun', '#6b4132'], sable: ['Sablé, ocre', '#b98a5b'], ardoise: ['Ardoisé', '#41464f'], noir: ['Noir', '#2c2e32'], naturel: ['Naturel', '#8f979e'], quartz: ['Prépatiné quartz', '#7b8288'], anthra: ['Anthracite', '#3a3e43'] };
+const TEIF = { tuile: ['rouge', 'vieilli', 'brun', 'sable', 'ardoise', 'noir'], ardfc: ['ardoise', 'noir'], zinc: ['naturel', 'quartz', 'anthra'], bac: ['anthra', 'ardoise', 'rouge', 'brun', 'sable'] };
+export const roofTeis = k => TEIF[/^t/.test(k || '') ? 'tuile' : k] || [];
+const okTei = (k, t) => !!t && roofTeis(k).includes(t);
+/** « Tuile romane, rouge vieilli, nuancé ». */
+export const matTxt = (k, t) => (RMATS[k]?.[0] || '') + (okTei(k, t) ? ', ' + RTEI[t][0].toLowerCase() : '');
+export const matCol = (k, t) => (okTei(k, t) ? RTEI[t] : RMATS[k] || RMATS.ardoise)[1];
+/** Couverture et teinte après travaux d'un pan gardé (matP / teiP vides : inchangé). */
+export const secMatP = x => x.matP || x.mat;
+export const secTeiP = x => x.teiP || (x.matP && x.matP !== x.mat ? '' : x.tei || '');
+const secChg = x => (x.matP && x.matP !== x.mat) || (x.teiP && x.teiP !== (x.tei || ''));
 export const RWIN = { '55x78': [.55, .78], '78x98': [.78, .98], '78x118': [.78, 1.18], '78x140': [.78, 1.4], '114x118': [1.14, 1.18], '134x98': [1.34, .98] };
 /** Dimensions d'une fenêtre de toit (largeur, hauteur le long de la pente), tailles du commerce ou sur mesure (sz 'sur', cw / ch en m). */
 export const winDims = w => w && w.sz === 'sur' ? [Math.min(2.5, Math.max(.3, +w.cw || .78)), Math.min(2.5, Math.max(.3, +w.ch || .98))] : RWIN[w && w.sz] || RWIN['78x98'];
@@ -24,15 +44,16 @@ const DEF = { type: '2p', dir: 'auto', flip: false, pente: 40, deb: .45, mat: 'a
 export const roofCfg = () => { const r = { ...DEF, ...(meta().roof || {}) }; if (r.type === 'plat') r.deb = Math.min(r.deb, .1); return r };
 /** Couverture du toit principal dans l'état courant (ou ph). */
 export const roofMat = (ph = S.phase) => { const m = mainSec(); return ph === 'projet' && m && m.matP ? m.matP : m ? m.mat : roofCfg().mat };
+export const roofTei = (ph = S.phase) => { const m = mainSec(); return !m ? '' : ph === 'projet' && m.ph !== 'neuf' ? secTeiP(m) : m.tei || '' };
 const curPh = () => S.phase || 'existant';
 /** Fenêtres de toit visibles dans l'état courant. */
 export const roofWins = (ph = curPh()) => roofCfg().win.filter(w => inState(w.ph || 'garde', ph));
 /** La toiture change-t-elle entre existant et projet ? */
 export function roofChanges() {
   const c = roofCfg(), nw = c.win.filter(w => w.ph === 'neuf'), dw = c.win.filter(w => w.ph === 'demol'), SC = roofSecs(), m = mainSec();
-  const matS = SC.filter(x => x.ph !== 'neuf' && x.ph !== 'demol' && x.matP && x.matP !== x.mat);
+  const matS = SC.filter(x => x.ph !== 'neuf' && x.ph !== 'demol' && secChg(x));
   const secs = SC.filter(x => x.ph === 'demol' || (x.ph === 'neuf' && !x.ext));
-  return { neuf: nw, demol: dw, mat: matS.length > 0, matS, secs, main: !!(m && m.matP && m.matP !== m.mat), any: nw.length + dw.length + matS.length + secs.length > 0 };
+  return { neuf: nw, demol: dw, mat: matS.length > 0, matS, secs, main: !!(m && m.ph !== 'neuf' && secChg(m)), any: nw.length + dw.length + matS.length + secs.length > 0 };
 }
 
 /** Niveau de combles : sous le toit (nom « Combles » / « Grenier », ou pièces toutes sous rampants ou de type combles). */
@@ -93,7 +114,7 @@ function rectRoof(b, zb, cfg, o0 = {}) {
   const A = along ? [x0, x1] : [y0, y1], B = along ? [y0, y1] : [x0, x1], L = A[1] - A[0], W = B[1] - B[0];
   const o = Math.max(0, +cfg.deb || 0), t = Math.tan(Math.max(0, Math.min(75, cfg.type === 'plat' ? 0 : +cfg.pente || 0)) * RAD), th = .22;
   const P = (a, b, z) => along ? [a, b, z] : [b, a, z];
-  const col = (RMATS[ph === 'projet' && cfg.matP ? cfg.matP : cfg.mat] || RMATS.ardoise)[1], r = o0.r || 'main', deg = cfg.type === 'plat' ? 0 : +cfg.pente;
+  const col = ph === 'projet' && cfg.ph !== 'neuf' ? matCol(secMatP(cfg), secTeiP(cfg)) : matCol(cfg.mat, cfg.tei), r = o0.r || 'main', deg = cfg.type === 'plat' ? 0 : +cfg.pente;
   const faces = [], pans = [];
   const pan = (pts, e0, U, D, tt = t) => { const pn = { k: 'pan', P: pts.map(q => P(...q)), e0: P(...e0), U: along ? U : [U[1], U[0]], D: along ? D : [D[1], D[0]], t: tt, li: pans.length, r, col, deg: tt === t ? deg : Math.round(Math.atan(tt) / RAD) }; pans.push(pn); faces.push(pn) };
   const wall = pts => faces.push({ k: 'wall', P: pts.map(q => P(...q)), r });

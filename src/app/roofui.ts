@@ -10,7 +10,7 @@
 import { S, esc, elevs, levels, meta, roomsOf, rpts, uid, toU, fromU, unit, ust } from './state';
 import { commit, put } from './save';
 import { PH_COL, newPh, phase, pillL } from './phase';
-import { RMATS, RTYPES, RWIN, ROOFLIVE, atticH, baseZ, topLevel, mainSec, panAt, roofCfg, roofChanges, roofDrawn, roofGeom, roofSecs, roofWins, toPan, winCorners, fromPan, winDims, winLabel, winPos, winMove, zOn } from './roof';
+import { RMATS, RTEI, matCol, matTxt, roofTeis, secMatP, secTeiP, RTYPES, RWIN, ROOFLIVE, atticH, baseZ, topLevel, mainSec, panAt, roofCfg, roofChanges, roofDrawn, roofGeom, roofSecs, roofWins, toPan, winCorners, fromPan, winDims, winLabel, winPos, winMove, zOn } from './roof';
 import { wallModel } from './thick';
 import { footprintPlan } from './site';
 import { show } from './display';
@@ -39,10 +39,10 @@ const hidden = () => phase() === 'projet' ? 'demol' : 'neuf';
 export function roofSummary() {
   const SC = roofSecs().filter(x => x.ph !== 'demol'), c = roofCfg(), n = c.win.length, ch = roofChanges(), m = mainSec();
   const forme = SC.length > 1 ? `${SC.length} pans de toit` : m ? RTYPES[m.type] + (m.type !== 'plat' ? ' ' + m.pente + '°' : '') : '';
-  const mat = m ? (RMATS[m.mat]?.[0] || '').toLowerCase() + (ch.mat ? ' → ' + (RMATS[ch.matS[0].matP]?.[0] || '').toLowerCase() : '') : '';
+  const mat = m ? matTxt(m.mat, m.tei).toLowerCase() + (ch.mat ? ' → ' + matTxt(secMatP(ch.matS[0]), secTeiP(ch.matS[0])).toLowerCase() : '') : '';
   return [forme, mat, n ? `${n} fenêtre${n > 1 ? 's' : ''} de toit${ch.neuf.length ? ` (${ch.neuf.length} à créer)` : ''}` : ''].filter(Boolean).join(' · ');
 }
-const secLine = x => [RTYPES[x.type]?.replace(/ \(.*\)/, ''), x.type !== 'plat' ? x.pente + '°' : '', (RMATS[x.matP && x.ph === 'garde' && phase() === 'projet' ? x.matP : x.mat]?.[0] || '').toLowerCase()].filter(Boolean).join(' · ');
+const secLine = x => [RTYPES[x.type]?.replace(/ \(.*\)/, ''), x.type !== 'plat' ? x.pente + '°' : '', (x.ph === 'garde' && phase() === 'projet' ? matTxt(secMatP(x), secTeiP(x)) : matTxt(x.mat, x.tei)).toLowerCase()].filter(Boolean).join(' · ');
 
 /** Flèches de pente (vers le bas) et angle, au centre de chaque pan. */
 function arrows(G, q, col, fs, halo = '') {
@@ -270,8 +270,8 @@ function makeAttic() {
 const LOW = { auto: ['Automatique (adossé)', 'auto', false], n: ['En haut du plan', 'x', false], s: ['En bas du plan', 'x', true], w: ['À gauche', 'y', false], e: ['À droite', 'y', true] };
 const lowOf = x => (x.dir || 'auto') === 'auto' ? 'auto' : x.dir === 'x' ? (x.flip ? 's' : 'n') : (x.flip ? 'e' : 'w');
 export function vRoofEd() {
-  const ro = S.ro, SC = roofSecs(), s = SELS && SC.find(x => x.id === SELS), w = SEL && roofCfg().win.find(x => x.id === SEL), mats = Object.entries(RMATS).map(([k, [n, h]]) => [k, n, h]), pj = phase() === 'projet';
-  const row = x => `<button class="rsr${x.id === SELS ? ' on' : ''}" data-rsel="${esc(x.id)}"><i style="background:${(RMATS[x.mat] || RMATS.ardoise)[1]}"></i><span><b>${esc(x.n || 'Pan de toit')}</b><small>${esc(secLine(x))}</small></span>${x.ph !== 'garde' ? `<em style="--c:${PH_COL[x.ph]}">${SPH[x.ph]}</em>` : ''}</button>`;
+  const ro = S.ro, SC = roofSecs(), s = SELS && SC.find(x => x.id === SELS), w = SEL && roofCfg().win.find(x => x.id === SEL), mats = Object.entries(RMATS).filter(([k, v]) => !v[2] || (s && (s.mat === k || s.matP === k))).map(([k, [n, h]]) => [k, n, h]), teis = (k, key, none) => roofTeis(k).length ? pillL(key === 'tei' ? 'Teinte' : 'Teinte après travaux', 'rsf', [[key + ':', none], ...roofTeis(k).map(t => [key + ':' + t, RTEI[t][0], RTEI[t][1]])], key + ':' + ((s && s[key]) || '')) : '', pj = phase() === 'projet';
+  const row = x => `<button class="rsr${x.id === SELS ? ' on' : ''}" data-rsel="${esc(x.id)}"><i style="background:${matCol(x.mat, x.tei)}"></i><span><b>${esc(x.n || 'Pan de toit')}</b><small>${esc(secLine(x))}</small></span>${x.ph !== 'garde' ? `<em style="--c:${PH_COL[x.ph]}">${SPH[x.ph]}</em>` : ''}</button>`;
   let ed = '';
   if (s) {
     const f = (k, v) => `${k}:${v}`;
@@ -284,7 +284,8 @@ export function vRoofEd() {
     ${s.type !== 'plat' ? `<label class="rfr"><span>${s.type === '2p' && s.rid != null && Math.abs(+s.rid - .5) > .005 ? 'Pente du côté court' : 'Pente'} <b data-rfl="pente">${s.pente}°</b></span><input type="range" min="3" max="60" step="1" value="${s.pente}" data-rss="pente"${ro ? ' disabled' : ''}></label>
     <label class="rfr"><span>Débord <b data-rfl="deb">${String(s.deb).replace('.', ',')} m</b></span><input type="range" min="0" max="1" step=".05" value="${s.deb}" data-rss="deb"${ro ? ' disabled' : ''}></label>
     ${(() => { const za = Math.round(baseZ(s) * 20) / 20, z = s.zb != null && s.zb !== '' ? +s.zb : za; return `<label class="rfr"><span>Base du toit <b data-rfl="zb">${fz(z)}</b>${s.zb != null && s.zb !== '' && !ro ? ' <button class="lnk" data-rszauto>Automatique</button>' : ' <small>automatique</small>'}</span><input type="range" min="${Math.max(.5, za - 3).toFixed(2)}" max="${(za + 4).toFixed(2)}" step=".05" value="${z}" data-rss="zb"${ro ? ' disabled' : ''}></label><p class="note" style="margin:-4px 0 0">Hauteur des murs sous ce toit, depuis le sol du rez-de-chaussée. Montez-la pour un volume plus haut que le reste (longère, grange) : le mur qui dépasse se dessine sur les façades.</p>` })()}` : ''}
-    <div class="pills">${s.ph === 'neuf' ? pillL('Couverture', 'rsf', mats.map(([k, n, h]) => [f('mat', k), n, h]), f('mat', s.mat)) : pillL('Couverture existante', 'rsf', mats.map(([k, n, h]) => [f('mat', k), n, h]), f('mat', s.mat)) + pillL('Après travaux', 'rsf', [['matP:', 'Inchangée'], ...mats.map(([k, n, h]) => [f('matP', k), n, h])], f('matP', s.matP || ''))}</div>
+    <div class="pills">${s.ph === 'neuf' ? pillL('Couverture', 'rsf', mats.map(([k, n, h]) => [f('mat', k), n, h]), f('mat', s.mat)) + teis(s.mat, 'tei', 'Non précisée') : pillL('Couverture existante', 'rsf', mats.map(([k, n, h]) => [f('mat', k), n, h]), f('mat', s.mat)) + teis(s.mat, 'tei', 'Non précisée') + pillL('Après travaux', 'rsf', [['matP:', 'Inchangée'], ...mats.map(([k, n, h]) => [f('matP', k), n, h])], f('matP', s.matP || '')) + teis(secMatP(s), 'teiP', s.matP && s.matP !== s.mat ? 'Non précisée' : 'Inchangée')}</div>
+    ${RMATS[s.mat]?.[2] ? '<p class="note" style="margin:4px 0 0">Précisez la forme de la tuile (plate, canal, romane, mécanique…) : c\'est ce que la mairie demande.</p>' : ''}
     ${ro ? '' : `<button class="lnk dz" data-rsdel>${pj && s.ph === 'garde' ? 'Ce toit sera déposé (à supprimer)' : 'Supprimer ce pan de toit'}</button>`}</div>`;
   }
   const wed = w && !ro ? winEd(w) : '';
@@ -407,7 +408,8 @@ export function init() {
       const [k, v] = p.dataset.rsf.split(':'); let patch = { [k]: v };
       if (k === 'low') { const [, dir, flip] = LOW[v]; patch = { dir, flip } }
       if (k === 'type') { const s = secById(SELS); patch.dir = 'auto'; patch.flip = false; if (v === '1p' && s.pente > 25) patch.pente = 15; if ((v === '2p' || v === '4p') && s.pente < 20) patch.pente = 40 }
-      if (k === 'ph' && v === 'neuf') patch.matP = '';
+      if (k === 'ph' && v === 'neuf') { patch.matP = ''; patch.teiP = '' }
+      { const s0 = secById(SELS); if (k === 'mat' && !roofTeis(v).includes(s0.tei)) patch.tei = ''; if (k === 'matP' && !roofTeis(v || s0.mat).includes(s0.teiP)) patch.teiP = '' }
       saveSecs(editable().map(x => x.id === SELS ? { ...x, ...patch } : x), 'Pan de toit modifié'); both(); return
     }
     if (e.target.closest('[data-rsdel]') && SELS) {

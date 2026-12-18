@@ -8,7 +8,7 @@
 import { C, S, esc, levels, meta, roomsOf } from './state';
 import { commit, put, toast } from './save';
 import { site } from './site';
-import { RMATS, RTYPES, roofCfg, roofChanges, winLabel } from './roof';
+import { RMATS, RTYPES, matTxt, roofCfg, roofChanges, secMatP, secTeiP, winLabel } from './roof';
 import { opPh } from './phase';
 import { OK } from './openings';
 import { OMAT } from './openings';
@@ -41,8 +41,10 @@ export function autoDesc(F, V) {
   { const rc = roofChanges(), c = roofCfg();
     if (rc.neuf.length) parts.push(`création de ${pl(rc.neuf.length, 'fenêtre de toit', 'fenêtres de toit')} (${[...new Set(rc.neuf.map(w => winLabel(w)))].join(', ')} cm)`);
     if (rc.demol.length) parts.push(`suppression de ${pl(rc.demol.length, 'fenêtre de toit', 'fenêtres de toit')}`);
-    if (rc.mat) parts.push(`réfection de la couverture en ${[...new Set(rc.matS.map(x => (RMATS[x.matP]?.[0] || '').toLowerCase()))].join(' et ')}`);
-    for (const x of rc.secs) parts.push(x.ph === 'neuf' ? `création d'une toiture ${RTYPES[x.type] ? RTYPES[x.type].toLowerCase().replace(/ \(.*\)/, '') : ''} en ${(RMATS[x.mat]?.[0] || '').toLowerCase()}${x.type !== 'plat' ? `, pente ${x.pente}°` : ''}${x.n ? ` (${x.n})` : ''}` : `dépose de la toiture${x.n ? ` (${x.n})` : ''}`);
+    if (rc.mat) { const re = rc.matS.filter(x => x.matP && x.matP !== x.mat), te = rc.matS.filter(x => !(x.matP && x.matP !== x.mat));
+      if (re.length) parts.push(`réfection de la couverture en ${[...new Set(re.map(x => matTxt(secMatP(x), secTeiP(x)).toLowerCase()))].join(' et ')}`);
+      if (te.length) parts.push(`couverture en ${[...new Set(te.map(x => matTxt(x.mat, secTeiP(x)).toLowerCase()))].join(' et ')} (changement de teinte)`) }
+    for (const x of rc.secs) parts.push(x.ph === 'neuf' ? `création d'une toiture ${RTYPES[x.type] ? RTYPES[x.type].toLowerCase().replace(/ \(.*\)/, '') : ''} en ${matTxt(x.mat, x.tei).toLowerCase()}${x.type !== 'plat' ? `, pente ${x.pente}°` : ''}${x.n ? ` (${x.n})` : ''}` : `dépose de la toiture${x.n ? ` (${x.n})` : ''}`);
     if (V.toit && !rc.any) parts.push('modification de la toiture') }
   const t = parts.join(' ; ');
   return t ? `Travaux sur une maison individuelle existante : ${t}.` : 'Travaux sur une maison individuelle existante.';

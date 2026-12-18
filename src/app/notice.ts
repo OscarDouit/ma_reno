@@ -16,7 +16,7 @@ import { opSides, sideName } from './elev';
 import { site } from './site';
 import { decl, parcels, autoDesc } from './cerfa';
 import { urba, PROT } from './urba';
-import { RMATS, roofCfg, roofChanges, mainSec, winLabel } from './roof';
+import { RMATS, matTxt, roofCfg, roofChanges, mainSec, secMatP, secTeiP, winLabel } from './roof';
 
 export const NOTE = () => ({ g: {}, p: {}, m: null, who: 'entreprise', start: '', dur: '', free: '', ...((meta().dp || {}).notice || {}) });
 const saveN = (fn, msg = '') => { const M = meta(), dp = M.dp || {}, n = NOTE(); fn(n); commit(msg, () => put('meta', { ...M, id: 'house', dp: { ...dp, notice: n } })) };
@@ -29,9 +29,10 @@ export const TEINTES = [
 export const teinteTxt = c => { const t = TEINTES.find(x => x[0] === c); return !c ? '' : t ? (/^\d/.test(t[0]) ? `${t[1]} (RAL ${t[0]})` : t[1]) : c };
 
 /** Postes de la notice hors menuiseries : choix d'existant, de projet, et précision. */
+const TOITS = () => Object.values(RMATS).filter(v => !v[2]).map(v => v[0]);
 export const POSTES = [
   { k: 'fac', n: 'Façades', ex: ['Enduit', 'Pierre apparente', 'Brique', 'Bardage bois', 'Moellons enduits'], pr: ['Inchangées', 'Ravalement à l\'identique', 'Enduit à la chaux, finition talochée', 'Enduit à la chaux, finition grattée', 'Rejointoiement de la pierre à la chaux', 'Bardage bois', 'Isolation par l\'extérieur + enduit'], ph: 'teinte d\'enduit, ex. sable ocré' },
-  { k: 'toit', n: 'Toiture', ex: ['Ardoise naturelle', 'Tuile terre cuite plate', 'Tuile terre cuite canal', 'Tuile mécanique', 'Zinc', 'Bac acier'], pr: ['Inchangée', 'Réfection à l\'identique', 'Ardoise naturelle', 'Tuile terre cuite plate', 'Tuile terre cuite canal', 'Zinc à joint debout'], ph: 'fenêtre de toit encastrée, pose…' },
+  { k: 'toit', n: 'Toiture', ex: TOITS(), pr: ['Inchangée', 'Réfection à l\'identique', ...TOITS()], ph: 'fenêtre de toit encastrée, pose…' },
   { k: 'zing', n: 'Gouttières et descentes', ex: ['Zinc', 'Cuivre', 'Aluminium', 'PVC'], pr: ['Inchangées', 'Zinc naturel', 'Cuivre', 'Aluminium laqué', 'PVC'], ph: 'demi-rondes, sur crochets…' },
   { k: 'clot', n: 'Clôture et portail', ex: ['Mur maçonné', 'Grille', 'Haie', 'Grillage', 'Aucune'], pr: ['Inchangés', 'Mur enduit comme la façade', 'Grille métallique peinte', 'Portail bois plein', 'Haie d\'essences locales'], ph: 'hauteur, teinte…' },
   { k: 'ext', n: 'Extension', ex: [], pr: ['Maçonnerie enduite comme la maison', 'Ossature bois et bardage', 'Véranda aluminium et vitrage', 'Pierre en parement'], ph: 'couverture, teinte, menuiseries…', only: F => F.sdpCree > 0 || F.empCree > 0 },
@@ -133,9 +134,9 @@ export function noticeRows(F) {
       `${g.st === 'neuf' ? 'Création' : 'Remplacement'}${carac ? ' : ' + carac : ''}`, [teinteTxt(n.col), n.det].filter(Boolean).join('\n')]);
   }
   const rc = roofChanges(), rf = mainSec() || roofCfg();
-  if (rc.neuf.length) rows.push([`Fenêtres de toit (${rc.neuf.length})\n${[...new Set(rc.neuf.map(w => winLabel(w, ' x ') + ' cm'))].join(', ')}`, RMATS[rf.mat]?.[0] || 'Couverture', 'Création : fenêtres de toit encastrées dans le plan de la couverture', N.p.velux?.col || 'Cadre gris anthracite, sans volet extérieur apparent']);
+  if (rc.neuf.length) rows.push([`Fenêtres de toit (${rc.neuf.length})\n${[...new Set(rc.neuf.map(w => winLabel(w, ' x ') + ' cm'))].join(', ')}`, matTxt(rf.mat, rf.tei) || 'Couverture', 'Création : fenêtres de toit encastrées dans le plan de la couverture', N.p.velux?.col || 'Cadre gris anthracite, sans volet extérieur apparent']);
   if (rc.demol.length) rows.push([`Fenêtres de toit supprimées (${rc.demol.length})`, 'Fenêtres de toit', 'Couverture refaite à l\'identique', '']);
-  for (const p of POSTES.filter(p => !p.only || p.only(F))) { const v = { ...(p.k === 'toit' ? { ex: RMATS[rf.mat]?.[0], pr: rc.mat ? RMATS[(rc.matS[0] || rf).matP]?.[0] : '' } : {}), ...(N.p[p.k] || {}) }; if (!v.pr && !v.ex) continue; rows.push([p.n, v.ex || '-', v.pr || '-', v.col || '']) }
+  for (const p of POSTES.filter(p => !p.only || p.only(F))) { const v = { ...(p.k === 'toit' ? { ex: matTxt(rf.mat, rf.tei), pr: rc.mat ? matTxt(secMatP(rc.matS[0]), secTeiP(rc.matS[0])) : '' } : {}), ...(N.p[p.k] || {}) }; if (!v.pr && !v.ex) continue; rows.push([p.n, v.ex || '-', v.pr || '-', v.col || '']) }
   return rows;
 }
 
