@@ -79,14 +79,21 @@ function rectRoof(b, zb, cfg, o0 = {}) {
   const P = (a, b, z) => along ? [a, b, z] : [b, a, z];
   const col = (RMATS[ph === 'projet' && cfg.matP ? cfg.matP : cfg.mat] || RMATS.ardoise)[1], r = o0.r || 'main', deg = cfg.type === 'plat' ? 0 : +cfg.pente;
   const faces = [], pans = [];
-  const pan = (pts, e0, U, D) => { const pn = { k: 'pan', P: pts.map(q => P(...q)), e0: P(...e0), U: along ? U : [U[1], U[0]], D: along ? D : [D[1], D[0]], t, li: pans.length, r, col, deg }; pans.push(pn); faces.push(pn) };
+  const pan = (pts, e0, U, D, tt = t) => { const pn = { k: 'pan', P: pts.map(q => P(...q)), e0: P(...e0), U: along ? U : [U[1], U[0]], D: along ? D : [D[1], D[0]], t: tt, li: pans.length, r, col, deg: tt === t ? deg : Math.round(Math.atan(tt) / RAD) }; pans.push(pn); faces.push(pn) };
   const wall = pts => faces.push({ k: 'wall', P: pts.map(q => P(...q)), r });
   const zT = zb + th;
+  // pas de débord du côté où le toit bute contre un autre pan de toit (o0.cut : côtés x0, x1, y0, y1)
+  const cut = o0.cut || {}, cA = along ? [cut.x0, cut.x1] : [cut.y0, cut.y1], cB = along ? [cut.y0, cut.y1] : [cut.x0, cut.x1];
+  const oa0 = cA[0] ? 0 : o, oa1 = cA[1] ? 0 : o, ob0 = cB[0] ? 0 : o, ob1 = cB[1] ? 0 : o;
   let ridge = zT, eave = zT - o * t, bm = (B[0] + B[1]) / 2;
   if (cfg.type === '2p') {
-    ridge = zT + W / 2 * t;
-    pan([[A[0] - o, B[0] - o, eave], [A[1] + o, B[0] - o, eave], [A[1] + o, bm, ridge], [A[0] - o, bm, ridge]], [A[0] - o, B[0] - o, eave], [1, 0], [0, 1]);
-    pan([[A[1] + o, B[1] + o, eave], [A[0] - o, B[1] + o, eave], [A[0] - o, bm, ridge], [A[1] + o, bm, ridge]], [A[1] + o, B[1] + o, eave], [-1, 0], [0, -1]);
+    // faîtage décalé (toit dissymétrique) : égouts à la même hauteur, la pente réglée vaut pour le côté le plus court
+    const f = Math.max(.15, Math.min(.85, cfg.rid != null && cfg.rid !== '' ? +cfg.rid : .5)); bm = B[0] + W * f;
+    const w0 = bm - B[0], w1 = B[1] - bm, hR = Math.min(w0, w1) * t, t0 = hR / w0, t1 = hR / w1;
+    const e0 = zT - ob0 * t0, e1 = zT - ob1 * t1;
+    ridge = zT + hR; eave = Math.min(e0, e1);
+    pan([[A[0] - oa0, B[0] - ob0, e0], [A[1] + oa1, B[0] - ob0, e0], [A[1] + oa1, bm, ridge], [A[0] - oa0, bm, ridge]], [A[0] - oa0, B[0] - ob0, e0], [1, 0], [0, 1], t0);
+    pan([[A[1] + oa1, B[1] + ob1, e1], [A[0] - oa0, B[1] + ob1, e1], [A[0] - oa0, bm, ridge], [A[1] + oa1, bm, ridge]], [A[1] + oa1, B[1] + ob1, e1], [-1, 0], [0, -1], t1);
     for (const a of A) wall([[a, B[0], zb], [a, bm, ridge - th], [a, B[1], zb]]);
   } else if (cfg.type === '4p') {
     const h = Math.min(L, W) / 2; ridge = zT + h * t;
@@ -96,9 +103,10 @@ function rectRoof(b, zb, cfg, o0 = {}) {
     pan([[A[0] - o, B[1] + o, eave], [A[0] - o, B[0] - o, eave], [r0, bm, ridge]], [A[0] - o, B[1] + o, eave], [0, -1], [1, 0]);
     pan([[A[1] + o, B[0] - o, eave], [A[1] + o, B[1] + o, eave], [r1, bm, ridge]], [A[1] + o, B[0] - o, eave], [0, 1], [-1, 0]);
   } else if (cfg.type === '1p') {
-    const lo = flip ? B[1] : B[0], hi = flip ? B[0] : B[1], s = flip ? -1 : 1, zh = zT + W * t, oh = adj && cfg.dir === 'auto' ? 0 : o;
-    ridge = zh + oh * t; bm = hi;
-    pan([[A[0] - o, lo - s * o, eave], [A[1] + o, lo - s * o, eave], [A[1] + o, hi + s * oh, ridge], [A[0] - o, hi + s * oh, ridge]], [s > 0 ? A[0] - o : A[1] + o, lo - s * o, eave], [s, 0], [0, s]);
+    const lo = flip ? B[1] : B[0], hi = flip ? B[0] : B[1], s = flip ? -1 : 1, zh = zT + W * t, ol = (flip ? cB[1] : cB[0]) ? 0 : o, oh = (adj && cfg.dir === 'auto') || (flip ? cB[0] : cB[1]) ? 0 : o;
+    eave = zT - ol * t; ridge = zh + oh * t; bm = hi;
+    const a0 = A[0] - oa0, a1 = A[1] + oa1;
+    pan([[a0, lo - s * ol, eave], [a1, lo - s * ol, eave], [a1, hi + s * oh, ridge], [a0, hi + s * oh, ridge]], [s > 0 ? a0 : a1, lo - s * ol, eave], [s, 0], [0, s]);
     for (const a of A) wall([[a, lo, zb], [a, hi, zh - th], [a, hi, zb]]);
     if (!oh || !adj) wall([[A[0], hi, zb], [A[1], hi, zb], [A[1], hi, zh - th], [A[0], hi, zh - th]]);
   } else {
@@ -111,7 +119,7 @@ function rectRoof(b, zb, cfg, o0 = {}) {
   if (cfg.type !== 'plat') for (const f of pans) f.P.forEach((p, i) => { const q = f.P[(i + 1) % f.P.length]; if (cnt[key(p, q)] > 1) return; faces.push({ k: 'edge', P: [p, q, [q[0], q[1], q[2] - th], [p[0], p[1], p[2] - th]], r }) });
   // toit monté plus haut que les murs dessous (longère, grange) : murs prolongés jusqu'à sa base
   if (o0.zw != null && zb - o0.zw > .02) { const z0 = o0.zw; for (const [p, q] of [[[x0, y0], [x1, y0]], [[x1, y0], [x1, y1]], [[x1, y1], [x0, y1]], [[x0, y1], [x0, y0]]]) faces.push({ k: 'wall', P: [[p[0], p[1], z0], [q[0], q[1], z0], [q[0], q[1], zb], [p[0], p[1], zb]], r }) }
-  return { faces, pans, along, A, B, o, t, th, zb, eave, ridge, top: ridge, bm, type: cfg.type, pente: deg, box: { x0: x0 - o, x1: x1 + o, y0: y0 - o, y1: y1 + o } };
+  return { faces, pans, along, A, B, o, t, th, zb, eave, ridge, top: ridge, bm, type: cfg.type, pente: deg, box: { x0: x0 - (cut.x0 ? 0 : o), x1: x1 + (cut.x1 ? 0 : o), y0: y0 - (cut.y0 ? 0 : o), y1: y1 + (cut.y1 ? 0 : o) } };
 }
 
 // ------------------------------------------------------------------ pans de toit (sections)
@@ -156,12 +164,20 @@ function adjOf(x, SC, zb, Z) {
   let adj = null, best = 1; for (const [k, f] of Object.entries(side)) { const n = [.15, .35, .5, .65, .85].filter(t => O.some(Q => inPoly2(f(t), Q))).length; if (n > best) { best = n; adj = k } }
   return adj;
 }
+/** Côtés d'un pan qui touchent un autre pan (jonction : pas de débord de ce côté). */
+function cutsOf(x, SC) {
+  const c = {}, ov = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0) > .3, e = .06;
+  for (const y of SC) { if (y === x) continue;
+    if (ov(x.y0, x.y1, y.y0, y.y1)) { if (Math.abs(x.x1 - y.x0) < e) c.x1 = true; if (Math.abs(x.x0 - y.x1) < e) c.x0 = true }
+    if (ov(x.x0, x.x1, y.x0, y.x1)) { if (Math.abs(x.y1 - y.y0) < e) c.y1 = true; if (Math.abs(x.y0 - y.y1) < e) c.y0 = true } }
+  return c;
+}
 /** Géométrie complète : pan principal (champs eave, ridge… de celui-ci) + autres pans ; faces et pans de tous. */
 export function roofGeom() {
   const top = topLevel(); if (!top) return null;
   const SC = roofSecs().filter(x => inState(x.ph || 'garde', curPh()) && x.x1 - x.x0 > .2 && x.y1 - x.y0 > .2); if (!SC.length) return null;
   const Z = {}, ZA = {}; for (const x of SC) { ZA[x.id] = baseZ(x); Z[x.id] = x.zb != null && x.zb !== '' ? +x.zb : ZA[x.id] }
-  const parts = SC.map(x => { const zb = Z[x.id], adj = x.type === '1p' && (x.dir || 'auto') === 'auto' ? (x.adj !== undefined && !roofDrawn() ? x.adj : adjOf(x, SC, zb, Z)) : null; return { r: x.id, n: x.n || 'Pan de toit', s: x, a: { adj }, G: rectRoof(x, zb, x, { r: x.id, adj, zw: ZA[x.id] }) } })
+  const parts = SC.map(x => { const zb = Z[x.id], adj = x.type === '1p' && (x.dir || 'auto') === 'auto' ? (x.adj !== undefined && !roofDrawn() ? x.adj : adjOf(x, SC, zb, Z)) : null; return { r: x.id, n: x.n || 'Pan de toit', s: x, a: { adj }, G: rectRoof(x, zb, x, { r: x.id, adj, zw: ZA[x.id], cut: cutsOf(x, SC) }) } })
     .sort((p, q) => area4(q.s) - area4(p.s));
   const M = parts[0].G, faces = parts.flatMap(p => p.G.faces), pans = parts.flatMap(p => p.G.pans); pans.forEach((p, i) => p.i = i);
   const box = { x0: Math.min(...parts.map(p => p.G.box.x0)), x1: Math.max(...parts.map(p => p.G.box.x1)), y0: Math.min(...parts.map(p => p.G.box.y0)), y1: Math.max(...parts.map(p => p.G.box.y1)) };

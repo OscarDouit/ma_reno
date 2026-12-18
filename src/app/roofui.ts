@@ -16,6 +16,8 @@ import { footprintPlan } from './site';
 
 const saveR = (v, msg = '') => { const M = meta(); commit(msg, () => put('meta', { ...M, id: 'house', roof: { ...(M.roof || {}), ...v } })) };
 const WPH = { garde: 'Existante', neuf: 'À créer', demol: 'À supprimer' };
+/** « Au milieu » ou « 1,20 m vers le haut du plan ». */
+const ridTxt = (f, W, d) => { const e = (f - .5) * W; return Math.abs(e) < .03 ? 'au milieu' : `${Math.abs(e).toFixed(2).replace('.', ',')} m vers ${d === 'x' ? (e < 0 ? 'le haut du plan' : 'le bas du plan') : (e < 0 ? 'la gauche' : 'la droite')}` };
 const fz = v => (+v).toFixed(2).replace('.', ',') + ' m';
 const SPH = { garde: 'Existant', neuf: 'À créer', demol: 'À supprimer' };
 let ADD = null, SEL = null, SELS = null, dr = null;
@@ -130,7 +132,8 @@ export function vRoofEd() {
     ${s.type === '2p' ? pillL('Faîtage', 'rsf', [['dir:auto', 'Dans la longueur'], ['dir:x', 'Gauche – droite'], ['dir:y', 'Haut – bas']], f('dir', s.dir || 'auto')) : ''}
     ${s.type === '1p' ? pillL('Bas de la pente', 'rsf', Object.entries(LOW).map(([k, [n]]) => [f('low', k), n]), f('low', lowOf(s))) : ''}
     ${pillL('État', 'rsf', Object.entries(SPH).map(([k, n]) => [f('ph', k), n, PH_COL[k]]), f('ph', s.ph || 'garde'))}</div>
-    ${s.type !== 'plat' ? `<label class="rfr"><span>Pente <b data-rfl="pente">${s.pente}°</b></span><input type="range" min="3" max="60" step="1" value="${s.pente}" data-rss="pente"${ro ? ' disabled' : ''}></label>
+    ${s.type === '2p' ? (() => { const d = dirOf(s), W = d === 'x' ? s.y1 - s.y0 : s.x1 - s.x0, f = s.rid != null && s.rid !== '' ? +s.rid : .5; return `<label class="rfr"><span>Position du faîtage <b data-rfl="rid">${ridTxt(f, W, d)}</b></span><input type="range" min=".15" max=".85" step=".01" value="${f}" data-rss="rid" data-w="${W}" data-d="${d}"${ro ? ' disabled' : ''}></label>` })() : ''}
+    ${s.type !== 'plat' ? `<label class="rfr"><span>${s.type === '2p' && s.rid != null && Math.abs(+s.rid - .5) > .005 ? 'Pente du côté court' : 'Pente'} <b data-rfl="pente">${s.pente}°</b></span><input type="range" min="3" max="60" step="1" value="${s.pente}" data-rss="pente"${ro ? ' disabled' : ''}></label>
     <label class="rfr"><span>Débord <b data-rfl="deb">${String(s.deb).replace('.', ',')} m</b></span><input type="range" min="0" max="1" step=".05" value="${s.deb}" data-rss="deb"${ro ? ' disabled' : ''}></label>
     ${(() => { const za = Math.round(baseZ(s) * 20) / 20, z = s.zb != null && s.zb !== '' ? +s.zb : za; return `<label class="rfr"><span>Base du toit <b data-rfl="zb">${fz(z)}</b>${s.zb != null && s.zb !== '' && !ro ? ' <button class="lnk" data-rszauto>Automatique</button>' : ' <small>automatique</small>'}</span><input type="range" min="${Math.max(.5, za - 3).toFixed(2)}" max="${(za + 4).toFixed(2)}" step=".05" value="${z}" data-rss="zb"${ro ? ' disabled' : ''}></label><p class="note" style="margin:-4px 0 0">Hauteur des murs sous ce toit, depuis le sol du rez-de-chaussée. Montez-la pour un volume plus haut que le reste (longère, grange) : le mur qui dépasse se dessine sur les façades.</p>` })()}` : ''}
     <div class="pills">${s.ph === 'neuf' ? pillL('Couverture', 'rsf', mats.map(([k, n, h]) => [f('mat', k), n, h]), f('mat', s.mat)) : pillL('Couverture existante', 'rsf', mats.map(([k, n, h]) => [f('mat', k), n, h]), f('mat', s.mat)) + pillL('Après travaux', 'rsf', [['matP:', 'Inchangée'], ...mats.map(([k, n, h]) => [f('matP', k), n, h])], f('matP', s.matP || ''))}</div>
@@ -236,7 +239,7 @@ export function init() {
     const w = e.target.closest('[data-rfw]'); if (w && !w.matches('.pill') && SEL) { const [k, v] = w.dataset.rfw.split(':'); saveR({ win: roofCfg().win.map(x => x.id === SEL ? { ...x, [k]: v } : x) }, 'Fenêtre de toit'); both(); return }
     if (e.target.closest('[data-rfwdel]') && SEL) { saveR({ win: roofCfg().win.filter(x => x.id !== SEL) }, 'Fenêtre de toit supprimée'); SEL = null; both(); return }
   });
-  document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.rss; if (!k) return; const l = document.querySelector(`[data-rfl="${k}"]`); if (l) l.textContent = k === 'pente' ? e.target.value + '°' : k === 'zb' ? fz(e.target.value) : String(e.target.value).replace('.', ',') + ' m'; if (SELS) { ROOFLIVE.secs = editable().map(x => x.id === SELS ? { ...x, [k]: +e.target.value } : x); plan() } });
+  document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.rss; if (!k) return; const l = document.querySelector(`[data-rfl="${k}"]`); if (l) l.textContent = k === 'pente' ? e.target.value + '°' : k === 'zb' ? fz(e.target.value) : k === 'rid' ? ridTxt(+e.target.value, +e.target.dataset.w, e.target.dataset.d) : String(e.target.value).replace('.', ',') + ' m'; if (SELS) { ROOFLIVE.secs = editable().map(x => x.id === SELS ? { ...x, [k]: +e.target.value } : x); plan() } });
   document.addEventListener('change', e => {
     const d = e.target.dataset || {};
     if (d.rss && SELS && !S.ro) { const L = editable(); ROOFLIVE.secs = null; saveSecs(L.map(x => x.id === SELS ? { ...x, [d.rss]: +e.target.value } : x), 'Pan de toit modifié'); both(); return }
