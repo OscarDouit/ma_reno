@@ -13,6 +13,8 @@ import { PH_COL, newPh, phase, pillL } from './phase';
 import { RMATS, RTYPES, RWIN, ROOFLIVE, atticH, baseZ, topLevel, mainSec, panAt, roofCfg, roofChanges, roofDrawn, roofGeom, roofSecs, roofWins, toPan, winCorners, fromPan, winDims, winLabel, winPos, winMove, zOn } from './roof';
 import { wallModel } from './thick';
 import { footprintPlan } from './site';
+import { show } from './display';
+const pl = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
 const saveR = (v, msg = '') => { const M = meta(); commit(msg, () => put('meta', { ...M, id: 'house', roof: { ...(M.roof || {}), ...v } })) };
 const WPH = { garde: 'Existante', neuf: 'À créer', demol: 'À supprimer' };
@@ -20,7 +22,7 @@ const WPH = { garde: 'Existante', neuf: 'À créer', demol: 'À supprimer' };
 const ridTxt = (f, W, d) => { const e = (f - .5) * W; return Math.abs(e) < .03 ? 'au milieu' : `${Math.abs(e).toFixed(2).replace('.', ',')} m vers ${d === 'x' ? (e < 0 ? 'le haut du plan' : 'le bas du plan') : (e < 0 ? 'la gauche' : 'la droite')}` };
 const fz = v => (+v).toFixed(2).replace('.', ',') + ' m';
 const SPH = { garde: 'Existant', neuf: 'À créer', demol: 'À supprimer' };
-let ADD = null, SEL = null, SELS = null, dr = null, MES = null;
+let ADD = null, SEL = null, SELS = null, dr = null, MES = null, SELD = null;
 const sheet = () => import('./panels').then(m => m.sheet());
 const plan = () => import('./plan').then(m => m.drawPlan());
 const tools = () => import('./tools').then(m => m.toolsUI());
@@ -98,6 +100,7 @@ export function roofEdSvg(u) {
   if (ADD !== 'sec') for (const x of s ? [s] : SC.length > 1 || !G ? [] : SC) o += secDims(x, u);
   const wsel = G && (dr && dr.k === 'win' && dr.w ? { ...roofCfg().win.find(z => z.id === dr.id), ...dr.w } : SEL && roofCfg().win.find(z => z.id === SEL));
   if (wsel) o += winDimsSvg(G, wsel, u);
+  if (show('cotes')) o += dimsSvg(G, u);
   if (MES && MES.a) o += mesSvg(G, u);
   if (dr && dr.k === 'new' && dr.r) { const r = dr.r; o += `<rect x="${r.x0}" y="${r.y0}" width="${r.x1 - r.x0}" height="${r.y1 - r.y0}" fill="var(--acc)" fill-opacity=".12" stroke="var(--acc)" stroke-width="${2 * u}" stroke-dasharray="${6 * u} ${4 * u}" pointer-events="none"/>` }
   return o;
@@ -157,20 +160,31 @@ function mesLen(G, a, b) {
 }
 /** Texte de la mesure en cours : vraie grandeur sur un même pan, et en plan. */
 function mesTxt(G, a, b) { const L = mesLen(G, a, b); return L.dr != null && Math.abs(L.dr - L.dp) > .005 ? `${fm(L.dr)} sur le toit · ${fm(L.dp)} en plan` : fm(L.dp) }
+/** Une cote du toit : trait, deux points et étiquette au milieu (cotes gardées) ou au bout (mesure en cours). */
+function mesDraw(a, b, t, u, col, atEnd) {
+  const dot = p => `<circle cx="${p[0]}" cy="${p[1]}" r="${3.5 * u}" fill="#fff" stroke="${col}" stroke-width="${2 * u}"/>`;
+  const fs = 12 * u, tw = t.length * fs * .47 + 12 * u, m = atEnd ? b : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], bx = atEnd ? m[0] + 10 * u : m[0] - tw / 2, by = atEnd ? m[1] - 10 * u - fs * 1.5 : m[1] - fs * .75;
+  return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#fff" stroke-width="${4 * u}" stroke-linecap="round" opacity=".8"/><line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${col}" stroke-width="${2 * u}"${atEnd ? ` stroke-dasharray="${7 * u} ${4 * u}"` : ''}/>${dot(a)}${dot(b)}`
+    + `<rect x="${bx}" y="${by}" width="${tw}" height="${fs * 1.5}" rx="${4 * u}" fill="${col}"/><text x="${bx + 6 * u}" y="${by + fs * 1.08}" font-size="${fs}" font-weight="650" fill="#fff">${esc(t)}</text>`;
+}
+const rdims = () => (roofCfg().dims || []).filter(d => d && d.a && d.b);
+/** Cotes gardées sur la vue toit (sélectionnables). */
+function dimsSvg(G, u) {
+  return rdims().map(d => { const on = d.id === SELD; return `<g data-rdim="${esc(d.id)}" style="cursor:pointer">${mesDraw(d.a, d.b, mesTxt(G, d.a, d.b), u, on ? 'var(--acc)' : '#1d4fb8', false)}<line x1="${d.a[0]}" y1="${d.a[1]}" x2="${d.b[0]}" y2="${d.b[1]}" stroke="transparent" stroke-width="${14 * u}"/></g>` }).join('');
+}
+/** Mesure terminée : gardée comme cote du toit. */
+function keepMes(a, b) { if (Math.hypot(b[0] - a[0], b[1] - a[1]) < .01) return; saveR({ dims: [...rdims(), { id: uid('rd'), a, b }] }, 'Cote ajoutée') }
 function mesSvg(G, u) {
-  const { a, b } = MES, col = '#2f6fd6', dot = p => `<circle cx="${p[0]}" cy="${p[1]}" r="${4 * u}" fill="#fff" stroke="${col}" stroke-width="${2 * u}" pointer-events="none"/>`;
-  if (!b) return dot(a);
-  let t = mesTxt(G, a, b); if (MES.typed) t = `→ ${MES.typed} ${unit()}`;
-  const fs = 12 * u, tw = t.length * fs * .47 + 12 * u, bx = b[0] + 10 * u, by = b[1] - 10 * u - fs * 1.5;
-  return `<g pointer-events="none"><line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#fff" stroke-width="${4 * u}" stroke-linecap="round" opacity=".8"/><line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${col}" stroke-width="${2 * u}" stroke-dasharray="${7 * u} ${4 * u}"/>${dot(a)}${dot(b)}`
-    + `<rect x="${bx}" y="${by}" width="${tw}" height="${fs * 1.5}" rx="${4 * u}" fill="${col}"/><text x="${bx + 6 * u}" y="${by + fs * 1.08}" font-size="${fs}" font-weight="650" fill="#fff">${esc(t)}</text></g>`;
+  const { a, b } = MES, col = '#2f6fd6'; if (!b) return `<circle cx="${a[0]}" cy="${a[1]}" r="${4 * u}" fill="#fff" stroke="${col}" stroke-width="${2 * u}" pointer-events="none"/>`;
+  return `<g pointer-events="none">${mesDraw(a, b, MES.typed ? `→ ${MES.typed} ${unit()}` : mesTxt(G, a, b), u, col, true)}</g>`;
 }
 /** Barre du Mètre (comme sur le plan) : saisie de la distance pendant une mesure. */
 export function roofOkp() {
+  if (SELD && ADD !== 'mes' && !S.ro) { const d = rdims().find(x => x.id === SELD); if (d) return `<div class="tz-okp"><div class="grp wk mtg" role="group" aria-label="Cote"><span class="mtn">Cote : ${mesTxt(roofGeom(), d.a, d.b)}</span><button data-rddel>Supprimer cette cote</button></div></div>` }
   if (ADD !== 'mes') return '';
   const on = MES && MES.a && !MES.done, G = roofGeom();
   return `<div class="tz-okp"><div class="grp wk mtg" role="group" aria-label="Mètre">${on ? `<label class="wlen" title="Tapez la distance puis Entrée"><input data-rmlen type="text" inputmode="decimal" enterkeyhint="done" placeholder="${String(toU(1.2)).replace('.', ',')}" aria-label="Distance" autocomplete="off"><span>${unit()}</span></label><span class="mtn">Distance : tapez la valeur, Entrée</span>`
-    : `<span class="mtn">${MES && MES.done ? 'Mesure : ' + mesTxt(G, MES.a, MES.b) : 'Touchez le premier point'}</span>`}</div></div>`;
+    : `<span class="mtn">${rdims().length ? pl(rdims().length, 'cote') + ' sur le toit' : 'Touchez le premier point'}</span>${rdims().length && !S.ro ? '<button data-rdundo>Retirer la dernière</button><button data-rdclear>Tout effacer</button>' : ''}`}</div></div>`;
 }
 /** Outils de la barre du bas en mode toiture. */
 export function roofDock() {
@@ -191,7 +205,7 @@ export function enterRoof() {
   S.roofEd = true; S.layer = 'archi'; S.tool = 'pan'; if (top) S.lvl = top.id; S.sel = null; S.selO = null; S.v = { k: 'roof' }; ADD = null;
   import('./panels').then(m => m.renderAll());
 }
-export function exitRoof() { if (!S.roofEd) return; S.roofEd = false; S.tool = 'select'; ADD = null; SEL = null; SELS = null; MES = null; if (S.v.k === 'roof') S.v = { k: 'home' } }
+export function exitRoof() { if (!S.roofEd) return; S.roofEd = false; S.tool = 'select'; ADD = null; SEL = null; SELS = null; MES = null; SELD = null; if (S.v.k === 'roof') S.v = { k: 'home' } }
 
 // ------------------------------------------------------------------ panneau
 const TY = () => Object.entries(RTYPES);
@@ -272,7 +286,10 @@ export function init() {
   pl.addEventListener('pointerdown', e => {
     if (!S.roofEd || S.mode !== 'plan' || S.ro || e.button !== 0) return;
     const [x, y] = at(e), stop = () => { e.stopImmediatePropagation(); e.preventDefault(); try { pl.setPointerCapture(e.pointerId) } catch (_) {} };
-    if (ADD === 'mes') { stop(); const q = mesPt(x, y, tolU(), e.shiftKey); MES = !MES || MES.done || !MES.a ? { a: q, b: null } : { ...MES, b: q, done: true }; plan(); tools(); return }
+    const dEl = !ADD && e.target.closest('[data-rdim]');
+    if (dEl) { stop(); SELD = dEl.dataset.rdim; SEL = null; SELS = null; plan(); sheet(); tools(); return }
+    if (SELD && !ADD) { SELD = null; plan(); tools() }
+    if (ADD === 'mes') { stop(); const q = mesPt(x, y, tolU(), e.shiftKey); if (!MES || !MES.a) MES = { a: q, b: null }; else { keepMes(MES.a, q); MES = null } both(); return }
     if (ADD === 'sec') { stop(); const L = snapLists(), t = tolU(), p = [sn(x, L.xs, t), sn(y, L.ys, t)]; dr = { k: 'new', a: p, L, t, r: null }; return }
     if (ADD === 'win') { const G = roofGeom(), pn = G && panAt(G, x, y); if (!pn) return; stop(); const [u, v] = toPan(pn, x, y), id = uid('rw'); saveR({ win: [...roofCfg().win, { id, r: pn.r, pan: pn.li, u: r2(u), v: r2(v), sz: '78x98', ph: newPh() }] }, 'Fenêtre de toit ajoutée'); ADD = null; SEL = id; SELS = null; S.v = { k: 'roof' }; both(); return }
     const h = e.target.closest('[data-rh]');
@@ -344,6 +361,9 @@ export function init() {
     }
     if (e.target.closest('[data-rszauto]') && SELS) { saveSecs(editable().map(x => { if (x.id !== SELS) return x; const y = { ...x }; delete y.zb; return y }), 'Base du toit automatique'); both(); return }
     if (e.target.closest('[data-rattic]')) { makeAttic(); return }
+    if (e.target.closest('[data-rdundo]')) { saveR({ dims: rdims().slice(0, -1) }, 'Dernière cote retirée'); both(); return }
+    if (e.target.closest('[data-rdclear]')) { saveR({ dims: [] }, 'Cotes du toit effacées'); SELD = null; both(); return }
+    if (e.target.closest('[data-rddel]') && SELD) { saveR({ dims: rdims().filter(d => d.id !== SELD) }, 'Cote supprimée'); SELD = null; both(); return }
     if (e.target.closest('[data-rreset]')) { const M = meta(), R = { ...(M.roof || {}) }; delete R.secs; commit('Toiture recalculée', () => put('meta', { ...M, id: 'house', roof: R })); SELS = null; both(); return }
     const w = e.target.closest('[data-rfw]'); if (w && !w.matches('.pill') && SEL) { const [k, v] = w.dataset.rfw.split(':'); saveR({ win: roofCfg().win.map(x => { if (x.id !== SEL) return x; const y = { ...x, [k]: v }; if (k === 'sz' && v === 'sur' && !x.cw) { const [a, b] = winDims(x); y.cw = a; y.ch = b } return y }) }, 'Fenêtre de toit'); both(); return }
     if (e.target.closest('[data-rfwdel]') && SEL) { saveR({ win: roofCfg().win.filter(x => x.id !== SEL) }, 'Fenêtre de toit supprimée'); SEL = null; both(); return }
@@ -356,7 +376,7 @@ export function init() {
     if (e.key === 'Escape') { e.preventDefault(); MES = null; both(); return }
     if (e.key !== 'Enter' || !MES || !MES.a || !MES.b) return; e.preventDefault();
     const v = fromU(t.value), a = MES.a, b = MES.b, dp = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (isFinite(v) && v > 0 && dp > 1e-3) { const L = mesLen(roofGeom(), a, b), k = L.dr != null && L.dr > 0 ? dp / L.dr : 1, d = v * k; MES = { a, b: [Math.round((a[0] + (b[0] - a[0]) / dp * d) * 1000) / 1000, Math.round((a[1] + (b[1] - a[1]) / dp * d) * 1000) / 1000], done: true } }
+    if (isFinite(v) && v > 0 && dp > 1e-3) { const L = mesLen(roofGeom(), a, b), k = L.dr != null && L.dr > 0 ? dp / L.dr : 1, d = v * k; keepMes(a, [Math.round((a[0] + (b[0] - a[0]) / dp * d) * 1000) / 1000, Math.round((a[1] + (b[1] - a[1]) / dp * d) * 1000) / 1000]); MES = null }
     else MES.typed = '';
     both();
   }, true);
@@ -375,7 +395,8 @@ export function init() {
   document.addEventListener('keydown', e => {
     if (!S.roofEd || S.mode !== 'plan' || S.ro || (e.target.closest && e.target.closest('input,textarea,select'))) return;
     if (ADD === 'mes' && MES && MES.a && !MES.done && /^[0-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { const inp = document.querySelector('[data-rmlen]'); if (inp) { e.preventDefault(); e.stopImmediatePropagation(); inp.value = e.key; inp.focus(); MES.typed = e.key; plan() } return }
-    if (e.key === 'Escape' && (ADD || SELS || SEL)) { MES = null; ADD = null; SELS = null; SEL = null; both(); e.stopImmediatePropagation(); return }
+    if (e.key === 'Escape' && (ADD || SELS || SEL || SELD)) { MES = null; SELD = null; ADD = null; SELS = null; SEL = null; both(); e.stopImmediatePropagation(); return }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && SELD && !SELS && !SEL) { e.preventDefault(); e.stopImmediatePropagation(); saveR({ dims: rdims().filter(d => d.id !== SELD) }, 'Cote supprimée'); SELD = null; both(); return }
     if ((e.key === 'Delete' || e.key === 'Backspace') && (SELS || SEL)) { e.preventDefault(); e.stopImmediatePropagation(); document.querySelector(SEL ? '[data-rfwdel]' : '[data-rsdel]')?.click() }
   }, true);
 }
