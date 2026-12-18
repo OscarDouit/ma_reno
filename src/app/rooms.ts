@@ -1,5 +1,6 @@
 // @ts-nocheck
 /* Pièces de forme libre : fusion de deux pièces voisines, et pièces créées quand des murs se referment. */
+import { keepAsDemol, newPh } from './phase';
 import { faces, labelPt, polyArea, segDist, union } from './geom';
 import { onWall, opens } from './openings';
 import { commit, del, put, toast } from './save';
@@ -44,7 +45,7 @@ export function autoRooms(lid) {
     if (parts.length < 2 || parts.some(P => polyArea(P) < .8) || !parts.some(onWall)) continue;
     parts.sort((p, q) => polyArea(q) - polyArea(p));
     put('rooms', { ...r, ...fromPoly(parts[0]) });
-    for (const P of parts.slice(1)) { put('rooms', { id: uid('r'), lvl: lid, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', cond: r.cond || 'renover', notes: '', floor: '', ...fromPoly(P) }); made++ }
+    for (const P of parts.slice(1)) { put('rooms', { id: uid('r'), lvl: lid, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', cond: r.cond || 'renover', notes: '', floor: '', ph: r.ph, ...fromPoly(P) }); made++ }
   }
   for (const P of F) {
     if (polyArea(P) < .8) continue; // un placard de moins de 0,8 m² ne devient pas une pièce
@@ -53,7 +54,7 @@ export function autoRooms(lid) {
     const [x, y] = labelPt(P);
     if (roomsOf(lid).some(r => inRoom(r, x, y))) continue;
     const id = uid('r');
-    put('rooms', { id, lvl: lid, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', cond: 'renover', notes: '', floor: '', ...fromPoly(P) });
+    put('rooms', { id, lvl: lid, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', cond: 'renover', ph: newPh(), notes: '', floor: '', ...fromPoly(P) });
     made++;
   }
   return made;
@@ -93,6 +94,7 @@ export function delRoom(id) {
   const r = C.rooms[id]; if (!r) return;
   const { gone, cut } = wallCuts(r), n = gone.filter(g => !cut.some(c => c.id === g.id)).length;
   S.sel = null; S.v = { k: 'home' };
+  if (keepAsDemol(r)) { commit('Pièce à démolir (en jaune)', () => put('rooms', { ...r, ph: 'demol' })); return }
   commit((n > 0 ? `Pièce et ${n > 1 ? n + ' murs' : 'son mur'} supprimés` : 'Pièce supprimée') + (cut.length ? ' · murs voisins raccourcis' : ''), () => {
     del('rooms', id);
     for (const w of gone) del('walls', w.id);

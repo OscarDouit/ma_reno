@@ -486,3 +486,24 @@ input.f[type=number]::-webkit-inner-spin-button,input.f[type=number]::-webkit-ou
 .dimeq{padding-bottom:12px;font-size:15px;color:var(--mute);white-space:nowrap}.dimeq b{color:var(--ink)}
 @media (max-width:420px){.dimr{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.dimeq{grid-column:1/-1;padding:0}}
 .dpos{margin-top:12px}.dpos summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--mute)}
+
+/* dossier d'urbanisme */
+.facts small{display:block;font-size:12px;color:var(--mute);font-weight:500}
+.dpq{display:grid;gap:2px;margin-top:6px}
+.dpqr{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--rule)}
+.dpqr b{display:block;font-size:15px}.dpqr small{display:block;font-size:12.5px;color:var(--mute);line-height:1.35;margin-top:2px}
+.dpqr .pk{flex:none}
+.dpv{margin-top:18px;padding:16px 18px;border-radius:16px;background:var(--c);color:#fff;display:grid;gap:2px}
+.dpv span{font-size:13px;font-weight:600;opacity:.85}.dpv b{font-size:24px;line-height:1.15}.dpv small{font-size:13.5px;opacity:.92}
+.dpv em{justify-self:start;margin-top:8px;font-style:normal;font-size:13px;font-weight:700;background:#fff;color:var(--c);padding:3px 10px;border-radius:999px}
+.dpw{margin:10px 0 0;padding-left:18px;display:grid;gap:6px;font-size:14px;color:var(--ink)}
+.dpn{font-size:13px;font-weight:600;color:var(--mute);margin-left:6px}
+.dpl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.dpp{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;padding:12px;border:1.5px solid var(--rule);border-radius:14px}
+.dpp b{display:block;font-size:15px}.dpp small{display:block;font-size:12.5px;color:var(--mute);line-height:1.35;margin-top:2px}.dpp .dpt{color:var(--ink)}
+.dpc{font-size:12px;font-weight:800;background:var(--ink);color:var(--paper);border-radius:6px;padding:3px 6px;letter-spacing:.02em}
+.dps{font-style:normal;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;background:var(--soft);color:var(--mute)}
+.dps[data-pst="ok"]{background:#1f9d55;color:#fff}.dps[data-pst="part"]{background:#e08a00;color:#fff}.dps[data-pst="todo"]{background:#d8322a;color:#fff}
+.dpth{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.dpth .dpm{margin:0;cursor:zoom-in}.dpth .dpm.big{grid-column:1/-1;cursor:zoom-out}
+.dpo{margin-top:14px}.dpo summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--mute)}

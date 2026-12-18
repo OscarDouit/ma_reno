@@ -33,7 +33,11 @@ export const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2
 export const r3=v=>Math.round(v*1000)/1000,snap=v=>r3(Math.round(v/GRID)*GRID);
 export const meta=()=>({...DEFMETA,...(C.meta||{})});
 export const levels=()=>Object.values(C.levels).sort((a,b)=>a.o-b.o);
-export const roomsOf=id=>Object.values(C.rooms).filter(r=>r.lvl===id);
+/** Mode du plan (existant / projet) : lu ici sans importer phase.ts (dépendance circulaire). */
+const curPh=()=>S.phase||(()=>{try{return localStorage.getItem('mareno.phase')}catch(_){return null}})()||'existant';
+/** Pièce visible dans le mode : en existant, pas ce qui est à créer ; en projet, pas ce qui est démoli. */
+export const roomIn=(r,m=curPh())=>{const p=r.ph||'garde';return m==='existant'?p!=='neuf':p!=='demol'};
+export const roomsOf=id=>Object.values(C.rooms).filter(r=>r.lvl===id&&roomIn(r));
 export const tasks=()=>Object.values(C.tasks);
 export const lvlName=id=>C.levels[id]?.n||'';
 export const end=t=>pd(t.d)+(+t.w||1)*7*DAY;

@@ -1,0 +1,121 @@
+// @ts-nocheck
+/* Dossier d'urbanisme : à partir de la maquette (existant / projet) et de quelques questions,
+   - dit quelle autorisation demander (rien, déclaration préalable, permis de construire, architecte) ;
+   - liste les pièces du bordereau de la déclaration préalable (cerfa 16702) avec leur état ;
+   - génère les pièces graphiques numérotées (DPC1, DPC2, DPC4 avant / après…).
+   Règles reprises du code de l'urbanisme (R.421-9, R.421-14, R.421-17, R.431-2), en version simplifiée :
+   le service urbanisme de la mairie reste seul juge. */
+import { C, S, esc, levels, meta, roomsOf } from './state';
+import { commit, put } from './save';
+import { houseSurf, roomSurf } from './surfaces';
+import { footprintPlan, site, unionArea } from './site';
+import { opPh } from './phase';
+import { opAt } from './rules';
+import { OK } from './openings';
+import { wallsOf } from './walls';
+import { dossierPages, downloadDossier, popt, prepareMaps, withPhase } from './print';
+import { pill } from './phase';
+
+const m2 = v => (Math.round(v * 10) / 10).toLocaleString('fr-FR') + ' m²';
+const pl = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`;
+export const dpAns = () => ({ zoneU: 'nsp', prot: 'nsp', vue: 'oui', aspect: 'oui', toit: 'non', terrain: 'non', ...(meta().dp || {}) });
+
+/** Ce que la maquette dit du projet. */
+export function dpFacts() {
+  const R = Object.values(C.rooms || {}), sd = r => r.type === 'exterieur' ? 0 : roomSurf(r).sdp;
+  const sdpCree = R.filter(r => r.ph === 'neuf').reduce((a, r) => a + sd(r), 0), sdpSupp = R.filter(r => r.ph === 'demol').reduce((a, r) => a + sd(r), 0);
+  const sdpE = withPhase('existant', () => houseSurf().sdp), sdpP = withPhase('projet', () => houseSurf().sdp);
+  const emp = ph => withPhase(ph, () => unionArea(footprintPlan().P));
+  const empE = emp('existant'), empP = emp('projet');
+  // ouvertures en façade qui changent : regardées dans l'état où elles existent
+  const ext = o => { const ph = opPh(o); return withPhase(ph === 'neuf' ? 'projet' : 'existant', () => !!opAt(o).ext) };
+  const O = Object.values(C.openings || {}).filter(o => ['neuf', 'demol', 'remplace'].includes(opPh(o)) && ext(o));
+  const ouv = { neuf: O.filter(o => opPh(o) === 'neuf'), demol: O.filter(o => opPh(o) === 'demol'), remplace: O.filter(o => opPh(o) === 'remplace') };
+  const extWalls = Object.values(C.walls || {}).filter(w => ['neuf', 'demol'].includes(w.ph) && w.k === 'porteur').length;
+  return { sdpE, sdpP, sdpCree, sdpSupp, empE, empP, empCree: Math.max(0, empP - empE), empSupp: Math.max(0, empE - empP), ouv, extWalls, has: levels().some(l => roomsOf(l.id).length) };
+}
+
+/** Quelle autorisation, et pourquoi. */
+export function dpVerdict(F = dpFacts(), A = dpAns()) {
+  const why = [], cree = Math.max(F.sdpCree, F.empCree), U = A.zoneU === 'oui', prot = A.prot === 'oui';
+  const facade = F.ouv.neuf.length + F.ouv.demol.length > 0 || (F.ouv.remplace.length > 0 && A.aspect !== 'non'), toit = A.toit === 'oui';
+  let k = 'rien';
+  if (cree > 40) { k = 'pc'; why.push(`Vous créez ${m2(cree)} : au-delà de 40 m², il faut un permis de construire.`) }
+  else if (cree > 20 && !U) { k = 'pc'; why.push(`Vous créez ${m2(cree)} : au-delà de 20 m² hors zone urbaine d'un PLU, il faut un permis de construire${A.zoneU === 'nsp' ? ' (40 m² si le terrain est en zone U : à vérifier)' : ''}.`) }
+  else if (cree > 20 && F.sdpE + cree > 150) { k = 'pc'; why.push(`Entre 20 et 40 m² en zone U, la déclaration suffit sauf si la maison dépasse alors 150 m² : ce serait ${m2(F.sdpE + cree)}.`) }
+  else if (cree > 5) { k = 'dp'; why.push(`Vous créez ${m2(cree)} (entre 5 et ${U ? 40 : 20} m²) : déclaration préalable.`) }
+  if (k === 'rien' && facade) { k = 'dp'; why.push('Vous modifiez l\'aspect extérieur (ouvertures créées, supprimées ou menuiseries d\'aspect différent) : déclaration préalable.') }
+  else if (k === 'dp' && facade) why.push('Les façades changent aussi : elles sont décrites dans le même dossier.');
+  if (k === 'rien' && toit) { k = 'dp'; why.push('Vous modifiez la toiture (fenêtre de toit, matériau, couleur) : déclaration préalable.') }
+  if (k === 'rien' && prot) { k = 'dp'; why.push('En secteur protégé, même des travaux légers (ravalement, menuiseries) demandent une déclaration.') }
+  if (k === 'rien') why.push(cree > 0 ? `Moins de 5 m² créés et rien ne change en façade : pas d'autorisation d'urbanisme.` : 'Rien ne change à l\'extérieur pour l\'instant : pas d\'autorisation d\'urbanisme. Passez le plan en mode Projet pour dessiner les travaux.');
+  const archi = k === 'pc' && F.sdpE + cree > 150;
+  if (archi) why.push(`Après travaux la maison ferait ${m2(F.sdpE + cree)} de surface de plancher : au-delà de 150 m², un architecte doit signer le projet.`);
+  if (prot) why.push('Abords d\'un monument historique ou site protégé : l\'architecte des Bâtiments de France donne son avis, le délai passe à 2 mois.');
+  return { k, why, archi, facade, toit, prot, cree };
+}
+
+/** Pièces du bordereau de la déclaration préalable. */
+export function dpPieces(F = dpFacts(), A = dpAns(), V = dpVerdict(F, A)) {
+  const S0 = !!site(), vue = A.vue !== 'non' || V.prot, vol = F.sdpCree + F.sdpSupp + F.empCree + F.empSupp > .5;
+  const P = [
+    { c: 'DPC1', n: 'Plan de situation', req: true, why: 'Obligatoire dans tous les cas.', st: S0 ? 'ok' : 'todo', todo: 'Situez la maison sur le cadastre.', act: S0 ? '' : 'gosite' },
+    { c: 'DPC2', n: 'Plan de masse coté (avant / après)', req: vol, why: vol ? 'Le volume de la maison change.' : 'Seulement si le volume change (extension, démolition).', st: S0 ? 'ok' : 'todo', todo: 'Situez la maison sur le cadastre.', act: S0 ? '' : 'gosite' },
+    { c: 'DPC3', n: 'Plan en coupe du terrain', req: A.terrain === 'oui', why: A.terrain === 'oui' ? 'Le profil du terrain change.' : 'Seulement si le profil du terrain change (terrassement, piscine…).', st: F.has ? 'part' : 'todo', todo: 'Coupe du bâtiment générée ; le terrain y est approché.' },
+    { c: 'DPC4', n: 'Façades et toitures (avant / après)', req: V.facade || V.toit || vol, why: V.facade || V.toit || vol ? 'Les façades ou la toiture changent.' : 'Seulement si les façades ou la toiture changent.', st: F.has ? (V.toit ? 'part' : 'ok') : 'todo', todo: V.toit ? 'La toiture est encore schématique dans la maquette.' : 'Tracez les pièces et les ouvertures.' },
+    { c: 'DPC5', n: 'Représentation de l\'aspect extérieur', req: false, why: 'Seulement si les façades ne suffisent pas à comprendre le projet.', st: 'soon', todo: 'Rendu 3D avant / après : bientôt dans l\'app.' },
+    { c: 'DPC6', n: 'Insertion du projet dans son environnement', req: vue && (V.facade || vol), why: 'Si le projet se voit depuis la rue ou en secteur protégé.', st: 'soon', todo: 'Photo de la rue + rendu 3D : bientôt dans l\'app. En attendant, un photomontage simple.' },
+    { c: 'DPC7', n: 'Photographie de près', req: vue, why: 'Situe le terrain dans son environnement proche.', st: 'soon', todo: 'Prise de vue reportée sur le plan : bientôt. En attendant, joignez la photo vous-même.' },
+    { c: 'DPC8', n: 'Photographie de loin', req: vue, why: 'Situe le terrain dans le paysage.', st: 'soon', todo: 'Idem : à joindre vous-même pour l\'instant.' },
+    { c: 'DPC11', n: 'Notice des matériaux et modalités d\'exécution', req: V.prot, why: 'En abords de monument historique ou site patrimonial remarquable.', st: 'soon', todo: 'Générée depuis les fiches (menuiseries, vitrages, volets) : bientôt.' },
+  ];
+  return V.k === 'rien' ? P.map(p => ({ ...p, req: false })) : P;
+}
+export const dpNeed = (P = dpPieces()) => ({ dpc2: P.find(p => p.c === 'DPC2').req, dpc3: P.find(p => p.c === 'DPC3').req, dpc4: P.find(p => p.c === 'DPC4').req });
+
+// ------------------------------------------------------------------ vue
+const Q = [
+  ['zoneU', 'Le terrain est-il en zone urbaine (U) du PLU ?', 'Le plan local d\'urbanisme se consulte en mairie ou sur le Géoportail de l\'urbanisme. Le seuil de la déclaration passe alors de 20 à 40 m².'],
+  ['prot', 'Est-il en secteur protégé ?', 'Abords d\'un monument historique (500 m environ), site patrimonial remarquable ou site classé.'],
+  ['vue', 'Les travaux se voient-ils depuis la rue ?', 'Ajoute les photos et l\'insertion paysagère au dossier.'],
+  ['toit', 'Touchez-vous à la toiture ?', 'Fenêtre de toit, changement de tuiles, de couleur, panneaux solaires…'],
+  ['terrain', 'Modifiez-vous le niveau du terrain ?', 'Terrassement, rampe, piscine enterrée…'],
+];
+const YN = [['oui', 'Oui'], ['non', 'Non'], ['nsp', 'Je ne sais pas']];
+const KIND = { rien: ['Pas d\'autorisation', '#1f9d55', 'Aucune démarche d\'urbanisme pour ce qui est dessiné.'], dp: ['Déclaration préalable', '#2f6fd6', 'Cerfa 16702 · réponse en 1 mois (2 en secteur protégé).'], pc: ['Permis de construire', '#d8322a', 'Cerfa 13406 (maison individuelle) · réponse en 2 mois (3 en secteur protégé).'] };
+const ST = { ok: ['Prête', 'ok'], part: ['À compléter', 'part'], todo: ['À faire', 'todo'], soon: ['À joindre vous-même', 'soon'] };
+
+let V_MAPS = false;
+export function vDossier() {
+  if (site() && !V_MAPS) { V_MAPS = true; prepareMaps({ ...popt(), situ: true }).then(n => { if (n && S.v.k === 'dossier') import('./panels').then(m => m.sheet()) }) }
+  const F = dpFacts(), A = dpAns(), V = dpVerdict(F, A), P = dpPieces(F, A, V), K = KIND[V.k], ro = S.ro;
+  const nOuv = F.ouv.neuf.length + F.ouv.demol.length + F.ouv.remplace.length, need = dpNeed(P);
+  let svgs = []; try { svgs = V.k === 'dp' ? dossierPages(popt(), need) : [] } catch (e) { console.error(e) }
+  const req = P.filter(p => p.req), opt = P.filter(p => !p.req), ready = req.filter(p => p.st === 'ok').length;
+  const row = p => `<li class="dpp" data-pst="${p.st}"><span class="dpc">${p.c}</span><div><b>${esc(p.n)}</b><small>${esc(p.why)}</small>${p.st !== 'ok' ? `<small class="dpt">${esc(p.todo)}</small>` : ''}${p.act === 'gosite' && !ro ? '<button class="lnk" data-gosite>Situer la maison →</button>' : ''}</div><em class="dps" data-pst="${p.st}">${ST[p.st][0]}</em></li>`;
+  return `<p class="kick">Urbanisme</p><h2>Dossier d'autorisation</h2>
+  <p class="lead">D'après la maquette en mode Existant et Projet : ce qu'il faut demander, et les pièces à joindre.</p>
+  <div class="facts f3"><div>Surface de plancher<b>${m2(F.sdpE)}</b><small>existante</small></div><div>Créée<b>${m2(F.sdpCree)}</b><small>${F.sdpSupp ? 'supprimée ' + m2(F.sdpSupp) : 'extension'}</small></div><div>Emprise au sol<b>${m2(F.empP)}</b><small>${F.empCree ? '+' + m2(F.empCree) : F.empSupp ? '−' + m2(F.empSupp) : 'inchangée'}</small></div></div>
+  <p class="note">${nOuv ? `Façades : ${[F.ouv.neuf.length && pl(F.ouv.neuf.length, 'ouverture') + ' à créer', F.ouv.demol.length && pl(F.ouv.demol.length, 'ouverture') + ' à supprimer', F.ouv.remplace.length && pl(F.ouv.remplace.length, 'menuiserie') + ' à remplacer'].filter(Boolean).join(', ')}.` : 'Aucune ouverture de façade ne change pour l\'instant.'} Les extensions se dessinent en mode Projet (pièce « à créer »).</p>
+  <h3>Votre situation</h3>
+  <div class="dpq">${Q.map(([k, q, h]) => `<div class="dpqr"><div><b>${q}</b><small>${h}</small></div>${pill('dpq', YN.map(([v, n]) => [k + ':' + v, n]), k + ':' + A[k])}</div>`).join('')}
+  ${F.ouv.remplace.length ? `<div class="dpqr"><div><b>Les menuiseries remplacées changent-elles d'aspect ?</b><small>Matériau, couleur ou découpage différents. À l'identique, pas de démarche.</small></div>${pill('dpq', YN.map(([v, n]) => ['aspect:' + v, n]), 'aspect:' + A.aspect)}</div>` : ''}</div>
+  <div class="dpv" style="--c:${K[1]}"><span>Il vous faut</span><b>${K[0]}</b><small>${K[2]}</small>${V.archi ? '<em>Architecte obligatoire</em>' : ''}</div>
+  <ul class="dpw">${V.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>
+  ${V.k === 'pc' ? '<p class="note">Le permis de construire demande des pièces proches (PCMI1 à PCMI8) : sa préparation guidée arrive ensuite. Les plans en PDF restent disponibles depuis le Plan.</p>' : ''}
+  ${V.k === 'dp' ? `<h3>Pièces à joindre <span class="dpn">${ready}/${req.length} prêtes</span></h3>
+  <ul class="dpl">${req.map(row).join('')}</ul>
+  ${svgs.length ? `<div class="dpth">${svgs.map((s, i) => `<div class="pvw dpm" data-dpz="${i}" title="Agrandir">${s}</div>`).join('')}</div>
+  <button class="b p w" data-dpdf style="margin-top:12px">Télécharger les plans du dossier (${pl(svgs.length, 'planche')})</button>` : '<p class="note">Situez la maison et tracez ses pièces pour générer les planches.</p>'}
+  <p class="note">Le formulaire cerfa 16702 prérempli et le bordereau arrivent à l'étape suivante. Un exemplaire par pièce en dépôt en ligne, deux dossiers complets sur papier.</p>
+  ${opt.length ? `<details class="dpo"><summary>Pièces non demandées pour ce projet (${opt.length})</summary><ul class="dpl">${opt.map(row).join('')}</ul></details>` : ''}` : ''}
+  <p class="note" style="margin-top:18px">Indicatif : règles simplifiées du code de l'urbanisme. Le service urbanisme de votre mairie confirme la démarche ; le PLU peut imposer d'autres règles (aspect, hauteur, reculs).</p>`;
+}
+
+export function init() {
+  document.addEventListener('click', e => {
+    const q = e.target.closest('[data-dpq]'); if (q && !q.matches('.pill') && !S.ro) { const [k, v] = q.dataset.dpq.split(':'), M = meta(); commit('', () => put('meta', { ...M, id: 'house', dp: { ...dpAns(), [k]: v } })); import('./panels').then(m => m.sheet()); return }
+    if (e.target.closest('[data-dpdf]')) { downloadDossier(dpNeed()).catch(err => { console.error(err); import('./save').then(m => m.toast('Le PDF n\'a pas pu être créé.', false)) }); return }
+    const z = e.target.closest('[data-dpz]'); if (z) z.classList.toggle('big');
+  });
+}

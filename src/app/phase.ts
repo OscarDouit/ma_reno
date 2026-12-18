@@ -3,7 +3,7 @@
    Le plan se regarde en « Existant » (la maison telle qu'achetée : ce qui est à créer n'y est pas) ou en « Projet »
    (la maison après travaux, avec en couleur ce qui change : jaune = à supprimer, rouge = à créer, comme sur un plan d'architecte).
    On dessine l'existant en mode Existant ; en mode Projet, ce qu'on ajoute est « à créer » et supprimer un élément existant le marque « à supprimer ». */
-import { C, S } from './state';
+import { C, S, rpts } from './state';
 import { del, put } from './save';
 
 export const PH_O = { garde: 'Conservée', reprise: 'À reprendre', remplace: 'À remplacer', demol: 'À supprimer', neuf: 'À créer' };
@@ -19,6 +19,7 @@ export const COL_DEMOL = '#e0b100', COL_NEUF = '#d8322a';
 export const opPh = o => o.ph || (o.exist === false ? 'neuf' : ({ bon: 'garde', rafraichir: 'reprise', renover: 'remplace' })[o.cond] || 'garde');
 export const wPh = w => w.ph || 'garde';
 export const PH_S = { garde: 'En place', demol: 'À déposer', neuf: 'À poser' };
+export const PH_R = { garde: 'Conservée', demol: 'À démolir', neuf: 'À créer (extension)' };
 /** Statut d'une poutre ou d'un poteau (ancien état : « à poser » = à créer, sinon en place). */
 export const sPh = s => s.ph || (s.cond === 'renover' || !s.cond ? 'neuf' : 'garde');
 export const isStr = x => x && (x.kind === 'poutre' || x.kind === 'poteau');
@@ -46,6 +47,13 @@ export const delOp = o => keepAsDemol(o) ? ['Ouverture à supprimer (en jaune)',
 export function phaseSvg(lid, u, band) {
   if (phase() !== 'projet') return '';
   let o = '';
+  // pièces : à créer (extension) cerclées de rouge, à démolir en jaune (cliquables pour revenir dessus)
+  for (const r of Object.values(C.rooms || {})) {
+    if (r.lvl !== lid || (r.ph !== 'neuf' && r.ph !== 'demol')) continue; const P = rpts(r); if (P.length < 3) continue;
+    const d = 'M' + P.map(p => p.join(' ')).join('L') + 'Z';
+    o += r.ph === 'neuf' ? `<path d="${d}" fill="none" stroke="${COL_NEUF}" stroke-width="${3 * u}" stroke-dasharray="${8 * u} ${4 * u}" pointer-events="none"/>`
+      : `<g data-room="${r.id}" style="cursor:pointer"><path d="${d}" fill="${COL_DEMOL}" fill-opacity=".35" stroke="${S.sel === r.id ? 'var(--acc)' : COL_DEMOL}" stroke-width="${2 * u}" stroke-dasharray="${6 * u} ${4 * u}"/></g>`;
+  }
   for (const q of Object.values(C.openings || {})) {
     if (q.lvl !== lid) continue; const ph = opPh(q); if (ph !== 'neuf' && ph !== 'demol') continue;
     const { c, T } = band(q), h = q.dir === 'h', w = +q.w || .8, W = h ? w : T, H = h ? T : w, x = c.x - W / 2, y = c.y - H / 2;
@@ -111,6 +119,12 @@ export function init() {
     const L = [...k.querySelectorAll('.pmo')], i = L.indexOf(document.activeElement);
     const j = e.key === 'Home' ? 0 : e.key === 'End' ? L.length - 1 : Math.max(0, Math.min(L.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
     L[j]?.focus();
+  });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-rph]'); if (!b || S.ro || S.v.k !== 'room') return; const r = C.rooms[S.v.id], v = b.dataset.rph; if (!r || (r.ph || 'garde') === v) return;
+    import('./save').then(m => { m.commit('Pièce : ' + PH_R[v].toLowerCase(), () => put('rooms', { ...r, ph: v }));
+      if (!inState(v)) { S.sel = null; S.v = { k: 'home' }; m.toast(v === 'neuf' ? 'Pièce à créer : visible en mode Projet' : 'Pièce à démolir : visible en jaune en mode Projet', true) }
+      import('./panels').then(p => p.renderAll()) });
   });
   // choix d'une pastille relayé comme la saisie d'un champ : data-fset="attribut:clé:valeur"
   document.addEventListener('click', e => {

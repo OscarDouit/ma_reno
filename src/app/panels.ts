@@ -1,5 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { vDossier } from './dossier';
 import { vBoard, vWfCfg, tickets, isDone } from './wf';
 import { vPrint } from './print';
 import { vSite } from './site';
@@ -16,7 +17,7 @@ import { OK, opSummary, roomOpens, vOpen } from './openings';
 import { structName } from './struct';
 import { drawPlan } from './plan';
 import { DC, PL, vPMat, vPdev, vPlomb } from './plomb';
-import { pillL } from './phase';
+import { PH_R, inState, phRow, pillL } from './phase';
 import { COND, DAY, DPE, LOTS, STL, TODAY, TYPES } from './ref';
 import { G3, build3, init3, size3, vNet3 } from './scene3d';
 import { $, C, S, UNITS, end, esc, eur, fd, fmtN, isPoly, levels, lvlName, m2, meta, mm, pd, roomsOf, setUnit, tasks, toU, unit, ust } from './state';
@@ -94,6 +95,7 @@ function surfHome(){const H=houseSurf();if(!H.net)return'';
 export function vRoomPlan(r){
  return`${back('Plan')}<p class="kick">${esc(lvlName(r.lvl))} · ${m2(area(r))}</p>
  <input class="tt" id="r-n" data-rf="n" value="${esc(r.n)}" aria-label="Nom de la pièce">
+ ${phRow('rph',PH_R,r.ph||'garde')}
  <div class="pills">${pillL('Type','fset',Object.entries(TYPES).map(([k,t])=>['rf:type:'+k,esc(t.n),t.c]),'rf:type:'+r.type)}
   ${pillL('État actuel','fset',Object.entries(COND).map(([k,n])=>['rf:cond:'+k,esc(n),COND_C[k]]),'rf:cond:'+r.cond)}</div>
  ${isPoly(r)?`<p class="note" style="margin:14px 0 0">Pièce de forme libre (${m2(area(r))}). Faites-la glisser pour la déplacer.</p><button class="b s" style="margin-top:8px" data-rrect="${esc(r.id)}">Redevenir un rectangle</button>`:`
@@ -197,6 +199,7 @@ export function sheet(){
  else if(v.k==='budget')h=vBudget();
  else if(v.k==='qty')h=back('Budget')+vQty();
  else if(v.k==='fiche')h=vFiche();
+ else if(v.k==='dossier')h=vDossier();
  else if(v.k==='calque'&&S.mode==='plan')h=vCalque();
  else if(v.k==='print'&&S.mode==='plan')h=vPrint();
  else if(v.k==='site'&&S.mode==='plan')h=back('Plans en PDF')+vSite();
@@ -212,7 +215,7 @@ export function sheet(){
  else if(v.k==='room'&&C.rooms[v.id])h=S.mode==='plan'?vRoomPlan(C.rooms[v.id]):vRoom3(C.rooms[v.id]);
  else h=S.mode==='plan'?vPlanHome():vHome();
  sc.innerHTML=banner()+h;
- const cur=v.k==='board'?'planning':v.k==='planning'||v.k==='budget'?v.k:v.k==='qty'?'budget':S.mode==='plan'?'plan':'maison';
+ const cur=v.k==='board'?'planning':v.k==='planning'||v.k==='budget'||v.k==='dossier'?v.k:v.k==='qty'?'budget':S.mode==='plan'?'plan':'maison';
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===cur));
  $('#bname').textContent=meta().name||'Ma maison';
 }

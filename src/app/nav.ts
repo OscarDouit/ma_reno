@@ -1,6 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
-import { delOp } from './phase';
+import { delOp, newPh } from './phase';
 import { delAnnots } from './guides';
 import { delMulti } from './select';
 import { applyCal, detect, importBg, newRoom, openCalque, setLayer } from './calque';
@@ -20,7 +20,7 @@ import { delRoom } from './rooms';
 import { openRule } from './rules';
 import { V } from './vars';
 
-export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'}};
+export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'},dossier:{mode:'plan',v:'dossier'}};
 export function go(name,push=true){
  S.confirm=null;
  if(name==='fiche'){S.mode='plan';S.v={k:'fiche'};renderAll();$('#sheet').scrollTop=0;return}
@@ -120,7 +120,7 @@ document.addEventListener('keydown',e=>{const inF=e.target.matches('input,select
   if(mod&&(k==='='||k==='+')){e.preventDefault();zoomAt(1.4);return}
   if(mod&&k==='-'){e.preventDefault();zoomAt(1/1.4);return}
   if(mod&&k==='0'||k==='Home'||(e.shiftKey&&(e.code==='Digit1'))){e.preventDefault();fitPlan();return}
-  if(mod&&k.toLowerCase()==='d'&&S.sel&&C.rooms[S.sel]&&!S.ro){e.preventDefault();const r=C.rooms[S.sel],id=uid('r');commit('Pièce dupliquée',()=>put('rooms',{...r,id,n:r.n+' (copie)',x:r3(r.x+.5),y:r3(r.y+.5)}));selectRoom(id);return}
+  if(mod&&k.toLowerCase()==='d'&&S.sel&&C.rooms[S.sel]&&!S.ro){e.preventDefault();const r=C.rooms[S.sel],id=uid('r');commit('Pièce dupliquée',()=>put('rooms',{...r,id,n:r.n+' (copie)',x:r3(r.x+.5),y:r3(r.y+.5),ph:newPh()}));selectRoom(id);return}
   if(!mod&&!e.shiftKey&&k.toLowerCase()==='r'&&!NET()&&selItem()&&!S.ro){rotItem(selItem());return}
   if(!mod&&!e.shiftKey){let t={v:'select',r:'draw',p:'draw',m:'wall',h:'pan',d:'door',f:'win',g:'stair',i:'struct',t:'metre',k:'cote'}[k.toLowerCase()];if(NET()&&t&&!['select','pan'].includes(t))t=null;
    if(k.toLowerCase()==='e'){setLayer(S.layer==='elec'?'archi':'elec');return}
@@ -218,12 +218,12 @@ document.addEventListener('click',e=>{
  else if(d.addup!==undefined)addLevel(1);
  else if(d.adddown!==undefined)addLevel(-1);
  else if(d.copybelow!==undefined){const L=levels(),i=L.indexOf(C.levels[S.lvl]),b=L[i-1];if(!b)return;const rs=roomsOf(b.id);if(!rs.length){toast("Le niveau du dessous n'a pas de pièces",false);return}
-  S.tool='select';commit(`${pl(rs.length,'pièce')} copiée${rs.length>1?'s':''}`,()=>rs.forEach(r=>put('rooms',{...r,id:uid('r')+Math.random().toString(36).slice(2,5),lvl:S.lvl,notes:'',floor:''})))}
+  S.tool='select';commit(`${pl(rs.length,'pièce')} copiée${rs.length>1?'s':''}`,()=>rs.forEach(r=>put('rooms',{...r,id:uid('r')+Math.random().toString(36).slice(2,5),lvl:S.lvl,notes:'',floor:'',ph:newPh()})))}
  else if(d.lvlgo){S.lvl=d.lvlgo;S.sel=null;renderAll()}
  else if(d.lvldel){S.confirm={k:'lvl',id:d.lvldel};sheet()}
  else if(d.lvldel2){delLevel(d.lvldel2)}
  else if(d.rdel)delRoom(d.rdel)
- else if(d.dup){const r=C.rooms[d.dup],id=uid('r');commit('Pièce dupliquée',()=>put('rooms',{...r,id,n:r.n+' (copie)',x:r.x+.5,y:r.y+.5}));selectRoom(id)}
+ else if(d.dup){const r=C.rooms[d.dup],id=uid('r');commit('Pièce dupliquée',()=>put('rooms',{...r,id,n:r.n+' (copie)',x:r.x+.5,y:r.y+.5,ph:newPh()}));selectRoom(id)}
  else if(d.editplan){const r=C.rooms[d.editplan];if(!r)return;S.lvl=r.lvl;S.sel=r.id;S.tool='select';go('plan');S.v={k:'room',id:r.id};sheet()}
  else if(d.wipe!==undefined){S.confirm={k:'wipe'};sheet()}
  else if(d.wipe2!==undefined){S.confirm=null;S.v={k:'home'};S.sel=null;commit('Maison effacée',()=>{Object.keys(C.tasks).forEach(id=>del('tasks',id));Object.keys(C.openings).forEach(id=>del('openings',id));Object.keys(C.elec).forEach(id=>del('elec',id));Object.keys(C.circuits).forEach(id=>del('circuits',id));Object.keys(C.plomb).forEach(id=>del('plomb',id));Object.keys(C.walls).forEach(id=>del('walls',id));Object.keys(C.items||{}).forEach(id=>del('items',id));Object.keys(C.rooms).forEach(id=>del('rooms',id));Object.keys(C.levels).forEach(id=>del('levels',id));if(C.meta){V.ops.push({col:'meta',id:'house',before:clone(C.meta)});C.meta=null;wq('meta/house',null)}})}

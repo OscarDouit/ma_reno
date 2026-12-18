@@ -243,8 +243,9 @@ function sheet(opt, sc, i, N, v) {
   if (P.addr) { o += T(px, cy, P.addr, { fs: 2.2 }); cy += 3.6 }
   o += T(px, cy, `Maître d'ouvrage : ${P.mo || '—'}`, { fs: 2.2 }); cy += 2.4;
   o += Ln(CX, cy, X1, cy, .25); cy += 6;
+  if (v.code) { o += `<rect x="${X1 - 25}" y="${cy - 4.6}" width="21" height="6.4" rx="1" fill="#000"/>` + T(X1 - 14.5, cy, v.code, { fs: 3.4, b: 1, a: 'middle', c: '#fff' }) }
   o += T(px, cy, up(v.title), { fs: 3.4, b: 1 }); cy += 4.2;
-  o += T(px, cy, PHASES[P.phase] || P.phase || '', { fs: 2.4 }); cy += 2.6;
+  o += T(px, cy, v.ph || PHASES[P.phase] || P.phase || '', { fs: 2.4, b: v.ph ? 1 : 0 }); cy += 2.6;
   o += Ln(CX, cy, X1, cy, .25);
   const cells = [['Échelle', `1:${sc}`], ['Format', opt.fmt], ['Date', new Date().toLocaleDateString('fr-FR')], ['Indice', P.ind || 'A'], ['Planche', `${i + 1}/${N}`]], ws = [.17, .15, .28, .15, .25];
   let cx2 = CX; const gh = 9.5;
@@ -306,13 +307,18 @@ const MK = 26; // largeur des repères d'altitude (mm)
 const fits = (d, k, W, H) => (d.box.h1 - d.box.h0) * k + MK <= W && (d.box.z1 - d.box.z0) * k <= H;
 const place = (d, k, x0, y0, x1, y1) => { const w = (d.box.h1 - d.box.h0) * k + MK, h = (d.box.z1 - d.box.z0) * k, ox = (x0 + x1) / 2 - w / 2 - d.box.h0 * k, oy = (y0 + y1) / 2 - h / 2 + d.box.z1 * k; return `<g transform="translate(${ox} ${oy}) scale(${k})">${d.svg}${marksSvg(d.marks, d.box.h1, 1 / k)}</g>` };
 /** Planches de façades : 4 par planche si l'échelle le permet, sinon 2 par planche au 1:100. */
-function elevSheets(opt, F) {
+/** lay : index imposé dans la liste des mises en page (planches avant / après à la même échelle). */
+const LAYS = g => [[50, g.g4], [100, g.g4], [50, g.g2], [100, g.g2], [200, g.g4]];
+export function elevLay(opt, F) { return elevSheets(opt, F, null, true) }
+function elevSheets(opt, F, force = null, probe = false) {
   const sides = ['s', 'n', 'e', 'w'], X0 = 26, Y0 = 16, X1 = F.w - 10 - F.col - 6, Y1 = F.h - 16;
   const ds0 = sides.map(sd => ({ sd, d: elevation(sd, .01) })).filter(x => x.d);
   if (!ds0.length) return [];
   const g4 = { c: 2, r: 2 }, g2 = { c: 2, r: 1 }, cell = g => ({ W: (X1 - X0) / g.c, H: (Y1 - Y0) / g.r - 14 });
   const ok = (sc, g) => ds0.every(x => fits(x.d, 1000 / sc, cell(g).W - 2, cell(g).H));
-  const lay = [[50, g4], [100, g4], [50, g2], [100, g2], [200, g4]].find(([sc, g]) => ok(sc, g)) || [200, g4], [sc, g] = lay, k = 1000 / sc, q = 1 / k, { W, H } = cell(g), per = g.c * g.r;
+  const L5 = LAYS({ g4, g2 }), li0 = L5.findIndex(([sc, g]) => ok(sc, g)), li = force != null ? force : li0 < 0 ? 4 : li0;
+  if (probe) return L5.map(([sc, g]) => ok(sc, g));
+  const lay = L5[li], [sc, g] = lay, k = 1000 / sc, q = 1 / k, { W, H } = cell(g), per = g.c * g.r;
   const ds = sides.map(sd => ({ sd, d: elevation(sd, q) })).filter(x => x.d), out = [];
   const leg = [[Rc(0, 0, 10, 3.4, .5, '#fff'), 'Mur vu'], [Rc(1, 0, 8, 3.4, .5, '#fff') + Rc(1.6, .5, 6.8, 2.4, .25, 'none'), 'Menuiserie (fenêtre, porte)'], [Rc(0, 0, 10, 3.4, .5, '#e9e9e9'), 'Toiture'], [Rc(0, 0, 10, 3.4, .25, 'none', ' stroke-dasharray="2 1.2"'), 'Partie enterrée'], [Ln(0, 1.7, 10, 1.7, .7), 'Terrain (approché)']];
   for (let p0 = 0; p0 < ds.length; p0 += per) {
@@ -468,6 +474,50 @@ export function pages(opt = popt()) {
   if (L.length && opt.sect) { const S2 = sectSheet(opt, F); if (S2) extra.push(S2) }
   const N = pre.length + L.length + extra.length, P0 = pre.length;
   return { sc, L, svgs: [...pre.map((x, j) => sheet({ ...opt, north: 0 }, x.sc, j, N, x.p)), ...L.map((l, i) => pageSvg(l, P0 + i, N, sc, opt)), ...extra.map((x, j) => sheet(opt, x.sc, P0 + L.length + j, N, x.p))] };
+}
+/** Exécute fn comme si le plan était en mode « existant » ou « projet » (planches avant / après). */
+export function withPhase(ph, fn) { const o = S.phase; S.phase = ph; try { return fn() } finally { S.phase = o } }
+const PH_LBL = { existant: 'État existant', projet: 'État projeté' };
+/**
+ * Planches du dossier de déclaration préalable, numérotées comme le bordereau (DPC1, DPC2…).
+ * D : pièces demandées ({ dpc2, dpc3, dpc4 }) ; les plans « avant / après » sont dessinés dans chaque état.
+ */
+export function dossierSpecs(opt = popt(), D = {}) {
+  const F = FMT[opt.fmt] || FMT.A3, out = [], has = levels().some(l => roomsOf(l.id).length || wallsOf(l.id).length);
+  const add = (ph, code, mk, north) => withPhase(ph, () => { const r = mk(); for (const x of [].concat(r || [])) out.push({ ...x, ph, code, north }) });
+  if (site()) add('projet', 'DPC1', () => situSheet({ ...opt, situ: true }, F), 0);
+  if (site() && D.dpc2) { add('existant', 'DPC2', () => masseSheet(opt, F), 0); add('projet', 'DPC2', () => masseSheet(opt, F), 0) }
+  if (has && D.dpc3) add('projet', 'DPC3', () => sectSheet(opt, F));
+  if (has && D.dpc4) { const fit = ['existant', 'projet'].map(ph => withPhase(ph, () => elevLay(opt, F))).filter(Array.isArray), i0 = [0, 1, 2, 3, 4].find(i => fit.every(f => f[i])), li = i0 == null ? 4 : i0;
+    add('existant', 'DPC4', () => elevSheets(opt, F, li)); add('projet', 'DPC4', () => elevSheets(opt, F, li)) }
+  return out;
+}
+export function dossierPages(opt = popt(), D = {}) {
+  const sp = dossierSpecs(opt, D), N = sp.length;
+  return sp.map((x, i) => withPhase(x.ph, () => sheet(x.north === 0 ? { ...opt, north: 0 } : opt, x.sc, i, N, { ...x.p, code: x.code, ph: x.code === 'DPC1' ? '' : PH_LBL[x.ph] })));
+}
+async function savePdf(svgs, fmt, title, file) {
+  const F = FMT[fmt] || FMT.A3;
+  toast('Préparation du PDF…', false);
+  const [{ jsPDF }] = await Promise.all([import('jspdf'), import('svg2pdf.js')]);
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: fmt.toLowerCase(), compress: true });
+  const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-99999px;top:0;width:10px;height:10px;overflow:hidden'; document.body.append(host);
+  try {
+    for (let i = 0; i < svgs.length; i++) {
+      if (i) doc.addPage(fmt.toLowerCase(), 'landscape');
+      host.innerHTML = svgs[i]; await doc.svg(host.firstElementChild, { x: 0, y: 0, width: F.w, height: F.h });
+    }
+  } finally { host.remove() }
+  doc.setProperties({ title, creator: 'Ma Réno' });
+  doc.save(file.replace(/[\\/:*?"<>|]+/g, '-'));
+}
+/** PDF des plans du dossier de déclaration préalable. */
+export async function downloadDossier(D) {
+  const opt = popt(); if (site()) { toast('Chargement du fond de carte…', false); await prepareMaps({ ...opt, situ: true }) }
+  const svgs = dossierPages(opt, D); if (!svgs.length) { toast('Rien à exporter : situez la maison et tracez ses pièces.', false); return }
+  const name = meta().name || 'Ma maison';
+  await savePdf(svgs, opt.fmt, `${name} — déclaration préalable, pièces graphiques`, `${name} - Dossier DP - pieces DPC.pdf`);
+  toast(`Dossier prêt : ${svgs.length} planche${svgs.length > 1 ? 's' : ''}`, false);
 }
 export async function downloadPdf() {
   const opt = popt(); if (site() && opt.situ) { toast('Chargement du fond de carte…', false); await prepareMaps(opt) }
