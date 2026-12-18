@@ -10,6 +10,7 @@ import { commit, put, toast } from './save';
 import { site } from './site';
 import { RMATS, RTYPES, matTxt, roofCfg, roofChanges, secMatP, secTeiP, winLabel } from './roof';
 import { opPh } from './phase';
+import { facAfter, facBefore, facCfg, facChanges } from './facade';
 import { OK } from './openings';
 import { OMAT } from './openings';
 
@@ -38,6 +39,7 @@ export function autoDesc(F, V) {
   if (F.ouv.neuf.length) parts.push(`création en façade de ${kinds(F.ouv.neuf)}`);
   if (F.ouv.demol.length) parts.push(`suppression (rebouchage) de ${kinds(F.ouv.demol)}`);
   if (F.ouv.remplace.length) { const m = [...new Set(F.ouv.remplace.map(o => OMAT[o.mat || ''] ).filter(x => x && x !== 'Non précisé'))]; parts.push(`remplacement de ${pl(F.ouv.remplace.length, 'menuiserie extérieure', 'menuiseries extérieures')}${m.length ? ' (' + m.join(', ').toLowerCase() + ')' : ''}`) }
+  if (facChanges()) parts.push(facCfg().matP === 'ite' ? `isolation des façades par l'extérieur, finition ${facAfter().replace(/^Isolation par l'extérieur, /, '').toLowerCase()}` : `ravalement des façades : ${facAfter().toLowerCase()} (existant : ${facBefore().toLowerCase()})`);
   { const rc = roofChanges(), c = roofCfg();
     if (rc.neuf.length) parts.push(`création de ${pl(rc.neuf.length, 'fenêtre de toit', 'fenêtres de toit')} (${[...new Set(rc.neuf.map(w => winLabel(w)))].join(', ')} cm)`);
     if (rc.demol.length) parts.push(`suppression de ${pl(rc.demol.length, 'fenêtre de toit', 'fenêtres de toit')}`);

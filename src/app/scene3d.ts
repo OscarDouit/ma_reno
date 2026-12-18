@@ -11,6 +11,7 @@ import { PK, ROT, pBack, pCalc, pNear, pNet, pdevs, plive } from './plomb';
 import { $, C, S, elevs, esc, inRoom, isPoly, levels, lvlName, r3, rlabel, roomsOf, rpts, rroom, rsides } from './state';
 import { segDist } from './geom';
 import { opBand, wallModel, wallShift } from './thick';
+import { facNow, facTex } from './facade';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import * as THREE from 'three';
 import { toolsUI } from './tools';
@@ -338,11 +339,24 @@ function roof3(G){G3.rdg=new Set();const cm=mat(matCol(roofMat(),roofTei()),{sid
    if(f.t>.05){const vv=f.P.map(p=>(p[0]-f.e0[0])*f.D[0]+(p[1]-f.e0[1])*f.D[1]),lo=Math.min(...vv),hi=Math.max(...vv),E=f.P.filter((p,i)=>vv[i]<lo+.01),R=f.P.filter((p,i)=>vv[i]>hi-.01),srt=L=>L.slice().sort((a,b)=>((a[0]-b[0])*f.U[0]+(a[1]-b[1])*f.U[1])),zg=mat('#9aa1a6',{roughness:.35,metalness:.4});
     if(E.length>1){const e=srt(E),a=e[0],b=e[e.length-1];cyl([a[0]-f.D[0]*.06,a[2]-.07,a[1]-f.D[1]*.06],[b[0]-f.D[0]*.06,b[2]-.07,b[1]-f.D[1]*.06],.06,zg)}
     if(R.length>1){const r=srt(R),a=r[0],b=r[r.length-1],k=[a,b].map(p=>p.map(v=>Math.round(v*100)).join()).sort().join('|');G3.rdg=G3.rdg||new Set();if(!G3.rdg.has(k)){G3.rdg.add(k);cyl([a[0],a[2]+.02,a[1]],[b[0],b[2]+.02,b[1]],.075,mat('#'+new THREE.Color(f.col||matCol(roofMat(),roofTei())).multiplyScalar(.8).getHexString(),{roughness:.85}))}}}}
+  // pignons et murs sous le toit : même finition que les façades
+  if(f.k!=='pan'&&f.k!=='edge'){const F=facNow(),tx=facTex(F.k,F.t),nr=g.getAttribute('normal'),uv=[];for(let i=0;i<pos.length;i+=3){const ax=Math.abs(nr.getX(i/3))>Math.abs(nr.getZ(i/3));uv.push((ax?pos[i+2]:pos[i])/tx.W,pos[i+1]/tx.H)}g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));pm=tx.m}
   const o=new THREE.Mesh(g,pm||(f.k==='pan'?(f.col?mat(f.col,{side:THREE.DoubleSide}):cm):f.k==='edge'?em:wm));o.castShadow=true;o.receiveShadow=true;G3.grp.add(o);
   if(f.k==='pan'){const lp=[];f.P.forEach((p,i)=>{const q=f.P[(i+1)%f.P.length];lp.push(p[0],p[2]+.01,p[1],q[0],q[2]+.01,q[1])});const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));G3.grp.add(new THREE.LineSegments(lg,G3.rl||(G3.rl=new THREE.LineBasicMaterial({color:0x1b1e24}))))}}
  for(const w of roofWins()){const c=winCorners(G,w);if(!c)continue;const ctr=c.reduce((a,p)=>[a[0]+p[0]/4,a[1]+p[1]/4,a[2]+p[2]/4],[0,0,0]);
   for(const[k,m]of[[1,fm],[.82,gm]]){const pos=[];const q=c.map(p=>[ctr[0]+(p[0]-ctr[0])*k,ctr[1]+(p[1]-ctr[1])*k,ctr[2]+(p[2]-ctr[2])*k+(k<1?.012:0)]);for(const[i,j,l]of[[0,1,2],[0,2,3]])for(const p of[q[i],q[j],q[l]])pos.push(p[0],p[2],p[1]);
    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();G3.grp.add(new THREE.Mesh(g,k<1?gm:mat('#e8e4dc',{side:THREE.DoubleSide})))}}}
+/** Peau de façade : quadrilatères sur la face extérieure, découpés aux ouvertures comme le mur (wallRun). */
+function skinRun(SK,dir,line,a0,a1,H,y,pl,ops){
+ const iv=ops.filter(o=>o.dir===dir&&Math.abs((dir==='h'?o.y:o.x)-line)<.2).map(o=>{const c=dir==='h'?o.x:o.y,b=+o.sill||0;return{s:Math.max(a0,c-o.w/2),e:Math.min(a1,c+o.w/2),b,top:b+(+o.h||2)}}).filter(v=>v.e-v.s>.05).sort((p,q)=>p.s-q.s);
+ const q=(s,e,b0,b1)=>{if(e-s<.01||b1-b0<.01)return;SK.push({dir,pl,s,e,y0:y+b0,y1:y+b1})};
+ let cur=a0;for(const v of iv){if(v.s>cur)q(cur,v.s,0,H);const st=Math.max(cur,v.s);if(v.e>st){q(st,v.e,0,Math.min(H,v.b));q(st,v.e,Math.min(H,v.top),H)}cur=Math.max(cur,v.e)}
+ q(cur,a1,0,H)}
+function skinMesh(SK){const F=facNow(),tx=facTex(F.k,F.t),pos=[],uv=[];
+ for(const r of SK){const P=r.dir==='h'?[[r.s,r.y0,r.pl],[r.e,r.y0,r.pl],[r.e,r.y1,r.pl],[r.s,r.y1,r.pl]]:[[r.pl,r.y0,r.s],[r.pl,r.y0,r.e],[r.pl,r.y1,r.e],[r.pl,r.y1,r.s]],U=[[r.s,r.y0],[r.e,r.y0],[r.e,r.y1],[r.s,r.y1]];
+  for(const i of[0,1,2,0,2,3]){pos.push(...P[i]);uv.push(U[i][0]/tx.W,U[i][1]/tx.H)}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
+ const o=new THREE.Mesh(g,tx.m);o.receiveShadow=true;G3.grp.add(o)}
 export function build3(fit){
  if(!G3.r||S.mode!=='3d')return;
  IB.clear();while(G3.grp.children.length){const c=G3.grp.children.pop();c.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose()})}
@@ -362,12 +376,13 @@ export function build3(fit){
    for(const[px,pz]of rpts(r)){bb.x0=Math.min(bb.x0,px);bb.z0=Math.min(bb.z0,pz);bb.x1=Math.max(bb.x1,px);bb.z1=Math.max(bb.z1,pz)}bb.y0=Math.min(bb.y0,y);bb.y1=Math.max(bb.y1,y+H)}
   // murs dans leur épaisseur réelle (thick.ts) : façades vers l'extérieur, murs intérieurs centrés
   {const WM=wallModel(l.id),wmA=[wallM,wallM,cut?capM:wallM,wallM,wallM,wallM],OPl=opens(l.id);
-   const put3=(a,b,u,t,c,q,rid)=>{// c : décalage du milieu du mur le long de la normale extérieure ; q : points d'emprise
+   const SK=[],put3=(a,b,u,t,c,q,rid,fac)=>{// c : décalage du milieu du mur le long de la normale extérieure ; q : points d'emprise
     const m=[u[1],-u[0]],ax=Math.abs(u[1])<1e-6?'h':Math.abs(u[0])<1e-6?'v':null;
     if(ax){const k=ax==='h'?0:1,vs=q.map(p=>p[k]),a0=Math.min(...vs),a1=Math.max(...vs),line=ax==='h'?a[1]:a[0],off=line+(ax==='h'?m[1]:m[0])*c;
-     wallRun(ax,line,a0,a1,H,y,off,wmA,rid,OPl,0,t);if(ghost)wallRun(ax,line,a0,a1,HF,y,off,ghost,rid,OPl,H,t)}
+     wallRun(ax,line,a0,a1,H,y,off,wmA,rid,OPl,0,t);if(fac&&!xr)skinRun(SK,ax,line,a0,a1,H,y,off+(ax==='h'?m[1]:m[0])*(t/2+.004),OPl);if(ghost)wallRun(ax,line,a0,a1,HF,y,off,ghost,rid,OPl,H,t)}
     else{const A=[a[0]+m[0]*c,a[1]+m[1]*c],B=[b[0]+m[0]*c,b[1]+m[1]*c],sd={a:A,b:B,L:Math.hypot(B[0]-A[0],B[1]-A[1]),n:[0,0]};if(sd.L<.01)return;slab(sd,t,H,y,y+H/2,wmA,rid);if(ghost)slab(sd,t,HF-H,y,y+H+(HF-H)/2,ghost,rid)}};
-   for(const s of WM.fac)if(!s.w)put3(s.a,s.b,s.u,s.o1-s.o0,(s.o0+s.o1)/2,s.q,s.rid);
+   for(const s of WM.fac)if(!s.w)put3(s.a,s.b,s.u,s.o1-s.o0,(s.o0+s.o1)/2,s.q,s.rid,1);
+   if(SK.length)skinMesh(SK);
    for(const s of WM.inner){const e=s.t/2;put3(s.a,s.b,s.u,s.t,0,[[s.a[0]-s.u[0]*e,s.a[1]-s.u[1]*e],[s.b[0]+s.u[0]*e,s.b[1]+s.u[1]*e]],s.rid)}
    for(const p of WM.outer){bb.x0=Math.min(bb.x0,p[0]);bb.z0=Math.min(bb.z0,p[1]);bb.x1=Math.max(bb.x1,p[0]);bb.z1=Math.max(bb.z1,p[1])}}
   walls3(l.id,y,H,cut,xr,tr,capM,wallM,bb);if(ghost)walls3(l.id,y,HF,false,xr,tr,capM,ghost[0],bb,H);

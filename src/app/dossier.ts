@@ -18,6 +18,7 @@ import { dossierPages, downloadDossier, popt, prepareMaps, situMap, withPhase } 
 import { photoOk, preparePhotos, vPhotos } from './photos';
 import { noticeOk, vNotice, writeNotice } from './notice';
 import { derogOk, vDerog, writeDerog } from './derog';
+import { facAfter, facChanges } from './facade';
 import { roofChanges } from './roof';
 import { roofSummary } from './roofui';
 import { aspectOk, asp, prepareAspect, vAspect } from './aspect';
@@ -54,14 +55,16 @@ export function dpFacts() {
 /** Quelle autorisation, et pourquoi. */
 export function dpVerdict(F = dpFacts(), A = dpAns()) {
   const why = [], cree = Math.max(F.sdpCree, F.empCree), U = A.zoneU === 'oui', prot = ['oui', 'mh', 'spr', 'classe'].includes(A.prot);
-  const facade = F.ouv.neuf.length + F.ouv.demol.length > 0 || (F.ouv.remplace.length > 0 && A.aspect !== 'non'), toit = A.toit === 'oui';
+  const fch = facChanges(), facade = F.ouv.neuf.length + F.ouv.demol.length > 0 || (F.ouv.remplace.length > 0 && A.aspect !== 'non') || fch, toit = A.toit === 'oui';
   let k = 'rien';
   if (cree > 40) { k = 'pc'; why.push(`Vous créez ${m2(cree)} : au-delà de 40 m², il faut un permis de construire.`) }
   else if (cree > 20 && !U) { k = 'pc'; why.push(`Vous créez ${m2(cree)} : au-delà de 20 m² hors zone urbaine d'un PLU, il faut un permis de construire${A.zoneU === 'nsp' ? ' (40 m² si le terrain est en zone U : à vérifier)' : ''}.`) }
   else if (cree > 20 && F.sdpE + cree > 150) { k = 'pc'; why.push(`Entre 20 et 40 m² en zone U, la déclaration suffit sauf si la maison dépasse alors 150 m² : ce serait ${m2(F.sdpE + cree)}.`) }
   else if (cree > 5) { k = 'dp'; why.push(`Vous créez ${m2(cree)} (entre 5 et ${U ? 40 : 20} m²) : déclaration préalable.`) }
+  if (k === 'rien' && fch) { k = 'dp'; why.push(`Vous changez l'aspect des façades (${facAfter().toLowerCase()}) : déclaration préalable.`) }
+  else if (k === 'dp' && fch && !why.some(w => /façades/.test(w))) why.push(`Les façades changent d'aspect (${facAfter().toLowerCase()}) : décrites dans le même dossier.`);
   if (k === 'rien' && facade) { k = 'dp'; why.push('Vous modifiez l\'aspect extérieur (ouvertures créées, supprimées ou menuiseries d\'aspect différent) : déclaration préalable.') }
-  else if (k === 'dp' && facade) why.push('Les façades changent aussi : elles sont décrites dans le même dossier.');
+  else if (k === 'dp' && facade && !why.some(w => /façades/.test(w))) why.push('Les façades changent aussi : elles sont décrites dans le même dossier.');
   if (k === 'dp' && toit && !why.some(w => /toiture/.test(w))) why.push('La toiture change aussi (fenêtres de toit, couverture) : elle est décrite dans le même dossier.');
   if (k === 'rien' && toit) { k = 'dp'; why.push('Vous modifiez la toiture (fenêtre de toit, matériau, couleur) : déclaration préalable.') }
   if (A.derog === 'oui') { if (k === 'rien') { k = 'dp'; why.push('L\'isolation par l\'extérieur change l\'aspect de la maison : déclaration préalable, avec la note de dérogation au PLU (DPC8-1).') } else if (k === 'dp') why.push('Vous dépassez une règle du PLU pour isoler : la note de dérogation (DPC8-1) est jointe au dossier.') }
