@@ -21,6 +21,7 @@ export const shapeSvg=(r,at)=>isPoly(r)?`<polygon points="${rpts(r).map(p=>p.joi
 import { toolsUI } from './tools';
 import { roofEdSvg } from './roofui';
 import { annotAt, coteDown, coteMove, dimsSvg, guideXY, guidesSvg, metreDown, metreMove } from './guides';
+import { alignBox, alignSvg } from './align';
 import { boxPick, emptyMulti, multiSvg, setMulti, toggleMulti } from './select';
 import { V } from './vars';
 import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideSvg, sideDragMove, sideDragEnd, wallSide } from './walls';
@@ -131,13 +132,13 @@ export function drawPlan(){
    if(curBg(1)&&curBg(1).cal)o+=`<text x="${(a.x+b.x)/2}" y="${(a.y+b.y)/2-10*u}" text-anchor="middle" font-size="${14*u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4*u}" paint-order="stroke" pointer-events="none">${mm(ln)}</text>`}
   for(const q of S.cal)o+=`<circle cx="${q.x}" cy="${q.y}" r="${r}" fill="var(--paper)" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"/><path d="M${q.x-r*2} ${q.y}h${r*4}M${q.x} ${q.y-r*2}v${r*4}" stroke="var(--acc)" stroke-width="${1.2*u}" pointer-events="none"/>`}
  if(!EL)o+=wallPreview(u);
- if(!EL)o+=(show('reperes')?guidesSvg(cur.id,u,V.vbP):'')+(show('cotes')?dimsSvg(cur.id,u):'')+multiSvg(cur.id,u);
+ if(!EL)o+=(show('reperes')?guidesSvg(cur.id,u,V.vbP):'')+(show('cotes')?dimsSvg(cur.id,u):'')+multiSvg(cur.id,u)+alignSvg(u,V.vbP);
  svg.innerHTML=o;
 }
 /** Mètres par pixel écran. */
 export const pu=()=>V.vbP[2]/Math.max(1,$('#stage').clientWidth);
 export function pt(e){const svg=$('#plan'),p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return{x:q.x,y:q.y}}
-export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;
+export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=null;
  if(V.pendingSnap){const s=V.pendingSnap;V.pendingSnap=null;C.rooms={};for(const x of s.docs){const o=x.data();if(o)C.rooms[x.id]={...o,id:x.id}}}
  if(d.mode==='bg'){const l=C.levels[S.lvl];if(l&&l.bg&&(d.r.x!==d.o.x||d.r.y!==d.o.y)){const x=Math.round(d.r.x*100)/100,y=Math.round(d.r.y*100)/100;commit('Calque déplacé',()=>put('levels',{...l,bg:{...l.bg,x,y}}))}else drawPlan();return}
  if(d.mode==='wall'){if(d.moved&&V.wc&&V.whov){addWall(V.whov);endChain()}toolsUI();drawPlan();return}
@@ -240,7 +241,10 @@ $('#plan').addEventListener('pointermove',e=>{
  if(!V.drag)return;
  if(V.drag.mode==='side'){if(!V.drag.moved&&Math.hypot(e.clientX-V.drag.c.x,e.clientY-V.drag.c.y)<5)return;V.drag.moved=true;if(sideDragMove(V.drag,pt(e)))drawPlan();return}
  if(V.drag.mode==='omove'){const p=pt(e);if(!V.drag.moved&&Math.hypot(p.x-V.drag.p.x,p.y-V.drag.p.y)<.04)return;V.drag.moved=true;const nw=nearWall(p,+V.drag.o.w||.8);
-  if(nw){V.drag.r={...V.drag.r,dir:nw.dir,x:nw.x,y:nw.y,side:nw.dir===V.drag.o.dir?V.drag.r.side:nw.side}}drawPlan();return}
+  if(nw){let x=nw.x,y=nw.y;const hw=(+V.drag.o.w||.8)/2;
+   // le long du mur, le centre ou un bord de l'ouverture s'aligne sur un repère ou un bout de cote
+   if(nw.dir==='h'){const s=alignBox(S.lvl,x-hw,x+hw,y,y,12*pu(),'x');x=Math.round((x+s.dx)*1000)/1000}else{const s=alignBox(S.lvl,x,x,y-hw,y+hw,12*pu(),'y');y=Math.round((y+s.dy)*1000)/1000}
+   V.drag.r={...V.drag.r,dir:nw.dir,x,y,side:nw.dir===V.drag.o.dir?V.drag.r.side:nw.side}}drawPlan();return}
  if(V.drag.mode==='pan'){const dx=e.clientX-V.drag.c.x,dy=e.clientY-V.drag.c.y;if(!V.drag.moved&&Math.hypot(dx,dy)<5)return;V.drag.moved=true;
   Z.free=true;const m=V.vbP[2]/Math.max(1,$('#plan').getBoundingClientRect().width);Z.cx=V.drag.z.cx-dx*m;Z.cy=V.drag.z.cy-dy*m;drawPlan();return}
  const p=pt(e),r=V.drag.r;

@@ -14,6 +14,7 @@ import { drawPlan } from './plan';
 import { toolsUI } from './tools';
 import { V } from './vars';
 import { wallsOf } from './walls';
+import { alignBox } from './align';
 import { isStruct, sDrag, sMove, structGhost, structName, structSvg, vStruct } from './struct';
 
 export const IK = { escalier: { n: 'Escalier' }, poutre: { n: 'Poutre' }, poteau: { n: 'Poteau' } };
@@ -110,8 +111,18 @@ export function moveItem(id, dx, dy) { const s = C.items[id]; if (s) commit('', 
 export function iDragStart(id, p, end) { const s = C.items[id]; return s ? { mode: 'imove', id, o: { ...s }, r: { ...s }, p, end, moved: false } : null }
 export function iDragMove(d, p, u) {
   if (!d.moved && !d.end && Math.hypot(p.x - d.p.x, p.y - d.p.y) < .04) return; d.moved = true;
-  if (isStruct(d.o)) { sDrag(d, p, u); return }
-  const q = snapItem(d.o, { x: d.o.x + p.x - d.p.x, y: d.o.y + p.y - d.p.y }, u); d.r = { ...d.r, ...q };
+  if (isStruct(d.o)) {
+    sDrag(d, p, u); const r = d.r;
+    // poteau, poutre : centre ou bouts alignés sur les repères et les cotes
+    if (d.end) { const q = r[d.end], s = alignBox(d.o.lvl, q[0], q[0], q[1], q[1], 12 * u); if (s.dx || s.dy) d.r = { ...r, [d.end]: [r3(q[0] + s.dx), r3(q[1] + s.dy)] } }
+    else { const P = r.kind === 'poteau' ? [[r.x, r.y]] : [r.a, r.b], X = P.map(q => q[0]), Y = P.map(q => q[1]), s = alignBox(d.o.lvl, Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y), 12 * u); if (s.dx || s.dy) d.r = sMove(r, s.dx, s.dy) }
+    return }
+  const raw = { x: d.o.x + p.x - d.p.x, y: d.o.y + p.y - d.p.y }, q = snapItem(d.o, raw, u);
+  // escalier : un bord ou le milieu s'aligne sur un repère ou un bout de cote, en priorité sur le calage aux murs
+  { const g = stairOf({ ...d.o, ...raw }), s = alignBox(d.o.lvl, g.x0, g.x1, g.y0, g.y1, 12 * u), a = V.algn || {};
+    if (a.x != null) q.x = r3(raw.x + s.dx); if (a.y != null) q.y = r3(raw.y + s.dy);
+    if (a.x == null && a.y == null) { const h = stairOf({ ...d.o, ...q }), t = alignBox(d.o.lvl, h.x0, h.x1, h.y0, h.y1, 12 * u); q.x = r3(q.x + t.dx); q.y = r3(q.y + t.dy) } }
+  d.r = { ...d.r, ...q };
 }
 export function iDragEnd(d) { const s = C.items[d.id], no = s && d.moved && s.kind === 'poutre' && beamRule(d.r); if (no) { toast(no, false); renderAll(); return } if (s && d.moved && JSON.stringify(d.r) !== JSON.stringify(s)) commit(`${nm(s)} déplacé${s.kind === 'poutre' && !/^IP|^HE/.test(nm(s)) ? 'e' : ''}`, () => put('items', isStruct(s) ? d.r : { ...s, x: d.r.x, y: d.r.y })); else renderAll() }
 
