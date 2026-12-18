@@ -7,10 +7,10 @@
    - Sélection : toucher un pan ; glisser pour le déplacer, poignées pour le redimensionner (aimantées aux murs).
    - « + Pan de toit » : tracer un rectangle. « + Fenêtre de toit » : toucher un pan.
    Tant qu'on n'a rien modifié, les pans sont déduits de la maison (roof.ts, autoSecs). */
-import { S, esc, elevs, levels, meta, roomsOf, rpts, uid } from './state';
+import { S, esc, elevs, levels, meta, roomsOf, rpts, uid, toU, fromU, unit, ust } from './state';
 import { commit, put } from './save';
 import { PH_COL, newPh, phase, pillL } from './phase';
-import { RMATS, RTYPES, RWIN, ROOFLIVE, atticH, baseZ, topLevel, mainSec, panAt, roofCfg, roofChanges, roofDrawn, roofGeom, roofSecs, roofWins, toPan, winCorners } from './roof';
+import { RMATS, RTYPES, RWIN, ROOFLIVE, atticH, baseZ, topLevel, mainSec, panAt, roofCfg, roofChanges, roofDrawn, roofGeom, roofSecs, roofWins, toPan, winCorners, fromPan, winDims, winLabel, winPos, winMove, zOn } from './roof';
 import { wallModel } from './thick';
 import { footprintPlan } from './site';
 
@@ -20,7 +20,7 @@ const WPH = { garde: 'Existante', neuf: 'À créer', demol: 'À supprimer' };
 const ridTxt = (f, W, d) => { const e = (f - .5) * W; return Math.abs(e) < .03 ? 'au milieu' : `${Math.abs(e).toFixed(2).replace('.', ',')} m vers ${d === 'x' ? (e < 0 ? 'le haut du plan' : 'le bas du plan') : (e < 0 ? 'la gauche' : 'la droite')}` };
 const fz = v => (+v).toFixed(2).replace('.', ',') + ' m';
 const SPH = { garde: 'Existant', neuf: 'À créer', demol: 'À supprimer' };
-let ADD = null, SEL = null, SELS = null, dr = null;
+let ADD = null, SEL = null, SELS = null, dr = null, MES = null;
 const sheet = () => import('./panels').then(m => m.sheet());
 const plan = () => import('./plan').then(m => m.drawPlan());
 const tools = () => import('./tools').then(m => m.toolsUI());
@@ -61,7 +61,7 @@ export function roofTop(G, wins, q) {
   for (const w of wins) {
     const cs = winCorners(G, w); if (!cs) continue;
     o += `<path d="${path(cs)}" fill="#9aa4ae" fill-opacity=".9" stroke="#000" stroke-width="${.4 * q}"${w.ph === 'demol' ? ` stroke-dasharray="${1.2 * q} ${.8 * q}"` : ''}/>`;
-    const c = cs.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4], [0, 0]); o += `<text x="${c[0]}" y="${c[1] - .7}" font-family="Helvetica, Arial, sans-serif" font-size="${2.6 * q}" text-anchor="middle">${(w.sz || '78x98').replace('x', '×')}${w.ph === 'neuf' ? ' créée' : w.ph === 'demol' ? ' à supprimer' : ''}</text>`;
+    const c = cs.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4], [0, 0]); o += `<text x="${c[0]}" y="${c[1] - .7}" font-family="Helvetica, Arial, sans-serif" font-size="${2.6 * q}" text-anchor="middle">${winLabel(w, '×')}${w.ph === 'neuf' ? ' créée' : w.ph === 'demol' ? ' à supprimer' : ''}</text>`;
   }
   return o;
 }
@@ -82,8 +82,8 @@ export function roofEdSvg(u) {
   const SC = (ROOFLIVE.secs || roofSecs()).filter(x => x.ph !== hidden());
   for (const x of SC.slice().sort((a, b) => (b.x1 - b.x0) * (b.y1 - b.y0) - (a.x1 - a.x0) * (a.y1 - a.y0)))
     o += `<rect data-rsec="${esc(x.id)}" x="${x.x0}" y="${x.y0}" width="${x.x1 - x.x0}" height="${x.y1 - x.y0}" fill="transparent" stroke="${x.ph === 'neuf' ? PH_COL.neuf : '#fff'}" stroke-opacity="${x.ph === 'neuf' ? .95 : .7}" stroke-width="${(x.ph === 'neuf' ? 2 : 1.2) * u}" stroke-dasharray="${6 * u} ${4 * u}" style="cursor:${ADD ? 'crosshair' : 'move'}"/>`;
-  if (G) for (const w of roofWins()) {
-    const cs = winCorners(G, w); if (!cs) continue; const sel = SEL === w.id;
+  if (G) for (const w0 of roofWins()) {
+    const w = dr && dr.k === 'win' && dr.id === w0.id && dr.w ? { ...w0, ...dr.w } : w0, cs = winCorners(G, w); if (!cs) continue; const sel = SEL === w.id;
     o += `<path d="${path(cs)}" fill="${PH_COL[w.ph || 'garde'] || '#888'}" fill-opacity=".95" stroke="${sel ? 'var(--acc)' : '#fff'}" stroke-width="${(sel ? 3 : 1.2) * u}"${w.ph === 'demol' ? ` stroke-dasharray="${4 * u} ${3 * u}"` : ''} data-rwin="${w.id}" style="cursor:grab"/>`;
   }
   // pan sélectionné : contour et poignées
@@ -94,17 +94,73 @@ export function roofEdSvg(u) {
     for (const [h, x, y] of [['x0y0', s.x0, s.y0], ['x1y0', s.x1, s.y0], ['x1y1', s.x1, s.y1], ['x0y1', s.x0, s.y1], ['y0', mx, s.y0], ['x1', s.x1, my], ['y1', mx, s.y1], ['x0', s.x0, my]])
       o += `<rect data-rh="${h}" x="${x - hs / 2}" y="${y - hs / 2}" width="${hs}" height="${hs}" rx="${2 * u}" fill="#fff" stroke="var(--acc)" stroke-width="${2 * u}" style="cursor:${h.length > 2 ? (h === 'x0y0' || h === 'x1y1' ? 'nwse' : 'nesw') : h[0] === 'x' ? 'ew' : 'ns'}-resize"/>`;
   }
+  // cotes : dimensions des pans, position de la fenêtre sélectionnée, mesure du Mètre
+  if (ADD !== 'sec') for (const x of s ? [s] : SC.length > 1 || !G ? [] : SC) o += secDims(x, u);
+  const wsel = G && (dr && dr.k === 'win' && dr.w ? { ...roofCfg().win.find(z => z.id === dr.id), ...dr.w } : SEL && roofCfg().win.find(z => z.id === SEL));
+  if (wsel) o += winDimsSvg(G, wsel, u);
+  if (MES && MES.a) o += mesSvg(G, u);
   if (dr && dr.k === 'new' && dr.r) { const r = dr.r; o += `<rect x="${r.x0}" y="${r.y0}" width="${r.x1 - r.x0}" height="${r.y1 - r.y0}" fill="var(--acc)" fill-opacity=".12" stroke="var(--acc)" stroke-width="${2 * u}" stroke-dasharray="${6 * u} ${4 * u}" pointer-events="none"/>` }
   return o;
+}
+const fm = v => (Math.round(v * 100) / 100).toFixed(2).replace('.', ',') + ' m';
+/** Ligne de cote entre a et b (plan, en m), texte t au milieu ; u : mètres par pixel. */
+function dimL(a, b, t, u, col = 'var(--acc)') {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < .02) return '';
+  const ux = dx / L, uy = dy / L, n = [-uy, ux], k = 4.5 * u, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  let an = Math.atan2(dy, dx) * 180 / Math.PI; if (an > 90) an -= 180; if (an < -90) an += 180;
+  const tick = P => `<line x1="${P[0] - (ux + n[0]) * k}" y1="${P[1] - (uy + n[1]) * k}" x2="${P[0] + (ux + n[0]) * k}" y2="${P[1] + (uy + n[1]) * k}" stroke="${col}" stroke-width="${1.8 * u}"/>`;
+  const fs = 12 * u, tw = t.length * fs * .55;
+  return `<g pointer-events="none"><line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${col}" stroke-width="${1.3 * u}"/>${tick(a)}${tick(b)}`
+    + `<g transform="translate(${m[0]} ${m[1]}) rotate(${an})"><rect x="${-tw / 2 - 4 * u}" y="${-fs * 1.05 - 5 * u}" width="${tw + 8 * u}" height="${fs * 1.35}" rx="${3 * u}" fill="#fff" fill-opacity=".92"/><text x="0" y="${-5 * u - fs * .2}" font-size="${fs}" font-weight="650" text-anchor="middle" fill="${col}">${esc(t)}</text></g></g>`;
+}
+/** Cotes d'un pan de toit : largeur et profondeur (aux murs), à l'extérieur du débord. */
+function secDims(x, u) {
+  const d = (+x.deb || 0) + 22 * u, e = (p, q) => `<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="var(--acc)" stroke-width="${.8 * u}" stroke-opacity=".6" pointer-events="none"/>`;
+  return e([x.x0, x.y0], [x.x0, x.y0 - d - 4 * u]) + e([x.x1, x.y0], [x.x1, x.y0 - d - 4 * u]) + dimL([x.x0, x.y0 - d], [x.x1, x.y0 - d], fm(x.x1 - x.x0), u)
+    + e([x.x1, x.y0], [x.x1 + d + 4 * u, x.y0]) + e([x.x1, x.y1], [x.x1 + d + 4 * u, x.y1]) + dimL([x.x1 + d, x.y0], [x.x1 + d, x.y1], fm(x.y1 - x.y0), u);
+}
+/** Cotes d'une fenêtre de toit, en vraie grandeur le long de la pente : égout, faîtage, rives. */
+function winDimsSvg(G, w, u) {
+  const P = winPos(G, w); if (!P) return ''; const pn = P.pn, pt = (a, b) => { const q = fromPan(pn, a, b); return [q[0], q[1]] };
+  const [a, b] = P.sp, lo = w.u - P.ww / 2, hi = w.u + P.ww / 2;
+  return dimL(pt(w.u, P.v0), pt(w.u, w.v - P.wh / 2), fm(P.eave), u) + dimL(pt(w.u, w.v + P.wh / 2), pt(w.u, P.v1), fm(P.ridge), u)
+    + dimL(pt(a, w.v), pt(lo, w.v), fm(lo - a), u) + dimL(pt(hi, w.v), pt(b, w.v), fm(b - hi), u);
+}
+/** Accroches du Mètre sur le plan de toiture : coins et bords des pans, des fenêtres, de la maison. */
+function mesSnap(x, y, t) {
+  const G = roofGeom(), polys = [];
+  if (G) { for (const pn of G.pans) polys.push(pn.P.map(p => [p[0], p[1]])); for (const w of roofWins()) { const cs = winCorners(G, w); if (cs) polys.push(cs.map(p => [p[0], p[1]])) } }
+  for (const z of (ROOFLIVE.secs || roofSecs())) polys.push([[z.x0, z.y0], [z.x1, z.y0], [z.x1, z.y1], [z.x0, z.y1]]);
+  try { polys.push(...footprintPlan().P) } catch (e) {}
+  let best = null, bd = t * .9;
+  for (const P of polys) for (const q of P) { const d = Math.hypot(q[0] - x, q[1] - y); if (d < bd) { bd = d; best = [q[0], q[1]] } }
+  if (best) return best; bd = t * .8;
+  for (const P of polys) for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; if (L2 < 1e-6) continue;
+    const k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)), q = [a[0] + k * dx, a[1] + k * dy], d = Math.hypot(q[0] - x, q[1] - y); if (d < bd) { bd = d; best = q } }
+  return best || [Math.round(x * 100) / 100, Math.round(y * 100) / 100];
+}
+/** Mesure du Mètre : longueur en plan et, sur un même pan, en vraie grandeur le long du toit. */
+function mesLen(G, a, b) {
+  const dp = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!G) return { dp, dr: null };
+  const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], pa = panAt(G, ...m); if (!pa || !(pa.t > 1e-3)) return { dp, dr: null };
+  const ins = q => { const e = .02, c = [q[0] + (m[0] - q[0]) * e, q[1] + (m[1] - q[1]) * e]; return panAt(G, ...c) === pa };
+  if (!ins(a) || !ins(b)) return { dp, dr: null };
+  return { dp, dr: Math.hypot(dp, zOn(pa, ...b) - zOn(pa, ...a)) };
+}
+function mesSvg(G, u) {
+  const { a, b } = MES, col = '#2f6fd6'; let o = `<circle cx="${a[0]}" cy="${a[1]}" r="${4 * u}" fill="${col}" pointer-events="none"/>`; if (!b) return o;
+  const L = mesLen(G, a, b), t = L.dr != null && Math.abs(L.dr - L.dp) > .005 ? `${fm(L.dr)} sur le toit · ${fm(L.dp)} en plan` : fm(L.dp);
+  return o + dimL(a, b, t, u, col) + `<circle cx="${b[0]}" cy="${b[1]}" r="${4 * u}" fill="${col}" pointer-events="none"/>`;
 }
 /** Outils de la barre du bas en mode toiture. */
 export function roofDock() {
   if (S.ro) return '';
-  return `<div class="grp" role="group" aria-label="Toiture"><button data-radd="" aria-pressed="${!ADD}" title="Sélectionner, déplacer, redimensionner">Sélection</button><button data-radd="sec" aria-pressed="${ADD === 'sec'}" title="Tracer un rectangle de toit">+ Pan de toit</button><button data-radd="win" aria-pressed="${ADD === 'win'}" title="Toucher un pan pour poser une fenêtre de toit">+ Fenêtre de toit</button></div>`;
+  return `<div class="grp" role="group" aria-label="Toiture"><button data-radd="" aria-pressed="${!ADD}" title="Sélectionner, déplacer, redimensionner">Sélection</button><button data-radd="sec" aria-pressed="${ADD === 'sec'}" title="Tracer un rectangle de toit">+ Pan de toit</button><button data-radd="win" aria-pressed="${ADD === 'win'}" title="Toucher un pan pour poser une fenêtre de toit">+ Fenêtre de toit</button><button data-radd="mes" aria-pressed="${ADD === 'mes'}" title="Mesurer sur le toit : longueur en plan et en vraie grandeur le long de la pente">Mètre</button></div>`;
 }
 export function roofHint() {
   return ADD === 'sec' ? 'Tracez le rectangle couvert par ce toit : il s\'aimante aux murs. Faîtage, pente et sens se règlent ensuite dans le panneau.'
     : ADD === 'win' ? 'Touchez un pan de toit pour y poser une fenêtre de toit.'
+    : ADD === 'mes' ? 'Mètre : touchez deux points (coins et bords des pans, des fenêtres, de la maison). Sur un même pan, la longueur est donnée en vraie grandeur le long de la pente.'
     : 'Plan de toiture : touchez un pan pour le régler, glissez-le ou tirez ses poignées. Un pan par volume de la maison (aile, avancée, appentis).';
 }
 export const roofBtn = () => `<div class="lvr roofr"><button data-roofed aria-pressed="${!!S.roofEd}" title="Plan de toiture : formes, pentes, fenêtres de toit">Toit</button><span class="lvc"></span></div>`;
@@ -115,10 +171,25 @@ export function enterRoof() {
   S.roofEd = true; S.layer = 'archi'; S.tool = 'pan'; if (top) S.lvl = top.id; S.sel = null; S.selO = null; S.v = { k: 'roof' }; ADD = null;
   import('./panels').then(m => m.renderAll());
 }
-export function exitRoof() { if (!S.roofEd) return; S.roofEd = false; S.tool = 'select'; ADD = null; SEL = null; SELS = null; if (S.v.k === 'roof') S.v = { k: 'home' } }
+export function exitRoof() { if (!S.roofEd) return; S.roofEd = false; S.tool = 'select'; ADD = null; SEL = null; SELS = null; MES = null; if (S.v.k === 'roof') S.v = { k: 'home' } }
 
 // ------------------------------------------------------------------ panneau
 const TY = () => Object.entries(RTYPES);
+/** Champ de longueur dans l'unité choisie. */
+const lin = (attrs, v, mn = 0) => `<span class="uin"><input class="f" type="number" inputmode="decimal" step="${ust()}" min="${toU(mn)}" ${attrs} value="${toU(v)}"><i>${unit()}</i></span>`;
+/** Réglages d'une fenêtre de toit : taille du commerce ou sur mesure, position cotée sur le pan. */
+function winEd(w) {
+  const G = roofGeom(), P = G && winPos(G, w), [cw, ch] = winDims(w);
+  const sizes = [...Object.keys(RWIN).map(k => ['sz:' + k, k.replace('x', ' × ') + ' cm']), ['sz:sur', 'Sur mesure']];
+  return `<div class="rse"><div class="rseh"><b>Fenêtre de toit ${winLabel(w)} cm</b><button class="lnk" data-rwsel>Fermer</button></div>
+  <div class="pills">${pillL('Taille', 'rfw', sizes, 'sz:' + (w.sz || '78x98'))}</div>
+  ${w.sz === 'sur' ? `<div class="fg"><label>Largeur${lin('data-rfwn="cw"', cw, .3)}</label><label>Hauteur (le long de la pente)${lin('data-rfwn="ch"', ch, .3)}</label></div>` : '<p class="note" style="margin:0 0 8px">Tailles courantes des fenêtres de toit (largeur × hauteur, en cm). Pour une autre taille, choisissez « Sur mesure ».</p>'}
+  ${P ? `<p class="ntl" style="margin-top:10px">Position sur le pan <small>(vraie grandeur, le long du toit)</small></p>
+  <div class="fg"><label>Depuis l'égout${lin('data-rfwp="eave"', P.eave)}</label><label>Jusqu'au faîtage${lin('data-rfwp="ridge"', P.ridge)}</label>
+  <label>Depuis la rive gauche${lin('data-rfwp="left"', P.left)}</label><label>Depuis la rive droite${lin('data-rfwp="right"', P.right)}</label></div>
+  <p class="note" style="margin:4px 0 8px">Gauche et droite vues de face, depuis le bas de la pente. L'égout est le bord bas du toit, débord compris. Les cotes s'affichent sur le plan.</p>` : ''}
+  <div class="pills">${pillL('État', 'rfw', Object.entries(WPH).map(([k, n]) => ['ph:' + k, n, PH_COL[k]]), 'ph:' + (w.ph || 'garde'))}</div><button class="lnk dz" data-rfwdel>Supprimer cette fenêtre de toit</button></div>`;
+}
 /** Dessus du dernier niveau habité (là où commenceraient les combles). */
 const baseZ0 = () => { const t = topLevel(); return t ? (elevs()[t.id] ?? 0) + (+t.h || 2.5) + .2 : 0 };
 /** Crée le niveau des combles et une pièce « Combles » sur l'emprise du dernier niveau. */
@@ -152,7 +223,7 @@ export function vRoofEd() {
     <div class="pills">${s.ph === 'neuf' ? pillL('Couverture', 'rsf', mats.map(([k, n, h]) => [f('mat', k), n, h]), f('mat', s.mat)) : pillL('Couverture existante', 'rsf', mats.map(([k, n, h]) => [f('mat', k), n, h]), f('mat', s.mat)) + pillL('Après travaux', 'rsf', [['matP:', 'Inchangée'], ...mats.map(([k, n, h]) => [f('matP', k), n, h])], f('matP', s.matP || ''))}</div>
     ${ro ? '' : `<button class="lnk dz" data-rsdel>${pj && s.ph === 'garde' ? 'Ce toit sera déposé (à supprimer)' : 'Supprimer ce pan de toit'}</button>`}</div>`;
   }
-  const wed = w && !ro ? `<div class="rse"><div class="rseh"><b>Fenêtre de toit</b><button class="lnk" data-rwsel>Fermer</button></div><div class="pills">${pillL('Taille', 'rfw', Object.keys(RWIN).map(k => ['sz:' + k, k.replace('x', ' × ') + ' cm']), 'sz:' + (w.sz || '78x98'))}${pillL('État', 'rfw', Object.entries(WPH).map(([k, n]) => ['ph:' + k, n, PH_COL[k]]), 'ph:' + (w.ph || 'garde'))}</div><button class="lnk dz" data-rfwdel>Supprimer cette fenêtre de toit</button></div>` : '';
+  const wed = w && !ro ? winEd(w) : '';
   const G = roofGeom(), noAttic = !ro && G && G.top - G.th - baseZ0() > 1.2 && !levels().some(l => atticH(l) != null);
   return `<p class="kick">Plan · ${pj ? 'après travaux' : 'existant'}</p><h2>Toiture</h2>
   <p class="lead">Un pan de toit par volume de la maison, chacun avec sa forme, son sens et sa pente. Façades, coupe, 3D et plan de toiture du dossier suivent.</p>
@@ -181,6 +252,7 @@ export function init() {
   pl.addEventListener('pointerdown', e => {
     if (!S.roofEd || S.mode !== 'plan' || S.ro || e.button !== 0) return;
     const [x, y] = at(e), stop = () => { e.stopImmediatePropagation(); e.preventDefault(); try { pl.setPointerCapture(e.pointerId) } catch (_) {} };
+    if (ADD === 'mes') { stop(); const q = mesSnap(x, y, tolU()); MES = !MES || MES.done || !MES.a ? { a: q, b: null } : { ...MES, b: q, done: true }; plan(); return }
     if (ADD === 'sec') { stop(); const L = snapLists(), t = tolU(), p = [sn(x, L.xs, t), sn(y, L.ys, t)]; dr = { k: 'new', a: p, L, t, r: null }; return }
     if (ADD === 'win') { const G = roofGeom(), pn = G && panAt(G, x, y); if (!pn) return; stop(); const [u, v] = toPan(pn, x, y), id = uid('rw'); saveR({ win: [...roofCfg().win, { id, r: pn.r, pan: pn.li, u: r2(u), v: r2(v), sz: '78x98', ph: newPh() }] }, 'Fenêtre de toit ajoutée'); ADD = null; SEL = id; SELS = null; S.v = { k: 'roof' }; both(); return }
     const h = e.target.closest('[data-rh]');
@@ -192,12 +264,13 @@ export function init() {
     if (SELS || SEL) { SELS = null; SEL = null; sheet(); plan() }
   }, true);
   document.addEventListener('pointermove', e => {
+    if (!dr && ADD === 'mes' && MES && MES.a && !MES.done && S.roofEd && e.target.closest && e.target.closest('#plan')) { const [x, y] = at(e); MES.b = mesSnap(x, y, tolU()); plan(); return }
     if (!dr) return; const [x, y] = at(e);
     if (dr.k === 'new') { const p = [sn(x, dr.L.xs, dr.t), sn(y, dr.L.ys, dr.t)], a = dr.a; dr.r = { x0: Math.min(a[0], p[0]), x1: Math.max(a[0], p[0]), y0: Math.min(a[1], p[1]), y1: Math.max(a[1], p[1]) }; plan(); return }
     if (dr.k === 'win') {
       if (!dr.moved && Math.hypot(x - dr.x0, y - dr.y0) < .15) return; dr.moved = true;
       const G = roofGeom(), pn = G && panAt(G, x, y); if (!pn) return; const [u, v] = toPan(pn, x, y);
-      dr.w = { r: pn.r, pan: pn.li, u: r2(u), v: r2(v) }; const w = roofCfg().win.find(z => z.id === dr.id), cs = winCorners(G, { ...w, ...dr.w }); if (cs) dr.el.setAttribute('d', 'M' + cs.map(p => p[0] + ' ' + p[1]).join('L') + 'Z'); return
+      dr.w = { r: pn.r, pan: pn.li, u: r2(u), v: r2(v) }; plan(); return
     }
     const o = dr.o, L = dr.L, t = dr.t; let n = { ...o };
     if (dr.k === 'mv') {
@@ -233,7 +306,7 @@ export function init() {
     if (e.target.closest('[data-roofgo]')) { import('./nav').then(m => { m.go('plan'); enterRoof() }); return }
     if (e.target.closest('[data-lvl]') && S.roofEd) exitRoof();
     if (S.ro) return;
-    const ad = e.target.closest('[data-radd]'); if (ad) { const v = ad.dataset.radd || null; ADD = ADD === v ? null : v; if (ADD) { SEL = null; SELS = null } S.v = { k: 'roof' }; both(); return }
+    const ad = e.target.closest('[data-radd]'); if (ad) { const v = ad.dataset.radd || null; ADD = ADD === v ? null : v; MES = null; if (ADD) { SEL = null; SELS = null } S.v = { k: 'roof' }; both(); return }
     const rs = e.target.closest('[data-rsel]'); if (rs) { SELS = rs.dataset.rsel || null; SEL = null; S.v = { k: 'roof' }; both(); return }
     if (e.target.closest('[data-rwsel]')) { SEL = null; both(); return }
     const p = e.target.closest('[data-rsf]'); if (p && !p.matches('.pill') && SELS) {
@@ -252,18 +325,25 @@ export function init() {
     if (e.target.closest('[data-rszauto]') && SELS) { saveSecs(editable().map(x => { if (x.id !== SELS) return x; const y = { ...x }; delete y.zb; return y }), 'Base du toit automatique'); both(); return }
     if (e.target.closest('[data-rattic]')) { makeAttic(); return }
     if (e.target.closest('[data-rreset]')) { const M = meta(), R = { ...(M.roof || {}) }; delete R.secs; commit('Toiture recalculée', () => put('meta', { ...M, id: 'house', roof: R })); SELS = null; both(); return }
-    const w = e.target.closest('[data-rfw]'); if (w && !w.matches('.pill') && SEL) { const [k, v] = w.dataset.rfw.split(':'); saveR({ win: roofCfg().win.map(x => x.id === SEL ? { ...x, [k]: v } : x) }, 'Fenêtre de toit'); both(); return }
+    const w = e.target.closest('[data-rfw]'); if (w && !w.matches('.pill') && SEL) { const [k, v] = w.dataset.rfw.split(':'); saveR({ win: roofCfg().win.map(x => { if (x.id !== SEL) return x; const y = { ...x, [k]: v }; if (k === 'sz' && v === 'sur' && !x.cw) { const [a, b] = winDims(x); y.cw = a; y.ch = b } return y }) }, 'Fenêtre de toit'); both(); return }
     if (e.target.closest('[data-rfwdel]') && SEL) { saveR({ win: roofCfg().win.filter(x => x.id !== SEL) }, 'Fenêtre de toit supprimée'); SEL = null; both(); return }
   });
   document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.rss; if (!k) return; const l = document.querySelector(`[data-rfl="${k}"]`); if (l) l.textContent = k === 'pente' ? e.target.value + '°' : k === 'zb' ? fz(e.target.value) : k === 'rid' ? ridTxt(+e.target.value, +e.target.dataset.w, e.target.dataset.d) : String(e.target.value).replace('.', ',') + ' m'; if (SELS) { ROOFLIVE.secs = editable().map(x => x.id === SELS ? { ...x, [k]: +e.target.value } : x); plan() } });
   document.addEventListener('change', e => {
     const d = e.target.dataset || {};
     if (d.rss && SELS && !S.ro) { const L = editable(); ROOFLIVE.secs = null; saveSecs(L.map(x => x.id === SELS ? { ...x, [d.rss]: +e.target.value } : x), 'Pan de toit modifié'); both(); return }
+    if ((d.rfwn || d.rfwp) && SEL && !S.ro) {
+      const v = fromU(e.target.value), W = roofCfg().win, w = W.find(x => x.id === SEL); if (!w || !isFinite(v)) { sheet(); return }
+      let patch;
+      if (d.rfwn) patch = { [d.rfwn]: Math.min(2.5, Math.max(.3, v)) };
+      else { const G = roofGeom(); patch = G && winMove(G, w, d.rfwp, Math.max(0, v)); if (!patch) { sheet(); return } }
+      saveR({ win: W.map(x => x.id === SEL ? { ...x, ...patch } : x) }, d.rfwn ? 'Fenêtre de toit sur mesure' : 'Fenêtre de toit placée'); both(); return
+    }
     if (d.rsn !== undefined && SELS && !S.ro) { saveSecs(editable().map(x => x.id === SELS ? { ...x, n: e.target.value.trim().slice(0, 40) } : x), 'Pan de toit renommé'); sheet() }
   });
   document.addEventListener('keydown', e => {
     if (!S.roofEd || S.mode !== 'plan' || S.ro || (e.target.closest && e.target.closest('input,textarea,select'))) return;
-    if (e.key === 'Escape' && (ADD || SELS || SEL)) { ADD = null; SELS = null; SEL = null; both(); e.stopImmediatePropagation(); return }
+    if (e.key === 'Escape' && (ADD || SELS || SEL)) { MES = null; ADD = null; SELS = null; SEL = null; both(); e.stopImmediatePropagation(); return }
     if ((e.key === 'Delete' || e.key === 'Backspace') && (SELS || SEL)) { e.preventDefault(); e.stopImmediatePropagation(); document.querySelector(SEL ? '[data-rfwdel]' : '[data-rsdel]')?.click() }
   }, true);
 }

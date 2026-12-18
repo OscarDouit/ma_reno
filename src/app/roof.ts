@@ -15,6 +15,10 @@ const RAD = Math.PI / 180;
 export const RTYPES = { '2p': '2 pans', '4p': '4 pans (croupes)', '1p': '1 pan (appentis)', plat: 'Toit plat' };
 export const RMATS = { ardoise: ['Ardoise naturelle', '#3d4552'], tuile: ['Tuile terre cuite', '#a4553a'], tuilep: ['Tuile plate', '#8e4b35'], tuileb: ['Tuile béton', '#6f4a40'], zinc: ['Zinc', '#8c949b'], bac: ['Bac acier', '#4b5157'], membrane: ['Membrane (toit plat)', '#5d6168'], vegetal: ['Toiture végétalisée', '#6f8f4f'] };
 export const RWIN = { '55x78': [.55, .78], '78x98': [.78, .98], '78x118': [.78, 1.18], '78x140': [.78, 1.4], '114x118': [1.14, 1.18], '134x98': [1.34, .98] };
+/** Dimensions d'une fenêtre de toit (largeur, hauteur le long de la pente), tailles du commerce ou sur mesure (sz 'sur', cw / ch en m). */
+export const winDims = w => w && w.sz === 'sur' ? [Math.min(2.5, Math.max(.3, +w.cw || .78)), Math.min(2.5, Math.max(.3, +w.ch || .98))] : RWIN[w && w.sz] || RWIN['78x98'];
+/** « 78 × 98 » (cm). */
+export const winLabel = (w, sep = ' × ') => { const [a, b] = winDims(w); return Math.round(a * 100) + sep + Math.round(b * 100) };
 const DEF = { type: '2p', dir: 'auto', flip: false, pente: 40, deb: .45, mat: 'ardoise', matP: '', win: [] };
 
 export const roofCfg = () => { const r = { ...DEF, ...(meta().roof || {}) }; if (r.type === 'plat') r.deb = Math.min(r.deb, .1); return r };
@@ -209,7 +213,7 @@ export const zOn = (pn, x, y) => { const [, v] = toPan(pn, x, y); return pn.e0[2
 export function winCorners(G, w) {
   const pn = G.pans.find(p => p.r === (w.r || 'main') && p.li === w.pan); if (!pn) return null;
   { const c = fromPan(pn, w.u, w.v); if (!inPoly2([c[0], c[1]], pn.P)) return null }
-  const [ww, wh] = RWIN[w.sz] || RWIN['78x98'], a = Math.atan(pn.t), n = [-pn.D[0] * Math.sin(a), -pn.D[1] * Math.sin(a), Math.cos(a)], e = .02;
+  const [ww, wh] = winDims(w), a = Math.atan(pn.t), n = [-pn.D[0] * Math.sin(a), -pn.D[1] * Math.sin(a), Math.cos(a)], e = .02;
   return [[-ww / 2, -wh / 2], [ww / 2, -wh / 2], [ww / 2, wh / 2], [-ww / 2, wh / 2]].map(([du, dv]) => { const p = fromPan(pn, w.u + du, w.v + dv); return [p[0] + n[0] * e, p[1] + n[1] * e, p[2] + n[2] * e] });
 }
 /** Hauteur du dessus de toit à la verticale d'un point (coupe), ou null hors toiture. */
@@ -248,4 +252,31 @@ export function roofIso(r, P, h = 1.8) {
     // parcours du segment : morceaux à l'intérieur de la pièce (même non convexe) et sous ce pan
     for (let i = 0; i <= N; i++) { const t = i / N, q = at(t), ok = i < N && inPoly2(at((i + .5) / N), P) && panAt(G, ...at((i + .5) / N)) === pn; if (ok && st == null) st = t; if (!ok && st != null) { if (t - st > 1e-3) out.push([at(st), q]); st = null } } }
   return out;
+}
+
+// ------------------------------------------------------------------ position des fenêtres de toit (cotes)
+const panQ = pn => pn.P.map(p => { const dx = p[0] - pn.e0[0], dy = p[1] - pn.e0[1]; return [dx * pn.U[0] + dy * pn.U[1], dx * pn.D[0] + dy * pn.D[1]] });
+/** Étendue [uMin, uMax] d'un pan à la hauteur v (mesurée le long de la pente). */
+export function panSpan(pn, v) {
+  const h = v * Math.cos(Math.atan(pn.t)), Q = panQ(pn), us = [];
+  for (let i = 0; i < Q.length; i++) { const a = Q[i], b = Q[(i + 1) % Q.length]; if (Math.abs(b[1] - a[1]) < 1e-9) { if (Math.abs(a[1] - h) < 1e-6) us.push(a[0], b[0]); continue } if ((a[1] - h) * (b[1] - h) <= 0) us.push(a[0] + (b[0] - a[0]) * (h - a[1]) / (b[1] - a[1])) }
+  return us.length ? [Math.min(...us), Math.max(...us)] : null;
+}
+/** Bas (égout) et haut (faîtage ou arêtier) d'un pan, le long de la pente. */
+export function panV(pn) { const c = Math.cos(Math.atan(pn.t)), hs = panQ(pn).map(q => q[1] / c); return [Math.min(...hs), Math.max(...hs)] }
+/** Cotes d'une fenêtre de toit sur son pan, en vraie grandeur (le long de la pente) :
+ *  eave : de l'égout au bas de la fenêtre ; ridge : du haut de la fenêtre au faîtage ;
+ *  left / right : jusqu'aux rives, vu de face depuis le bas de la pente. */
+export function winPos(G, w) {
+  const pn = G && G.pans.find(p => p.r === (w.r || 'main') && p.li === w.pan); if (!pn) return null;
+  const [ww, wh] = winDims(w), [v0, v1] = panV(pn), sp = panSpan(pn, w.v) || [w.u, w.u], rs = pn.U[0] * -pn.D[1] + pn.U[1] * pn.D[0] > 0;
+  const lo = w.u - ww / 2 - sp[0], hi = sp[1] - (w.u + ww / 2);
+  return { pn, ww, wh, v0, v1, sp, rs, eave: w.v - wh / 2 - v0, ridge: v1 - (w.v + wh / 2), left: rs ? lo : hi, right: rs ? hi : lo };
+}
+/** Nouvelle position (u, v) d'une fenêtre d'après une cote saisie (k : eave, ridge, left, right ; d en m). */
+export function winMove(G, w, k, d) {
+  const P = winPos(G, w); if (!P) return null; let { u, v } = w;
+  if (k === 'eave') v = P.v0 + d + P.wh / 2; else if (k === 'ridge') v = P.v1 - d - P.wh / 2;
+  else { const sp = panSpan(P.pn, v) || P.sp, fromLo = (k === 'left') === P.rs; u = fromLo ? sp[0] + d + P.ww / 2 : sp[1] - d - P.ww / 2 }
+  return { u: Math.round(u * 1000) / 1000, v: Math.round(v * 1000) / 1000 };
 }

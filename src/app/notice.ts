@@ -16,7 +16,7 @@ import { opSides, sideName } from './elev';
 import { site } from './site';
 import { decl, parcels, autoDesc } from './cerfa';
 import { urba, PROT } from './urba';
-import { RMATS, roofCfg, roofChanges, mainSec } from './roof';
+import { RMATS, roofCfg, roofChanges, mainSec, winLabel } from './roof';
 
 export const NOTE = () => ({ g: {}, p: {}, m: null, who: 'entreprise', start: '', dur: '', free: '', ...((meta().dp || {}).notice || {}) });
 const saveN = (fn, msg = '') => { const M = meta(), dp = M.dp || {}, n = NOTE(); fn(n); commit(msg, () => put('meta', { ...M, id: 'house', dp: { ...dp, notice: n } })) };
@@ -133,7 +133,7 @@ export function noticeRows(F) {
       `${g.st === 'neuf' ? 'Création' : 'Remplacement'}${carac ? ' : ' + carac : ''}`, [teinteTxt(n.col), n.det].filter(Boolean).join('\n')]);
   }
   const rc = roofChanges(), rf = mainSec() || roofCfg();
-  if (rc.neuf.length) rows.push([`Fenêtres de toit (${rc.neuf.length})\n${[...new Set(rc.neuf.map(w => (w.sz || '78x98').replace('x', ' x ') + ' cm'))].join(', ')}`, RMATS[rf.mat]?.[0] || 'Couverture', 'Création : fenêtres de toit encastrées dans le plan de la couverture', N.p.velux?.col || 'Cadre gris anthracite, sans volet extérieur apparent']);
+  if (rc.neuf.length) rows.push([`Fenêtres de toit (${rc.neuf.length})\n${[...new Set(rc.neuf.map(w => winLabel(w, ' x ') + ' cm'))].join(', ')}`, RMATS[rf.mat]?.[0] || 'Couverture', 'Création : fenêtres de toit encastrées dans le plan de la couverture', N.p.velux?.col || 'Cadre gris anthracite, sans volet extérieur apparent']);
   if (rc.demol.length) rows.push([`Fenêtres de toit supprimées (${rc.demol.length})`, 'Fenêtres de toit', 'Couverture refaite à l\'identique', '']);
   for (const p of POSTES.filter(p => !p.only || p.only(F))) { const v = { ...(p.k === 'toit' ? { ex: RMATS[rf.mat]?.[0], pr: rc.mat ? RMATS[(rc.matS[0] || rf).matP]?.[0] : '' } : {}), ...(N.p[p.k] || {}) }; if (!v.pr && !v.ex) continue; rows.push([p.n, v.ex || '-', v.pr || '-', v.col || '']) }
   return rows;
