@@ -32,7 +32,7 @@ export const teinteTxt = c => { const t = TEINTES.find(x => x[0] === c); return 
 const TOITS = () => Object.values(RMATS).filter(v => !v[2]).map(v => v[0]);
 export const POSTES = [
   { k: 'fac', n: 'Façades', ex: ['Enduit', 'Pierre apparente', 'Brique', 'Bardage bois', 'Moellons enduits'], pr: ['Inchangées', 'Ravalement à l\'identique', 'Enduit à la chaux, finition talochée', 'Enduit à la chaux, finition grattée', 'Rejointoiement de la pierre à la chaux', 'Bardage bois', 'Isolation par l\'extérieur + enduit'], ph: 'teinte d\'enduit, ex. sable ocré' },
-  { k: 'toit', n: 'Toiture', ex: TOITS(), pr: ['Inchangée', 'Réfection à l\'identique', ...TOITS()], ph: 'fenêtre de toit encastrée, pose…' },
+  { k: 'toit', n: 'Toiture', get ex() { return TOITS() }, get pr() { return ['Inchangée', 'Réfection à l\'identique', ...TOITS()] }, ph: 'fenêtre de toit encastrée, pose…' },
   { k: 'zing', n: 'Gouttières et descentes', ex: ['Zinc', 'Cuivre', 'Aluminium', 'PVC'], pr: ['Inchangées', 'Zinc naturel', 'Cuivre', 'Aluminium laqué', 'PVC'], ph: 'demi-rondes, sur crochets…' },
   { k: 'clot', n: 'Clôture et portail', ex: ['Mur maçonné', 'Grille', 'Haie', 'Grillage', 'Aucune'], pr: ['Inchangés', 'Mur enduit comme la façade', 'Grille métallique peinte', 'Portail bois plein', 'Haie d\'essences locales'], ph: 'hauteur, teinte…' },
   { k: 'ext', n: 'Extension', ex: [], pr: ['Maçonnerie enduite comme la maison', 'Ossature bois et bardage', 'Véranda aluminium et vitrage', 'Pierre en parement'], ph: 'couverture, teinte, menuiseries…', only: F => F.sdpCree > 0 || F.empCree > 0 },
