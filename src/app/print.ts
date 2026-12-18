@@ -504,7 +504,7 @@ export function dossierPages(opt = popt(), D = {}) {
   const sp = dossierSpecs(opt, D), N = sp.length;
   return sp.map((x, i) => withPhase(x.ph, () => sheet(x.north === 0 ? { ...opt, north: 0 } : opt, x.sc, i, N, { ...x.p, code: x.code, ph: ['DPC1', 'DPC6', 'DPC7', 'DPC8'].includes(x.code) ? '' : PH_LBL[x.ph] })));
 }
-async function savePdf(svgs, fmt, title, file) {
+async function savePdf(svgs, fmt, title, file, after = null) {
   const F = FMT[fmt] || FMT.A3;
   toast('Préparation du PDF…', false);
   const [{ jsPDF }] = await Promise.all([import('jspdf'), import('svg2pdf.js')]);
@@ -516,16 +516,17 @@ async function savePdf(svgs, fmt, title, file) {
       host.innerHTML = svgs[i]; await doc.svg(host.firstElementChild, { x: 0, y: 0, width: F.w, height: F.h });
     }
   } finally { host.remove() }
+  if (after) after(doc);
   doc.setProperties({ title, creator: 'Ma Réno' });
   doc.save(file.replace(/[\\/:*?"<>|]+/g, '-'));
 }
 /** PDF des plans du dossier de déclaration préalable. */
-export async function downloadDossier(D) {
+export async function downloadDossier(D, after = null) {
   const opt = popt(); if (site()) { toast('Chargement du fond de carte…', false); await prepareMaps({ ...opt, situ: true }) }
   await preparePhotos(); await prepareInsert();
   const svgs = dossierPages(opt, D); if (!svgs.length) { toast('Rien à exporter : situez la maison et tracez ses pièces.', false); return }
   const name = meta().name || 'Ma maison';
-  await savePdf(svgs, opt.fmt, `${name} — déclaration préalable, pièces graphiques`, `${name} - Dossier DP - pieces DPC.pdf`);
+  await savePdf(svgs, opt.fmt, `${name} — déclaration préalable, pièces graphiques`, `${name} - Dossier DP - pieces DPC.pdf`, after);
   toast(`Dossier prêt : ${svgs.length} planche${svgs.length > 1 ? 's' : ''}`, false);
 }
 export async function downloadPdf() {

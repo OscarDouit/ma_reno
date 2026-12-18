@@ -73,6 +73,13 @@ function bandOpens(s, lid) {
   return opens(lid).filter(o => (o.dir === 'h') === h && Math.abs((h ? o.y : o.x) - line) < .03 && (h ? o.x : o.y) > lo && (h ? o.x : o.y) < hi);
 }
 
+/** Façade (n, s, e, w : côté du plan) de chaque baie posée sur une façade, dans la phase courante. */
+export function opSides() {
+  const out = {};
+  for (const l of LV()) { const m = wallModel(l.id); for (const s of m.fac) { const sd = Object.keys(SIDES).find(k => Math.abs(SIDES[k].m[0] - s.m[0]) < .01 && Math.abs(SIDES[k].m[1] - s.m[1]) < .01); if (sd) for (const o of bandOpens(s, l.id)) out[o.id] = sd } }
+  return out;
+}
+
 // ------------------------------------------------------------------ façades
 /** Élévation d'un côté : { svg, box:{h0,h1,z0,z1}, marks:[{z,t}] } en mètres (y = -z). */
 export function elevation(side, q) {

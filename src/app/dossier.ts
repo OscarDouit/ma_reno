@@ -16,6 +16,7 @@ import { OK } from './openings';
 import { wallsOf } from './walls';
 import { dossierPages, downloadDossier, popt, prepareMaps, situMap, withPhase } from './print';
 import { photoOk, preparePhotos, vPhotos } from './photos';
+import { noticeOk, vNotice, writeNotice } from './notice';
 import { insOk, mountInsert, prepareInsert, vInsert } from './insert';
 import { pill } from './phase';
 import { ensureUrba, fetchUrba, urba, urbaAns, urbaNote, urbaProts } from './urba';
@@ -77,11 +78,11 @@ export function dpPieces(F = dpFacts(), A = dpAns(), V = dpVerdict(F, A)) {
     { c: 'DPC6', n: 'Insertion du projet dans son environnement', req: vue && (V.facade || vol), why: 'Si le projet se voit depuis la rue ou en secteur protégé.', st: insOk(), todo: insOk() === 'todo' ? 'Ajoutez la photo de loin ou de près : la maquette y sera incrustée.' : 'Calez la maquette sur la photo (section Insertion).' },
     { c: 'DPC7', n: 'Photographie de près', req: vue, why: 'Situe le terrain dans son environnement proche.', st: photoOk('dpc7'), todo: photoOk('dpc7') === 'part' ? 'Placez le point de prise de vue.' : 'Ajoutez la photo (section Photographies).' },
     { c: 'DPC8', n: 'Photographie de loin', req: vue, why: 'Situe le terrain dans le paysage.', st: photoOk('dpc8'), todo: photoOk('dpc8') === 'part' ? 'Placez le point de prise de vue.' : 'Ajoutez la photo (section Photographies).' },
-    { c: 'DPC11', n: 'Notice des matériaux et modalités d\'exécution', req: V.prot, why: 'En abords de monument historique ou site patrimonial remarquable.', st: 'soon', todo: 'Générée depuis les fiches (menuiseries, vitrages, volets) : bientôt.' },
+    { c: 'DPC11', n: 'Notice des matériaux et modalités d\'exécution', req: V.prot, why: 'En abords de monument historique, site patrimonial remarquable ou site classé.', st: noticeOk(F), todo: noticeOk(F) === 'todo' ? 'Décrivez les matériaux et teintes (section Notice).' : 'Précisez matériau et teinte de chaque menuiserie (section Notice).' },
   ];
   return V.k === 'rien' ? P.map(p => ({ ...p, req: false })) : P;
 }
-export const dpNeed = (P = dpPieces()) => { const r = c => P.find(p => p.c === c).req; return { dpc2: r('DPC2'), dpc3: r('DPC3'), dpc4: r('DPC4'), dpc6: r('DPC6'), dpc7: r('DPC7'), dpc8: r('DPC8') } };
+export const dpNeed = (P = dpPieces()) => { const r = c => P.find(p => p.c === c).req; return { dpc2: r('DPC2'), dpc3: r('DPC3'), dpc4: r('DPC4'), dpc6: r('DPC6'), dpc11: r('DPC11'), dpc7: r('DPC7'), dpc8: r('DPC8') } };
 
 // ------------------------------------------------------------------ vue
 const Q = [
@@ -130,6 +131,7 @@ export function vDossier() {
   <ul class="dpl">${req.map(row).join('')}</ul>
   ${vPhotos(need, situMap())}
   ${vInsert(need)}
+  ${vNotice(F, need)}
   ${svgs.length ? `<h3>Planches</h3><div class="dpth">${svgs.map((s, i) => `<div class="pvw dpm" data-dpz="${i}" title="Agrandir">${s}</div>`).join('')}</div>
   <button class="b p w" data-dpdf style="margin-top:12px">Télécharger les plans du dossier (${pl(svgs.length, 'planche')})</button>` : '<p class="note">Situez la maison et tracez ses pièces pour générer les planches.</p>'}
   ${vCerfa(F, A, V, P)}
@@ -144,7 +146,7 @@ export function init() {
     const au = e.target.closest('[data-dpauto]'); if (au && !S.ro) { const M = meta(), dp = { ...(M.dp || {}) }; delete dp[au.dataset.dpauto]; commit('', () => put('meta', { ...M, id: 'house', dp })); import('./panels').then(m => m.sheet()); return }
     if (e.target.closest('[data-dpurba]')) { fetchUrba(true).then(() => import('./panels').then(m => m.sheet())); return }
     if (e.target.closest('[data-dpcerfa]')) { const F = dpFacts(), A = dpAns(), V = dpVerdict(F, A); downloadCerfa(F, A, V, dpPieces(F, A, V)).catch(err => { console.error(err); import('./save').then(m => m.toast('Le cerfa n\'a pas pu être créé (connexion ?).', false)) }); return }
-    if (e.target.closest('[data-dpdf]')) { downloadDossier(dpNeed()).catch(err => { console.error(err); import('./save').then(m => m.toast('Le PDF n\'a pas pu être créé.', false)) }); return }
+    if (e.target.closest('[data-dpdf]')) { (() => { const F = dpFacts(), V = dpVerdict(F), N = dpNeed(); return downloadDossier(N, N.dpc11 && noticeOk(F) !== 'todo' ? doc => writeNotice(doc, F, V) : null) })().catch(err => { console.error(err); import('./save').then(m => m.toast('Le PDF n\'a pas pu être créé.', false)) }); return }
     const z = e.target.closest('[data-dpz]'); if (z) z.classList.toggle('big');
   });
 }
