@@ -17,10 +17,17 @@ import { wallsOf } from './walls';
 import { dossierPages, downloadDossier, popt, prepareMaps, situMap, withPhase } from './print';
 import { photoOk, preparePhotos, vPhotos } from './photos';
 import { pill } from './phase';
+import { ensureUrba, fetchUrba, urba, urbaAns, urbaNote, urbaProts } from './urba';
 
 const m2 = v => (Math.round(v * 10) / 10).toLocaleString('fr-FR') + ' m²';
 const pl = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`;
-export const dpAns = () => ({ zoneU: 'nsp', prot: 'nsp', vue: 'oui', aspect: 'oui', toit: 'non', terrain: 'non', ...(meta().dp || {}) });
+/** Réponses aux questions : celles données à la main, sinon la détection du Géoportail de l'urbanisme, sinon « je ne sais pas ». */
+export function dpAns() {
+  const dp = meta().dp || {}, au = urbaAns(), A = { zoneU: 'nsp', prot: 'nsp', vue: 'oui', aspect: 'oui', toit: 'non', terrain: 'non', ...dp }, auto = {};
+  for (const k in au) if (dp[k] == null || dp[k] === 'nsp') { A[k] = au[k]; auto[k] = true }
+  A.auto = auto; A.prots = auto.prot ? urbaProts() : [A.prot === 'oui' ? 'mh' : A.prot];
+  return A;
+}
 
 /** Ce que la maquette dit du projet. */
 export function dpFacts() {
@@ -77,7 +84,7 @@ export const dpNeed = (P = dpPieces()) => { const r = c => P.find(p => p.c === c
 
 // ------------------------------------------------------------------ vue
 const Q = [
-  ['zoneU', 'Le terrain est-il en zone urbaine (U) du PLU ?', 'Le plan local d\'urbanisme se consulte en mairie ou sur le Géoportail de l\'urbanisme. Le seuil de la déclaration passe alors de 20 à 40 m².'],
+  ['zoneU', 'Le terrain est-il en zone urbaine (U) du PLU ?', 'En zone U, la déclaration suffit jusqu\'à 40 m² créés (20 m² ailleurs). Détecté d\'après l\'emplacement de la maison.'],
   ['prot', 'Est-il en secteur protégé ?', 'Abords d\'un monument historique (500 m environ), site patrimonial remarquable ou site classé.', [['non', 'Non'], ['mh', 'Abords d\'un monument historique'], ['spr', 'Site patrimonial remarquable'], ['classe', 'Site classé ou inscrit'], ['nsp', 'Je ne sais pas']]],
   ['vue', 'Les travaux se voient-ils depuis la rue ?', 'Ajoute les photos et l\'insertion paysagère au dossier.'],
   ['toit', 'Touchez-vous à la toiture ?', 'Fenêtre de toit, changement de tuiles, de couleur, panneaux solaires…'],
@@ -88,7 +95,18 @@ const KIND = { rien: ['Pas d\'autorisation', '#1f9d55', 'Aucune démarche d\'urb
 const ST = { ok: ['Prête', 'ok'], part: ['À compléter', 'part'], todo: ['À faire', 'todo'], soon: ['À joindre vous-même', 'soon'] };
 
 let V_MAPS = false;
+/** Ligne « Géoportail » sous les questions zone U et secteur protégé. */
+function geo(k, A) {
+  if (!['zoneU', 'prot'].includes(k) || !site()) return '';
+  const u = urba(), t = urbaNote(k, u), au = urbaAns(u), ro = S.ro;
+  if (!t) return '';
+  const diff = !A.auto[k] && au[k] && au[k] !== A[k] && A[k] !== 'nsp';
+  const link = k === 'zoneU' && u && u.zone && u.zone.url ? ` <a href="${esc(u.zone.url)}" target="_blank" rel="noopener">Règlement</a>` : '';
+  const btn = u && u.err && !ro ? ' <button class="lnk" data-dpurba>Réessayer</button>' : diff && !ro ? ` <button class="lnk" data-dpauto="${k}">Reprendre la détection</button>` : '';
+  return `<small class="dpu${u && u.err ? ' err' : ''}${A.auto[k] ? ' on' : ''}"><i>Géoportail</i> ${esc(t)}${link}${btn}${diff ? '<br>Vous avez répondu autrement : votre réponse est gardée.' : ''}</small>`;
+}
 export function vDossier() {
+  ensureUrba().then(ch => { if (ch && S.v.k === 'dossier') import('./panels').then(m => m.sheet()) });
   if (site() && !V_MAPS) { V_MAPS = true; prepareMaps({ ...popt(), situ: true }).then(n => { if (n && S.v.k === 'dossier') import('./panels').then(m => m.sheet()) }) }
   preparePhotos().then(n => { if (n && S.v.k === 'dossier') import('./panels').then(m => m.sheet()) });
   const F = dpFacts(), A = dpAns(), V = dpVerdict(F, A), P = dpPieces(F, A, V), K = KIND[V.k], ro = S.ro;
@@ -101,7 +119,7 @@ export function vDossier() {
   <div class="facts f3"><div>Surface de plancher<b>${m2(F.sdpE)}</b><small>existante</small></div><div>Créée<b>${m2(F.sdpCree)}</b><small>${F.sdpSupp ? 'supprimée ' + m2(F.sdpSupp) : 'extension'}</small></div><div>Emprise au sol<b>${m2(F.empP)}</b><small>${F.empCree ? '+' + m2(F.empCree) : F.empSupp ? '−' + m2(F.empSupp) : 'inchangée'}</small></div></div>
   <p class="note">${nOuv ? `Façades : ${[F.ouv.neuf.length && pl(F.ouv.neuf.length, 'ouverture') + ' à créer', F.ouv.demol.length && pl(F.ouv.demol.length, 'ouverture') + ' à supprimer', F.ouv.remplace.length && pl(F.ouv.remplace.length, 'menuiserie') + ' à remplacer'].filter(Boolean).join(', ')}.` : 'Aucune ouverture de façade ne change pour l\'instant.'} Les extensions se dessinent en mode Projet (pièce « à créer »).</p>
   <h3>Votre situation</h3>
-  <div class="dpq">${Q.map(([k, q, h, o]) => `<div class="dpqr"><div><b>${q}</b><small>${h}</small></div>${pill('dpq', (o || YN).map(([v, n]) => [k + ':' + v, n]), k + ':' + (A[k] === 'oui' && o ? 'mh' : A[k]))}</div>`).join('')}
+  <div class="dpq">${Q.map(([k, q, h, o]) => `<div class="dpqr"><div><b>${q}</b><small>${h}</small>${geo(k, A)}</div>${pill('dpq', (o || YN).map(([v, n]) => [k + ':' + v, n]), k + ':' + (A[k] === 'oui' && o ? 'mh' : A[k]))}</div>`).join('')}
   ${F.ouv.remplace.length ? `<div class="dpqr"><div><b>Les menuiseries remplacées changent-elles d'aspect ?</b><small>Matériau, couleur ou découpage différents. À l'identique, pas de démarche.</small></div>${pill('dpq', YN.map(([v, n]) => ['aspect:' + v, n]), 'aspect:' + A.aspect)}</div>` : ''}</div>
   <div class="dpv" style="--c:${K[1]}"><span>Il vous faut</span><b>${K[0]}</b><small>${K[2]}</small>${V.archi ? '<em>Architecte obligatoire</em>' : ''}</div>
   <ul class="dpw">${V.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>
@@ -119,7 +137,9 @@ export function vDossier() {
 
 export function init() {
   document.addEventListener('click', e => {
-    const q = e.target.closest('[data-dpq]'); if (q && !q.matches('.pill') && !S.ro) { const [k, v] = q.dataset.dpq.split(':'), M = meta(); commit('', () => put('meta', { ...M, id: 'house', dp: { ...dpAns(), [k]: v } })); import('./panels').then(m => m.sheet()); return }
+    const q = e.target.closest('[data-dpq]'); if (q && !q.matches('.pill') && !S.ro) { const [k, v] = q.dataset.dpq.split(':'), M = meta(); commit('', () => put('meta', { ...M, id: 'house', dp: { ...(M.dp || {}), [k]: v } })); import('./panels').then(m => m.sheet()); return }
+    const au = e.target.closest('[data-dpauto]'); if (au && !S.ro) { const M = meta(), dp = { ...(M.dp || {}) }; delete dp[au.dataset.dpauto]; commit('', () => put('meta', { ...M, id: 'house', dp })); import('./panels').then(m => m.sheet()); return }
+    if (e.target.closest('[data-dpurba]')) { fetchUrba(true).then(() => import('./panels').then(m => m.sheet())); return }
     if (e.target.closest('[data-dpcerfa]')) { const F = dpFacts(), A = dpAns(), V = dpVerdict(F, A); downloadCerfa(F, A, V, dpPieces(F, A, V)).catch(err => { console.error(err); import('./save').then(m => m.toast('Le cerfa n\'a pas pu être créé (connexion ?).', false)) }); return }
     if (e.target.closest('[data-dpdf]')) { downloadDossier(dpNeed()).catch(err => { console.error(err); import('./save').then(m => m.toast('Le PDF n\'a pas pu être créé.', false)) }); return }
     const z = e.target.closest('[data-dpz]'); if (z) z.classList.toggle('big');

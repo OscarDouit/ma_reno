@@ -78,9 +78,10 @@ export function cerfaValues(F, A, V, P) {
   set('S1A_stationnementavant', D.parkA); set('S1M_stationnementapres', D.parkB !== '' ? D.parkB : D.parkA);
   // 5. législation connexe : « non » par défaut (cas d'une maison), périmètres d'après les réponses
   for (const k of ['X1T0_eau', 'X1E0_environnement', 'X1D0_derogation', 'X1C0_classe', 'X1A0_ABF', 'X1L0_legislation', 'X1U0_raccordement', 'X1V0_toiture']) ck[k] = true;
-  if (A.prot === 'mh' || A.prot === 'oui') ck.X2H_historique = true;
-  if (A.prot === 'spr') ck.X2R_remarquable = true;
-  if (A.prot === 'classe') ck.X2C_classe = true;
+  const pr = A.prots || [A.prot === 'oui' ? 'mh' : A.prot];
+  if (pr.includes('mh')) ck.X2H_historique = true;
+  if (pr.includes('spr')) ck.X2R_remarquable = true;
+  if (pr.includes('classe')) ck.X2C_classe = true;
   // 7. engagement (la signature reste à faire)
   set('E1L_lieu', D.lieu || ad.loc); const d = new Date(); set('E1D_date', `${String(d.getDate()).padStart(2, '0')}${String(d.getMonth() + 1).padStart(2, '0')}${d.getFullYear()}`);
   // récépissé : nom du déposant
