@@ -632,7 +632,7 @@ details.actd summary{display:grid;grid-template-columns:40px minmax(0,1fr);gap:1
 details.actd summary::-webkit-details-marker{display:none}
 details.actd[open]{grid-column:1/-1;border-color:var(--c)}
 details.actd .fg{padding:0 12px}details.actd>.b{margin:0 12px 12px}
-.rooms button{box-shadow:inset 4px 0 var(--c,transparent)}
+.rooms button{position:relative}.rooms button[style*="--c"]::before{content:'';position:absolute;left:0;top:14px;bottom:14px;width:4px;background:var(--c)}
 .facn{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;align-items:start;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc) 7%,var(--paper));font-size:13.5px;color:var(--ink)}
 .facn>span{color:var(--acc);display:flex}
 details.lset{margin-top:18px}
