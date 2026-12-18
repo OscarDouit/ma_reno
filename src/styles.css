@@ -640,3 +640,4 @@ details.actd .fg{padding:0 12px}details.actd>.b{margin:0 12px 12px}
 details.lset{margin-top:18px}
 @media (max-width:520px){.acts .act,details.actd summary{grid-template-columns:1fr;gap:8px;align-items:start;align-content:start}.acts .act i,details.actd summary i{width:36px;height:36px}.acts2 .act{grid-template-columns:32px minmax(0,1fr);align-items:center}}
 .rooms button:last-child:nth-child(odd)::after{display:none}
+.act.wide{grid-column:1/-1}

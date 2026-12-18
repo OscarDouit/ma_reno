@@ -66,7 +66,6 @@ export function vPlanHome(){
   ${act('data-picktool="wall"',HI.wall,'#7b52d6','Tracer des cloisons','Les pièces se créent toutes seules')}
   ${!sh.length?`<details class="act actd" style="--c:#d08a00"><summary><i aria-hidden="true">${HI.rect}</i><span><b>Façades sur mesure</b><small>Un rectangle aux cotes intérieures</small></span></summary>
    <div class="fg"><label>Largeur${uin('id="sh-w" min="0"',toU(8))}</label><label>Profondeur${uin('id="sh-d" min="0"',toU(6))}</label></div><button class="b s p" data-shrect>Poser les façades</button></details>`:''}
-  ${act('data-calque',HI.img,'#0e8f8f',cl.bg?'Plan en fond':'Importer un plan','Une photo ou un PDF à décalquer')}
  </div>`:'';
  return`<p class="kick">Plan · ${esc(M.name)}</p>
  <div class="lvh"><span class="lvb" aria-hidden="true">${HI.lvl}</span><div><h2>${esc(cl?cl.n:'Plan')}</h2><p>${rs.length?`${pl(rs.length,'pièce')} · ${m2(lt)}`:'Niveau vide'}${sh.length?' · <em>façades fixes</em>':''}</p></div></div>
@@ -75,7 +74,7 @@ export function vPlanHome(){
  ${!ro?`<div class="acts acts2" style="margin-top:10px">${act('data-picktool="draw"',HI.room,'#1f9d55','Tracer une pièce','')}${act('data-picktool="wall"',HI.wall,'#7b52d6','Tracer une cloison','')}</div>`:''}`:''}
  ${cl&&!ro&&sh.length?`<div class="facn"><span>${HI.fac}</span><div><b>Façades fixes</b> : supprimer ou redessiner les pièces ne les déplace pas.${rs.length?'<br><button class="lnk" data-shclear>Les faire suivre aux pièces</button>':''}</div></div>`:''}
  <h3>La maison</h3>
- <div class="acts">${act('data-go="fiche"',HI.home,'#3b6fd8','Fiche de la maison',pl(L.length,'niveau')+', '+pl(Object.keys(C.rooms).length,'pièce'))}${act('data-gopdf',HI.pdf,'#d8322a','Plans en PDF','Cotés, à l\'échelle')}${rs.length?act('data-calque',HI.img,'#0e8f8f',cl&&cl.bg?'Plan en fond':'Importer un plan','À décalquer'):''}</div>
+ <div class="acts">${act('data-go="fiche"',HI.home,'#3b6fd8','Fiche de la maison',pl(L.length,'niveau')+', '+pl(Object.keys(C.rooms).length,'pièce'))}${act('data-calque',HI.img,'#0e8f8f',cl&&cl.bg?'Plan en fond':'Importer un plan','Une photo ou un PDF à décalquer')}${act('data-gopdf',HI.pdf,'#d8322a','Plans en PDF','Cotés, à l\'échelle, prêts à imprimer',' wide')}</div>
  ${surfHome()}
  ${checkBlock()}
  ${cl?`<details class="add lset"><summary>Réglages de « ${esc(cl.n)} » et unité</summary>${unitPick()}<div class="fg" style="margin:10px 0"><label>Épaisseur des façades (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.05)}" max="${toU(1.2)}" inputmode="decimal" data-lf="ext" data-id="${esc(cl.id)}" value="${toU(thick(cl).ext)}"${S.ro?' disabled':''}></label><label>Murs intérieurs (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.03)}" max="${toU(.6)}" inputmode="decimal" data-lf="int" data-id="${esc(cl.id)}" value="${toU(thick(cl).int)}"${S.ro?' disabled':''}></label></div><p class="note">Les façades partent vers l'extérieur depuis le bord des pièces : dessinez vos pièces avec leurs cotes intérieures, mesurées au mètre. Surfaces et cotes du PDF sont prises aux faces des murs.</p></details>`:''}
