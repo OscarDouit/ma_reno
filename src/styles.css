@@ -543,8 +543,16 @@ input.f[type=number]::-webkit-inner-spin-button,input.f[type=number]::-webkit-ou
 .app.dos .stage{display:none}
 .app.dos .sheet{border-left:0;padding:28px 32px 72px;background:var(--soft)}
 .dosw{max-width:1120px;margin:0 auto;display:grid;grid-template-columns:190px minmax(0,1fr);gap:40px;align-items:start}
-.dosc{max-width:780px;min-width:0;background:var(--paper);border:1px solid var(--rule);border-radius:16px;padding:28px 32px 36px}
-.dosc>h3{scroll-margin-top:16px}.dosc>.rfd,.dosc>.dpv{scroll-margin-top:16px}
+.dosc{max-width:780px;min-width:0;padding-top:4px}
+.dsec{background:var(--paper);border:1px solid var(--rule);border-radius:18px;padding:20px 26px 26px;margin-top:28px;scroll-margin-top:20px;transition:border-color .2s}
+.dsec.ok{border-color:color-mix(in srgb,var(--acc) 45%,var(--rule))}
+.dsh{display:flex;align-items:center;gap:10px;margin:0 0 4px;font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--mute)}
+.dsec.ok .dsh>.dsn{background:var(--acc);border-color:var(--acc);color:#fff}
+.dsok{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:20px;font-style:normal;font-size:12.5px;letter-spacing:0;text-transform:none;color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.dsok svg{width:14px;height:14px}
+.dsh+h3{margin-top:10px}
+.dsh+.rfd,.dsh+.dpv{margin-top:14px}
+.dsec>:last-child{margin-bottom:0}
 .dtoc{position:sticky;top:0;padding-top:4px}
 .dtt{display:grid;gap:3px;margin:0 0 18px}
 .dtt span{font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--mute)}
@@ -570,7 +578,10 @@ input.f[type=number]::-webkit-inner-spin-button,input.f[type=number]::-webkit-ou
  .app.dos .sheet{margin-top:0;border-radius:0;box-shadow:none;padding:0 0 48px}
  .app.dos .grip{display:none}
  .dosw{grid-template-columns:minmax(0,1fr);gap:0}
- .dosc{border:0;border-radius:0;padding:14px 16px 28px;max-width:none}
+ .dosc{padding:14px 12px 28px;max-width:none}
+ .dsec{padding:16px 16px 20px;margin-top:18px;border-radius:16px;scroll-margin-top:60px}
+ .dsh span:not(.dsn){display:none}
+ .dsh+h3{margin-top:2px}
  .dtoc{z-index:5;display:flex;align-items:center;gap:8px;background:var(--paper);border-bottom:1px solid var(--rule);padding:8px 0 8px 12px}
  .dtt{display:none}
  .dst{display:flex;gap:0;overflow-x:auto;scrollbar-width:none;padding-right:12px;flex:1;min-width:0}

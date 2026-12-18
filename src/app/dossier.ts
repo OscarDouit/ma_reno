@@ -153,18 +153,33 @@ export function vDossier() {
 const TOCL = h => h.matches('.rfd') ? 'Toiture' : h.matches('.dpv') ? 'Démarche' : (h.firstChild && h.firstChild.textContent || h.textContent).trim().replace(/^Formulaire cerfa.*/, 'Cerfa').replace(/^Votre situation$/, 'Situation').replace(/^Pièces à joindre$/, 'Pièces').replace(/ (dans l'environnement|en 3D|des matériaux)$/, '');
 let DONE = {};
 /** Étape complète : d'après le calcul du dossier, sinon d'après les pastilles d'état de la section (aucune « À faire »). */
-function isDone(h, H, i, lab) {
+function isDone(sec, lab) {
   if (lab in DONE) return DONE[lab];
-  const st = []; let n = h.nextElementSibling;
-  while (n && n !== H[i + 1]) { if (!n.matches('.dpo')) st.push(...n.querySelectorAll('.dps[data-pst]')); n = n.nextElementSibling }
+  const st = [...sec.querySelectorAll('.dps[data-pst]')].filter(e => !e.closest('.dpo'));
   return st.length > 0 && st.every(e => !['todo', 'part'].includes(e.dataset.pst));
 }
 const CHK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-function secs() { return [...document.querySelectorAll('.dosc > h3, .dosc > .rfd, .dosc > .dpv')] }
+const HEAD = 'h3, .rfd, .dpv';
+/** Range chaque étape (de son titre au suivant) dans sa propre carte. */
+function group() {
+  const c = document.querySelector('.dosc'); if (!c || c.dataset.g) return; c.dataset.g = '1';
+  const kids = [...c.children], last = kids[kids.length - 1]; let sec = null;
+  for (const n of kids) {
+    if (n.matches(HEAD)) { sec = document.createElement('section'); sec.className = 'dsec'; n.before(sec) }
+    if (sec && !(n === last && n.matches('p.note'))) sec.append(n);
+  }
+}
+function secs() { return [...document.querySelectorAll('.dosc > .dsec')] }
 function mountToc() {
   const t = document.querySelector('.dtoc'); if (!t) return;
-  const H = secs(); H.forEach((h, i) => h.id = 'dsec' + i);
-  const L = H.map((h, i) => { const lab = TOCL(h); return { lab, ok: isDone(h, H, i, lab) } }), nd = L.filter(x => x.ok).length;
+  group();
+  const H = secs();
+  const L = H.map(sec => { const lab = TOCL(sec.querySelector(':scope > :is(' + HEAD + ')')); return { lab, ok: isDone(sec, lab) } }), nd = L.filter(x => x.ok).length;
+  H.forEach((sec, i) => {
+    sec.id = 'dsec' + i; sec.classList.toggle('ok', L[i].ok);
+    sec.querySelector(':scope > .dsh')?.remove();
+    sec.insertAdjacentHTML('afterbegin', `<div class="dsh"><span class="dsn">${L[i].ok ? CHK : i + 1}</span><span>Étape ${i + 1} sur ${L.length}</span>${L[i].ok ? `<em class="dsok">${CHK}Étape complète</em>` : ''}</div>`);
+  });
   t.innerHTML = `<div class="dtt"><span>Votre dossier</span><small>${nd} / ${L.length} étapes complètes</small><i style="--p:${Math.round(nd / L.length * 100)}%"></i></div>
   <ol class="dst">${L.map((x, i) => `<li${x.ok ? ' class="ok"' : ''}${x.ok && L[i + 1] && L[i + 1].ok ? ' data-lk' : ''}><a href="#dsec${i}" data-dtoc="${i}"><span class="dsn">${x.ok ? CHK : i + 1}</span><span class="dsl">${esc(x.lab)}</span></a></li>`).join('')}</ol>
   <button class="b dtb" data-go="plan">← <span>Modifier la </span>maquette</button>`;
@@ -182,7 +197,7 @@ function spy() {
 export function init() {
   document.addEventListener('change', e => { if (e.target.closest('.dosc')) setTimeout(mountToc, 50) });
   document.getElementById('sheet')?.addEventListener('scroll', () => { if (S.v.k === 'dossier') requestAnimationFrame(spy) }, { passive: true });
-  document.addEventListener('click', e => { const a = e.target.closest('[data-dtoc]'); if (!a) return; e.preventDefault(); const h = document.getElementById('dsec' + a.dataset.dtoc); if (h) { if (h.matches('.rfd')) h.open = true; h.scrollIntoView({ behavior: 'smooth', block: 'start' }) } });
+  document.addEventListener('click', e => { const a = e.target.closest('[data-dtoc]'); if (!a) return; e.preventDefault(); const h = document.getElementById('dsec' + a.dataset.dtoc); if (h) { const r = h.querySelector(':scope > .rfd'); if (r) r.open = true; h.scrollIntoView({ behavior: 'smooth', block: 'start' }) } });
   document.addEventListener('click', e => {
     const q = e.target.closest('[data-dpq]'); if (q && !q.matches('.pill') && !S.ro) { const [k, v] = q.dataset.dpq.split(':'), M = meta(); commit('', () => put('meta', { ...M, id: 'house', dp: { ...(M.dp || {}), [k]: v } })); import('./panels').then(m => m.sheet()); return }
     const au = e.target.closest('[data-dpauto]'); if (au && !S.ro) { const M = meta(), dp = { ...(M.dp || {}) }; delete dp[au.dataset.dpauto]; commit('', () => put('meta', { ...M, id: 'house', dp })); import('./panels').then(m => m.sheet()); return }
