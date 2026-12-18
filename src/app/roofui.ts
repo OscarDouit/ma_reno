@@ -103,6 +103,10 @@ export function roofEdSvg(u) {
   if (show('cotes')) o += dimsSvg(G, u);
   if (MES && MES.a) o += mesSvg(G, u);
   else if (ADD === 'mes' && HOV) o += snapRing(HOV, u);
+  // ligne d'alignement : la fenêtre de toit glissée tombe sur une cote (bord ou milieu)
+  if (dr && dr.k === 'win' && dr.al) { const vb = document.getElementById('plan').viewBox.baseVal, st = `stroke="var(--acc)" stroke-width="${1.4 * u}" stroke-dasharray="${5 * u} ${4 * u}" pointer-events="none"`;
+    if (dr.al.x != null) o += `<line x1="${dr.al.x}" y1="${vb.y}" x2="${dr.al.x}" y2="${vb.y + vb.height}" ${st}/>`;
+    if (dr.al.y != null) o += `<line x1="${vb.x}" y1="${dr.al.y}" x2="${vb.x + vb.width}" y2="${dr.al.y}" ${st}/>` }
   if (dr && dr.k === 'new' && dr.r) { const r = dr.r; o += `<rect x="${r.x0}" y="${r.y0}" width="${r.x1 - r.x0}" height="${r.y1 - r.y0}" fill="var(--acc)" fill-opacity=".12" stroke="var(--acc)" stroke-width="${2 * u}" stroke-dasharray="${6 * u} ${4 * u}" pointer-events="none"/>` }
   return o;
 }
@@ -360,9 +364,10 @@ export function init() {
       // accroche sur les cotes du Mètre (bouts et traits) : bords ou milieu de la fenêtre, axe par axe
       const cs = winCorners(G, { ...w0, ...wp }); if (cs) {
         const X = cs.map(q => q[0]), Y = cs.map(q => q[1]), wx = [Math.min(...X), Math.max(...X), (Math.min(...X) + Math.max(...X)) / 2], wy = [Math.min(...Y), Math.max(...Y), (Math.min(...Y) + Math.max(...Y)) / 2];
-        const tx = [], ty = []; for (const d of liveDims()) { tx.push(d.a[0], d.b[0]); ty.push(d.a[1], d.b[1]) }
-        const best = (ws, ts) => { let k = null, bd = tolU(e) * 1.2; for (const w of ws) for (const t of ts) { const dd = Math.abs(t - w); if (dd < bd) { bd = dd; k = t - w } } return k };
-        const kx = best(wx, tx), ky = best(wy, ty); if (kx != null || ky != null) { const c2 = [c[0] + (kx || 0), c[1] + (ky || 0)], w2 = place(c2); if (w2) wp = w2 }
+        const tx = [], ty = []; if (show('cotes')) for (const d of liveDims()) { tx.push(d.a[0], d.b[0]); ty.push(d.a[1], d.b[1]) }
+        const best = (ws, ts) => { let k = null, bd = tolU(e) * 1.2; for (const w of ws) for (const t of ts) { const dd = Math.abs(t - w); if (dd < bd) { bd = dd; k = { d: t - w, t } } } return k };
+        const kx = best(wx, tx), ky = best(wy, ty); dr.al = null;
+        if (kx || ky) { const c2 = [c[0] + (kx ? kx.d : 0), c[1] + (ky ? ky.d : 0)], w2 = place(c2); if (w2) { wp = w2; dr.al = { x: kx ? kx.t : null, y: ky ? ky.t : null } } }
       }
       dr.w = { r: wp.r, pan: wp.pan, u: Math.round(wp.u * 1000) / 1000, v: Math.round(wp.v * 1000) / 1000 }; plan(); return
     }
