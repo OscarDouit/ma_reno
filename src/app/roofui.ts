@@ -351,8 +351,19 @@ export function init() {
     }
     if (dr.k === 'win') {
       if (!dr.moved && Math.hypot(x - dr.x0, y - dr.y0) < .15) return; dr.moved = true;
-      const G = roofGeom(), pn = G && panAt(G, x, y); if (!pn) return; const [u, v] = toPan(pn, x, y);
-      dr.w = { r: pn.r, pan: pn.li, u: r2(u), v: r2(v) }; plan(); return
+      const G = roofGeom(); if (!G) return; const w0 = roofCfg().win.find(z => z.id === dr.id); if (!w0) return;
+      // on garde la prise : la fenêtre suit le doigt sans sauter sous le curseur
+      if (!dr.off) { const cs0 = winCorners(G, w0), c0 = cs0 ? [(cs0[0][0] + cs0[2][0]) / 2, (cs0[0][1] + cs0[2][1]) / 2] : [dr.x0, dr.y0]; dr.off = [c0[0] - dr.x0, c0[1] - dr.y0] }
+      const place = c => { const pn = panAt(G, c[0], c[1]); if (!pn) return null; const [u, v] = toPan(pn, c[0], c[1]); return { r: pn.r, pan: pn.li, u, v } };
+      let c = [x + dr.off[0], y + dr.off[1]], wp = place(c); if (!wp) return;
+      // accroche sur les cotes du Mètre (bouts et traits) : bords ou milieu de la fenêtre, axe par axe
+      const cs = winCorners(G, { ...w0, ...wp }); if (cs) {
+        const X = cs.map(q => q[0]), Y = cs.map(q => q[1]), wx = [Math.min(...X), Math.max(...X), (Math.min(...X) + Math.max(...X)) / 2], wy = [Math.min(...Y), Math.max(...Y), (Math.min(...Y) + Math.max(...Y)) / 2];
+        const tx = [], ty = []; for (const d of liveDims()) { tx.push(d.a[0], d.b[0]); ty.push(d.a[1], d.b[1]) }
+        const best = (ws, ts) => { let k = null, bd = tolU(e) * 1.2; for (const w of ws) for (const t of ts) { const dd = Math.abs(t - w); if (dd < bd) { bd = dd; k = t - w } } return k };
+        const kx = best(wx, tx), ky = best(wy, ty); if (kx != null || ky != null) { const c2 = [c[0] + (kx || 0), c[1] + (ky || 0)], w2 = place(c2); if (w2) wp = w2 }
+      }
+      dr.w = { r: wp.r, pan: wp.pan, u: Math.round(wp.u * 1000) / 1000, v: Math.round(wp.v * 1000) / 1000 }; plan(); return
     }
     const o = dr.o, L = dr.L, t = dr.t; let n = { ...o };
     if (dr.k === 'mv') {
