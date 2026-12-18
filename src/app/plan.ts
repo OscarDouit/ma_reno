@@ -21,7 +21,7 @@ export const shapeSvg=(r,at)=>isPoly(r)?`<polygon points="${rpts(r).map(p=>p.joi
 import { toolsUI } from './tools';
 import { roofEdSvg } from './roofui';
 import { annotAt, coteDown, coteMove, dimsSvg, guideXY, guidesSvg, metreDown, metreMove } from './guides';
-import { boxPick, emptyMulti, multiSvg, setMulti } from './select';
+import { boxPick, emptyMulti, multiSvg, setMulti, toggleMulti } from './select';
 import { V } from './vars';
 import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideSvg, sideDragMove, sideDragEnd, wallSide } from './walls';
 
@@ -171,6 +171,10 @@ $('#plan').addEventListener('pointerdown',e=>{
  const h=e.target.closest('[data-h]'),g=e.target.closest('[data-room]');let go=e.target.closest('[data-open]');
  // une poutre passe au-dessus des ouvertures : un 2e clic sur la poutre déjà sélectionnée prend l'ouverture dessous (et inversement)
  {const gi0=e.target.closest('[data-item]');if(S.tool==='select'&&!go&&gi0&&S.v.k==='item'&&S.v.id===gi0.dataset.item&&!e.target.closest('[data-ih]'))go=document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest&&x.closest('[data-open]')).find(Boolean)||null}
+ // Maj, Ctrl ou ⌘ + clic (au doigt : mode « Sélectionner plusieurs ») : ajouter ou retirer de la sélection
+ if(S.tool==='select'&&!S.ro&&!NET()&&(e.shiftKey||e.ctrlKey||e.metaKey||S.mpick)&&!e.target.closest('[data-h],[data-ih],[data-wh]')){const t=e.target,a=go||t.closest('[data-open]'),it=t.closest('[data-item]'),wl=t.closest('[data-wall]'),rm=t.closest('[data-room]');
+  const hit=a&&C.openings[a.dataset.open]?['openings',a.dataset.open]:it&&C.items[it.dataset.item]?['items',it.dataset.item]:wl&&C.walls[wl.dataset.wall]?['walls',wl.dataset.wall]:rm&&C.rooms[rm.dataset.room]?['rooms',rm.dataset.room]:null;
+  if(hit){toggleMulti(...hit);sheet();drawPlan();return}}
  if(S.tool==='door'||S.tool==='win'){placeOpen(p);return}
  if(S.tool==='select'&&go&&!h&&C.openings[go.dataset.open]){const id=go.dataset.open;if(S.selO!==id||S.v.k!=='open'){if(S.selO!==id)S.oview=null;S.selO=id;S.sel=null;S.v={k:'open',id};sheet()}
   const o=C.openings[id];V.drag={mode:'omove',id,o:{...o},r:{...o},p};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}

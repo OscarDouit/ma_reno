@@ -32,7 +32,7 @@ import { loaderHtml } from './loader';
 import { V } from './vars';
 import { vWall, vSide } from './walls';
 import { vAnnot } from './guides';
-import { vMulti } from './select';
+import { multiBar, vMulti } from './select';
 import { vItem } from './items';
 import { mergeable } from './rooms';
 
@@ -244,7 +244,7 @@ export function sheet(){
  else if((S.mode==='plan'||v.k==='dev'||v.k==='circ')&&S.layer==='elec'){h=v.k==='dev'&&C.elec[v.id]?vDev(C.elec[v.id]):v.k==='circ'&&C.circuits[v.id]?vCirc(C.circuits[v.id]):v.k==='tab'?vTab():v.k==='mat'?vMat():(v.k==='room'||v.k==='home'||v.k==='dev'||v.k==='circ')?vElec():null;if(!h)h=vElec()}
  else if(v.k==='room'&&C.rooms[v.id])h=S.mode==='plan'?vRoomPlan(C.rooms[v.id]):vRoom3(C.rooms[v.id]);
  else h=S.mode==='plan'?vPlanHome():vHome();
- sc.innerHTML=banner()+h;
+ sc.innerHTML=banner()+multiBar()+h;
  const cur=v.k==='board'?'planning':v.k==='planning'||v.k==='budget'||v.k==='dossier'?v.k:v.k==='qty'?'budget':S.mode==='plan'?'plan':'maison';
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===cur));
  $('#bname').textContent=meta().name||'Ma maison';

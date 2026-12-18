@@ -1,12 +1,19 @@
 // @ts-nocheck
-/* Sélection par rectangle (outil Sélection, à la souris, en glissant depuis le fond du plan) :
+/* Sélection multiple : par rectangle (outil Sélection, à la souris, en glissant depuis le fond du plan), par Maj / Ctrl / ⌘ + clic,
+   ou au doigt avec « Sélectionner plusieurs ». La fiche regroupe par type et modifie ensemble les réglages communs ; chaque élément s'ouvre seul
+   (S.mback garde la sélection pour y revenir). Rectangle :
    - de gauche à droite : ce qui est entièrement dans le cadre ;
    - de droite à gauche : tout ce que le cadre touche.
    La sélection (S.multi) se supprime d'un coup (Suppr ou bouton de la fiche). */
 import { show } from './display';
-import { inState, isStr, keepAsDemol, opPh } from './phase';
+import { PH_O, PH_R, PH_S, PH_W, inState, isStr, keepAsDemol, opPh, pillL, sPh, wPh } from './phase';
 import { commit, del, put } from './save';
-import { C, S, esc, lvlName, rpts, roomsOf } from './state';
+import { C, S, esc, fromU, lvlName, rpts, roomsOf, toU, unit, ust } from './state';
+import { OCOL, OGLZ, OK, OMAT, OSHUT, defCol } from './openings';
+import { TYPES } from './ref';
+import { WT } from './walls';
+import { wallKindRule } from './rules';
+import { structName } from './struct';
 import { wallsOf } from './walls';
 import { orphanOps, wallCuts } from './rooms';
 import { freezeShell } from './shell';
@@ -75,16 +82,79 @@ export function delMulti() {
   });
 }
 
+/** Sélection en cours ramenée à une sélection multiple (l'élément seul ouvert, s'il y en a un). */
+function fromSingle() {
+  const M = emptyMulti(), v = S.v;
+  if (v.k === 'room' && C.rooms[v.id]) M.rooms.push(v.id); else if (v.k === 'open' && C.openings[v.id]) M.openings.push(v.id);
+  else if (v.k === 'wall' && C.walls[v.id]) M.walls.push(v.id); else if (v.k === 'item' && C.items[v.id]) M.items.push(v.id);
+  return M;
+}
+/** Ajoute ou retire un élément (Maj, Ctrl ou ⌘ + clic ; au doigt, mode « Sélectionner plusieurs »). */
+export function toggleMulti(k, id) {
+  const M = S.v.k === 'multi' && S.multi ? { ...S.multi } : S.mback && S.v.k !== 'multi' ? { ...S.mback } : fromSingle();
+  const has = M[k].includes(id); M[k] = has ? M[k].filter(x => x !== id) : [...M[k], id]; S.mback = null;
+  setMulti(M); if (!multiCount(M)) S.mpick = false;
+}
+/** Bouton en tête des fiches d'un élément : passer en sélection multiple, ou revenir à la sélection d'où l'on vient. */
+export function multiBar() {
+  if (S.ro || S.mode !== 'plan' || !['room', 'open', 'wall', 'item'].includes(S.v.k)) return '';
+  const back = S.mback && multiCount(S.mback) ? `<button class="b s" data-mback>← Retour à la sélection (${multiCount(S.mback)})</button>` : '';
+  return `<div class="mbar">${back}<button class="b s" data-mpick title="Ajouter d'autres éléments à la sélection (ou Maj + clic)">Sélectionner plusieurs</button></div>`;
+}
+
+// ------------------------------------------------------------------ fiche de la sélection
+const KN = { rooms: ['pièce', 'pièces'], walls: ['mur', 'murs'], openings: ['porte ou fenêtre', 'portes ou fenêtres'], items: ['escalier ou structure', 'escaliers ou structures'], guides: ['repère', 'repères'], dims: ['cote', 'cotes'] };
+const coll = k => ({ rooms: C.rooms, walls: C.walls, openings: C.openings, items: C.items }[k] || {});
+/** Valeur commune d'un champ ('*' si différentes). */
+const same = (L, f) => { const v = new Set(L.map(f)); return v.size === 1 ? [...v][0] : '*' };
+const P = (lab, key, opts, cur) => pillL(lab, 'fset', [...(cur === '*' ? [['ms:' + key + ':*', 'Différents']] : []), ...opts.map(([v, n, h]) => ['ms:' + key + ':' + v, n, h])], 'ms:' + key + ':' + cur);
+const num = (lab, key, L, f) => { const v = same(L, f); return `<label>${lab}<span class="uin"><input class="f" type="number" step="${ust()}" inputmode="decimal" data-ms="${key}" value="${v === '*' ? '' : toU(v)}" placeholder="${v === '*' ? 'Différentes' : ''}"><i>${unit()}</i></span></label>` };
+const opName = o => `${(OK[o.kind] || OK.porte).n} ${Math.round((+o.w || .8) * 100)} × ${Math.round((+o.h || 2) * 100)}`;
+const elName = (k, x) => k === 'rooms' ? x.n || 'Pièce' : k === 'openings' ? opName(x) : k === 'walls' ? `${(WT[x.k] || WT.cloison).n} ${toU(Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]))} ${unit()}` : (() => { try { return structName(x) } catch (e) { return x.kind || 'Élément' } })();
+
+function secOpen(L) {
+  const glass = L.some(o => (OK[o.kind] || {}).glass), ext = L.some(o => (OK[o.kind] || {}).ext), sh = L.some(o => ['battants', 'persiennes', 'roulants'].includes(o.shut));
+  const cols = OCOL.map(([c, n, h]) => [c, n + (/^\d/.test(c) ? ' · RAL ' + c : ''), h]);
+  return `<div class="pills">${P('État', 'openings.ph', Object.entries(PH_O), same(L, o => opPh(o)))}${P('Menuiserie', 'openings.mat', Object.entries(OMAT), same(L, o => o.mat || ''))}
+  ${glass ? P('Vitrage', 'openings.glz', Object.entries(OGLZ), same(L, o => o.glz || '')) : ''}${ext ? P('Volets', 'openings.shut', Object.entries(OSHUT), same(L, o => o.shut || '')) : ''}
+  ${P('Teinte', 'openings.col', [['', 'Selon le matériau'], ...cols], same(L, o => o.col || ''))}${sh ? P('Teinte des volets', 'openings.colV', [['', 'Comme la menuiserie'], ...cols], same(L, o => o.colV || '')) : ''}
+  ${glass ? P('Petits bois', 'openings.pb', [['0', 'Aucun'], ['1', '1 traverse'], ['2', '2 traverses'], ['3', '3 traverses']], same(L, o => String(+o.pb || 0))) : ''}</div>
+  <div class="fg">${num('Largeur', 'openings.w', L, o => +o.w || .8)}${num('Hauteur', 'openings.h', L, o => +o.h || 2)}${glass ? num('Allège', 'openings.sill', L, o => +o.sill || 0) : ''}</div>`;
+}
+const secRoom = L => `<div class="pills">${P('Type', 'rooms.type', Object.entries(TYPES).map(([k, t]) => [k, t.n, t.c]), same(L, r => r.type || 'autre'))}${P('État', 'rooms.ph', Object.entries(PH_R), same(L, r => r.ph || 'garde'))}</div>`;
+const secWall = L => `<div class="pills">${P('Type', 'walls.k', Object.entries(WT).map(([k, w]) => [k, w.n]), same(L, w => w.k || 'cloison'))}${P('État', 'walls.ph', Object.entries(PH_W), same(L, w => wPh(w)))}</div><div class="fg">${num('Épaisseur', 'walls.t', L, w => +w.t || WT[w.k || 'cloison'].t)}</div>`;
+const secItem = L => { const st = L.filter(isStr); return st.length ? `<div class="pills">${P('État', 'items.ph', Object.entries(PH_S), same(st, s => sPh(s)))}</div>` : '' };
+
 export function vMulti() {
   const M = S.multi; if (!M) return '';
-  const rows = [['rooms', 'pièce'], ['walls', 'mur'], ['openings', 'porte ou fenêtre', 'portes ou fenêtres'], ['items', 'escalier ou structure', 'escaliers ou structures'], ['guides', 'repère'], ['dims', 'cote']].filter(([k]) => M[k].length)
-    .map(([k, s1, sn]) => `<li><b>${M[k].length}</b> ${M[k].length > 1 ? sn || s1 + 's' : s1}</li>`).join('');
+  const n = multiCount(M), kinds = Object.keys(KN).filter(k => M[k].length), ro = S.ro;
+  const sec = k => {
+    const L = M[k].map(id => coll(k)[id]).filter(Boolean), c = M[k].length;
+    const body = ro ? '' : k === 'openings' ? secOpen(L) : k === 'rooms' ? secRoom(L) : k === 'walls' ? secWall(L) : k === 'items' ? secItem(L) : '';
+    const list = ['guides', 'dims'].includes(k) ? '' : `<ul class="mlist">${L.map(x => `<li><button class="lnk" data-mopen="${k}:${esc(x.id)}">${esc(elName(k, x))}</button>${ro ? '' : `<button class="ic mx" data-mrem="${k}:${esc(x.id)}" title="Retirer de la sélection" aria-label="Retirer de la sélection">×</button>`}</li>`).join('')}</ul>`;
+    return `<section class="msec"><div class="msh"><b>${c} ${c > 1 ? KN[k][1] : KN[k][0]}</b>${kinds.length > 1 ? `<button class="lnk" data-monly="${k}">Ne garder que ce groupe</button>` : ''}</div>
+    ${body ? `<p class="ntl">${c > 1 ? 'Modifier ensemble' : 'Modifier'}</p>${body}` : ''}${list}</section>`;
+  };
   return `<button class="back" data-back><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>Plan</button>
-  <p class="kick">${esc(lvlName(S.v.lvl || S.lvl))} · sélection</p><h2>${multiCount(M)} élément${multiCount(M) > 1 ? 's' : ''}</h2>
-  <ul class="msel">${rows}</ul>
-  <p class="note">Glissez de gauche à droite pour prendre ce qui est entièrement dans le cadre, de droite à gauche pour tout ce qu'il touche. Maj : ajouter à la sélection. Suppr pour tout effacer, Échap pour désélectionner.</p>
-  ${S.ro ? '' : '<button class="del" data-mdel>Supprimer la sélection</button>'}`;
+  <p class="kick">${esc(lvlName(S.v.lvl || S.lvl))} · sélection</p><h2>${n} élément${n > 1 ? 's' : ''}</h2>
+  ${ro ? '' : `<div class="mbar">${S.mpick ? '<button class="b s p" data-mpickoff>Terminer l\'ajout</button><span class="note" style="margin:0">Touchez d\'autres éléments pour les ajouter ou les retirer.</span>' : '<button class="b s" data-mpick>Ajouter d\'autres éléments</button>'}</div>`}
+  ${kinds.map(sec).join('')}
+  <p class="note">Un réglage choisi ici s'applique à tous les éléments du groupe ; « Différents » signale des valeurs qui ne sont pas les mêmes. Touchez un nom pour régler cet élément seul. Maj, Ctrl ou ⌘ + clic : ajouter ou retirer ; glisser un cadre : de gauche à droite, ce qui est entièrement dedans, de droite à gauche, tout ce qu'il touche. Suppr pour tout effacer, Échap pour désélectionner.</p>
+  ${ro ? '' : '<button class="del" data-mdel>Supprimer la sélection</button>'}`;
 }
+
+/** Applique un réglage à tous les éléments du groupe (une seule annulation). */
+function applyMulti(key, raw) {
+  const M = S.multi; if (!M || S.ro || raw === '*') return; const [k, f] = key.split('.'), L = M[k].map(id => coll(k)[id]).filter(Boolean); if (!L.length) return;
+  let v = raw; if (['w', 'h', 'sill', 't'].includes(f)) { v = fromU(raw); if (!isFinite(v)) return; v = Math.max(f === 'sill' ? 0 : f === 't' ? .03 : .3, v) }
+  if (k === 'walls' && f === 'k') { for (const w of L) { const no = wallKindRule(w, v); if (no) { import('./save').then(m => m.toast(no, false)); return } } }
+  const col = { rooms: 'rooms', walls: 'walls', openings: 'openings', items: 'items' }[k];
+  commit(`${L.length} ${L.length > 1 ? KN[k][1] : KN[k][0]} modifié${L.length > 1 ? 's' : ''}`, () => {
+    for (const x of L) { if (k === 'items' && !isStr(x)) continue; const n = { ...x, [f]: v }; if (k === 'openings' && f === 'ph') delete n.exist; if (k === 'walls' && f === 'k') n.t = WT[v].t; put(col, n) }
+  });
+  if (f === 'ph' && !inState(v)) import('./save').then(m => m.toast('Les éléments passés dans l\'autre état restent sélectionnés : changez d\'état (Existant / Projet) pour les voir.', true));
+}
+const refresh = () => { import('./panels').then(m => m.sheet()); import('./plan').then(m => m.drawPlan()) };
 
 /** Surbrillance de la sélection et cadre en cours. */
 export function multiSvg(lid, u) {
@@ -106,5 +176,14 @@ export function multiSvg(lid, u) {
 export function init() {
   document.addEventListener('click', e => {
     if (e.target.closest('[data-mdel]')) { delMulti(); return }
+    if (e.target.closest('[data-mpick]')) { if (S.v.k !== 'multi') { const M = fromSingle(), B = S.mback; if (B) for (const k of Object.keys(M)) M[k] = [...new Set([...(B[k] || []), ...M[k]])]; S.mback = null; setMulti(M) } S.mpick = true; refresh(); return }
+    if (e.target.closest('[data-mpickoff]')) { S.mpick = false; refresh(); return }
+    if (e.target.closest('[data-mback]')) { const M = S.mback; S.mback = null; setMulti(M); refresh(); return }
+    const rm = e.target.closest('[data-mrem]'); if (rm) { const [k, id] = rm.dataset.mrem.split(':'); toggleMulti(k, id); refresh(); return }
+    const on = e.target.closest('[data-monly]'); if (on && S.multi) { const k = on.dataset.monly, M = emptyMulti(); M[k] = S.multi[k].slice(); setMulti(M); refresh(); return }
+    const op = e.target.closest('[data-mopen]'); if (op && S.multi) { const [k, id] = op.dataset.mopen.split(':'), M = S.multi; S.mpick = false; setMulti(null); S.mback = M;
+      if (k === 'rooms') { S.sel = id; S.v = { k: 'room', id } } else if (k === 'openings') { S.selO = id; S.v = { k: 'open', id } } else if (k === 'walls') { S.selW = id; S.v = { k: 'wall', id } } else S.v = { k: 'item', id };
+      refresh(); return }
   });
+  document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.ms; if (!k || S.v.k !== 'multi') return; applyMulti(k, e.target.value); refresh() });
 }

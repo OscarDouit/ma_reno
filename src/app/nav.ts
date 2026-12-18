@@ -37,7 +37,7 @@ export function backTo(){const v=S.v;S.confirm=null;
  if(v.k==='qty'){S.v=v.from&&v.from.k!=='qty'?v.from:{k:'home'};renderAll();$('#sheet').scrollTop=0;return}
  if(NET()&&S.mode==='plan'){S.v={k:'home'};S.selD=null;renderAll();$('#sheet').scrollTop=0;return}
  if(S.mode==='3d'&&['dev','circ','net3'].includes(v.k)){S.v={k:'home'};S.selD=null;renderAll();$('#sheet').scrollTop=0;return}
- if(v.k==='annot'||v.k==='multi'){S.v={k:'home'};S.multi=null;drawPlan();sheet();$('#sheet').scrollTop=0;return}
+ if(v.k==='annot'||v.k==='multi'){S.v={k:'home'};S.multi=null;S.mpick=false;drawPlan();sheet();$('#sheet').scrollTop=0;return}
  if(v.k==='wall'||v.k==='item'||v.k==='side'){S.v={k:'home'};S.selW=null;drawPlan();sheet();$('#sheet').scrollTop=0;return}
  if(v.k==='open'){S.v={k:'home'};S.selO=null;drawPlan();sheet();$('#sheet').scrollTop=0;return}
  if(v.k==='calque'){S.v={k:'home'};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';renderAll();$('#sheet').scrollTop=0;return}
@@ -137,6 +137,7 @@ document.addEventListener('keydown',e=>{const inF=e.target.matches('input,select
  if(S.mode==='plan'&&!S.ro&&(e.key==='Delete'||e.key==='Backspace')&&S.v.k==='side'&&!(e.target.closest&&e.target.closest('input,textarea,select'))){const b=document.querySelector('[data-sidemerge],[data-sidefree]');if(b){e.preventDefault();b.click();return}}
  if(S.mode==='plan'&&!S.ro&&(e.key==='Delete'||e.key==='Backspace')&&S.v.k==='annot'){e.preventDefault();const v=S.v;S.v={k:'home'};delAnnots(v.lvl,v.g==='g'?[v.id]:[],v.g==='d'?[v.id]:[]);return}
  if(e.key==='Escape'&&(S.tool==='wall'||S.tool==='cal'||S.tool==='bg'||S.tool==='pan'||S.tool==='draw'||S.tool==='door'||S.tool==='win'||S.tool==='stair'||S.tool==='struct'||S.tool==='metre'||S.tool==='cote'||S.tool==='dev')){V.mth=null;V.ct=null;S.hov=null;V.sc=null;V.shov=null;V.whov=null;$('#plan').style.cursor='';S.tool='select';S.cal=[];renderAll();return}
+ if(e.key==='Escape'&&(S.mpick||S.mback)){S.mpick=false;S.mback=null}
  if(e.key==='Escape'&&S.v.k!=='home'){backTo();return}
  if(S.mode==='plan'&&NET()&&S.selD&&C[DC()][S.selD]&&!S.ro){const q=C[DC()][S.selD],col=DC();
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();S.selD=null;S.v={k:'home'};commit('Appareil supprimé',()=>del(col,q.id));return}
