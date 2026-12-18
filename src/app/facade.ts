@@ -70,7 +70,7 @@ export function facTex(k, t) {
   else { const bw = k === 'clin' ? .15 : .14; if (k === 'clin') { for (let r = 0; r * bw < H - .001; r++) { const gr = g.createLinearGradient(0, r * bw * sy, 0, (r + 1) * bw * sy); gr.addColorStop(0, sh(.75)); gr.addColorStop(.25, sh(1.05)); gr.addColorStop(1, sh(.95)); g.fillStyle = gr; g.fillRect(0, r * bw * sy, c.width, bw * sy) } }
     else for (let i = 0; i * bw < W - .001; i++) { g.fillStyle = sh(.88 + rnd() * .2); g.fillRect(i * bw * sx, 0, bw * sx, c.height); g.fillStyle = sh(.55); g.fillRect(i * bw * sx, 0, 3, c.height) } }
   const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
-  return TX[key] = { m: new THREE.MeshStandardMaterial({ map: tx, roughness: .95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), W, H };
+  return TX[key] = { m: new THREE.MeshStandardMaterial({ map: tx, roughness: .95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -1 }), W, H };
 }
 
 export function init() {
