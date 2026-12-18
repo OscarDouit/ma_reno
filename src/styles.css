@@ -641,3 +641,14 @@ details.lset{margin-top:18px}
 @media (max-width:520px){.acts .act,details.actd summary{grid-template-columns:1fr;gap:8px;align-items:start;align-content:start}.acts .act i,details.actd summary i{width:36px;height:36px}.acts2 .act{grid-template-columns:32px minmax(0,1fr);align-items:center}}
 .rooms button:last-child:nth-child(odd)::after{display:none}
 .act.wide{grid-column:1/-1}
+/* DPC8-1 note de dérogation */
+.dgs{display:grid;gap:8px}
+.dgt{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg,#fff)}
+.dgt.on{border-color:var(--acc)}
+.dgh{display:flex;gap:8px;align-items:center;cursor:pointer}.dgh input{width:17px;height:17px;margin:0;accent-color:var(--acc)}
+.dgb{display:grid;gap:8px;margin-top:10px}
+.dgf{display:grid;grid-template-columns:minmax(140px,220px) 1fr;gap:10px;align-items:center;font-size:13.5px;color:var(--mute)}
+.dgu{display:flex;align-items:center;gap:6px;color:var(--ink)}.dgu input{width:90px}
+.dgc{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px}.dgc label{display:flex;gap:6px;align-items:center}.dgc input{margin:0;accent-color:var(--acc)}
+.dgw{margin:4px 0;padding:8px 10px;border-radius:8px;background:#fdf1e3;color:#8a4b0c;font-size:13px;line-height:1.35}
+@media (max-width:520px){.dgf{grid-template-columns:1fr;gap:4px}}

@@ -17,6 +17,7 @@ import { wallsOf } from './walls';
 import { dossierPages, downloadDossier, popt, prepareMaps, situMap, withPhase } from './print';
 import { photoOk, preparePhotos, vPhotos } from './photos';
 import { noticeOk, vNotice, writeNotice } from './notice';
+import { derogOk, vDerog, writeDerog } from './derog';
 import { roofChanges } from './roof';
 import { roofSummary } from './roofui';
 import { aspectOk, asp, prepareAspect, vAspect } from './aspect';
@@ -28,7 +29,7 @@ const m2 = v => (Math.round(v * 10) / 10).toLocaleString('fr-FR') + ' m²';
 const pl = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`;
 /** Réponses aux questions : celles données à la main, sinon la détection du Géoportail de l'urbanisme, sinon « je ne sais pas ». */
 export function dpAns() {
-  const dp = meta().dp || {}, au = urbaAns(), A = { zoneU: 'nsp', prot: 'nsp', vue: 'oui', aspect: 'oui', toit: 'non', terrain: 'non', ...dp }, auto = {};
+  const dp = meta().dp || {}, au = urbaAns(), A = { zoneU: 'nsp', prot: 'nsp', vue: 'oui', aspect: 'oui', toit: 'non', terrain: 'non', derog: 'non', ...dp }, auto = {};
   if (roofChanges().any) au.toit = 'oui';
   for (const k in au) if (dp[k] == null || dp[k] === 'nsp') { A[k] = au[k]; auto[k] = true }
   A.auto = auto; A.prots = auto.prot ? urbaProts() : [A.prot === 'oui' ? 'mh' : A.prot];
@@ -63,6 +64,7 @@ export function dpVerdict(F = dpFacts(), A = dpAns()) {
   else if (k === 'dp' && facade) why.push('Les façades changent aussi : elles sont décrites dans le même dossier.');
   if (k === 'dp' && toit && !why.some(w => /toiture/.test(w))) why.push('La toiture change aussi (fenêtres de toit, couverture) : elle est décrite dans le même dossier.');
   if (k === 'rien' && toit) { k = 'dp'; why.push('Vous modifiez la toiture (fenêtre de toit, matériau, couleur) : déclaration préalable.') }
+  if (A.derog === 'oui') { if (k === 'rien') { k = 'dp'; why.push('L\'isolation par l\'extérieur change l\'aspect de la maison : déclaration préalable, avec la note de dérogation au PLU (DPC8-1).') } else if (k === 'dp') why.push('Vous dépassez une règle du PLU pour isoler : la note de dérogation (DPC8-1) est jointe au dossier.') }
   if (k === 'rien' && prot) { k = 'dp'; why.push('En secteur protégé, même des travaux légers (ravalement, menuiseries) demandent une déclaration.') }
   if (k === 'rien') why.push(cree > 0 ? `Moins de 5 m² créés et rien ne change en façade : pas d'autorisation d'urbanisme.` : 'Rien ne change à l\'extérieur pour l\'instant : pas d\'autorisation d\'urbanisme. Passez le plan en mode Projet pour dessiner les travaux.');
   const archi = k === 'pc' && F.sdpE + cree > 150;
@@ -83,11 +85,12 @@ export function dpPieces(F = dpFacts(), A = dpAns(), V = dpVerdict(F, A)) {
     { c: 'DPC6', n: 'Insertion du projet dans son environnement', req: vue && (V.facade || vol), why: 'Si le projet se voit depuis la rue ou en secteur protégé.', st: insOk(), todo: insOk() === 'todo' ? 'Ajoutez la photo de loin ou de près : la maquette y sera incrustée.' : 'Calez la maquette sur la photo (section Insertion).' },
     { c: 'DPC7', n: 'Photographie de près', req: vue, why: 'Situe le terrain dans son environnement proche.', st: photoOk('dpc7'), todo: photoOk('dpc7') === 'part' ? 'Placez le point de prise de vue.' : 'Ajoutez la photo (section Photographies).' },
     { c: 'DPC8', n: 'Photographie de loin', req: vue, why: 'Situe le terrain dans le paysage.', st: photoOk('dpc8'), todo: photoOk('dpc8') === 'part' ? 'Placez le point de prise de vue.' : 'Ajoutez la photo (section Photographies).' },
+    { c: 'DPC8-1', n: 'Note de dérogation au PLU (isolation, protection solaire)', req: A.derog === 'oui', why: A.derog === 'oui' ? 'Vous demandez à dépasser une règle du PLU pour isoler la maison.' : 'Seulement pour dépasser une règle du PLU (recul, hauteur) afin d\'isoler par l\'extérieur.', st: derogOk(), todo: derogOk() === 'todo' ? 'Cochez les travaux concernés (section Note de dérogation).' : 'Indiquez l\'épaisseur, les façades et les règles dépassées.' },
     { c: 'DPC11', n: 'Notice des matériaux et modalités d\'exécution', req: V.prot, why: 'En abords de monument historique, site patrimonial remarquable ou site classé.', st: noticeOk(F), todo: noticeOk(F) === 'todo' ? 'Décrivez les matériaux et teintes (section Notice).' : 'Précisez matériau et teinte de chaque menuiserie (section Notice).' },
   ];
   return V.k === 'rien' ? P.map(p => ({ ...p, req: false })) : P;
 }
-export const dpNeed = (P = dpPieces()) => { const r = c => P.find(p => p.c === c).req; return { dpc2: r('DPC2'), dpc3: r('DPC3'), dpc4: r('DPC4'), dpc5: r('DPC5'), dpc6: r('DPC6'), dpc11: r('DPC11'), dpc7: r('DPC7'), dpc8: r('DPC8'), toit: dpAns().toit === 'oui' } };
+export const dpNeed = (P = dpPieces()) => { const r = c => P.find(p => p.c === c).req; return { dpc2: r('DPC2'), dpc3: r('DPC3'), dpc4: r('DPC4'), dpc5: r('DPC5'), dpc6: r('DPC6'), dpc11: r('DPC11'), dpc81: r('DPC8-1'), dpc7: r('DPC7'), dpc8: r('DPC8'), toit: dpAns().toit === 'oui' } };
 
 // ------------------------------------------------------------------ vue
 const Q = [
@@ -96,6 +99,7 @@ const Q = [
   ['vue', 'Les travaux se voient-ils depuis la rue ?', 'Ajoute les photos et l\'insertion paysagère au dossier.'],
   ['toit', 'Touchez-vous à la toiture ?', 'Fenêtre de toit, changement de tuiles, de couleur, panneaux solaires…'],
   ['terrain', 'Modifiez-vous le niveau du terrain ?', 'Terrassement, rampe, piscine enterrée…'],
+  ['derog', 'Isolez-vous en dépassant une règle du PLU ?', 'Isolation par l\'extérieur qui empiète sur un recul, toiture rehaussée pour l\'isoler, brise-soleil en saillie : dérogation possible jusqu\'à 30 cm.'],
 ];
 const YN = [['oui', 'Oui'], ['non', 'Non'], ['nsp', 'Je ne sais pas']];
 const KIND = { rien: ['Pas d\'autorisation', '#1f9d55', 'Aucune démarche d\'urbanisme pour ce qui est dessiné.'], dp: ['Déclaration préalable', '#2f6fd6', 'Cerfa 16702 · réponse en 1 mois (2 en secteur protégé).'], pc: ['Permis de construire', '#d8322a', 'Cerfa 13406 (maison individuelle) · réponse en 2 mois (3 en secteur protégé).'] };
@@ -141,6 +145,7 @@ export function vDossier() {
   ${vAspect()}
   ${vInsert(need)}
   ${vNotice(F, need)}
+  ${vDerog(need, V.prot)}
   ${svgs.length ? `<h3>Planches</h3><div class="dpth">${svgs.map((s, i) => `<div class="pvw dpm" data-dpz="${i}" title="Agrandir">${s}</div>`).join('')}</div>
   <button class="b p w" data-dpdf style="margin-top:12px">Télécharger les plans du dossier (${pl(svgs.length, 'planche')})</button>` : '<p class="note">Situez la maison et tracez ses pièces pour générer les planches.</p>'}
   ${vCerfa(F, A, V, P)}
@@ -203,7 +208,7 @@ export function init() {
     const au = e.target.closest('[data-dpauto]'); if (au && !S.ro) { const M = meta(), dp = { ...(M.dp || {}) }; delete dp[au.dataset.dpauto]; commit('', () => put('meta', { ...M, id: 'house', dp })); import('./panels').then(m => m.sheet()); return }
     if (e.target.closest('[data-dpurba]')) { fetchUrba(true).then(() => import('./panels').then(m => m.sheet())); return }
     if (e.target.closest('[data-dpcerfa]')) { const F = dpFacts(), A = dpAns(), V = dpVerdict(F, A); downloadCerfa(F, A, V, dpPieces(F, A, V)).catch(err => { console.error(err); import('./save').then(m => m.toast('Le cerfa n\'a pas pu être créé (connexion ?).', false)) }); return }
-    if (e.target.closest('[data-dpdf]')) { (() => { const F = dpFacts(), V = dpVerdict(F), N = dpNeed(); return downloadDossier(N, N.dpc11 && noticeOk(F) !== 'todo' ? doc => writeNotice(doc, F, V) : null) })().catch(err => { console.error(err); import('./save').then(m => m.toast('Le PDF n\'a pas pu être créé.', false)) }); return }
+    if (e.target.closest('[data-dpdf]')) { (() => { const F = dpFacts(), V = dpVerdict(F), N = dpNeed(); const nt = N.dpc11 && noticeOk(F) !== 'todo', dg = N.dpc81 && derogOk() !== 'todo'; return downloadDossier(N, nt || dg ? doc => { if (dg) writeDerog(doc); if (nt) writeNotice(doc, F, V) } : null) })().catch(err => { console.error(err); import('./save').then(m => m.toast('Le PDF n\'a pas pu être créé.', false)) }); return }
     const z = e.target.closest('[data-dpz]'); if (z) z.classList.toggle('big');
   });
 }

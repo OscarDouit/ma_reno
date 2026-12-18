@@ -97,7 +97,7 @@ export function cerfaValues(F, A, V, P) {
   // récépissé : nom du déposant
   set('R2N_deposant', [D.prenom, D.nom.toLocaleUpperCase('fr-FR')].filter(Boolean).join(' '));
   // bordereau des pièces jointes
-  const BOX = { DPC1: 'P5PA2', DPC2: 'P5PB1', DPC3: 'P3GE1', DPC4: 'P3GD1', DPC5: 'P5PC1', DPC6: 'P3GF1', DPC7: 'P3GG1', DPC8: 'P3GH1', DPC11: 'P4CD1' };
+  const BOX = { DPC1: 'P5PA2', DPC2: 'P5PB1', DPC3: 'P3GE1', DPC4: 'P3GD1', DPC5: 'P5PC1', DPC6: 'P3GF1', DPC7: 'P3GG1', DPC8: 'P3GH1', 'DPC8-1': 'P4LC1', DPC11: 'P4CD1' };
   for (const p of P) if (p.req && BOX[p.c]) ck[BOX[p.c]] = true;
   return { tx, ck };
 }
