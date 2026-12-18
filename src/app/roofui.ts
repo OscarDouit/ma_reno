@@ -155,10 +155,22 @@ function mesLen(G, a, b) {
   if (!ins(a) || !ins(b)) return { dp, dr: null };
   return { dp, dr: Math.hypot(dp, zOn(pa, ...b) - zOn(pa, ...a)) };
 }
+/** Texte de la mesure en cours : vraie grandeur sur un même pan, et en plan. */
+function mesTxt(G, a, b) { const L = mesLen(G, a, b); return L.dr != null && Math.abs(L.dr - L.dp) > .005 ? `${fm(L.dr)} sur le toit · ${fm(L.dp)} en plan` : fm(L.dp) }
 function mesSvg(G, u) {
-  const { a, b } = MES, col = '#2f6fd6'; let o = `<circle cx="${a[0]}" cy="${a[1]}" r="${4 * u}" fill="${col}" pointer-events="none"/>`; if (!b) return o;
-  const L = mesLen(G, a, b), t = (MES.typed ? `${MES.typed} ${unit()} ↵ · ` : '') + (L.dr != null && Math.abs(L.dr - L.dp) > .005 ? `${fm(L.dr)} sur le toit · ${fm(L.dp)} en plan` : fm(L.dp));
-  return o + dimL(a, b, t, u, col) + `<circle cx="${b[0]}" cy="${b[1]}" r="${4 * u}" fill="${col}" pointer-events="none"/>`;
+  const { a, b } = MES, col = '#2f6fd6', dot = p => `<circle cx="${p[0]}" cy="${p[1]}" r="${4 * u}" fill="#fff" stroke="${col}" stroke-width="${2 * u}" pointer-events="none"/>`;
+  if (!b) return dot(a);
+  let t = mesTxt(G, a, b); if (MES.typed) t = `→ ${MES.typed} ${unit()}`;
+  const fs = 12 * u, tw = t.length * fs * .47 + 12 * u, bx = b[0] + 10 * u, by = b[1] - 10 * u - fs * 1.5;
+  return `<g pointer-events="none"><line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#fff" stroke-width="${4 * u}" stroke-linecap="round" opacity=".8"/><line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${col}" stroke-width="${2 * u}" stroke-dasharray="${7 * u} ${4 * u}"/>${dot(a)}${dot(b)}`
+    + `<rect x="${bx}" y="${by}" width="${tw}" height="${fs * 1.5}" rx="${4 * u}" fill="${col}"/><text x="${bx + 6 * u}" y="${by + fs * 1.08}" font-size="${fs}" font-weight="650" fill="#fff">${esc(t)}</text></g>`;
+}
+/** Barre du Mètre (comme sur le plan) : saisie de la distance pendant une mesure. */
+export function roofOkp() {
+  if (ADD !== 'mes') return '';
+  const on = MES && MES.a && !MES.done, G = roofGeom();
+  return `<div class="tz-okp"><div class="grp wk mtg" role="group" aria-label="Mètre">${on ? `<label class="wlen" title="Tapez la distance puis Entrée"><input data-rmlen type="text" inputmode="decimal" enterkeyhint="done" placeholder="${String(toU(1.2)).replace('.', ',')}" aria-label="Distance" autocomplete="off"><span>${unit()}</span></label><span class="mtn">Distance : tapez la valeur, Entrée</span>`
+    : `<span class="mtn">${MES && MES.done ? 'Mesure : ' + mesTxt(G, MES.a, MES.b) : 'Touchez le premier point'}</span>`}</div></div>`;
 }
 /** Outils de la barre du bas en mode toiture. */
 export function roofDock() {
@@ -168,7 +180,7 @@ export function roofDock() {
 export function roofHint() {
   return ADD === 'sec' ? 'Tracez le rectangle couvert par ce toit : il s\'aimante aux murs. Faîtage, pente et sens se règlent ensuite dans le panneau.'
     : ADD === 'win' ? 'Touchez un pan de toit pour y poser une fenêtre de toit.'
-    : ADD === 'mes' ? 'Mètre : touchez un point, visez (il se cale à l\'horizontale ou à la verticale, Maj pour un angle libre), puis touchez le second point ou tapez une longueur et Entrée. Sur un même pan, la longueur est en vraie grandeur le long de la pente.'
+    : ADD === 'mes' ? 'Mètre : deux points, calé sur les axes (Maj : libre). Ou tapez une longueur puis Entrée.'
     : 'Plan de toiture : touchez un pan pour le régler, glissez-le ou tirez ses poignées. Un pan par volume de la maison (aile, avancée, appentis).';
 }
 export const roofBtn = () => `<div class="lvr roofr"><button data-roofed aria-pressed="${!!S.roofEd}" title="Plan de toiture : formes, pentes, fenêtres de toit">Toit</button><span class="lvc"></span></div>`;
@@ -260,7 +272,7 @@ export function init() {
   pl.addEventListener('pointerdown', e => {
     if (!S.roofEd || S.mode !== 'plan' || S.ro || e.button !== 0) return;
     const [x, y] = at(e), stop = () => { e.stopImmediatePropagation(); e.preventDefault(); try { pl.setPointerCapture(e.pointerId) } catch (_) {} };
-    if (ADD === 'mes') { stop(); const q = mesPt(x, y, tolU(), e.shiftKey); MES = !MES || MES.done || !MES.a ? { a: q, b: null } : { ...MES, b: q, done: true }; plan(); return }
+    if (ADD === 'mes') { stop(); const q = mesPt(x, y, tolU(), e.shiftKey); MES = !MES || MES.done || !MES.a ? { a: q, b: null } : { ...MES, b: q, done: true }; plan(); tools(); return }
     if (ADD === 'sec') { stop(); const L = snapLists(), t = tolU(), p = [sn(x, L.xs, t), sn(y, L.ys, t)]; dr = { k: 'new', a: p, L, t, r: null }; return }
     if (ADD === 'win') { const G = roofGeom(), pn = G && panAt(G, x, y); if (!pn) return; stop(); const [u, v] = toPan(pn, x, y), id = uid('rw'); saveR({ win: [...roofCfg().win, { id, r: pn.r, pan: pn.li, u: r2(u), v: r2(v), sz: '78x98', ph: newPh() }] }, 'Fenêtre de toit ajoutée'); ADD = null; SEL = id; SELS = null; S.v = { k: 'roof' }; both(); return }
     const h = e.target.closest('[data-rh]');
@@ -337,6 +349,17 @@ export function init() {
     if (e.target.closest('[data-rfwdel]') && SEL) { saveR({ win: roofCfg().win.filter(x => x.id !== SEL) }, 'Fenêtre de toit supprimée'); SEL = null; both(); return }
   });
   document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.rss; if (!k) return; const l = document.querySelector(`[data-rfl="${k}"]`); if (l) l.textContent = k === 'pente' ? e.target.value + '°' : k === 'zb' ? fz(e.target.value) : k === 'rid' ? ridTxt(+e.target.value, +e.target.dataset.w, e.target.dataset.d) : String(e.target.value).replace('.', ',') + ' m'; if (SELS) { ROOFLIVE.secs = editable().map(x => x.id === SELS ? { ...x, [k]: +e.target.value } : x); plan() } });
+  // saisie de la distance du Mètre : aperçu en direct, Entrée pour poser
+  document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.rmlen !== undefined && MES) { MES.typed = e.target.value; plan() } });
+  document.addEventListener('keydown', e => {
+    const t = e.target; if (!t.dataset || t.dataset.rmlen === undefined) return; e.stopPropagation();
+    if (e.key === 'Escape') { e.preventDefault(); MES = null; both(); return }
+    if (e.key !== 'Enter' || !MES || !MES.a || !MES.b) return; e.preventDefault();
+    const v = fromU(t.value), a = MES.a, b = MES.b, dp = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (isFinite(v) && v > 0 && dp > 1e-3) { const L = mesLen(roofGeom(), a, b), k = L.dr != null && L.dr > 0 ? dp / L.dr : 1, d = v * k; MES = { a, b: [Math.round((a[0] + (b[0] - a[0]) / dp * d) * 1000) / 1000, Math.round((a[1] + (b[1] - a[1]) / dp * d) * 1000) / 1000], done: true } }
+    else MES.typed = '';
+    both();
+  }, true);
   document.addEventListener('change', e => {
     const d = e.target.dataset || {};
     if (d.rss && SELS && !S.ro) { const L = editable(); ROOFLIVE.secs = null; saveSecs(L.map(x => x.id === SELS ? { ...x, [d.rss]: +e.target.value } : x), 'Pan de toit modifié'); both(); return }
@@ -351,16 +374,7 @@ export function init() {
   });
   document.addEventListener('keydown', e => {
     if (!S.roofEd || S.mode !== 'plan' || S.ro || (e.target.closest && e.target.closest('input,textarea,select'))) return;
-    if (ADD === 'mes' && MES && MES.a && !MES.done && MES.b) {
-      // longueur tapée (pavé numérique compris), en vraie grandeur le long du toit sur un même pan, Entrée pour la poser
-      if (/^[0-9]$/.test(e.key) || ((e.key === ',' || e.key === '.' || e.key === 'Decimal') && !/[.,]/.test(MES.typed || ''))) { MES.typed = (MES.typed || '') + (/[0-9]/.test(e.key) ? e.key : ','); e.preventDefault(); e.stopImmediatePropagation(); plan(); return }
-      if (e.key === 'Backspace' && MES.typed) { MES.typed = MES.typed.slice(0, -1); e.preventDefault(); e.stopImmediatePropagation(); plan(); return }
-      if (e.key === 'Enter' && MES.typed) {
-        const v = fromU(MES.typed), a = MES.a, b = MES.b, dp = Math.hypot(b[0] - a[0], b[1] - a[1]); e.preventDefault(); e.stopImmediatePropagation();
-        if (isFinite(v) && v > 0 && dp > 1e-3) { const L = mesLen(roofGeom(), a, b), k = L.dr != null && L.dr > 0 ? dp / L.dr : 1, d = v * k; MES = { a, b: [Math.round((a[0] + (b[0] - a[0]) / dp * d) * 1000) / 1000, Math.round((a[1] + (b[1] - a[1]) / dp * d) * 1000) / 1000], done: true } }
-        else MES.typed = ''; plan(); return
-      }
-    }
+    if (ADD === 'mes' && MES && MES.a && !MES.done && /^[0-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { const inp = document.querySelector('[data-rmlen]'); if (inp) { e.preventDefault(); e.stopImmediatePropagation(); inp.value = e.key; inp.focus(); MES.typed = e.key; plan() } return }
     if (e.key === 'Escape' && (ADD || SELS || SEL)) { MES = null; ADD = null; SELS = null; SEL = null; both(); e.stopImmediatePropagation(); return }
     if ((e.key === 'Delete' || e.key === 'Backspace') && (SELS || SEL)) { e.preventDefault(); e.stopImmediatePropagation(); document.querySelector(SEL ? '[data-rfwdel]' : '[data-rsdel]')?.click() }
   }, true);

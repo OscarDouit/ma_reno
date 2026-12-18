@@ -1,6 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
-import { roofBtn, roofDock, roofHint } from './roofui';
+import { roofBtn, roofDock, roofHint, roofOkp } from './roofui';
 import { dispUI, show } from './display';
 import { phase } from './phase';
 import { openCalque, setLayer } from './calque';
@@ -107,7 +107,7 @@ export function toolsUI(){
   const inp=t.querySelector('.lvin');if(inp){inp.focus();inp.select()}
   $('#plan').style.cursor=V.space||S.tool==='pan'?'grab':S.tool==='wall'&&!EL?'crosshair':'';
   $('#hint').innerHTML=`<span>${hn}</span>`;
-  if(S.roofEd&&!EL){const dk=t.querySelector('.tz-dock');if(dk)dk.innerHTML=roofDock();t.querySelectorAll('.tz-okp,[aria-label="Calque affiché"]').forEach(x=>x.remove());$('#plan').style.cursor='';$('#hint').innerHTML=`<span>${roofHint()}</span>`}
+  if(S.roofEd&&!EL){const dk=t.querySelector('.tz-dock');if(dk)dk.innerHTML=roofDock();t.querySelectorAll('.tz-okp,[aria-label="Calque affiché"]').forEach(x=>x.remove());{const ok=roofOkp();if(ok&&dk)dk.insertAdjacentHTML('beforebegin',ok)}$('#plan').style.cursor='';$('#hint').innerHTML=`<span>${roofHint()}</span>`}
  }else{
   t.innerHTML=`${lvlStack(`<button data-v3="all" aria-pressed="${!v3set().length}" title="Afficher tous les niveaux" class="all"><span class="ln">Toute la maison</span><span class="ls">Tout</span></button>${L.slice().reverse().map(l=>`<button data-v3="${esc(l.id)}" aria-pressed="${v3set().includes(l.id)}"${l.ground?' class="gnd"':''} title="${esc(l.n)}">${lname(l.n)}</button>`).join('')}`,false)}
   ${legend()}<div class="tz-top">${(()=>{const b=`${v3set().length!==1?`<button data-ex aria-pressed="${S.explode}" title="Écarte les étages pour voir chaque niveau">Vue éclatée</button>`:''}${v3set().length&&!N3()?`<button data-det aria-pressed="${!!S.detail}" title="Murs en transparence, portes, fenêtres et structure (IPN, poteaux). Désactivé : vue simple, sans détails.">Détails</button>`:''}${N3()?'':`<button data-col aria-pressed="${S.color!=='type'}" title="Afficher sur chaque pièce le repère de ses travaux : plot (à venir), panneau (en travaux), drapeau (terminée)">Repères travaux</button>`}${S.view3==='all'&&!S.explode&&!N3()?`<button data-roof aria-pressed="${S.roof}">Toit</button>`:''}`;return b?`<div class="grp" role="group" aria-label="Affichage">${b}</div>`:''})()}
