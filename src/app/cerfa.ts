@@ -16,7 +16,7 @@ import { OMAT } from './openings';
 export const CERFA_URL = '/cerfa/cerfa-16702-03.pdf';
 const n1 = v => (Math.round(v * 10) / 10).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 const pl = (n, s, p = s + 's') => `${n} ${n > 1 ? p : s}`;
-export const decl = () => ({ nom: '', prenom: '', naiss: '', ncom: '', ndep: '', npays: 'France', num: '', voie: '', lieudit: '', cp: '', loc: '', tel: '', email: '', mailok: false, same: true, usage: 'principale', parkA: '', parkB: '', lieu: '', desc: '', ...((meta().dp || {}).decl || {}) });
+export const decl = () => ({ nom: '', prenom: '', naiss: '', ncom: '', ndep: '', npays: 'France', num: '', voie: '', lieudit: '', cp: '', loc: '', tel: '', email: '', mailok: false, same: true, lot: '', cu: '', cuDate: '', zac: '', afu: '', pup: '', clot: false, usage: 'principale', parkA: '', parkB: '', lieu: '', desc: '', ...((meta().dp || {}).decl || {}) });
 
 /** « 12 bis rue des Lilas 35000 Rennes » → numéro, voie, code postal, localité. */
 export function splitAddr(label) {
@@ -64,8 +64,12 @@ export function cerfaValues(F, A, V, P) {
   const Pc = parcels(), suf = ['', 'P2', 'P3'];
   Pc.slice(0, 3).forEach((p, i) => { const k = suf[i]; set(`T2F${k}_prefixe`, p.pre); set(`T2S${k}_section`, p.sec); set(`T2N${k}_numero`, p.num); set(`T2T${k}_superficie`, p.c ? String(p.c) : '') });
   if (Pc.length) set('D5T_total', String(Pc.reduce((a, p) => a + p.c, 0)));
+  // 3.2 situation juridique du terrain (oui / non / je ne sais pas)
+  const T3 = { cu: ['T3A_CUoui', 'T3H_CUnon', 'T3B_CUnc'], lot: ['T3I_lotoui', 'T3L_lotnon', 'T3S_lotnc'], zac: ['T3J_ZACoui', 'T3Q_ZACnon', 'T3T_ZACnc'], afu: ['T3G_AFUoui', 'T3R_AFUnon', 'T3E_AFUnc'], pup: ['T3P_PUPoui', 'T3C_PUPnon', 'T3F_PUPnc'] };
+  for (const [k, b] of Object.entries(T3)) { const i = ['oui', 'non', 'nsp'].indexOf(D[k]); if (i >= 0) ck[b[i]] = true }
+  if (D.cu === 'oui' && D.cuDate) { const [y, m, d] = D.cuDate.split('-'); set('T3N_dates', `${d}/${m}/${y}`) }
   // 4.1 nature des travaux
-  ck.C2ZB1_existante = true; set('C2ZD1_description', D.desc || autoDesc(F, V));
+  ck.C2ZB1_existante = true; if (D.clot) ck.C2ZC3_cloture = true; set('C2ZD1_description', D.desc || autoDesc(F, V));
   // 4.2 informations complémentaires
   const nv = Object.values(C.rooms || {}).filter(r => r.ph === 'neuf' && r.type !== 'exterieur');
   if (nv.some(r => /v[ée]randa/i.test(r.n))) ck.C5ZE3_veranda = true;
@@ -104,6 +108,7 @@ export function cerfaMissing() {
   if (!D.naiss || !D.ncom) m.push('date et lieu de naissance');
   if (!(D.same && s) && (!D.voie || !D.cp || !D.loc)) m.push('votre adresse');
   if (!s) m.push('adresse et parcelle du terrain (Situer la maison)');
+  if (!D.lot || !D.cu) m.push('situation juridique du terrain');
   return m;
 }
 
@@ -145,7 +150,13 @@ export function vCerfa(F, A, V, P) {
   <label class="chkl"><input type="checkbox" data-dpd="same"${D.same ? ' checked' : ''}${S.ro ? ' disabled' : ''}> J'habite à l'adresse du terrain</label>
   ${D.same && s ? '' : `<div class="fg">${inp('num', D.num, 'Numéro')}${inp('voie', D.voie, 'Voie')}${inp('cp', D.cp, 'Code postal', ' inputmode="numeric" maxlength="5"')}${inp('loc', D.loc, 'Localité')}</div>`}
   </details>
+  <details class="dpo"${!D.lot || !D.cu ? ' open' : ''}><summary>Situation juridique du terrain${!D.lot || !D.cu ? ' · à compléter' : ' · complet'}</summary>
+  <p class="note" style="margin-top:6px">Indiqué dans l'acte de vente ou par le notaire. En cas de doute, « Je ne sais pas » est accepté.</p>
+  <div class="cft">${T3Q.map(([k, q, h]) => `<label><span><b>${q}</b>${h ? `<small>${h}</small>` : ''}</span>${sel(k, D[k])}</label>`).join('')}
+  ${D.cu === 'oui' ? `<label><span><b>Date du certificat d'urbanisme</b></span><input class="f" type="date" data-dpd="cuDate" value="${esc(D.cuDate)}"${S.ro ? ' disabled' : ''}></label>` : ''}</div>
+  </details>
   <details class="dpo"><summary>Projet</summary>
+  <label class="chkl"><input type="checkbox" data-dpd="clot"${D.clot ? ' checked' : ''}${S.ro ? ' disabled' : ''}> Les travaux comprennent aussi une clôture (création ou modification)</label>
   <label class="full" style="display:grid;gap:4px;margin-top:10px;font-size:14px;color:var(--mute);font-weight:600">Courte description des travaux<textarea class="f" data-dpd="desc" rows="5"${S.ro ? ' disabled' : ''}>${esc(D.desc || autoDesc(F, V))}</textarea></label>
   ${D.desc ? `<button class="lnk" data-dpdesc>Revenir au texte généré</button>` : '<p class="note" style="margin-top:4px">Texte généré d\'après la maquette : modifiez-le librement.</p>'}
   <div class="fg">${inp('parkA', D.parkA, 'Places de stationnement avant', ' inputmode="numeric"')}${inp('parkB', D.parkB, 'Après travaux', ' inputmode="numeric" placeholder="idem"')}
@@ -153,8 +164,10 @@ export function vCerfa(F, A, V, P) {
   </details>
   ${miss.length ? `<p class="note" style="color:var(--ink)">À compléter : ${esc(miss.join(', '))}. Vous pouvez aussi le faire dans le PDF.</p>` : ''}
   <button class="b p w" data-dpcerfa style="margin-top:12px">Télécharger le cerfa prérempli</button>
-  <p class="note">Rubriques laissées vides : situation juridique du terrain (facultative), logements créés (aucun), participation voirie et réseaux. La rubrique 5 est cochée « Non » partout, comme pour la plupart des maisons : vérifiez-la. Datez et signez avant le dépôt.</p>`;
+  <p class="note">Rubriques laissées vides : logements créés (aucun), participation voirie et réseaux. La rubrique 5 est cochée « Non » partout, comme pour la plupart des maisons : vérifiez-la. Datez et signez avant le dépôt.</p>`;
 }
+const T3Q = [['lot', 'Le terrain est-il dans un lotissement ?', ''], ['cu', 'Avez-vous un certificat d\'urbanisme pour ce terrain ?', 'Souvent demandé par le notaire avant la vente.'], ['zac', 'Est-il dans une ZAC ?', 'Zone d\'aménagement concerté'], ['afu', 'Fait-il partie d\'une AFU ?', 'Association foncière urbaine'], ['pup', 'Est-il concerné par un PUP ?', 'Projet urbain partenarial']];
+const sel = (k, v) => `<select class="f" data-dpd="${k}"${S.ro ? ' disabled' : ''}><option value=""${!v ? ' selected' : ''}>À choisir</option>${[['oui', 'Oui'], ['non', 'Non'], ['nsp', 'Je ne sais pas']].map(([o, n]) => `<option value="${o}"${v === o ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
 let pillUsage = u => `<select class="f" data-dpd="usage"${S.ro ? ' disabled' : ''}><option value="principale"${u !== 'secondaire' ? ' selected' : ''}>Résidence principale</option><option value="secondaire"${u === 'secondaire' ? ' selected' : ''}>Résidence secondaire</option></select>`;
 
 export function init() {
@@ -162,7 +175,7 @@ export function init() {
   document.addEventListener('change', e => {
     const el = e.target, k = el.dataset && el.dataset.dpd; if (!k || S.ro) return;
     save(k, el.type === 'checkbox' ? el.checked : el.value.trim());
-    if (el.type === 'checkbox' || k === 'usage') import('./panels').then(m => m.sheet());
+    if (el.type === 'checkbox' || el.tagName === 'SELECT') import('./panels').then(m => m.sheet());
   });
   document.addEventListener('click', e => { if (e.target.closest('[data-dpdesc]') && !S.ro) { save('desc', ''); import('./panels').then(m => m.sheet()) } });
 }

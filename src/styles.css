@@ -594,3 +594,8 @@ input.f[type=number]::-webkit-inner-spin-button,input.f[type=number]::-webkit-ou
  .dtb span{display:none}
  .dtb{margin:0;flex:none;padding:6px 10px;font-size:12.5px;border-radius:20px;order:-1}
 }
+.cft{display:grid;gap:0;margin-top:6px}
+.cft label{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--rule)}
+.cft label:last-child{border-bottom:0}
+.cft span{display:grid;gap:2px;min-width:0;flex:1}.cft b{font-size:14px}.cft small{color:var(--mute);font-size:12.5px}
+.cft label>.f{flex:0 0 170px;width:170px}
