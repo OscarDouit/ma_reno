@@ -5,6 +5,7 @@
    - génère les pièces graphiques numérotées (DPC1, DPC2, DPC4 avant / après…).
    Règles reprises du code de l'urbanisme (R.421-9, R.421-14, R.421-17, R.431-2), en version simplifiée :
    le service urbanisme de la mairie reste seul juge. */
+import { downloadCerfa, vCerfa } from './cerfa';
 import { C, S, esc, levels, meta, roomsOf } from './state';
 import { commit, put } from './save';
 import { houseSurf, roomSurf } from './surfaces';
@@ -37,7 +38,7 @@ export function dpFacts() {
 
 /** Quelle autorisation, et pourquoi. */
 export function dpVerdict(F = dpFacts(), A = dpAns()) {
-  const why = [], cree = Math.max(F.sdpCree, F.empCree), U = A.zoneU === 'oui', prot = A.prot === 'oui';
+  const why = [], cree = Math.max(F.sdpCree, F.empCree), U = A.zoneU === 'oui', prot = ['oui', 'mh', 'spr', 'classe'].includes(A.prot);
   const facade = F.ouv.neuf.length + F.ouv.demol.length > 0 || (F.ouv.remplace.length > 0 && A.aspect !== 'non'), toit = A.toit === 'oui';
   let k = 'rien';
   if (cree > 40) { k = 'pc'; why.push(`Vous créez ${m2(cree)} : au-delà de 40 m², il faut un permis de construire.`) }
@@ -76,7 +77,7 @@ export const dpNeed = (P = dpPieces()) => ({ dpc2: P.find(p => p.c === 'DPC2').r
 // ------------------------------------------------------------------ vue
 const Q = [
   ['zoneU', 'Le terrain est-il en zone urbaine (U) du PLU ?', 'Le plan local d\'urbanisme se consulte en mairie ou sur le Géoportail de l\'urbanisme. Le seuil de la déclaration passe alors de 20 à 40 m².'],
-  ['prot', 'Est-il en secteur protégé ?', 'Abords d\'un monument historique (500 m environ), site patrimonial remarquable ou site classé.'],
+  ['prot', 'Est-il en secteur protégé ?', 'Abords d\'un monument historique (500 m environ), site patrimonial remarquable ou site classé.', [['non', 'Non'], ['mh', 'Abords d\'un monument historique'], ['spr', 'Site patrimonial remarquable'], ['classe', 'Site classé ou inscrit'], ['nsp', 'Je ne sais pas']]],
   ['vue', 'Les travaux se voient-ils depuis la rue ?', 'Ajoute les photos et l\'insertion paysagère au dossier.'],
   ['toit', 'Touchez-vous à la toiture ?', 'Fenêtre de toit, changement de tuiles, de couleur, panneaux solaires…'],
   ['terrain', 'Modifiez-vous le niveau du terrain ?', 'Terrassement, rampe, piscine enterrée…'],
@@ -98,7 +99,7 @@ export function vDossier() {
   <div class="facts f3"><div>Surface de plancher<b>${m2(F.sdpE)}</b><small>existante</small></div><div>Créée<b>${m2(F.sdpCree)}</b><small>${F.sdpSupp ? 'supprimée ' + m2(F.sdpSupp) : 'extension'}</small></div><div>Emprise au sol<b>${m2(F.empP)}</b><small>${F.empCree ? '+' + m2(F.empCree) : F.empSupp ? '−' + m2(F.empSupp) : 'inchangée'}</small></div></div>
   <p class="note">${nOuv ? `Façades : ${[F.ouv.neuf.length && pl(F.ouv.neuf.length, 'ouverture') + ' à créer', F.ouv.demol.length && pl(F.ouv.demol.length, 'ouverture') + ' à supprimer', F.ouv.remplace.length && pl(F.ouv.remplace.length, 'menuiserie') + ' à remplacer'].filter(Boolean).join(', ')}.` : 'Aucune ouverture de façade ne change pour l\'instant.'} Les extensions se dessinent en mode Projet (pièce « à créer »).</p>
   <h3>Votre situation</h3>
-  <div class="dpq">${Q.map(([k, q, h]) => `<div class="dpqr"><div><b>${q}</b><small>${h}</small></div>${pill('dpq', YN.map(([v, n]) => [k + ':' + v, n]), k + ':' + A[k])}</div>`).join('')}
+  <div class="dpq">${Q.map(([k, q, h, o]) => `<div class="dpqr"><div><b>${q}</b><small>${h}</small></div>${pill('dpq', (o || YN).map(([v, n]) => [k + ':' + v, n]), k + ':' + (A[k] === 'oui' && o ? 'mh' : A[k]))}</div>`).join('')}
   ${F.ouv.remplace.length ? `<div class="dpqr"><div><b>Les menuiseries remplacées changent-elles d'aspect ?</b><small>Matériau, couleur ou découpage différents. À l'identique, pas de démarche.</small></div>${pill('dpq', YN.map(([v, n]) => ['aspect:' + v, n]), 'aspect:' + A.aspect)}</div>` : ''}</div>
   <div class="dpv" style="--c:${K[1]}"><span>Il vous faut</span><b>${K[0]}</b><small>${K[2]}</small>${V.archi ? '<em>Architecte obligatoire</em>' : ''}</div>
   <ul class="dpw">${V.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>
@@ -107,7 +108,8 @@ export function vDossier() {
   <ul class="dpl">${req.map(row).join('')}</ul>
   ${svgs.length ? `<div class="dpth">${svgs.map((s, i) => `<div class="pvw dpm" data-dpz="${i}" title="Agrandir">${s}</div>`).join('')}</div>
   <button class="b p w" data-dpdf style="margin-top:12px">Télécharger les plans du dossier (${pl(svgs.length, 'planche')})</button>` : '<p class="note">Situez la maison et tracez ses pièces pour générer les planches.</p>'}
-  <p class="note">Le formulaire cerfa 16702 prérempli et le bordereau arrivent à l'étape suivante. Un exemplaire par pièce en dépôt en ligne, deux dossiers complets sur papier.</p>
+  ${vCerfa(F, A, V, P)}
+  <p class="note">Dépôt en ligne sur le guichet de votre commune (un exemplaire de chaque pièce), ou en mairie : deux dossiers complets sur papier, plus un en secteur protégé.</p>
   ${opt.length ? `<details class="dpo"><summary>Pièces non demandées pour ce projet (${opt.length})</summary><ul class="dpl">${opt.map(row).join('')}</ul></details>` : ''}` : ''}
   <p class="note" style="margin-top:18px">Indicatif : règles simplifiées du code de l'urbanisme. Le service urbanisme de votre mairie confirme la démarche ; le PLU peut imposer d'autres règles (aspect, hauteur, reculs).</p>`;
 }
@@ -115,6 +117,7 @@ export function vDossier() {
 export function init() {
   document.addEventListener('click', e => {
     const q = e.target.closest('[data-dpq]'); if (q && !q.matches('.pill') && !S.ro) { const [k, v] = q.dataset.dpq.split(':'), M = meta(); commit('', () => put('meta', { ...M, id: 'house', dp: { ...dpAns(), [k]: v } })); import('./panels').then(m => m.sheet()); return }
+    if (e.target.closest('[data-dpcerfa]')) { const F = dpFacts(), A = dpAns(), V = dpVerdict(F, A); downloadCerfa(F, A, V, dpPieces(F, A, V)).catch(err => { console.error(err); import('./save').then(m => m.toast('Le cerfa n\'a pas pu être créé (connexion ?).', false)) }); return }
     if (e.target.closest('[data-dpdf]')) { downloadDossier(dpNeed()).catch(err => { console.error(err); import('./save').then(m => m.toast('Le PDF n\'a pas pu être créé.', false)) }); return }
     const z = e.target.closest('[data-dpz]'); if (z) z.classList.toggle('big');
   });

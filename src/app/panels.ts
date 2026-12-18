@@ -246,7 +246,7 @@ export function init(){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-unit]');if(!b)return;setUnit(b.dataset.unit);renderAll();toast(`Longueurs en ${UNITS[unit()].n.toLowerCase()}`,false)});
 // ne pas reconstruire le panneau entre l'appui et le relâchement : le clic serait perdu
 $('#sheet').addEventListener('pointerdown',()=>{V.sheetPress=true},true);
-addEventListener('pointerup',()=>{if(!V.sheetPress)return;setTimeout(()=>{V.sheetPress=false;if(V.sheetDirty&&!(document.activeElement&&$('#sheet').contains(document.activeElement)&&document.activeElement.matches('input,textarea,select'))){V.sheetDirty=false;sheet()}},0)},true);
+addEventListener('pointerup',()=>{if(!V.sheetPress)return;setTimeout(()=>{V.sheetPress=false;if(document.querySelector('.pk.open,body>.pmenu'))return;if(V.sheetDirty&&!(document.activeElement&&$('#sheet').contains(document.activeElement)&&document.activeElement.matches('input,textarea,select'))){V.sheetDirty=false;sheet()}},0)},true);
 addEventListener('pointercancel',()=>{V.sheetPress=false},true);
 $('#sheet').addEventListener('focusout',()=>setTimeout(()=>{if(V.sheetDirty&&!$('#sheet').contains(document.activeElement)){V.sheetDirty=false;sheet()}},0));
 }
