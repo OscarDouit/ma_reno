@@ -8,7 +8,8 @@ import { inState, isStr, keepAsDemol, opPh } from './phase';
 import { commit, del, put } from './save';
 import { C, S, esc, lvlName, rpts, roomsOf } from './state';
 import { wallsOf } from './walls';
-import { wallCuts } from './rooms';
+import { orphanOps, wallCuts } from './rooms';
+import { freezeShell } from './shell';
 import { isStair, itemsOf, stairOf } from './items';
 import { annSel, delAnnots, dimGeo, dimsOf, guidesOf } from './guides';
 import { V } from './vars';
@@ -67,7 +68,8 @@ export function delMulti() {
     for (const id of M.openings) { const o = C.openings[id]; if (o && keepAsDemol(o)) put('openings', { ...o, ph: 'demol' }); else del('openings', id) }
     for (const id of M.items) { const it = C.items[id]; if (it && isStr(it) && keepAsDemol(it)) put('items', { ...it, ph: 'demol' }); else del('items', id) }
     for (const id of M.walls) { const w = C.walls[id]; if (w && keepAsDemol(w)) put('walls', { ...w, ph: 'demol' }); else del('walls', id) }
-    // pièces : comme une suppression simple, murs qui les entouraient compris
+    // pièces : comme une suppression simple, murs qui les entouraient compris ; la façade reste où elle est
+    if (M.rooms.length) { freezeShell(lid); for (const o of orphanOps(lid, M.rooms.filter(id => C.rooms[id] && !keepAsDemol(C.rooms[id])))) if (!M.openings.includes(o.id)) del('openings', o.id) }
     for (const id of M.rooms) { const r = C.rooms[id]; if (!r) continue; if (keepAsDemol(r)) { put('rooms', { ...r, ph: 'demol' }); continue } const { gone, cut } = wallCuts(r); del('rooms', id); for (const w of gone) del('walls', w.id); for (const w of cut) put('walls', w) }
     delAnnots(lid, M.guides, M.dims, true);
   });

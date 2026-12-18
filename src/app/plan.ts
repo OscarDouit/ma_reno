@@ -102,7 +102,7 @@ export function drawPlan(){
   o+='</g>';
  }
  // murs dans leur épaisseur réelle : façades vers l'extérieur, murs intérieurs centrés
- {const wsD=wallsOf(cur.id).map(w=>V.drag&&V.drag.ws&&V.drag.ws[w.id]||w);o+=`<g pointer-events="none"${NET()?' opacity=".55"':''}>${bodySvg(cur.id,u,rs,wsD)}</g>`}
+ {const wsD=wallsOf(cur.id).map(w=>V.drag&&V.drag.ws&&V.drag.ws[w.id]||w);o+=`<g pointer-events="none"${NET()?' opacity=".55"':''}>${bodySvg(cur.id,u,rs,wsD,undefined,undefined,undefined,V.drag&&V.drag.sh)}</g>`}
  o+=overlaySvg(u);
  const T0=Math.max(.1,5*u),EL=NET();o+=EL?`<g pointer-events="none">${wallsSvg(cur.id,u,true)}</g>`:wallsSvg(cur.id,u,false);if(!EL)o+=sideSvg(cur.id,u);o+=itemsSvg(cur.id,u,EL,'base');
  if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:V.drag&&V.drag.mode==='side'&&V.drag.os&&V.drag.os[q.id]||q,wu=wallUnder(oo);const ob=opBand(oo);o+=ob?opSvg(ob.o,u,ob.T,oo.id===S.selO?'on':''):opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,oo.id===S.selO?'on':'')}if(EL)o+='</g>';

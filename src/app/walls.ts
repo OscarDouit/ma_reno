@@ -9,14 +9,15 @@ import { phRow, pillL, PH_W, COL_DEMOL, COL_NEUF, demolWalls, inState, keepAsDem
 import { back, renderAll, sheet } from './panels';
 import { GRID } from './ref';
 import { commit, del, put } from './save';
-import { $, C, S, esc, fromU, lvlName, mm, r3, roomsOf, rpts, rsides, toU, uid, unit, ust } from './state';
+import { $, C, S, esc, fromU, lvlName, mm, r3, rArea, roomsOf, rpts, rsides, toU, uid, unit, ust } from './state';
 import { toast } from './save';
 import { drawPlan } from './plan';
 import { toolsUI } from './tools';
 import { V } from './vars';
-import { autoRooms } from './rooms';
+import { autoRooms, mergeRooms } from './rooms';
 import { wallKindRule } from './rules';
-import { wallShift, wallModel } from './thick';
+import { shellOf, wallShift, wallModel } from './thick';
+import { freezeShell } from './shell';
 import { guideSnap } from './guides';
 import { fromPoly } from './state';
 import { polyArea, signedArea, simplify } from './geom';
@@ -228,7 +229,7 @@ export function sideAt(lid, p, u) {
   }
   if (!best) return null;
   // pièces bordées par ce côté
-  const rids = [...new Set(m.all.filter(x => x.out === !!best.out && segD([(x.a[0] + x.b[0]) / 2, (x.a[1] + x.b[1]) / 2], best.a, best.b) < .01 && Math.abs(crs2(x.u, best)) < .02).map(x => x.rid))];
+  const rids = [...new Set(m.all.filter(x => x.out === !!best.out && segD([(x.a[0] + x.b[0]) / 2, (x.a[1] + x.b[1]) / 2], best.a, best.b) < .01 && Math.abs(crs2(x.u, best)) < .02).map(x => x.rid).filter(Boolean))];
   return { k: 'side', lvl: lid, a: best.a.map(r3), b: best.b.map(r3), out: best.out, t: r3(best.t), rids };
 }
 function crs2(u, s) { const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) || 1; return u[0] * (s.b[1] - s.a[1]) / L - u[1] * (s.b[0] - s.a[0]) / L }
@@ -248,6 +249,13 @@ export function sideSvg(lid, u) {
   return o + '</g>';
 }
 const sideKind = v => v.out ? 'porteur' : 'cloison';
+/** Mur entre deux pièces : le supprimer réunit les deux pièces en une seule (en projet, une cloison existante se démolit). */
+function mergeBtn(v) {
+  if (S.ro || v.out || v.wid || v.rids.length !== 2) return '';
+  const [a, b] = v.rids.map(id => C.rooms[id]); if (!a || !b) return '';
+  if (phase() === 'projet' && (a.ph || 'garde') !== 'neuf' && (b.ph || 'garde') !== 'neuf') return '<p class="note">Pour supprimer cette cloison existante, choisissez « À démolir » ci-dessus.</p>';
+  return `<button class="b w" data-sidemerge style="margin-top:12px">Supprimer ce mur : réunir « ${esc(a.n)} » et « ${esc(b.n)} »</button>`;
+}
 export function vSide(v) {
   const k = sideKind(v), nm = v.rids.map(id => C.rooms[id] && C.rooms[id].n).filter(Boolean);
   const where = v.out ? (nm.length ? 'Façade · ' + nm.join(', ') : 'Façade') : nm.length > 1 ? 'Entre ' + nm.join(' et ') : nm.length ? 'Bord de ' + nm[0] : 'Mur intérieur';
@@ -257,7 +265,7 @@ export function vSide(v) {
    <label>Longueur<span class="uin"><input class="f" type="number" value="${toU(wlen(v))}" disabled><i>${unit()}</i></span></label>
    <label>Épaisseur<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.02)}" max="${toU(.8)}" inputmode="decimal" data-sf="t" value="${toU(v.t)}"><i>${unit()}</i></span></label>
   </div>
-  <p class="note">Ce mur suit le contour ${nm.length > 1 ? 'des pièces' : 'de la pièce'} : il prend ${v.out ? 'l\'épaisseur des façades' : 'l\'épaisseur des cloisons'} réglée pour le niveau. Glissez-le pour le déplacer : les pièces de part et d'autre suivent. Changez son type ou son épaisseur : il devient un mur à part, que vous pourrez aussi supprimer pour revenir au réglage du niveau.</p>`;
+  <p class="note">Ce mur suit le contour ${nm.length > 1 ? 'des pièces' : 'de la pièce'} : il prend ${v.out ? 'l\'épaisseur des façades' : 'l\'épaisseur des cloisons'} réglée pour le niveau. Glissez-le pour le déplacer : les pièces de part et d'autre suivent. Changez son type ou son épaisseur : il devient un mur à part, que vous pourrez aussi supprimer pour revenir au réglage du niveau.</p>${mergeBtn(v)}`;
 }
 
 /** Déplacer un côté de pièce de `off` (m) le long de sa normale : les sommets posés dessus suivent, dans toutes les pièces du niveau.
@@ -297,7 +305,10 @@ export function moveSide(v, off) {
   for (const o of Object.values(C.openings || {})) if (o.lvl === v.lvl && inState(opPh(o)) && onSeg([o.x, o.y]) && (o.dir === 'h') === (Math.abs(u[0]) > Math.abs(u[1]))) { const q = mv([o.x, o.y]); openings.push({ ...o, x: q[0], y: q[1] }) }
   // poutre logée dans ce mur : elle suit
   const items = Object.values(C.items || {}).filter(x => x.lvl === v.lvl && x.kind === 'poutre' && x.a && onLine(x.a) && onLine(x.b) && Math.min(tOf(x.a), tOf(x.b)) < L && Math.max(tOf(x.a), tOf(x.b)) > 0).map(x => ({ ...x, a: mv(x.a), b: mv(x.b) }));
-  return { rooms, walls, openings, items };
+  // enveloppe de façades : ses sommets posés sur le côté suivent aussi
+  const SH = shellOf(v.lvl); let shell = null;
+  if (SH.some(P => P.some(onSeg))) shell = SH.map(P => { const Q = []; for (let i = 0; i < P.length; i++) { const V0 = P[i]; if (!onSeg(V0)) { Q.push(V0); continue } const pr = P[(i + P.length - 1) % P.length], nx = P[(i + 1) % P.length]; if (onLine(pr) && !onSeg(pr)) Q.push(V0); Q.push(mv(V0)); if (onLine(nx) && !onSeg(nx)) Q.push(V0) } return simplify(Q) }).filter(P => P.length >= 3 && polyArea(P) > .25);
+  return { rooms, walls, openings, items, shell };
 }
 export const sideDragMove = (dr, p) => {
   const L = wlen(dr.v), n = [-(dr.v.b[1] - dr.v.a[1]) / L, (dr.v.b[0] - dr.v.a[0]) / L];
@@ -305,7 +316,7 @@ export const sideDragMove = (dr, p) => {
   if (off === dr.off) return false;
   const m = moveSide(dr.v, off); dr.off = off;
   if (m.err) { dr.bad = m.err; return true }
-  dr.bad = null; dr.rs = Object.fromEntries(m.rooms.map(r => [r.id, r])); dr.ws = Object.fromEntries(m.walls.map(w => [w.id, w])); dr.os = Object.fromEntries(m.openings.map(o => [o.id, o])); dr.is = Object.fromEntries(m.items.map(o => [o.id, o]));
+  dr.bad = null; dr.rs = Object.fromEntries(m.rooms.map(r => [r.id, r])); dr.ws = Object.fromEntries(m.walls.map(w => [w.id, w])); dr.os = Object.fromEntries(m.openings.map(o => [o.id, o])); dr.is = Object.fromEntries(m.items.map(o => [o.id, o])); dr.sh = m.shell;
   return true;
 };
 export function sideDragEnd(dr) {
@@ -313,9 +324,9 @@ export function sideDragEnd(dr) {
   if (dr.bad) { toast(dr.bad, false); drawPlan(); return }
   const m = moveSide(dr.v, dr.off); if (m.err) { toast(m.err, false); drawPlan(); return }
   const L = wlen(dr.v), n = [-(dr.v.b[1] - dr.v.a[1]) / L, (dr.v.b[0] - dr.v.a[0]) / L], sh = q => [r3(q[0] + n[0] * dr.off), r3(q[1] + n[1] * dr.off)];
-  if (dr.v.wid) { S.selW = dr.v.wid; S.v = { k: 'wall', id: dr.v.wid }; commit('Mur déplacé de ' + cm(Math.abs(dr.off)), () => { for (const r of m.rooms) put('rooms', r); for (const w of m.walls) put('walls', w); for (const o of m.openings) put('openings', o); for (const x of m.items) put('items', x) }); return }
+  if (dr.v.wid) { S.selW = dr.v.wid; S.v = { k: 'wall', id: dr.v.wid }; commit('Mur déplacé de ' + cm(Math.abs(dr.off)), () => { for (const r of m.rooms) put('rooms', r); for (const w of m.walls) put('walls', w); for (const o of m.openings) put('openings', o); for (const x of m.items) put('items', x); if (m.shell) { const l = C.levels[dr.v.lvl]; put('levels', { ...l, shell: m.shell }) } }); return }
   S.v = { ...dr.v, a: sh(dr.v.a), b: sh(dr.v.b) };
-  commit('Mur déplacé de ' + cm(Math.abs(dr.off)), () => { for (const r of m.rooms) put('rooms', r); for (const w of m.walls) put('walls', w); for (const o of m.openings) put('openings', o); for (const x of m.items) put('items', x) });
+  commit('Mur déplacé de ' + cm(Math.abs(dr.off)), () => { for (const r of m.rooms) put('rooms', r); for (const w of m.walls) put('walls', w); for (const o of m.openings) put('openings', o); for (const x of m.items) put('items', x); if (m.shell) { const l = C.levels[dr.v.lvl]; put('levels', { ...l, shell: m.shell }) } });
   // le côté a pu changer d'étendue (décroché) : on le relit au même endroit
   const c = [(S.v.a[0] + S.v.b[0]) / 2, (S.v.a[1] + S.v.b[1]) / 2], sd = sideAt(dr.v.lvl, { x: c[0] - n[0] * (dr.v.out ? dr.v.t / 2 : 0), y: c[1] - n[1] * (dr.v.out ? dr.v.t / 2 : 0) }, .001);
   if (sd) S.v = sd; sheet();
@@ -343,6 +354,7 @@ export function delWall(id) { const w = C.walls[id]; S.selW = null; S.v = { k: '
 
 export function init() {
   document.addEventListener('click', e => {
+    if (e.target.closest('[data-sidemerge]') && !S.ro && S.v.k === 'side') { const [a, b] = S.v.rids.map(id => C.rooms[id]); if (a && b) { const [k, o] = rArea(a) >= rArea(b) ? [a, b] : [b, a]; mergeRooms(k.id, o.id); renderAll() } return }
     const sk = e.target.closest('[data-sk]');
     const sp = e.target.closest('[data-sph]');
     if (sp && !S.ro && S.v.k === 'side') { const v = S.v, k = sideKind(v), ph = sp.dataset.sph; if (ph !== 'garde') sideToWall(v, k, v.out ? v.t : WT[k].t, ph); return }

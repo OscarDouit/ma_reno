@@ -7,7 +7,8 @@ import { vPrint } from './print';
 import { vSite } from './site';
 import { qtyBlock, vQty } from './qty';
 import { budgetBlocks, retained, taskBlocks } from './pay';
-import { thick } from './thick';
+import { shellOf, thick } from './thick';
+import { shellBelow } from './shell';
 import { CMB, PLAF, houseSurf, hsp, lowH, roofOut, roomSurf } from './surfaces';
 import { atticH, underRoof } from './roof';
 const atticHt=r=>r.lo!=null&&r.lo!==''?+r.lo:(atticH(C.levels[r.lvl])??.8);
@@ -66,6 +67,7 @@ export function vPlanHome(){
  ${rs.length?`<div class="rooms">${rs.map(r=>`<button data-room="${esc(r.id)}"><b>${esc(r.n)}</b><small>${esc((TYPES[r.type]||TYPES.autre).n)} · ${m2(area(r))}</small></button>`).join('')}</div>`:'<p class="note" style="font-size:15px">Aucune pièce : glissez sur la grille avec l\'outil « Tracer une pièce ».</p>'}
  
  ${S.lvl&&L.indexOf(cl)>0?'<button class="b s" data-copybelow style="margin-top:10px">Copier les pièces du niveau du dessous</button>':''}
+ ${cl&&!S.ro?facBlock(cl,rs):''}
  ${surfHome()}
  ${checkBlock()}
  <h3>Niveaux</h3>
@@ -80,6 +82,15 @@ export function vPlanHome(){
   <dt>V &nbsp;·&nbsp; R &nbsp;·&nbsp; H</dt><dd>Sélection · Tracer une pièce · Main</dd><dt>M</dt><dd>Tracer un mur : tapez une longueur en cm puis Entrée pour un trait exact ; recliquez le dernier point ou Échap pour finir</dd><dt>D &nbsp;·&nbsp; F</dt><dd>Poser une porte · une fenêtre</dd><dt>E &nbsp;·&nbsp; O</dt><dd>Calque électricité · plomberie</dd>
   <dt>Ctrl+D &nbsp;·&nbsp; Suppr</dt><dd>Dupliquer · Supprimer la pièce</dd><dt>Ctrl+Z &nbsp;·&nbsp; Échap</dt><dd>Annuler · Quitter l'outil</dd></dl></details>`;
 }
+/** Façades du niveau : enveloppe fixe, ou à poser sur un niveau vide (reprises du dessous ou rectangle). */
+function facBlock(cl,rs){const sh=shellOf(cl.id);
+ if(sh.length)return`<h3>Façades</h3><p class="note">Les façades de ce niveau sont fixes : supprimer, déplacer ou redessiner les pièces ne les modifie pas. Un espace sans pièce reste dans la maison, bordé de cloisons.</p>${rs.length?'<button class="lnk" data-shclear>Faire suivre les façades aux pièces</button>':''}`;
+ if(rs.length)return'';
+ const below=shellBelow(cl.id).length;
+ return`<h3>Commencer par les façades</h3><p class="note">Posez d'abord les murs de façade, puis tracez les pièces ou les cloisons à l'intérieur.</p>
+ ${below?'<button class="b w" data-shbelow>Reprendre les façades du niveau du dessous</button>':''}
+ <div class="fg" style="margin-top:10px"><label>Largeur intérieure${uin('id="sh-w" min="0"',toU(8))}</label><label>Profondeur intérieure${uin('id="sh-d" min="0"',toU(6))}</label></div>
+ <button class="b s" data-shrect style="margin-top:6px">Ajouter ce rectangle de façades</button>`}
 /** Champ numérique avec son unité dans le champ. */
 const uin=(attrs,v)=>`<span class="uin"><input class="f" type="number" inputmode="decimal" step="${ust()}" ${attrs} value="${v}"${S.ro?' disabled':''}><i>${unit()}</i></span>`;
 export const COND_C={bon:'#1f9d55',rafraichir:'#e08a00',renover:'#d8322a'};

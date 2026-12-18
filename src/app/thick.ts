@@ -5,12 +5,14 @@
      l'épaisseur de façade du niveau part vers l'extérieur (on mesure une pièce de l'intérieur) ;
    - mur entre deux pièces : centré sur le côté commun, épaisseur des murs intérieurs du niveau ;
    - mur tracé à la main posé sur un côté : centré, avec sa propre épaisseur (il remplace les deux cas ci-dessus).
+   Enveloppe (level.shell, contours des faces intérieures des façades) : les façades suivent l'enveloppe et non plus
+   les pièces. Une pièce qui donne sur un espace vide de l'enveloppe y a une cloison ; supprimer une pièce laisse la façade.
    On en tire : les bandes de mur à dessiner, le contour extérieur (cotes hors-tout), la position des baies
    dans l'épaisseur, et le contour net de chaque pièce (faces intérieures : cotes et surfaces réelles). */
 import { inState, wPh } from './phase';
-import { C, roomsOf, rpts } from './state';
+import { C, roomIn, roomsOf, rpts } from './state';
 import { WT, wallsOf } from './walls';
-import { orient, polyArea, segDist, simplify } from './geom';
+import { inPoly, orient, polyArea, segDist, simplify } from './geom';
 
 export const DEF = { ext: .3, int: .1 };
 /** Épaisseurs du niveau : façades et murs intérieurs (m). */
@@ -53,20 +55,35 @@ function joint(v, e, o, nb, o2, start) {
 
 const memo = new Map();
 /** Modèle des murs d'un niveau (mis en cache tant que pièces, murs et épaisseurs ne changent pas). */
-export function wallModel(lid, rs = roomsOf(lid), ws = wallsOf(lid)) {
+/** Enveloppe de façades d'un niveau (liste de contours), ou []. */
+export const shellOf = lid => { const l = C.levels[lid]; return l && Array.isArray(l.shell) ? l.shell.filter(P => Array.isArray(P) && P.length >= 3) : [] };
+export function wallModel(lid, rs = roomsOf(lid), ws = wallsOf(lid), sh = shellOf(lid)) {
   const l = C.levels[lid], T = thick(l);
+  const hidR = sh.length ? Object.values(C.rooms).filter(r => r.lvl === lid && !roomIn(r) && r.type !== 'exterieur').map(rpts) : [];
   // murs tracés absents de l'état affiché (démolis en projet, à construire en existant) : sur un côté de pièce, il n'y a pas de mur
   const hid = Object.values(C.walls || {}).filter(w => w.lvl === lid && !inState(wPh(w)));
-  const key = JSON.stringify([T, rs.map(r => [r.id, r.type === 'exterieur', rpts(r)]), ws.map(w => [w.id, w.a, w.b, w.t, w.k]), hid.map(w => [w.id, w.a, w.b])]);
+  const key = JSON.stringify([T, rs.map(r => [r.id, r.type === 'exterieur', rpts(r)]), ws.map(w => [w.id, w.a, w.b, w.t, w.k]), hid.map(w => [w.id, w.a, w.b]), sh, hidR]);
   const hit = memo.get(lid); if (hit && hit.key === key) return hit.m;
-  const m = build(rs, ws, T, hid); memo.set(lid, { key, m }); return m;
+  const m = build(rs, ws, T, hid, sh, hidR); memo.set(lid, { key, m }); return m;
 }
 
-function build(rs, ws, T, hid = []) {
+function build(rs, ws, T, hid = [], sh = [], hidR = []) {
   const ins = rs.filter(r => r.type !== 'exterieur').map(r => ({ r, P: orient(simplify(rpts(r))) })).filter(x => x.P.length >= 3 && polyArea(x.P) > 1e-4);
-  const pts = [...ins.flatMap(x => x.P), ...ws.flatMap(w => [w.a, w.b])];
+  const SH = sh.map(P => orient(simplify(P))).filter(P => P.length >= 3 && polyArea(P) > 1e-4);
+  const pts = [...ins.flatMap(x => x.P), ...ws.flatMap(w => [w.a, w.b]), ...SH.flat()];
   const all = [];
   for (const x of ins) for (const s of splitSides(x.P, pts)) all.push({ ...s, rid: x.r.id });
+  if (SH.length) {
+    // enveloppe : vide de l'enveloppe (hors pièces, hors parties démolies ou pas encore construites)
+    const inSh = p => SH.some(P => inPoly(P, p[0], p[1])) && !hidR.some(P => inPoly(P, p[0], p[1])), inRm = p => ins.some(x => inPoly(x.P, p[0], p[1]));
+    const mid = s => [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2], off = (p, n, d) => [p[0] + n[0] * d, p[1] + n[1] * d];
+    const own = new Set(all.map(s => K(s.a) + '>' + K(s.b)));
+    // façades de l'enveloppe là où aucune pièce ne les longe
+    for (const P of SH) for (const s of splitSides(P, pts)) { if (own.has(K(s.a) + '>' + K(s.b))) continue; const q = off(mid(s), s.n, .01); if (!inSh(q) || inRm(q)) continue; all.push({ ...s, rid: null, sh: true }) }
+    // côté de pièce qui donne sur le vide de l'enveloppe : le vide est « en face », c'est donc une cloison
+    const dirs = new Set(all.map(s => K(s.a) + '>' + K(s.b)));
+    for (const s of all.slice()) { if (s.rid == null || dirs.has(K(s.b) + '>' + K(s.a))) continue; const q = off(mid(s), s.n, -.01); if (inSh(q) && !inRm(q)) all.push({ a: s.b, b: s.a, u: [-s.u[0], -s.u[1]], n: [-s.n[0], -s.n[1]], rid: null, sh: true }) }
+  }
   // un morceau de côté parcouru en sens inverse par une autre pièce est un mur intérieur ; sinon c'est une façade
   const dir = new Map(); for (const s of all) dir.set(K(s.a) + '>' + K(s.b), s);
   for (const s of all) { s.out = !dir.has(K(s.b) + '>' + K(s.a)); s.m = [-s.n[0], -s.n[1]]; s.w = coverWall(ws, s); s.gap = !s.out && !s.w && !!coverWall(hid, s) }
@@ -130,8 +147,8 @@ export function opBand(o) {
   return null;
 }
 /** Bandes et murs intérieurs au plan de l'app. `hp` : motif des porteurs (hachures), u : taille d'un pixel. */
-export function bodySvg(lid, u, rs, ws, col = '#16171b', fill = 'url(#hpw)', lw) {
-  const m = wallModel(lid, rs, ws), w0 = lw ?? 1.2 * u;
+export function bodySvg(lid, u, rs, ws, col = '#16171b', fill = 'url(#hpw)', lw, sh) {
+  const m = wallModel(lid, rs, ws, sh || shellOf(lid)), w0 = lw ?? 1.2 * u;
   let o = '';
   for (const s of m.inner) o += `<line x1="${s.a[0]}" y1="${s.a[1]}" x2="${s.b[0]}" y2="${s.b[1]}" stroke="${col}" stroke-width="${Math.max(s.t, 2 * u)}" stroke-linecap="square"/>`;
   for (const s of m.fac) o += `<path d="M${s.q.map(p => p.join(' ')).join('L')}Z" fill="${s.w && s.w.k !== 'porteur' ? col : fill}"/>`;

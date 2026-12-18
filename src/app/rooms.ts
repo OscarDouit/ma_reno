@@ -6,6 +6,8 @@ import { onWall, opens } from './openings';
 import { commit, del, put, toast } from './save';
 import { C, S, fromPoly, inRoom, r3, rArea, roomsOf, rpts, uid } from './state';
 import { wallsOf } from './walls';
+import { freezeShell } from './shell';
+import { shellOf } from './thick';
 
 /** Pièces du même niveau qui touchent celle-ci par un côté (fusion possible). */
 export const mergeable = r => roomsOf(r.lvl).filter(o => o.id !== r.id && union(rpts(r), rpts(o)));
@@ -35,7 +37,7 @@ export function autoRooms(lid) {
   // Les bords des pièces déjà là ferment aussi le contour : un mur tracé contre une pièce voisine suffit.
   const W = wallsOf(lid).map(w => [w.a, w.b]);
   if (!W.length) return 0;
-  const R = roomsOf(lid).flatMap(r => { const p = rpts(r); return p.map((q, i) => [q, p[(i + 1) % p.length]]) });
+  const R = [...roomsOf(lid).map(rpts), ...shellOf(lid)].flatMap(p => p.map((q, i) => [q, p[(i + 1) % p.length]]));
   const F = faces([...W, ...R]), onWall = P => P.some((q, i) => { const n = P[(i + 1) % P.length], m = [(q[0] + n[0]) / 2, (q[1] + n[1]) / 2]; return W.some(([a, b]) => segDist(m, a, b) < .005) });
   let made = 0;
   // Une cloison qui traverse une pièce la coupe : la plus grande part garde la pièce (nom, tâches), les autres deviennent des pièces.
@@ -89,6 +91,12 @@ export function wallCuts(r) {
   return { gone, cut };
 }
 
+/** Portes et fenêtres qui ne seraient plus sur aucun mur une fois ces pièces supprimées (ni autre pièce, ni façade fixe, ni mur tracé). */
+export function orphanOps(lid, gone) {
+  const G = new Set(gone), left = roomsOf(lid).filter(r => !G.has(r.id)), SH = shellOf(lid), W = wallsOf(lid);
+  const onSh = o => SH.some(P => P.some((a, i) => segDist([o.x, o.y], a, P[(i + 1) % P.length]) < .03)) || W.some(w => segDist([o.x, o.y], w.a, w.b) < .05);
+  return opens(lid).filter(o => gone.some(id => C.rooms[id] && onWall(o, C.rooms[id])) && !left.some(r => onWall(o, r)) && !onSh(o));
+}
 /** Supprime une pièce et les murs tracés qui l'entouraient (ceux partagés avec une voisine restent, raccourcis s'il le faut). */
 export function delRoom(id) {
   const r = C.rooms[id]; if (!r) return;
@@ -96,6 +104,8 @@ export function delRoom(id) {
   S.sel = null; S.v = { k: 'home' };
   if (keepAsDemol(r)) { commit('Pièce à démolir (en jaune)', () => put('rooms', { ...r, ph: 'demol' })); return }
   commit((n > 0 ? `Pièce et ${n > 1 ? n + ' murs' : 'son mur'} supprimés` : 'Pièce supprimée') + (cut.length ? ' · murs voisins raccourcis' : ''), () => {
+    freezeShell(r.lvl); // la façade reste où elle est
+    for (const o of orphanOps(r.lvl, [id])) del('openings', o.id);
     del('rooms', id);
     for (const w of gone) del('walls', w.id);
     const used = new Set();
