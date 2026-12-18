@@ -190,7 +190,7 @@ export function vBudget(){const M=meta(),{tb,ts}=totals(),mg=Math.round(tb*(+M.m
 
 export function sheet(){
  const sc=$('#sc');if(!S.ready){sc.innerHTML='<div class="skel" aria-hidden="true"><i style="width:30%"></i><i class="skt" style="width:70%"></i><i style="width:85%"></i><i style="width:60%"></i><i class="skb"></i><i class="skb"></i></div>';return}
- const v=S.v;let h;
+ const v=S.v;let h;$('#app').classList.toggle('dos',v.k==='dossier');
  if(!levels().length&&v.k!=='planning'&&v.k!=='budget')h=vStart();
  else if(v.k==='task')h=vTask(v.id);
  else if(v.k==='planning')h=vPlanning();

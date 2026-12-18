@@ -116,13 +116,13 @@ export function vDossier() {
   ensureUrba().then(ch => { if (ch && S.v.k === 'dossier') import('./panels').then(m => m.sheet()) });
   if (site() && !V_MAPS) { V_MAPS = true; prepareMaps({ ...popt(), situ: true }).then(n => { if (n && S.v.k === 'dossier') import('./panels').then(m => m.sheet()) }) }
   preparePhotos().then(n => prepareInsert().then(m => prepareAspect().then(a => { if ((n || m || a) && S.v.k === 'dossier') import('./panels').then(x => x.sheet()) })));
-  setTimeout(mountInsert, 0);
+  setTimeout(() => { mountInsert(); mountToc() }, 0);
   const F = dpFacts(), A = dpAns(), V = dpVerdict(F, A), P = dpPieces(F, A, V), K = KIND[V.k], ro = S.ro;
   const nOuv = F.ouv.neuf.length + F.ouv.demol.length + F.ouv.remplace.length, need = dpNeed(P);
   let svgs = []; try { svgs = V.k === 'dp' ? dossierPages(popt(), need) : [] } catch (e) { console.error(e) }
   const req = P.filter(p => p.req), opt = P.filter(p => !p.req), ready = req.filter(p => p.st === 'ok').length;
   const row = p => `<li class="dpp" data-pst="${p.st}"><span class="dpc">${p.c}</span><div><b>${esc(p.n)}</b><small>${esc(p.why)}</small>${p.st !== 'ok' ? `<small class="dpt">${esc(p.todo)}</small>` : ''}${p.act === 'gosite' && !ro ? '<button class="lnk" data-gosite>Situer la maison →</button>' : ''}</div><em class="dps" data-pst="${p.st}">${ST[p.st][0]}</em></li>`;
-  return `<p class="kick">Urbanisme</p><h2>Dossier d'autorisation</h2>
+  return `<div class="dosw"><aside class="dtoc" aria-label="Sommaire du dossier"></aside><div class="dosc"><p class="kick">Urbanisme</p><h2>Dossier d'autorisation</h2>
   <p class="lead">D'après la maquette en mode Existant et Projet : ce qu'il faut demander, et les pièces à joindre.</p>
   <div class="facts f3"><div>Surface de plancher<b>${m2(F.sdpE)}</b><small>existante</small></div><div>Créée<b>${m2(F.sdpCree)}</b><small>${F.sdpSupp ? 'supprimée ' + m2(F.sdpSupp) : 'extension'}</small></div><div>Emprise au sol<b>${m2(F.empP)}</b><small>${F.empCree ? '+' + m2(F.empCree) : F.empSupp ? '−' + m2(F.empSupp) : 'inchangée'}</small></div></div>
   <p class="note">${nOuv ? `Façades : ${[F.ouv.neuf.length && pl(F.ouv.neuf.length, 'ouverture') + ' à créer', F.ouv.demol.length && pl(F.ouv.demol.length, 'ouverture') + ' à supprimer', F.ouv.remplace.length && pl(F.ouv.remplace.length, 'menuiserie') + ' à remplacer'].filter(Boolean).join(', ')}.` : 'Aucune ouverture de façade ne change pour l\'instant.'} Les extensions se dessinent en mode Projet (pièce « à créer »).</p>
@@ -144,10 +144,29 @@ export function vDossier() {
   ${vCerfa(F, A, V, P)}
   <p class="note">Dépôt en ligne sur le guichet de votre commune (un exemplaire de chaque pièce), ou en mairie : deux dossiers complets sur papier, plus un en secteur protégé.</p>
   ${opt.length ? `<details class="dpo"><summary>Pièces non demandées pour ce projet (${opt.length})</summary><ul class="dpl">${opt.map(row).join('')}</ul></details>` : ''}` : ''}
-  <p class="note" style="margin-top:18px">Indicatif : règles simplifiées du code de l'urbanisme. Le service urbanisme de votre mairie confirme la démarche ; le PLU peut imposer d'autres règles (aspect, hauteur, reculs).</p>`;
+  <p class="note" style="margin-top:18px">Indicatif : règles simplifiées du code de l'urbanisme. Le service urbanisme de votre mairie confirme la démarche ; le PLU peut imposer d'autres règles (aspect, hauteur, reculs).</p></div></div>`;
+}
+
+// ------------------------------------------------------------------ sommaire (pleine page)
+const TOCL = h => h.matches('.rfd') ? 'Toiture' : h.matches('.dpv') ? 'Démarche' : (h.firstChild && h.firstChild.textContent || h.textContent).trim().replace(/^Formulaire cerfa.*/, 'Cerfa').replace(/^Votre situation$/, 'Situation').replace(/^Pièces à joindre$/, 'Pièces').replace(/ (dans l'environnement|en 3D|des matériaux)$/, '');
+function secs() { return [...document.querySelectorAll('.dosc > h3, .dosc > .rfd, .dosc > .dpv')] }
+function mountToc() {
+  const t = document.querySelector('.dtoc'); if (!t) return;
+  const H = secs(); H.forEach((h, i) => h.id = 'dsec' + i);
+  t.innerHTML = `<p class="dtt">Dossier</p>${H.map((h, i) => `<a href="#dsec${i}" data-dtoc="${i}">${esc(TOCL(h))}</a>`).join('')}<button class="b dtb" data-go="plan">← Modifier la maquette</button>`;
+  spy();
+}
+function spy() {
+  const sh = document.getElementById('sheet'), H = secs(), L = document.querySelectorAll('.dtoc [data-dtoc]'); if (!sh || !H.length) return;
+  const top = sh.getBoundingClientRect().top + 90; let cur = 0;
+  H.forEach((h, i) => { if (h.getBoundingClientRect().top <= top) cur = i });
+  if (sh.scrollTop + sh.clientHeight >= sh.scrollHeight - 4) cur = H.length - 1;
+  L.forEach((a, i) => { a.classList.toggle('on', i === cur); if (i === cur && a.parentElement.scrollWidth > a.parentElement.clientWidth) a.parentElement.scrollTo({ left: a.offsetLeft - 16, behavior: 'smooth' }) });
 }
 
 export function init() {
+  document.getElementById('sheet')?.addEventListener('scroll', () => { if (S.v.k === 'dossier') requestAnimationFrame(spy) }, { passive: true });
+  document.addEventListener('click', e => { const a = e.target.closest('[data-dtoc]'); if (!a) return; e.preventDefault(); const h = document.getElementById('dsec' + a.dataset.dtoc); if (h) { if (h.matches('.rfd')) h.open = true; h.scrollIntoView({ behavior: 'smooth', block: 'start' }) } });
   document.addEventListener('click', e => {
     const q = e.target.closest('[data-dpq]'); if (q && !q.matches('.pill') && !S.ro) { const [k, v] = q.dataset.dpq.split(':'), M = meta(); commit('', () => put('meta', { ...M, id: 'house', dp: { ...(M.dp || {}), [k]: v } })); import('./panels').then(m => m.sheet()); return }
     const au = e.target.closest('[data-dpauto]'); if (au && !S.ro) { const M = meta(), dp = { ...(M.dp || {}) }; delete dp[au.dataset.dpauto]; commit('', () => put('meta', { ...M, id: 'house', dp })); import('./panels').then(m => m.sheet()); return }
