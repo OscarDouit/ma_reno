@@ -5,7 +5,7 @@
    - génère les pièces graphiques numérotées (DPC1, DPC2, DPC4 avant / après…).
    Règles reprises du code de l'urbanisme (R.421-9, R.421-14, R.421-17, R.431-2), en version simplifiée :
    le service urbanisme de la mairie reste seul juge. */
-import { downloadCerfa, vCerfa } from './cerfa';
+import { cerfaMissing, downloadCerfa, vCerfa } from './cerfa';
 import { C, S, esc, levels, meta, roomsOf } from './state';
 import { commit, put } from './save';
 import { houseSurf, roomSurf } from './surfaces';
@@ -121,6 +121,8 @@ export function vDossier() {
   const nOuv = F.ouv.neuf.length + F.ouv.demol.length + F.ouv.remplace.length, need = dpNeed(P);
   let svgs = []; try { svgs = V.k === 'dp' ? dossierPages(popt(), need) : [] } catch (e) { console.error(e) }
   const req = P.filter(p => p.req), opt = P.filter(p => !p.req), ready = req.filter(p => p.st === 'ok').length;
+  const sitOk = Q.every(([k]) => A[k] && A[k] !== 'nsp') && (!F.ouv.remplace.length || (A.aspect && A.aspect !== 'nsp'));
+  DONE = { Situation: sitOk, Toiture: !!meta().roof, 'Démarche': sitOk, 'Pièces': req.length > 0 && ready === req.length, Planches: svgs.length > 0, Cerfa: !!site() && !cerfaMissing().length };
   const row = p => `<li class="dpp" data-pst="${p.st}"><span class="dpc">${p.c}</span><div><b>${esc(p.n)}</b><small>${esc(p.why)}</small>${p.st !== 'ok' ? `<small class="dpt">${esc(p.todo)}</small>` : ''}${p.act === 'gosite' && !ro ? '<button class="lnk" data-gosite>Situer la maison →</button>' : ''}</div><em class="dps" data-pst="${p.st}">${ST[p.st][0]}</em></li>`;
   return `<div class="dosw"><aside class="dtoc" aria-label="Sommaire du dossier"></aside><div class="dosc"><p class="kick">Urbanisme</p><h2>Dossier d'autorisation</h2>
   <p class="lead">D'après la maquette en mode Existant et Projet : ce qu'il faut demander, et les pièces à joindre.</p>
@@ -149,11 +151,23 @@ export function vDossier() {
 
 // ------------------------------------------------------------------ sommaire (pleine page)
 const TOCL = h => h.matches('.rfd') ? 'Toiture' : h.matches('.dpv') ? 'Démarche' : (h.firstChild && h.firstChild.textContent || h.textContent).trim().replace(/^Formulaire cerfa.*/, 'Cerfa').replace(/^Votre situation$/, 'Situation').replace(/^Pièces à joindre$/, 'Pièces').replace(/ (dans l'environnement|en 3D|des matériaux)$/, '');
+let DONE = {};
+/** Étape complète : d'après le calcul du dossier, sinon d'après les pastilles d'état de la section (aucune « À faire »). */
+function isDone(h, H, i, lab) {
+  if (lab in DONE) return DONE[lab];
+  const st = []; let n = h.nextElementSibling;
+  while (n && n !== H[i + 1]) { if (!n.matches('.dpo')) st.push(...n.querySelectorAll('.dps[data-pst]')); n = n.nextElementSibling }
+  return st.length > 0 && st.every(e => !['todo', 'part'].includes(e.dataset.pst));
+}
+const CHK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function secs() { return [...document.querySelectorAll('.dosc > h3, .dosc > .rfd, .dosc > .dpv')] }
 function mountToc() {
   const t = document.querySelector('.dtoc'); if (!t) return;
   const H = secs(); H.forEach((h, i) => h.id = 'dsec' + i);
-  t.innerHTML = `<p class="dtt">Dossier</p>${H.map((h, i) => `<a href="#dsec${i}" data-dtoc="${i}">${esc(TOCL(h))}</a>`).join('')}<button class="b dtb" data-go="plan">← Modifier la maquette</button>`;
+  const L = H.map((h, i) => { const lab = TOCL(h); return { lab, ok: isDone(h, H, i, lab) } }), nd = L.filter(x => x.ok).length;
+  t.innerHTML = `<div class="dtt"><span>Votre dossier</span><small>${nd} / ${L.length} étapes complètes</small><i style="--p:${Math.round(nd / L.length * 100)}%"></i></div>
+  <ol class="dst">${L.map((x, i) => `<li${x.ok ? ' class="ok"' : ''}${x.ok && L[i + 1] && L[i + 1].ok ? ' data-lk' : ''}><a href="#dsec${i}" data-dtoc="${i}"><span class="dsn">${x.ok ? CHK : i + 1}</span><span class="dsl">${esc(x.lab)}</span></a></li>`).join('')}</ol>
+  <button class="b dtb" data-go="plan">← <span>Modifier la </span>maquette</button>`;
   spy();
 }
 function spy() {
@@ -161,10 +175,12 @@ function spy() {
   const top = sh.getBoundingClientRect().top + 90; let cur = 0;
   H.forEach((h, i) => { if (h.getBoundingClientRect().top <= top) cur = i });
   if (sh.scrollTop + sh.clientHeight >= sh.scrollHeight - 4) cur = H.length - 1;
-  L.forEach((a, i) => { a.classList.toggle('on', i === cur); if (i === cur && a.parentElement.scrollWidth > a.parentElement.clientWidth) a.parentElement.scrollTo({ left: a.offsetLeft - 16, behavior: 'smooth' }) });
+  const bar = document.querySelector('.dst');
+  L.forEach((a, i) => { a.classList.toggle('on', i === cur); if (i === cur && bar && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: a.parentElement.offsetLeft - bar.offsetLeft - 8, behavior: 'smooth' }) });
 }
 
 export function init() {
+  document.addEventListener('change', e => { if (e.target.closest('.dosc')) setTimeout(mountToc, 50) });
   document.getElementById('sheet')?.addEventListener('scroll', () => { if (S.v.k === 'dossier') requestAnimationFrame(spy) }, { passive: true });
   document.addEventListener('click', e => { const a = e.target.closest('[data-dtoc]'); if (!a) return; e.preventDefault(); const h = document.getElementById('dsec' + a.dataset.dtoc); if (h) { if (h.matches('.rfd')) h.open = true; h.scrollIntoView({ behavior: 'smooth', block: 'start' }) } });
   document.addEventListener('click', e => {
