@@ -14,7 +14,8 @@ import { opPh } from './phase';
 import { opAt } from './rules';
 import { OK } from './openings';
 import { wallsOf } from './walls';
-import { dossierPages, downloadDossier, popt, prepareMaps, withPhase } from './print';
+import { dossierPages, downloadDossier, popt, prepareMaps, situMap, withPhase } from './print';
+import { photoOk, preparePhotos, vPhotos } from './photos';
 import { pill } from './phase';
 
 const m2 = v => (Math.round(v * 10) / 10).toLocaleString('fr-FR') + ' m²';
@@ -66,13 +67,13 @@ export function dpPieces(F = dpFacts(), A = dpAns(), V = dpVerdict(F, A)) {
     { c: 'DPC4', n: 'Façades et toitures (avant / après)', req: V.facade || V.toit || vol, why: V.facade || V.toit || vol ? 'Les façades ou la toiture changent.' : 'Seulement si les façades ou la toiture changent.', st: F.has ? (V.toit ? 'part' : 'ok') : 'todo', todo: V.toit ? 'La toiture est encore schématique dans la maquette.' : 'Tracez les pièces et les ouvertures.' },
     { c: 'DPC5', n: 'Représentation de l\'aspect extérieur', req: false, why: 'Seulement si les façades ne suffisent pas à comprendre le projet.', st: 'soon', todo: 'Rendu 3D avant / après : bientôt dans l\'app.' },
     { c: 'DPC6', n: 'Insertion du projet dans son environnement', req: vue && (V.facade || vol), why: 'Si le projet se voit depuis la rue ou en secteur protégé.', st: 'soon', todo: 'Photo de la rue + rendu 3D : bientôt dans l\'app. En attendant, un photomontage simple.' },
-    { c: 'DPC7', n: 'Photographie de près', req: vue, why: 'Situe le terrain dans son environnement proche.', st: 'soon', todo: 'Prise de vue reportée sur le plan : bientôt. En attendant, joignez la photo vous-même.' },
-    { c: 'DPC8', n: 'Photographie de loin', req: vue, why: 'Situe le terrain dans le paysage.', st: 'soon', todo: 'Idem : à joindre vous-même pour l\'instant.' },
+    { c: 'DPC7', n: 'Photographie de près', req: vue, why: 'Situe le terrain dans son environnement proche.', st: photoOk('dpc7'), todo: photoOk('dpc7') === 'part' ? 'Placez le point de prise de vue.' : 'Ajoutez la photo (section Photographies).' },
+    { c: 'DPC8', n: 'Photographie de loin', req: vue, why: 'Situe le terrain dans le paysage.', st: photoOk('dpc8'), todo: photoOk('dpc8') === 'part' ? 'Placez le point de prise de vue.' : 'Ajoutez la photo (section Photographies).' },
     { c: 'DPC11', n: 'Notice des matériaux et modalités d\'exécution', req: V.prot, why: 'En abords de monument historique ou site patrimonial remarquable.', st: 'soon', todo: 'Générée depuis les fiches (menuiseries, vitrages, volets) : bientôt.' },
   ];
   return V.k === 'rien' ? P.map(p => ({ ...p, req: false })) : P;
 }
-export const dpNeed = (P = dpPieces()) => ({ dpc2: P.find(p => p.c === 'DPC2').req, dpc3: P.find(p => p.c === 'DPC3').req, dpc4: P.find(p => p.c === 'DPC4').req });
+export const dpNeed = (P = dpPieces()) => { const r = c => P.find(p => p.c === c).req; return { dpc2: r('DPC2'), dpc3: r('DPC3'), dpc4: r('DPC4'), dpc7: r('DPC7'), dpc8: r('DPC8') } };
 
 // ------------------------------------------------------------------ vue
 const Q = [
@@ -89,6 +90,7 @@ const ST = { ok: ['Prête', 'ok'], part: ['À compléter', 'part'], todo: ['À f
 let V_MAPS = false;
 export function vDossier() {
   if (site() && !V_MAPS) { V_MAPS = true; prepareMaps({ ...popt(), situ: true }).then(n => { if (n && S.v.k === 'dossier') import('./panels').then(m => m.sheet()) }) }
+  preparePhotos().then(n => { if (n && S.v.k === 'dossier') import('./panels').then(m => m.sheet()) });
   const F = dpFacts(), A = dpAns(), V = dpVerdict(F, A), P = dpPieces(F, A, V), K = KIND[V.k], ro = S.ro;
   const nOuv = F.ouv.neuf.length + F.ouv.demol.length + F.ouv.remplace.length, need = dpNeed(P);
   let svgs = []; try { svgs = V.k === 'dp' ? dossierPages(popt(), need) : [] } catch (e) { console.error(e) }
@@ -106,7 +108,8 @@ export function vDossier() {
   ${V.k === 'pc' ? '<p class="note">Le permis de construire demande des pièces proches (PCMI1 à PCMI8) : sa préparation guidée arrive ensuite. Les plans en PDF restent disponibles depuis le Plan.</p>' : ''}
   ${V.k === 'dp' ? `<h3>Pièces à joindre <span class="dpn">${ready}/${req.length} prêtes</span></h3>
   <ul class="dpl">${req.map(row).join('')}</ul>
-  ${svgs.length ? `<div class="dpth">${svgs.map((s, i) => `<div class="pvw dpm" data-dpz="${i}" title="Agrandir">${s}</div>`).join('')}</div>
+  ${vPhotos(need, situMap())}
+  ${svgs.length ? `<h3>Planches</h3><div class="dpth">${svgs.map((s, i) => `<div class="pvw dpm" data-dpz="${i}" title="Agrandir">${s}</div>`).join('')}</div>
   <button class="b p w" data-dpdf style="margin-top:12px">Télécharger les plans du dossier (${pl(svgs.length, 'planche')})</button>` : '<p class="note">Situez la maison et tracez ses pièces pour générer les planches.</p>'}
   ${vCerfa(F, A, V, P)}
   <p class="note">Dépôt en ligne sur le guichet de votre commune (un exemplaire de chaque pièce), ou en mairie : deux dossiers complets sur papier, plus un en secteur protégé.</p>

@@ -8,6 +8,7 @@
    - poutres en pointillés (au-dessus du plan de coupe), poteaux, escaliers avec flèche de montée ;
    - flèche du Nord, échelle graphique, légende et cartouche (projet, maître d'ouvrage, titre,
      phase, échelle, format, date, indice, numéro de planche). */
+import { PV, photoSheet, preparePhotos, pvSvg } from './photos';
 import { C, S, esc, elevs, levels, roomsOf, meta, rpts, rArea, rlabel, isPoly, rroom } from './state';
 import { TYPES } from './ref';
 import { WT, wallsOf, wallUnder } from './walls';
@@ -230,7 +231,7 @@ function sheet(opt, sc, i, N, v) {
   if (v.view) o += T(X0 + 8, Y1 - 9, v.view, { fs: 4.2, b: 1 }) + Ln(X0 + 8, Y1 - 7.6, X0 + 8 + v.view.length * 2.75, Y1 - 7.6, .5) + T(X0 + 8, Y1 - 3.6, `Échelle 1:${sc}`, { fs: 2.6 });
   const cw = F.col, px = CX + 5;
   let y = Y0 + 6;
-  o += T(px, y + 2, 'ORIENTATION', { fs: 2, b: 1 }) + northArrow(px + 9, y + 14, 6.5, opt.north) + T(px + 22, y + 2, 'ÉCHELLE', { fs: 2, b: 1 }) + T(px + 22, y + 8, `1:${sc}`, { fs: 4.2, b: 1 }) + scaleBar(px + 22, y + 13, sc, cw - 34);
+  o += T(px, y + 2, 'ORIENTATION', { fs: 2, b: 1 }) + northArrow(px + 9, y + 14, 6.5, opt.north) + T(px + 22, y + 2, 'ÉCHELLE', { fs: 2, b: 1 }) + (sc ? T(px + 22, y + 8, `1:${sc}`, { fs: 4.2, b: 1 }) + scaleBar(px + 22, y + 13, sc, cw - 34) : T(px + 22, y + 8, 'Sans échelle', { fs: 3, b: 1 }));
   y += 28; o += Ln(CX, y, X1, y, .25);
   const legH = 10 + v.legend.length * 5.6;
   o += v.mid(y, px, X1, Y1 - F.cart - legH - 4);
@@ -247,7 +248,7 @@ function sheet(opt, sc, i, N, v) {
   o += T(px, cy, up(v.title), { fs: 3.4, b: 1 }); cy += 4.2;
   o += T(px, cy, v.ph || PHASES[P.phase] || P.phase || '', { fs: 2.4, b: v.ph ? 1 : 0 }); cy += 2.6;
   o += Ln(CX, cy, X1, cy, .25);
-  const cells = [['Échelle', `1:${sc}`], ['Format', opt.fmt], ['Date', new Date().toLocaleDateString('fr-FR')], ['Indice', P.ind || 'A'], ['Planche', `${i + 1}/${N}`]], ws = [.17, .15, .28, .15, .25];
+  const cells = [['Échelle', sc ? `1:${sc}` : '—'], ['Format', opt.fmt], ['Date', new Date().toLocaleDateString('fr-FR')], ['Indice', P.ind || 'A'], ['Planche', `${i + 1}/${N}`]], ws = [.17, .15, .28, .15, .25];
   let cx2 = CX; const gh = 9.5;
   cells.forEach(([a, b], j) => { const w = cw * ws[j]; if (j) o += Ln(cx2, cy, cx2, cy + gh, .25); o += T(cx2 + 1.8, cy + 3.2, a, { fs: 1.7, c: '#333' }) + T(cx2 + 1.8, cy + 7.6, b, { fs: 2.6, b: 1 }); cx2 += w });
   cy += gh; o += Ln(CX, cy, X1, cy, .25);
@@ -361,6 +362,8 @@ export function situSpecs(F) {
   const { X0, Y0, X1, Y1 } = DA(F), w = (X1 - X0) * .63, h = Y1 - Y0 - 12, x2 = X0 + w + 8, w2 = X1 - x2, h2 = Math.min(w2 * 1.2, h * .55);
   return [{ sc: 5000, x: X0, y: Y0, w, h, t: 'Plan de situation' }, { sc: 25000, x: x2, y: Y0, w: w2, h: h2, t: 'Localisation' }];
 }
+/** Grande carte de la planche de situation (1:5000) : centre et taille, pour la réutiliser ailleurs. */
+export function situMap(opt = popt()) { const s = site(); if (!s) return null; const F = FMT[opt.fmt] || FMT.A3, [lon, lat] = siteLL(s), m = situSpecs(F)[0]; return { lon, lat, w: m.w, h: m.h } }
 /** Charge les fonds de carte nécessaires (plan de situation). Renvoie true si quelque chose a été chargé. */
 export async function prepareMaps(opt = popt()) {
   const s = site(); if (!s || !opt.situ) return false; const F = FMT[opt.fmt] || FMT.A3, [lon, lat] = siteLL(s);
@@ -376,6 +379,7 @@ function situSheet(opt, F) {
   M.forEach((m, j) => {
     const href = mapImg(mapKey(lon, lat, m.sc, m.w, m.h)), cx = m.x + m.w / 2, cy = m.y + m.h / 2;
     body += href ? `<image x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" preserveAspectRatio="none" href="${href}"/>` : Rc(m.x, m.y, m.w, m.h, 0, '#eee') + T(cx, cy + 12, 'Fond de carte non chargé (connexion ?)', { fs: 2.6, a: 'middle', c: '#666' });
+    if (!j) { const kk = 1000 / m.sc, f = q => [cx + (q[0] - (s.dx || 0)) * kk, cy + (q[1] - (s.dy || 0)) * kk]; body += `<svg x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" viewBox="${m.x} ${m.y} ${m.w} ${m.h}" overflow="hidden">${pvSvg(1, f)}</svg>` }
     body += Rc(m.x, m.y, m.w, m.h, .35);
     const r = j ? 2.4 : 4;
     body += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#d00000" stroke-width=".7"/>` + Ln(cx - r - 3, cy, cx - r + 1, cy, .5).replace('#000', '#d00000') + Ln(cx + r - 1, cy, cx + r + 3, cy, .5).replace('#000', '#d00000') + Ln(cx, cy - r - 3, cx, cy - r + 1, .5).replace('#000', '#d00000') + Ln(cx, cy + r - 1, cx, cy + r + 3, .5).replace('#000', '#d00000');
@@ -448,6 +452,7 @@ function masseSheet(opt, F) {
     o += Rc(lx - bw * q / 2, ly - bh * q / 2, bw * q, bh * q, .25 * q, '#fff');
     lines.forEach(([t, f, b], i) => { o += T(lx, ly - bh * q / 2 + (2.9 + i * 3.4) * q, t, { fs: f * q, a: 'middle', b }) });
   }
+  o += `<g clip-path="url(#mclip)">${pvSvg(q)}</g>`;
   const body = `<g transform="translate(${X0 - vx0 * k} ${Y0 - vy0 * k}) scale(${k})">${o}</g>` + Rc(X0, Y0, W, H, .35) + T(X0, Y0 + H + 6, 'PLAN DE MASSE', { fs: 4.2, b: 1 }) + Ln(X0, Y0 + H + 7.4, X0 + 40, Y0 + H + 7.4, .5) + T(X0, Y0 + H + 11.4, `Échelle 1:${sc}`, { fs: 2.6 });
   const tot = sel.reduce((a, x) => a + x.c, 0), Em = emprise(), HS = houseSurf(), z = altSol(s);
   const mid = (y, px, X1) => {
@@ -488,13 +493,14 @@ export function dossierSpecs(opt = popt(), D = {}) {
   if (site()) add('projet', 'DPC1', () => situSheet({ ...opt, situ: true }, F), 0);
   if (site() && D.dpc2) { add('existant', 'DPC2', () => masseSheet(opt, F), 0); add('projet', 'DPC2', () => masseSheet(opt, F), 0) }
   if (has && D.dpc3) add('projet', 'DPC3', () => sectSheet(opt, F));
+  for (const k of ['dpc7', 'dpc8']) if (D[k]) { const x = photoSheet(k, DA(F)); if (x) out.push({ ...x, ph: 'projet', code: PV[k].c, north: 0 }) }
   if (has && D.dpc4) { const fit = ['existant', 'projet'].map(ph => withPhase(ph, () => elevLay(opt, F))).filter(Array.isArray), i0 = [0, 1, 2, 3, 4].find(i => fit.every(f => f[i])), li = i0 == null ? 4 : i0;
     add('existant', 'DPC4', () => elevSheets(opt, F, li)); add('projet', 'DPC4', () => elevSheets(opt, F, li)) }
   return out;
 }
 export function dossierPages(opt = popt(), D = {}) {
   const sp = dossierSpecs(opt, D), N = sp.length;
-  return sp.map((x, i) => withPhase(x.ph, () => sheet(x.north === 0 ? { ...opt, north: 0 } : opt, x.sc, i, N, { ...x.p, code: x.code, ph: x.code === 'DPC1' ? '' : PH_LBL[x.ph] })));
+  return sp.map((x, i) => withPhase(x.ph, () => sheet(x.north === 0 ? { ...opt, north: 0 } : opt, x.sc, i, N, { ...x.p, code: x.code, ph: ['DPC1', 'DPC7', 'DPC8'].includes(x.code) ? '' : PH_LBL[x.ph] })));
 }
 async function savePdf(svgs, fmt, title, file) {
   const F = FMT[fmt] || FMT.A3;
@@ -514,6 +520,7 @@ async function savePdf(svgs, fmt, title, file) {
 /** PDF des plans du dossier de déclaration préalable. */
 export async function downloadDossier(D) {
   const opt = popt(); if (site()) { toast('Chargement du fond de carte…', false); await prepareMaps({ ...opt, situ: true }) }
+  await preparePhotos();
   const svgs = dossierPages(opt, D); if (!svgs.length) { toast('Rien à exporter : situez la maison et tracez ses pièces.', false); return }
   const name = meta().name || 'Ma maison';
   await savePdf(svgs, opt.fmt, `${name} — déclaration préalable, pièces graphiques`, `${name} - Dossier DP - pieces DPC.pdf`);
