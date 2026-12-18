@@ -127,6 +127,14 @@ function winDimsSvg(G, w, u) {
     + dimL(pt(a, w.v), pt(lo, w.v), fm(lo - a), u) + dimL(pt(hi, w.v), pt(b, w.v), fm(b - hi), u);
 }
 /** Accroches du Mètre sur le plan de toiture : coins et bords des pans, des fenêtres, de la maison. */
+/** Point du Mètre : accroches, et depuis le premier point, verrou horizontal / vertical (Maj : angle libre). */
+function mesPt(x, y, t, free) {
+  const a = MES && MES.a && !MES.done ? MES.a : null; if (!a || free) return mesSnap(x, y, t);
+  const dx = x - a[0], dy = y - a[1], ang = Math.abs(Math.atan2(dy, dx) * 180 / Math.PI) % 90; if (Math.hypot(dx, dy) < t || (ang > 8 && ang < 82)) return mesSnap(x, y, t);
+  const h = Math.abs(dx) >= Math.abs(dy), q = mesSnap(h ? x : a[0], h ? a[1] : y, t);
+  // on garde l'axe : seule la coordonnée libre profite de l'accroche
+  return h ? [q[0], a[1]] : [a[0], q[1]];
+}
 function mesSnap(x, y, t) {
   const G = roofGeom(), polys = [];
   if (G) { for (const pn of G.pans) polys.push(pn.P.map(p => [p[0], p[1]])); for (const w of roofWins()) { const cs = winCorners(G, w); if (cs) polys.push(cs.map(p => [p[0], p[1]])) } }
@@ -149,7 +157,7 @@ function mesLen(G, a, b) {
 }
 function mesSvg(G, u) {
   const { a, b } = MES, col = '#2f6fd6'; let o = `<circle cx="${a[0]}" cy="${a[1]}" r="${4 * u}" fill="${col}" pointer-events="none"/>`; if (!b) return o;
-  const L = mesLen(G, a, b), t = L.dr != null && Math.abs(L.dr - L.dp) > .005 ? `${fm(L.dr)} sur le toit · ${fm(L.dp)} en plan` : fm(L.dp);
+  const L = mesLen(G, a, b), t = (MES.typed ? `${MES.typed} ${unit()} ↵ · ` : '') + (L.dr != null && Math.abs(L.dr - L.dp) > .005 ? `${fm(L.dr)} sur le toit · ${fm(L.dp)} en plan` : fm(L.dp));
   return o + dimL(a, b, t, u, col) + `<circle cx="${b[0]}" cy="${b[1]}" r="${4 * u}" fill="${col}" pointer-events="none"/>`;
 }
 /** Outils de la barre du bas en mode toiture. */
@@ -160,7 +168,7 @@ export function roofDock() {
 export function roofHint() {
   return ADD === 'sec' ? 'Tracez le rectangle couvert par ce toit : il s\'aimante aux murs. Faîtage, pente et sens se règlent ensuite dans le panneau.'
     : ADD === 'win' ? 'Touchez un pan de toit pour y poser une fenêtre de toit.'
-    : ADD === 'mes' ? 'Mètre : touchez deux points (coins et bords des pans, des fenêtres, de la maison). Sur un même pan, la longueur est donnée en vraie grandeur le long de la pente.'
+    : ADD === 'mes' ? 'Mètre : touchez un point, visez (il se cale à l\'horizontale ou à la verticale, Maj pour un angle libre), puis touchez le second point ou tapez une longueur et Entrée. Sur un même pan, la longueur est en vraie grandeur le long de la pente.'
     : 'Plan de toiture : touchez un pan pour le régler, glissez-le ou tirez ses poignées. Un pan par volume de la maison (aile, avancée, appentis).';
 }
 export const roofBtn = () => `<div class="lvr roofr"><button data-roofed aria-pressed="${!!S.roofEd}" title="Plan de toiture : formes, pentes, fenêtres de toit">Toit</button><span class="lvc"></span></div>`;
@@ -252,7 +260,7 @@ export function init() {
   pl.addEventListener('pointerdown', e => {
     if (!S.roofEd || S.mode !== 'plan' || S.ro || e.button !== 0) return;
     const [x, y] = at(e), stop = () => { e.stopImmediatePropagation(); e.preventDefault(); try { pl.setPointerCapture(e.pointerId) } catch (_) {} };
-    if (ADD === 'mes') { stop(); const q = mesSnap(x, y, tolU()); MES = !MES || MES.done || !MES.a ? { a: q, b: null } : { ...MES, b: q, done: true }; plan(); return }
+    if (ADD === 'mes') { stop(); const q = mesPt(x, y, tolU(), e.shiftKey); MES = !MES || MES.done || !MES.a ? { a: q, b: null } : { ...MES, b: q, done: true }; plan(); return }
     if (ADD === 'sec') { stop(); const L = snapLists(), t = tolU(), p = [sn(x, L.xs, t), sn(y, L.ys, t)]; dr = { k: 'new', a: p, L, t, r: null }; return }
     if (ADD === 'win') { const G = roofGeom(), pn = G && panAt(G, x, y); if (!pn) return; stop(); const [u, v] = toPan(pn, x, y), id = uid('rw'); saveR({ win: [...roofCfg().win, { id, r: pn.r, pan: pn.li, u: r2(u), v: r2(v), sz: '78x98', ph: newPh() }] }, 'Fenêtre de toit ajoutée'); ADD = null; SEL = id; SELS = null; S.v = { k: 'roof' }; both(); return }
     const h = e.target.closest('[data-rh]');
@@ -264,7 +272,7 @@ export function init() {
     if (SELS || SEL) { SELS = null; SEL = null; sheet(); plan() }
   }, true);
   document.addEventListener('pointermove', e => {
-    if (!dr && ADD === 'mes' && MES && MES.a && !MES.done && S.roofEd && e.target.closest && e.target.closest('#plan')) { const [x, y] = at(e); MES.b = mesSnap(x, y, tolU()); plan(); return }
+    if (!dr && ADD === 'mes' && MES && MES.a && !MES.done && S.roofEd && e.target.closest && e.target.closest('#plan')) { const [x, y] = at(e); MES.b = mesPt(x, y, tolU(), e.shiftKey); plan(); return }
     if (!dr) return; const [x, y] = at(e);
     if (dr.k === 'new') { const p = [sn(x, dr.L.xs, dr.t), sn(y, dr.L.ys, dr.t)], a = dr.a; dr.r = { x0: Math.min(a[0], p[0]), x1: Math.max(a[0], p[0]), y0: Math.min(a[1], p[1]), y1: Math.max(a[1], p[1]) }; plan(); return }
     if (dr.k === 'win') {
@@ -343,6 +351,16 @@ export function init() {
   });
   document.addEventListener('keydown', e => {
     if (!S.roofEd || S.mode !== 'plan' || S.ro || (e.target.closest && e.target.closest('input,textarea,select'))) return;
+    if (ADD === 'mes' && MES && MES.a && !MES.done && MES.b) {
+      // longueur tapée (pavé numérique compris), en vraie grandeur le long du toit sur un même pan, Entrée pour la poser
+      if (/^[0-9]$/.test(e.key) || ((e.key === ',' || e.key === '.' || e.key === 'Decimal') && !/[.,]/.test(MES.typed || ''))) { MES.typed = (MES.typed || '') + (/[0-9]/.test(e.key) ? e.key : ','); e.preventDefault(); e.stopImmediatePropagation(); plan(); return }
+      if (e.key === 'Backspace' && MES.typed) { MES.typed = MES.typed.slice(0, -1); e.preventDefault(); e.stopImmediatePropagation(); plan(); return }
+      if (e.key === 'Enter' && MES.typed) {
+        const v = fromU(MES.typed), a = MES.a, b = MES.b, dp = Math.hypot(b[0] - a[0], b[1] - a[1]); e.preventDefault(); e.stopImmediatePropagation();
+        if (isFinite(v) && v > 0 && dp > 1e-3) { const L = mesLen(roofGeom(), a, b), k = L.dr != null && L.dr > 0 ? dp / L.dr : 1, d = v * k; MES = { a, b: [Math.round((a[0] + (b[0] - a[0]) / dp * d) * 1000) / 1000, Math.round((a[1] + (b[1] - a[1]) / dp * d) * 1000) / 1000], done: true } }
+        else MES.typed = ''; plan(); return
+      }
+    }
     if (e.key === 'Escape' && (ADD || SELS || SEL)) { MES = null; ADD = null; SELS = null; SEL = null; both(); e.stopImmediatePropagation(); return }
     if ((e.key === 'Delete' || e.key === 'Backspace') && (SELS || SEL)) { e.preventDefault(); e.stopImmediatePropagation(); document.querySelector(SEL ? '[data-rfwdel]' : '[data-rsdel]')?.click() }
   }, true);
