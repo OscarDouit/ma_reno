@@ -17,7 +17,8 @@ import { addLevel, delLevel, toolsUI } from './tools';
 import { delWall, endChain } from './walls';
 import { delItem, moveItem, rotItem, selItem } from './items';
 import { delRoom } from './rooms';
-import { facLoops, putShell, shellBelow, shellRect } from './shell';
+import { facLoops, putShell, shellBelow, shellRect, shellRooms } from './shell';
+import { isAttic } from './roof';
 import { shellOf } from './thick';
 import { openRule } from './rules';
 import { V } from './vars';
@@ -156,7 +157,7 @@ document.addEventListener('keydown',e=>{const inF=e.target.matches('input,select
   if(mv){e.preventDefault();const r=C.rooms[S.sel];commit('',()=>put('rooms',{...r,x:r3(r.x+mv[0]*st),y:r3(r.y+mv[1]*st)}))}}
  if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&(e.key==='+'||e.key==='='))zoomAt(1.4);if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&e.key==='-')zoomAt(1/1.4)});
 document.addEventListener('click',e=>{
- const g=e.target.closest('[data-go],[data-task],[data-cyc],[data-new],[data-back],[data-st],[data-rt],[data-dv],[data-del],[data-room],[data-start],[data-sample],[data-addup],[data-adddown],[data-copybelow],[data-picktool],[data-shbelow],[data-shrect],[data-shclear],[data-shfreeze],[data-lvlgo],[data-lvldel],[data-lvldel2],[data-rdel],[data-dup],[data-editplan],[data-wipe],[data-wipe2],[data-dvadd],[data-aiadd],[data-calque],[data-tool2],[data-calok],[data-bghide],[data-bgdel],[data-bgdel2],[data-detect],[data-detstop],[data-adj],[data-okind],[data-oflip],[data-devk],[data-etab],[data-emat],[data-circ],[data-dst],[data-ddup],[data-ddel],[data-cfocus],[data-cdel],[data-cdel2],[data-csug],[data-idt],[data-eauto],[data-gotoelec],[data-pk],[data-pdev],[data-gotoplomb],[data-pmat],[data-oside],[data-opush],[data-ohinge],[data-oview],[data-ocenter],[data-ocorner],[data-odel],[data-odup],[data-pdev3]');
+ const g=e.target.closest('[data-go],[data-task],[data-cyc],[data-new],[data-back],[data-st],[data-rt],[data-dv],[data-del],[data-room],[data-start],[data-sample],[data-addup],[data-adddown],[data-copybelow],[data-picktool],[data-shbelow],[data-shrect],[data-shclear],[data-shroom],[data-shfreeze],[data-lvlgo],[data-lvldel],[data-lvldel2],[data-rdel],[data-dup],[data-editplan],[data-wipe],[data-wipe2],[data-dvadd],[data-aiadd],[data-calque],[data-tool2],[data-calok],[data-bghide],[data-bgdel],[data-bgdel2],[data-detect],[data-detstop],[data-adj],[data-okind],[data-oflip],[data-devk],[data-etab],[data-emat],[data-circ],[data-dst],[data-ddup],[data-ddel],[data-cfocus],[data-cdel],[data-cdel2],[data-csug],[data-idt],[data-eauto],[data-gotoelec],[data-pk],[data-pdev],[data-gotoplomb],[data-pmat],[data-oside],[data-opush],[data-ohinge],[data-oview],[data-ocenter],[data-ocorner],[data-odel],[data-odup],[data-pdev3]');
  if(!g||g.closest('#tools')||g.closest('#plan'))return;const d=g.dataset;
  const ro=()=>{if(S.ro){toast('Lecture seule',false);return true}return false};
  if(d.go!==undefined)go(d.go);
@@ -224,8 +225,9 @@ document.addEventListener('click',e=>{
  else if(d.copybelow!==undefined){const L=levels(),i=L.indexOf(C.levels[S.lvl]),b=L[i-1];if(!b)return;const rs=roomsOf(b.id);if(!rs.length){toast("Le niveau du dessous n'a pas de pièces",false);return}
   S.tool='select';commit(`${pl(rs.length,'pièce')} copiée${rs.length>1?'s':''}`,()=>{if(!shellOf(S.lvl).length&&!roomsOf(S.lvl).length)putShell(S.lvl,shellBelow(S.lvl));rs.forEach(r=>put('rooms',{...r,id:uid('r')+Math.random().toString(36).slice(2,5),lvl:S.lvl,notes:'',floor:'',ph:newPh()}))})}
  else if(d.picktool){const b=document.querySelector(`#tools [data-tool="${d.picktool}"]`);if(b)b.click()}
- else if(d.shbelow!==undefined){const sh=shellBelow(S.lvl);if(!sh.length){toast("Pas de façades à reprendre",false);return}commit('Façades reprises',()=>putShell(S.lvl,sh))}
- else if(d.shrect!==undefined){const w=fromU($('#sh-w').value),dd=fromU($('#sh-d').value);if(!(w>=1&&dd>=1)){toast('Indiquez la largeur et la profondeur intérieures',false);return}commit('Façades ajoutées',()=>putShell(S.lvl,shellRect(r3(w),r3(dd))))}
+ else if(d.shbelow!==undefined){const sh=shellBelow(S.lvl);if(!sh.length){toast("Pas de façades à reprendre",false);return}const at=isAttic(C.levels[S.lvl]);commit(at?'Façades reprises · pièce « Combles » créée':'Façades reprises',()=>{putShell(S.lvl,sh);if(at&&!roomsOf(S.lvl).length)shellRooms(S.lvl,true)})}
+ else if(d.shroom!==undefined){let n=0;commit('',()=>{n=shellRooms(S.lvl,isAttic(C.levels[S.lvl]))});toast(n?(n>1?n+' pièces créées':'Pièce créée'):'Il y a déjà une pièce dans les façades',!!n)}
+ else if(d.shrect!==undefined){const w=fromU($('#sh-w').value),dd=fromU($('#sh-d').value);if(!(w>=1&&dd>=1)){toast('Indiquez la largeur et la profondeur intérieures',false);return}const at=isAttic(C.levels[S.lvl]);commit(at?'Façades ajoutées · pièce « Combles » créée':'Façades ajoutées',()=>{putShell(S.lvl,shellRect(r3(w),r3(dd)));if(at&&!roomsOf(S.lvl).length)shellRooms(S.lvl,true)})}
  else if(d.shclear!==undefined){commit("Façades recalculées d'après les pièces",()=>putShell(S.lvl,null))}
  else if(d.shfreeze!==undefined){const L=facLoops(S.lvl);if(L.length)commit('Façades figées',()=>putShell(S.lvl,L))}
  else if(d.lvlgo){S.lvl=d.lvlgo;S.sel=null;renderAll()}

@@ -365,7 +365,7 @@ export function build3(fit){
  const top=V[V.length-1],det=S.detail&&!N3()&&v3set().length>0,stack=S.explode&&v3set().length!==1,gap=stack?3.4:0;
  const xr=N3(),tr={transparent:true,opacity:.07,depthWrite:false},capM=mat('#2f3239',xr?tr:{}),wallM=mat('#f2ede4',xr?tr:{}),sel=S.sel,Y={},HH={};
  const bb={x0:1e9,z0:1e9,x1:-1e9,z1:-1e9,y0:1e9,y1:-1e9};
- V.forEach((l,i)=>{const y=E[l.id]+i*gap,cut=!xr&&(S.explode||(v3set().length&&l.id===top.id)),H=cut?1.05:(S.roof&&!S.explode&&!v3set().length?atticH(l)??(+l.h||2.5):(+l.h||2.5)),HF=+l.h||2.5,ghost=det&&cut?[1,2,3,4,5,6].map(()=>mat('#e9e2d6',{transparent:true,opacity:.3,depthWrite:false})):null;Y[l.id]=y;HH[l.id]=+l.h||2.5;
+ V.forEach((l,i)=>{const y=E[l.id]+i*gap,cut=!xr&&(S.explode||(v3set().length&&l.id===top.id)),H=cut?1.05:(!S.explode&&!v3set().length?atticH(l)??(+l.h||2.5):(+l.h||2.5)),HF=+l.h||2.5,ghost=det&&cut?[1,2,3,4,5,6].map(()=>mat('#e9e2d6',{transparent:true,opacity:.3,depthWrite:false})):null;Y[l.id]=y;HH[l.id]=+l.h||2.5;
   const TW=wallsOf(l.id),covered=sd=>TW.some(w=>segDist(sd.a,w.a,w.b)<.03&&segDist(sd.b,w.a,w.b)<.03);
   for(const r of roomsOf(l.id)){const cx=r.x+r.w/2,cz=r.y+r.d/2,t=.12,PY=isPoly(r),fm=xr?mat(r.id===sel?'#ff5b1f':'#c9c2b4',{transparent:true,opacity:r.id===sel?.5:.3,depthWrite:false}):mat(r.id===sel?'#ff5b1f':roomColor(r));
    if(PY)floorPoly(r,y,fm);else box(r.w,.16,r.d,fm,cx,y-.08,cz,r.id);

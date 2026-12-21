@@ -11,7 +11,7 @@ import { budgetBlocks, retained, taskBlocks } from './pay';
 import { shellOf, thick } from './thick';
 import { shellBelow } from './shell';
 import { CMB, PLAF, houseSurf, hsp, lowH, roofOut, roomSurf } from './surfaces';
-import { atticH, underRoof } from './roof';
+import { atticH, isAttic, underRoof } from './roof';
 const atticHt=r=>r.lo!=null&&r.lo!==''?+r.lo:(atticH(C.levels[r.lvl])??.8);
 import { checkAll } from './rules';
 import { vCalque } from './calque';
@@ -61,6 +61,7 @@ export function vPlanHome(){
  const lt=rs.filter(r=>r.type!=='exterieur').reduce((a,r)=>a+area(r),0),sh=cl?shellOf(cl.id):[];
  const act=(attrs,ic,c,t,d,cls='')=>`<button class="act${cls}" ${attrs} style="--c:${c}"><i aria-hidden="true">${ic}</i><span><b>${t}</b><small>${d}</small></span></button>`;
  const start=cl&&!rs.length&&!ro?`<h3>Pour commencer</h3><div class="acts">
+  ${sh.length?(isAttic(cl)?act('data-shroom',HI.room,'#ff5b1f','Créer les combles','Une pièce « Combles » dans les façades, avec son plancher',' p'):act('data-shroom',HI.room,'#ff5b1f','Une seule pièce','Tout l\'intérieur des façades, à recouper avec des cloisons',' p')):''}
   ${!sh.length&&shellBelow(cl.id).length?act('data-shbelow',HI.fac,'#ff5b1f','Façades du dessous','Les murs extérieurs, prêts à remplir',' p'):''}
   ${below&&roomsOf(below.id).length?act('data-copybelow',HI.copy,'#3b6fd8','Copier les pièces','Celles de « '+esc(below.n)+' », à modifier'):''}
   ${act('data-picktool="draw"',HI.room,'#1f9d55','Tracer une pièce','Glissez un rectangle sur la grille')}

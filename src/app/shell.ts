@@ -4,7 +4,9 @@
      est bordée de cloisons et reste dans la maison ;
    - reprise du niveau du dessous, ou rectangle saisi, pour partir d'un niveau vide avec ses seules façades ;
    - « Recalculer d'après les pièces » l'efface : les façades suivent à nouveau les pièces. */
-import { C, S, levels, roomsOf, r3 } from './state';
+import { C, S, levels, roomsOf, r3, uid, inRoom, fromPoly } from './state';
+import { labelPt, polyArea } from './geom';
+import { newPh } from './phase';
 import { put } from './save';
 import { shellOf, wallModel } from './thick';
 
@@ -32,3 +34,16 @@ export function shellBelow(lid) {
 }
 /** Rectangle de façades (faces intérieures) de w × d m, coin en (x, y). */
 export const shellRect = (w, d, x = 0, y = 0) => [[[x, y], [r3(x + w), y], [r3(x + w), r3(y + d)], [x, r3(y + d)]]];
+
+/** Façades sans pièce dedans : chaque contour encore vide devient une pièce (des combles sur un niveau de combles).
+    Renvoie le nombre de pièces créées. À appeler dans un commit. */
+export function shellRooms(lid, attic = false) {
+  let n = 0;
+  for (const P of shellOf(lid)) {
+    if (polyArea(P) < .8) continue; const [x, y] = labelPt(P);
+    if (roomsOf(lid).some(r => inRoom(r, x, y))) continue;
+    const k = roomsOf(lid).length + 1;
+    put('rooms', { id: uid('r'), lvl: lid, n: attic ? (k > 1 ? 'Combles ' + k : 'Combles') : 'Pièce ' + k, type: attic ? 'combles' : 'autre', cond: 'renover', ph: newPh(), notes: '', floor: '', ...fromPoly(P) }); n++;
+  }
+  return n;
+}
