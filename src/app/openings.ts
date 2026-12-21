@@ -207,7 +207,7 @@ export function opMesh(o,y,H,det,ob){const b=+o.sill||0,top=Math.min(H,b+(+o.h||
    const hx=c+(lv===2?(i?-1:1):(o.hinge?-1:1))*(lw/2-.08);B(hx,.025,y+b+1.02,.14,fd+.045,.03,DK)}
   if(ext&&k==='entree')B(0,w+.06,y+b+.01,.03,T/2-.02,.18,ST);
   return}
- // portes intérieures : huisserie sur toute l'épaisseur du mur, vantail ouvert à 90° (panneaux moulurés des deux côtés, poignée)
+ // portes intérieures : huisserie sur toute l'épaisseur du mur, vantail ouvert jusqu'au mur, sur paumelles (panneaux moulurés des deux côtés, poignée)
  if(K.sym==='leaf1'||K.sym==='leaf2'){const s=o.side||1,lm=FM,pm=mat(fc,{roughness:.5}),hk=mat('#9a9ea4',{roughness:.3,metalness:.7}),tt=Math.max(.1,T)+.02,jw=.045,lt=.04,hl=top-b-.015,yl=y+b+hl/2;
   B(-w/2+jw/2,jw,yc,hh,0,tt,lm);B(w/2-jw/2,jw,yc,hh,0,tt,lm);B(0,w,y+top-jw/2,jw,0,tt,lm);
   // vantail ouvert au plus large : on le fait tourner depuis 90° jusqu'à toucher un mur (au plus ~178°, à plat contre son propre mur)
@@ -217,10 +217,12 @@ export function opMesh(o,y,H,det,ob){const b=+o.sill||0,top=Math.min(H,b+(+o.h||
    const fits=ph=>{if(!R)return false;const{d,q}=frame_(ph);for(let k=1;k<=8;k++){const a=len*k/8;for(const b of[.004,lt+.012]){const x=H0[0]+d[0]*a+q[0]*b,z=H0[1]+d[1]*a+q[1]*b;if(!inPoly(R,x,z))return false}}return true};
    let ph=Math.PI/2;if(R)for(let g=92;g<=178;g+=2){const t=g*Math.PI/180;if(fits(t))ph=t;else break}
    const{d,q}=frame_(ph),ry=Math.atan2(-d[1],d[0]),C0=[H0[0]+q[0]*lt/2,H0[1]+q[1]*lt/2],put=(a,b,y0,sa,sy,sb,m)=>rbox(sa,sy,sb,m,C0[0]+d[0]*a+q[0]*b,y0,C0[1]+d[1]*a+q[1]*b,ry);
-   put(len/2,0,yl,len,hl,lt,lm);
+   put(len/2-.008,0,yl,len+.016,hl,lt,lm); // le chant côté paumelles entre un peu dans le montant : pas de liseré de jour
    for(const f of[-1,1]){for(const[py,pp]of[[.27,.36],[.71,.4]])put(len/2,f*(lt/2+.004),y+b+hl*py,len*.62,hl*pp*.86,.008,pm);
-    put(len-.07,f*(lt/2+.03),y+b+1.02,.025,.025,.06,hk);put(len-.115,f*(lt/2+.035),y+b+1.02,.11,.022,.012,hk)}};
-  const iw=w-2*jw;if(K.sym==='leaf2'){leaf(-w/2+jw+.02,iw/2-.01);leaf(w/2-jw-.02,iw/2-.01)}else leaf((o.hinge?1:-1)*(w/2-jw-.02),iw-.01)}}
+    put(len-.07,f*(lt/2+.03),y+b+1.02,.025,.025,.06,hk);put(len-.115,f*(lt/2+.035),y+b+1.02,.11,.022,.012,hk)}
+   // paumelles : l'axe est au ras du montant (pas de jour entre montant et vantail), nœuds métalliques + lame sur le chant
+   for(const hy of hl>1.6?[.18,hl/2,hl-.22]:[.18,hl-.22]){put(.003,-lt/2,y+b+hy,.02,.11,.02,hk);put(.006,0,y+b+hy,.012,.1,lt+.002,hk)}};
+  const iw=w-2*jw;if(K.sym==='leaf2'){leaf(-w/2+jw,iw/2-.004);leaf(w/2-jw,iw/2-.004)}else leaf((o.hinge?1:-1)*(w/2-jw),iw-.006)}}
 
 /** Statut de l'ouverture : existante (conservée, à reprendre, à remplacer, à supprimer) ou à créer. */
 function phBlock(o){const ph=opPh(o);
