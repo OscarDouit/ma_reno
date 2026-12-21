@@ -8,9 +8,10 @@
      plafond blanc par défaut dans les pièces sans plafond choisi. */
 import * as THREE from 'three';
 import { C, S, esc, elevs, levels, roomsOf, rlabel, inRoom } from './state';
-import { G3, build3, render3, roomOf } from './scene3d';
+import { G3, build3, render3, roomOf, mat } from './scene3d';
+import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import { pill } from './phase';
-import { OK, opens } from './openings';
+import { OK, opens, wallSide } from './openings';
 
 const EYE = 1.6, FMIN = 40, FMAX = 110;
 /** Champ de vision (dézoomer = angle plus large), retenu d'une visite à l'autre. */
@@ -85,8 +86,11 @@ export function enterWalk(rid) {
     S.view3 = 'all'; S.explode = false; S.detail = false; S.roof = true; S.sel = null;
     G3.ctl.enabled = false; G3.cam.fov = fovW; G3.cam.near = .05; G3.cam.updateProjectionMatrix();
     // éclairage intérieur : le ciel (sans ombre) éclaire déjà les pièces, on le baisse et on ajoute une lampe qui suit le regard
-    const hemi = G3.sc.children.find(o => o.isHemisphereLight); saved.hemi = hemi && hemi.intensity; if (hemi) hemi.intensity = .34 * Math.PI;
-    light = new THREE.PointLight(0xfff0dc, 1.15 * Math.PI, 16, .6); amb = new THREE.AmbientLight(0xffffff, .14 * Math.PI); G3.sc.add(light); G3.sc.add(amb);
+    const hemi = G3.sc.children.find(o => o.isHemisphereLight); saved.hemi = hemi && hemi.intensity; if (hemi) hemi.intensity = .32 * Math.PI;
+    // jour : soleil plus fort (taches de lumière par les fenêtres), vitrages lumineux
+    saved.sun = G3.dl.intensity; G3.dl.intensity = 1.05 * Math.PI;
+    const gm = glassM(); saved.gl = [gm.emissive.getHex(), gm.emissiveIntensity, gm.opacity]; gm.emissive.set(0xdcebff); gm.emissiveIntensity = .55; gm.opacity = .22;
+    light = new THREE.PointLight(0xfff0dc, .6 * Math.PI, 16, .6); amb = new THREE.AmbientLight(0xffffff, .1 * Math.PI); G3.sc.add(light); G3.sc.add(amb);
     S.walk = { rid };
     import('./tools').then(m => m.toolsUI());
   }
@@ -95,6 +99,7 @@ export function enterWalk(rid) {
 export function exitWalk(rebuild = true) {
   if (!S.walk) return; S.walk = null; cancelAnimationFrame(anim);
   if (light) { G3.sc.remove(light); G3.sc.remove(amb); light = amb = null }
+  clearWins(); if (saved) { if (saved.sun != null) G3.dl.intensity = saved.sun; if (saved.gl) { const gm = glassM(); gm.emissive.setHex(saved.gl[0]); gm.emissiveIntensity = saved.gl[1]; gm.opacity = saved.gl[2] } }
   G3.ctl.enabled = true; if (saved) { const hemi = G3.sc.children.find(o => o.isHemisphereLight); if (hemi && saved.hemi != null) hemi.intensity = saved.hemi; G3.cam.fov = saved.fov; G3.cam.near = .1; G3.cam.updateProjectionMatrix(); G3.cam.position.copy(saved.pos); G3.ctl.target.copy(saved.tgt); Object.assign(S, { view3: saved.view3, explode: saved.explode, detail: saved.detail, roof: saved.roof }); G3.ctl.update() }
   saved = null; if (rebuild) import('./tools').then(m => { m.toolsUI(); build3() });
 }
@@ -105,7 +110,23 @@ export function walkBar() {
   return `<div class="tz-top walkb"><div class="grp" role="group" aria-label="Visite"><span class="wlab">Visite</span>${pill('walkr', opts, r ? r.id : '')}<span class="wz" role="group" aria-label="Zoom"><button data-wfov="-1" title="Dézoomer (voir plus large)" aria-label="Dézoomer"${fovW >= FMAX ? ' disabled' : ''}>−</button><button data-wfov="1" title="Zoomer" aria-label="Zoomer"${fovW <= FMIN ? ' disabled' : ''}>+</button></span><button data-walkx class="wx">Quitter</button></div></div>
   <p class="walkh">Glissez pour regarder · touchez le sol pour y aller · molette, flèches ou ZQSD pour marcher · pincer, Ctrl + molette ou − / + pour (dé)zoomer</p>`;
 }
-function bar() { const t = document.querySelector('#tools'); if (t && S.walk && S.mode === '3d') { const p = t.querySelector('[data-pmk="walkr"]'), r = C.rooms[S.walk.rid]; if (p && r) p.textContent = r.n } }
+/** Lumière du jour : une source douce sur chaque fenêtre de la pièce, tournée vers l'intérieur. */
+let wins = [], winRid = null, rectInit = false;
+const glassM = () => mat('#9cc3d5', { transparent: true, opacity: .38, roughness: .06, metalness: .15 });
+function clearWins() { for (const l of wins) G3.sc.remove(l); wins = []; winRid = null }
+function daylight() {
+  const r = S.walk && C.rooms[S.walk.rid]; if (!r || r.id === winRid) return; clearWins(); winRid = r.id;
+  if (!rectInit) { RectAreaLightUniformsLib.init(); rectInit = true }
+  const y0 = floorY(r);
+  for (const o of opens(r.lvl)) {
+    const K = OK[o.kind] || {}; if (!K.glass || !K.ext || !wallSide(o, r)) continue;
+    const h = o.dir === 'h', w = +o.w || K.w, hh = +o.h || K.h, sill = o.sill != null && o.sill !== '' ? +o.sill : K.s;
+    let n = h ? [0, 1] : [1, 0]; if (!inRoom(r, o.x + n[0] * .35, o.y + n[1] * .35)) n = [-n[0], -n[1]];
+    const L = new THREE.RectAreaLight(0xeef4ff, .9 * Math.PI, w, hh), p = new THREE.Vector3(o.x + n[0] * .3, y0 + sill + hh / 2, o.y + n[1] * .3);
+    L.position.copy(p); L.lookAt(p.x + n[0], p.y, p.z + n[1]); G3.sc.add(L); wins.push(L);
+  }
+}
+function bar() { daylight(); const t = document.querySelector('#tools'); if (t && S.walk && S.mode === '3d') { const p = t.querySelector('[data-pmk="walkr"]'), r = C.rooms[S.walk.rid]; if (p && r) p.textContent = r.n } }
 
 /** Aller jusqu'au point touché du sol, en douceur. */
 function goTo(p) {

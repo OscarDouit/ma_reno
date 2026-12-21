@@ -103,7 +103,7 @@ export const axOf=(a,b)=>Math.abs(a[0]-b[0])>.001?0:Math.abs(a[2]-b[2])>.001?2:1
 // Performances : les tronçons (câbles, tuyaux, coudes) d'un même matériau sont regroupés
 // en un seul objet instancié (InstancedMesh) : quelques appels de dessin au lieu de milliers d'objets.
 function ibAdd(geo,m,net,room,sh){const k=geo.uuid+(Array.isArray(m)?m.map(x=>x.uuid).join():m.uuid);let b=IB.get(k);if(!b){b={geo,m,mx:[],nets:[],rooms:[],sh:!!sh};IB.set(k,b)}DUM.updateMatrix();b.mx.push(DUM.matrix.clone());b.nets.push(net||null);b.rooms.push(room||null)}
-export function ibFlush(){for(const b of IB.values()){const im=new THREE.InstancedMesh(b.geo,b.m,b.mx.length);b.mx.forEach((x,i)=>im.setMatrixAt(i,x));im.instanceMatrix.needsUpdate=true;im.computeBoundingSphere();im.userData.nets=b.nets;im.userData.rooms=b.rooms;im.castShadow=im.receiveShadow=b.sh;G3.grp.add(im)}IB.clear()}
+export function ibFlush(){for(const b of IB.values()){const im=new THREE.InstancedMesh(b.geo,b.m,b.mx.length);b.mx.forEach((x,i)=>im.setMatrixAt(i,x));im.instanceMatrix.needsUpdate=true;im.computeBoundingSphere();im.userData.nets=b.nets;im.userData.rooms=b.rooms;im.receiveShadow=b.sh;im.castShadow=b.sh&&!(!Array.isArray(b.m)&&b.m.transparent);/* vitrages, garde-corps vitrés : le soleil passe */G3.grp.add(im)}IB.clear()}
 export const netOf=h=>h.object.userData.net||(h.object.userData.nets&&h.instanceId!=null?h.object.userData.nets[h.instanceId]:null);
 export function rod(a,b,r,m,net){const k=axOf(a,b),L=Math.abs(a[k]-b[k]);if(L<.002)return;DUM.rotation.set(k===2?Math.PI/2:0,0,k===0?Math.PI/2:0);DUM.scale.set(r,L,r);
  DUM.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);ibAdd(ug().c,m,net)}
