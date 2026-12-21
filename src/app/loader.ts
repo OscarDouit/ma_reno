@@ -79,3 +79,18 @@ export function loaderHtml(msg: string): string {
   <p>${msg}</p>
  </div>`;
 }
+
+/** Travail lourd (construction 3D) : affiche d'abord le chargement sur la scène, le laisse se peindre,
+    puis lance fn et retire le chargement. L'animation (CSS, sur le compositeur) continue pendant le calcul. */
+let busyN = 0;
+export function busy(msg: string, fn: () => void): void {
+  const st = document.getElementById('stage'); if (!st) { fn(); return }
+  let el = document.getElementById('busy');
+  if (!el) { el = document.createElement('div'); el.id = 'busy'; el.className = 'empty busy'; el.setAttribute('role', 'status'); st.appendChild(el) }
+  el.innerHTML = loaderHtml(msg); el.hidden = false; const n = ++busyN;
+  requestAnimationFrame(() => setTimeout(() => {
+    try { fn() } finally { if (n === busyN) requestAnimationFrame(() => { if (n === busyN) el!.hidden = true }) }
+  }, 0));
+}
+/** Onglet du haut mis à jour tout de suite, avant le chargement. */
+export function navCur(name: string): void { document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', String((b as HTMLElement).dataset.go === name))) }

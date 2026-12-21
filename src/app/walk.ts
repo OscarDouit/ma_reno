@@ -14,6 +14,7 @@ import { pill } from './phase';
 import { OK, opens, wallSide } from './openings';
 import { roofGeomC, roofWins } from './roof';
 import { netPts } from './thick';
+import { busy, navCur } from './loader';
 
 const EYE = 1.6, FMIN = 40, FMAX = 110;
 /** Champ de vision (dézoomer = angle plus large), retenu d'une visite à l'autre. */
@@ -193,9 +194,9 @@ export function init() {
   document.addEventListener('keyup', e => { const k = KM[e.code]; if (k) keys.delete(k) });
   addEventListener('blur', () => keys.clear());
   document.addEventListener('click', e => {
-    const w = e.target.closest('[data-walk]'); if (w) { const rid = w.dataset.walk || (S.sel && C.rooms[S.sel] ? S.sel : bigRoom()); if (!rid) return; if (S.mode !== '3d') { S.mode = '3d'; import('./panels').then(m => { m.renderAll(); enterWalk(rid) }) } else enterWalk(rid); return }
+    const w = e.target.closest('[data-walk]'); if (w) { const rid = w.dataset.walk || (S.sel && C.rooms[S.sel] ? S.sel : bigRoom()); if (!rid) return; if (S.mode !== '3d') { navCur('maison'); import('./panels').then(m => busy('Préparation de la visite…', () => { S.mode = '3d'; m.renderAll('skip'); enterWalk(rid) })) } else busy('Préparation de la visite…', () => enterWalk(rid)); return }
     const o = e.target.closest('[data-walkr]'); if (o && S.walk) { walkTo(o.dataset.walkr); return }
-    if (e.target.closest('[data-walkx]')) { exitWalk(); return }
+    if (e.target.closest('[data-walkx]')) { busy('Retour à la vue d\'ensemble…', () => { exitWalk(false); import('./tools').then(m => m.toolsUI()); build3() }); return }
     const z = e.target.closest('[data-wfov]'); if (z && S.walk) { setFov(fovW - 12 * +z.dataset.wfov); return }
     // quitter la 3D par la navigation : la visite s'arrête
     if (S.walk && e.target.closest('[data-go]')) exitWalk(false);

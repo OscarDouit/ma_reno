@@ -267,7 +267,8 @@ export function emptyUI(){const e=$('#empty');
  if(S.mode==='3d'&&!G3.ok){e.hidden=false;e.innerHTML='<div><h2>La 3D ne peut pas s\'afficher</h2><p>Ce navigateur ne permet pas la 3D ici. Le plan, le planning et le budget fonctionnent normalement.</p><button class="b" data-go="plan">Aller au plan</button></div>';return}
  e.hidden=true;
 }
-export function renderAll(){
+/** b3 : true = recadrer la vue 3D, 'skip' = ne pas reconstruire la 3D (l'appelant s'en charge). */
+export function renderAll(b3?){
  if(S.ready&&levels().length&&!C.levels[S.lvl]){const L=levels();S.lvl=(L.find(l=>l.ground)||L[0]).id}
  if(S.sel&&!C.rooms[S.sel]){S.sel=null;if(S.v.k==='room')S.v={k:'home'}}
  if(S.selD&&!C[DC()][S.selD]){S.selD=null;if(S.v.k==='dev')S.v={k:'home'}}if(S.circFocus&&!C.circuits[S.circFocus])S.circFocus=null;
@@ -275,7 +276,7 @@ export function renderAll(){
  $('#stage').classList.toggle('d3',S.mode==='3d');
  $('#plan').style.display=S.mode==='plan'?'block':'none';$('#three').hidden=S.mode!=='3d';
  emptyUI();toolsUI();scrub();
- if(S.mode==='plan'){$('#labels').innerHTML='';drawPlan()}else{init3();size3();build3()}
+ if(S.mode==='plan'){$('#labels').innerHTML='';drawPlan()}else{init3();size3();if(b3!=='skip')build3(b3===true)}
  safeSheet();
 }
 

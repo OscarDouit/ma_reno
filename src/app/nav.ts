@@ -7,6 +7,7 @@ import { applyCal, detect, importBg, newRoom, openCalque, setLayer } from './cal
 import { CT, EK, autoCirc, autoGroups, cMax, cPts, cdevs, devPos, devs, grpType, isPoint, newCircuit, suggest } from './elec';
 import { OK, opGeo, opens, pushLeft, setDist } from './openings';
 import { pl, renderAll, sheet } from './panels';
+import { busy, navCur } from './loader';
 import { drawPlan, fitPlan, panBy, zoomAt } from './plan';
 import { DC, NET, PK, PL, pPos, pdevs } from './plomb';
 import { GRID, NXT, TODAY, TYPES } from './ref';
@@ -30,7 +31,8 @@ export function go(name,push=true){
  const t=VIEWS[name]||VIEWS.plan,was=S.mode;S.mode=t.mode;S.v={k:t.v};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';
  if(t.v==='home'&&S.sel&&C.rooms[S.sel])S.v={k:'room',id:S.sel};
  if(push&&location.hash.slice(1)!==name){try{history.pushState(null,'','#'+name)}catch(e){}}
- renderAll();if(was!==S.mode&&S.mode==='3d')build3(true);$('#sheet').scrollTop=0}
+ if(was!==S.mode&&S.mode==='3d'){navCur(name);busy('Construction de la maison en 3D…',()=>{renderAll(true);$('#sheet').scrollTop=0});return}
+ renderAll();$('#sheet').scrollTop=0}
 export function backTo(){const v=S.v;S.confirm=null;
  if(v.k==='site'){S.v={k:'print'};sheet();$('#sheet').scrollTop=0;return}
  if(v.k==='board'){S.v={k:'planning'};sheet();$('#sheet').scrollTop=0;return}
