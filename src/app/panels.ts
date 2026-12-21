@@ -13,6 +13,8 @@ import { shellBelow } from './shell';
 import { CMB, PLAF, houseSurf, hsp, lowH, roofOut, roomSurf } from './surfaces';
 import { atticH, isAttic, underRoof } from './roof';
 import { finBlock } from './finish';
+/** Pièce d'un niveau supérieur au-dessus du centre de la pièce r (rampants sous un étage = sans doute une erreur). */
+const roomAbove=r=>{const L=levels(),i=L.findIndex(l=>l.id===r.lvl),[x,y]=rlabel(r);for(const l of L.slice(i+1))for(const q of roomsOf(l.id))if(q.type!=='exterieur'&&inRoom(q,x,y))return q;return null};
 const atticHt=r=>r.lo!=null&&r.lo!==''?+r.lo:(atticH(C.levels[r.lvl])??.8);
 import { checkAll } from './rules';
 import { vCalque } from './calque';
@@ -26,7 +28,7 @@ import { DC, NET, PL, vPMat, vPdev, vPlomb } from './plomb';
 import { PH_R, inState, phRow, pillL } from './phase';
 import { COND, DAY, DPE, LOTS, STL, TODAY, TYPES } from './ref';
 import { G3, build3, init3, size3, vNet3 } from './scene3d';
-import { $, C, S, UNITS, end, esc, eur, fd, fmtN, isPoly, levels, lvlName, m2, meta, mm, pd, roomsOf, setUnit, tasks, toU, unit, ust } from './state';
+import { $, C, S, UNITS, end, esc, eur, fd, fmtN, isPoly, inRoom, levels, lvlName, m2, meta, mm, pd, rlabel, roomsOf, setUnit, tasks, toU, unit, ust } from './state';
 import { IC, toolsUI } from './tools';
 import { toast } from './save';
 import { loaderHtml } from './loader';
@@ -116,6 +118,7 @@ function surfBlock(r){if(r.type==='exterieur')return'';const S0=roomSurf(r),ro=S
  <p class="note">Hauteurs calculées d'après le plan de toiture : modifiez la pente ou la base du toit pour les changer.</p>`:`<div class="fg"><label>${r.plaf?'Hauteur au faîtage':'Hauteur sous plafond'}${num('hsp',hsp(r),1,8)}</label>
   <label>Plafond<select class="f" data-rf="plaf"${ro}>${Object.entries(PLAF).map(([k,v])=>`<option value="${k}"${k===(r.plaf||'')?' selected':''}>${esc(v)}</option>`).join('')}</select></label>
   ${r.plaf?`<label>Hauteur au pied du rampant${num('lo',lowH(r),0,8)}</label><span></span>`:''}
+  ${r.plaf&&roomAbove(r)?`<p class="note" style="grid-column:1/-1;color:#b3261e">« ${esc(roomAbove(r).n)} » est juste au-dessus : des rampants ici sont inhabituels. Choisissez « Plat » si c'est une erreur.</p>`:''}
   ${cmbSel}</div>`}
  <div class="facts f3" style="margin-top:12px"><div>Surface nette<b>${m2(S0.net)}</b></div><div>Habitable<b>${m2(S0.hab)}</b></div><div>De plancher<b>${m2(S0.sdp)}</b></div></div>
  <p class="note">${[S0.why,S0.whyP,S0.low>.05?`${m2(S0.low)} sous 1,80 m de hauteur, non comptés`:''].filter(Boolean).map(esc).join(' · ')||'Toute la surface compte.'}</p>`}
