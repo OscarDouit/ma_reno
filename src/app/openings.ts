@@ -205,9 +205,15 @@ export function opMesh(o,y,H,det,ob){const b=+o.sill||0,top=Math.min(H,b+(+o.h||
    const hx=c+(lv===2?(i?-1:1):(o.hinge?-1:1))*(lw/2-.08);B(hx,.025,y+b+1.02,.14,fd+.045,.03,DK)}
   if(ext&&k==='entree')B(0,w+.06,y+b+.01,.03,T/2-.02,.18,ST);
   return}
- if(det&&(K.sym==='leaf1'&&k!=='entree'||K.sym==='leaf2')){const s=o.side||1,lm=mat(sel?'#ff5b1f':'#d9cbb0',{roughness:.7});
-  const leaf=(at,len)=>h?box(.035,top-b,len,lm,o.x+at,yc,o.y+s*len/2):box(len,top-b,.035,lm,o.x+s*len/2,yc,o.y+at);
-  if(K.sym==='leaf2'){leaf(-w/2+.02,w/2);leaf(w/2-.02,w/2)}else leaf((o.hinge?1:-1)*(w/2-.02),w-.04)}}
+ // portes intérieures : huisserie sur toute l'épaisseur du mur, vantail ouvert à 90° (panneaux moulurés des deux côtés, poignée)
+ if(K.sym==='leaf1'||K.sym==='leaf2'){const s=o.side||1,lm=FM,pm=mat(fc,{roughness:.5}),hk=mat('#9a9ea4',{roughness:.3,metalness:.7}),tt=Math.max(.1,T)+.02,jw=.045,lt=.04,hl=top-b-.015,yl=y+b+hl/2;
+  B(-w/2+jw/2,jw,yc,hh,0,tt,lm);B(w/2-jw/2,jw,yc,hh,0,tt,lm);B(0,w,y+top-jw/2,jw,0,tt,lm);
+  // vantail ouvert : charnière à « at » sur la face du mur côté ouverture, posé perpendiculairement au mur
+  const leaf=(at,len,dir)=>{const off=s*(tt/2),X=(u,v)=>h?o.x+at+u:o.x+off+s*v,Z=(u,v)=>h?o.y+off+s*v:o.y+at+u,bx=(u,v,y0,su,sv,sh,m)=>h?box(su,sh,sv,m,X(u,v),y0,Z(u,v)):box(sv,sh,su,m,X(u,v),y0,Z(u,v));
+   bx(0,len/2,yl,lt,len,hl,lm);
+   for(const f of[-1,1]){for(const[py,ph]of[[.27,.36],[.71,.4]])bx(f*(lt/2+.004),len/2,y+b+hl*py,.008,len*.62,hl*ph*.86,pm);
+    bx(f*(lt/2+.03),len-.07,y+b+1.02,.06,.025,.025,hk);bx(f*(lt/2+.035),len-.115,y+b+1.02,.012,.11,.022,hk)}};
+  const iw=w-2*jw;if(K.sym==='leaf2'){leaf(-w/2+jw+.02,iw/2-.01,1);leaf(w/2-jw-.02,iw/2-.01,-1)}else leaf((o.hinge?1:-1)*(w/2-jw-.02),iw-.01,0)}}
 
 /** Statut de l'ouverture : existante (conservée, à reprendre, à remplacer, à supprimer) ou à créer. */
 function phBlock(o){const ph=opPh(o);

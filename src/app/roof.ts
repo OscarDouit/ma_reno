@@ -34,6 +34,11 @@ export const matCol = (k, t) => (okTei(k, t) ? RTEI[t] : RMATS[k] || RMATS.ardoi
 export const secMatP = x => x.matP || x.mat;
 export const secTeiP = x => x.teiP || (x.matP && x.matP !== x.mat ? '' : x.tei || '');
 const secChg = x => (x.matP && x.matP !== x.mat) || (x.teiP && x.teiP !== (x.tei || ''));
+/** Occultation d'une fenêtre de toit. */
+export const RSHUT = { '': 'Non précisé', aucun: 'Aucune', roulant: 'Volet roulant extérieur', pare: 'Store pare-soleil extérieur', store: 'Store intérieur occultant' };
+/** Teinte intérieure par défaut selon le matériau (codes de OCOL) ; habillage extérieur gris (standard des fabricants). */
+export const rwColIn = w => w.col || (w.mat === 'bois' || w.mat === 'mixte' ? 'bois' : w.mat === 'alu' || w.mat === 'acier' ? '7016' : '9016');
+export const rwColOut = w => w.colE || '7022';
 export const RWIN = { '55x78': [.55, .78], '78x98': [.78, .98], '78x118': [.78, 1.18], '78x140': [.78, 1.4], '114x118': [1.14, 1.18], '134x98': [1.34, .98] };
 /** Dimensions d'une fenêtre de toit (largeur, hauteur le long de la pente), tailles du commerce ou sur mesure (sz 'sur', cw / ch en m). */
 export const winDims = w => w && w.sz === 'sur' ? [Math.min(2.5, Math.max(.3, +w.cw || .78)), Math.min(2.5, Math.max(.3, +w.ch || .98))] : RWIN[w && w.sz] || RWIN['78x98'];

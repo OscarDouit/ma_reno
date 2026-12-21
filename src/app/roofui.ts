@@ -10,8 +10,9 @@
 import { S, esc, elevs, levels, meta, roomsOf, rpts, uid, toU, fromU, unit, ust } from './state';
 import { commit, put } from './save';
 import { PH_COL, newPh, phase, pillL } from './phase';
-import { RMATS, RTEI, matCol, matTxt, roofTeis, secMatP, secTeiP, RTYPES, RWIN, ROOFLIVE, atticH, baseZ, topLevel, mainSec, panAt, roofCfg, roofChanges, roofDrawn, roofGeom, roofSecs, roofWins, toPan, winCorners, fromPan, winDims, winLabel, winPos, winMove, zOn } from './roof';
+import { RMATS, RTEI, RSHUT, rwColIn, matCol, matTxt, roofTeis, secMatP, secTeiP, RTYPES, RWIN, ROOFLIVE, atticH, baseZ, topLevel, mainSec, panAt, roofCfg, roofChanges, roofDrawn, roofGeom, roofSecs, roofWins, toPan, winCorners, fromPan, winDims, winLabel, winPos, winMove, zOn } from './roof';
 import { wallModel } from './thick';
+import { OCOL, OGLZ, OMAT } from './openings';
 import { footprintPlan } from './site';
 import { show } from './display';
 const pl = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
@@ -252,6 +253,10 @@ function winEd(w) {
   return `<div class="rse"><div class="rseh"><b>Fenêtre de toit ${winLabel(w)} cm</b><button class="lnk" data-rwsel>Fermer</button></div>
   <div class="pills">${pillL('Taille', 'rfw', sizes, 'sz:' + (w.sz || '78x98'))}</div>
   ${w.sz === 'sur' ? `<div class="fg"><label>Largeur${lin('data-rfwn="cw"', cw, .3)}</label><label>Hauteur (le long de la pente)${lin('data-rfwn="ch"', ch, .3)}</label></div>` : '<p class="note" style="margin:0 0 8px">Tailles courantes des fenêtres de toit (largeur × hauteur, en cm). Pour une autre taille, choisissez « Sur mesure ».</p>'}
+  <p class="ntl" style="margin-top:10px">Menuiserie</p>
+  <div class="pills">${pillL('Matériau', 'rfw', Object.entries(OMAT).map(([k, n]) => ['mat:' + k, n]), 'mat:' + (w.mat || ''))}${pillL('Vitrage', 'rfw', Object.entries(OGLZ).map(([k, n]) => ['glz:' + k, n]), 'glz:' + (w.glz || ''))}</div>
+  <div class="pills">${pillL('Teinte intérieure', 'rfw', [['col:', 'Selon le matériau (' + ((OCOL.find(c => c[0] === rwColIn({ ...w, col: '' })) || [])[1] || '') + ')'], ...OCOL.map(c => ['col:' + c[0], c[1], c[2]])], 'col:' + (w.col || ''))}${pillL('Habillage extérieur', 'rfw', [['colE:', 'Gris terre d\'ombre (standard)'], ...OCOL.map(c => ['colE:' + c[0], c[1], c[2]])], 'colE:' + (w.colE || ''))}</div>
+  <div class="pills">${pillL('Occultation', 'rfw', Object.entries(RSHUT).map(([k, n]) => ['shut:' + k, n]), 'shut:' + (w.shut || ''))}${w.shut && w.shut !== 'aucun' ? pillL('Teinte', 'rfw', [['colV:', 'Comme l\'habillage'], ...OCOL.map(c => ['colV:' + c[0], c[1], c[2]])], 'colV:' + (w.colV || '')) : ''}</div>
   ${P ? `<p class="ntl" style="margin-top:10px">Position sur le pan <small>(vraie grandeur, le long du toit)</small></p>
   <div class="fg"><label>Depuis l'égout${lin('data-rfwp="eave"', P.eave)}</label><label>Jusqu'au faîtage${lin('data-rfwp="ridge"', P.ridge)}</label>
   <label>Depuis la rive gauche${lin('data-rfwp="left"', P.left)}</label><label>Depuis la rive droite${lin('data-rfwp="right"', P.right)}</label></div>

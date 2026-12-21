@@ -4,7 +4,7 @@ import { area, roomCat, roomColor, roomWork } from './derive';
 import { isStair, itemsOf, stairOf, stairsOf } from './items';
 import { PMAT, PROF, beamW, beamWall } from './struct';
 import { EK, ccol, cdevs, circs, devs, fr, live, roomAt, tab, ucol } from './elec';
-import { onWall, opMesh, opens, wallRun } from './openings';
+import { colHex, onWall, opMesh, opens, wallRun } from './openings';
 import { back, pl, sheet } from './panels';
 import { drawPlan } from './plan';
 import { PK, ROT, pBack, pCalc, pNear, pNet, pdevs, plive } from './plomb';
@@ -20,7 +20,7 @@ import { toolsUI } from './tools';
 import { WT, wallOpens, wallUnder, wallsOf, wlen } from './walls';
 import { V } from './vars';
 import * as TX from './tex';
-import { underRoof, roofGeomC } from './roof';
+import { underRoof, roofGeomC, rwColIn, rwColOut } from './roof';
 import { RMATS, atticH, matCol, roofGeom, roofMat, roofTei, roofWins, winCorners } from './roof';
 
 export const G3={ok:true};
@@ -318,11 +318,12 @@ function finRoom(r,y,H,ops,floor,ceil){const P=netPts(r);if(P.length<3)return;
   // fenêtres de toit au-dessus de la pièce : trémie dans le plafond, ébrasement plâtré, cadre intérieur blanc, vitrage (ciel)
   if(RG)for(const w of roofWins()){const B=rwBasis(RG,w);if(!B||!inRoom(r,B.o.x,B.o.z))continue;const{u,v,n}=B,I=B.P.map(p=>p.clone().addScaledVector(n,-.02)),F=I.map(p=>[p.x,p.z]);
    F.sg=Math.sign(F.reduce((a,p,i)=>{const q=F[(i+1)%4];return a+p[0]*q[1]-q[0]*p[1]},0))||1;RW.push(F);
-   const RV=mat('#ecebe6',{side:THREE.DoubleSide,roughness:.95}),WF=mat('#f3f1ec',{roughness:.5}),SKY=new THREE.MeshBasicMaterial({color:0xd6ebf8,side:THREE.DoubleSide});
+   const RV=mat('#ecebe6',{side:THREE.DoubleSide,roughness:.95}),WF=mat(colHex(rwColIn(w)),{roughness:/^(bois|chene)$/.test(rwColIn(w))?.7:.5}),SKY=new THREE.MeshBasicMaterial({color:0xd6ebf8,side:THREE.DoubleSide});
    for(let e=0;e<4;e++){const a=I[e],b=I[(e+1)%4],ya=y+hz(a.x,a.z)-.005,yb=y+hz(b.x,b.z)-.005;if(a.y-ya<.005&&b.y-yb<.005)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([a.x,ya,a.z,b.x,yb,b.z,b.x,b.y,b.z,a.x,ya,a.z,b.x,b.y,b.z,a.x,a.y,a.z],3));g.computeVertexNormals();const m=new THREE.Mesh(g,RV);m.receiveShadow=true;m.userData.room=r.id;G3.grp.add(m)}
    const W=B.W,H=B.H,fw=.07,c=I.reduce((a,p)=>a.add(p),new THREE.Vector3()).multiplyScalar(.25),q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(u,v,n)),bx=(du,dv,dn,su,sv,sn,m)=>{const o=new THREE.Mesh(geo('box1',()=>new THREE.BoxGeometry(1,1,1)),m);o.quaternion.copy(q);o.scale.set(su,sv,sn);o.position.copy(c).addScaledVector(u,du).addScaledVector(v,dv).addScaledVector(n,dn);o.receiveShadow=true;G3.grp.add(o)};
    bx(-(W-fw)/2,0,-.055,fw,H,.07,WF);bx((W-fw)/2,0,-.055,fw,H,.07,WF);bx(0,-(H-fw)/2,-.055,W,fw,.07,WF);bx(0,(H-fw)/2,-.055,W,fw,.07,WF);
    bx(0,(H/2-fw-.03),-.1,Math.min(.5,W*.45),.035,.03,WF);// barre de manœuvre en haut de l'ouvrant
+   if(w.shut==='store')bx(0,H/2-fw-.075,-.075,W-2*fw-.01,.05,.05,mat(colHex(w.colV||'1015'),{roughness:.9}));// store intérieur enroulé
    const s=new THREE.Mesh(geo('plane1',()=>new THREE.PlaneGeometry(1,1)),SKY);s.quaternion.copy(q);s.scale.set(W-2*fw,H-2*fw,1);s.position.copy(c).addScaledVector(n,-.035);G3.grp.add(s)}
   const tri=(A,B,Cc)=>{const n=(B[2]-A[2])*(Cc[0]-A[0])-(B[0]-A[0])*(Cc[2]-A[2]);for(const q of n>0?[A,Cc,B]:[A,B,Cc]){pos.push(q[0],q[1],q[2]);uv.push(q[0]/fc.W,q[2]/fc.H)}};
   // découpe du contour par une cellule [a0, a1] × [b0, b1] (Sutherland-Hodgman)
@@ -384,14 +385,16 @@ function roof3(G){G3.rdg=new Set();const cm=mat(matCol(roofMat(),roofTei()),{sid
  // fenêtres de toit : raccord d'étanchéité, cadre en saillie (profilés alu gris), vitrage en retrait avec son ouvrant
  for(const w of roofWins()){const B=rwBasis(G,w);if(!B)continue;const{o,u,v,n,W,H}=B;
   const ob=(du,dv,dn,su,sv,sn,m,sh=true)=>{const b=new THREE.Mesh(geo('box1',()=>new THREE.BoxGeometry(1,1,1)),m);b.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(u,v,n));b.scale.set(su,sv,sn);b.position.copy(o).addScaledVector(u,du).addScaledVector(v,dv).addScaledVector(n,dn);b.castShadow=sh;b.receiveShadow=true;G3.grp.add(b)};
-  const AL=mat('#3a3f46',{roughness:.45,metalness:.35}),RC=mat('#4a4f57',{roughness:.55,metalness:.3}),VI=mat('#41596c',{roughness:.05,metalness:.6}),f=.075,d=.1;
+  const ce=colHex(rwColOut(w)),AL=mat(ce,{roughness:.45,metalness:.35}),RC=mat('#'+new THREE.Color(ce).multiplyScalar(1.12).getHexString(),{roughness:.55,metalness:.3}),VI=mat('#41596c',{roughness:.05,metalness:.6}),f=.075,d=.1;
   // raccord (plus large en bas : bavette)
   ob(0,-.03,.018,W+.16,H+.22,.025,RC);
   // dormant + ouvrant : quatre profilés, le haut un peu plus épais (capot)
   ob(-(W-f)/2,0,d/2,f,H,d,AL);ob((W-f)/2,0,d/2,f,H,d,AL);ob(0,-(H-f)/2,d/2,W,f,d,AL);ob(0,(H-f*1.3)/2,d/2+.008,W+.02,f*1.3,d+.016,AL);
   // vitrage en retrait et parclose de l'ouvrant
   ob(0,0,d*.62,W-2*f,H-2*f,.012,VI,false);
-  const g=.022;ob(-(W/2-f-g/2),0,d*.7,g,H-2*f,.018,AL);ob(W/2-f-g/2,0,d*.7,g,H-2*f,.018,AL);ob(0,-(H/2-f-g/2),d*.7,W-2*f,g,.018,AL);ob(0,H/2-f-g/2,d*.7,W-2*f,g,.018,AL)}}
+  const g=.022;ob(-(W/2-f-g/2),0,d*.7,g,H-2*f,.018,AL);ob(W/2-f-g/2,0,d*.7,g,H-2*f,.018,AL);ob(0,-(H/2-f-g/2),d*.7,W-2*f,g,.018,AL);ob(0,H/2-f-g/2,d*.7,W-2*f,g,.018,AL);
+  // volet roulant / store pare-soleil extérieur : coffre en haut de la fenêtre
+  if(w.shut==='roulant'||w.shut==='pare'){const VM=mat(colHex(w.colV||rwColOut(w)),{roughness:.5,metalness:.3}),ch=w.shut==='roulant'?.15:.08;ob(0,H/2+ch/2-.01,d/2+.02,W+.04,ch,d+.05,VM);ob(-(W/2+.012),0,d*.72,.02,H,.03,VM);ob(W/2+.012,0,d*.72,.02,H,.03,VM)}}}
 /** Repère d'une fenêtre de toit (coordonnées 3D) : centre sur la couverture, u en travers, v dans la pente (vers le haut), n normale. */
 export function rwBasis(G,w){const c=winCorners(G,w);if(!c)return null;const P=c.map(p=>new THREE.Vector3(p[0],p[2],p[1])),o=P.reduce((a,p)=>a.add(p),new THREE.Vector3()).multiplyScalar(.25);
  const u=P[1].clone().sub(P[0]),v=P[3].clone().sub(P[0]),W=u.length(),H=v.length();u.normalize();v.normalize();const n=u.clone().cross(v).normalize();if(n.y<0){n.negate();u.negate()}
