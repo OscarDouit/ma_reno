@@ -92,6 +92,8 @@ export function enterWalk(rid) {
     const hemi = G3.sc.children.find(o => o.isHemisphereLight); saved.hemi = hemi && hemi.intensity; if (hemi) hemi.intensity = .32 * Math.PI;
     // jour : soleil plus fort (taches de lumière par les fenêtres), vitrages lumineux
     saved.sun = G3.dl.intensity; G3.dl.intensity = 1.05 * Math.PI;
+    // ombres plus serrées : sinon le soleil « fuit » dans les angles (trait clair le long de l'arête entre deux murs)
+    saved.sb = [G3.dl.shadow.bias, G3.dl.shadow.normalBias]; G3.dl.shadow.bias = -.00012; G3.dl.shadow.normalBias = .005;
     const gm = glassM(); saved.gl = [gm.emissive.getHex(), gm.emissiveIntensity, gm.opacity]; gm.emissive.set(0xdcebff); gm.emissiveIntensity = .55; gm.opacity = .22;
     light = new THREE.PointLight(0xfff0dc, .6 * Math.PI, 16, .6); amb = new THREE.AmbientLight(0xffffff, .1 * Math.PI); G3.sc.add(light); G3.sc.add(amb);
     S.walk = { rid };
@@ -102,7 +104,7 @@ export function enterWalk(rid) {
 export function exitWalk(rebuild = true) {
   if (!S.walk) return; S.walk = null; cancelAnimationFrame(anim);
   if (light) { G3.sc.remove(light); G3.sc.remove(amb); light = amb = null }
-  clearWins(); if (saved) { if (saved.sun != null) G3.dl.intensity = saved.sun; if (saved.gl) { const gm = glassM(); gm.emissive.setHex(saved.gl[0]); gm.emissiveIntensity = saved.gl[1]; gm.opacity = saved.gl[2] } }
+  clearWins(); if (saved) { if (saved.sun != null) G3.dl.intensity = saved.sun; if (saved.sb) { G3.dl.shadow.bias = saved.sb[0]; G3.dl.shadow.normalBias = saved.sb[1] } if (saved.gl) { const gm = glassM(); gm.emissive.setHex(saved.gl[0]); gm.emissiveIntensity = saved.gl[1]; gm.opacity = saved.gl[2] } }
   G3.ctl.enabled = true; if (saved) { const hemi = G3.sc.children.find(o => o.isHemisphereLight); if (hemi && saved.hemi != null) hemi.intensity = saved.hemi; G3.cam.fov = saved.fov; G3.cam.near = .1; G3.cam.updateProjectionMatrix(); G3.cam.position.copy(saved.pos); G3.ctl.target.copy(saved.tgt); Object.assign(S, { view3: saved.view3, explode: saved.explode, detail: saved.detail, roof: saved.roof }); G3.ctl.update() }
   saved = null; if (rebuild) import('./tools').then(m => { m.toolsUI(); build3() });
 }
