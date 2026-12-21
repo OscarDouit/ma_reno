@@ -312,7 +312,8 @@ function floorPoly(r,y,m){const P=rpts(r),sh=new THREE.Shape();P.forEach(([x,z],
 function finRoom(r,y,H,ops,floor,ceil){const P=netPts(r);if(P.length<3)return;
  // plafond : à la hauteur sous plafond en chaque point (rampants, dessous de toit, plafond plat posé sous les rampants)
  const C0=finNow(r,'pla'),fc=ceil&&(finMat('pla',C0.k,C0.t)||(S.walk&&finMat('pla','peinture','blanc')));
- if(fc){const cap=+r.plafH>0?+r.plafH:99,hz=(x,z)=>Math.min(cap,ceilAt(r,x,z)),pos=[],uv=[],xs=P.map(p=>p[0]),zs=P.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
+ const cap=+r.plafH>0?+r.plafH:99,hz=(x,z)=>Math.min(cap,ceilAt(r,x,z));
+ if(fc){const pos=[],uv=[],xs=P.map(p=>p[0]),zs=P.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
   const flat=!r.plaf&&!underRoof(r),st=flat?1e9:.25,tri=(A,B,Cc)=>{const n=(B[2]-A[2])*(Cc[0]-A[0])-(B[0]-A[0])*(Cc[2]-A[2]);for(const q of n>0?[A,Cc,B]:[A,B,Cc]){pos.push(q[0],q[1],q[2]);uv.push(q[0]/fc.W,q[2]/fc.H)}};
   // découpe du contour par une cellule [a0, a1] × [b0, b1] (Sutherland-Hodgman)
   const clip=(Q,f)=>{const o=[];for(let i=0;i<Q.length;i++){const a=Q[i],b=Q[(i+1)%Q.length],fa=f(a),fb=f(b);if(fa>=0)o.push(a);if((fa>=0)!==(fb>=0)){const t=fa/(fa-fb);o.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}}return o};
@@ -320,10 +321,10 @@ function finRoom(r,y,H,ops,floor,ceil){const P=netPts(r);if(P.length<3)return;
    for(const f of[p=>p[0]-a0,p=>a1-p[0],p=>p[1]-b0,p=>b1-p[1]]){Q=clip(Q,f);if(Q.length<3)break}if(Q.length<3)continue;
    const T=THREE.ShapeUtils.triangulateShape(Q.map(p=>new THREE.Vector2(p[0],p[1])),[]),V=Q.map(p=>[p[0],y+hz(p[0],p[1])-.005,p[1]]);for(const[i,j,k]of T)tri(V[i],V[j],V[k])}
   if(pos.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();const o=new THREE.Mesh(g,fc.m);o.receiveShadow=true;o.userData.room=r.id;G3.grp.add(o)}}
- const S0=finNow(r,'sol'),fs=floor&&finMat('sol',S0.k,S0.t);
+ const S0=finNow(r,'sol'),fs=floor&&(finMat('sol',S0.k,S0.t)||(S.walk&&finMat('sol','beton','')));
  if(fs){const sh=new THREE.Shape();P.forEach(([x,z],i)=>i?sh.lineTo(x,-z):sh.moveTo(x,-z));sh.closePath();const g=new THREE.ShapeGeometry(sh);g.rotateX(-Math.PI/2);const uv=g.getAttribute('uv');for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/fs.W,uv.getY(i)/fs.H);
   const o=new THREE.Mesh(g,fs.m);o.position.y=y+.004;o.receiveShadow=true;o.userData.room=r.id;G3.grp.add(o)}
- const M0=finNow(r,'mur'),fw=finMat('mur',M0.k,M0.t);if(!fw)return;
+ const M0=finNow(r,'mur'),fw=finMat('mur',M0.k,M0.t)||(S.walk&&finMat('mur','peinture',''));if(!fw)return;
  const pos=[],uv=[],inP=(x,z)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=P[i],[e,f]=P[j];if((b>z)!==(f>z)&&x<(e-a)*(z-b)/(f-b)+a)c=!c}return c};
  for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.02)continue;const u=[(b[0]-a[0])/L,(b[1]-a[1])/L];let n=[-u[1],u[0]];
   const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;if(!inP(mx+n[0]*.03,mz+n[1]*.03))n=[-n[0],-n[1]];
@@ -331,8 +332,13 @@ function finRoom(r,y,H,ops,floor,ceil){const P=netPts(r);if(P.length<3)return;
   // baies du côté : intervalles le long du côté (t de 0 à L), allège et linteau gardés
   const iv=ax?ops.filter(o=>o.dir===ax&&Math.abs((ax==='h'?o.y:o.x)-line)<.2).map(o=>{const c=((ax==='h'?o.x-a[0]:o.y-a[1]))*(ax==='h'?u[0]:u[1]),s0=+o.sill||0;return{s:Math.max(0,c-o.w/2),e:Math.min(L,c+o.w/2),b:s0,top:s0+(+o.h||2)}}).filter(v=>v.e-v.s>.05).sort((p,q)=>p.s-q.s):[];
   const U=t=>ax==='h'?A[0]+u[0]*t:ax==='v'?A[1]+u[1]*t:t,q=(t0,t1,h0,h1)=>{if(t1-t0<.005||h1-h0<.005)return;const p0=[A[0]+u[0]*t0,A[1]+u[1]*t0],p1=[A[0]+u[0]*t1,A[1]+u[1]*t1],V=[[p0,h0,t0],[p1,h0,t1],[p1,h1,t1],[p0,h1,t0]];
-   for(const k of[0,1,2,0,2,3]){const[p,h,t]=V[k];pos.push(p[0],y+h,p[1]);uv.push(U(t)/fw.W,h/fw.H)}};
-  let cur=0;for(const v of iv){if(v.s>cur)q(cur,v.s,0,H);const st=Math.max(cur,v.s);if(v.e>st){q(st,v.e,0,Math.min(H,v.b));q(st,v.e,Math.min(H,v.top),H)}cur=Math.max(cur,v.e)}q(cur,L,0,H)}
+   for(const k of[0,1,2,0,2,3]){const[p,h,t]=V[k];pos.push(p[0],y+h,p[1]);uv.push(U(t)/fw.W,h/fw.H)}},
+   // jusqu'au plafond (rampants, pignons) quand il est dessiné, sinon jusqu'en haut du mur
+   tp=t=>fc?hz(a[0]+u[0]*t,a[1]+u[1]*t):H,
+   qT=(t0,t1,h0)=>{if(t1-t0<.005)return;const n=fc?Math.max(1,Math.ceil((t1-t0)/.25)):1;for(let k=0;k<n;k++){const s0=t0+(t1-t0)*k/n,s1=t0+(t1-t0)*(k+1)/n,e0=tp(s0),e1=tp(s1);if(Math.max(e0,e1)-h0<.005)continue;
+    const p0=[A[0]+u[0]*s0,A[1]+u[1]*s0],p1=[A[0]+u[0]*s1,A[1]+u[1]*s1],V=[[p0,h0,s0],[p1,h0,s1],[p1,Math.max(h0,e1),s1],[p0,Math.max(h0,e0),s0]];
+    for(const j of[0,1,2,0,2,3]){const[p,h,t]=V[j];pos.push(p[0],y+h,p[1]);uv.push(U(t)/fw.W,h/fw.H)}}};
+  let cur=0;for(const v of iv){if(v.s>cur)qT(cur,v.s,0);const st=Math.max(cur,v.s);if(v.e>st){q(st,v.e,0,Math.min(H,v.b));qT(st,v.e,Math.min(H,v.top))}cur=Math.max(cur,v.e)}qT(cur,L,0)}
  if(!pos.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
  const o=new THREE.Mesh(g,fw.m);o.receiveShadow=true;o.userData.room=r.id;G3.grp.add(o)}
 /** Pan de mur (ou garde-corps) le long d'un côté quelconque, posé à l'intérieur de la pièce. */

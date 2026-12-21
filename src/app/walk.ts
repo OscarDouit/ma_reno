@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { C, S, esc, elevs, levels, roomsOf, rlabel, inRoom } from './state';
 import { G3, build3, render3, roomOf } from './scene3d';
 import { pill } from './phase';
+import { OK, opens } from './openings';
 
 const EYE = 1.6, FOVW = 68;
 let yaw = 0, pitch = 0, saved = null, light = null, amb = null, anim = null;
@@ -18,7 +19,7 @@ const floorY = r => (elevs()[r.lvl] || 0);
 function apply() {
   const c = G3.cam; c.lookAt(c.position.clone().add(dir())); c.updateMatrixWorld();
   // plafonnier au centre de la pièce où l'on se trouve
-  const r = S.walk && C.rooms[S.walk.rid]; if (light && r) { const [x, z] = rlabel(r); light.position.set(x, floorY(r) + (+C.levels[r.lvl]?.h || 2.5) - .35, z) }
+  const r = S.walk && C.rooms[S.walk.rid]; if (light && r) { const [x, z] = rlabel(r); light.position.set(x, floorY(r) + Math.min(1.9, (+C.levels[r.lvl]?.h || 2.5) * .62), z) }
   render3();
 }
 /** Pièce sous un point (x, z) du niveau le plus proche de la hauteur y. */
@@ -48,10 +49,31 @@ function bestYaw(r, x, z) {
   for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, sx = Math.sin(a), sz = -Math.cos(a); let d = 0; while (d < 15 && inRoom(r, x + sx * (d + .1), z + sz * (d + .1))) d += .1; if (d > bd) { bd = d; best = a } }
   return best;
 }
+/** Profondeur dégagée dans la pièce depuis (x, z) dans la direction a. */
+function depth(r, x, z, a) { const sx = Math.sin(a), sz = -Math.cos(a); let d = 0; while (d < 20 && inRoom(r, x + sx * (d + .1), z + sz * (d + .1))) d += .1; return d }
+/** Point de vue sur le seuil d'une porte de la pièce, tourné vers l'intérieur : celui qui embrasse le mieux la pièce. */
+function doorView(r) {
+  const [cx, cz] = rlabel(r); let best = null;
+  for (const o of opens(r.lvl)) {
+    const K = OK[o.kind] || OK.porte; if (K.t !== 'door' && o.kind !== 'pf' && o.kind !== 'baie') continue;
+    const h = o.dir === 'h';
+    for (const sg of [1, -1]) {
+      const x = h ? o.x : o.x + sg * .3, z = h ? o.y + sg * .3 : o.y; if (!inRoom(r, x, z)) continue;
+      // on regarde vers le centre de la pièce, sinon droit devant
+      let a = Math.atan2(cx - x, -(cz - z)); if (Math.hypot(cx - x, cz - z) < .3) a = h ? (sg > 0 ? Math.PI : 0) : (sg > 0 ? Math.PI / 2 : -Math.PI / 2);
+      const sc = depth(r, x, z, a) + (K.t === 'door' && !K.glass ? .5 : 0);
+      if (!best || sc > best.sc) best = { x, z, a, sc };
+    }
+  }
+  return best;
+}
 export function walkTo(rid) {
   const r = C.rooms[rid]; if (!r || !G3.r) return;
-  const [x, z] = rlabel(r), y = floorY(r) + Math.min(EYE, (+C.levels[r.lvl]?.h || 2.5) - .25);
-  S.walk = { rid }; G3.cam.position.set(x, y, z); yaw = bestYaw(r, x, z); pitch = -.16; bar(); apply();
+  const y = floorY(r) + Math.min(EYE, (+C.levels[r.lvl]?.h || 2.5) - .25), dv = doorView(r);
+  S.walk = { rid };
+  if (dv) { G3.cam.position.set(dv.x, y, dv.z); yaw = dv.a }
+  else { const [x, z] = rlabel(r); G3.cam.position.set(x, y, z); yaw = bestYaw(r, x, z) }
+  pitch = -.12; bar(); apply();
 }
 export function enterWalk(rid) {
   if (!G3.r) return;
@@ -61,7 +83,7 @@ export function enterWalk(rid) {
     G3.ctl.enabled = false; G3.cam.fov = FOVW; G3.cam.near = .05; G3.cam.updateProjectionMatrix();
     // éclairage intérieur : le ciel (sans ombre) éclaire déjà les pièces, on le baisse et on ajoute une lampe qui suit le regard
     const hemi = G3.sc.children.find(o => o.isHemisphereLight); saved.hemi = hemi && hemi.intensity; if (hemi) hemi.intensity = .34 * Math.PI;
-    light = new THREE.PointLight(0xfff0dc, 1.6 * Math.PI, 14, 1.1); amb = new THREE.AmbientLight(0xffffff, .06 * Math.PI); G3.sc.add(light); G3.sc.add(amb);
+    light = new THREE.PointLight(0xfff0dc, 1.15 * Math.PI, 16, .6); amb = new THREE.AmbientLight(0xffffff, .14 * Math.PI); G3.sc.add(light); G3.sc.add(amb);
     S.walk = { rid };
     import('./tools').then(m => m.toolsUI());
   }
