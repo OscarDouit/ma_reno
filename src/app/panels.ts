@@ -12,6 +12,7 @@ import { shellOf, thick } from './thick';
 import { shellBelow } from './shell';
 import { CMB, PLAF, houseSurf, hsp, lowH, roofOut, roomSurf } from './surfaces';
 import { atticH, isAttic, underRoof } from './roof';
+import { finBlock } from './finish';
 const atticHt=r=>r.lo!=null&&r.lo!==''?+r.lo:(atticH(C.levels[r.lvl])??.8);
 import { checkAll } from './rules';
 import { vCalque } from './calque';
@@ -134,6 +135,7 @@ export function vRoomPlan(r){
   <div class="fg" style="margin-top:8px"><label>Depuis la gauche (X)${uin('data-rf="x"',toU(r.x))}</label><label>Depuis le haut (Y)${uin('data-rf="y"',toU(r.y))}</label></div></details>
  ${surfBlock(r)}
  ${qtyBlock(r)}
+ ${r.type!=='exterieur'?finBlock(r):''}
  <div class="fg"><label class="full">Sol actuel<input class="f" data-rf="floor" value="${esc(r.floor||'')}" placeholder="Parquet, carrelage, moquette…"></label>
  <label class="full">Notes<textarea class="f" data-rf="notes" placeholder="Fissures, humidité, ce qu'il faut garder…">${esc(r.notes||'')}</textarea></label></div>
  <p class="note" style="margin:14px 0 0">${roomOpens(r).length?'Ouvertures : '+esc(opSummary(roomOpens(r))):'Aucune porte ni fenêtre : utilisez les outils Porte et Fenêtre.'}</p>

@@ -10,7 +10,8 @@ import { drawPlan } from './plan';
 import { PK, ROT, pBack, pCalc, pNear, pNet, pdevs, plive } from './plomb';
 import { $, C, S, elevs, esc, inRoom, isPoly, levels, lvlName, r3, rlabel, roomsOf, rpts, rroom, rsides } from './state';
 import { segDist } from './geom';
-import { opBand, wallModel, wallShift } from './thick';
+import { netPts, opBand, wallModel, wallShift } from './thick';
+import { finMat, finNow } from './finish';
 import { facNow, facTex } from './facade';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import * as THREE from 'three';
@@ -305,6 +306,23 @@ function struct3(s,y,Hc,H,wallM,det){const gg=geo('ubx',()=>new THREE.BoxGeometr
 /** Sol d'une pièce de forme libre : dalle de 16 cm découpée au contour. */
 function floorPoly(r,y,m){const P=rpts(r),sh=new THREE.Shape();P.forEach(([x,z],i)=>i?sh.lineTo(x,z):sh.moveTo(x,z));sh.closePath();
  const g=new THREE.ExtrudeGeometry(sh,{depth:.16,bevelEnabled:false});g.rotateX(Math.PI/2);const o=new THREE.Mesh(g,m);o.position.y=y;o.receiveShadow=true;o.userData.room=r.id;G3.grp.add(o)}
+/** Finitions d'une pièce : sol texturé sur son contour net, parement sur la face intérieure de ses murs (découpé aux baies). */
+function finRoom(r,y,H,ops,floor){const P=netPts(r);if(P.length<3)return;
+ const S0=finNow(r,'sol'),fs=floor&&finMat('sol',S0.k,S0.t);
+ if(fs){const sh=new THREE.Shape();P.forEach(([x,z],i)=>i?sh.lineTo(x,-z):sh.moveTo(x,-z));sh.closePath();const g=new THREE.ShapeGeometry(sh);g.rotateX(-Math.PI/2);const uv=g.getAttribute('uv');for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/fs.W,uv.getY(i)/fs.H);
+  const o=new THREE.Mesh(g,fs.m);o.position.y=y+.004;o.receiveShadow=true;o.userData.room=r.id;G3.grp.add(o)}
+ const M0=finNow(r,'mur'),fw=finMat('mur',M0.k,M0.t);if(!fw)return;
+ const pos=[],uv=[],inP=(x,z)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=P[i],[e,f]=P[j];if((b>z)!==(f>z)&&x<(e-a)*(z-b)/(f-b)+a)c=!c}return c};
+ for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.02)continue;const u=[(b[0]-a[0])/L,(b[1]-a[1])/L];let n=[-u[1],u[0]];
+  const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;if(!inP(mx+n[0]*.03,mz+n[1]*.03))n=[-n[0],-n[1]];
+  const A=[a[0]+n[0]*.004,a[1]+n[1]*.004],ax=Math.abs(u[1])<1e-6?'h':Math.abs(u[0])<1e-6?'v':null,line=ax==='h'?a[1]:a[0];
+  // baies du côté : intervalles le long du côté (t de 0 à L), allège et linteau gardés
+  const iv=ax?ops.filter(o=>o.dir===ax&&Math.abs((ax==='h'?o.y:o.x)-line)<.2).map(o=>{const c=((ax==='h'?o.x-a[0]:o.y-a[1]))*(ax==='h'?u[0]:u[1]),s0=+o.sill||0;return{s:Math.max(0,c-o.w/2),e:Math.min(L,c+o.w/2),b:s0,top:s0+(+o.h||2)}}).filter(v=>v.e-v.s>.05).sort((p,q)=>p.s-q.s):[];
+  const U=t=>ax==='h'?A[0]+u[0]*t:ax==='v'?A[1]+u[1]*t:t,q=(t0,t1,h0,h1)=>{if(t1-t0<.005||h1-h0<.005)return;const p0=[A[0]+u[0]*t0,A[1]+u[1]*t0],p1=[A[0]+u[0]*t1,A[1]+u[1]*t1],V=[[p0,h0,t0],[p1,h0,t1],[p1,h1,t1],[p0,h1,t0]];
+   for(const k of[0,1,2,0,2,3]){const[p,h,t]=V[k];pos.push(p[0],y+h,p[1]);uv.push(U(t)/fw.W,h/fw.H)}};
+  let cur=0;for(const v of iv){if(v.s>cur)q(cur,v.s,0,H);const st=Math.max(cur,v.s);if(v.e>st){q(st,v.e,0,Math.min(H,v.b));q(st,v.e,Math.min(H,v.top),H)}cur=Math.max(cur,v.e)}q(cur,L,0,H)}
+ if(!pos.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
+ const o=new THREE.Mesh(g,fw.m);o.receiveShadow=true;o.userData.room=r.id;G3.grp.add(o)}
 /** Pan de mur (ou garde-corps) le long d'un côté quelconque, posé à l'intérieur de la pièce. */
 function slab(sd,t,h,y0,yc,m,rid){if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UBOX.userData.keep=1}const ux=(sd.b[0]-sd.a[0])/sd.L,uy=(sd.b[1]-sd.a[1])/sd.L;
  DUM.rotation.set(0,-Math.atan2(uy,ux),0);DUM.scale.set(sd.L,h,t);DUM.position.set((sd.a[0]+sd.b[0])/2+sd.n[0]*t/2,yc,(sd.a[1]+sd.b[1])/2+sd.n[1]*t/2);ibAdd(UBOX,m,null,rid||null,true)}
@@ -360,6 +378,7 @@ export function build3(fit){
   for(const r of roomsOf(l.id)){const cx=r.x+r.w/2,cz=r.y+r.d/2,t=.12,PY=isPoly(r),fm=xr?mat(r.id===sel?'#ff5b1f':'#c9c2b4',{transparent:true,opacity:r.id===sel?.5:.3,depthWrite:false}):mat(r.id===sel?'#ff5b1f':roomColor(r));
    if(PY)floorPoly(r,y,fm);else box(r.w,.16,r.d,fm,cx,y-.08,cz,r.id);
    if(!xr&&S.color!=='type')roomMark(r,y);
+   if(!xr&&S.color!=='type'&&r.type!=='exterieur')finRoom(r,y,H,opens(l.id),r.id!==sel);
    if(r.type!=='exterieur'){const wm=[wallM,wallM,cut?capM:wallM,wallM,wallM,wallM],OP=opens(l.id);
    }
    else{const gm=mat('#ffffff',{transparent:true,opacity:.4});for(const sd of rsides(r))slab(sd,.06,.9,y,y+.45,gm,r.id)}

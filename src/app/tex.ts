@@ -119,3 +119,65 @@ export function membrane(col, W, H) {
   const R = rng(35), base = new THREE.Color(col), a = vnoise(10, 10, R), b = vnoise(120, 120, R);
   return paint(W, H, 160, (x, y) => { const s = ((y % 1) + 1) % 1, seam = s < .02 ? .85 : 1, u = x / W, v = y / H; return [...mul(base, seam * (.94 + .08 * a(u, v) + .04 * (b(u, v) - .5))), s < .02 ? .8 : .4] });
 }
+
+// ------------------------------------------------------------------ sols et murs intérieurs
+/** Lames de bois (parquet, plancher ancien, stratifié, lambris) : fil du bois, bouts de lames décalés, joints fins.
+    vert : lames verticales (lambris) ; sinon dans le sens x. */
+export function lames(col, { w = .09, L = 1.2, n = 8, old = false, lam = false, vert = false } = {}) {
+  const R = rng(old ? 41 : lam ? 43 : 45), base = new THREE.Color(col), W = L * 2, H = w * n, gr = vnoise(5, 140, R), st = vnoise(8, 500, R), kn = vnoise(16, 16, R);
+  const P = paint(W, H, old ? 260 : 320, (x, y) => { const r = Math.floor(y / w), ly = y - r * w, q = hash(r, 1), off = q * L, xx = ((x + off) % L + L) % L, seg = Math.floor((x + off) / L), q2 = hash(r, seg + 7);
+    const gap = old ? .003 : .0012, ed = Math.min(ly, w - ly, xx, L - xx);
+    if (ed < gap) return [...mul(base, old ? .3 : .55), 0];
+    const u = x / W, v = y / H, g = gr(v + q2, u * 1.7 + q), s = st(v + q, u + q2), k = !lam && kn(u + q2, v) > (old ? .8 : .88) ? .75 : 1;
+    const c = shade(base, (q2 - .5) * .02, (q2 - .5) * (lam ? .03 : .08), (q2 - .5) * (lam ? .05 : old ? .16 : .1)), f = (.8 + .28 * g + .12 * (s - .5)) * k * (.92 + .08 * sm(0, .004, ed));
+    return [...mul(c, f), .55 + .35 * sm(gap, gap + .003, ed) + .1 * (g - .5)] });
+  if (!vert) return { ...P, W, H };
+  // lambris : on tourne le motif d'un quart de tour (lames verticales)
+  const rot = cv => { const o = document.createElement('canvas'); o.width = cv.height; o.height = cv.width; const g = o.getContext('2d'); g.translate(o.width, 0); g.rotate(Math.PI / 2); g.drawImage(cv, 0, 0); return o };
+  return { c: rot(P.c), bm: rot(P.bm), W: H, H: W };
+}
+/** Carreaux : sx × sy m, joints de j m, posés droits ou décalés (métro), émaillés ou mats, pierre (veinée). */
+export function carreaux(col, { sx = .6, sy = .6, j = .003, joint = '#c9c5bd', off = false, nx = 4, ny = 4, stone = false, glaze = false } = {}) {
+  const R = rng(stone ? 47 : 49), base = new THREE.Color(col), jc = new THREE.Color(joint), W = sx * nx, H = sy * ny, md = vnoise(10, 10, R), fi = vnoise(90, 90, R), vn = vnoise(30, 6, R);
+  const P = paint(W, H, Math.min(500, Math.max(160, 60 / Math.min(sx, sy))), (x, y) => { const r = Math.floor(y / sy), xo = off && r % 2 ? sx / 2 : 0, xx = x + xo, i = Math.floor(xx / sx), lx = xx - i * sx, ly = y - r * sy, e = Math.min(lx, sx - lx, ly, sy - ly);
+    const id = ((i % nx) + nx) % nx, rr = ((r % ny) + ny) % ny, q = hash(id, rr), u = x / W, v = y / H;
+    if (e < j / 2) return [...mul(jc, .85 + .1 * fi(u, v)), .1];
+    const c = shade(base, 0, (q - .5) * (stone ? .06 : .02), (q - .5) * (stone ? .1 : .04)), vein = stone ? .9 + .14 * vn(u + q, v * 2 + q) : 1, gl = glaze ? 1 + .08 * sm(.7, 1, md(u * 3, v * 3)) : 1;
+    const f = vein * gl * (.95 + .07 * md(u, v) + (stone ? .08 : .03) * (fi(u, v) - .5)) * (.9 + .1 * sm(0, .004, e - j / 2));
+    return [...mul(c, f), .6 + .3 * sm(0, .003, e - j / 2) + .05 * fi(u, v)] });
+  return { ...P, W, H };
+}
+/** Carreaux de ciment 20 × 20 : fond crème, rosace (quarts de cercle aux coins, losange au centre) dans la teinte choisie. */
+export function ciment(col) {
+  const R = rng(51), acc = new THREE.Color(col), cream = new THREE.Color('#e9e2d2'), mid = shade(acc, 0, -.1, .22), s = .2, n = 4, W = s * n, fi = vnoise(60, 60, R);
+  const P = paint(W, W, 400, (x, y) => { const i = Math.floor(x / s), r = Math.floor(y / s), lx = (x - i * s) / s, ly = (y - r * s) / s, e = Math.min(lx, 1 - lx, ly, 1 - ly) * s, u = x / W, v = y / W;
+    if (e < .0012) return [...mul(new THREE.Color('#bfb8aa'), 1), .2];
+    const dc = Math.min(Math.hypot(lx, ly), Math.hypot(1 - lx, ly), Math.hypot(lx, 1 - ly), Math.hypot(1 - lx, 1 - ly)), dm = Math.abs(lx - .5) + Math.abs(ly - .5);
+    const c = dm < .2 ? acc : dm < .26 ? cream : dc < .32 ? mid : dc < .4 ? acc : cream, q = hash(i, r);
+    return [...mul(c, (.93 + .06 * q) * (.95 + .07 * fi(u, v))), .6] });
+  return { ...P, W, H: W };
+}
+/** Tomettes hexagonales (terre cuite, 16 cm entre plats), tons très variés, joints sableux. */
+export function tomettes(col) {
+  const R = rng(53), base = new THREE.Color(col), a = .16 / Math.sqrt(3), hx = 1.5 * a, hy = Math.sqrt(3) * a, nx = 6, ny = 5, W = hx * nx, H = hy * ny, jc = new THREE.Color('#cbbfa8'), fi = vnoise(80, 80, R), md = vnoise(12, 12, R);
+  const P = paint(W, H, 420, (x, y) => { let best = [], c0 = Math.floor(x / hx);
+    for (let c = c0 - 1; c <= c0 + 1; c++) { const oy = (((c % 2) + 2) % 2) * hy / 2, r0 = Math.round((y - oy) / hy); for (let r = r0 - 1; r <= r0 + 1; r++) { const cx = c * hx, cy = r * hy + oy, d = Math.hypot(x - cx, y - cy); best.push([d, c, r, cx, cy]) } }
+    best.sort((p, q) => p[0] - q[0]); const [d1, c, r, cx, cy] = best[0], [d2, , , dx, dy] = best[1], L = Math.hypot(dx - cx, dy - cy) || 1, e = (d2 * d2 - d1 * d1) / (2 * L), u = x / W, v = y / H;
+    if (e < .003) return [...mul(jc, .9 + .1 * fi(u, v)), .1];
+    const id = ((c % nx) + nx) % nx, rr = ((r % ny) + ny) % ny, q = hash(id, rr), q2 = hash(id + 3, rr + 5), cl = shade(base, (q2 - .5) * .04, (q - .5) * .15, (q - .5) * .22);
+    return [...mul(cl, (.88 + .16 * md(u + q, v)) * (.94 + .08 * fi(u, v)) * (.88 + .12 * sm(.003, .01, e))), .5 + .4 * sm(.003, .01, e)] });
+  return { ...P, W, H };
+}
+/** Surfaces continues : béton ciré (nuages et passes de lissage), moquette (fibres), vinyle, peinture, papier peint rayé. */
+export function uni(col, k) {
+  const R = rng(55), base = new THREE.Color(col), W = 2, H = 2, cl = vnoise(5, 5, R), md = vnoise(28, 28, R), tr = vnoise(14, 3, R), fi = vnoise(180, 180, R);
+  const P = paint(W, H, k === 'moquette' ? 300 : 160, (x, y) => { const u = x / W, v = y / H, gr = hash(Math.floor(x * 300), Math.floor(y * 300)); let f = 1, h = .5;
+    if (k === 'beton') { const t = tr(u + .2 * cl(u, v), v); f = 1 + .14 * (cl(u, v) - .5) + .08 * (t - .5) + .04 * (fi(u, v) - .5); h = .5 + .2 * t }
+    else if (k === 'moquette') { f = .9 + .12 * gr + .06 * (md(u, v) - .5); h = .3 + .5 * gr }
+    else if (k === 'vinyle') { f = .97 + .04 * cl(u, v) + .02 * (fi(u, v) - .5); h = .5 }
+    else if (k === 'papier') { const sx = ((x % .1) + .1) % .1, st = sx < .05 ? 1 : .93, d = Math.abs(sx - .05) < .0015 || sx < .0015 ? .9 : 1; f = st * d * (.98 + .03 * fi(u, v)); h = .5 + .1 * fi(u, v) }
+    else if (k === 'chaux') { f = 1 + .1 * (cl(u, v) - .5) + .05 * (md(u, v) - .5) + .04 * (gr - .5); h = .5 + .25 * (gr - .5) }
+    else { f = 1 + .015 * (cl(u, v) - .5) + .015 * (gr - .5); h = .5 + .15 * (fi(u, v) - .5) }
+    return [...mul(base, f), h] });
+  return { ...P, W, H };
+}

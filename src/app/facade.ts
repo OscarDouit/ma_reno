@@ -60,7 +60,7 @@ function vnoise(n, m, R) { const v = Array.from({ length: n * m }, R); return (u
 /** Maçonnerie calculée pixel par pixel : pour chaque point, la pierre où il tombe et sa distance au joint.
     moellons : pierres irrégulières (cellules de Voronoï sur un motif qui se raccorde, aplaties en assises), joints larges à la chaux ;
     pierre de taille : assises régulières, joints fins. Renvoie la couleur et une carte de relief (bump). */
-function masonry(k, col, W, H, px) {
+export function masonry(k, col, W, H, px) {
   const R = rng(k === 'moellons' ? 7 : 3), cw = Math.round(px * W), ch = Math.round(px * H), base = new THREE.Color(col), mortar = base.clone().lerp(new THREE.Color('#ddd3bf'), k === 'moellons' ? .72 : .55);
   const N1 = vnoise(24, 24, R), N2 = vnoise(96, 96, R), N3 = vnoise(9, 9, R);
   // les pierres : centre, teinte propre (variations de la carrière), relief
