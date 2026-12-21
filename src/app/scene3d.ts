@@ -24,12 +24,12 @@ export function init3(){
  if(G3.r||!G3.ok)return;
  try{
   const el=$('#three');G3.r=new THREE.WebGLRenderer({antialias:true,alpha:true});G3.r.setPixelRatio(Math.min(2,devicePixelRatio||1));
-  G3.r.shadowMap.enabled=true;G3.r.shadowMap.type=THREE.PCFShadowMap;
+  G3.r.shadowMap.enabled=true;G3.r.shadowMap.type=THREE.PCFSoftShadowMap;
   // rendu identique au prototype (three r128) : couleurs non converties, intensités ×π
   THREE.ColorManagement.enabled=false;G3.r.outputColorSpace=THREE.LinearSRGBColorSpace;el.appendChild(G3.r.domElement);
   G3.sc=new THREE.Scene();G3.cam=new THREE.PerspectiveCamera(FOV,1,.1,3000);
   G3.sc.add(new THREE.HemisphereLight(0xffffff,0x8a7a66,.62*Math.PI));
-  const dl=new THREE.DirectionalLight(0xffffff,.6*Math.PI);dl.castShadow=true;dl.shadow.mapSize.set(2048,2048);
+  const dl=new THREE.DirectionalLight(0xffffff,.6*Math.PI);dl.castShadow=true;{const mx=G3.r.capabilities.maxTextureSize||2048,n=Math.min(matchMedia('(pointer:coarse)').matches?2048:4096,mx);dl.shadow.mapSize.set(n,n)}dl.shadow.normalBias=.015;
   Object.assign(dl.shadow.camera,{left:-25,right:25,top:25,bottom:-25,near:1,far:120});dl.shadow.bias=-.0008;G3.sc.add(dl);G3.sc.add(dl.target);G3.dl=dl;
   G3.grp=new THREE.Group();G3.sc.add(G3.grp);
   G3.ctl=new OrbitControls(G3.cam,G3.r.domElement);G3.ctl.enableDamping=false;G3.ctl.minPolarAngle=.15;G3.ctl.maxPolarAngle=1.45;G3.ctl.screenSpacePanning=true;
@@ -401,6 +401,12 @@ export function build3(fit){
  if(!v3set().length&&!S.explode&&S.roof&&!xr&&top){const G=roofGeom();if(G){roof3(G);bb.y1=Math.max(bb.y1,G.top)}}
  const cx=(bb.x0+bb.x1)/2,cz=(bb.z0+bb.z1)/2,cy=(bb.y0+bb.y1)/2;
  G3.dl.target.position.set(cx,0,cz);G3.dl.position.set(cx-14,26,cz+18);
+ // cadre des ombres serré sur la maison vue depuis le soleil (son ombre au sol tombe dans la même projection) :
+ // plus de pixels d'ombre par mètre, donc plus de crénelage sous les appuis et les volets
+ {const L=G3.dl,o=new THREE.OrthographicCamera();o.position.copy(L.position);o.lookAt(L.target.position);o.updateMatrixWorld();const M=o.matrixWorld.clone().invert();
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9;
+  for(const x of[bb.x0,bb.x1])for(const y of[Math.min(0,bb.y0),bb.y1])for(const z of[bb.z0,bb.z1]){const v=new THREE.Vector3(x,y,z).applyMatrix4(M);x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);y0=Math.min(y0,v.y);y1=Math.max(y1,v.y);z0=Math.min(z0,v.z);z1=Math.max(z1,v.z)}
+  const c=L.shadow.camera,m=.6;Object.assign(c,{left:x0-m,right:x1+m,top:y1+m,bottom:y0-m,near:Math.max(.1,-z1-2),far:-z0+2});c.updateProjectionMatrix()}
  if(fit||!G3.fitted){const el3=$('#three'),Hs=el3.clientHeight||600,Ws=el3.clientWidth||800;
     G3.ctl.target.set(cx,cy,cz);const az=-Math.PI/4,el=.6,D=60;G3.cam.position.set(cx+D*Math.cos(el)*Math.sin(az),cy+D*Math.sin(el),cz+D*Math.cos(el)*Math.cos(az));G3.cam.lookAt(cx,cy,cz);G3.cam.updateMatrixWorld();
   // cadrage : on projette les 8 coins de la maison dans l'axe de la caméra, pour remplir la vue quelle que soit sa forme
