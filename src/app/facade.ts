@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { S, esc, meta } from './state';
 import { commit, put } from './save';
 import { pillL } from './phase';
+import { bardage, brique, clin, enduit, texMat } from './tex';
 
 /** Finitions : [libellé, couleur par défaut]. */
 export const FMATS = {
@@ -107,20 +108,9 @@ function masonry(k, col, W, H, px) {
 export function facTex(k, t) {
   const col = facColor(k, t), key = k + col; if (TX[key]) return TX[key];
   const fam = FAM[k] || 'e', W = fam === 'b' ? 1.32 : fam === 'w' ? 1.2 : fam === 'p' ? 2.4 : 2, H = fam === 'b' ? .78 : fam === 'w' ? (k === 'clin' ? 1.2 : 2) : fam === 'p' ? 2.4 : 2;
-  let c, bm = null;
-  if (fam === 'p') ({ c, bm } = masonry(k, col, W, H, 220));
-  else {
-    c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * H / W); const g = c.getContext('2d'), sx = c.width / W, sy = c.height / H;
-    const base = new THREE.Color(col).offsetHSL(0, -.1, .07), sh = f => '#' + base.clone().multiplyScalar(f).getHexString(); let seed = 11; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
-    g.fillStyle = sh(1); g.fillRect(0, 0, c.width, c.height);
-    if (fam === 'e') { for (let i = 0; i < 7000; i++) { g.fillStyle = sh(.93 + rnd() * .12); g.fillRect(rnd() * c.width, rnd() * c.height, 2, 2) } }
-    else if (fam === 'b') { g.fillStyle = '#d8d1c4'; g.fillRect(0, 0, c.width, c.height); const bw = .22, bh = .065; for (let r = 0; r * bh < H - .001; r++) { const off = r % 2 ? bw / 2 : 0; for (let x = -off; x < W; x += bw) { g.fillStyle = sh(.82 + rnd() * .3); g.fillRect((x + .006) * sx, (r * bh + .006) * sy, (bw - .012) * sx, (bh - .012) * sy) } } }
-    else { const bw = k === 'clin' ? .15 : .14; if (k === 'clin') { for (let r = 0; r * bw < H - .001; r++) { const gr = g.createLinearGradient(0, r * bw * sy, 0, (r + 1) * bw * sy); gr.addColorStop(0, sh(.75)); gr.addColorStop(.25, sh(1.05)); gr.addColorStop(1, sh(.95)); g.fillStyle = gr; g.fillRect(0, r * bw * sy, c.width, bw * sy) } }
-      else for (let i = 0; i * bw < W - .001; i++) { g.fillStyle = sh(.88 + rnd() * .2); g.fillRect(i * bw * sx, 0, bw * sx, c.height); g.fillStyle = sh(.55); g.fillRect(i * bw * sx, 0, 3, c.height) } }
-  }
-  const tex = (cv, srgb) => { const x = new THREE.CanvasTexture(cv); x.wrapS = x.wrapT = THREE.RepeatWrapping; if (srgb) x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 8; return x };
-  const m = new THREE.MeshStandardMaterial({ map: tex(c, true), roughness: .95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -1 });
-  if (bm) { m.bumpMap = tex(bm, false); m.bumpScale = 2.5 }
+  // tout est calculé pixel par pixel, avec une carte de relief : pierre, brique, bois, enduits
+  const P = fam === 'p' ? masonry(k, col, W, H, 220) : fam === 'b' ? brique(col, W, H) : k === 'clin' ? clin(col, W, H) : fam === 'w' ? bardage(col, W, H) : enduit(col, k, W, H);
+  const m = texMat(P, fam === 'e' ? (k === 'ite' ? .6 : 1.2) : 2.5, { roughness: fam === 'w' ? .8 : .95, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -1 });
   return TX[key] = { m, W, H };
 }
 

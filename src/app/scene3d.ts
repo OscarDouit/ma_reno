@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { toolsUI } from './tools';
 import { WT, wallOpens, wallUnder, wallsOf, wlen } from './walls';
 import { V } from './vars';
+import * as TX from './tex';
 import { RMATS, atticH, matCol, roofGeom, roofMat, roofTei, roofWins, winCorners } from './roof';
 
 export const G3={ok:true};
@@ -314,21 +315,10 @@ const RTX={};
 function roofTex(k,col){const key=k+col;if(RTX[key])return RTX[key];
  const fam=/^ard/.test(k)?'ard':/^tuilep/.test(k)?'plate':k==='tcanal'?'canal':/^t/.test(k)?'meca':k;
  const D={ard:[.25,.16,4,6],plate:[k==='tuilepg'?.22:.17,k==='tuilepg'?.14:.1,5,8],canal:[.2,.38,5,3],meca:[.22,.34,5,3],zinc:[.5,1,2,1],bac:[.25,1,4,1],chaume:[1,1,1,1],vegetal:[1,1,1,1],membrane:[1,1,1,1]}[fam]||[1,1,1,1];
- const [cw,rh,nc,nr]=D,W=cw*nc,H=rh*nr,px=256,c=document.createElement('canvas');c.width=px;c.height=Math.round(px*H/W);const g=c.getContext('2d'),sx=px/W,sy=c.height/H;
- const base=new THREE.Color(col),sh=(f)=>{const q=base.clone().multiplyScalar(f);return'#'+q.getHexString()};let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
- g.fillStyle=sh(1);g.fillRect(0,0,c.width,c.height);
- if(fam==='ard'||fam==='plate'){for(let r=0;r<nr;r++){const off=r%2?cw/2:0;for(let i=-1;i<=nc;i++){const x=(i*cw+off)*sx,y=r*rh*sy;g.fillStyle=sh(.88+rnd()*.24);g.fillRect(x+1,y,cw*sx-2,rh*sy-2);g.fillStyle=sh(.6);g.fillRect(x+cw*sx-2,y,2,rh*sy)}g.fillStyle=sh(.55);g.fillRect(0,(r+1)*rh*sy-3,c.width,3)}}
- else if(fam==='canal'||fam==='meca'){for(let i=0;i<nc;i++){const x0=i*cw*sx,gr=g.createLinearGradient(x0,0,x0+cw*sx,0);
-   if(fam==='canal'){gr.addColorStop(0,sh(.62));gr.addColorStop(.25,sh(1.12));gr.addColorStop(.5,sh(.95));gr.addColorStop(.75,sh(.7));gr.addColorStop(1,sh(.62))}
-   else{gr.addColorStop(0,sh(.7));gr.addColorStop(.35,sh(1.1));gr.addColorStop(.6,sh(.95));gr.addColorStop(.8,sh(.78));gr.addColorStop(1,sh(.7))}
-   g.fillStyle=gr;g.fillRect(x0,0,cw*sx,c.height)}
-  for(let r=0;r<nr;r++){const y=(r+1)*rh*sy;g.fillStyle=sh(.45);g.fillRect(0,y-4,c.width,4);for(let i=0;i<nc;i++){g.fillStyle='rgba(255,255,255,'+(rnd()*.08)+')';g.fillRect(i*cw*sx,r*rh*sy,cw*sx,rh*sy-4)}}}
- else if(fam==='zinc'||fam==='bac'){for(let i=0;i<nc;i++){const x=i*cw*sx;if(fam==='zinc'){g.fillStyle=sh(1.25);g.fillRect(x,0,3,c.height);g.fillStyle=sh(.7);g.fillRect(x+3,0,4,c.height)}else{g.fillStyle=sh(.7);g.fillRect(x,0,cw*sx*.18,c.height);g.fillStyle=sh(1.18);g.fillRect(x+cw*sx*.18,0,cw*sx*.1,c.height)}}}
- else if(fam==='chaume'){for(let i=0;i<2600;i++){const x=rnd()*c.width,y=rnd()*c.height;g.strokeStyle=sh(.65+rnd()*.6);g.lineWidth=1+rnd();g.beginPath();g.moveTo(x,y);g.lineTo(x+(rnd()-.5)*4,y+10+rnd()*14);g.stroke()}}
- else if(fam==='vegetal'){for(let i=0;i<900;i++){g.fillStyle=sh(.6+rnd()*.7);g.beginPath();g.arc(rnd()*c.width,rnd()*c.height,2+rnd()*6,0,7);g.fill()}}
- else{for(let i=0;i<500;i++){g.fillStyle=sh(.9+rnd()*.2);g.fillRect(rnd()*c.width,rnd()*c.height,3,3)}}
- const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
- return RTX[key]={m:new THREE.MeshStandardMaterial({map:t,side:THREE.DoubleSide,roughness:fam==='zinc'||fam==='bac'?.45:.9,metalness:fam==='zinc'?.25:0}),W,H}}
+ const [cw,rh,nc,nr]=D,W=cw*nc,H=rh*nr;
+ // couverture calculée pixel par pixel avec son relief (forme des tuiles, recouvrements, tons variés)
+ const P=fam==='ard'||fam==='plate'?TX.ecailles(col,fam==='plate',cw,rh,W,H):fam==='canal'||fam==='meca'?TX.ondes(col,fam==='canal',cw,rh,W,H):fam==='zinc'||fam==='bac'?TX.metal(col,fam==='zinc',cw,W,H):fam==='chaume'?TX.chaume(col,W,H):fam==='vegetal'?TX.vegetal(col,W,H):TX.membrane(col,W,H);
+ return RTX[key]={m:TX.texMat(P,fam==='membrane'?.5:3,{roughness:fam==='zinc'||fam==='bac'?.45:.88,metalness:fam==='zinc'?.25:fam==='bac'?.15:0}),W,H}}
 /** Cylindre posé entre deux points (gouttière, faîtage). */
 function cyl(a,b,r,m){const v=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),L=v.length();if(L<.05)return;const o=new THREE.Mesh(geo('cyl12',()=>new THREE.CylinderGeometry(1,1,1,12)),m);o.scale.set(r,L,r);o.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());o.castShadow=true;G3.grp.add(o)}
 function roof3(G){G3.rdg=new Set();const cm=mat(matCol(roofMat(),roofTei()),{side:THREE.DoubleSide}),wm=mat('#efe7da',{side:THREE.DoubleSide}),em=mat('#2c3038',{side:THREE.DoubleSide}),gm=mat('#33414f',{roughness:.25,metalness:.2}),fm=mat('#e8e4dc');
