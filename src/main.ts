@@ -39,6 +39,7 @@ import * as cerfa from './app/cerfa';
 import * as photos from './app/photos';
 import * as insert from './app/insert';
 import * as roofui from './app/roofui';
+import * as roof from './app/roof';
 import * as aspect from './app/aspect';
 import * as notice from './app/notice';
 import * as derog from './app/derog';
@@ -58,5 +59,5 @@ if (import.meta.env.PROD) {
 
 // Outils de diagnostic : ouvrir l'app avec ?debug expose l'état dans la console (window.__app).
 if (new URLSearchParams(location.search).has('debug')) {
-  (window as any).__app = { ref, state, save, plan, elec, plomb, scene3d, nav, panels, walls, items, struct, rooms, guides };
+  (window as any).__app = { ref, state, save, roof, plan, elec, plomb, scene3d, nav, panels, walls, items, struct, rooms, guides };
 }

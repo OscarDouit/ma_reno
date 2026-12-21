@@ -8,10 +8,12 @@
      plafond blanc par défaut dans les pièces sans plafond choisi. */
 import * as THREE from 'three';
 import { C, S, esc, elevs, levels, roomsOf, rlabel, inRoom } from './state';
-import { G3, build3, render3, roomOf, mat } from './scene3d';
+import { G3, build3, render3, roomOf, mat, rwBasis } from './scene3d';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import { pill } from './phase';
 import { OK, opens, wallSide } from './openings';
+import { roofGeomC, roofWins } from './roof';
+import { netPts } from './thick';
 
 const EYE = 1.6, FMIN = 40, FMAX = 110;
 /** Champ de vision (dézoomer = angle plus large), retenu d'une visite à l'autre. */
@@ -113,7 +115,7 @@ export function walkBar() {
 /** Lumière du jour : une source douce sur chaque fenêtre de la pièce, tournée vers l'intérieur. */
 let wins = [], winRid = null, rectInit = false;
 const glassM = () => mat('#9cc3d5', { transparent: true, opacity: .38, roughness: .06, metalness: .15 });
-function clearWins() { for (const l of wins) G3.sc.remove(l); wins = []; winRid = null }
+function clearWins() { for (const l of wins) { G3.sc.remove(l); if (l.geometry) l.geometry.dispose() } wins = []; winRid = null }
 function daylight() {
   const r = S.walk && C.rooms[S.walk.rid]; if (!r || r.id === winRid) return; clearWins(); winRid = r.id;
   if (!rectInit) { RectAreaLightUniformsLib.init(); rectInit = true }
@@ -124,6 +126,29 @@ function daylight() {
     let n = h ? [0, 1] : [1, 0]; if (!inRoom(r, o.x + n[0] * .35, o.y + n[1] * .35)) n = [-n[0], -n[1]];
     const L = new THREE.RectAreaLight(0xeef4ff, .9 * Math.PI, w, hh), p = new THREE.Vector3(o.x + n[0] * .3, y0 + sill + hh / 2, o.y + n[1] * .3);
     L.position.copy(p); L.lookAt(p.x + n[0], p.y, p.z + n[1]); G3.sc.add(L); wins.push(L);
+  }
+  roofDay(r, y0);
+}
+/** Fenêtres de toit au-dessus de la pièce (dessinées par la 3D) : lumière douce qui tombe de la vitre, tache de soleil au sol. */
+const sunM = new THREE.MeshBasicMaterial({ color: 0xffe2b0, transparent: true, opacity: .42, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+function quad(pts, m) { const pos = []; for (let i = 1; i < pts.length - 1; i++) for (const q of [pts[0], pts[i], pts[i + 1]]) pos.push(q.x, q.y, q.z); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); const o = new THREE.Mesh(g, m); o.renderOrder = 2; G3.sc.add(o); wins.push(o); return o }
+function roofDay(r, y0) {
+  const G = roofGeomC(); if (!G) return;
+  const P = netPts(r), sd = G3.dl.target.position.clone().sub(G3.dl.position).normalize();
+  for (const w of roofWins()) {
+    const B = rwBasis(G, w); if (!B || !inRoom(r, B.o.x, B.o.z)) continue; const { u, v, n } = B, dn = n.clone().negate();
+    const L = new THREE.RectAreaLight(0xeef4ff, 1.4 * Math.PI, B.W * .85, B.H * .85); L.position.copy(B.o).addScaledVector(dn, .08);
+    L.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, v, n)); G3.sc.add(L); wins.push(L);
+    // tache de soleil : le vitrage projeté au sol dans la direction du soleil, limité à la pièce
+    if (sd.y < -.05 && sd.dot(dn) > 0) {
+      const Gl = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => B.o.clone().addScaledVector(u, a * (B.W / 2 - .07)).addScaledVector(v, b * (B.H / 2 - .07)));
+      let Q = Gl.map(p => { const t = (y0 + .01 - p.y) / sd.y; return [p.x + sd.x * t, p.z + sd.z * t] });
+      const sg = Math.sign(P.reduce((s, p, j) => { const q = P[(j + 1) % P.length]; return s + p[0] * q[1] - q[0] * p[1] }, 0)) || 1;
+      for (let i = 0; i < P.length && Q.length > 2; i++) { const a = P[i], b = P[(i + 1) % P.length], ins = q => ((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])) * sg, o = [];
+        for (let j = 0; j < Q.length; j++) { const p0 = Q[j], p1 = Q[(j + 1) % Q.length], f0 = ins(p0), f1 = ins(p1); if (f0 >= 0) o.push(p0); if ((f0 >= 0) !== (f1 >= 0)) { const t = f0 / (f0 - f1); o.push([p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t]) } }
+        Q = o }
+      if (Q.length > 2) quad(Q.map(q => new THREE.Vector3(q[0], y0 + .01, q[1])), sunM);
+    }
   }
 }
 function bar() { daylight(); const t = document.querySelector('#tools'); if (t && S.walk && S.mode === '3d') { const p = t.querySelector('[data-pmk="walkr"]'), r = C.rooms[S.walk.rid]; if (p && r) p.textContent = r.n } }

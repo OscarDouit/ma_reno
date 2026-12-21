@@ -20,7 +20,7 @@ import { toolsUI } from './tools';
 import { WT, wallOpens, wallUnder, wallsOf, wlen } from './walls';
 import { V } from './vars';
 import * as TX from './tex';
-import { underRoof } from './roof';
+import { underRoof, roofGeomC } from './roof';
 import { RMATS, atticH, matCol, roofGeom, roofMat, roofTei, roofWins, winCorners } from './roof';
 
 export const G3={ok:true};
@@ -314,12 +314,24 @@ function finRoom(r,y,H,ops,floor,ceil){const P=netPts(r);if(P.length<3)return;
  const C0=finNow(r,'pla'),fc=ceil&&(finMat('pla',C0.k,C0.t)||(S.walk&&finMat('pla','peinture','blanc')));
  const cap=+r.plafH>0?+r.plafH:99,hz=(x,z)=>Math.min(cap,ceilAt(r,x,z));
  if(fc){const pos=[],uv=[],xs=P.map(p=>p[0]),zs=P.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
-  const flat=!r.plaf&&!underRoof(r),st=flat?1e9:.25,tri=(A,B,Cc)=>{const n=(B[2]-A[2])*(Cc[0]-A[0])-(B[0]-A[0])*(Cc[2]-A[2]);for(const q of n>0?[A,Cc,B]:[A,B,Cc]){pos.push(q[0],q[1],q[2]);uv.push(q[0]/fc.W,q[2]/fc.H)}};
+  const flat=!r.plaf&&!underRoof(r),st=flat?1e9:.25,RG=underRoof(r)?roofGeomC():null,RW=[];
+  // fenêtres de toit au-dessus de la pièce : trémie dans le plafond, ébrasement plâtré, cadre intérieur blanc, vitrage (ciel)
+  if(RG)for(const w of roofWins()){const B=rwBasis(RG,w);if(!B||!inRoom(r,B.o.x,B.o.z))continue;const{u,v,n}=B,I=B.P.map(p=>p.clone().addScaledVector(n,-.02)),F=I.map(p=>[p.x,p.z]);
+   F.sg=Math.sign(F.reduce((a,p,i)=>{const q=F[(i+1)%4];return a+p[0]*q[1]-q[0]*p[1]},0))||1;RW.push(F);
+   const RV=mat('#ecebe6',{side:THREE.DoubleSide,roughness:.95}),WF=mat('#f3f1ec',{roughness:.5}),SKY=new THREE.MeshBasicMaterial({color:0xd6ebf8,side:THREE.DoubleSide});
+   for(let e=0;e<4;e++){const a=I[e],b=I[(e+1)%4],ya=y+hz(a.x,a.z)-.005,yb=y+hz(b.x,b.z)-.005;if(a.y-ya<.005&&b.y-yb<.005)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([a.x,ya,a.z,b.x,yb,b.z,b.x,b.y,b.z,a.x,ya,a.z,b.x,b.y,b.z,a.x,a.y,a.z],3));g.computeVertexNormals();const m=new THREE.Mesh(g,RV);m.receiveShadow=true;m.userData.room=r.id;G3.grp.add(m)}
+   const W=B.W,H=B.H,fw=.07,c=I.reduce((a,p)=>a.add(p),new THREE.Vector3()).multiplyScalar(.25),q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(u,v,n)),bx=(du,dv,dn,su,sv,sn,m)=>{const o=new THREE.Mesh(geo('box1',()=>new THREE.BoxGeometry(1,1,1)),m);o.quaternion.copy(q);o.scale.set(su,sv,sn);o.position.copy(c).addScaledVector(u,du).addScaledVector(v,dv).addScaledVector(n,dn);o.receiveShadow=true;G3.grp.add(o)};
+   bx(-(W-fw)/2,0,-.055,fw,H,.07,WF);bx((W-fw)/2,0,-.055,fw,H,.07,WF);bx(0,-(H-fw)/2,-.055,W,fw,.07,WF);bx(0,(H-fw)/2,-.055,W,fw,.07,WF);
+   bx(0,(H/2-fw-.03),-.1,Math.min(.5,W*.45),.035,.03,WF);// barre de manœuvre en haut de l'ouvrant
+   const s=new THREE.Mesh(geo('plane1',()=>new THREE.PlaneGeometry(1,1)),SKY);s.quaternion.copy(q);s.scale.set(W-2*fw,H-2*fw,1);s.position.copy(c).addScaledVector(n,-.035);G3.grp.add(s)}
+  const tri=(A,B,Cc)=>{const n=(B[2]-A[2])*(Cc[0]-A[0])-(B[0]-A[0])*(Cc[2]-A[2]);for(const q of n>0?[A,Cc,B]:[A,B,Cc]){pos.push(q[0],q[1],q[2]);uv.push(q[0]/fc.W,q[2]/fc.H)}};
   // découpe du contour par une cellule [a0, a1] × [b0, b1] (Sutherland-Hodgman)
   const clip=(Q,f)=>{const o=[];for(let i=0;i<Q.length;i++){const a=Q[i],b=Q[(i+1)%Q.length],fa=f(a),fb=f(b);if(fa>=0)o.push(a);if((fa>=0)!==(fb>=0)){const t=fa/(fa-fb);o.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}}return o};
   for(let a0=x0;a0<x1-1e-6;a0+=st)for(let b0=z0;b0<z1-1e-6;b0+=st){const a1=Math.min(x1,a0+st),b1=Math.min(z1,b0+st);let Q=P;
    for(const f of[p=>p[0]-a0,p=>a1-p[0],p=>p[1]-b0,p=>b1-p[1]]){Q=clip(Q,f);if(Q.length<3)break}if(Q.length<3)continue;
-   const T=THREE.ShapeUtils.triangulateShape(Q.map(p=>new THREE.Vector2(p[0],p[1])),[]),V=Q.map(p=>[p[0],y+hz(p[0],p[1])-.005,p[1]]);for(const[i,j,k]of T)tri(V[i],V[j],V[k])}
+   // trémies des fenêtres de toit : la cellule moins chaque ouverture (polygones convexes)
+   let parts=[Q];for(const F of RW){const nx=[];for(const q of parts){let rest=q;for(let e=0;e<F.length&&rest.length>2;e++){const a=F[e],b=F[(e+1)%F.length],g=p=>((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]))*F.sg;const out=clip(rest,p=>-g(p));if(out.length>2)nx.push(out);rest=clip(rest,g)}}parts=nx}
+   for(const q of parts){const T=THREE.ShapeUtils.triangulateShape(q.map(p=>new THREE.Vector2(p[0],p[1])),[]),V=q.map(p=>[p[0],y+hz(p[0],p[1])-.005,p[1]]);for(const[i,j,k]of T)tri(V[i],V[j],V[k])}}
   if(pos.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();const o=new THREE.Mesh(g,fc.m);o.receiveShadow=true;o.castShadow=true;o.userData.room=r.id;G3.grp.add(o)}}
  const S0=finNow(r,'sol'),fs=floor&&(finMat('sol',S0.k,S0.t)||(S.walk&&finMat('sol','beton','')));
  if(fs){const sh=new THREE.Shape();P.forEach(([x,z],i)=>i?sh.lineTo(x,-z):sh.moveTo(x,-z));sh.closePath();const g=new THREE.ShapeGeometry(sh);g.rotateX(-Math.PI/2);const uv=g.getAttribute('uv');for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/fs.W,uv.getY(i)/fs.H);
@@ -369,9 +381,21 @@ function roof3(G){G3.rdg=new Set();const cm=mat(matCol(roofMat(),roofTei()),{sid
   if(f.k!=='pan'&&f.k!=='edge'){const F=facNow(),tx=facTex(F.k,F.t),nr=g.getAttribute('normal'),uv=[];for(let i=0;i<pos.length;i+=3){const ax=Math.abs(nr.getX(i/3))>Math.abs(nr.getZ(i/3));uv.push((ax?pos[i+2]:pos[i])/tx.W,pos[i+1]/tx.H)}g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));pm=tx.m}
   const o=new THREE.Mesh(g,pm||(f.k==='pan'?(f.col?mat(f.col,{side:THREE.DoubleSide}):cm):f.k==='edge'?em:wm));o.castShadow=true;o.receiveShadow=true;G3.grp.add(o);
   if(f.k==='pan'){const lp=[];f.P.forEach((p,i)=>{const q=f.P[(i+1)%f.P.length];lp.push(p[0],p[2]+.01,p[1],q[0],q[2]+.01,q[1])});const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));G3.grp.add(new THREE.LineSegments(lg,G3.rl||(G3.rl=new THREE.LineBasicMaterial({color:0x1b1e24}))))}}
- for(const w of roofWins()){const c=winCorners(G,w);if(!c)continue;const ctr=c.reduce((a,p)=>[a[0]+p[0]/4,a[1]+p[1]/4,a[2]+p[2]/4],[0,0,0]);
-  for(const[k,m]of[[1,fm],[.82,gm]]){const pos=[];const q=c.map(p=>[ctr[0]+(p[0]-ctr[0])*k,ctr[1]+(p[1]-ctr[1])*k,ctr[2]+(p[2]-ctr[2])*k+(k<1?.012:0)]);for(const[i,j,l]of[[0,1,2],[0,2,3]])for(const p of[q[i],q[j],q[l]])pos.push(p[0],p[2],p[1]);
-   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();G3.grp.add(new THREE.Mesh(g,k<1?gm:mat('#e8e4dc',{side:THREE.DoubleSide})))}}}
+ // fenêtres de toit : raccord d'étanchéité, cadre en saillie (profilés alu gris), vitrage en retrait avec son ouvrant
+ for(const w of roofWins()){const B=rwBasis(G,w);if(!B)continue;const{o,u,v,n,W,H}=B;
+  const ob=(du,dv,dn,su,sv,sn,m,sh=true)=>{const b=new THREE.Mesh(geo('box1',()=>new THREE.BoxGeometry(1,1,1)),m);b.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(u,v,n));b.scale.set(su,sv,sn);b.position.copy(o).addScaledVector(u,du).addScaledVector(v,dv).addScaledVector(n,dn);b.castShadow=sh;b.receiveShadow=true;G3.grp.add(b)};
+  const AL=mat('#3a3f46',{roughness:.45,metalness:.35}),RC=mat('#4a4f57',{roughness:.55,metalness:.3}),VI=mat('#41596c',{roughness:.05,metalness:.6}),f=.075,d=.1;
+  // raccord (plus large en bas : bavette)
+  ob(0,-.03,.018,W+.16,H+.22,.025,RC);
+  // dormant + ouvrant : quatre profilés, le haut un peu plus épais (capot)
+  ob(-(W-f)/2,0,d/2,f,H,d,AL);ob((W-f)/2,0,d/2,f,H,d,AL);ob(0,-(H-f)/2,d/2,W,f,d,AL);ob(0,(H-f*1.3)/2,d/2+.008,W+.02,f*1.3,d+.016,AL);
+  // vitrage en retrait et parclose de l'ouvrant
+  ob(0,0,d*.62,W-2*f,H-2*f,.012,VI,false);
+  const g=.022;ob(-(W/2-f-g/2),0,d*.7,g,H-2*f,.018,AL);ob(W/2-f-g/2,0,d*.7,g,H-2*f,.018,AL);ob(0,-(H/2-f-g/2),d*.7,W-2*f,g,.018,AL);ob(0,H/2-f-g/2,d*.7,W-2*f,g,.018,AL)}}
+/** Repère d'une fenêtre de toit (coordonnées 3D) : centre sur la couverture, u en travers, v dans la pente (vers le haut), n normale. */
+export function rwBasis(G,w){const c=winCorners(G,w);if(!c)return null;const P=c.map(p=>new THREE.Vector3(p[0],p[2],p[1])),o=P.reduce((a,p)=>a.add(p),new THREE.Vector3()).multiplyScalar(.25);
+ const u=P[1].clone().sub(P[0]),v=P[3].clone().sub(P[0]),W=u.length(),H=v.length();u.normalize();v.normalize();const n=u.clone().cross(v).normalize();if(n.y<0){n.negate();u.negate()}
+ o.addScaledVector(n,-.02);return{o,u,v,n,W,H,P}}
 /** Peau de façade : quadrilatères sur la face extérieure, découpés aux ouvertures comme le mur (wallRun). */
 function skinRun(SK,dir,line,a0,a1,H,y,pl,ops){
  const iv=ops.filter(o=>o.dir===dir&&Math.abs((dir==='h'?o.y:o.x)-line)<.2).map(o=>{const c=dir==='h'?o.x:o.y,b=+o.sill||0;return{s:Math.max(a0,c-o.w/2),e:Math.min(a1,c+o.w/2),b,top:b+(+o.h||2)}}).filter(v=>v.e-v.s>.05).sort((p,q)=>p.s-q.s);
