@@ -311,7 +311,7 @@ function floorPoly(r,y,m){const P=rpts(r),sh=new THREE.Shape();P.forEach(([x,z],
 /** Finitions d'une pièce : sol texturé sur son contour net, parement sur la face intérieure de ses murs (découpé aux baies). */
 function finRoom(r,y,H,ops,floor,ceil){const P=netPts(r);if(P.length<3)return;
  // plafond : à la hauteur sous plafond en chaque point (rampants, dessous de toit, plafond plat posé sous les rampants)
- const C0=finNow(r,'pla'),fc=ceil&&finMat('pla',C0.k,C0.t);
+ const C0=finNow(r,'pla'),fc=ceil&&(finMat('pla',C0.k,C0.t)||(S.walk&&finMat('pla','peinture','blanc')));
  if(fc){const cap=+r.plafH>0?+r.plafH:99,hz=(x,z)=>Math.min(cap,ceilAt(r,x,z)),pos=[],uv=[],xs=P.map(p=>p[0]),zs=P.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
   const flat=!r.plaf&&!underRoof(r),st=flat?1e9:.25,tri=(A,B,Cc)=>{const n=(B[2]-A[2])*(Cc[0]-A[0])-(B[0]-A[0])*(Cc[2]-A[2]);for(const q of n>0?[A,Cc,B]:[A,B,Cc]){pos.push(q[0],q[1],q[2]);uv.push(q[0]/fc.W,q[2]/fc.H)}};
   // découpe du contour par une cellule [a0, a1] × [b0, b1] (Sutherland-Hodgman)
@@ -389,8 +389,8 @@ export function build3(fit){
   const TW=wallsOf(l.id),covered=sd=>TW.some(w=>segDist(sd.a,w.a,w.b)<.03&&segDist(sd.b,w.a,w.b)<.03);
   for(const r of roomsOf(l.id)){const cx=r.x+r.w/2,cz=r.y+r.d/2,t=.12,PY=isPoly(r),fm=xr?mat(r.id===sel?'#ff5b1f':'#c9c2b4',{transparent:true,opacity:r.id===sel?.5:.3,depthWrite:false}):mat(r.id===sel?'#ff5b1f':roomColor(r));
    if(PY)floorPoly(r,y,fm);else box(r.w,.16,r.d,fm,cx,y-.08,cz,r.id);
-   if(!xr&&S.color!=='type')roomMark(r,y);
-   if(!xr&&S.color!=='type'&&r.type!=='exterieur')finRoom(r,y,H,opens(l.id),r.id!==sel,!cut);
+   if(!xr&&S.color!=='type'&&!S.walk)roomMark(r,y);
+   if(!xr&&(S.color!=='type'||S.walk)&&r.type!=='exterieur')finRoom(r,y,H,opens(l.id),r.id!==sel||!!S.walk,!cut);
    if(r.type!=='exterieur'){const wm=[wallM,wallM,cut?capM:wallM,wallM,wallM,wallM],OP=opens(l.id);
    }
    else{const gm=mat('#ffffff',{transparent:true,opacity:.4});for(const sd of rsides(r))slab(sd,.06,.9,y,y+.45,gm,r.id)}
@@ -444,7 +444,7 @@ export function build3(fit){
 /** Vue de dessus : caméra à la verticale, nord en haut comme sur le plan (pas de perspective : un carré reste carré). */
 export function render3(){if(!G3.r||S.mode!=='3d')return;faceMarks();G3.r.render(G3.sc,G3.cam);labels3()}
 export function labels3(){
- const bx=$('#labels');if(S.mode!=='3d'||!G3.r){bx.innerHTML='';return}
+ const bx=$('#labels');if(S.mode!=='3d'||!G3.r||S.walk){bx.innerHTML='';return}
  const E=elevs(),V=visLevels(),W=bx.clientWidth,H=bx.clientHeight;let show=[];
  const det=S.detail&&!N3()&&v3set().length>0,stack=S.explode&&v3set().length!==1;
  if(N3())show=V;else if(det)show=V;else if(stack){const sl=S.sel&&C.rooms[S.sel]?C.levels[C.rooms[S.sel].lvl]:null;show=sl?[sl]:[]}else if(v3set().length)show=[V[V.length-1]];

@@ -1,0 +1,130 @@
+// @ts-nocheck
+/* Visite : vue à hauteur d'yeux dans la maison en 3D.
+   - on entre par une pièce (bouton « Visiter » du panneau de la pièce ou de la barre 3D) : caméra à 1,60 m du sol,
+     tournée vers le plus grand dégagement de la pièce ;
+   - glisser : regarder autour ; toucher le sol : s'y rendre ; molette, flèches ou ZQSD / WASD : marcher (les murs arrêtent,
+     les portes laissent passer) ; Échap ou « Quitter » : retour à la vue d'ensemble, caméra comme avant ;
+   - pendant la visite : toute la maison, toit compris, sans repères de travaux ni étiquettes, lumière intérieure,
+     plafond blanc par défaut dans les pièces sans plafond choisi. */
+import * as THREE from 'three';
+import { C, S, esc, elevs, levels, roomsOf, rlabel, inRoom } from './state';
+import { G3, build3, render3, roomOf } from './scene3d';
+import { pill } from './phase';
+
+const EYE = 1.6, FOVW = 68;
+let yaw = 0, pitch = 0, saved = null, light = null, amb = null, anim = null;
+const dir = () => new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+const floorY = r => (elevs()[r.lvl] || 0);
+function apply() {
+  const c = G3.cam; c.lookAt(c.position.clone().add(dir())); c.updateMatrixWorld();
+  // plafonnier au centre de la pièce où l'on se trouve
+  const r = S.walk && C.rooms[S.walk.rid]; if (light && r) { const [x, z] = rlabel(r); light.position.set(x, floorY(r) + (+C.levels[r.lvl]?.h || 2.5) - .35, z) }
+  render3();
+}
+/** Pièce sous un point (x, z) du niveau le plus proche de la hauteur y. */
+function roomAt(x, z, y) {
+  const E = elevs(); let best = null;
+  for (const r of Object.values(C.rooms)) { if (r.type === 'exterieur' || !inRoom(r, x, z)) continue; const d = Math.abs(y - EYE - (E[r.lvl] || 0)); if (!best || d < best.d) best = { r, d } }
+  return best && best.r;
+}
+/** Le chemin est-il libre (murs, allèges, vitrages) ? Deux rayons, à 50 cm et à 1,20 m du sol. */
+function free(from, to) {
+  const d = to.clone().sub(from); d.y = 0; const L = d.length(); if (L < 1e-4) return true; d.normalize();
+  for (const h of [EYE - .5, EYE - 1.1]) { const o = from.clone(); o.y -= EYE - h; o.y += 0; G3.ray.set(new THREE.Vector3(from.x, from.y - (EYE - h), from.z), d); G3.ray.far = L + .35; const hit = G3.ray.intersectObjects(G3.grp.children, true).find(x => x.object.visible && !(x.object.material && x.object.material.transparent)); G3.ray.far = Infinity; if (hit) return false }
+  return true;
+}
+function step(dx, dz) {
+  const c = G3.cam.position, to = c.clone().add(new THREE.Vector3(dx, 0, dz));
+  if (!free(c, to)) return false;
+  c.copy(to); const r = roomAt(c.x, c.z, c.y); if (r && r.id !== S.walk.rid) { S.walk.rid = r.id; bar() }
+  apply(); return true;
+}
+const fwd = d => step(Math.sin(yaw) * d, -Math.cos(yaw) * d);
+const side = d => step(Math.cos(yaw) * d, Math.sin(yaw) * d);
+
+/** Direction de vue de départ : vers le plus long dégagement depuis le centre de la pièce. */
+function bestYaw(r, x, z) {
+  let best = 0, bd = -1;
+  for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, sx = Math.sin(a), sz = -Math.cos(a); let d = 0; while (d < 15 && inRoom(r, x + sx * (d + .1), z + sz * (d + .1))) d += .1; if (d > bd) { bd = d; best = a } }
+  return best;
+}
+export function walkTo(rid) {
+  const r = C.rooms[rid]; if (!r || !G3.r) return;
+  const [x, z] = rlabel(r), y = floorY(r) + Math.min(EYE, (+C.levels[r.lvl]?.h || 2.5) - .25);
+  S.walk = { rid }; G3.cam.position.set(x, y, z); yaw = bestYaw(r, x, z); pitch = -.16; bar(); apply();
+}
+export function enterWalk(rid) {
+  if (!G3.r) return;
+  if (!S.walk) {
+    saved = { pos: G3.cam.position.clone(), tgt: G3.ctl.target.clone(), fov: G3.cam.fov, view3: S.view3, explode: S.explode, detail: S.detail, roof: S.roof, sel: S.sel, v: S.v };
+    S.view3 = 'all'; S.explode = false; S.detail = false; S.roof = true; S.sel = null;
+    G3.ctl.enabled = false; G3.cam.fov = FOVW; G3.cam.near = .05; G3.cam.updateProjectionMatrix();
+    // éclairage intérieur : le ciel (sans ombre) éclaire déjà les pièces, on le baisse et on ajoute une lampe qui suit le regard
+    const hemi = G3.sc.children.find(o => o.isHemisphereLight); saved.hemi = hemi && hemi.intensity; if (hemi) hemi.intensity = .34 * Math.PI;
+    light = new THREE.PointLight(0xfff0dc, 1.6 * Math.PI, 14, 1.1); amb = new THREE.AmbientLight(0xffffff, .06 * Math.PI); G3.sc.add(light); G3.sc.add(amb);
+    S.walk = { rid };
+    import('./tools').then(m => m.toolsUI());
+  }
+  build3(); walkTo(rid);
+}
+export function exitWalk(rebuild = true) {
+  if (!S.walk) return; S.walk = null; cancelAnimationFrame(anim);
+  if (light) { G3.sc.remove(light); G3.sc.remove(amb); light = amb = null }
+  G3.ctl.enabled = true; if (saved) { const hemi = G3.sc.children.find(o => o.isHemisphereLight); if (hemi && saved.hemi != null) hemi.intensity = saved.hemi; G3.cam.fov = saved.fov; G3.cam.near = .1; G3.cam.updateProjectionMatrix(); G3.cam.position.copy(saved.pos); G3.ctl.target.copy(saved.tgt); Object.assign(S, { view3: saved.view3, explode: saved.explode, detail: saved.detail, roof: saved.roof }); G3.ctl.update() }
+  saved = null; if (rebuild) import('./tools').then(m => { m.toolsUI(); build3() });
+}
+/** Barre de la visite (à la place des boutons de la vue 3D). */
+export function walkBar() {
+  const r = S.walk && C.rooms[S.walk.rid], opts = [];
+  for (const l of levels().slice().reverse()) { const rs = roomsOf(l.id).filter(x => x.type !== 'exterieur'); if (!rs.length) continue; opts.push({ g: esc(l.n) }); for (const x of rs) opts.push([x.id, esc(x.n)]) }
+  return `<div class="tz-top walkb"><div class="grp" role="group" aria-label="Visite"><span class="wlab">Visite</span>${pill('walkr', opts, r ? r.id : '')}<button data-walkx class="wx">Quitter</button></div></div>
+  <p class="walkh">Glissez pour regarder · touchez le sol pour y aller · molette, flèches ou ZQSD pour marcher</p>`;
+}
+function bar() { const t = document.querySelector('#tools'); if (t && S.walk && S.mode === '3d') { const p = t.querySelector('[data-pmk="walkr"]'), r = C.rooms[S.walk.rid]; if (p && r) p.textContent = r.n } }
+
+/** Aller jusqu'au point touché du sol, en douceur. */
+function goTo(p) {
+  const c = G3.cam.position, r = roomAt(p.x, p.z, p.y + EYE); if (!r) return;
+  // on s'arrête 45 cm avant le point touché (pas le nez contre le mur)
+  const dx = p.x - c.x, dz = p.z - c.z, D = Math.hypot(dx, dz), k0 = D > .5 ? (D - .45) / D : 0; if (k0 <= 0) return;
+  const to = new THREE.Vector3(c.x + dx * k0, floorY(r) + Math.min(EYE, (+C.levels[r.lvl]?.h || 2.5) - .25), c.z + dz * k0), from = c.clone(), t0 = performance.now(), T = Math.min(900, 250 + from.distanceTo(to) * 160);
+  cancelAnimationFrame(anim);
+  const f = now => { const k = Math.min(1, (now - t0) / T), e = k * k * (3 - 2 * k); c.lerpVectors(from, to, e); apply(); if (k < 1) anim = requestAnimationFrame(f); else { S.walk.rid = r.id; bar() } };
+  anim = requestAnimationFrame(f);
+}
+
+export function init() {
+  let down = null, keys = new Set(), loop = null;
+  const el = () => G3.r && G3.r.domElement;
+  document.addEventListener('pointerdown', e => { if (!S.walk || e.target !== el()) return; down = { x: e.clientX, y: e.clientY, yaw, pitch, moved: false }; try { e.target.setPointerCapture(e.pointerId) } catch (_) {} }, true);
+  document.addEventListener('pointermove', e => { if (!S.walk || !down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.hypot(dx, dy) > 5) down.moved = true;
+    const k = 1.4 * (G3.cam.fov * Math.PI / 180) / (el().clientHeight || 600); yaw = down.yaw - dx * k; pitch = Math.max(-1.3, Math.min(1.3, down.pitch + dy * k)); apply() }, true);
+  document.addEventListener('pointerup', e => { if (!S.walk || !down) return; const d = down; down = null; if (d.moved) { e.stopImmediatePropagation(); return }
+    // toucher le sol : on y va
+    const rc = el().getBoundingClientRect(), v = new THREE.Vector2((e.clientX - rc.left) / rc.width * 2 - 1, -(e.clientY - rc.top) / rc.height * 2 + 1);
+    G3.ray.setFromCamera(v, G3.cam); const h = G3.ray.intersectObjects(G3.grp.children, true).find(x => x.object.visible);
+    if (h && h.face) { const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.y > .7 && h.point.y < G3.cam.position.y - .5) goTo(h.point) }
+    e.stopImmediatePropagation() }, true);
+  document.addEventListener('wheel', e => { if (!S.walk || e.target !== el()) return; e.preventDefault(); e.stopImmediatePropagation(); fwd(-Math.sign(e.deltaY) * Math.min(.6, Math.abs(e.deltaY) * .004)) }, { capture: true, passive: false });
+  document.addEventListener('dblclick', e => { if (S.walk && e.target === el()) e.stopImmediatePropagation() }, true);
+  const KM = { ArrowUp: 'f', KeyW: 'f', KeyZ: 'f', ArrowDown: 'b', KeyS: 'b', ArrowLeft: 'l', KeyA: 'l', KeyQ: 'l', ArrowRight: 'r', KeyD: 'r' };
+  const tick = () => { if (!S.walk || !keys.size) { loop = null; return } const s = .045; for (const k of keys) { if (k === 'f') fwd(s); else if (k === 'b') fwd(-s); else if (k === 'l') { if (k === 'l') side(-s) } else if (k === 'r') side(s) } loop = requestAnimationFrame(tick) };
+  document.addEventListener('keydown', e => { if (!S.walk || S.mode !== '3d' || e.target.closest && e.target.closest('input,textarea,select')) return;
+    if (e.key === 'Escape') { e.preventDefault(); exitWalk(); return }
+    const k = KM[e.code]; if (!k) return; e.preventDefault(); keys.add(k); if (!loop) loop = requestAnimationFrame(tick) });
+  document.addEventListener('keyup', e => { const k = KM[e.code]; if (k) keys.delete(k) });
+  addEventListener('blur', () => keys.clear());
+  document.addEventListener('click', e => {
+    const w = e.target.closest('[data-walk]'); if (w) { const rid = w.dataset.walk || (S.sel && C.rooms[S.sel] ? S.sel : bigRoom()); if (!rid) return; if (S.mode !== '3d') { S.mode = '3d'; import('./panels').then(m => { m.renderAll(); enterWalk(rid) }) } else enterWalk(rid); return }
+    const o = e.target.closest('[data-walkr]'); if (o && S.walk) { walkTo(o.dataset.walkr); return }
+    if (e.target.closest('[data-walkx]')) { exitWalk(); return }
+    // quitter la 3D par la navigation : la visite s'arrête
+    if (S.walk && e.target.closest('[data-go]')) exitWalk(false);
+  });
+}
+/** Pièce de départ par défaut : la plus grande du rez-de-chaussée. */
+function bigRoom() {
+  const L = levels(), g = L.find(l => l.ground) || L[0]; if (!g) return null;
+  const rs = roomsOf(g.id).filter(r => r.type !== 'exterieur').sort((a, b) => (b.w * b.d || 0) - (a.w * a.d || 0)); return rs[0] && rs[0].id;
+}
+export const roomUnder = roomOf;

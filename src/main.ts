@@ -44,9 +44,10 @@ import * as notice from './app/notice';
 import * as derog from './app/derog';
 import * as facade from './app/facade';
 import * as finish from './app/finish';
+import * as walk from './app/walk';
 
 setAssetListener(() => save.schedule());
-for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, print, site, qty, pay, guides, select, phase, display, wf, sx, dossier, cerfa, photos, insert, notice, derog, facade, finish, aspect, roofui, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
+for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, print, site, qty, pay, guides, select, phase, display, wf, sx, dossier, cerfa, photos, insert, notice, derog, facade, finish, walk, aspect, roofui, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
 start();
 
 // Application installable et utilisable hors ligne (service worker généré au build).
