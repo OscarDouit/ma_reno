@@ -376,11 +376,13 @@ export function build3(fit){
    for(const[px,pz]of rpts(r)){bb.x0=Math.min(bb.x0,px);bb.z0=Math.min(bb.z0,pz);bb.x1=Math.max(bb.x1,px);bb.z1=Math.max(bb.z1,pz)}bb.y0=Math.min(bb.y0,y);bb.y1=Math.max(bb.y1,y+H)}
   // murs dans leur épaisseur réelle (thick.ts) : façades vers l'extérieur, murs intérieurs centrés
   {const WM=wallModel(l.id),wmA=[wallM,wallM,cut?capM:wallM,wallM,wallM,wallM],OPl=opens(l.id);
+   // les façades montent jusqu'au niveau du dessus : l'épaisseur du plancher est habillée (sinon une bande claire et le bord des sols entre deux étages)
+   const nl=V[i+1],ext=nl&&!cut&&!xr?Math.max(0,Math.min(.3,E[nl.id]+(i+1)*gap-(y+H))):0;
    const SK=[],put3=(a,b,u,t,c,q,rid,fac)=>{// c : décalage du milieu du mur le long de la normale extérieure ; q : points d'emprise
     const m=[u[1],-u[0]],ax=Math.abs(u[1])<1e-6?'h':Math.abs(u[0])<1e-6?'v':null;
     if(ax){const k=ax==='h'?0:1,vs=q.map(p=>p[k]),a0=Math.min(...vs),a1=Math.max(...vs),line=ax==='h'?a[1]:a[0],off=line+(ax==='h'?m[1]:m[0])*c;
-     wallRun(ax,line,a0,a1,H,y,off,wmA,rid,OPl,0,t);if(fac&&!xr)skinRun(SK,ax,line,a0,a1,H,y,off+(ax==='h'?m[1]:m[0])*(t/2+.006),OPl);if(ghost)wallRun(ax,line,a0,a1,HF,y,off,ghost,rid,OPl,H,t)}
-    else{const A=[a[0]+m[0]*c,a[1]+m[1]*c],B=[b[0]+m[0]*c,b[1]+m[1]*c],sd={a:A,b:B,L:Math.hypot(B[0]-A[0],B[1]-A[1]),n:[0,0]};if(sd.L<.01)return;slab(sd,t,H,y,y+H/2,wmA,rid);if(ghost)slab(sd,t,HF-H,y,y+H+(HF-H)/2,ghost,rid)}};
+     const HX=fac?H+ext:H;wallRun(ax,line,a0,a1,HX,y,off,wmA,rid,OPl,0,t);if(fac&&!xr)skinRun(SK,ax,line,a0,a1,HX,y,off+(ax==='h'?m[1]:m[0])*(t/2+.006),OPl);if(ghost)wallRun(ax,line,a0,a1,HF,y,off,ghost,rid,OPl,H,t)}
+    else{const A=[a[0]+m[0]*c,a[1]+m[1]*c],B=[b[0]+m[0]*c,b[1]+m[1]*c],sd={a:A,b:B,L:Math.hypot(B[0]-A[0],B[1]-A[1]),n:[0,0]};if(sd.L<.01)return;const HX=fac?H+ext:H;slab(sd,t,HX,y,y+HX/2,wmA,rid);if(ghost)slab(sd,t,HF-H,y,y+H+(HF-H)/2,ghost,rid)}};
    for(const s of WM.fac)if(!s.w)put3(s.a,s.b,s.u,s.o1-s.o0,(s.o0+s.o1)/2,s.q,s.rid,1);
    if(SK.length)skinMesh(SK);
    for(const s of WM.inner){const e=s.t/2;put3(s.a,s.b,s.u,s.t,0,[[s.a[0]-s.u[0]*e,s.a[1]-s.u[1]*e],[s.b[0]+s.u[0]*e,s.b[1]+s.u[1]*e]],s.rid)}
