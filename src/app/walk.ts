@@ -12,7 +12,10 @@ import { G3, build3, render3, roomOf } from './scene3d';
 import { pill } from './phase';
 import { OK, opens } from './openings';
 
-const EYE = 1.6, FOVW = 68;
+const EYE = 1.6, FMIN = 40, FMAX = 110;
+/** Champ de vision (dézoomer = angle plus large), retenu d'une visite à l'autre. */
+let fovW = (() => { const v = +localStorage.getItem('walkFov'); return v >= FMIN && v <= FMAX ? v : 68 })();
+function setFov(v) { fovW = Math.round(Math.max(FMIN, Math.min(FMAX, v))); try { localStorage.setItem('walkFov', fovW) } catch (_) {} if (!S.walk) return; G3.cam.fov = fovW; G3.cam.updateProjectionMatrix(); apply(); const b = document.querySelector('.walkb'); if (b) { b.querySelector('[data-wfov="-1"]')?.toggleAttribute('disabled', fovW >= FMAX); b.querySelector('[data-wfov="1"]')?.toggleAttribute('disabled', fovW <= FMIN) } }
 let yaw = 0, pitch = 0, saved = null, light = null, amb = null, anim = null;
 const dir = () => new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
 const floorY = r => (elevs()[r.lvl] || 0);
@@ -80,7 +83,7 @@ export function enterWalk(rid) {
   if (!S.walk) {
     saved = { pos: G3.cam.position.clone(), tgt: G3.ctl.target.clone(), fov: G3.cam.fov, view3: S.view3, explode: S.explode, detail: S.detail, roof: S.roof, sel: S.sel, v: S.v };
     S.view3 = 'all'; S.explode = false; S.detail = false; S.roof = true; S.sel = null;
-    G3.ctl.enabled = false; G3.cam.fov = FOVW; G3.cam.near = .05; G3.cam.updateProjectionMatrix();
+    G3.ctl.enabled = false; G3.cam.fov = fovW; G3.cam.near = .05; G3.cam.updateProjectionMatrix();
     // éclairage intérieur : le ciel (sans ombre) éclaire déjà les pièces, on le baisse et on ajoute une lampe qui suit le regard
     const hemi = G3.sc.children.find(o => o.isHemisphereLight); saved.hemi = hemi && hemi.intensity; if (hemi) hemi.intensity = .34 * Math.PI;
     light = new THREE.PointLight(0xfff0dc, 1.15 * Math.PI, 16, .6); amb = new THREE.AmbientLight(0xffffff, .14 * Math.PI); G3.sc.add(light); G3.sc.add(amb);
@@ -99,8 +102,8 @@ export function exitWalk(rebuild = true) {
 export function walkBar() {
   const r = S.walk && C.rooms[S.walk.rid], opts = [];
   for (const l of levels().slice().reverse()) { const rs = roomsOf(l.id).filter(x => x.type !== 'exterieur'); if (!rs.length) continue; opts.push({ g: esc(l.n) }); for (const x of rs) opts.push([x.id, esc(x.n)]) }
-  return `<div class="tz-top walkb"><div class="grp" role="group" aria-label="Visite"><span class="wlab">Visite</span>${pill('walkr', opts, r ? r.id : '')}<button data-walkx class="wx">Quitter</button></div></div>
-  <p class="walkh">Glissez pour regarder · touchez le sol pour y aller · molette, flèches ou ZQSD pour marcher</p>`;
+  return `<div class="tz-top walkb"><div class="grp" role="group" aria-label="Visite"><span class="wlab">Visite</span>${pill('walkr', opts, r ? r.id : '')}<span class="wz" role="group" aria-label="Zoom"><button data-wfov="-1" title="Dézoomer (voir plus large)" aria-label="Dézoomer"${fovW >= FMAX ? ' disabled' : ''}>−</button><button data-wfov="1" title="Zoomer" aria-label="Zoomer"${fovW <= FMIN ? ' disabled' : ''}>+</button></span><button data-walkx class="wx">Quitter</button></div></div>
+  <p class="walkh">Glissez pour regarder · touchez le sol pour y aller · molette, flèches ou ZQSD pour marcher · pincer, Ctrl + molette ou − / + pour (dé)zoomer</p>`;
 }
 function bar() { const t = document.querySelector('#tools'); if (t && S.walk && S.mode === '3d') { const p = t.querySelector('[data-pmk="walkr"]'), r = C.rooms[S.walk.rid]; if (p && r) p.textContent = r.n } }
 
@@ -116,23 +119,30 @@ function goTo(p) {
 }
 
 export function init() {
-  let down = null, keys = new Set(), loop = null;
+  let down = null, keys = new Set(), loop = null, pinch = null; const pts = new Map();
+  const spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y) };
   const el = () => G3.r && G3.r.domElement;
-  document.addEventListener('pointerdown', e => { if (!S.walk || e.target !== el()) return; down = { x: e.clientX, y: e.clientY, yaw, pitch, moved: false }; try { e.target.setPointerCapture(e.pointerId) } catch (_) {} }, true);
-  document.addEventListener('pointermove', e => { if (!S.walk || !down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.hypot(dx, dy) > 5) down.moved = true;
+  document.addEventListener('pointerdown', e => { if (!S.walk || e.target !== el()) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    // deux doigts : pincer pour zoomer / dézoomer
+    if (pts.size === 2) { pinch = { d: spread(), f: fovW }; if (down) down.moved = true; return } if (pts.size > 2) return; down = { x: e.clientX, y: e.clientY, yaw, pitch, moved: false }; try { e.target.setPointerCapture(e.pointerId) } catch (_) {} }, true);
+  document.addEventListener('pointermove', e => { if (!S.walk) return; if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch) { if (pts.size === 2) { const d = spread(); if (d > 10) setFov(pinch.f * pinch.d / d) } return } if (!down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.hypot(dx, dy) > 5) down.moved = true;
     const k = 1.4 * (G3.cam.fov * Math.PI / 180) / (el().clientHeight || 600); yaw = down.yaw - dx * k; pitch = Math.max(-1.3, Math.min(1.3, down.pitch + dy * k)); apply() }, true);
-  document.addEventListener('pointerup', e => { if (!S.walk || !down) return; const d = down; down = null; if (d.moved) { e.stopImmediatePropagation(); return }
+  const lift = e => { pts.delete(e.pointerId); if (pts.size < 2 && pinch) { pinch = null; if (down) down.moved = true } };
+  document.addEventListener('pointercancel', e => { lift(e); if (!pts.size) down = null }, true);
+  document.addEventListener('pointerup', e => { if (!S.walk) return; const wasPinch = !!pinch; lift(e); if (wasPinch || pts.size) { e.stopImmediatePropagation(); return } if (!down) return; const d = down; down = null; if (d.moved) { e.stopImmediatePropagation(); return }
     // toucher le sol : on y va
     const rc = el().getBoundingClientRect(), v = new THREE.Vector2((e.clientX - rc.left) / rc.width * 2 - 1, -(e.clientY - rc.top) / rc.height * 2 + 1);
     G3.ray.setFromCamera(v, G3.cam); const h = G3.ray.intersectObjects(G3.grp.children, true).find(x => x.object.visible);
     if (h && h.face) { const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.y > .7 && h.point.y < G3.cam.position.y - .5) goTo(h.point) }
     e.stopImmediatePropagation() }, true);
-  document.addEventListener('wheel', e => { if (!S.walk || e.target !== el()) return; e.preventDefault(); e.stopImmediatePropagation(); fwd(-Math.sign(e.deltaY) * Math.min(.6, Math.abs(e.deltaY) * .004)) }, { capture: true, passive: false });
+  document.addEventListener('wheel', e => { if (!S.walk || e.target !== el()) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.ctrlKey || e.metaKey) { setFov(fovW * Math.exp(e.deltaY * .002)); return } fwd(-Math.sign(e.deltaY) * Math.min(.6, Math.abs(e.deltaY) * .004)) }, { capture: true, passive: false });
   document.addEventListener('dblclick', e => { if (S.walk && e.target === el()) e.stopImmediatePropagation() }, true);
   const KM = { ArrowUp: 'f', KeyW: 'f', KeyZ: 'f', ArrowDown: 'b', KeyS: 'b', ArrowLeft: 'l', KeyA: 'l', KeyQ: 'l', ArrowRight: 'r', KeyD: 'r' };
   const tick = () => { if (!S.walk || !keys.size) { loop = null; return } const s = .045; for (const k of keys) { if (k === 'f') fwd(s); else if (k === 'b') fwd(-s); else if (k === 'l') { if (k === 'l') side(-s) } else if (k === 'r') side(s) } loop = requestAnimationFrame(tick) };
   document.addEventListener('keydown', e => { if (!S.walk || S.mode !== '3d' || e.target.closest && e.target.closest('input,textarea,select')) return;
     if (e.key === 'Escape') { e.preventDefault(); exitWalk(); return }
+    if (e.key === '-' || e.key === '+' || e.key === '=' || e.code === 'NumpadSubtract' || e.code === 'NumpadAdd') { e.preventDefault(); setFov(fovW + (e.key === '-' || e.code === 'NumpadSubtract' ? 12 : -12)); return }
     const k = KM[e.code]; if (!k) return; e.preventDefault(); keys.add(k); if (!loop) loop = requestAnimationFrame(tick) });
   document.addEventListener('keyup', e => { const k = KM[e.code]; if (k) keys.delete(k) });
   addEventListener('blur', () => keys.clear());
@@ -140,6 +150,7 @@ export function init() {
     const w = e.target.closest('[data-walk]'); if (w) { const rid = w.dataset.walk || (S.sel && C.rooms[S.sel] ? S.sel : bigRoom()); if (!rid) return; if (S.mode !== '3d') { S.mode = '3d'; import('./panels').then(m => { m.renderAll(); enterWalk(rid) }) } else enterWalk(rid); return }
     const o = e.target.closest('[data-walkr]'); if (o && S.walk) { walkTo(o.dataset.walkr); return }
     if (e.target.closest('[data-walkx]')) { exitWalk(); return }
+    const z = e.target.closest('[data-wfov]'); if (z && S.walk) { setFov(fovW - 12 * +z.dataset.wfov); return }
     // quitter la 3D par la navigation : la visite s'arrête
     if (S.walk && e.target.closest('[data-go]')) exitWalk(false);
   });

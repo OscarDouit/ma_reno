@@ -663,5 +663,5 @@ details.lset{margin-top:18px}
 .mlist{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:2px;font-size:14px}.mlist li{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .mlist .mx{width:26px;height:26px;font-size:16px;line-height:1}
 /* visite à hauteur d'yeux */
-.walkb .grp{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 12px}.walkb .wlab{font-weight:700;font-size:14px;color:var(--acc)}.walkb .pk .pill{min-width:150px}.walkb .wx{font-weight:600}
+.walkb .grp{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 12px}.walkb .wlab{font-weight:700;font-size:14px;color:var(--acc)}.walkb .pk .pill{min-width:150px}.walkb .wx{font-weight:600}.walkb .wz{display:flex;gap:2px}.walkb .wz button{min-width:34px;font-size:18px;font-weight:600;line-height:1}.walkb .wz button[disabled]{opacity:.35}
 .walkh{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);margin:0;padding:6px 12px;border-radius:999px;background:rgba(22,23,27,.72);color:#fff;font-size:12.5px;white-space:nowrap;pointer-events:none;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis}
