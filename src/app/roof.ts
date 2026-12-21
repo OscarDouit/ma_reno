@@ -59,6 +59,9 @@ export function roofChanges() {
 /** Niveau de combles : sous le toit (nom « Combles » / « Grenier », ou pièces toutes sous rampants ou de type combles). */
 export function isAttic(l) {
   if (!l) return false; const R = roomsOf(l.id).filter(r => r.type !== 'exterieur');
+  // des combles sont sous le toit : un niveau qui a des pièces ou des murs au-dessus de lui n'en est jamais
+  const L = levels(), i = L.findIndex(m => m.id === l.id);
+  if (i >= 0 && L.slice(i + 1).some(m => roomsOf(m.id).some(r => r.type !== 'exterieur') || Object.values(C.walls || {}).some(w => w.lvl === m.id))) return false;
   return /comble|grenier/i.test(l.n || '') || (R.length > 0 && R.every(r => r.plaf || r.type === 'combles'));
 }
 /** Hauteur des murs d'un niveau de combles (murets sous rampants) ; null pour un niveau ordinaire. */
