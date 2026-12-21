@@ -181,3 +181,11 @@ export function uni(col, k) {
     return [...mul(base, f), h] });
   return { ...P, W, H };
 }
+/** Plafond à solives apparentes : solives de bois de 8 cm tous les 40 cm, plâtre ou enduit entre elles. */
+export function solives(col, entre = '#ece7dc') {
+  const R = rng(57), base = new THREE.Color(col), pl = new THREE.Color(entre), gr = vnoise(5, 120, R), st = vnoise(8, 400, R), cl = vnoise(6, 6, R), sp = .4, bw = .08, n = 5, W = 2, H = sp * n;
+  const P = paint(W, H, 220, (x, y) => { const r = Math.floor(y / sp), ly = y - r * sp, u = x / W, v = y / H, q = hash(r, 2);
+    if (ly < bw) { const e = Math.min(ly, bw - ly), f = (.75 + .3 * gr(v + q, u) + .1 * (st(v, u + q) - .5)) * (.8 + .2 * sm(0, .012, e)); return [...mul(shade(base, 0, 0, (q - .5) * .1), f), .6 + .4 * sm(0, .012, e)] }
+    const sh = 1 - .3 * (1 - sm(0, .05, ly - bw)) - .15 * (1 - sm(0, .05, sp - ly)); return [...mul(pl, sh * (.96 + .06 * cl(u, v))), .1] });
+  return { ...P, W, H };
+}

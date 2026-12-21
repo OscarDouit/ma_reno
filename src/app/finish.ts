@@ -1,6 +1,6 @@
 // @ts-nocheck
-/* Finitions intérieures d'une pièce : sol et murs, avec leur teinte, existant et après travaux.
-   Champs de la pièce : sol, solT, solP, solTP ; mur, murT, murP, murTP.
+/* Finitions intérieures d'une pièce : sol, murs et plafond, avec leur teinte, existant et après travaux.
+   Champs de la pièce : sol, solT, solP, solTP ; mur, murT, murP, murTP ; pla, plaT, plaP, plaTP (plafond).
    - panneau de la pièce : choix par listes (comme les façades) ;
    - 3D : le sol et les faces intérieures des murs reçoivent la texture du matériau (tex.ts), en vue normale
      (pas en vue « couleur par type », qui garde la couleur du type de pièce). */
@@ -26,8 +26,9 @@ const T = {
 };
 /** Matériaux : [libellé, famille de teintes]. */
 export const SOLS = { parquet: ['Parquet', 'bois'], plancher: ['Plancher ancien (larges lames)', 'bois'], stratifie: ['Stratifié', 'bois'], carrelage: ['Carrelage grand format', 'car'], ancien: ['Carrelage 30 × 30', 'car'], ciment: ['Carreaux de ciment', 'cim'], tomettes: ['Tomettes', 'tom'], pierre: ['Dallage en pierre', 'pie'], beton: ['Béton ciré', 'bet'], vinyle: ['Sol vinyle, lino', 'car'], moquette: ['Moquette', 'moq'] };
+export const PLAFS = { peinture: ['Plâtre peint', 'pei'], chaux: ['Enduit à la chaux', 'pei'], lambris: ['Lambris bois', 'lam'], solives: ['Solives apparentes', 'bois'], dalles: ['Faux plafond en dalles', 'car'], beton: ['Béton brut', 'bet'] };
 export const MURS = { peinture: ['Peinture', 'pei'], chaux: ['Enduit à la chaux', 'pei'], papier: ['Papier peint rayé', 'pei'], faience: ['Faïence 20 × 20', 'fai'], metro: ['Carrelage métro', 'fai'], lambris: ['Lambris bois', 'lam'], pierre: ['Pierre apparente', 'pmur'], moellons: ['Moellons apparents', 'pmur'], brique: ['Brique apparente', 'bri'] };
-const CAT = { sol: SOLS, mur: MURS };
+const CAT = { sol: SOLS, mur: MURS, pla: PLAFS };
 const teis = (what, k) => T[(CAT[what][k] || [])[1]] || [];
 const tOk = (what, k, t) => !!t && teis(what, k).some(x => x[0] === t);
 /** Couleur du matériau : la teinte choisie, sinon la première de sa famille. */
@@ -54,9 +55,9 @@ export function finBlock(r) {
     <div class="pills">${pillL('Actuel', 'fset', [['rf:' + what + ':', g ? esc(C0[g][0]) : 'Non précisé'], ...Object.entries(C0).map(([k, [n, f]]) => ['rf:' + what + ':' + k, n, T[f][0][2]])], 'rf:' + what + ':' + cur)}${kNow ? tp(what + 'T', kNow, 'Non précisée') : ''}</div>
     <div class="pills">${pillL('Après travaux', 'fset', [['rf:' + what + 'P:', 'Inchangé'], ...Object.entries(C0).map(([k, [n, f]]) => ['rf:' + what + 'P:' + k, n, T[f][0][2]])], 'rf:' + what + 'P:' + kP)}${(kP || kNow) ? tp(what + 'TP', kP || kNow, kP && kP !== kNow ? 'Non précisée' : 'Inchangée') : ''}</div>`;
   };
-  return `<details class="add lset finb"${FOPEN ? ' open' : ''}><summary>Sol et murs <small>${esc([finTxt('sol', finNow(r, 'sol', 'existant').k, finNow(r, 'sol', 'existant').t), finTxt('mur', r.mur, r.murT)].filter(Boolean).join(' · ').toLowerCase() || 'à préciser')}</small></summary>
-  ${row('sol', 'Sol')}${row('mur', 'Murs')}
-  <p class="note" style="margin-top:6px">Visible en 3D (vue normale ; la vue « couleur par type » garde la couleur du type de pièce). Les états avant et après travaux suivent le bouton Existant / Projet.</p></details>`;
+  return `<details class="add lset finb"${FOPEN ? ' open' : ''}><summary>Sol, murs et plafond <small>${esc([finTxt('sol', finNow(r, 'sol', 'existant').k, finNow(r, 'sol', 'existant').t), finTxt('mur', r.mur, r.murT), finTxt('pla', r.pla, r.plaT)].filter(Boolean).join(' · ').toLowerCase() || 'à préciser')}</small></summary>
+  ${row('sol', 'Sol')}${row('mur', 'Murs')}${row('pla', 'Plafond')}
+  <p class="note" style="margin-top:6px">Visible en 3D (vue normale ; le plafond se voit en zoomant dans la pièce ; la vue « couleur par type » garde la couleur du type de pièce). Les états avant et après travaux suivent le bouton Existant / Projet.</p></details>`;
 }
 let FOPEN = false;
 
@@ -72,6 +73,9 @@ export function finMat(what, k, t) {
       : k === 'ciment' ? TX.ciment(col) : k === 'tomettes' ? TX.tomettes(col) : k === 'pierre' ? TX.carreaux(col, { sx: .6, sy: .4, j: .005, joint: '#b9b2a4', off: true, nx: 3, ny: 5, stone: true })
       : TX.uni(col, k);
     rough = k === 'carrelage' ? .35 : k === 'beton' ? .55 : k === 'vinyle' ? .5 : k === 'moquette' ? 1 : /parquet|stratifie/.test(k) ? .6 : .85;
+  } else if (what === 'pla') {
+    P = k === 'lambris' ? TX.lames(col, { w: .09, L: 2.5, n: 8, lam: true }) : k === 'solives' ? TX.solives(col) : k === 'dalles' ? TX.carreaux(col, { sx: .6, sy: .6, j: .016, joint: '#f1f1ee', nx: 3, ny: 3, stone: true }) : TX.uni(col, k === 'beton' ? 'beton' : k);
+    rough = .95;
   } else {
     if (k === 'pierre' || k === 'moellons') { const W = 2.4; P = { ...masonry(k === 'pierre' ? 'pierre' : 'moellons', col, W, W, 220), W, H: W } }
     else if (k === 'brique') P = { ...TX.brique(col, 1.32, .78), W: 1.32, H: .78 };
@@ -81,8 +85,9 @@ export function finMat(what, k, t) {
     else P = TX.uni(col, k);
     rough = /faience|metro/.test(k) ? .3 : .9;
   }
-  const bump = what === 'sol' ? (k === 'moquette' ? 1 : k === 'vinyle' || k === 'beton' ? .4 : 1.6) : (/peinture|papier/.test(k) ? .3 : k === 'chaux' ? .8 : 1.8);
-  return MX[key] = { m: TX.texMat(P, bump, { roughness: rough, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), W: P.W, H: P.H };
+  const bump = what === 'pla' ? (k === 'solives' ? 2.5 : k === 'peinture' ? .2 : 1) : what === 'sol' ? (k === 'moquette' ? 1 : k === 'vinyle' || k === 'beton' ? .4 : 1.6) : (/peinture|papier/.test(k) ? .3 : k === 'chaux' ? .8 : 1.8);
+  // plafond : une seule face, tournée vers le bas (invisible depuis la vue du dessus)
+  return MX[key] = { m: TX.texMat(P, bump, { roughness: rough, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, ...(what === 'pla' ? { side: 0 } : {}) }), W: P.W, H: P.H };
 }
 
 export function init() {
