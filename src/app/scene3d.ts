@@ -65,6 +65,9 @@ export const MAT={};export function mat(c,o={}){const k=c+JSON.stringify(o);retu
 const IB=new Map(),DUM=new THREE.Object3D();
 // Murs, sols, marches : une boîte unité partagée, instanciée par matériau (voir ibFlush).
 let UBOX=null;
+/** Boîte tournée autour de la verticale (ry en radians), instanciée comme box(). */
+export function rbox(w,h,d,m,x,y,z,ry){if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UBOX.userData.keep=1}
+ DUM.rotation.set(0,ry,0);DUM.scale.set(Math.max(.005,w),Math.max(.005,h),Math.max(.005,d));DUM.position.set(x,y,z);ibAdd(UBOX,m,null,null,true);DUM.rotation.set(0,0,0)}
 export function box(w,h,d,m,x,y,z,room){if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UBOX.userData.keep=1}
  DUM.rotation.set(0,0,0);DUM.scale.set(Math.max(.01,w),Math.max(.01,h),Math.max(.01,d));DUM.position.set(x,y,z);ibAdd(UBOX,m,null,room||null,true)}
 /** Murs tracés trait par trait : boîtes orientées le long du trait, ouvertes aux portes et fenêtres. */
