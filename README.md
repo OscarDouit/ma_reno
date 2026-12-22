@@ -44,6 +44,9 @@ Voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Feuille de route
 
+Feuille de route UX (audit validé) : `docs/ux-audit/rapport.md`, suivi dans `docs/ux-audit/SUIVI.md`.
+
+
 1. **Projet web** *(fait)* : reprise complète du prototype en modules, 3D optimisée, application installable et hors ligne, stockage local.
 2. **Comptes et partage** *(fait)* : Supabase (comptes, plusieurs maisons, rôles propriétaire / artisan / lecteur, synchronisation en temps réel), détection automatique des plans par IA via une fonction serveur.
 3. **Photos, documents et exports** : photos avant/après par pièce, devis et factures, plan PDF à l'échelle, liste de matériel en tableur.

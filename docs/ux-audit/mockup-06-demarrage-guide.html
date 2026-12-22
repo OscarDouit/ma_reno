@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=1440">
+<meta name="shot" content="1440x900">
+<title>Ma Réno · maquette 06 · Maison vide : un démarrage guidé, une seule action principale</title>
+<style>:root{--acc:#ff5b1f;--acc-t:#c2410c;--ink:#16171b;--bg:#f4f3ef;--y:#ffd23f;--mute:#61646d;--rule:#e7e5e0;--ok:#1f7a3d;--late:#b42318}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Archivo","Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:15px;line-height:1.45}
+h1,h2,h3{margin:0;letter-spacing:-.01em}
+.cap{position:absolute;left:0;right:0;top:0;height:34px;background:var(--ink);color:#fff;font-size:13px;display:flex;align-items:center;gap:10px;padding:0 16px;z-index:50}
+.cap b{background:var(--y);color:var(--ink);padding:2px 8px;border-radius:6px;font-size:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:0 18px;min-height:46px;font-weight:700;font-size:15px;border:2px solid var(--ink);background:#fff;color:var(--ink);font-family:inherit;white-space:nowrap}
+.btn.p{background:var(--acc);border-color:var(--acc);color:var(--ink)}
+.btn.d{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.s{min-height:38px;padding:0 14px;font-size:14px;border-radius:10px}
+.btn.g{border-color:transparent;background:transparent;text-decoration:underline;text-underline-offset:3px}
+.btn.w{width:100%}
+.lnk{color:var(--acc-t);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.card{background:#fff;border:1px solid var(--rule);border-radius:16px}
+.mute{color:var(--mute)}
+.pin{position:absolute;width:26px;height:26px;border-radius:50%;background:var(--y);border:2px solid var(--ink);font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;z-index:40;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.note{position:absolute;background:var(--y);border:2px solid var(--ink);border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.35;max-width:240px;z-index:40;box-shadow:0 3px 10px rgba(0,0,0,.15)}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:700;background:var(--bg);border:1px solid var(--rule)}
+.dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+.hdr{height:56px;background:#fff;border-bottom:1px solid var(--rule);display:flex;align-items:center;gap:14px;padding:0 16px}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:19px;letter-spacing:-.01em}
+.tabs{display:flex;gap:4px;margin-left:auto}
+.tabs a{padding:17px 14px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;text-decoration:none}
+.tabs a.on{color:var(--ink);border-color:var(--acc)}
+.saved{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ok);font-weight:600;background:#eaf6ee;border-radius:999px;padding:4px 10px}
+.grid{background-color:#f7f6f2;background-image:linear-gradient(#e6e3dc 1px,transparent 1px),linear-gradient(90deg,#e6e3dc 1px,transparent 1px);background-size:28px 28px}
+.phone{width:390px;height:844px;border-radius:34px;overflow:hidden;background:#fff;position:relative;box-shadow:0 0 0 10px #16171b,0 20px 50px rgba(0,0,0,.25)}
+.seg{display:inline-flex;background:#fff;border:1px solid var(--rule);border-radius:12px;padding:4px;gap:2px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.seg span{padding:8px 12px;border-radius:9px;font-weight:600;font-size:14px;color:var(--mute)}
+.seg span.on{background:var(--ink);color:#fff}
+
+html,body{width:1440px;height:900px;overflow:hidden;position:relative}</style></head>
+<body>
+<div class="cap"><b>APRÈS</b> 06 · Première ouverture : un seul chemin recommandé, deux alternatives, et une liste « premiers pas »</div>
+<div style="position:absolute;top:34px;left:0;right:0;bottom:0;background:#fff">
+ <div class="hdr"><span class="btn s" style="border-color:transparent;background:var(--bg)">‹ Mes maisons</span><div class="logo"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 13 14 4l11 9v12H3z" fill="#16171b"/><rect x="11" y="16" width="6" height="9" fill="#ff5b1f"/></svg>Maison de Saint-Malo</div><span class="saved">✓ Enregistré sur cet appareil</span><div class="tabs"><a class="on">▦ Plan</a><a>⌂ Maison 3D</a><a>Planning</a><a>Budget</a><a>Dossier</a></div></div>
+ <div style="position:absolute;top:56px;left:0;width:1000px;bottom:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center">
+  <h1 style="font-size:36px;font-weight:800">Comment voulez-vous commencer&nbsp;?</h1>
+  <p class="mute" style="margin:8px 0 28px">Vous pourrez changer d'avis à tout moment.</p>
+  <div style="display:grid;grid-template-columns:repeat(3,270px);gap:18px">
+   <div class="card" style="padding:22px;border:2px solid var(--ink);position:relative"><span class="chip" style="position:absolute;top:-13px;left:18px;background:var(--y);border-color:var(--ink)">Recommandé</span>
+    <div style="font-size:34px">⬚</div><h3 style="font-size:19px;margin:8px 0 6px">Dessiner pièce par pièce</h3><p class="mute" style="font-size:14px;margin:0 0 16px">Glissez sur la grille pour chaque pièce. Les murs se créent tout seuls.</p><button class="btn p w">Commencer le dessin</button></div>
+   <div class="card" style="padding:22px"><div style="font-size:34px">🖼</div><h3 style="font-size:19px;margin:8px 0 6px">Partir d'un plan existant</h3><p class="mute" style="font-size:14px;margin:0 0 16px">Photo ou PDF du plan (notaire, agence, architecte) à décalquer.</p><button class="btn w">Importer un plan</button></div>
+   <div class="card" style="padding:22px"><div style="font-size:34px">⌂</div><h3 style="font-size:19px;margin:8px 0 6px">Voir d'abord un exemple</h3><p class="mute" style="font-size:14px;margin:0 0 16px">Une maison de 1920 en rénovation, à explorer sans risque.</p><button class="btn w">Ouvrir l'exemple</button></div>
+  </div>
+  <div style="margin-top:34px;display:flex;gap:10px;align-items:center" class="mute"><span>▶</span><a class="lnk">Voir comment tracer une pièce (vidéo de 40 s)</a></div>
+ </div>
+ <div style="position:absolute;top:56px;left:1000px;right:0;bottom:0;border-left:1px solid var(--rule);padding:26px 24px">
+  <p class="mute" style="margin:0;font-size:13px">Bienvenue</p><h2 style="font-size:28px;font-weight:800">Vos premiers pas</h2>
+  <div style="height:8px;background:var(--bg);border-radius:4px;margin:14px 0 6px"><div style="width:0;height:8px;background:var(--acc);border-radius:4px"></div></div><p class="mute" style="font-size:13px;margin:0 0 14px">0 sur 5 · environ 10 minutes</p>
+  <ol style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px">
+   <li class="card" style="padding:12px 14px;display:flex;gap:12px;border:2px solid var(--ink)"><span style="width:26px;height:26px;border-radius:50%;border:2px solid var(--ink);display:flex;align-items:center;justify-content:center;font-weight:800;flex:none">1</span><div><b>Tracer une première pièce</b><div class="mute" style="font-size:13px">Le séjour, par exemple</div></div></li>
+   <li class="card" style="padding:12px 14px;display:flex;gap:12px"><span style="width:26px;height:26px;border-radius:50%;border:2px solid var(--rule);display:flex;align-items:center;justify-content:center;font-weight:800;flex:none">2</span><div><b>Ajouter les pièces voisines</b><div class="mute" style="font-size:13px">Elles se collent au mur commun</div></div></li>
+   <li class="card" style="padding:12px 14px;display:flex;gap:12px"><span style="width:26px;height:26px;border-radius:50%;border:2px solid var(--rule);display:flex;align-items:center;justify-content:center;font-weight:800;flex:none">3</span><div><b>Poser portes et fenêtres</b><div class="mute" style="font-size:13px">Touchez un mur</div></div></li>
+   <li class="card" style="padding:12px 14px;display:flex;gap:12px"><span style="width:26px;height:26px;border-radius:50%;border:2px solid var(--rule);display:flex;align-items:center;justify-content:center;font-weight:800;flex:none">4</span><div><b>Voir la maison en 3D</b><div class="mute" style="font-size:13px">Et la visiter à hauteur d'yeux</div></div></li>
+   <li class="card" style="padding:12px 14px;display:flex;gap:12px"><span style="width:26px;height:26px;border-radius:50%;border:2px solid var(--rule);display:flex;align-items:center;justify-content:center;font-weight:800;flex:none">5</span><div><b>Noter un premier chantier</b><div class="mute" style="font-size:13px">Planning et budget se remplissent</div></div></li>
+  </ol>
+  <p class="mute" style="font-size:13px;margin-top:16px">Façades, vérification, réglages de niveau, unités : apparaissent quand il y a au moins une pièce.</p>
+ </div>
+ <div class="note" style="left:300px;top:110px;max-width:400px">Avant : deux fois les mêmes boutons (plateau + panneau) et 9 blocs dans le panneau d'un niveau vide.</div>
+</div>
+
+</body></html>

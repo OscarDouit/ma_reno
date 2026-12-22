@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=1440">
+<meta name="shot" content="1440x900">
+<title>Ma Réno · maquette 21 · Téléphone : plan en lecture seule, « Noter la mesure réelle », fonction de conception ouverte</title>
+<style>:root{--acc:#ff5b1f;--acc-t:#c2410c;--ink:#16171b;--bg:#f4f3ef;--y:#ffd23f;--mute:#61646d;--rule:#e7e5e0;--ok:#1f7a3d;--late:#b42318}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Archivo","Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:15px;line-height:1.45}
+h1,h2,h3{margin:0;letter-spacing:-.01em}
+.cap{position:absolute;left:0;right:0;top:0;height:34px;background:var(--ink);color:#fff;font-size:13px;display:flex;align-items:center;gap:10px;padding:0 16px;z-index:50}
+.cap b{background:var(--y);color:var(--ink);padding:2px 8px;border-radius:6px;font-size:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:0 18px;min-height:46px;font-weight:700;font-size:15px;border:2px solid var(--ink);background:#fff;color:var(--ink);font-family:inherit;white-space:nowrap}
+.btn.p{background:var(--acc);border-color:var(--acc);color:var(--ink)}
+.btn.d{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.s{min-height:38px;padding:0 14px;font-size:14px;border-radius:10px}
+.btn.g{border-color:transparent;background:transparent;text-decoration:underline;text-underline-offset:3px}
+.btn.w{width:100%}
+.lnk{color:var(--acc-t);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.card{background:#fff;border:1px solid var(--rule);border-radius:16px}
+.mute{color:var(--mute)}
+.pin{position:absolute;width:26px;height:26px;border-radius:50%;background:var(--y);border:2px solid var(--ink);font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;z-index:40;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.note{position:absolute;background:var(--y);border:2px solid var(--ink);border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.35;max-width:240px;z-index:40;box-shadow:0 3px 10px rgba(0,0,0,.15)}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:700;background:var(--bg);border:1px solid var(--rule)}
+.dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+.hdr{height:56px;background:#fff;border-bottom:1px solid var(--rule);display:flex;align-items:center;gap:14px;padding:0 16px}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:19px;letter-spacing:-.01em}
+.tabs{display:flex;gap:4px;margin-left:auto}
+.tabs a{padding:17px 14px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;text-decoration:none}
+.tabs a.on{color:var(--ink);border-color:var(--acc)}
+.saved{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ok);font-weight:600;background:#eaf6ee;border-radius:999px;padding:4px 10px}
+.grid{background-color:#f7f6f2;background-image:linear-gradient(#e6e3dc 1px,transparent 1px),linear-gradient(90deg,#e6e3dc 1px,transparent 1px);background-size:28px 28px}
+.phone{width:390px;height:844px;border-radius:34px;overflow:hidden;background:#fff;position:relative;box-shadow:0 0 0 10px #16171b,0 20px 50px rgba(0,0,0,.25)}
+.seg{display:inline-flex;background:#fff;border:1px solid var(--rule);border-radius:12px;padding:4px;gap:2px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.seg span{padding:8px 12px;border-radius:9px;font-weight:600;font-size:14px;color:var(--mute)}
+.seg span.on{background:var(--ink);color:#fff}
+
+html,body{width:1440px;height:900px;overflow:hidden;position:relative}</style></head>
+<body>
+<div class="cap"><b>APRÈS</b> 21 · Plan en lecture seule sur téléphone · noter une mesure réelle sans modifier le plan · ce qu'on voit en ouvrant une fonction de conception</div>
+<div style="position:absolute;top:34px;left:0;right:0;bottom:0;display:flex;gap:44px;align-items:center;justify-content:center">
+ <div class="phone">
+  <div style="height:58px;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--rule)"><span style="width:38px;height:38px;border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:20px">‹</span><div style="flex:1"><div style="font-weight:800;font-size:17px">Plan · Rez-de-chaussée</div><div style="font-size:12px" class="mute">👁 Lecture seule</div></div><span class="btn s d">RDC ▾</span></div>
+  <div class="grid" style="position:absolute;top:58px;left:0;right:0;bottom:80px">
+   <div style="position:absolute;left:40px;top:90px;width:170px;height:150px;background:#f0c67e;border:8px solid #16171b;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px"><b>Séjour</b>22 m²</div>
+   <div style="position:absolute;left:210px;top:90px;width:130px;height:110px;background:#93d6bb;border:8px solid #16171b;border-left:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px"><b>Cuisine</b>13,6 m²</div>
+   <div style="position:absolute;left:40px;top:240px;width:170px;height:100px;background:#cbb8f0;border:8px solid #16171b;border-top:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px"><b>Bureau</b>14,6 m²</div>
+   <div style="position:absolute;left:40px;top:62px;width:170px;display:flex;z-index:2;align-items:center;gap:4px"><span style="flex:1;height:2px;background:var(--acc-t)"></span><span style="background:var(--acc);border-radius:8px;padding:3px 8px;font-weight:800;font-size:13px;box-shadow:0 0 0 3px #fff">3,50 m</span><span style="flex:1;height:2px;background:var(--acc-t)"></span></div>
+   <div style="position:absolute;left:40px;top:14px;background:var(--ink);color:#fff;font-size:12px;border-radius:8px;padding:6px 9px">Touchez une cote pour noter la mesure réelle</div>
+   <div style="position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px"><span class="btn s" style="width:44px;padding:0">+</span><span class="btn s" style="width:44px;padding:0;font-size:11px">Tout</span><span class="btn s" style="width:44px;padding:0">−</span></div>
+   <div style="position:absolute;left:10px;right:10px;bottom:10px;background:#fff;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.15);padding:10px 14px;font-size:13px;display:flex;gap:8px;align-items:center"><span>💻</span><span style="flex:1">Pour modifier le plan, ouvrez la maison sur tablette ou ordinateur.</span><a class="lnk">M'envoyer le lien</a></div>
+  </div>
+  <div style="position:absolute;left:0;right:0;bottom:0;height:80px;background:#fff;border-top:1px solid var(--rule);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 4px 20px;font-size:11.5px;font-weight:700;text-align:center"><div style="color:var(--mute)"><div style="font-size:19px">⚑</div>Chantier</div><div><div style="font-size:19px;background:#ffe4d8;border-radius:12px;margin:0 8px">▦</div>Plan</div><div style="color:var(--mute)"><div style="font-size:19px">☑</div>Tâches</div><div style="color:var(--mute)"><div style="font-size:19px">€</div>Dépenses</div><div style="color:var(--mute)"><div style="font-size:19px">⋯</div>Plus</div></div>
+ </div>
+ <div class="phone">
+  <div class="grid" style="position:absolute;inset:0;filter:brightness(.55)"></div>
+  <div style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:10px 18px 28px">
+   <div style="width:44px;height:5px;border-radius:3px;background:#d0cdc6;margin:0 auto 12px"></div>
+   <p class="mute" style="margin:0;font-size:13px">Séjour · largeur (mur nord)</p>
+   <h3 style="font-size:21px;margin:2px 0 12px">Noter la mesure réelle</h3>
+   <div style="display:flex;gap:10px;align-items:center"><div class="card" style="flex:1;padding:10px 12px"><div class="mute" style="font-size:12px">Sur le plan</div><b style="font-size:20px">3,50 m</b></div><span style="font-size:20px">→</span><div style="flex:1;padding:10px 12px;border:2px solid var(--ink);border-radius:16px"><div class="mute" style="font-size:12px">Mesuré</div><b style="font-size:20px">3,42 m</b></div></div>
+   <p style="font-size:13px;margin:8px 0 0;color:#8a4b0c;font-weight:600">Écart : −8 cm</p>
+   <div class="card" style="margin-top:12px;padding:12px;display:flex;gap:12px;align-items:center;border-style:dashed"><span style="font-size:22px">📷</span><div style="flex:1"><b>Photo du mètre</b><div class="mute" style="font-size:13px">Facultatif · utile pour vérifier plus tard</div></div></div>
+   <button class="btn p w" style="margin-top:14px;min-height:54px">Enregistrer la mesure</button>
+   <p class="mute" style="font-size:13px;margin:10px 0 0;text-align:center">Le plan ne change pas. La mesure sera proposée sur tablette ou ordinateur, avec son effet, pour l'appliquer ou l'ignorer.</p>
+  </div>
+ </div>
+ <div class="phone">
+  <div style="height:58px;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--rule)"><span style="width:38px;height:38px;border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:20px">‹</span><div style="font-weight:800;font-size:17px">Toiture</div></div>
+  <div style="padding:40px 22px;text-align:center">
+   <div style="font-size:56px">💻</div>
+   <h2 style="font-size:24px;font-weight:800;margin:14px 0 8px">Ceci se prépare sur un grand écran</h2>
+   <p class="mute" style="margin:0 0 22px">Dessiner la toiture, les murs ou remplir le Cerfa demande de la précision. Sur ce téléphone, vous pouvez le consulter.</p>
+   <button class="btn p w">M'envoyer le lien par e-mail</button>
+   <button class="btn w" style="margin-top:10px">Afficher un code QR à scanner</button>
+   <button class="btn g w" style="margin-top:6px">Voir la toiture en 3D</button>
+   <div class="card" style="text-align:left;padding:12px 14px;margin-top:22px;font-size:13.5px"><b>Fonctionne sur :</b> tablette (iPad, Android) et ordinateur. Votre maison est la même partout.</div>
+  </div>
+ </div>
+</div>
+
+</body></html>

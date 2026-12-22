@@ -1,0 +1,35 @@
+# Suivi de la feuille de route UX
+
+L'audit (`rapport.md`, version mise en page `index.html`) est la feuille de route de développement, validée le 22 décembre 2026.
+Une deuxième passe d'audit sera faite quand les trois vagues seront terminées.
+
+Statuts : à faire · en cours · fait (avec le commit).
+
+| # | Constat | Vague | Statut |
+|---|---|---|---|
+| 1 | Accueil sans mur de connexion | 1 | à faire |
+| 2 | Exemple séparé, « Nouvelle maison » toujours disponible | 1 | à faire |
+| 7 | Sauvegarde visible, texte de partage corrigé | 1 | à faire |
+| 10 | Messages d'action mieux placés, Annuler permanent | 1 | à faire |
+| 11 | Onglet actif juste | 1 | à faire |
+| 14 | Contrastes (encre sur orange, liens) | 1 | à faire |
+| 15 | Focus clavier enfermé dans les fenêtres | 1 | à faire |
+| 16a | Confirmation du retrait d'un membre | 1 | à faire |
+| 20 | Aides persistantes, visibles sur téléphone | 1 | à faire |
+| 3 | Téléphone : mode chantier, plan en lecture seule, « Noter une mesure » | 2 | à faire |
+| 4 | Téléphone : onglets en bas | 2 | à faire |
+| 5 | Première pièce : « Quelle pièce est-ce ? » | 2 | à faire |
+| 6 | Démarrage guidé, « Vos premiers pas » | 2 | à faire |
+| 8 | Barre d'outils libellée et regroupée | 2 | à faire |
+| 9 | Vocabulaire expliqué | 2 | à faire |
+| 12 | Avancement unifié | 3 | à faire |
+| 13 | Planning et budget en pleine largeur | 3 | à faire |
+| 16b | Partage : cartes de rôle | 3 | à faire |
+| 17 | Fiche tâche | 3 | à faire |
+| 18 | « Mes maisons » : appel à la connexion, état vide | 3 | à faire |
+| 19 | Système visuel unifié | 3 | à faire |
+| 21 | Visite 3D guidée | 3 | à faire |
+| 22 | Administration | 3 | à faire |
+| 23 | Dossier d'urbanisme aligné | 3 | à faire |
+| 24 | Menu du compte | 3 | à faire |
+| — | Conception tactile iPad, revue des mesures relevées | 3 | à faire |
