@@ -10,7 +10,7 @@ import { createClient } from '@supabase/supabase-js';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
-const admins = () => (process.env.ADMIN_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+const admins = () => (process.env.ADMIN_EMAILS ?? '').split(/[,;\s]+/).map((s) => s.trim().replace(/^["']|["']$/g, '').toLowerCase()).filter(Boolean);
 const opts = { auth: { persistSession: false, autoRefreshToken: false } };
 
 async function admin(req: Request) {
@@ -23,6 +23,18 @@ async function admin(req: Request) {
 }
 
 export async function GET(req: Request) {
+  // Ouvert sans connexion (dans le navigateur) : dit seulement si la configuration est complète, sans aucune valeur.
+  if (!req.headers.get('authorization')) {
+    return json({
+      admin: false,
+      config: {
+        ADMIN_EMAILS: admins().length,
+        SUPABASE_SERVICE_ROLE_KEY: !!process.env.SUPABASE_SERVICE_ROLE_KEY,
+        VITE_SUPABASE_URL: !!process.env.VITE_SUPABASE_URL,
+        VITE_SUPABASE_ANON_KEY: !!process.env.VITE_SUPABASE_ANON_KEY,
+      },
+    });
+  }
   return json({ admin: !!(await admin(req)) });
 }
 
