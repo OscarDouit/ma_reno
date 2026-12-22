@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=1440">
+<meta name="shot" content="1440x900">
+<title>Ma Réno · maquette 12 · Planning : un seul indicateur d'avancement, des repères de navigation justes</title>
+<style>:root{--acc:#ff5b1f;--acc-t:#c2410c;--ink:#16171b;--bg:#f4f3ef;--y:#ffd23f;--mute:#61646d;--rule:#e7e5e0;--ok:#1f7a3d;--late:#b42318}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Archivo","Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:15px;line-height:1.45}
+h1,h2,h3{margin:0;letter-spacing:-.01em}
+.cap{position:absolute;left:0;right:0;top:0;height:34px;background:var(--ink);color:#fff;font-size:13px;display:flex;align-items:center;gap:10px;padding:0 16px;z-index:50}
+.cap b{background:var(--y);color:var(--ink);padding:2px 8px;border-radius:6px;font-size:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:0 18px;min-height:46px;font-weight:700;font-size:15px;border:2px solid var(--ink);background:#fff;color:var(--ink);font-family:inherit;white-space:nowrap}
+.btn.p{background:var(--acc);border-color:var(--acc);color:var(--ink)}
+.btn.d{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.s{min-height:38px;padding:0 14px;font-size:14px;border-radius:10px}
+.btn.g{border-color:transparent;background:transparent;text-decoration:underline;text-underline-offset:3px}
+.btn.w{width:100%}
+.lnk{color:var(--acc-t);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.card{background:#fff;border:1px solid var(--rule);border-radius:16px}
+.mute{color:var(--mute)}
+.pin{position:absolute;width:26px;height:26px;border-radius:50%;background:var(--y);border:2px solid var(--ink);font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;z-index:40;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.note{position:absolute;background:var(--y);border:2px solid var(--ink);border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.35;max-width:240px;z-index:40;box-shadow:0 3px 10px rgba(0,0,0,.15)}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:700;background:var(--bg);border:1px solid var(--rule)}
+.dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+.hdr{height:56px;background:#fff;border-bottom:1px solid var(--rule);display:flex;align-items:center;gap:14px;padding:0 16px}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:19px;letter-spacing:-.01em}
+.tabs{display:flex;gap:4px;margin-left:auto}
+.tabs a{padding:17px 14px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;text-decoration:none}
+.tabs a.on{color:var(--ink);border-color:var(--acc)}
+.saved{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ok);font-weight:600;background:#eaf6ee;border-radius:999px;padding:4px 10px}
+.grid{background-color:#f7f6f2;background-image:linear-gradient(#e6e3dc 1px,transparent 1px),linear-gradient(90deg,#e6e3dc 1px,transparent 1px);background-size:28px 28px}
+.phone{width:390px;height:844px;border-radius:34px;overflow:hidden;background:#fff;position:relative;box-shadow:0 0 0 10px #16171b,0 20px 50px rgba(0,0,0,.25)}
+.seg{display:inline-flex;background:#fff;border:1px solid var(--rule);border-radius:12px;padding:4px;gap:2px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.seg span{padding:8px 12px;border-radius:9px;font-weight:600;font-size:14px;color:var(--mute)}
+.seg span.on{background:var(--ink);color:#fff}
+
+html,body{width:1440px;height:900px;overflow:hidden;position:relative}</style></head>
+<body>
+<div class="cap"><b>APRÈS</b> 12 · Planning : l'avancement compte les tâches ; le suivi des ouvrages est nommé et rangé à part ; l'onglet actif reste juste</div>
+<div style="position:absolute;top:34px;left:0;right:0;bottom:0;background:#fff">
+ <div class="hdr"><span class="btn s" style="border-color:transparent;background:var(--bg)">‹ Mes maisons</span><div class="logo"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 13 14 4l11 9v12H3z" fill="#16171b"/><rect x="11" y="16" width="6" height="9" fill="#ff5b1f"/></svg>Maison de 1920</div><span class="saved">✓ Enregistré</span><div class="tabs"><a>▦ Plan</a><a>⌂ Maison 3D</a><a class="on">Planning</a><a>Budget</a><a>Dossier</a></div></div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;position:absolute;top:56px;bottom:0;left:0;right:0">
+ <div style="padding:26px 40px;border-right:1px solid var(--rule)">
+  <p class="mute" style="margin:0;font-size:13px">Du 7 septembre 2026 au 10 mai 2027</p><h2 style="font-size:34px;font-weight:800">Encore 20 semaines de chantier</h2>
+  <div class="card" style="background:var(--ink);color:#fff;padding:18px 20px;margin-top:18px;border:0">
+   <div style="font-size:13px;opacity:.8">Avancement des travaux</div>
+   <div style="font-size:34px;font-weight:800">4 <span style="font-size:18px;opacity:.8">tâches terminées sur 16</span></div>
+   <div style="display:flex;height:10px;border-radius:5px;overflow:hidden;margin:10px 0 8px;background:#3a3b40"><span style="width:25%;background:var(--acc)"></span><span style="width:19%;background:var(--y)"></span></div>
+   <div style="font-size:13px;opacity:.85">■ 4 terminées · <span style="color:var(--y)">■</span> 3 en cours · 9 à faire</div>
+  </div>
+  <div class="card" style="padding:14px 16px;margin-top:12px;display:flex;align-items:center;gap:12px">
+   <span style="font-size:22px">🚪</span><div style="flex:1"><b>Suivi des ouvrages posés</b><div class="mute" style="font-size:13px">Portes et fenêtres, murs, poutres : élément par élément, pour l'artisan</div></div><span class="chip">0 / 16 posés</span><span>›</span>
+  </div>
+  <h3 style="margin:22px 0 8px;font-size:18px">Décembre 2026</h3>
+  <div style="border-top:1px solid var(--rule);padding:12px 0;display:flex;gap:14px;align-items:center"><div style="text-align:center;width:40px"><b style="font-size:22px">7</b><div class="mute" style="font-size:12px">déc.</div></div><div style="flex:1"><b>Isolation des murs RDC</b><div class="mute" style="font-size:13px">Isolation & placo · Séjour, Bureau, Cuisine</div></div><span class="chip" style="background:#fff4d1;border-color:#f0d27a">En cours</span></div>
+ </div>
+ <div style="padding:26px 40px;background:var(--bg)">
+  <div style="display:flex;align-items:center;gap:8px;font-size:14px" class="mute"><a class="lnk" style="color:var(--ink)">Planning</a> › <span>Isolation des murs RDC</span></div>
+  <h2 style="font-size:28px;font-weight:800;margin-top:10px;line-height:1.15">Isolation des murs RDC</h2>
+  <p class="mute" style="margin:4px 0 14px">Isolation & placo · Isol'Habitat · 7 déc. → 4 janv. (4 semaines)</p>
+  <div class="seg" style="width:100%"><span style="flex:1;text-align:center">À faire</span><span class="on" style="flex:1;text-align:center">En cours</span><span style="flex:1;text-align:center">Terminé</span></div>
+  <div class="card" style="padding:16px;margin-top:14px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+   <div><div class="mute" style="font-size:12px">Prévu</div><b style="font-size:20px">7 600 €</b></div><div><div class="mute" style="font-size:12px">Payé</div><b style="font-size:20px">2 000 €</b></div><div><div class="mute" style="font-size:12px">Reste</div><b style="font-size:20px">5 600 €</b></div>
+  </div>
+  <p class="mute" style="font-size:13px">Le titre passe à la ligne au lieu d'être coupé ; « Déjà payé » est calculé depuis les paiements cochés.</p>
+  <div class="note" style="position:static;max-width:none;margin-top:14px">L'onglet « Planning » reste allumé quand on ouvre une tâche (avant : « Maison » s'allumait), et le fil d'Ariane remplace le double « Planning / Planning ».</div>
+ </div></div>
+</div>
+
+</body></html>
