@@ -1,6 +1,6 @@
 # Audit UX/UI de Ma Réno
 
-_Décembre 2026 · application web Vite + TypeScript · 24 constats : 3 bloquants, 13 importants, 8 de confort. Version mise en page : [index.html](index.html)._
+_Décembre 2026 · mise à jour : stratégie par appareil (mode chantier sur téléphone) · application web Vite + TypeScript · 24 constats : 3 bloquants, 13 importants, 8 de confort. Version mise en page : [index.html](index.html)._
 
 ## Synthèse
 
@@ -8,7 +8,7 @@ Ma Réno est riche et souvent juste : le plan au centimètre, la 3D qui se const
 
 Le problème n'est pas le manque de fonctions mais leur exposition : tout est montré, tout de suite, au même niveau. Le débutant est accueilli par un écran de connexion qu'il ne peut pas utiliser, l'exemple remplace sa propre maison, son premier tracé donne une « Pièce 1 » grise au milieu d'une fiche technique, et sur téléphone le plan n'occupe que la moitié de l'écran, sans aide. L'habitué, lui, est freiné par des repères faux (onglet actif, deux avancements contradictoires) et par un budget et un planning enfermés dans 440 px à côté d'une 3D identique.
 
-Les trois chantiers qui changent le plus l'expérience : (1) un premier quart d'heure guidé (accueil sans mur, exemple séparé, « Quelle pièce est-ce ? », liste « Vos premiers pas ») ; (2) un vrai mode téléphone (onglets en bas, plan plein écran, 5 outils libellés) ; (3) un socle de système visuel et d'accessibilité (contrastes, composants, focus, vocabulaire). Les cinq victoires rapides en fin de rapport se font en quelques jours.
+Les trois chantiers qui changent le plus l'expérience : (1) un premier quart d'heure guidé (accueil sans mur, exemple séparé, « Quelle pièce est-ce ? », liste « Vos premiers pas ») ; (2) une stratégie par appareil : mode chantier sur téléphone (onglets en bas, plan en lecture seule, photos, dépenses, mesures), conception sur tablette et ordinateur ; (3) un socle de système visuel et d'accessibilité (contrastes, composants, focus, vocabulaire). Les cinq victoires rapides en fin de rapport se font en quelques jours. Mise à jour : le propriétaire du produit a décidé que le téléphone devient un « mode chantier » avec plan en lecture seule ; la section « Stratégie par appareil » détaille ce choix.
 
 ### Ce qui marche déjà
 
@@ -32,7 +32,7 @@ Les trois chantiers qui changent le plus l'expérience : (1) un premier quart d'
 |---|---|---|---|
 | 1 | Bloquant | Le premier écran est un mur de connexion, alors que presque personne n'a de compte | S |
 | 2 | Bloquant | « Voir l'exemple » remplace la maison de l'utilisateur et fait disparaître « Nouvelle maison » | M |
-| 3 | Bloquant | Sur téléphone, dessiner le plan est presque impossible | L |
+| 3 | Bloquant | Sur téléphone, l'application expose toute la conception, et dessiner y est presque impossible | L |
 | 4 | Important | Navigation principale illisible sur téléphone | M |
 | 5 | Important | La première pièce tracée tombe dans une fiche technique au lieu d'un moment gratifiant | M |
 | 6 | Important | Maison vide : trop de chemins et de concepts dès la première seconde | M |
@@ -107,30 +107,32 @@ Faire de l'exemple une maison à part, en lecture seule ou « bac à sable » no
 
 **Fichiers concernés** : src/account/gate.ts (homeScreen, localSummary, card), src/app/nav.ts (loadSample), src/app/panels.ts (data-sample), src/platform/idb.ts
 
-### 3. Sur téléphone, dessiner le plan est presque impossible
+### 3. Sur téléphone, l'application expose toute la conception, et dessiner y est presque impossible
 
 - **Gravité** : Bloquant · **Effort** : L
-- **Écran** : Plan, téléphone 390 × 844
+- **Écran** : Plan, tâche, dossier — téléphone 390 × 844
 
 **Ce qu'on voit**
 
-Le panneau du bas occupe plus de la moitié de l'écran ; la grille utile fait environ 45 % de la hauteur. La barre d'outils compte 11 icônes de 40 px sans libellé, posée à cheval sur le panneau. Dès qu'une pièce est sélectionnée, le panneau remonte et le message « Pièce créée · Annuler » recouvre les champs. Panneau déplié, le plan se réduit à une bande de 150 px. Les aides de dessin sont masquées sous 420 px de large (.hint{display:none}) : le débutant sur téléphone ne reçoit aucune consigne.
+Le panneau du bas occupe plus de la moitié de l'écran ; la grille utile fait environ 45 % de la hauteur. La barre d'outils compte 11 icônes de 40 px sans libellé, posée à cheval sur le panneau. Dès qu'une pièce est sélectionnée, le panneau remonte et le message « Pièce créée · Annuler » recouvre les champs. Les aides de dessin sont masquées sous 420 px de large (.hint{display:none}). La fiche tâche (dates, budget, lot, devis, échéancier) et le dossier Cerfa complet s'affichent tels quels, avec des champs coupés (« Démolition des cloisons et dép », « Nous-mêmes + benn »).
 
-![Avant — Sur téléphone, dessiner le plan est presque impossible](avant-05-plan-mobile.png)
+![Avant — Sur téléphone, l'application expose toute la conception, et dessiner y est presque impossible](avant-05-plan-mobile.png)
+
+![Avant — Sur téléphone, l'application expose toute la conception, et dessiner y est presque impossible](avant-27-telephone-conception.png)
 
 **Pourquoi c'est un problème**
 
-Le téléphone est souvent l'appareil principal du grand public, et l'endroit où l'on est au moment de mesurer une pièce. Des icônes sans texte imposent de deviner (reconnaissance plutôt que rappel), et des cibles de 40 px sont sous les 44–48 px recommandés. Sans aide visible, le geste « glisser pour tracer » n'est jamais découvert.
+Le téléphone n'est pas l'outil de la conception (précision, quantité d'informations), mais c'est l'outil du chantier : on y est debout, avec un mètre, un artisan, un ticket de caisse. Aujourd'hui il ne fait bien ni l'un ni l'autre : la conception y est pénible et source d'erreurs (un glissement du doigt déplace un mur), et les gestes de chantier (cocher, photographier, noter une dépense ou une mesure) sont noyés dans les formulaires.
 
 **Recommandation**
 
-Créer un mode « dessin » mobile : plan plein écran, en-tête compact (retour, nom, état de sauvegarde, Annuler), 5 outils libellés en bas (Choisir, Pièce, Mur, Porte/fenêtre, Plus), outils experts dans une feuille « Plus » décrite en une phrase, fiche de la pièce réduite à un bandeau « Séjour · 22 m² · Modifier ⌃ ». Réafficher les aides sur téléphone, au-dessus du bandeau.
+Appliquer la décision du propriétaire du produit : sur téléphone, un « mode chantier » (voir la section Stratégie par appareil). Le plan y est en lecture seule (consulter, zoomer, lire les cotes) ; toucher une cote permet de « Noter la mesure réelle » (valeur, photo facultative) sans changer le plan. Ouvrir une fonction de conception (toiture, murs, Cerfa, budget détaillé) affiche un écran « Ceci se prépare sur un grand écran » avec envoi du lien, code QR et consultation. Réafficher les aides sur téléphone.
 
-**Maquette après** : [mockup-05-plan-mobile.html](mockup-05-plan-mobile.html)
+**Maquette après** : [mockup-21-telephone-plan-mesure.html](mockup-21-telephone-plan-mesure.html)
 
-![Après — Plan sur téléphone](apres-05-plan-mobile.png)
+![Après — Plan en lecture seule et Noter une mesure (téléphone)](apres-21-telephone-plan-mesure.png)
 
-**Fichiers concernés** : src/styles.css (blocs @media max-width 860 et 420), src/app/tools.ts (toolsUI), src/app/panels.ts (sheet), src/app/hint.ts
+**Fichiers concernés** : src/styles.css (blocs @media max-width 860 et 420), src/app/tools.ts (toolsUI), src/app/panels.ts (sheet), src/app/plan.ts, src/app/hint.ts, nouveau module de détection d'appareil
 
 ## Importants
 
@@ -151,7 +153,7 @@ La navigation globale est le repère n° 1 (« où suis-je, où puis-je aller ? 
 
 **Recommandation**
 
-Sur téléphone, passer les onglets dans une barre fixe en bas (icône + libellé, 5 cibles d'au moins 56 px), garder en haut : retour, nom de la maison, état de sauvegarde, Annuler et un menu ⋯ (compte, partage, impression, réglages). Sur ordinateur, ajouter une icône aux onglets et renommer « Maison » en « Maison 3D ».
+Sur téléphone, passer à une barre d'onglets fixe en bas, propre au mode chantier : Chantier · Plan (lecture) · Tâches · Dépenses · Plus (3D, dossier en lecture, partage, compte) ; 5 cibles d'au moins 56 px, icône + libellé. Garder en haut : retour, nom de la maison, état de sauvegarde, Annuler et un menu ⋯. Sur tablette et ordinateur, garder les onglets en haut, avec une icône, et renommer « Maison » en « Maison 3D ».
 
 **Maquette après** : [mockup-03-onglets-mobile.html](mockup-03-onglets-mobile.html)
 
@@ -653,18 +655,90 @@ Un bouton « Partager » explicite dans l'en-tête quand il y a un compte, et un
 
 **Fichiers concernés** : src/app/boot.ts (#brand), index.html, src/account/gate.ts (accountMenu)
 
+## Stratégie par appareil
+
+Décision du propriétaire du produit : l'application est trop grosse et trop technique pour le téléphone. Le téléphone devient un « mode chantier » ; la conception (plan, murs, ouvertures, toiture, Cerfa, budget détaillé) se fait sur tablette tactile (iPad) et ordinateur. Sur téléphone, le plan est en lecture seule, complété par la fonction « Noter une mesure ».
+
+Notre avis : la répartition est saine et correspond aux usages (on conçoit assis, on suit le chantier debout). Elle simplifie fortement le téléphone, qui n'a plus à porter les 13 outils de dessin. Deux conditions pour qu'elle ne perde personne : (1) l'utilisateur qui n'a qu'un téléphone doit pouvoir découvrir l'application (exemple, visite 3D) et être guidé vers un grand écran ; (2) passer d'un appareil à l'autre suppose que la maison soit la même partout, donc un compte et une synchronisation : sans compte, la maison n'existe que dans un navigateur et « M'envoyer le lien » n'emporte pas les données. Il faut soit ouvrir plus largement les comptes, soit proposer un transfert (export / import ou code de transfert).
+
+### Quelles fonctions sur quel appareil
+
+| Fonction | Téléphone (mode chantier) | Tablette (iPad) | Ordinateur |
+|---|---|---|---|
+| Voir le tableau de bord du chantier (aujourd'hui, retards) | Oui — écran d'accueil | Oui | Oui |
+| Cocher une tâche, changer son état | Oui — sur la ligne, avec annulation | Oui | Oui |
+| Prendre et classer des photos | Oui — appareil photo direct | Oui | Import de fichiers |
+| Noter une dépense (montant, chantier, ticket) | Oui | Oui | Oui |
+| Voir le plan, zoomer, lire les cotes | Oui — lecture seule | Oui | Oui |
+| Noter une mesure réelle sur une cote | Oui — le plan ne change pas | Revue : Appliquer / Ignorer | Revue : Appliquer / Ignorer |
+| Voir la maison en 3D, visite à hauteur d'yeux | Oui — lecture | Oui | Oui |
+| Contacter un artisan, partager la maison | Oui | Oui | Oui |
+| Dessiner pièces, murs, portes et fenêtres, escaliers | Non — écran « grand écran » | Oui — tactile, outils libellés | Oui — souris et clavier, raccourcis |
+| Toiture, façades, électricité et plomberie (saisie) | Non — consultation | Oui | Oui |
+| Créer et planifier les tâches, devis, échéanciers | Non — consultation | Oui | Oui |
+| Budget détaillé (enveloppe, lots, export) | Résumé seulement | Oui | Oui — pleine largeur |
+| Dossier d'urbanisme et Cerfa | Consultation de l'état et des pièces | Oui | Oui — impression, PDF |
+| Administration des comptes | Non | Oui | Oui |
+
+### Seuils d'écran
+
+- Téléphone : plus petit côté de l'écran < 600 px (min(largeur, hauteur)), quel que soit le sens. Un téléphone en paysage reste un téléphone : on ne débloque pas la conception en tournant l'appareil.
+- Tablette : plus petit côté ≥ 600 px et pointeur principal tactile (media query pointer: coarse). iPad portrait 1024 × 1366 et paysage 1366 × 1024, iPad mini 744 × 1133, tablettes Android.
+- Ordinateur : pointeur fin (pointer: fine) et largeur ≥ 1024 px. Un ordinateur à fenêtre étroite garde la conception mais passe en mise en page compacte (panneau repliable comme sur tablette portrait).
+- Pas de détection par le nom de l'appareil (user agent) : les iPad récents se présentent comme des Mac. Toujours laisser une sortie (« Afficher quand même la version complète ») dans le menu ⋯ pour les cas limites, et la mémoriser.
+
+### Navigation sur téléphone et accès à une fonction de conception
+
+- Barre d'onglets en bas : Chantier · Plan · Tâches · Dépenses · Plus. « Plus » regroupe Maison 3D, Dossier (lecture), Budget (résumé), Partager, Compte, Aide.
+- En-tête : retour, nom de la maison, état de sauvegarde, et un bouton contextuel (partager, annuler).
+- Trois gestes en un toucher depuis l'accueil Chantier : Photo, Dépense, Mesure.
+- Ouvrir une fonction de conception (lien partagé vers la toiture, bouton « Modifier », notification) affiche un écran plein : « Ceci se prépare sur un grand écran », avec « M'envoyer le lien par e-mail », « Afficher un code QR à scanner » et « Voir en 3D / consulter ». Jamais de page cassée ni de formulaire coupé.
+- Plan en lecture seule : un bandeau discret « Pour modifier le plan, ouvrez la maison sur tablette ou ordinateur · M'envoyer le lien ». Aucun geste ne peut déplacer un mur par erreur.
+
+### Noter une mesure
+
+- Sur téléphone : toucher une cote → feuille « Noter la mesure réelle » : valeur sur le plan, valeur mesurée, écart calculé, photo du mètre facultative, « Enregistrer la mesure ». Le plan ne change pas.
+- Sur tablette et ordinateur : bandeau « 1 mesure relevée sur le chantier · par qui, quand ». La revue montre l'écart (3,50 m → 3,42 m, −8 cm), l'effet sur le plan en pointillés (mur décalé, pièces voisines, surfaces et quantités recalculées) et deux boutons : « Appliquer au plan » (annulable) ou « Ignorer » (la mesure reste dans l'historique de la pièce).
+- Les mesures relevées alimentent aussi le dossier (cotes vérifiées) et servent de preuve en cas de litige avec un artisan.
+
+### Avant
+
+![Avant — téléphone : tableau de bord, fiche tâche et dossier Cerfa complets](avant-27-telephone-conception.png)
+
+![Avant — iPad portrait 1024 × 1366 : plan limité à 584 px, menu des niveaux sur le plan](avant-25-ipad-portrait.png)
+
+![Avant — iPad paysage 1366 × 1024](avant-26-ipad-paysage.png)
+
+### Après
+
+**Mode chantier (téléphone)** — [mockup-20-mode-chantier.html](mockup-20-mode-chantier.html)
+
+![Après — Mode chantier (téléphone)](apres-20-mode-chantier.png)
+
+**Plan en lecture seule et Noter une mesure (téléphone)** — [mockup-21-telephone-plan-mesure.html](mockup-21-telephone-plan-mesure.html)
+
+![Après — Plan en lecture seule et Noter une mesure (téléphone)](apres-21-telephone-plan-mesure.png)
+
+**Conception sur iPad portrait** — [mockup-22-ipad-portrait.html](mockup-22-ipad-portrait.html)
+
+![Après — Conception sur iPad portrait](apres-22-ipad-portrait.png)
+
+**Revue des mesures sur iPad paysage** — [mockup-23-ipad-paysage-mesure.html](mockup-23-ipad-paysage-mesure.html)
+
+![Après — Revue des mesures sur iPad paysage](apres-23-ipad-paysage-mesure.png)
+
 ## Le parcours débutant idéal
 
 Objectif : une maison visible en 3D en moins de 10 minutes, sans avoir lu d'aide.
 
-1. **Accueil (30 s)** — Une promesse claire, trois bénéfices. Bouton principal « Commencer ma maison », secondaire « Visiter l'exemple », « J'ai un compte » en retrait. Aucun formulaire.
+1. **Accueil (30 s)** — Sur téléphone, l'accueil propose d'abord l'exemple et le lien « Continuer sur ordinateur ou tablette ». Une promesse claire, trois bénéfices. Bouton principal « Commencer ma maison », secondaire « Visiter l'exemple », « J'ai un compte » en retrait. Aucun formulaire.
 2. **Nommer la maison (15 s)** — Une seule question : « Comment s'appelle cette maison ? » (exemple : Maison de Saint-Malo), avec en option « Quel type de projet ? » (rafraîchir, rénover, agrandir) pour adapter les conseils.
 3. **Choisir sa façon de commencer (10 s)** — « Dessiner pièce par pièce » (recommandé), « Importer un plan », « Voir l'exemple ». La liste « Vos premiers pas » (0/5) apparaît dans le panneau.
-4. **Première pièce (1 min)** — Le rez-de-chaussée est créé automatiquement. Aide visible : « Glissez sur la grille pour tracer votre séjour ». Au relâchement : bulle « Quelle pièce est-ce ? » → Séjour ; la pièce prend sa couleur, son nom, sa surface. Message : « Bravo ! Tracez la pièce voisine : elle se collera au mur commun. » Étape 1/5 cochée.
+4. **Première pièce (1 min, sur tablette ou ordinateur)** — Le rez-de-chaussée est créé automatiquement. Aide visible : « Glissez sur la grille pour tracer votre séjour ». Au relâchement : bulle « Quelle pièce est-ce ? » → Séjour ; la pièce prend sa couleur, son nom, sa surface. Message : « Bravo ! Tracez la pièce voisine : elle se collera au mur commun. » Étape 1/5 cochée.
 5. **Deux ou trois pièces de plus (3 min)** — Collage automatique, cotes en mètres, Annuler toujours visible. Après la troisième pièce : « Votre rez-de-chaussée fait 48 m². Ajoutez portes et fenêtres en touchant un mur. »
 6. **Premier résultat gratifiant (30 s)** — Bouton « Voir ma maison en 3D » mis en avant : la maison se construit, puis proposition « Visiter à hauteur d'yeux » avec l'aide de déplacement. C'est le moment « waouh » : le dessin devient une maison.
 7. **Premier chantier (2 min)** — « Que voulez-vous faire en premier ? » → choix d'un lot (peinture, sols, électricité…) et de pièces ; date et budget approximatifs. Planning et budget se remplissent ; la carte de la maison affiche « 1 chantier prévu ».
-8. **Garder et partager** — Pastille « Enregistré sur cet appareil » toujours visible ; à la fin de la liste, rappel doux : « Pour retrouver votre maison sur votre téléphone ou la montrer à un artisan, demandez un accès » ou « Connectez-vous ».
+8. **Garder, partager, passer au chantier** — Sur téléphone, la même maison s'ouvre en mode chantier (photos, tâches, dépenses, mesures). Pastille « Enregistré sur cet appareil » toujours visible ; à la fin de la liste, rappel doux : « Pour retrouver votre maison sur votre téléphone ou la montrer à un artisan, demandez un accès » ou « Connectez-vous ».
 
 ## Feuille de route en trois vagues
 
@@ -682,12 +756,12 @@ Objectif : une maison visible en 3D en moins de 10 minutes, sans avoir lu d'aide
 - Démarrage « Comment voulez-vous commencer ? » et liste « Vos premiers pas » (constat 6).
 - Bulle « Quelle pièce est-ce ? », fiche pièce simplifiée, vocabulaire fusionné (constats 5 et 9).
 - Aides persistantes jusqu'à réussite, visibles sur téléphone (constat 20).
-- Onglets en bas et mode dessin plein écran sur téléphone (constats 3 et 4).
+- Mode chantier sur téléphone : onglets en bas, plan en lecture seule, Noter une mesure, écran « grand écran requis » (constats 3 et 4, section Stratégie par appareil).
 - Barre d'outils libellée et regroupée (constat 8).
 
 ### Vague 3 — Pilotage pour les habitués et socle de design (6 à 8 semaines)
 
-- Budget et planning en pleine largeur sur ordinateur, frise de Gantt, export tableur (constat 13).
+- Budget et planning en pleine largeur sur ordinateur, frise de Gantt, export tableur (constat 13) ; conception tactile sur tablette (maquette 22) et revue des mesures relevées (maquette 23).
 - Avancement unifié et suivi des ouvrages renommé (constat 12) ; fiche tâche (constat 17).
 - Mini-système de composants documenté et appliqué (constat 19) ; dossier aligné (constat 23).
 - Visite 3D guidée (constat 21), administration (constat 22), partage par cartes de rôle (constat 16), menu ⋯ (constat 24).
