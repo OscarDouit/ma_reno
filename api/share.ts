@@ -54,6 +54,81 @@ function joinMail(o: { site: string; house: string; name: string; from: string; 
   return { subject: `${o.from} vous invite à rejoindre « ${o.name} » sur Ma Réno`, html, text };
 }
 
+/** E-mail « Votre accès à Ma Réno » (copie de docs/emails/invite.html), envoyé par le site pour partir AVANT « Rejoindre la maison ». */
+function accessMail(o: { site: string; link: string; email: string }) {
+  const html = `<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Votre accès à Ma Réno</title>
+</head>
+<body style="margin:0;padding:0;background:#f4f3ef;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#f4f3ef;">Votre accès anticipé est prêt : choisissez votre mot de passe et commencez à suivre vos travaux.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f3ef;">
+ <tr><td align="center" style="padding:32px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+   <!-- logo -->
+   <tr><td style="padding:0 4px 20px 4px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+     <td style="vertical-align:middle;"><img src="${o.site}/icon-192.png" width="36" height="36" alt="" style="display:block;border:0;border-radius:9px;"></td>
+     <td style="vertical-align:middle;padding-left:10px;font-family:Helvetica,Arial,sans-serif;font-size:19px;font-weight:800;color:#16171b;letter-spacing:-.2px;">Ma Réno</td>
+    </tr></table>
+   </td></tr>
+   <!-- carte -->
+   <tr><td style="background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 1px 0 rgba(0,0,0,.06);">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+     <tr><td style="height:6px;line-height:6px;font-size:0;background:#ff5b1f;">&nbsp;</td></tr>
+     <tr><td style="padding:34px 36px 8px 36px;font-family:Helvetica,Arial,sans-serif;">
+      <span style="display:inline-block;background:#ffd23f;color:#16171b;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;padding:5px 9px;border-radius:6px;">Accès anticipé</span>
+      <h1 style="margin:18px 0 10px 0;font-size:26px;line-height:1.2;font-weight:800;color:#16171b;letter-spacing:-.4px;">Bienvenue sur Ma Réno</h1>
+      <p style="margin:0;font-size:16px;line-height:1.55;color:#3d4048;">Votre accès est prêt pour <b style="color:#16171b;">${esc(o.email)}</b>. Il ne vous reste qu'à choisir votre mot de passe.</p>
+     </td></tr>
+     <!-- bouton -->
+     <tr><td style="padding:26px 36px 8px 36px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+       <td style="border-radius:10px;background:#ff5b1f;">
+        <a href="${o.link}" style="display:inline-block;padding:14px 26px;font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">Créer mon mot de passe&nbsp;&nbsp;→</a>
+       </td>
+      </tr></table>
+     </td></tr>
+     <!-- ce que l'on peut faire -->
+     <tr><td style="padding:24px 36px 6px 36px;font-family:Helvetica,Arial,sans-serif;">
+      <p style="margin:0 0 12px 0;font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#61646d;">Avec Ma Réno, vous pouvez</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+       <tr><td width="28" style="vertical-align:top;padding:2px 0 10px 0;"><span style="display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:#16171b;color:#fff;font-size:11px;font-weight:700;">1</span></td>
+           <td style="vertical-align:top;padding:1px 0 10px 0;font-size:15px;line-height:1.45;color:#3d4048;"><b style="color:#16171b;">Dessiner votre maison</b>, pièce par pièce, et la visiter en 3D.</td></tr>
+       <tr><td width="28" style="vertical-align:top;padding:2px 0 10px 0;"><span style="display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:#16171b;color:#fff;font-size:11px;font-weight:700;">2</span></td>
+           <td style="vertical-align:top;padding:1px 0 10px 0;font-size:15px;line-height:1.45;color:#3d4048;"><b style="color:#16171b;">Planifier les travaux</b> et suivre le budget, chantier par chantier.</td></tr>
+       <tr><td width="28" style="vertical-align:top;padding:2px 0 0 0;"><span style="display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:#16171b;color:#fff;font-size:11px;font-weight:700;">3</span></td>
+           <td style="vertical-align:top;padding:1px 0 0 0;font-size:15px;line-height:1.45;color:#3d4048;"><b style="color:#16171b;">Partager</b> votre maison avec vos proches et vos artisans.</td></tr>
+      </table>
+     </td></tr>
+     <!-- lien de secours -->
+     <tr><td style="padding:26px 36px 32px 36px;font-family:Helvetica,Arial,sans-serif;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-top:1px solid #e7e5e0;padding-top:18px;font-size:13px;line-height:1.5;color:#61646d;">
+       Le bouton ne marche pas ? Copiez ce lien dans votre navigateur :<br>
+       <a href="${o.link}" style="color:#ff5b1f;word-break:break-all;">${o.link.replace(/&/g, '&amp;')}</a><br><br>
+       Ce lien ne sert qu'une fois et n'est valable que pour une durée limitée.
+      </td></tr></table>
+     </td></tr>
+    </table>
+   </td></tr>
+   <!-- pied -->
+   <tr><td style="padding:20px 8px 0 8px;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#8a8d95;text-align:center;">
+    Vous recevez cet e-mail parce qu'un accès à Ma Réno a été ouvert pour vous.<br>Si vous ne vous y attendiez pas, ignorez-le simplement.
+   </td></tr>
+  </table>
+ </td></tr>
+</table>
+</body>
+</html>
+`;
+  return { subject: 'Votre accès à Ma Réno', html, text: `Votre accès à Ma Réno est prêt. Choisissez votre mot de passe : ${o.link}\n` };
+}
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 /** Envoi par le Gmail de Ma Réno ; 'off' si SMTP_USER / SMTP_PASS ne sont pas configurées. */
 async function send(to: string, m: { subject: string; html: string; text: string }): Promise<'sent' | 'off' | string> {
   const user = process.env.SMTP_USER, pass = process.env.SMTP_PASS;
@@ -99,10 +174,24 @@ export async function POST(req: Request) {
     user = data.users.find((u) => u.email?.toLowerCase() === email) ?? null;
     if (data.users.length < 200) break;
   }
-  let invited = false;
-  // Pas de compte, ou une invitation jamais utilisée : (r)envoi de l'e-mail pour choisir son mot de passe.
+  let invited = false, access: string | null = null; // lien de création du mot de passe, envoyé par le site
+  const site = req.headers.get('origin') || new URL(req.url).origin;
+  const smtp = !!(process.env.SMTP_USER && process.env.SMTP_PASS);
+  // Pas de compte, ou une invitation jamais utilisée : e-mail pour choisir son mot de passe.
   if (!user || (!user.last_sign_in_at && !user.email_confirmed_at)) {
-    const site = req.headers.get('origin') || new URL(req.url).origin; // lien du mail de création du mot de passe
+    // Avec Gmail configuré, le site envoie lui-même les deux e-mails, dans l'ordre (Supabase enverrait le sien en décalé).
+    if (smtp) {
+      const { data, error } = await sb.auth.admin.generateLink({
+        type: 'invite', email, options: { redirectTo: `${site}/?welcome=1`, data: { invited_by: me.email, house_name: h?.name ?? '' } },
+      });
+      if (!error && data.user && data.properties?.hashed_token) {
+        user = data.user;
+        access = `${site}/?token_hash=${data.properties.hashed_token}&type=invite`;
+        invited = true;
+      }
+    }
+  }
+  if (!invited && (!user || (!user.last_sign_in_at && !user.email_confirmed_at))) {
     const { data, error } = await sb.auth.admin.inviteUserByEmail(email, {
       redirectTo: `${site}/?welcome=1`,
       data: { invited_by: me.email, house_name: h?.name ?? '' },
@@ -120,8 +209,12 @@ export async function POST(req: Request) {
   if (already) return json({ code: 'member', role: already.role }, 409);
   const { error } = await sb.from('members').insert({ house_id: house, user_id: user!.id, role, email });
   if (error) return json({ code: 'error', message: error.message }, 500);
-  const site = req.headers.get('origin') || new URL(req.url).origin;
   const from = (me.user_metadata?.name as string) || me.email || "Quelqu'un";
+  if (access) {
+    const a = await send(email, accessMail({ site, link: access, email }));
+    if (a !== 'sent') return json({ code: 'error', message: "e-mail d'accès : " + a }, 500);
+    await wait(2500); // que « Rejoindre la maison » arrive bien après
+  }
   const mail = await send(email, joinMail({ site, house, name: h?.name ?? 'Ma maison', from, role, isNew: invited }));
   return json({ ok: true, invited, mail: mail === 'sent' || mail === 'off' ? mail : 'error', mail_error: mail === 'sent' || mail === 'off' ? undefined : mail });
 }

@@ -1,4 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "functions": { "api/detect.ts": { "maxDuration": 120 } }
+  "functions": {
+    "api/detect.ts": {
+      "maxDuration": 120
+    },
+    "api/share.ts": {
+      "maxDuration": 30
+    }
+  }
 }
