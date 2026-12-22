@@ -15,13 +15,26 @@ const logo = `<svg width="40" height="40" viewBox="0 0 28 28" aria-hidden="true"
 let root: HTMLElement | null = null;
 let onEsc: (() => void) | null = null; // fermeture par Échap du panneau ouvert
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && onEsc) onEsc(); });
+/** Fenêtre ouverte : le reste de la page devient inerte (clavier et lecteurs d'écran restent dans la fenêtre). */
+function syncInert() {
+  const gates = [...document.querySelectorAll<HTMLElement>('body > .gate')], top = gates[gates.length - 1];
+  for (const el of [...document.body.children] as HTMLElement[]) {
+    if (el.tagName === 'SCRIPT') continue;
+    if (top && el !== top) el.setAttribute('inert', '');
+    else el.removeAttribute('inert');
+  }
+}
+const openers = new WeakMap<HTMLElement, Element | null>(); // élément qui avait le focus, rendu à la fermeture
+let gid = 0;
 function show(html: string, opts: { closable?: boolean; page?: boolean } = {}) {
   if (!root) {
     root = document.createElement('div');
     root.className = 'gate';
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-modal', 'true');
+    openers.set(root, document.activeElement);
     document.body.append(root);
+    syncInert();
   }
   root.classList.toggle('page', !!opts.page);
   onEsc = null;
@@ -29,13 +42,26 @@ function show(html: string, opts: { closable?: boolean; page?: boolean } = {}) {
     ? html
     : `<div class="gcard">${opts.closable ? '<button class="gx" data-close aria-label="Fermer">×</button>' : ''}${html}</div>`;
   root.scrollTop = 0;
-  root.querySelector<HTMLElement>('[autofocus]')?.focus();
+  const title = root.querySelector<HTMLElement>('h1, h2');
+  if (title) {
+    title.id ||= 'gt' + ++gid;
+    root.setAttribute('aria-labelledby', title.id);
+  } else root.removeAttribute('aria-labelledby');
+  const first = root.querySelector<HTMLElement>('[autofocus]');
+  if (first) first.focus();
+  else if (!root.contains(document.activeElement) && title) {
+    title.tabIndex = -1;
+    title.focus({ preventScroll: true });
+  }
   return root;
 }
 function hide() {
   onEsc = null;
-  root?.remove();
+  const r = root, back = r ? openers.get(r) : null;
+  r?.remove();
   root = null;
+  syncInert();
+  if (back instanceof HTMLElement && back.isConnected && !back.closest('[inert]')) back.focus({ preventScroll: true });
 }
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => root!.querySelector<T>(s)!;
 function say(msg: string, ok = false) {
@@ -816,9 +842,22 @@ async function members(house: string, myRole: Role) {
     const { error } = await sb!.from('members').update({ role: s.value }).eq('house_id', house).eq('user_id', s.dataset.mrole!);
     say(error ? "Le rôle n'a pas pu être changé." : 'Rôle mis à jour.', !error);
   }));
-  ul.querySelectorAll<HTMLElement>('[data-mdel]').forEach((b) => (b.onclick = async () => {
-    const { error } = await sb!.from('members').delete().eq('house_id', house).eq('user_id', b.dataset.mdel!);
-    if (error) return say("Ce membre n'a pas pu être retiré.");
-    members(house, myRole);
+  // Retirer quelqu'un : confirmation dans la ligne, avec son adresse
+  ul.querySelectorAll<HTMLElement>('[data-mdel]').forEach((b) => (b.onclick = () => {
+    const li = b.closest('li')!, who = (data ?? []).find((u: any) => u.user_id === b.dataset.mdel)?.email || 'ce membre';
+    const keep = li.innerHTML;
+    li.classList.add('mc');
+    li.innerHTML = `<div class="mconf"><b>Retirer ${esc(who)} de la maison ?</b><span>Cette personne n'y aura plus accès. Vous pourrez l'inviter à nouveau.</span></div>
+     <div class="mconfb"><button class="b s danger" data-mok>Retirer</button><button class="glink" data-mno>Annuler</button></div>`;
+    li.querySelector<HTMLElement>('[data-mno]')!.onclick = () => { li.classList.remove('mc'); li.innerHTML = keep; members(house, myRole); };
+    const ok = li.querySelector<HTMLButtonElement>('[data-mok]')!;
+    ok.focus();
+    ok.onclick = async () => {
+      ok.disabled = true;
+      const { error } = await sb!.from('members').delete().eq('house_id', house).eq('user_id', b.dataset.mdel!);
+      if (error) { ok.disabled = false; return say("Ce membre n'a pas pu être retiré."); }
+      say(`${who} a été retiré de la maison.`, true);
+      members(house, myRole);
+    };
   }));
 }

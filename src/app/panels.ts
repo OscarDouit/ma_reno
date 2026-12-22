@@ -253,7 +253,8 @@ export function sheet(){
  else if(v.k==='room'&&C.rooms[v.id])h=S.mode==='plan'?vRoomPlan(C.rooms[v.id]):vRoom3(C.rooms[v.id]);
  else h=S.mode==='plan'?vPlanHome():vHome();
  sc.innerHTML=banner()+multiBar()+h;
- const cur=v.k==='board'?'planning':v.k==='planning'||v.k==='budget'||v.k==='dossier'?v.k:v.k==='qty'?'budget':S.mode==='plan'?'plan':'maison';
+ // onglet allumé : la section d'où l'on vient reste active pour ses vues filles (tâche, suivi, paiements…)
+ const cur=v.k==='board'?'planning':v.k==='planning'||v.k==='budget'||v.k==='dossier'?v.k:v.k==='qty'?'budget':PLAN_EL.has(v.k)||!S.sec?(S.mode==='plan'?'plan':'maison'):S.sec;
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===cur));
  $('#bname').textContent=meta().name||'Ma maison';
 }
@@ -269,6 +270,8 @@ export function emptyUI(){const e=$('#empty');
  e.hidden=true;
 }
 /** b3 : true = recadrer la vue 3D, 'skip' = ne pas reconstruire la 3D (l'appelant s'en charge). */
+/** Vues d'un élément du plan ou de la maison : elles allument Plan ou Maison, pas la section d'origine. */
+const PLAN_EL=new Set(['home','room','wall','open','dev','circ','item','annot','multi','side','calque','mat','tab','net3','elev','roof','fac']);
 export function renderAll(b3?){
  histUi();
  if(S.ready&&levels().length&&!C.levels[S.lvl]){const L=levels();S.lvl=(L.find(l=>l.ground)||L[0]).id}

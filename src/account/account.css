@@ -130,3 +130,6 @@
 /* partager par e-mail */
 .gmail{display:flex;flex-direction:column;gap:8px}.gmail .ginv{margin:0}
 #g-sent{margin:8px 0 0}
+.mconf{display:flex;flex-direction:column;gap:2px;font-size:14px}.mconf span{color:var(--mute);font-size:13px}
+.mconfb{display:flex;gap:10px;align-items:center}.mconfb .b.danger{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.glist li.mc{flex-direction:column;align-items:stretch;gap:10px}

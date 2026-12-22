@@ -28,7 +28,7 @@ export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},plan
 export function go(name,push=true){
  S.confirm=null;
  if(name==='fiche'){S.mode='plan';S.v={k:'fiche'};renderAll();$('#sheet').scrollTop=0;return}
- const t=VIEWS[name]||VIEWS.plan,was=S.mode;S.mode=t.mode;S.v={k:t.v};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';
+ const t=VIEWS[name]||VIEWS.plan,was=S.mode;S.sec=VIEWS[name]?name:'plan';S.mode=t.mode;S.v={k:t.v};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';
  if(t.v==='home'&&S.sel&&C.rooms[S.sel])S.v={k:'room',id:S.sel};
  if(push&&location.hash.slice(1)!==name){try{history.pushState(null,'','#'+name)}catch(e){}}
  if(was!==S.mode&&S.mode==='3d'){navCur(name);busy('Construction de la maison en 3D…',()=>{renderAll(true);$('#sheet').scrollTop=0});return}

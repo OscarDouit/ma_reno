@@ -11,10 +11,10 @@ Statuts : à faire · en cours · fait (avec le commit).
 | 2 | Exemple séparé, « Nouvelle maison » toujours disponible | 1 | à faire |
 | 7 | Sauvegarde visible, texte de partage corrigé | 1 | fait |
 | 10 | Messages d'action mieux placés, Annuler permanent | 1 | fait |
-| 11 | Onglet actif juste | 1 | à faire |
+| 11 | Onglet actif juste | 1 | fait |
 | 14 | Contrastes (encre sur orange, liens) | 1 | fait |
-| 15 | Focus clavier enfermé dans les fenêtres | 1 | à faire |
-| 16a | Confirmation du retrait d'un membre | 1 | à faire |
+| 15 | Focus clavier enfermé dans les fenêtres | 1 | fait |
+| 16a | Confirmation du retrait d'un membre | 1 | fait |
 | 20 | Aides persistantes, visibles sur téléphone | 1 | fait |
 | 3 | Téléphone : mode chantier, plan en lecture seule, « Noter une mesure » | 2 | à faire |
 | 4 | Téléphone : onglets en bas | 2 | à faire |
