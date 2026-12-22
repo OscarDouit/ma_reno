@@ -1,7 +1,8 @@
 // Fonction serveur (Vercel) : partager une maison avec une adresse e-mail.
 // POST /api/share { house, email, role }
 //  - la personne a déjà un compte : elle devient membre tout de suite (la maison apparaît dans « Mes maisons ») ;
-//  - sinon : elle reçoit l'e-mail d'invitation (choix du mot de passe), et la maison est déjà dans son compte.
+//  - sinon (administrateurs seulement, accès anticipé) : elle reçoit l'e-mail d'invitation (choix du mot de passe),
+//    et la maison est déjà dans son compte.
 // Dans les deux cas, un e-mail « Rejoindre la maison » part depuis le Gmail de Ma Réno.
 // Réservé aux propriétaires et co-propriétaires de la maison (un co-propriétaire ne peut pas nommer de co-propriétaire).
 // Variables Vercel (secrètes, jamais dans le code) : SUPABASE_SERVICE_ROLE_KEY ; pour l'e-mail, SMTP_USER (adresse Gmail)
@@ -174,6 +175,9 @@ export async function POST(req: Request) {
     user = data.users.find((u) => u.email?.toLowerCase() === email) ?? null;
     if (data.users.length < 200) break;
   }
+  // Accès anticipé : seuls les administrateurs (ADMIN_EMAILS) peuvent faire entrer une personne sans compte.
+  const admins = (process.env.ADMIN_EMAILS ?? '').split(/[,;\s]+/).map((x) => x.trim().replace(/^["']|["']$/g, '').toLowerCase()).filter(Boolean);
+  if (!user && !admins.includes((me.email ?? '').toLowerCase())) return json({ code: 'noaccount' }, 403);
   let invited = false, access: string | null = null; // lien de création du mot de passe, envoyé par le site
   const site = req.headers.get('origin') || new URL(req.url).origin;
   const smtp = !!(process.env.SMTP_USER && process.env.SMTP_PASS);

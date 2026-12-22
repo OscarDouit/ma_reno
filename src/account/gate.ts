@@ -776,7 +776,7 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
         : ` (L'e-mail « Rejoindre la maison » n'a pas pu partir${r.mail_error ? ' : ' + r.mail_error : ''}.)`;
       return tell(base + mail, r.mail === 'sent');
     }
-    tell({ email: 'Adresse e-mail invalide.', self: "C'est votre propre adresse.", member: `${email} fait déjà partie de cette maison${r.role ? ` (${ROLES[r.role as Role]?.n.toLowerCase()})` : ''}.`, role: 'Seul le propriétaire peut nommer un co-propriétaire.', rate: "Trop d'e-mails envoyés : réessayez dans une heure.", forbidden: "Vous ne pouvez pas inviter dans cette maison." + (r.message ? ` (${r.message})` : '') }[r.code as string]
+    tell({ email: 'Adresse e-mail invalide.', self: "C'est votre propre adresse.", member: `${email} fait déjà partie de cette maison${r.role ? ` (${ROLES[r.role as Role]?.n.toLowerCase()})` : ''}.`, role: 'Seul le propriétaire peut nommer un co-propriétaire.', rate: "Trop d'e-mails envoyés : réessayez dans une heure.", noaccount: `${email} n'a pas encore de compte. Ma Réno est en accès anticipé : les comptes sont ouverts sur invitation. Demandez un accès pour cette personne, puis partagez à nouveau.`, forbidden: "Vous ne pouvez pas inviter dans cette maison." + (r.message ? ` (${r.message})` : '') }[r.code as string]
       ?? (st === 0 ? 'Pas de connexion internet.' : 'Le partage a échoué' + (r.message ? ' : ' + r.message : '.')));
   };
   root!.querySelector<HTMLElement>('[data-inv]')?.addEventListener('click', async () => {
