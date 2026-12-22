@@ -6,7 +6,9 @@
 // Variables Vercel : ANTHROPIC_API_KEY (secrète), VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY.
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './_public.js';
+// Adresse et clé PUBLIQUE de Supabase (déjà visibles dans le site ; jamais la clé secrète ici).
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://bkvveacjpioyghyvzjlq.supabase.co';
+const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_-4EivxWzJ-WmulNX_8JbwA_KGaNNT8e';
 
 const MAX_IMAGE = 4 * 1024 * 1024; // Vercel refuse les requêtes de plus de 4,5 Mo
 const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
