@@ -296,7 +296,7 @@ function struct3(s,y,Hc,H,wallM,det){const gg=geo('ubx',()=>new THREE.BoxGeometr
  if(s.kind==='poteau'){const c=+s.c||.2;part(mat(sel?'#ff5b1f':(PMAT[s.p]||PMAT.acier).c,{roughness:.6,metalness:s.p==='acier'?.4:0}),c,H,c,s.x,y+H/2,s.y);return}
  const B=beamWall(s);if(!B)return;const{L,ux,uy,wt,under}=B,P=PROF[s.p]||PROF.IPN,h=(+s.sz||200)/1000,ry=-Math.atan2(uy,ux);
  const at=(t,yy,l,hh,w,m)=>part(m,l,hh,w,s.a[0]+ux*t,yy,s.a[1]+uy*t,ry);
- const lint=under.length?Math.max(...under.map(u=>u.top)):0,bot=Math.min(H-h,lint||H-h),top=y+bot+h;
+ const lint=under.length?Math.max(...under.map(u=>u.top)):0,bot=Math.min(H-h,lint?lint-.004:H-h),top=y+bot+h;// 4 mm sous le dessus de la baie : pas de scintillement avec la sous-face du mur
  // mur coupé dans cette vue : sa partie haute (au-dessus de la coupe) est montrée en transparence, percée de ses ouvertures
  if(cut&&wt&&!det){const iv=B.ops.map(u=>[Math.max(B.tw0,u.t0),Math.min(B.tw1,u.t1),u]).filter(v=>v[1]>v[0]).sort((p,q)=>p[0]-q[0]),wm=mat('#e9e2d6',{transparent:true,opacity:.35,depthWrite:false});
   const band=(t0,t1,b0,b1)=>{if(t1-t0>.005&&b1>b0+.005)at((t0+t1)/2,y+(b0+b1)/2,t1-t0,b1-b0,wt,wm)};
@@ -354,7 +354,12 @@ function finRoom(r,y,H,ops,floor,ceil){const P=netPts(r);if(P.length<3)return;
    qT=(t0,t1,h0)=>{if(t1-t0<.005)return;const n=fc?Math.max(1,Math.ceil((t1-t0)/.25)):1;for(let k=0;k<n;k++){const s0=t0+(t1-t0)*k/n,s1=t0+(t1-t0)*(k+1)/n,e0=tp(s0),e1=tp(s1);if(Math.max(e0,e1)-h0<.005)continue;
     const p0=[A[0]+u[0]*s0,A[1]+u[1]*s0],p1=[A[0]+u[0]*s1,A[1]+u[1]*s1],V=[[p0,h0,s0],[p1,h0,s1],[p1,Math.max(h0,e1),s1],[p0,Math.max(h0,e0),s0]];
     for(const j of[0,1,2,0,2,3]){const[p,h,t]=V[j];pos.push(p[0],y+h,p[1]);uv.push(U(t)/fw.W,h/fw.H)}}};
-  let cur=0;for(const v of iv){if(v.s>cur)qT(cur,v.s,0);const st=Math.max(cur,v.s);if(v.e>st){q(st,v.e,0,Math.min(H,v.b));qT(st,v.e,Math.min(H,v.top))}cur=Math.max(cur,v.e)}qT(cur,L,0)}
+  // retours de 4 mm sur le pourtour des baies (entre le mur et le revêtement) : sinon, vu de biais, on aperçoit par cette fente
+  // le dos du revêtement ou l'arête du mur (traits clairs ou sombres le long des tableaux et sous les linteaux)
+  const rt=(t0,t1,h0,h1)=>{const B0=[a[0]-n[0]*.002,a[1]-n[1]*.002],P=(t,o)=>[(o?A:B0)[0]+u[0]*t,(o?A:B0)[1]+u[1]*t],V=t0===t1?[[P(t0,0),h0],[P(t0,1),h0],[P(t0,1),h1],[P(t0,0),h1]]:[[P(t0,0),h0],[P(t1,0),h0],[P(t1,1),h0],[P(t0,1),h0]];
+   for(const k of[0,1,2,0,2,3]){const[p,h]=V[k];pos.push(p[0],y+h,p[1]);uv.push(0,h/fw.H)}};
+  let cur=0;for(const v of iv){if(v.s>cur)qT(cur,v.s,0);const st=Math.max(cur,v.s);if(v.e>st){q(st,v.e,0,Math.min(H,v.b));qT(st,v.e,Math.min(H,v.top))}cur=Math.max(cur,v.e);
+   const b0=Math.min(H,v.b),t0=Math.min(H,v.top);if(v.s>.001)rt(v.s,v.s,b0,t0);if(v.e<L-.001)rt(v.e,v.e,b0,t0);if(t0<H-.005)rt(v.s,v.e,t0,t0);if(b0>.005)rt(v.s,v.e,b0,b0)}qT(cur,L,0)}
  if(!pos.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
  const o=new THREE.Mesh(g,fw.m);o.receiveShadow=true;o.userData.room=r.id;G3.grp.add(o)}
 /** Pan de mur (ou garde-corps) le long d'un côté quelconque, posé à l'intérieur de la pièce. */
