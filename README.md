@@ -40,6 +40,7 @@ Voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   2. Vercel → Settings → Environment Variables : `ADMIN_EMAILS` (vos adresses, séparées par des virgules) et `SUPABASE_SERVICE_ROLE_KEY` (clé secrète Supabase, jamais dans le code ni dans une variable `VITE_`), puis redéployer.
   3. Supabase → Authentication → URL Configuration : l'adresse du site dans « Redirect URLs » (ex. `https://mareno-tau.vercel.app/**`).
   4. Facultatif, conseillé (SMTP personnalisé requis) : coller les modèles de `docs/emails/` (invite.html, recovery.html) dans « Invite user » et « Reset password » ; ils utilisent le lien `{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=invite` (ou `type=recovery`) : le lien marche alors même ouvert dans un autre navigateur.
+- Partage d'une maison par e-mail (fenêtre « Partager ») : fonction serveur `api/share.ts`. La personne devient membre tout de suite ; sans compte, elle reçoit aussi l'e-mail de création du mot de passe. Un e-mail « Rejoindre la maison » part dans les deux cas depuis Gmail : variables Vercel `SMTP_USER` (adresse Gmail) et `SMTP_PASS` (mot de passe d'application Google, secret). Sans elles, le partage marche mais cet e-mail n'est pas envoyé.
 
 ## Feuille de route
 

@@ -16,6 +16,7 @@
     "@fontsource-variable/archivo": "^5.3.1",
     "@supabase/supabase-js": "^2.120.0",
     "jspdf": "^4.2.1",
+    "nodemailer": "^11.1.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "svg2pdf.js": "^2.9.0",
@@ -23,6 +24,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "@types/nodemailer": "^8.0.2",
     "@types/three": "^0.187.0",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",

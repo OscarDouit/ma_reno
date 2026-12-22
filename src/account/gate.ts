@@ -736,10 +736,13 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
   show(`<p class="kick">${canInvite ? 'Partager' : 'Membres'}</p><h1>${esc(m.name)}</h1>
   <p class="lead">Vous êtes <b>${ROLES[m.role].n.toLowerCase()}</b> : ${ROLES[m.role].d.toLowerCase()}.</p>
   ${canInvite ? `<h2>Inviter quelqu'un</h2>
+   <form class="gmail" novalidate><input class="f" type="email" name="email" placeholder="adresse@exemple.fr" autocomplete="off" aria-label="E-mail de la personne">
    <div class="ginv"><select class="f" id="g-role" aria-label="Rôle de la personne invitée">
     ${(['coproprietaire', 'artisan', 'lecteur'] as Role[]).filter((r) => r !== 'coproprietaire' || m.role === 'proprietaire')
       .map((r) => `<option value="${r}" ${r === 'artisan' ? 'selected' : ''}>${ROLES[r].n} — ${ROLES[r].d.toLowerCase()}</option>`).join('')}
-   </select><button class="b p s" data-inv>Créer un lien</button></div>
+   </select><button class="b p s" type="submit" data-send>Partager</button></div></form>
+   <p class="imsg" id="g-sent" role="status" hidden></p>
+   <button class="glink" data-inv>Ou créer un lien d'invitation à envoyer vous-même</button>
    <div id="g-link"></div>` : ''}
   <h2>Membres</h2><ul class="glist mem" id="g-mem"><li class="note">Chargement…</li></ul>
   <p class="gmsg" role="alert" hidden></p>
@@ -747,12 +750,41 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
   $('[data-close]').onclick = onClose;
   onEsc = onClose;
   members(m.house, m.role);
+  const mf = root!.querySelector<HTMLFormElement>('.gmail');
+  if (mf) mf.onsubmit = async (e) => {
+    e.preventDefault();
+    const inp = mf.email as HTMLInputElement, email = inp.value.trim(), role = $<HTMLSelectElement>('#g-role').value as Role;
+    const out = $('#g-sent'), tell = (t: string, ok = false) => { out.textContent = t; out.classList.toggle('ok', ok); out.hidden = !t; };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return tell('Adresse e-mail invalide.');
+    const btn = $<HTMLButtonElement>('[data-send]');
+    btn.disabled = true; btn.classList.add('wait'); tell('');
+    const token = (await sb!.auth.getSession()).data.session?.access_token;
+    let st = 0, r: any = {};
+    try {
+      const res = await fetch('/api/share', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ house: m.house, email, role }) });
+      st = res.status; r = await res.json().catch(() => ({}));
+    } catch { /* hors ligne */ }
+    btn.disabled = false; btn.classList.remove('wait');
+    if (st === 200) {
+      inp.value = '';
+      members(m.house, m.role);
+      const base = r.invited
+        ? `${email} n'avait pas de compte : la personne reçoit l'e-mail pour créer son mot de passe, et « ${m.name} » est déjà dans son compte.`
+        : `${email} a maintenant accès à « ${m.name} » : la maison apparaît dans ses maisons.`;
+      const mail = r.mail === 'sent' ? ' Un e-mail l\'invite à rejoindre la maison.'
+        : r.mail === 'off' ? " (E-mail « Rejoindre la maison » non envoyé : l'envoi n'est pas configuré.)"
+        : ` (L'e-mail « Rejoindre la maison » n'a pas pu partir${r.mail_error ? ' : ' + r.mail_error : ''}.)`;
+      return tell(base + mail, r.mail === 'sent');
+    }
+    tell({ email: 'Adresse e-mail invalide.', self: "C'est votre propre adresse.", member: `${email} fait déjà partie de cette maison${r.role ? ` (${ROLES[r.role as Role]?.n.toLowerCase()})` : ''}.`, role: 'Seul le propriétaire peut nommer un co-propriétaire.', rate: "Trop d'e-mails envoyés : réessayez dans une heure.", forbidden: "Vous ne pouvez pas inviter dans cette maison." }[r.code as string]
+      ?? (st === 0 ? 'Pas de connexion internet.' : 'Le partage a échoué' + (r.message ? ' : ' + r.message : '.')));
+  };
   root!.querySelector<HTMLElement>('[data-inv]')?.addEventListener('click', async () => {
     const role = $<HTMLSelectElement>('#g-role').value;
     const { data, error } = await sb!.from('invites').insert({ house_id: m.house, role }).select('code').single();
     if (error || !data) return say("Le lien n'a pas pu être créé.");
     const url = `${location.origin}${location.pathname}?invite=${data.code}`;
-    $('#g-link').innerHTML = `<p class="note">Lien valable 14 jours, pour ${ROLES[role as Role].n.toLowerCase()}. Envoyez-le à la personne : elle se connecte ou crée un compte, et la maison s'ajoute à son compte.</p>
+    $('#g-link').innerHTML = `<p class="note">Lien valable 14 jours, pour ${ROLES[role as Role].n.toLowerCase()}. Envoyez-le à la personne : elle se connecte, et la maison s'ajoute à son compte. Elle doit déjà avoir un compte.</p>
      <div class="ginv"><input class="f" readonly value="${esc(url)}" aria-label="Lien d'invitation"><button class="b s" data-copy>${'share' in navigator ? 'Partager' : 'Copier'}</button></div>`;
     $('[data-copy]').onclick = async () => {
       if (typeof navigator.share === 'function') {
