@@ -47,6 +47,8 @@ function checkBlock(){const A=checkAll();if(!A.length)return`<h3>Vérification</
  const ne=A.filter(c=>c.k==='err').length,nw=A.length-ne,nm=c=>c.ref.k==='open'?(OK[C.openings[c.ref.id]?.kind]?.n||'Ouverture'):structName(C.items[c.ref.id]);
  return`<h3>Vérification</h3><p class="note">${ne?pl(ne,'élément')+' à déplacer ou changer':''}${ne&&nw?' · ':''}${nw?pl(nw,'point')+' à compléter':''}. Touchez une ligne pour y aller.</p>
  <div class="chk">${A.sort((a,b)=>(a.k==='err'?0:1)-(b.k==='err'?0:1)).map(c=>`<button data-chk="${c.ref.k}:${esc(c.ref.id)}" class="${c.k}"><i aria-hidden="true">!</i><span><b>${esc(nm(c))}</b> <small>${esc(lvlName(c.lvl))}</small><br>${esc(c.msg)}</span></button>`).join('')}</div>`}
+/** Fil d'Ariane cliquable : « Planning › Démolition des cloisons ». Le premier maillon ramène en arrière. */
+export const crumb=(up,here)=>`<nav class="crumb" aria-label="Fil d'Ariane"><button data-back>${up}</button><span aria-hidden="true">›</span><span aria-current="page">${here}</span></nav>`;
 export const back=lbl=>`<button class="back" data-back><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>${lbl}</button>`;
 export const pl=(n,w)=>n+' '+w+(n>1?(/eau$/.test(w)?'x':'s'):'');
 export const totals=()=>({tb:tasks().reduce((a,t)=>a+(+t.b||0),0),ts:tasks().reduce((a,t)=>a+(+t.s||0),0)});
@@ -68,7 +70,7 @@ export function vPlanHome(){
   ${sh.length?(isAttic(cl)?act('data-shroom',HI.room,'#ff5b1f','Créer les combles','Une pièce « Combles » dans les façades, avec son plancher',' p'):act('data-shroom',HI.room,'#ff5b1f','Une seule pièce','Tout l\'intérieur des façades, à recouper avec des cloisons',' p')):''}
   ${!sh.length&&shellBelow(cl.id).length?act('data-shbelow',HI.fac,'#ff5b1f','Façades du dessous','Les murs extérieurs, prêts à remplir',' p'):''}
   ${below&&roomsOf(below.id).length?act('data-copybelow',HI.copy,'#3b6fd8','Copier les pièces','Celles de « '+esc(below.n)+' », à modifier'):''}
-  ${act('data-picktool="draw"',HI.room,'#1f9d55','Tracer une pièce','Glissez un rectangle sur la grille')}
+  ${act('data-picktool="draw"',HI.room,'#15803d','Tracer une pièce','Glissez un rectangle sur la grille')}
   ${act('data-picktool="wall"',HI.wall,'#7b52d6','Tracer des cloisons','Les pièces se créent toutes seules')}
   ${!sh.length?`<details class="act actd" style="--c:#d08a00"><summary><i aria-hidden="true">${HI.rect}</i><span><b>Façades sur mesure</b><small>Un rectangle aux cotes intérieures</small></span></summary>
    <div class="fg"><label>Largeur${uin('id="sh-w" min="0"',toU(8))}</label><label>Profondeur${uin('id="sh-d" min="0"',toU(6))}</label></div><button class="b s p" data-shrect>Poser les façades</button></details>`:''}
@@ -77,7 +79,7 @@ export function vPlanHome(){
  <div class="lvh"><span class="lvb" aria-hidden="true">${HI.lvl}</span><div><h2>${esc(cl?cl.n:'Plan')}</h2><p>${rs.length?`${pl(rs.length,'pièce')} · ${m2(lt)}`:'Niveau vide'}${sh.length?' · <em>façades fixes</em>':''}</p></div></div>
  ${start}
  ${rs.length?`<div class="rooms">${rs.map(r=>`<button data-room="${esc(r.id)}" style="--c:${(TYPES[r.type]||TYPES.autre).c}"><b>${esc(r.n)}</b><small>${esc((TYPES[r.type]||TYPES.autre).n)} · ${m2(area(r))}</small></button>`).join('')}</div>
- ${!ro?`<div class="acts acts2" style="margin-top:10px">${act('data-picktool="draw"',HI.room,'#1f9d55','Tracer une pièce','')}${act('data-picktool="wall"',HI.wall,'#7b52d6','Tracer une cloison','')}</div>`:''}`:''}
+ ${!ro?`<div class="acts acts2" style="margin-top:10px">${act('data-picktool="draw"',HI.room,'#15803d','Tracer une pièce','')}${act('data-picktool="wall"',HI.wall,'#7b52d6','Tracer une cloison','')}</div>`:''}`:''}
  ${cl&&!ro&&sh.length?`<div class="facn"><span>${HI.fac}</span><div><b>Façades fixes</b> : supprimer ou redessiner les pièces ne les déplace pas.${rs.length?'<br><button class="lnk" data-shclear>Les faire suivre aux pièces</button>':''}</div></div>`:''}
  <h3>La maison</h3>
  <div class="acts">${act('data-go="fiche"',HI.home,'#3b6fd8','Fiche de la maison',pl(L.length,'niveau')+', '+pl(Object.keys(C.rooms).length,'pièce'))}${act('data-calque',HI.img,'#0e8f8f',cl&&cl.bg?'Plan en fond':'Importer un plan','Une photo ou un PDF à décalquer')}${act('data-gopdf',HI.pdf,'#d8322a','Plans en PDF','Cotés, à l\'échelle, prêts à imprimer',' wide')}</div>
@@ -109,7 +111,7 @@ const HI={
  lvl:'<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 3l8 4-8 4-8-4z"/><path d="M3 11l8 4 8-4M3 15l8 4 8-4"/></svg>'};
 /** Champ numérique avec son unité dans le champ. */
 const uin=(attrs,v)=>`<span class="uin"><input class="f" type="number" inputmode="decimal" step="${ust()}" ${attrs} value="${v}"${S.ro?' disabled':''}><i>${unit()}</i></span>`;
-export const COND_C={bon:'#1f9d55',rafraichir:'#e08a00',renover:'#d8322a'};
+export const COND_C={bon:'#15803d',rafraichir:'#b45309',renover:'#d8322a'};
 function surfBlock(r){if(r.type==='exterieur')return'';const S0=roomSurf(r),ro=S.ro?' disabled':'',num=(k,v,mn,mx)=>uin(`min="${toU(mn)}" max="${toU(mx)}" data-rf="${k}"`,toU(v)),f2=x=>x.toFixed(2).replace('.',',');
  const ur=underRoof(r),out=ur?roofOut(r):0,cmbSel=r.type==='combles'?`<label class="full">Combles<select class="f" data-rf="cmb"${ro}>${Object.entries(CMB).map(([k,v])=>`<option value="${k}"${k===(r.cmb||'non')?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`:'';
  return`<h3>Hauteur et surfaces</h3>
@@ -185,7 +187,7 @@ export function vRoom3(r){const i=roomInfo(r.id),ts=tasks().filter(t=>(t.rooms||
 export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.from,
  lbl=f?.k==='room'?C.rooms[f.id]?.n||'Retour':f?.k==='planning'?'Planning':f?.k==='budget'?'Budget':'Maison';
  const byL=levels().map(l=>({l,rs:roomsOf(l.id)})).filter(x=>x.rs.length);
- return`${back(esc(lbl))}<p class="kick">${(LOTS[t.lot]||LOTS.autre).n}</p>
+ return`${crumb(esc(lbl),esc(t.t||'Tâche'))}<p class="kick">${(LOTS[t.lot]||LOTS.autre).n}</p>
  <input class="tt" id="e-t" data-f="t" value="${esc(t.t)}" aria-label="Intitulé de la tâche">
  <div class="seg3">${['todo','doing','done'].map(s=>`<button class="${s}" data-st="${s}" aria-pressed="${t.st===s}">${s==='done'?'Terminé':STL[s]}</button>`).join('')}</div>
  <div class="fg">
@@ -231,10 +233,10 @@ export function sheet(){
  if(!levels().length&&v.k!=='planning'&&v.k!=='budget')h=vStart();
  else if(v.k==='task')h=vTask(v.id);
  else if(v.k==='planning')h=vPlanning();
- else if(v.k==='board')h=back('Planning')+vBoard();
- else if(v.k==='wfcfg')h=back(v.from&&v.from.k==='board'?'Suivi des travaux':'Retour')+vWfCfg();
+ else if(v.k==='board')h=crumb('Planning','Suivi des travaux')+vBoard();
+ else if(v.k==='wfcfg')h=(v.from&&v.from.k==='board'?crumb('Suivi des travaux','Étapes du suivi'):back('Retour'))+vWfCfg();
  else if(v.k==='budget')h=vBudget();
- else if(v.k==='qty')h=back('Budget')+vQty();
+ else if(v.k==='qty')h=crumb('Budget','Quantités et estimation')+vQty();
  else if(v.k==='fiche')h=vFiche();
  else if(v.k==='dossier')h=vDossier();
  else if(S.mode==='plan'&&S.roofEd&&!NET()&&['home','roof','room'].includes(v.k))h=vRoofEd();

@@ -129,7 +129,7 @@ export function issueBox(k, id) {
   return `<div class="chk iss">${A.map(c => `<div class="${c.k}"><i aria-hidden="true">!</i><span><b>${c.k === 'err' ? 'Mal placé' : 'À compléter'}</b>${esc(c.msg)}</span></div>`).join('')}</div>${A.some(c => c.k === 'warn') && k === 'open' && !S.ro ? beamBtns(id) : ''}`;
 }
 export function checkSvg(lid, u) {
-  return checkAll().filter(c => c.lvl === lid).map(c => { const col = c.k === 'err' ? '#d8322a' : '#e08a00', r = 16 * u;
+  return checkAll().filter(c => c.lvl === lid).map(c => { const col = c.k === 'err' ? '#d8322a' : '#b45309', r = 16 * u;
     return `<g pointer-events="none"><circle cx="${c.x}" cy="${c.y}" r="${r}" fill="${col}" fill-opacity=".12" stroke="${col}" stroke-width="${2.2 * u}" stroke-dasharray="${5 * u} ${3 * u}"/><circle cx="${c.x + r * .75}" cy="${c.y - r * .75}" r="${7 * u}" fill="${col}"/><text x="${c.x + r * .75}" y="${c.y - r * .75}" dy="${3.8 * u}" text-anchor="middle" font-size="${10.5 * u}" font-weight="900" fill="#fff">!</text></g>` }).join('');
 }
 

@@ -94,6 +94,8 @@ function authError(e: any): string {
 // L'accueil est toujours la racine du site ; une maison a sa propre adresse (?m=<id>, ou ?m=local).
 // Le bouton retour du navigateur ramène donc à l'accueil, et un rechargement garde la page en cours.
 const houseParam = () => new URLSearchParams(location.search).get('m');
+/** Maison de l'appareil (sans compte) : 'local' ou 'local-…'. */
+const isLocalId = (id: string | null | undefined) => !!id && (id === 'local' || /^local-[\w-]+$/.test(id));
 const homeUrl = () => location.pathname;
 const houseUrl = (id: string) => `${location.pathname}?m=${encodeURIComponent(id)}`;
 export const accountsEnabled = !!sb;
@@ -119,7 +121,7 @@ export async function start() {
     hide();
     return choose({ kind: 'sample' });
   }
-  if (!sb) return choose({ kind: 'local' });
+  if (!sb) return choose({ kind: 'local', id: isLocalId(houseParam()) ? houseParam()! : 'local' });
 
   const link = await authLink();
   const { data } = await sb.auth.getSession();
@@ -128,7 +130,7 @@ export async function start() {
   if (session && link) return passwordScreen(session.user.email ?? '', link);
   if (!session) {
     if (pref.invite) return loginScreen();
-    if (houseParam() === 'local') return openLocal();
+    if (isLocalId(houseParam())) return openLocal(houseParam()!);
     if (pref.local) return homeScreen(null);
     return welcomeScreen();
   }
@@ -222,7 +224,7 @@ async function afterLogin(email: string) {
   const m = houseParam();
   if (!m && new URLSearchParams(location.search).has('admin')) return adminScreen(email);
   if (!m) return homeScreen(email);
-  if (m === 'local') return openLocal();
+  if (isLocalId(m)) return openLocal(m);
   hide(); // pas d'écran intermédiaire : l'animation de chargement de l'app suffit
   let houses: House[];
   try {
@@ -248,9 +250,9 @@ function open(h: House, email: string) {
   hide();
   choose({ kind: 'house', house: h.id, name: h.name, role: h.role, email });
 }
-function openLocal() {
+function openLocal(id = 'local') {
   hide();
-  choose({ kind: 'local' });
+  choose({ kind: 'local', id });
 }
 
 async function myHouses(): Promise<House[]> {
@@ -420,13 +422,13 @@ function thumb(plan: Summary['plan']) {
 }
 
 /** Résumé de la maison dessinée sans compte, lu sur l'appareil. */
-function localSummary(local: [string, Record<string, any>][]): Summary | null {
+function localSummary(id: string, local: [string, Record<string, any>][]): Summary | null {
   if (!local.length) return null;
-  const get = (c: string) => local.filter(([k]) => k.startsWith(`house/local/${c}/`)).map(([, v]) => v);
+  const get = (c: string) => local.filter(([k]) => k.startsWith(`house/${id}/${c}/`)).map(([, v]) => v);
   const lv = get('levels').sort((a, b) => (+a.o || 0) - (+b.o || 0)), rooms = get('rooms'), tasks = get('tasks');
   const g = lv.find((l) => l.ground) ?? lv[0], real = rooms.filter((r) => r.type !== 'exterieur');
   return {
-    id: 'local', name: get('meta')[0]?.name || 'Ma maison', role: 'proprietaire', created_at: '', updated_at: '', owner_email: null,
+    id, name: get('meta')[0]?.name || 'Ma maison', role: 'proprietaire', created_at: '', updated_at: '', owner_email: null,
     members: 1, levels: lv.length, rooms: real.length, area: Math.round(real.reduce((a, r) => a + shoelace(roomPts([+r.x || 0, +r.y || 0, +r.w || 0, +r.d || 0, r.type, r.poly])), 0) * 10) / 10,
     tasks: tasks.length, tasks_done: tasks.filter((t) => t.st === 'done').length, tasks_doing: tasks.filter((t) => t.st === 'doing').length,
     budget: tasks.reduce((a, t) => a + (+t.b || 0), 0), spent: tasks.reduce((a, t) => a + (+t.s || 0), 0),
@@ -452,7 +454,7 @@ function exampleCard() {
   </article>`;
 }
 function card(h: Summary, signedIn = true) {
-  const own = h.role === 'proprietaire', dev = h.id === 'local';
+  const own = h.role === 'proprietaire', dev = isLocalId(h.id);
   const done = h.tasks ? (h.tasks_done / h.tasks) * 100 : 0, doing = h.tasks ? (h.tasks_doing / h.tasks) * 100 : 0;
   const facts = [h.rooms ? plural(h.rooms, 'pièce') : 'Aucune pièce', h.area ? `${(+h.area).toLocaleString('fr-FR')} m²` : '', h.levels > 1 ? plural(h.levels, 'niveau').replace('niveaus', 'niveaux') : '']
     .filter(Boolean).join(' · ');
@@ -493,8 +495,8 @@ async function homeScreen(email: string | null, msg = '') {
     }
   }
   const mine = list.filter((h) => h.role === 'proprietaire'), shared = list.filter((h) => h.role !== 'proprietaire');
-  const dev = localSummary(await localHouse());
-  const n = mine.length + (dev ? 1 : 0);
+  const devs = await localHouses();
+  const n = mine.length + devs.length;
   show(`<header class="hbar"><div class="glogo">${logo}<span>Ma Réno</span></div>
    <div class="hme">${email ? `<button class="b s hadmb" data-admin title="Administration" aria-label="Administration" hidden>Administration</button><span>${esc(email)}</span><button class="glink" data-out>Se déconnecter</button>` : '<button class="b s p" data-login>Se connecter</button>'}</div></header>
   <div class="hwrap">
@@ -504,9 +506,9 @@ async function homeScreen(email: string | null, msg = '') {
    ${email ? '' : `<div class="hacc"><div><b>Sans compte, votre maison reste dans ce navigateur.</b> Avec un compte, elle est sauvegardée en ligne, sur votre téléphone comme sur votre ordinateur, et vous pouvez la partager. Ma Réno est en accès anticipé : les comptes sont ouverts sur invitation.</div><button class="b p s" data-login>Se connecter</button></div>`}
    <div class="hgrid">
     ${mine.map((h) => card(h)).join('')}
-    ${dev ? card(dev, !!email) : ''}
-    ${email || !dev ? '<button class="hnew" data-new><span aria-hidden="true">+</span><b>Nouvelle maison</b><small>Un plan, des travaux, un budget</small></button>' : ''}
+    ${devs.map((d) => card(d, !!email)).join('')}
     ${exampleCard()}
+    <button class="hnew" data-new><span aria-hidden="true">+</span><b>Nouvelle maison</b><small>${email ? 'Un plan, des travaux, un budget' : 'Un nom, un premier niveau, et c\'est parti'}</small></button>
    </div>
    ${shared.length ? `<h2>Partagées avec moi</h2><div class="hgrid">${shared.map((h) => card(h)).join('')}</div>` : ''}
    ${email ? `<p class="note">Pour rejoindre la maison de quelqu'un, ouvrez le lien d'invitation qu'il vous a envoyé.</p>` : ''}
@@ -517,11 +519,11 @@ async function homeScreen(email: string | null, msg = '') {
     b.hidden = false;
     b.onclick = () => adminScreen(email);
   });
-  list = dev ? [...list, dev] : list;
+  list = [...list, ...devs];
 
   root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', signOut);
   root!.querySelectorAll<HTMLElement>('[data-login]').forEach((b) => (b.onclick = () => { pref.local = false; loginScreen(); }));
-  $('[data-new]')?.addEventListener('click', () => (email ? createScreen(email, false, false) : openById({ id: 'local' })));
+  $('[data-new]')?.addEventListener('click', () => (email ? createScreen(email, false, false) : localCreateScreen(devs.length > 0)));
   const closeMenus = (except?: Element) => root!.querySelectorAll('.hcard:not(.hex)').forEach((c) => {
     if (c === except) return;
     c.querySelector<HTMLElement>('.hmenu')!.hidden = true;
@@ -563,12 +565,12 @@ async function homeScreen(email: string | null, msg = '') {
       };
       ask.querySelector<HTMLElement>('input,[data-yes]')!.focus();
     };
-    c.querySelector<HTMLElement>('[data-import]')?.addEventListener('click', () => createScreen(email!, false, true));
+    c.querySelector<HTMLElement>('[data-import]')?.addEventListener('click', () => createScreen(email!, false, true, h.id));
     c.querySelectorAll<HTMLElement>('[data-share]').forEach((b) => (b.onclick = () =>
       shareScreen({ house: h.id, name: h.name, role: h.role, email: email! }, hide)));
     c.querySelector<HTMLElement>('[data-wipe]')?.addEventListener('click', () =>
       confirm(`<p><b>Effacer « ${esc(h.name)} » de cet appareil ?</b> Elle n'existe nulle part ailleurs : le plan, les travaux et le budget seront perdus.</p>`,
-        () => idb.clearPrefix('docs', 'house/local/').then(() => ({ error: null }), (error) => ({ error })),
+        () => idb.clearPrefix('docs', `house/${h.id}/`).then(() => ({ error: null }), (error) => ({ error })),
         "La maison n'a pas pu être effacée."));
     c.querySelector<HTMLElement>('[data-ren]')?.addEventListener('click', () =>
       confirm(`<label>Nouveau nom<input class="f" maxlength="80" value="${esc(h.name)}"></label>`,
@@ -591,14 +593,71 @@ async function homeScreen(email: string | null, msg = '') {
   if (!list.length) root!.querySelector<HTMLElement>('[data-new]')?.focus();
 }
 
-async function localHouse() {
-  return idb.entries<Record<string, unknown>>('docs', 'house/local/').catch(() => []);
+async function localHouse(id = 'local') {
+  return idb.entries<Record<string, unknown>>('docs', `house/${id}/`).catch(() => []);
+}
+/** Toutes les maisons dessinées sans compte sur cet appareil. */
+async function localHouses(): Promise<Summary[]> {
+  const all = await idb.entries<Record<string, any>>('docs', 'house/').catch(() => []);
+  const by = new Map<string, [string, Record<string, any>][]>();
+  for (const e of all) {
+    const id = e[0].split('/')[1];
+    if (!isLocalId(id)) continue;
+    if (!by.has(id)) by.set(id, []);
+    by.get(id)!.push(e);
+  }
+  return [...by].map(([id, rows]) => localSummary(id, rows)!).filter(Boolean)
+    .sort((a, b) => (a.id === 'local' ? -1 : b.id === 'local' ? 1 : a.name.localeCompare(b.name, 'fr')));
 }
 
-async function createScreen(email: string, first: boolean, importIt = true) {
-  const local = await localHouse();
-  const rooms = local.filter(([k]) => k.startsWith('house/local/rooms/')).length;
-  const meta = local.find(([k]) => k === 'house/local/meta/house')?.[1] as { name?: string } | undefined;
+/** Nouvelle maison sans compte : un nom, puis on l'ouvre. */
+function localCreateScreen(others: boolean) {
+  show(`<div class="glogo">${logo}<span>Ma Réno</span></div><h1>Nouvelle maison</h1>
+  <p class="lead">Donnez-lui un nom : son adresse, la ville, ou simplement « La maison ».${others ? ' Vos autres maisons restent intactes.' : ''}</p>
+  <form class="gform">
+   <label>Nom<input class="f" name="n" maxlength="80" placeholder="Ex. : Maison de Saint-Malo" autofocus></label>
+   <button class="b p w" type="submit">Créer la maison</button>
+  </form>
+  <p class="note">Elle est enregistrée dans ce navigateur, sur cet appareil.</p>
+  <div class="gsep"><span>ou</span></div>
+  <label class="b w gfile">Rouvrir une copie téléchargée (.json)<input type="file" accept=".json,application/json" hidden></label>
+  <p class="gmsg" role="alert" hidden></p>
+  <button class="glink" data-back>Retour à mes maisons</button>`, { closable: true });
+  $('[data-close]').onclick = () => homeScreen(null);
+  $('[data-back]').onclick = () => homeScreen(null);
+  const form = $<HTMLFormElement>('form');
+  const newId = () => (others ? 'local-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) : 'local');
+  $<HTMLInputElement>('.gfile input').onchange = async (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    try {
+      const j = JSON.parse(await f.text());
+      if (j?.app !== 'ma-reno' || !j.data) throw 0;
+      const id = newId();
+      for (const [coll, rows] of Object.entries(j.data as Record<string, any[]>)) {
+        if (!/^[a-z]+$/.test(coll) || !Array.isArray(rows)) continue;
+        for (const r of rows) if (r && typeof r.id === 'string') await idb.put('docs', `house/${id}/${coll}/${r.id}`, r);
+      }
+      pref.local = true;
+      openById({ id });
+    } catch {
+      say("Ce fichier n'est pas une copie de maison Ma Réno.");
+    }
+  };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const name = (form.elements.namedItem('n') as HTMLInputElement).value.trim() || 'Ma maison';
+    const id = others ? 'local-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) : 'local';
+    await idb.put('docs', `house/${id}/meta/house`, { id: 'house', name });
+    pref.local = true;
+    openById({ id });
+  };
+}
+
+async function createScreen(email: string, first: boolean, importIt = true, from = 'local') {
+  const local = await localHouse(from);
+  const rooms = local.filter(([k]) => k.startsWith(`house/${from}/rooms/`)).length;
+  const meta = local.find(([k]) => k === `house/${from}/meta/house`)?.[1] as { name?: string } | undefined;
   show(`<p class="kick">${first ? 'Bienvenue' : esc(email)}</p><h1>${first ? 'Votre première maison' : 'Nouvelle maison'}</h1>
   <p class="lead">Donnez-lui un nom : son adresse, la ville, ou simplement « La maison ».</p>
   <form class="gform">
@@ -625,7 +684,7 @@ async function createScreen(email: string, first: boolean, importIt = true) {
     try {
       if (imp) {
         say('Envoi de votre maison…', true);
-        await importLocal(data.id, local, name);
+        await importLocal(data.id, local, name, from);
       } else {
         await sb!.from('docs').insert({ house_id: data.id, coll: 'meta', id: 'house', data: { name } });
       }
@@ -633,15 +692,15 @@ async function createScreen(email: string, first: boolean, importIt = true) {
       busy(btn, false);
       return say("Une partie de la maison n'a pas pu être envoyée. Vous pouvez l'ouvrir et réessayer plus tard. " + String((err as Error)?.message ?? ''));
     }
-    if (imp) await idb.clearPrefix('docs', 'house/local/').catch(() => {}); // reprise faite : plus proposée
+    if (imp) await idb.clearPrefix('docs', `house/${from}/`).catch(() => {}); // reprise faite : plus proposée
     openById(data);
   };
 }
 
 /** Copie la maison locale (et ses fichiers) dans la maison en ligne. */
-async function importLocal(house: string, local: [string, Record<string, unknown>][], name: string) {
+async function importLocal(house: string, local: [string, Record<string, unknown>][], name: string, from = 'local') {
   const rows = local.map(([k, data]) => {
-    const [coll, id] = k.slice('house/local/'.length).split('/');
+    const [coll, id] = k.slice(`house/${from}/`.length).split('/');
     return { house_id: house, coll, id, data: coll === 'meta' ? { ...data, name } : data, deleted: false };
   });
   if (!rows.some((r) => r.coll === 'meta')) rows.push({ house_id: house, coll: 'meta', id: 'house', data: { name }, deleted: false });

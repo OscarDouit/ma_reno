@@ -1,7 +1,7 @@
 // Quelle maison est ouverte, et avec quels droits.
 export type Role = 'proprietaire' | 'coproprietaire' | 'artisan' | 'lecteur';
 export type Mode =
-  | { kind: 'local' }
+  | { kind: 'local'; id?: string } // maison de l'appareil : 'local' (la première) ou 'local-…'
   | { kind: 'sample' } // maison d'exemple : bac à sable, régénérée à chaque ouverture
   | { kind: 'house'; house: string; name: string; role: Role; email: string };
 

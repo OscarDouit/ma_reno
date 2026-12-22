@@ -200,7 +200,7 @@ export function vQty() {
   const c = qcfg(), L = lines(c), ro = S.ro ? ' disabled' : '', lots = byLot(L), on = L.filter(x => x.on);
   const total = on.reduce((a, x) => a + x.tot, 0), tPro = on.reduce((a, x) => a + x.pro, 0), tMoi = on.reduce((a, x) => a + x.moi, 0);
   const usedLots = [...new Set(L.map(x => x.P.lot))];
-  let h = `<p class="kick">Budget</p><h2>Quantités et estimation</h2>
+  let h = `<h2>Quantités et estimation</h2>
   <p class="lead">Les surfaces et quantités sont mesurées sur la maquette, pièce par pièce, et les ouvertures d'après leur état. Cochez les travaux prévus et dites qui les fait : vous-même (matériaux seulement) ou un artisan (matériaux et pose).</p>
   <div class="qtot"><span>Estimation selon vos choix (TTC)</span><b>${e0(total)}</b></div>
   <div class="qcmp"><span>Tout par des artisans <b>${e0(tPro)}</b></span><span>Tout moi-même <b>${e0(tMoi)}</b></span>${tPro > total + 1 ? `<span class="sv">Économie en faisant vous-même <b>${e0(tPro - total)}</b></span>` : ''}</div>

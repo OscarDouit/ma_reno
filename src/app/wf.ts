@@ -13,7 +13,7 @@ export const WF_T = { open: 'Portes et fenêtres', wall: 'Murs', struct: 'Poutre
 const COL = { open: 'openings', wall: 'walls', struct: 'items' };
 export const DEF_STEPS = [
   { id: 'todo', n: 'À faire', c: '#8d8f96' }, { id: 'doing', n: 'En cours', c: '#2f6fd6' },
-  { id: 'check', n: 'À vérifier', c: '#e08a00' }, { id: 'done', n: 'Terminé', c: '#1f9d55' },
+  { id: 'check', n: 'À vérifier', c: '#b45309' }, { id: 'done', n: 'Terminé', c: '#15803d' },
 ];
 export const typeOf = x => x.dir ? 'open' : isStr(x) ? 'struct' : 'wall';
 export const steps = t => { const w = (meta().wf || {})[t]; return Array.isArray(w) && w.length >= 2 ? w : DEF_STEPS };
@@ -63,7 +63,7 @@ export function wfSvg(lid, u) {
 const cur = () => S.wfT || 'open';
 export function vBoard() {
   const t = cur(), L = steps(t), lv = S.wfL || '', all = tickets(t).filter(x => !lv || x.lvl === lv), n = all.length, nd = all.filter(isDone).length, nb = all.filter(x => x.blk).length;
-  let h = `<p class="kick">Planning</p><h2>Suivi des travaux</h2>
+  let h = `<h2>Suivi des travaux</h2>
   <div class="rt wftabs">${Object.entries(WF_T).map(([k, v]) => { const c = tickets(k).length; return `<button data-wft="${k}" aria-pressed="${k === t}">${v}${c ? ` <small>${c}</small>` : ''}</button>` }).join('')}</div>
   <div class="wfbar">${n ? L.map(s => { const c = all.filter(x => stepOf(x).id === s.id).length; return c ? `<i style="background:${s.c};flex:${c}" title="${esc(s.n)} : ${c}"></i>` : '' }).join('') : '<i style="flex:1;background:var(--rule)"></i>'}</div>
   <p class="note" style="margin-top:6px">${n ? `${nd} sur ${n} terminé${nd > 1 ? 's' : ''}${nb ? ` · <b style="color:#d8322a">${nb} bloqué${nb > 1 ? 's' : ''}</b>` : ''}` : 'Rien à suivre pour l\'instant : donnez un statut (à remplacer, à créer, à démolir…) aux éléments du plan.'}</p>

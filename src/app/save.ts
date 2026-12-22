@@ -8,23 +8,25 @@ import { mode } from '../account/session';
 import { acted } from './hint';
 
 V.DB=null;export const pend=new Map();V.flushing=false;
-export function wq(path,data){if(S.local||!V.DB)return;pend.delete(path);pend.set(path,data);svState('saving');if(!V.flushing)flush()}
+export function wq(path,data){if(S.local||!V.DB)return;pend.delete(path);pend.set(path,data);svState(navigator.onLine===false&&mode&&mode.kind==='house'?'offline':'saving');if(!V.flushing)flush()}
 /** Pastille d'enregistrement à côté du nom de la maison : où sont les données, et si tout est bien enregistré. */
 const where=()=>mode&&mode.kind==='house'?'en ligne':'sur cet appareil';
 const isEx=()=>mode&&mode.kind==='sample';
 export function svState(st){const b=document.getElementById('svst');if(!b)return;
  if(S.ro){b.hidden=true;return}b.hidden=false;
  if(S.local&&!V.DB)st='off';b.dataset.st=st;b.toggleAttribute('data-ex',!!isEx());
- const t=isEx()?{saving:'Exemple · rien n\'est gardé',ok:'Exemple · rien n\'est gardé',err:'Exemple · rien n\'est gardé',off:'Exemple'}[st]:{saving:'Enregistrement…',ok:'Enregistré '+where(),err:'Non enregistré · réessayer',off:'Non enregistré'}[st];
+ if(st==='ok'&&navigator.onLine===false&&mode&&mode.kind==='house')st='offline';b.dataset.st=st;const n=pend.size;
+ const t=isEx()?{saving:'Exemple · rien n\'est gardé',ok:'Exemple · rien n\'est gardé',err:'Exemple · rien n\'est gardé',off:'Exemple',offline:'Exemple'}[st]:{saving:'Enregistrement…',ok:'Enregistré '+where(),err:'Non enregistré · réessayer',off:'Non enregistré',offline:'Hors ligne'+(n?' · '+n+' modification'+(n>1?'s':'')+' en attente':'')}[st];
  document.getElementById('svtxt').textContent=t;
  b.title=isEx()?"Maison d'exemple : essayez tout librement. Rien n'est gardé, et l'exemple repart de zéro à chaque visite.":st==='off'?"Aperçu hors ligne : les modifications ne sont pas gardées."
+  :st==='offline'?"Pas de connexion internet. Vos modifications sont gardées sur cet appareil et partiront en ligne dès le retour de la connexion : ne fermez pas cet onglet d'ici là."
   :mode&&mode.kind==='house'?'Votre maison est enregistrée en ligne : vous la retrouvez sur tous vos appareils, et les personnes avec qui vous la partagez la voient.'
   :"Votre maison est enregistrée dans ce navigateur, sur cet appareil seulement. Elle n'est pas en ligne et personne d'autre ne la voit. Effacer les données du navigateur l'effacerait.";
  b.setAttribute('aria-label',t+'. '+b.title)}
 export async function flush(){V.flushing=true;
  while(pend.size){const[path,data]=pend.entries().next().value;pend.delete(path);
   try{data===null?await V.DB.doc(path).delete():await V.DB.doc(path).set(data)}
-  catch(e){const c=e&&e.code;if(c==='unavailable'){await new Promise(r=>setTimeout(r,600+Math.random()*600));if(!pend.has(path))pend.set(path,data)}
+  catch(e){const c=e&&e.code;if(c==='unavailable'){if(navigator.onLine===false)svState('offline');await new Promise(r=>setTimeout(r,600+Math.random()*600));if(!pend.has(path))pend.set(path,data)}
    else if(c==='invalid_argument'&&mode&&mode.kind==='house'&&mode.role==='artisan'){toast('En tant qu\'artisan, vous ne pouvez modifier que le planning',false);pend.delete(path)}
    else if(c==='session_expired'){toast('Votre session a expiré : reconnectez-vous',false);pend.clear()}
    else if(c==='invalid_argument'){S.ro=true;toast("Vous n'avez pas les droits pour modifier cette maison",false);pend.clear();safeSheet()}
@@ -75,5 +77,26 @@ export async function connect(){
 
 export function init(){
 $('#undo').onclick=undo;$('#hundo').onclick=undo;$('#hredo').onclick=redo;
-$('#svst').onclick=()=>{const b=$('#svst');if(b.dataset.st==='err'){V.saveErr=false;if(!V.flushing)flush();return}toast(b.title,false)};
+$('#svst').onclick=e=>{e.stopPropagation();svPop()};
+addEventListener('online',()=>{if(pend.size&&!V.flushing)flush();svState('ok')});addEventListener('offline',()=>svState('offline'));
+document.addEventListener('click',e=>{const p=document.getElementById('svpop');if(p&&!e.target.closest('#svpop'))p.remove()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const p=document.getElementById('svpop');if(p){p.remove();$('#svst').focus()}}});
 }
+
+/** Fenêtre de la pastille : où sont les données, réessayer, télécharger une copie, se connecter. */
+function svPop(){let p=document.getElementById('svpop');if(p){p.remove();return}
+ const b=$('#svst'),st=b.dataset.st,loc=mode&&mode.kind==='local';
+ p=document.createElement('div');p.id='svpop';p.className='svpop';p.setAttribute('role','dialog');p.setAttribute('aria-label','Enregistrement');
+ p.innerHTML=`<p><b>${b.querySelector('#svtxt').textContent}</b></p><p>${b.title}</p>
+ ${st==='err'?'<button class="b s p w" data-svretry>Réessayer maintenant</button>':''}
+ ${isEx()?'<a class="b s p w" href="/">Créer ma maison</a>':`<button class="b s w" data-svdl>Télécharger une copie</button><p class="note">Un fichier avec le plan, les travaux et le budget (sans les photos), à garder en lieu sûr.${loc?' Il se rouvre depuis « Mes maisons › Nouvelle maison ».':''}</p>`}
+ ${loc?'<button class="b s w" data-svacc>J\'ai un compte</button>':''}`;
+ document.body.append(p);const r=b.getBoundingClientRect();p.style.top=(r.bottom+8)+'px';p.style.left=Math.max(8,Math.min(r.left,innerWidth-p.offsetWidth-8))+'px';
+ p.querySelector('[data-svretry]')?.addEventListener('click',()=>{V.saveErr=false;if(!V.flushing)flush();p.remove()});
+ p.querySelector('[data-svdl]')?.addEventListener('click',downloadCopy);
+ p.querySelector('[data-svacc]')?.addEventListener('click',()=>{localStorage.removeItem('mareno.local');location.assign('/')});
+ p.querySelector('button,a')?.focus()}
+export function downloadCopy(){const name=(C.meta&&C.meta.name)||'Ma maison',data={};
+ for(const k of['levels','rooms','tasks','openings','elec','circuits','plomb','walls','items'])data[k]=Object.values(C[k]);if(C.meta)data.meta=[{...C.meta,id:'house'}];
+ const blob=new Blob([JSON.stringify({app:'ma-reno',v:1,name,saved:new Date().toISOString(),data},null,1)],{type:'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${name.replace(/[\\/:*?"<>|]/g,'')} - copie Ma Reno ${new Date().toISOString().slice(0,10)}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}

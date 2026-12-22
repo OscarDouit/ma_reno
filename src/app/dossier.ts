@@ -105,7 +105,7 @@ const Q = [
   ['derog', 'Isolez-vous en dépassant une règle du PLU ?', 'Isolation par l\'extérieur qui empiète sur un recul, toiture rehaussée pour l\'isoler, brise-soleil en saillie : dérogation possible jusqu\'à 30 cm.'],
 ];
 const YN = [['oui', 'Oui'], ['non', 'Non'], ['nsp', 'Je ne sais pas']];
-const KIND = { rien: ['Pas d\'autorisation', '#1f9d55', 'Aucune démarche d\'urbanisme pour ce qui est dessiné.'], dp: ['Déclaration préalable', '#2f6fd6', 'Cerfa 16702 · réponse en 1 mois (2 en secteur protégé).'], pc: ['Permis de construire', '#d8322a', 'Cerfa 13406 (maison individuelle) · réponse en 2 mois (3 en secteur protégé).'] };
+const KIND = { rien: ['Pas d\'autorisation', '#15803d', 'Aucune démarche d\'urbanisme pour ce qui est dessiné.'], dp: ['Déclaration préalable', '#2f6fd6', 'Cerfa 16702 · réponse en 1 mois (2 en secteur protégé).'], pc: ['Permis de construire', '#d8322a', 'Cerfa 13406 (maison individuelle) · réponse en 2 mois (3 en secteur protégé).'] };
 const ST = { ok: ['Prête', 'ok'], part: ['À compléter', 'part'], todo: ['À faire', 'todo'], soon: ['À joindre vous-même', 'soon'] };
 
 let V_MAPS = false;

@@ -11,6 +11,7 @@ let services: Promise<Record<string, unknown>> | null = null;
 function get() {
   services ??= ready.then((m) => {
     if (m.kind === 'sample') return { db: localDbFor('house/exemple/'), assets: localAssets };
+    if (m.kind === 'local' && m.id && m.id !== 'local') return { db: localDbFor(`house/${m.id}/`), assets: localAssets };
     if (m.kind === 'local' || !sb) return { db: localDb, assets: localAssets };
     const assets = houseAssets(m.house);
     setRemoteAssets((id) => assets.fetch(id));
