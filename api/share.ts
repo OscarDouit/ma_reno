@@ -83,10 +83,13 @@ export async function POST(req: Request) {
   if (email === me.email?.toLowerCase()) return json({ code: 'self' }, 400);
 
   const sb = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, opts);
-  const { data: mine } = await sb.from('members').select('role').eq('house_id', house).eq('user_id', me.id).maybeSingle();
-  if (!mine || !['proprietaire', 'coproprietaire'].includes(mine.role)) return json({ code: 'forbidden' }, 403);
+  // Rôle de la personne qui partage : lu avec ses propres droits (comme dans l'application).
+  const asMe = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { ...opts, global: { headers: { Authorization: `Bearer ${token}` } } });
+  const { data: mine, error: rErr } = await asMe.from('members').select('role').eq('house_id', house).eq('user_id', me.id).maybeSingle();
+  if (rErr) return json({ code: 'error', message: 'rôle : ' + rErr.message }, 500);
+  if (!mine || !['proprietaire', 'coproprietaire'].includes(mine.role)) return json({ code: 'forbidden', message: mine ? mine.role : 'pas membre' }, 403);
   if (role === 'coproprietaire' && mine.role !== 'proprietaire') return json({ code: 'role' }, 403);
-  const { data: h } = await sb.from('houses').select('name').eq('id', house).single();
+  const { data: h } = await asMe.from('houses').select('name').eq('id', house).single();
 
   // Compte existant ?
   let user: any = null;
@@ -112,7 +115,8 @@ export async function POST(req: Request) {
     invited = true;
   }
 
-  const { data: already } = await sb.from('members').select('role').eq('house_id', house).eq('user_id', user!.id).maybeSingle();
+  const { data: already, error: aErr } = await sb.from('members').select('role').eq('house_id', house).eq('user_id', user!.id).maybeSingle();
+  if (aErr) return json({ code: 'error', message: 'membres : ' + aErr.message }, 500);
   if (already) return json({ code: 'member', role: already.role }, 409);
   const { error } = await sb.from('members').insert({ house_id: house, user_id: user!.id, role, email });
   if (error) return json({ code: 'error', message: error.message }, 500);
