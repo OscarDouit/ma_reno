@@ -89,8 +89,11 @@ export async function start() {
   }
   if (!sb) return choose({ kind: 'local' });
 
+  const link = await authLink();
   const { data } = await sb.auth.getSession();
   const session = data.session;
+  if (link === 'expired') return loginScreen('login', "Ce lien n'est plus valable (il a déjà servi ou il est trop ancien). Demandez-en un nouveau.");
+  if (session && link) return passwordScreen(session.user.email ?? '', link);
   if (!session) {
     if (pref.invite) return loginScreen();
     if (houseParam() === 'local') return openLocal();
@@ -98,6 +101,58 @@ export async function start() {
     return loginScreen();
   }
   return afterLogin(session.user.email ?? '');
+}
+
+/** Lien reçu par e-mail : invitation (accès anticipé) ou mot de passe oublié. Ouvre la session et dit quel écran montrer.
+    Accepte le lien conseillé (?token_hash=…&type=…), le lien par défaut de Supabase (#access_token=…&type=invite)
+    et le retour du lien « mot de passe oublié » (?reset=1, la session est ouverte par le client). */
+async function authLink(): Promise<'invite' | 'recovery' | 'expired' | null> {
+  const qs = new URLSearchParams(location.search), hs = new URLSearchParams(location.hash.slice(1));
+  const th = qs.get('token_hash'), type = qs.get('type') || hs.get('type'), at = hs.get('access_token'), rt = hs.get('refresh_token');
+  const welcome = qs.has('welcome'), reset = qs.has('reset');
+  if (!th && !at && !welcome && !reset && !hs.get('error_code')) return null;
+  for (const k of ['token_hash', 'type', 'welcome', 'reset']) qs.delete(k);
+  history.replaceState(null, '', location.pathname + (qs.size ? '?' + qs : ''));
+  const kind = (t: string | null): 'invite' | 'recovery' | null => (t === 'invite' || t === 'recovery' ? t : null);
+  if (hs.get('error_code')) return 'expired';
+  if (th && type) {
+    const { error } = await sb!.auth.verifyOtp({ token_hash: th, type: type as any });
+    return error ? 'expired' : kind(type) ?? (welcome ? 'invite' : reset ? 'recovery' : null);
+  }
+  if (at && rt) {
+    const { error } = await sb!.auth.setSession({ access_token: at, refresh_token: rt });
+    return error ? 'expired' : kind(type) ?? (welcome ? 'invite' : null);
+  }
+  return welcome ? 'invite' : reset ? 'recovery' : null;
+}
+
+/** Choix du mot de passe : à l'arrivée par une invitation, ou après « mot de passe oublié ». */
+function passwordScreen(email: string, kind: 'invite' | 'recovery') {
+  const inv = kind === 'invite';
+  show(`<div class="glogo">${logo}<span>Ma Réno</span></div>
+  <h1>${inv ? 'Bienvenue sur Ma Réno' : 'Nouveau mot de passe'}</h1>
+  <p class="lead">${inv ? `Votre accès anticipé est prêt. Choisissez le mot de passe de votre compte <b>${esc(email)}</b>.` : `Choisissez un nouveau mot de passe pour <b>${esc(email)}</b>.`}</p>
+  <form class="gform" novalidate>
+   <label>Mot de passe<input class="f" type="password" name="pw" autocomplete="new-password" minlength="8" required autofocus></label>
+   <label>Confirmer le mot de passe<input class="f" type="password" name="pw2" autocomplete="new-password" minlength="8" required></label>
+   <p class="note">8 caractères minimum.</p>
+   <p class="gmsg" role="alert" hidden></p>
+   <button class="b p w" type="submit">${inv ? 'Créer mon mot de passe' : 'Enregistrer'}</button>
+  </form>`);
+  const form = $<HTMLFormElement>('form');
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const pw = (form.pw as HTMLInputElement).value, pw2 = (form.pw2 as HTMLInputElement).value;
+    if (pw.length < 8) return say('Mot de passe trop court : au moins 8 caractères.');
+    if (pw !== pw2) return say('Les deux mots de passe ne sont pas identiques.');
+    const btn = form.querySelector<HTMLButtonElement>('[type=submit]');
+    busy(btn, true);
+    say('');
+    const { error } = await sb!.auth.updateUser({ password: pw });
+    busy(btn, false);
+    if (error) return say(/different from the old|same/i.test(error.message) ? "Choisissez un mot de passe différent de l'ancien." : authError(error));
+    afterLogin(email);
+  };
 }
 
 async function afterLogin(email: string) {
@@ -154,37 +209,35 @@ async function myHouses(): Promise<House[]> {
 }
 
 // ------------------------------------------------------------------ connexion
-async function loginScreen(view: 'login' | 'signup' = 'login') {
+/** Connexion. Accès anticipé : pas de création de compte ici, les comptes sont ouverts sur invitation (api/invite.ts). */
+async function loginScreen(_view: 'login' = 'login', msg = '') {
   let invite = '';
   if (pref.invite) {
     const { data } = await sb!.rpc('invite_info', { invite_code: pref.invite });
     const i = Array.isArray(data) ? data[0] : null;
     invite = i
-      ? `<p class="banner">Vous êtes invité·e à rejoindre <b>${esc(i.house_name)}</b> en tant que ${esc(ROLES[i.role as Role]?.n.toLowerCase())}. Connectez-vous ou créez un compte pour l'ouvrir.</p>`
+      ? `<p class="banner">Vous êtes invité·e à rejoindre <b>${esc(i.house_name)}</b> en tant que ${esc(ROLES[i.role as Role]?.n.toLowerCase())}. Connectez-vous pour l'ouvrir. Pas encore de compte ? Demandez un accès à Ma Réno.</p>`
       : `<p class="banner">Ce lien d'invitation n'est plus valable : demandez-en un nouveau.</p>`;
     if (!i) pref.invite = null;
   }
-  const up = view === 'signup';
   show(`<div class="glogo">${logo}<span>Ma Réno</span></div>
-  <h1>${up ? 'Créer un compte' : 'Connexion'}</h1>
-  <p class="lead">${up ? 'Gratuit. Votre maison est sauvegardée en ligne et vous pouvez la partager.' : 'Retrouvez votre maison sur tous vos appareils.'}</p>
+  <h1>Connexion</h1>
+  <p class="lead">Retrouvez votre maison sur tous vos appareils.</p>
   ${invite}
   <form class="gform" novalidate>
    <label>E-mail<input class="f" type="email" name="email" autocomplete="email" required autofocus></label>
-   <label>Mot de passe<input class="f" type="password" name="pw" autocomplete="${up ? 'new-password' : 'current-password'}" minlength="8" required></label>
-   ${up ? '<p class="note">8 caractères minimum.</p>' : ''}
-   <p class="gmsg" role="alert" hidden></p>
-   <button class="b p w" type="submit">${up ? 'Créer mon compte' : 'Se connecter'}</button>
+   <label>Mot de passe<input class="f" type="password" name="pw" autocomplete="current-password" required></label>
+   <p class="gmsg" role="alert" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
+   <button class="b p w" type="submit">Se connecter</button>
   </form>
-  <button class="glink" data-magic>${up ? 'Recevoir plutôt un lien de connexion par e-mail' : 'Mot de passe oublié ? Recevoir un lien par e-mail'}</button>
-  <p class="gswitch">${up ? 'Déjà un compte ?' : 'Pas encore de compte ?'} <button class="glink" data-view="${up ? 'login' : 'signup'}">${up ? 'Se connecter' : 'Créer un compte'}</button></p>
+  <button class="glink" data-magic>Mot de passe oublié ?</button>
+  <p class="gswitch">Ma Réno est en accès anticipé : les comptes sont ouverts sur invitation.</p>
   <div class="gsep"><span>ou</span></div>
   <button class="b w" data-local>Continuer sans compte</button>
-  <p class="note">Tout reste sur cet appareil, sans partage. Vous pourrez créer un compte plus tard et reprendre ce que vous avez fait.</p>`);
+  <p class="note">Tout reste sur cet appareil, sans partage. Si vous recevez un accès plus tard, vous pourrez reprendre ce que vous avez fait.</p>`);
 
   const form = $<HTMLFormElement>('form');
   const val = () => ({ email: (form.email as HTMLInputElement).value.trim(), pw: (form.pw as HTMLInputElement).value });
-  $('[data-view]').onclick = () => loginScreen(up ? 'login' : 'signup');
   $('[data-local]').onclick = () => {
     pref.local = true;
     pref.invite = null;
@@ -194,17 +247,10 @@ async function loginScreen(view: 'login' | 'signup' = 'login') {
     e.preventDefault();
     const { email, pw } = val();
     if (!email) return say('Indiquez votre e-mail.');
-    if (pw.length < (up ? 8 : 1)) return say(up ? 'Mot de passe trop court : au moins 8 caractères.' : 'Indiquez votre mot de passe.');
+    if (!pw) return say('Indiquez votre mot de passe.');
     const btn = form.querySelector<HTMLButtonElement>('[type=submit]');
     busy(btn, true);
     say('');
-    if (up) {
-      const { data, error } = await sb!.auth.signUp({ email, password: pw, options: { emailRedirectTo: location.origin + location.pathname } });
-      busy(btn, false);
-      if (error) return say(authError(error));
-      if (data.session) return afterLogin(email);
-      return mailScreen(email, 'confirmer votre adresse');
-    }
     const { error } = await sb!.auth.signInWithPassword({ email, password: pw });
     busy(btn, false);
     if (error) return say(authError(error));
@@ -218,17 +264,18 @@ async function loginScreen(view: 'login' | 'signup' = 'login') {
       return;
     }
     busy(null, true);
-    const { error } = await sb!.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+    // lien vers l'écran « Nouveau mot de passe » ; rien n'est créé pour une adresse inconnue
+    const { error } = await sb!.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + '?reset=1' });
     busy(null, false);
     if (error) return say(authError(error));
-    mailScreen(email, 'vous connecter');
+    mailScreen(email, 'choisir un nouveau mot de passe');
   };
 }
 
 function mailScreen(email: string, what: string) {
   show(`<div class="glogo">${logo}<span>Ma Réno</span></div>
   <h1>Regardez vos e-mails</h1>
-  <p class="lead">Un lien vient d'être envoyé à <b>${esc(email)}</b>. Ouvrez-le sur cet appareil pour ${what}.</p>
+  <p class="lead">Si un compte existe pour <b>${esc(email)}</b>, un lien vient de lui être envoyé. Ouvrez-le sur cet appareil pour ${what}.</p>
   <p class="note">Rien reçu après quelques minutes ? Regardez dans les indésirables.</p>
   <button class="b w" data-back>Retour</button>`);
   $('[data-back]').onclick = () => loginScreen();
@@ -353,7 +400,7 @@ async function homeScreen(email: string | null, msg = '') {
    <h1>Mes maisons</h1>
    <p class="lead">${n || shared.length ? `${plural(n, 'maison')} à vous${shared.length ? `, ${shared.length} partagée${shared.length > 1 ? 's' : ''} avec vous` : ''}.` : 'Créez votre première maison pour commencer.'}</p>
    <p class="gmsg" role="alert" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
-   ${email ? '' : `<div class="hacc"><div><b>Sans compte, votre maison reste dans ce navigateur.</b> Avec un compte gratuit, elle est sauvegardée en ligne, sur votre téléphone comme sur votre ordinateur, et vous pouvez la partager avec vos proches ou vos artisans.</div><button class="b p s" data-login>Créer un compte</button></div>`}
+   ${email ? '' : `<div class="hacc"><div><b>Sans compte, votre maison reste dans ce navigateur.</b> Avec un compte, elle est sauvegardée en ligne, sur votre téléphone comme sur votre ordinateur, et vous pouvez la partager. Ma Réno est en accès anticipé : les comptes sont ouverts sur invitation.</div><button class="b p s" data-login>Se connecter</button></div>`}
    <div class="hgrid">
     ${mine.map((h) => card(h)).join('')}
     ${dev ? card(dev, !!email) : ''}
@@ -361,7 +408,9 @@ async function homeScreen(email: string | null, msg = '') {
    </div>
    ${shared.length ? `<h2>Partagées avec moi</h2><div class="hgrid">${shared.map((h) => card(h)).join('')}</div>` : ''}
    ${email ? `<p class="note">Pour rejoindre la maison de quelqu'un, ouvrez le lien d'invitation qu'il vous a envoyé.</p>` : ''}
+   <div data-adm></div>
   </div>`, { page: true });
+  if (email) adminInvite();
   list = dev ? [...list, dev] : list;
 
   root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', signOut);
@@ -511,13 +560,48 @@ async function signOut() {
   location.assign(homeUrl());
 }
 
+// ------------------------------------------------------------------ accès anticipé : invitations (administrateurs)
+async function apiInvite(method: 'GET' | 'POST', body?: unknown) {
+  const token = (await sb!.auth.getSession()).data.session?.access_token;
+  if (!token) return { status: 401, data: {} as any };
+  try {
+    const r = await fetch('/api/invite', { method, headers: { authorization: 'Bearer ' + token, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, data: await r.json().catch(() => ({})) };
+  } catch {
+    return { status: 0, data: {} as any };
+  }
+}
+/** Bloc « Inviter quelqu'un » en bas de « Mes maisons », visible seulement des adresses de ADMIN_EMAILS. */
+async function adminInvite() {
+  const { data } = await apiInvite('GET');
+  const box = root?.querySelector<HTMLElement>('[data-adm]');
+  if (!data?.admin || !box) return;
+  box.innerHTML = `<section class="hadm"><h2>Accès anticipé</h2>
+   <p class="note">Saisissez l'e-mail de la personne : elle reçoit un lien pour choisir son mot de passe et ouvrir son compte.</p>
+   <form class="hinv" novalidate><input class="f" type="email" name="email" placeholder="adresse@exemple.fr" autocomplete="off" required><button class="b p" type="submit">Inviter</button></form>
+   <p class="imsg" role="status" hidden></p></section>`;
+  const form = box.querySelector<HTMLFormElement>('form')!, out = box.querySelector<HTMLElement>('.imsg')!;
+  const tell = (m: string, ok = false) => { out.textContent = m; out.classList.toggle('ok', ok); out.hidden = !m; };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const inp = form.email as HTMLInputElement, email = inp.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return tell('Adresse e-mail invalide.');
+    const btn = form.querySelector<HTMLButtonElement>('button')!;
+    btn.disabled = true; btn.classList.add('wait'); tell('');
+    const { status, data: r } = await apiInvite('POST', { email });
+    btn.disabled = false; btn.classList.remove('wait');
+    if (status === 200) { inp.value = ''; return tell(`Invitation envoyée à ${email}.`, true); }
+    tell(r?.code === 'exists' ? 'Un compte existe déjà avec cette adresse.' : r?.code === 'rate' ? "Trop d'e-mails envoyés : réessayez dans une heure." : r?.code === 'email' ? 'Adresse e-mail invalide.' : status === 0 ? 'Pas de connexion internet.' : "L'invitation n'a pas pu être envoyée" + (r?.message ? ' : ' + r.message : '.'));
+  };
+}
+
 // ------------------------------------------------------------------ menu du compte (clic sur le nom de la maison)
 export async function accountMenu() {
   if (!sb) return;
   if (!mode || mode.kind === 'local') {
     show(`<div class="glogo">${logo}<span>Ma Réno</span></div><h1>Sur cet appareil</h1>
-    <p class="lead">Votre maison n'est enregistrée que dans ce navigateur. Avec un compte gratuit, elle est sauvegardée en ligne, disponible sur votre téléphone et votre ordinateur, et vous pouvez la partager.</p>
-    <button class="b p w" data-acc>Créer un compte ou se connecter</button>
+    <p class="lead">Votre maison n'est enregistrée que dans ce navigateur. Avec un compte, elle est sauvegardée en ligne, disponible sur votre téléphone et votre ordinateur, et vous pouvez la partager. Ma Réno est en accès anticipé : les comptes sont ouverts sur invitation.</p>
+    <button class="b p w" data-acc>Se connecter</button>
     <p class="note">Ce que vous avez déjà fait sera proposé à la création de votre maison en ligne.</p>`, { closable: true });
     $('[data-close]').onclick = hide;
     $('[data-acc]').onclick = () => {

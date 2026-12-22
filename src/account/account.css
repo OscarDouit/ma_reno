@@ -101,3 +101,8 @@
 .glist.mem>li>button{width:auto;min-height:40px;border:0;padding:0;background:none;flex:none}
 .glist.mem select{width:auto}
 .hload{min-height:70vh;display:grid;place-items:center}
+/* accès anticipé : inviter quelqu'un (administrateurs, voir api/invite.ts) */
+.hadm{margin-top:34px;padding:18px 20px;border-radius:14px;background:var(--paper);box-shadow:0 1px 0 #0000001a}
+.hadm h2{margin:0 0 4px}
+.hinv{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}.hinv .f{flex:1 1 240px;min-width:0}
+.imsg{margin:10px 0 0;font-size:14px;font-weight:600;color:var(--acc)}.imsg.ok{color:#2f7d4f}

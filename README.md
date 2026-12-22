@@ -35,6 +35,11 @@ Voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - Les valeurs publiques du projet sont dans `.env.production`. La clé *service_role* et le mot de passe de la base ne doivent **jamais** apparaître dans le dépôt.
 - Sans compte, l'app fonctionne comme avant, sur l'appareil seul ; la maison peut ensuite être reprise dans un compte.
 - Détection de plan par IA : fonction serveur `api/detect.ts`, active quand `ANTHROPIC_API_KEY`, `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` sont définies dans Vercel. Réservée aux comptes connectés.
+- Accès anticipé : pas de création de compte depuis le site. Les comptes sont ouverts sur invitation, depuis « Mes maisons » (bloc « Accès anticipé », visible des seules adresses de `ADMIN_EMAILS`) : la personne reçoit un e-mail avec un lien pour choisir son mot de passe. Fonction serveur `api/invite.ts`. Mise en place :
+  1. Supabase → Authentication → Sign In / Providers : décocher « Allow new users to sign up » (les invitations restent possibles).
+  2. Vercel → Settings → Environment Variables : `ADMIN_EMAILS` (vos adresses, séparées par des virgules) et `SUPABASE_SERVICE_ROLE_KEY` (clé secrète Supabase, jamais dans le code ni dans une variable `VITE_`), puis redéployer.
+  3. Supabase → Authentication → URL Configuration : l'adresse du site dans « Redirect URLs » (ex. `https://mareno-tau.vercel.app/**`).
+  4. Facultatif, conseillé : dans les modèles d'e-mail « Invite user » et « Reset password », remplacer le lien par `{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=invite` (ou `type=recovery`) : le lien marche alors même ouvert dans un autre navigateur.
 
 ## Feuille de route
 
