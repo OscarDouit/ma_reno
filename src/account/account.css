@@ -106,3 +106,20 @@
 .hadm h2{margin:0 0 4px}
 .hinv{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}.hinv .f{flex:1 1 240px;min-width:0}
 .imsg{margin:10px 0 0;font-size:14px;font-weight:600;color:var(--acc)}.imsg.ok{color:#2f7d4f}
+/* comptes (administrateur) */
+.ulist{margin-top:22px;border-top:1px solid var(--rule);padding-top:14px}
+.ulist h3{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.urow{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule)}
+.urow:last-child{border-bottom:0}
+.uav{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--soft);font-weight:700}
+.uinfo{min-width:0;display:flex;flex-direction:column;gap:2px}.uinfo b{overflow:hidden;text-overflow:ellipsis}
+.umail{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+.umeta{font-size:12.5px;color:var(--mute)}
+.ust{font-style:normal;font-weight:700;font-size:11px;padding:2px 7px;border-radius:5px;margin-right:6px;background:var(--soft);color:var(--ink)}
+.ust.invited{background:#ffd23f;color:#16171b}.ust.active{background:#d9f0e1;color:#1f6b3f}.ust.suspended{background:#fde2d6;color:#b3401a}
+.uact{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.uact .glink{margin:0;font-size:13px}
+.uact .danger{color:var(--acc)}.uact .b.danger{background:var(--acc);color:#fff;border-color:var(--acc)}
+.uconf{font-size:13px;font-weight:600}
+.umsg{grid-column:2/-1;margin:2px 0 0}
+.uedit{display:flex;gap:10px;flex-wrap:wrap}.uedit label{flex:1 1 180px;font-size:12px;font-weight:600}.uedit .f{margin-top:3px}
+@media (max-width:620px){.urow{grid-template-columns:auto 1fr}.uact{grid-column:2;justify-content:flex-start}}

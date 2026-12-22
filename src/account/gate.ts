@@ -583,11 +583,11 @@ async function signOut() {
 }
 
 // ------------------------------------------------------------------ accès anticipé : invitations (administrateurs)
-async function apiInvite(method: 'GET' | 'POST', body?: unknown) {
+async function apiInvite(method: 'GET' | 'POST', body?: unknown, query = '') {
   const token = (await sb!.auth.getSession()).data.session?.access_token;
   if (!token) return { status: 401, data: {} as any };
   try {
-    const r = await fetch('/api/invite', { method, headers: { authorization: 'Bearer ' + token, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const r = await fetch('/api/invite' + query, { method, headers: { authorization: 'Bearer ' + token, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
     return { status: r.status, data: await r.json().catch(() => ({})) };
   } catch {
     return { status: 0, data: {} as any };
@@ -601,8 +601,10 @@ async function adminInvite() {
   box.innerHTML = `<section class="hadm"><h2>Accès anticipé</h2>
    <p class="note">Saisissez l'e-mail de la personne : elle reçoit un lien pour choisir son mot de passe et ouvrir son compte.</p>
    <form class="hinv" novalidate><input class="f" type="email" name="email" placeholder="adresse@exemple.fr" autocomplete="off" required><button class="b p" type="submit">Inviter</button></form>
-   <p class="imsg" role="status" hidden></p></section>`;
+   <p class="imsg" role="status" hidden></p>
+   <div class="ulist" data-users><p class="note">Chargement des comptes…</p></div></section>`;
   const form = box.querySelector<HTMLFormElement>('form')!, out = box.querySelector<HTMLElement>('.imsg')!;
+  usersList(box.querySelector<HTMLElement>('[data-users]')!);
   const tell = (m: string, ok = false) => { out.textContent = m; out.classList.toggle('ok', ok); out.hidden = !m; };
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -612,8 +614,73 @@ async function adminInvite() {
     btn.disabled = true; btn.classList.add('wait'); tell('');
     const { status, data: r } = await apiInvite('POST', { email });
     btn.disabled = false; btn.classList.remove('wait');
-    if (status === 200) { inp.value = ''; return tell(`Invitation envoyée à ${email}.`, true); }
+    if (status === 200) { inp.value = ''; usersList(box.querySelector<HTMLElement>('[data-users]')!); return tell(`Invitation envoyée à ${email}.`, true); }
     tell(r?.code === 'exists' ? 'Un compte existe déjà avec cette adresse.' : r?.code === 'rate' ? "Trop d'e-mails envoyés : réessayez dans une heure." : r?.code === 'email' ? 'Adresse e-mail invalide.' : status === 0 ? 'Pas de connexion internet.' : "L'invitation n'a pas pu être envoyée" + (r?.message ? ' : ' + r.message : '.'));
+  };
+}
+
+type AdmUser = { id: string; email: string; name: string; admin: boolean; status: 'invited' | 'active' | 'suspended'; invited_at: string; last_sign_in_at: string | null; houses: number };
+const STATUS = { invited: 'Invitation envoyée', active: 'Actif', suspended: 'Suspendu' };
+const dateFr = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+
+/** Liste des comptes pour l'administrateur : renvoyer l'invitation, modifier, suspendre, supprimer. */
+async function usersList(el: HTMLElement) {
+  const { status, data } = await apiInvite('GET', undefined, '?users=1');
+  if (status !== 200) { el.innerHTML = `<p class="imsg">Impossible de charger les comptes${data?.message ? ' : ' + esc(data.message) : '.'}</p>`; return; }
+  const users: AdmUser[] = data.users ?? [];
+  const row = (u: AdmUser) => `<div class="urow" data-uid="${u.id}">
+    <span class="uav">${esc((u.name || u.email).charAt(0).toUpperCase())}</span>
+    <div class="uinfo"><b>${esc(u.name || u.email)}</b>${u.name ? `<span class="umail">${esc(u.email)}</span>` : ''}
+     <span class="umeta"><i class="ust ${u.status}">${u.admin ? 'Administrateur' : STATUS[u.status]}</i>
+      invité le ${dateFr(u.invited_at)} · ${u.last_sign_in_at ? 'connecté ' + ago(u.last_sign_in_at) : 'jamais connecté'} · ${plural(u.houses, 'maison')}</span></div>
+    <div class="uact">
+     ${u.status === 'invited' ? '<button class="glink" data-u="resend">Renvoyer</button>' : ''}
+     <button class="glink" data-u="edit">Modifier</button>
+     ${u.admin || u.id === data.me ? '' : `<button class="glink" data-u="${u.status === 'suspended' ? 'restore' : 'suspend'}">${u.status === 'suspended' ? 'Réactiver' : 'Suspendre'}</button>
+     <button class="glink danger" data-u="delete">Supprimer</button>`}
+    </div>
+    <p class="imsg umsg" role="status" hidden></p></div>`;
+  el.innerHTML = `<h3>${plural(users.length, 'compte')}</h3>${users.map(row).join('')}`;
+  const ERR: Record<string, string> = { exists: 'Cette adresse est déjà utilisée par un autre compte.', email: 'Adresse e-mail invalide.', rate: "Trop d'e-mails envoyés : réessayez dans une heure.", self: "Impossible sur un compte administrateur (son adresse se change dans ADMIN_EMAILS, sur Vercel).", active: 'Ce compte est déjà actif.', notfound: "Ce compte n'existe plus." };
+  const act = async (r: HTMLElement, body: object, okMsg: string) => {
+    const msg = r.querySelector<HTMLElement>('.umsg')!;
+    r.querySelectorAll('button').forEach((b) => (b.disabled = true));
+    const { status: st, data: d } = await apiInvite('POST', body);
+    if (st === 200) { await usersList(el); const m = el.querySelector<HTMLElement>(`[data-uid="${(body as any).id}"] .umsg`); if (m && okMsg) { m.textContent = okMsg; m.classList.add('ok'); m.hidden = false; } return; }
+    r.querySelectorAll('button').forEach((b) => (b.disabled = false));
+    msg.classList.remove('ok'); msg.hidden = false;
+    msg.textContent = ERR[d?.code] ?? (st === 0 ? 'Pas de connexion internet.' : 'Erreur' + (d?.message ? ' : ' + d.message : '.'));
+  };
+  el.onclick = (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-u]'), r = b?.closest<HTMLElement>('[data-uid]');
+    if (!b || !r) return;
+    const u = users.find((x) => x.id === r.dataset.uid)!, k = b.dataset.u;
+    const act2 = r.querySelector<HTMLElement>('.uact')!;
+    if (k === 'resend') return act(r, { action: 'resend', id: u.id }, `Invitation renvoyée à ${u.email}.`);
+    if (k === 'suspend') return act(r, { action: 'suspend', id: u.id }, 'Compte suspendu : la personne ne peut plus se connecter.');
+    if (k === 'restore') return act(r, { action: 'restore', id: u.id }, 'Compte réactivé.');
+    if (k === 'delete') {
+      act2.innerHTML = `<span class="uconf">Supprimer ce compte${u.houses ? ` et ${u.houses > 1 ? `ses ${u.houses} maisons` : 'sa maison'}` : ''} ? C'est définitif.</span>
+       <button class="b s danger" data-u="delete-ok">Supprimer</button><button class="glink" data-u="cancel">Annuler</button>`;
+      return;
+    }
+    if (k === 'delete-ok') return act(r, { action: 'delete', id: u.id }, '');
+    if (k === 'cancel') return usersList(el);
+    if (k === 'edit') {
+      r.querySelector('.uinfo')!.innerHTML = `<form class="uedit" novalidate>
+        <label>Nom<input class="f" name="name" value="${esc(u.name)}" placeholder="Prénom Nom" maxlength="80"></label>
+        <label>E-mail<input class="f" type="email" name="email" value="${esc(u.email)}" ${u.admin ? 'disabled' : ''}></label></form>`;
+      act2.innerHTML = '<button class="b p s" data-u="save">Enregistrer</button><button class="glink" data-u="cancel">Annuler</button>';
+      r.querySelector<HTMLInputElement>('[name=name]')!.focus();
+      r.querySelector('form')!.onsubmit = (ev) => { ev.preventDefault(); r.querySelector<HTMLButtonElement>('[data-u=save]')!.click(); };
+      return;
+    }
+    if (k === 'save') {
+      const f = r.querySelector<HTMLFormElement>('form')!;
+      const body: any = { action: 'update', id: u.id, name: (f.elements.namedItem('name') as HTMLInputElement).value };
+      if (!u.admin) body.email = (f.elements.namedItem('email') as HTMLInputElement).value;
+      return act(r, body, 'Modifications enregistrées.');
+    }
   };
 }
 
