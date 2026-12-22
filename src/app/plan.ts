@@ -24,6 +24,7 @@ import { annotAt, coteDown, coteMove, dimsSvg, guideXY, guidesSvg, metreDown, me
 import { alignBox, alignSvg } from './align';
 import { boxPick, emptyMulti, multiSvg, setMulti, toggleMulti } from './select';
 import { V } from './vars';
+import { askRoom } from './roomask';
 import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideSvg, sideDragMove, sideDragEnd, wallSide } from './walls';
 
 V.drag=null,V.vbP=[-2,-2,16,12];export const Z={k:1,cx:0,cy:0,free:false},PTR=new Map();V.pinch=null,V.space=false,V.overPlan=false;export const ZMIN=.25,ZMAX=40;
@@ -152,8 +153,8 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=nu
  if(d.mode==='dmove'){const q=C[DC()][d.id];if(q&&d.moved&&(d.r.x!==d.o.x||d.r.y!==d.o.y))commit('Appareil déplacé',()=>put(DC(),{...q,x:d.r.x,y:d.r.y,wd:d.r.wd}));else drawPlan();return}
  if(d.mode==='new'){d.r.w=r3(d.r.w);d.r.d=r3(d.r.d);if(d.r.w>=.5&&d.r.d>=.5){const n=roomsOf(S.lvl).length+1,id=uid('r');
    S.sel=id;S.v={k:'room',id};
-   commit('Pièce créée',()=>put('rooms',{...d.r,id,n:'Pièce '+n,type:'autre',cond:'renover',notes:'',floor:'',ph:newPh()}));
-   setTimeout(()=>{const i=$('#r-n');if(i){i.focus();i.select()}},60)}else drawPlan()}
+   commit('',()=>put('rooms',{...d.r,id,n:'Pièce '+n,type:'autre',cond:'renover',notes:'',floor:'',ph:newPh()}));
+   askRoom(id)}else drawPlan()}
  else{const ch=['x','y','w','d'].some(k=>d.r[k]!==d.o[k]);if(ch&&C.rooms[d.id])commit(d.mode==='move'?'Pièce déplacée':'Pièce redimensionnée',()=>put('rooms',{...C.rooms[d.id],x:d.r.x,y:d.r.y,w:d.r.w,d:d.r.d}));else renderAll()}}
 export const pUp=e=>{PTR.delete(e.pointerId);if(V.pinch){if(PTR.size<2)V.pinch=null;if(!PTR.size)toolsUI();return}endDrag()};
 

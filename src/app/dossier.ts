@@ -24,6 +24,7 @@ import { roofSummary } from './roofui';
 import { aspectOk, asp, prepareAspect, vAspect } from './aspect';
 import { insOk, mountInsert, prepareInsert, vInsert } from './insert';
 import { pill } from './phase';
+import { tip } from './gloss';
 import { ensureUrba, fetchUrba, urba, urbaAns, urbaNote, urbaProts } from './urba';
 
 const m2 = v => (Math.round(v * 10) / 10).toLocaleString('fr-FR') + ' m²';
@@ -134,7 +135,7 @@ export function vDossier() {
   const row = p => `<li class="dpp" data-pst="${p.st}"><span class="dpc">${p.c}</span><div><b>${esc(p.n)}</b><small>${esc(p.why)}</small>${p.st !== 'ok' ? `<small class="dpt">${esc(p.todo)}</small>` : ''}${p.act === 'gosite' && !ro ? '<button class="lnk" data-gosite>Situer la maison →</button>' : ''}</div><em class="dps" data-pst="${p.st}">${ST[p.st][0]}</em></li>`;
   return `<div class="dosw"><aside class="dtoc" aria-label="Sommaire du dossier"></aside><div class="dosc"><p class="kick">Urbanisme</p><h2>Dossier d'autorisation</h2>
   <p class="lead">D'après la maquette en mode Existant et Projet : ce qu'il faut demander, et les pièces à joindre.</p>
-  <div class="facts f3"><div>Surface de plancher<b>${m2(F.sdpE)}</b><small>existante</small></div><div>Créée<b>${m2(F.sdpCree)}</b><small>${F.sdpSupp ? 'supprimée ' + m2(F.sdpSupp) : 'extension'}</small></div><div>Emprise au sol<b>${m2(F.empP)}</b><small>${F.empCree ? '+' + m2(F.empCree) : F.empSupp ? '−' + m2(F.empSupp) : 'inchangée'}</small></div></div>
+  <div class="facts f3"><div>Surface de plancher${tip('plancher')}<b>${m2(F.sdpE)}</b><small>existante</small></div><div>Créée<b>${m2(F.sdpCree)}</b><small>${F.sdpSupp ? 'supprimée ' + m2(F.sdpSupp) : 'extension'}</small></div><div>Emprise au sol${tip('emprise')}<b>${m2(F.empP)}</b><small>${F.empCree ? '+' + m2(F.empCree) : F.empSupp ? '−' + m2(F.empSupp) : 'inchangée'}</small></div></div>
   <p class="note">${nOuv ? `Façades : ${[F.ouv.neuf.length && pl(F.ouv.neuf.length, 'ouverture') + ' à créer', F.ouv.demol.length && pl(F.ouv.demol.length, 'ouverture') + ' à supprimer', F.ouv.remplace.length && pl(F.ouv.remplace.length, 'menuiserie') + ' à remplacer'].filter(Boolean).join(', ')}.` : 'Aucune ouverture de façade ne change pour l\'instant.'} Les extensions se dessinent en mode Projet (pièce « à créer »).</p>
   <h3>Votre situation</h3>
   <div class="dpq">${Q.map(([k, q, h, o]) => `<div class="dpqr"><div><b>${q}</b><small>${h}</small>${geo(k, A)}</div>${pill('dpq', (o || YN).map(([v, n]) => [k + ':' + v, n]), k + ':' + (A[k] === 'oui' && o ? 'mh' : A[k]))}</div>`).join('')}

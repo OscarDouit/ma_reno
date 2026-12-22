@@ -1,0 +1,104 @@
+// @ts-nocheck
+// Après le tracé d'une pièce : bulle « Quelle pièce est-ce ? » ancrée à la pièce (constat 5 de l'audit UX).
+import { C, S, esc, m2, rpts } from './state';
+import { TYPES } from './ref';
+import { area } from './derive';
+import { commit, put, toast } from './save';
+import { steps } from './steps';
+import { RPLAN, planOf, planSet, renderAll } from './panels';
+import { inState } from './phase';
+
+const MAIN = ['sejour', 'cuisine', 'chambre', 'sdb', 'wc', 'entree', 'bureau'];
+let cur = null;
+
+export function closeAsk() { document.getElementById('rqpop')?.remove(); cur = null; }
+
+/** Ouvre la bulle pour la pièce qui vient d'être tracée. */
+export function askRoom(id) {
+  closeAsk();
+  const r = C.rooms[id];
+  if (!r || S.ro) return;
+  cur = id;
+  const first = Object.values(C.rooms).filter((x) => x.type !== 'exterieur').length <= 1;
+  const p = document.createElement('div');
+  p.id = 'rqpop'; p.className = 'rqpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-labelledby', 'rq-t');
+  const pill = (k) => `<button type="button" class="rqp" data-rq="${k}" style="--c:${TYPES[k].c}" aria-pressed="false"><i aria-hidden="true"></i>${esc(TYPES[k].n)}</button>`;
+  p.innerHTML = `<p class="rqok">✓ ${first ? 'Première pièce tracée' : 'Pièce tracée'} · ${m2(area(r))}</p>
+   <h3 id="rq-t">Quelle pièce est-ce ?</h3>
+   <div class="rqps">${MAIN.map(pill).join('')}<button type="button" class="rqp" data-rqmore aria-expanded="false"><i aria-hidden="true" style="--c:#dcdcdc"></i>Autre…</button></div>
+   <div class="rqps rqmore" hidden>${Object.keys(TYPES).filter((k) => !MAIN.includes(k)).map(pill).join('')}</div>
+   <label class="rqn">Nom affiché<input class="f" id="rq-n" maxlength="60" value="${esc(r.n)}"></label>
+   <div class="rqb"><button type="button" class="b p" data-rqok>Valider</button><button type="button" class="b" data-rqno>Plus tard</button></div>`;
+  document.body.append(p);
+  place(p, r);
+  let typ = r.type, typed = false;
+  const inp = p.querySelector('#rq-n');
+  inp.addEventListener('input', () => (typed = true));
+  p.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.rq) {
+      typ = b.dataset.rq;
+      p.querySelectorAll('[data-rq]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      if (!typed) inp.value = sameName(typ);
+    } else if (b.hasAttribute('data-rqmore')) {
+      const m = p.querySelector('.rqmore'); m.hidden = !m.hidden; b.setAttribute('aria-expanded', String(!m.hidden));
+    } else if (b.hasAttribute('data-rqok')) done(typ, inp.value.trim());
+    else if (b.hasAttribute('data-rqno')) closeAsk();
+  });
+  p.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); closeAsk(); }
+    if (e.key === 'Enter' && e.target === inp) { e.preventDefault(); done(typ, inp.value.trim()); }
+  });
+  setTimeout(() => p.querySelector('[data-rq]')?.focus(), 30);
+}
+
+/** « Chambre », puis « Chambre 2 » s'il y en a déjà une. */
+function sameName(t) {
+  const base = t === 'entree' ? 'Entrée' : t === 'sdb' ? 'Salle de bain' : TYPES[t].n;
+  const n = Object.values(C.rooms).filter((x) => x.id !== cur && x.type === t).length;
+  return n ? `${base} ${n + 1}` : base;
+}
+
+function done(type, n) {
+  const r = C.rooms[cur];
+  closeAsk();
+  if (!r) return;
+  commit('', () => put('rooms', { ...r, type, n: n || sameName(type) }));
+  const L = steps(), k = L.filter((x) => x.ok).length, next = L.find((x) => !x.ok);
+  toast(next ? `Bravo ! ${next === L[1] ? 'Tracez la pièce voisine : elle se collera toute seule au mur commun.' : next === L[2] ? 'Ajoutez maintenant portes et fenêtres : choisissez l\'outil, puis touchez un mur.' : 'Étape suivante : ' + next.t.toLowerCase() + '.'} (${k}/${L.length})` : 'Pièce nommée', !next);
+}
+
+/** Place la bulle à côté de la pièce, à l'écran. */
+function place(p, r) {
+  const svg = document.getElementById('plan'), m = svg?.getScreenCTM();
+  const st = document.getElementById('stage').getBoundingClientRect();
+  const W = p.offsetWidth, H = p.offsetHeight;
+  let x = st.left + (st.width - W) / 2, y = st.top + 70;
+  if (m) {
+    const P = rpts(r).map(([a, b]) => { const q = svg.createSVGPoint(); q.x = a; q.y = b; return q.matrixTransform(m); });
+    const x1 = Math.max(...P.map((q) => q.x)), x0 = Math.min(...P.map((q) => q.x)), y0 = Math.min(...P.map((q) => q.y));
+    x = x1 + 16 + W < st.right - 8 ? x1 + 16 : x0 - 16 - W > st.left + 8 ? x0 - 16 - W : x;
+    y = y0;
+  }
+  p.style.left = Math.round(Math.max(st.left + 8, Math.min(x, st.right - W - 8))) + 'px';
+  p.style.top = Math.round(Math.max(st.top + 60, Math.min(y, st.bottom - H - 70))) + 'px';
+}
+addEventListener('resize', closeAsk);
+document.addEventListener('pointerdown', (e) => { if (cur && !e.target.closest('#rqpop')) closeAsk(); }, true);
+
+// « Que prévoyez-vous dans cette pièce ? » : une réponse règle statut et état actuel ensemble.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-rplan]');
+  if (!b || S.ro || S.v.k !== 'room') return;
+  const r = C.rooms[S.v.id], k = b.dataset.rplan;
+  if (!r || planOf(r) === k) return;
+  const set = planSet(k), lbl = RPLAN.find((x) => x[0] === k)[1];
+  commit('Pièce : ' + lbl.toLowerCase(), () => put('rooms', { ...r, ...set }));
+  if ((r.ph || 'garde') !== set.ph && !inState(set.ph)) {
+    S.sel = null; S.v = { k: 'home' };
+    toast(set.ph === 'neuf' ? 'Pièce à créer : visible en mode Après travaux' : 'Pièce à démolir : visible en jaune en mode Après travaux', true);
+    renderAll();
+  }
+});
+document.addEventListener('toggle', (e) => { if (e.target.matches?.('.rmore')) S.rmore = e.target.open; }, true);

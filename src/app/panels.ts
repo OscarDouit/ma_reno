@@ -33,6 +33,8 @@ import { $, C, S, UNITS, end, esc, eur, fd, fmtN, isPoly, inRoom, levels, lvlNam
 import { IC, toolsUI } from './tools';
 import { toast, histUi } from './save';
 import { loaderHtml } from './loader';
+import { seen, stepsBlock } from './steps';
+import { tip, vGloss } from './gloss';
 import { V } from './vars';
 import { vWall, vSide } from './walls';
 import { vAnnot } from './guides';
@@ -55,42 +57,47 @@ export const totals=()=>({tb:tasks().reduce((a,t)=>a+(+t.b||0),0),ts:tasks().red
 export const opt=(o,v)=>Object.entries(o).map(([k,x])=>`<option value="${k}"${k===v?' selected':''}>${esc(x.n||x)}</option>`).join('');
 export const banner=()=>mode&&mode.kind==='sample'?'<p class="banner exb"><span><b>Maison d\'exemple</b> · essayez tout : rien n\'est gardé.</span><a class="b s p" href="/">Créer ma maison</a></p>':S.ro?'<p class="banner">Lecture seule : vous pouvez consulter la maison mais pas la modifier.</p>':S.local?'<p class="banner">Aperçu hors ligne : les modifications ne sont pas enregistrées ici.</p>':S.slow?'<p class="banner">Connexion lente : les données affichées ne sont peut-être pas à jour.</p>':'';
 
-export function vStart(){return`<p class="kick">Bienvenue</p><h2>Commençons par votre maison</h2>
- <p class="lead">Tracez chaque niveau pièce par pièce sur une grille en mètres. La maison apparaît ensuite en 3D, et vous y rattachez travaux, planning et budget.</p>
- <h3>Comment faire</h3><p style="margin:0">Créez le rez-de-chaussée, tracez les pièces en glissant sur la grille, puis ajoutez étages, cave ou combles. Le niveau du dessous reste visible en pointillés pour vous aligner.</p>
- <div class="row2" style="margin-top:8px"><button class="b p" data-start>Créer le rez-de-chaussée</button><button class="b" data-sample>Voir l'exemple</button></div>
+export function vStart(){return`<p class="kick">Bienvenue</p><h2>Vos premiers pas</h2>
+ <p class="lead">Dessinez la maison pièce par pièce, voyez-la en 3D, puis notez vos chantiers : planning et budget se remplissent tout seuls.</p>
+ ${stepsBlock(true).replace('<h3>Vos premiers pas</h3>','<h3>Votre parcours</h3>')}
+ <p class="note">Façades, vérification, réglages des niveaux et unités apparaissent dès qu'il y a une pièce.</p>
  <p class="note">${mode&&mode.kind==='house'?'Tout ce que vous saisissez est enregistré en ligne, et visible par les personnes avec qui vous partagez cette maison.':"Tout ce que vous saisissez est enregistré dans ce navigateur, sur cet appareil seulement : personne d'autre ne le voit."}</p>`}
 /** Choix de l'unité des longueurs (personnel, gardé sur cet appareil). */
 export const unitPick=()=>`<div class="unitp"><span>Unité des longueurs</span><div class="rt" role="group" aria-label="Unité des longueurs">${Object.entries(UNITS).map(([k,u])=>`<button data-unit="${k}" aria-pressed="${unit()===k}" title="${u.n}">${k}</button>`).join('')}</div></div>`;
 export function vPlanHome(){
  const L=levels(),M=meta(),cl=C.levels[S.lvl],rs=roomsOf(S.lvl),below=cl?L[L.indexOf(cl)-1]:null,ro=S.ro;
  const lt=rs.filter(r=>r.type!=='exterieur').reduce((a,r)=>a+area(r),0),sh=cl?shellOf(cl.id):[];
+ const guided=!!stepsBlock()&&!Object.keys(C.rooms).length;
  const act=(attrs,ic,c,t,d,cls='')=>`<button class="act${cls}" ${attrs} style="--c:${c}"><i aria-hidden="true">${ic}</i><span><b>${t}</b><small>${d}</small></span></button>`;
- const start=cl&&!rs.length&&!ro?`<h3>Pour commencer</h3><div class="acts">
+ const start=cl&&!rs.length&&!ro?`<h3>${guided?'Autres façons de commencer':'Pour commencer'}</h3><div class="acts">
   ${sh.length?(isAttic(cl)?act('data-shroom',HI.room,'#ff5b1f','Créer les combles','Une pièce « Combles » dans les façades, avec son plancher',' p'):act('data-shroom',HI.room,'#ff5b1f','Une seule pièce','Tout l\'intérieur des façades, à recouper avec des cloisons',' p')):''}
   ${!sh.length&&shellBelow(cl.id).length?act('data-shbelow',HI.fac,'#ff5b1f','Façades du dessous','Les murs extérieurs, prêts à remplir',' p'):''}
   ${below&&roomsOf(below.id).length?act('data-copybelow',HI.copy,'#3b6fd8','Copier les pièces','Celles de « '+esc(below.n)+' », à modifier'):''}
-  ${act('data-picktool="draw"',HI.room,'#15803d','Tracer une pièce','Glissez un rectangle sur la grille')}
+  ${guided?'':act('data-picktool="draw"',HI.room,'#15803d','Tracer une pièce','Glissez sur la grille : le séjour, par exemple',sh.length?'':' p')}
   ${act('data-picktool="wall"',HI.wall,'#7b52d6','Tracer des cloisons','Les pièces se créent toutes seules')}
   ${!sh.length?`<details class="act actd" style="--c:#d08a00"><summary><i aria-hidden="true">${HI.rect}</i><span><b>Façades sur mesure</b><small>Un rectangle aux cotes intérieures</small></span></summary>
    <div class="fg"><label>Largeur${uin('id="sh-w" min="0"',toU(8))}</label><label>Profondeur${uin('id="sh-d" min="0"',toU(6))}</label></div><button class="b s p" data-shrect>Poser les façades</button></details>`:''}
  </div>`:'';
+ const none=!Object.keys(C.rooms).length;
+ const fs=stepsBlock();
  return`<p class="kick">Plan · ${esc(M.name)}</p>
  <div class="lvh"><span class="lvb" aria-hidden="true">${HI.lvl}</span><div><h2>${esc(cl?cl.n:'Plan')}</h2><p>${rs.length?`${pl(rs.length,'pièce')} · ${m2(lt)}`:'Niveau vide'}${sh.length?' · <em>façades fixes</em>':''}</p></div></div>
+ ${fs}
  ${start}
  ${rs.length?`<div class="rooms">${rs.map(r=>`<button data-room="${esc(r.id)}" style="--c:${(TYPES[r.type]||TYPES.autre).c}"><b>${esc(r.n)}</b><small>${esc((TYPES[r.type]||TYPES.autre).n)} · ${m2(area(r))}</small></button>`).join('')}</div>
  ${!ro?`<div class="acts acts2" style="margin-top:10px">${act('data-picktool="draw"',HI.room,'#15803d','Tracer une pièce','')}${act('data-picktool="wall"',HI.wall,'#7b52d6','Tracer une cloison','')}</div>`:''}`:''}
  ${cl&&!ro&&sh.length?`<div class="facn"><span>${HI.fac}</span><div><b>Façades fixes</b> : supprimer ou redessiner les pièces ne les déplace pas.${rs.length?'<br><button class="lnk" data-shclear>Les faire suivre aux pièces</button>':''}</div></div>`:''}
  <h3>La maison</h3>
  <div class="acts">${act('data-go="fiche"',HI.home,'#3b6fd8','Fiche de la maison',pl(L.length,'niveau')+', '+pl(Object.keys(C.rooms).length,'pièce'))}${act('data-calque',HI.img,'#0e8f8f',cl&&cl.bg?'Plan en fond':'Importer un plan','Une photo ou un PDF à décalquer')}${act('data-gopdf',HI.pdf,'#d8322a','Plans en PDF','Cotés, à l\'échelle, prêts à imprimer',' wide')}</div>
- ${facBlock()}
- ${surfHome()}
- ${checkBlock()}
- ${cl?`<details class="add lset"><summary>Réglages de « ${esc(cl.n)} » et unité</summary>${unitPick()}<div class="fg" style="margin:10px 0"><label>Épaisseur des façades (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.05)}" max="${toU(1.2)}" inputmode="decimal" data-lf="ext" data-id="${esc(cl.id)}" value="${toU(thick(cl).ext)}"${S.ro?' disabled':''}></label><label>Murs intérieurs (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.03)}" max="${toU(.6)}" inputmode="decimal" data-lf="int" data-id="${esc(cl.id)}" value="${toU(thick(cl).int)}"${S.ro?' disabled':''}></label></div><p class="note">Les façades partent vers l'extérieur depuis le bord des pièces : dessinez vos pièces avec leurs cotes intérieures, mesurées au mètre. Surfaces et cotes du PDF sont prises aux faces des murs.</p></details>`:''}
+ ${none?'':facBlock()}
+ ${none?'':surfHome()}
+ ${none?'':checkBlock()}
+ ${cl&&!none?`<details class="add lset"><summary>Réglages de « ${esc(cl.n)} » et unité</summary>${unitPick()}<div class="fg" style="margin:10px 0"><label>Épaisseur des façades (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.05)}" max="${toU(1.2)}" inputmode="decimal" data-lf="ext" data-id="${esc(cl.id)}" value="${toU(thick(cl).ext)}"${S.ro?' disabled':''}></label><label>Murs intérieurs (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.03)}" max="${toU(.6)}" inputmode="decimal" data-lf="int" data-id="${esc(cl.id)}" value="${toU(thick(cl).int)}"${S.ro?' disabled':''}></label></div><p class="note">Les façades partent vers l'extérieur depuis le bord des pièces : dessinez vos pièces avec leurs cotes intérieures, mesurées au mètre. Surfaces et cotes du PDF sont prises aux faces des murs.</p></details>`:''}
  <h3>Niveaux</h3>
  ${L.slice().reverse().map(l=>`<div class="lv"><label><span class="note" style="margin:0 0 2px;display:block">${l.ground?'Niveau du sol':'Nom'}</span><input class="f" data-lf="n" data-id="${esc(l.id)}" value="${esc(l.n)}" aria-label="Nom du niveau"></label><label><span class="note" style="margin:0 0 2px;display:block">Hauteur (${unit()})</span><input class="f" type="number" step="${ust()}" min="${toU(1.5)}" max="${toU(6)}" data-lf="h" data-id="${esc(l.id)}" value="${toU(l.h)}"></label><div style="display:flex;gap:6px;align-self:end"><button class="ic" data-lvlgo="${esc(l.id)}" aria-label="Afficher ${esc(l.n)}" title="Afficher"${l.id===S.lvl?' style="border-color:var(--ink)"':''}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M7 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>${L.length>1&&!S.ro?`<button class="ic" data-lvldel="${esc(l.id)}" aria-label="Supprimer ${esc(l.n)}" title="Supprimer"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M6 4V2h4v2M4.5 4l.8 10h5.4l.8-10" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>`:''}</div></div>`).join('')}
  ${S.confirm?.k==='lvl'&&C.levels[S.confirm.id]?`<p class="banner" style="margin-top:8px">Supprimer « ${esc(lvlName(S.confirm.id))} » et ses ${pl(roomsOf(S.confirm.id).length,'pièce')} ? <button class="b s" data-lvldel2="${esc(S.confirm.id)}" style="margin-left:6px;border-color:var(--acc);color:var(--acc-t)">Supprimer</button></p>`:''}
  <div class="row2" style="margin-top:8px"><button class="b s" data-addup>Ajouter un étage</button><button class="b s" data-adddown>Ajouter un sous-sol</button></div>
+ <button class="lnk" data-go="gloss" style="margin-top:14px">Les mots du bâtiment expliqués</button>
  <details class="add keys"><summary>Raccourcis clavier et souris</summary><dl>
   <dt>Molette</dt><dd>Zoomer sous le curseur</dd><dt>Clic molette, Espace + glisser, H</dt><dd>Se déplacer (main)</dd>
   <dt>Maj + molette</dt><dd>Défiler horizontalement</dd><dt>Pavé tactile</dt><dd>Deux doigts pour se déplacer, pincer pour zoomer</dd>
@@ -126,17 +133,24 @@ function surfBlock(r){if(r.type==='exterieur')return'';const S0=roomSurf(r),ro=S
  <div class="facts f3" style="margin-top:12px"><div>Surface nette<b>${m2(S0.net)}</b></div><div>Habitable<b>${m2(S0.hab)}</b></div><div>De plancher<b>${m2(S0.sdp)}</b></div></div>
  <p class="note">${[S0.why,S0.whyP,S0.low>.05?`${m2(S0.low)} sous 1,80 m de hauteur, non comptés`:''].filter(Boolean).map(esc).join(' · ')||'Toute la surface compte.'}</p>`}
 function surfHome(){const H=houseSurf();if(!H.net)return'';
- return`<h3>Surfaces</h3><div class="facts f3"><div>Habitable<b>${m2(H.hab)}</b></div><div>De plancher<b>${m2(H.sdp)}</b></div><div>Nette au sol<b>${m2(H.net)}</b></div></div>
+ return`<h3>Surfaces</h3><div class="facts f3"><div>Habitable${tip('habitable')}<b>${m2(H.hab)}</b></div><div>De plancher${tip('plancher')}<b>${m2(H.sdp)}</b></div><div>Nette au sol${tip('nette')}<b>${m2(H.net)}</b></div></div>
  <table class="stab"><thead><tr><th>Niveau</th><th>Habitable</th><th>Plancher</th></tr></thead><tbody>${H.L.slice().reverse().filter(x=>x.net).map(x=>`<tr><td>${esc(x.l.n)}</td><td>${m2(x.hab)}</td><td>${m2(x.sdp)}</td></tr>`).join('')}</tbody></table>
  <p class="note">Habitable : faces intérieures des murs, sans escaliers, ni parties de moins de 1,80 m, ni sous-sols, caves, garages, combles non aménagés. De plancher (permis) : depuis l'intérieur des façades, cloisons comprises, sans trémies, garages, combles non aménageables ni parties de 1,80 m ou moins. Calcul indicatif, réglable pièce par pièce (hauteur, rampants).</p>`}
-export function vRoomPlan(r){
+/** « Que prévoyez-vous ? » : statut (phase) et état actuel fusionnés en une seule question (constats 5 et 9). */
+export const RPLAN=[['rien','Rien','Elle reste telle quelle'],['rafraichir','Rafraîchir','Peinture, sols'],['renover','Rénover','Gros travaux'],['neuf','Créer','Extension, nouvelle pièce'],['demol','Démolir','Elle disparaît']];
+export const planOf=r=>r.ph==='neuf'?'neuf':r.ph==='demol'?'demol':r.cond==='bon'?'rien':r.cond==='rafraichir'?'rafraichir':'renover';
+export const planSet=k=>k==='neuf'||k==='demol'?{ph:k}:{ph:'garde',cond:k==='rien'?'bon':k};
+export function vRoomPlan(r){const pv=planOf(r);
  return`${back('Plan')}<p class="kick">${esc(lvlName(r.lvl))} · ${m2(area(r))}</p>
  <input class="tt" id="r-n" data-rf="n" value="${esc(r.n)}" aria-label="Nom de la pièce">
- ${phRow('rph',PH_R,r.ph||'garde')}
- <div class="pills">${pillL('Type','fset',Object.entries(TYPES).map(([k,t])=>['rf:type:'+k,esc(t.n),t.c]),'rf:type:'+r.type)}
-  ${pillL('État actuel','fset',Object.entries(COND).map(([k,n])=>['rf:cond:'+k,esc(n),COND_C[k]]),'rf:cond:'+r.cond)}</div>
+ <div class="pills">${pillL('Type','fset',Object.entries(TYPES).map(([k,t])=>['rf:type:'+k,esc(t.n),t.c]),'rf:type:'+r.type)}</div>
  ${isPoly(r)?`<p class="note" style="margin:14px 0 0">Pièce de forme libre (${m2(area(r))}). Faites-la glisser pour la déplacer.</p><button class="b s" style="margin-top:8px" data-rrect="${esc(r.id)}">Redevenir un rectangle</button>`:`
  <div class="dimr"><label>Largeur${uin(`min="${toU(.5)}" data-rf="w" aria-label="Largeur"`,toU(r.w))}</label><span class="dimx" aria-hidden="true">×</span><label>Profondeur${uin(`min="${toU(.5)}" data-rf="d" aria-label="Profondeur"`,toU(r.d))}</label><span class="dimeq">= <b>${m2(area(r))}</b></span></div>`}
+ <h3 class="rplh">Que prévoyez-vous dans cette pièce ?</h3>
+ <div class="rplan" role="group" aria-label="Que prévoyez-vous dans cette pièce ?">${RPLAN.map(([k,t,d])=>`<button data-rplan="${k}" aria-pressed="${pv===k}"${S.ro?' disabled':''}><b>${t}</b><small>${d}</small></button>`).join('')}</div>
+ <p class="note" style="margin:6px 0 0">Sert au budget, au planning et au dossier de mairie. « Créer » et « Démolir » se voient en mode Après travaux.</p>
+ <div class="row2" style="margin-top:14px">${S.ro?'':'<button class="b s" data-picktool="door">Ajouter une porte ou une fenêtre</button>'}<button class="b s" data-go="maison">Voir en 3D</button></div>
+ <details class="add rmore"${S.rmore?' open':''}><summary>Plus de détails (position, hauteur, surfaces, quantités…)</summary>
  <details class="dpos"><summary>Position précise sur le plan</summary><p class="note" style="margin:6px 0 0">Distance du coin haut-gauche de la pièce à l'origine du plan. Le plus simple reste de la faire glisser sur le plan.</p>
   <div class="fg" style="margin-top:8px"><label>Depuis la gauche (X)${uin('data-rf="x"',toU(r.x))}</label><label>Depuis le haut (Y)${uin('data-rf="y"',toU(r.y))}</label></div></details>
  ${surfBlock(r)}
@@ -148,7 +162,8 @@ export function vRoomPlan(r){
  ${S.ro?'':(()=>{const M=mergeable(r);return M.length?`<p class="note" style="margin:16px 0 0;font-weight:600;color:var(--ink)">Fusionner avec une pièce voisine</p><p class="note" style="margin:2px 0 0">Les deux ne font plus qu'une, quelle que soit la forme ; « ${esc(r.n)} » garde son nom.</p><div class="mrg">${M.map(o=>`<button class="b s" data-rmerge="${esc(o.id)}">${esc(o.n||'Pièce')}</button>`).join('')}</div>`:''})()}
  <p class="note" style="margin:16px 0 0;font-weight:600;color:var(--ink)">Accoler une nouvelle pièce</p>
  <div class="adj"><button class="b s" data-adj="w" aria-label="Accoler à gauche">←</button><button class="b s" data-adj="n" aria-label="Accoler au-dessus">↑</button><button class="b s" data-adj="s" aria-label="Accoler en dessous">↓</button><button class="b s" data-adj="e" aria-label="Accoler à droite">→</button></div>
- <div class="row2" style="margin-top:12px"><button class="b s" data-dup="${esc(r.id)}">Dupliquer</button><button class="b s" data-go="maison">Voir en 3D</button></div>${r.type!=='exterieur'?`<button class="b s" style="margin-top:8px;width:100%" data-walk="${esc(r.id)}">Visiter en 3D à hauteur d'yeux</button>`:''}
+ <div class="row2" style="margin-top:12px"><button class="b s" data-dup="${esc(r.id)}">Dupliquer</button></div>${r.type!=='exterieur'?`<button class="b s" style="margin-top:8px;width:100%" data-walk="${esc(r.id)}">Visiter en 3D à hauteur d'yeux</button>`:''}
+ </details>
  <button class="del" data-rdel="${esc(r.id)}">Supprimer cette pièce</button>`;
 }
 export function vFiche(){const M=meta();
@@ -195,7 +210,7 @@ export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.f
   <label>Durée (semaines)<input class="f" type="number" data-f="w" min="1" max="104" value="${esc(t.w)}"></label>
   <label>Budget prévu (€)<input class="f" type="number" data-f="b" min="0" step="100" value="${esc(t.b)}"${retained(t)?' disabled title="Fixé par le devis retenu"':''}></label>
   <label>Déjà payé (€)<input class="f" type="number" data-f="s" min="0" step="100" value="${esc(t.s)}"${(t.pay||[]).length?' disabled title="Somme des paiements cochés"':''}></label>
-  <label>Lot<select class="f" data-f="lot">${opt(LOTS,t.lot)}</select></label>
+  <label><span>Lot (corps de métier)${tip('lot')}</span><select class="f" data-f="lot">${opt(LOTS,t.lot)}</select></label>
   <label>Artisan<input class="f" data-f="a" value="${esc(t.a)}"></label>
  </div>
  ${taskBlocks(t)}
@@ -238,6 +253,7 @@ export function sheet(){
  else if(v.k==='budget')h=vBudget();
  else if(v.k==='qty')h=crumb('Budget','Quantités et estimation')+vQty();
  else if(v.k==='fiche')h=vFiche();
+ else if(v.k==='gloss')h=back('Retour')+vGloss();
  else if(v.k==='dossier')h=vDossier();
  else if(S.mode==='plan'&&S.roofEd&&!NET()&&['home','roof','room'].includes(v.k))h=vRoofEd();
  else if(v.k==='calque'&&S.mode==='plan')h=vCalque();
@@ -266,7 +282,12 @@ export function safeSheet(){const a=document.activeElement;if(V.sheetPress||(a&&
 
 export function emptyUI(){const e=$('#empty');
  if(!S.ready){e.hidden=false;e.innerHTML=loaderHtml('Chargement de votre maison…');return}
- if(!levels().length){e.hidden=false;e.innerHTML=`<div><svg width="120" height="96" viewBox="0 0 120 96" aria-hidden="true"><path d="M10 44 60 8l50 36v48H10z" fill="none" stroke="var(--ink)" stroke-width="4" stroke-dasharray="8 6"/><rect x="48" y="58" width="24" height="34" fill="var(--acc)"/></svg><h2>Dessinons votre maison</h2><p>Un niveau après l'autre, pièce par pièce. Vous pourrez tout ajuster ensuite.</p><button class="b p" data-start>Créer le rez-de-chaussée</button><button class="b" data-sample>Voir l'exemple</button></div>`;return}
+ if(!levels().length){e.hidden=false;e.innerHTML=S.ro?'<div><h2>Maison vide</h2><p>Rien n\'a encore été dessiné.</p></div>':`<div class="how"><h2>Comment voulez-vous commencer ?</h2><p>Vous pourrez changer d'avis à tout moment.</p>
+  <div class="howc">
+   <div class="rec"><span class="tag">Recommandé</span><span aria-hidden="true">${HI.room}</span><h3>Dessiner pièce par pièce</h3><p>Glissez sur la grille pour chaque pièce. Les murs se créent tout seuls.</p><button class="b p" data-start>Commencer le dessin</button></div>
+   <div><span aria-hidden="true">${HI.img}</span><h3>Partir d'un plan existant</h3><p>Photo ou PDF du plan (notaire, agence, architecte) à décalquer.</p><button class="b" data-startcal>Importer un plan</button></div>
+   <div><span aria-hidden="true">${HI.home}</span><h3>Voir d'abord un exemple</h3><p>Une maison de 1920 en rénovation, à explorer sans risque.</p><button class="b" data-sample>Ouvrir l'exemple</button></div>
+  </div></div>`;return}
  if(S.mode==='3d'&&!Object.keys(C.rooms).length){e.hidden=false;e.innerHTML='<div><h2>Pas encore de pièces</h2><p>Tracez vos pièces sur le plan pour voir la maison en 3D.</p><button class="b p" data-go="plan">Aller au plan</button></div>';return}
  if(S.mode==='3d'&&!G3.ok){e.hidden=false;e.innerHTML='<div><h2>La 3D ne peut pas s\'afficher</h2><p>Ce navigateur ne permet pas la 3D ici. Le plan, le planning et le budget fonctionnent normalement.</p><button class="b" data-go="plan">Aller au plan</button></div>';return}
  e.hidden=true;
@@ -275,7 +296,7 @@ export function emptyUI(){const e=$('#empty');
 /** Vues d'un élément du plan ou de la maison : elles allument Plan ou Maison, pas la section d'origine. */
 const PLAN_EL=new Set(['home','room','wall','open','dev','circ','item','annot','multi','side','calque','mat','tab','net3','elev','roof','fac']);
 export function renderAll(b3?){
- histUi();
+ histUi();if(S.mode==='3d'&&Object.keys(C.rooms).length)seen('d3');
  if(S.ready&&levels().length&&!C.levels[S.lvl]){const L=levels();S.lvl=(L.find(l=>l.ground)||L[0]).id}
  if(S.sel&&!C.rooms[S.sel]){S.sel=null;if(S.v.k==='room')S.v={k:'home'}}
  if(S.selD&&!C[DC()][S.selD]){S.selD=null;if(S.v.k==='dev')S.v={k:'home'}}if(S.circFocus&&!C.circuits[S.circFocus])S.circFocus=null;

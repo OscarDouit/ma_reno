@@ -699,3 +699,53 @@ details.lset{margin-top:18px}
 .crumb{display:flex;align-items:center;gap:6px;min-height:44px;margin:-6px 0 4px;font-size:14px;color:var(--mute);min-width:0}
 .crumb button{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--acc-t);cursor:pointer;flex:none;text-decoration:underline;text-underline-offset:3px}
 .crumb [aria-current]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* Vos premiers pas (constat 6) */
+.fsteps{margin:4px 0 18px}.fsh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.fsh h3{margin:0}
+.fsbar{height:6px;border-radius:3px;background:var(--soft);margin:10px 0 4px;overflow:hidden}.fsbar span{display:block;height:100%;background:var(--acc);transition:width .3s}
+.fsteps ol{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.fstep{width:100%;display:flex;gap:12px;align-items:center;text-align:left;padding:10px 12px;border:1.5px solid var(--rule);border-radius:12px;background:var(--paper);font:inherit;color:var(--ink);cursor:pointer;min-height:56px}
+.fstep i{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-style:normal;font-weight:800;font-size:13px}
+.fstep span{display:flex;flex-direction:column}.fstep small{color:var(--mute);font-size:12.5px}
+.fstep.cur{border-color:var(--ink);border-width:2px}.fstep:not(:disabled):hover{border-color:var(--ink)}
+.fstep.ok{cursor:default;opacity:.7}.fstep.ok i{background:#15803d;border-color:#15803d;color:#fff}
+/* écran de départ : comment voulez-vous commencer ? */
+.empty .how{max-width:880px;width:100%}.empty .how h2{margin-bottom:4px}
+.howc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px;text-align:left}
+.howc>div{position:relative;border:1.5px solid var(--rule);border-radius:16px;background:var(--paper);padding:20px;display:flex;flex-direction:column;gap:8px}
+.howc>div.rec{border:2px solid var(--ink)}.howc .tag{position:absolute;top:-12px;left:16px;background:var(--tape);color:#16171b;font-size:12px;font-weight:800;padding:3px 10px;border-radius:8px}
+.howc h3{margin:0;font-size:18px}.howc p{margin:0;color:var(--mute);font-size:14px;flex:1}.howc .b{margin:6px 0 0;width:100%}
+@media(max-width:760px){.howc{grid-template-columns:1fr}}
+.fsteps{margin-top:14px}
+/* bulle « Quelle pièce est-ce ? » (constat 5) */
+.rqpop{position:fixed;z-index:55;width:min(390px,calc(100vw - 16px));background:var(--paper);border:1.5px solid var(--ink);border-radius:18px;padding:18px;box-shadow:0 18px 44px #0003}
+.rqpop h3{margin:2px 0 12px;font-size:22px}.rqok{margin:0;color:#15803d;font-weight:700;font-size:13px}
+.rqps{display:flex;flex-wrap:wrap;gap:6px}.rqmore{margin-top:6px}
+.rqp{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border-radius:999px;border:1.5px solid var(--rule);background:var(--soft);font:inherit;font-size:13.5px;font-weight:600;color:var(--ink);cursor:pointer}
+.rqp i{width:10px;height:10px;border-radius:3px;background:var(--c)}.rqp[aria-pressed=true]{border-color:var(--ink);background:color-mix(in srgb,var(--c) 45%,var(--paper))}
+.rqn{display:flex;flex-direction:column;gap:6px;margin:14px 0 12px;font-weight:700;font-size:13px}
+.rqb{display:grid;grid-template-columns:2fr 1fr;gap:8px}.rqb .b{margin:0}
+.rplh{margin:18px 0 8px}
+.rplan{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rplan button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px;border:1.5px solid var(--rule);border-radius:12px;background:var(--paper);font:inherit;color:var(--ink);cursor:pointer;min-height:56px}
+.rplan button small{color:var(--mute);font-size:12.5px}.rplan button[aria-pressed=true]{border:2px solid var(--ink);background:var(--soft)}
+.rplan button:last-child{grid-column:span 2}
+.rmore{margin-top:16px}
+.rqmore[hidden]{display:none}
+/* barre d'outils libellée et menus (constat 8) */
+.tmw{position:relative;display:inline-flex}.tmw .car{font-size:10px;margin-left:2px;opacity:.7}
+.tmenu{position:absolute;bottom:calc(100% + 10px);left:0;min-width:280px;background:var(--paper);border:1.5px solid var(--rule);border-radius:14px;box-shadow:0 14px 34px #0002;padding:6px;display:flex;flex-direction:column;gap:2px;z-index:20}
+.tmenu[hidden]{display:none}.tmw-plus .tmenu{left:auto;right:0}
+.tmenu button{display:flex!important;flex-direction:row;align-items:center;gap:10px;justify-content:flex-start;width:100%;min-height:44px;padding:8px 10px!important;border-radius:10px;text-align:left;white-space:normal}
+.tmenu button b{display:block;font-weight:700}.tmenu button small{display:block;color:var(--mute);font-weight:400;font-size:12.5px;line-height:1.35}
+.tmenu button:has(small){flex-direction:column;align-items:flex-start;gap:0}
+.tmenu kbd{font:inherit;font-weight:500;color:var(--mute);margin-left:4px}.tmenu .lbl{display:inline!important}
+.tz-dock .grp[hidden]{display:none}
+.tmenu{z-index:45}
+/* vocabulaire expliqué (constat 9) */
+.tip{display:inline-grid;place-items:center;width:20px;height:20px;min-height:0!important;padding:0!important;margin:0 0 0 6px;border-radius:50%;border:1.5px solid var(--mute);background:none;color:var(--mute);font-weight:700;font-size:12px;line-height:1;font-family:inherit;cursor:help;vertical-align:middle;position:relative}
+.tip::after{content:'';position:absolute;inset:-12px}
+.tip:hover,.tip:focus-visible{border-color:var(--ink);color:var(--ink)}
+.tippop{position:fixed;z-index:70;width:min(320px,calc(100vw - 16px));background:var(--ink);color:var(--paper);border-radius:12px;padding:12px 14px;box-shadow:0 12px 30px #0004;font-size:13.5px;line-height:1.45}
+.tippop p{margin:4px 0 6px}.tippop .lnk{color:#ffb38f;font-size:12.5px;padding:0;background:none;border:0;cursor:pointer;text-decoration:underline}
+.gloss dt{font-weight:800;margin-top:14px}.gloss dd{margin:2px 0 0;color:var(--mute)}
+.grp .tip{border:1.5px solid var(--mute)!important;align-self:center;margin:0 8px 0 2px!important;width:22px;height:22px}

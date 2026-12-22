@@ -99,7 +99,7 @@ export function toggleMulti(k, id) {
 export function multiBar() {
   if (S.ro || S.mode !== 'plan' || !['room', 'open', 'wall', 'item'].includes(S.v.k)) return '';
   const back = S.mback && multiCount(S.mback) ? `<button class="b s" data-mback>← Retour à la sélection (${multiCount(S.mback)})</button>` : '';
-  return `<div class="mbar">${back}<button class="b s" data-mpick title="Ajouter d'autres éléments à la sélection (ou Maj + clic)">Sélectionner plusieurs</button></div>`;
+  return back ? `<div class="mbar">${back}</div>` : ''; // « Plusieurs » est dans la barre d'outils (constat 5)
 }
 
 // ------------------------------------------------------------------ fiche de la sélection
