@@ -1,0 +1,360 @@
+// @ts-nocheck
+/* Téléphone = « mode chantier » (constats 3 et 4 de l'audit UX, décision du propriétaire du produit).
+   - Onglets en bas : Chantier · Plan · Tâches · Dépenses · Plus.
+   - Gestes de chantier : cocher une tâche, photographier, noter une dépense, noter une mesure réelle.
+   - Le plan est en lecture seule ; toucher une pièce permet de « Noter la mesure réelle » (le plan ne change pas :
+     la mesure est proposée sur tablette ou ordinateur, à appliquer ou ignorer).
+   - Toute fonction de conception affiche « Ceci se prépare sur un grand écran ».
+   Téléphone : plus petit côté de l'écran < 600 px et pointeur tactile ; sortie « Afficher la version complète ». */
+import { $, C, CAP, S, end, esc, eur, fd, fromU, levels, lvlName, meta, pd, tasks, toU, uid, unit, ymd } from './state';
+import { DAY, LOTS, STL, TODAY, TYPES } from './ref';
+import { commit, put, toast, downloadCopy } from './save';
+import { prepare, sync } from './pay';
+import { area } from './derive';
+import { mode } from '../account/session';
+import { assetLoad } from '../platform/platform';
+
+const FULL = 'mareno.full';
+/** Téléphone, d'après l'écran (pas le nom de l'appareil). ?appareil=telephone force le mode, pour essayer. */
+export function isPhone() {
+  const q = new URLSearchParams(location.search).get('appareil');
+  if (q === 'telephone') return true;
+  if (q === 'complet' || localStorage.getItem(FULL) === '1') return false;
+  return matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600;
+}
+
+const TABS = [
+  ['chantier', 'Chantier', '<path d="M5 21V4M5 4h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'],
+  ['plan', 'Plan', '<path d="M4 4h16v16H4zM4 12h9M13 4v16" fill="none" stroke="currentColor" stroke-width="2"/>'],
+  ['taches', 'Tâches', '<rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="m8 12 3 3 5-6" fill="none" stroke="currentColor" stroke-width="2"/>'],
+  ['depenses', 'Dépenses', '<path d="M17 6.5A6 6 0 1 0 17 17.5M4 10.5h9M4 13.5h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'],
+  ['plus', 'Plus', '<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>'],
+];
+/** Onglet allumé, d'après la vue. */
+function tabOf() {
+  const k = S.v.k;
+  if (k === 'chantier' || k === 'pphoto') return 'chantier';
+  if (k === 'ptasks' || k === 'ptask') return 'taches';
+  if (k === 'pdep' || k === 'pexp') return 'depenses';
+  if (S.mode === '3d' || ['pplus', 'pbud', 'gloss', 'dossier', 'pbig'].includes(k)) return 'plus';
+  return 'plan';
+}
+/** Mise en page : la zone du plan n'est visible que pour le plan et la 3D. */
+export function phoneLayout() {
+  if (!S.phone) return;
+  const t = tabOf(), b = document.body, was = b.dataset.ptab;
+  b.dataset.ptab = S.mode === '3d' && !['pplus', 'pbud', 'gloss', 'dossier', 'pbig', 'chantier', 'ptasks', 'ptask', 'pdep', 'pexp', 'pphoto'].includes(S.v.k) ? '3d' : t === 'plan' ? (['proom', 'pmeas'].includes(S.v.k) ? 'plansheet' : 'plan') : 'page';
+  if (was !== b.dataset.ptab && S.mode === 'plan') requestAnimationFrame(() => import('./plan').then((p) => p.drawPlan()));
+  document.querySelectorAll('#ptabs [data-ptab]').forEach((x) => x.setAttribute('aria-current', String(x.dataset.ptab === t)));
+}
+
+const go = (v, m) => { if (m && S.mode !== m) { S.mode = m; } S.v = v; import('./panels').then((p) => { p.renderAll(); $('#sheet').scrollTop = 0; }); };
+const open = (t) => t.st !== 'done';
+const byStart = (a, b) => pd(a.d) - pd(b.d);
+const late = () => tasks().flatMap((t) => (t.pay || []).filter((x) => !x.p && x.d && pd(x.d) < TODAY).map((x) => ({ t, x })));
+const mFmt = (n) => (+n).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' m';
+const lotDot = (t) => `<i class="pdot" style="--c:${(LOTS[t.lot] || LOTS.autre).c}"></i>`;
+const roStr = () => (S.ro ? ' disabled' : '');
+
+// ------------------------------------------------------------------ vues
+function row(t, opts = {}) {
+  const ph = (t.pics || []).length, done = t.st === 'done';
+  return `<div class="ptr${done ? ' done' : ''}"><button class="pchk" data-pchk="${esc(t.id)}" aria-pressed="${done}" aria-label="${done ? 'Rouvrir' : 'Marquer terminée'} : ${esc(t.t)}"${roStr()}>${done ? '✓' : ''}</button>
+   <button class="ptb" data-pgo="ptask" data-id="${esc(t.id)}"><b>${esc(t.t || 'Tâche')}</b><small>${lotDot(t)}${esc((LOTS[t.lot] || LOTS.autre).n)}${t.a ? ' · ' + esc(t.a) : ''}${ph ? ` · ${ph} photo${ph > 1 ? 's' : ''}` : ''}${opts.when ? ' · ' + opts.when(t) : ''}</small></button>
+   ${t.st === 'doing' ? '<span class="pst doing">En cours</span>' : done ? '' : ''}</div>`;
+}
+function vChantier() {
+  const T = tasks(), doing = T.filter((t) => t.st === 'doing').sort(byStart), next = T.filter((t) => t.st === 'todo').sort(byStart).slice(0, 3);
+  const L = late(), lateSum = L.reduce((a, { x }) => a + (+x.m || 0), 0), lateT = T.filter((t) => t.st !== 'done' && end(t) < TODAY);
+  return `<p class="kick">${fd(TODAY, { weekday: 'long', day: 'numeric', month: 'long' })}</p><h2>Sur le chantier aujourd'hui</h2>
+  <div class="pgest">
+   <button data-pact="photo"${roStr()}><span aria-hidden="true">📷</span>Photo</button>
+   <button data-pgo="pexp"${roStr()}><span aria-hidden="true">€</span>Dépense</button>
+   <button data-pact="mesure"${roStr()}><span aria-hidden="true">📏</span>Mesure</button>
+  </div>
+  ${L.length ? `<button class="plate" data-pgo="pdep"><b>! ${L.length} paiement${L.length > 1 ? 's' : ''} en retard</b> · ${eur(lateSum)}<span aria-hidden="true">›</span></button>` : ''}
+  <h3>En cours (${doing.length})</h3>${doing.length ? doing.map((t) => row(t, { when: (x) => 'fin prévue ' + fd(end(x)) })).join('') : '<p class="note">Aucun chantier en cours.</p>'}
+  ${lateT.length ? `<p class="note pwarn">${lateT.length} tâche${lateT.length > 1 ? 's' : ''} en retard sur le planning.</p>` : ''}
+  ${next.length ? `<h3>À venir</h3>${next.map((t) => row(t, { when: (x) => 'à partir du ' + fd(pd(x.d)) })).join('')}` : ''}
+  ${!T.length ? `<p class="lead">Pas encore de tâches. Elles se planifient sur tablette ou ordinateur ; ici, vous les cochez, les photographiez et notez les dépenses.</p>${bigLinks()}` : ''}`;
+}
+function vTasks() {
+  const T = tasks().sort(byStart), g = (st) => T.filter((t) => t.st === st);
+  const sec = (st, n) => (g(st).length ? `<h3>${n} (${g(st).length})</h3>${g(st).map((t) => row(t)).join('')}` : '');
+  return `<p class="kick">Planning</p><h2>Tâches</h2>${T.length ? sec('doing', 'En cours') + sec('todo', 'À faire') + sec('done', 'Terminées') : '<p class="lead">Aucune tâche pour l\'instant.</p>'}
+  <p class="note">Créer une tâche, changer ses dates ou son budget : sur tablette ou ordinateur.</p>`;
+}
+function vTask(id) {
+  const t = C.tasks[id];
+  if (!t) return vTasks();
+  const rs = (t.rooms || []).map((r) => C.rooms[r]?.n).filter(Boolean), pays = (t.pay || []).filter((x) => x.p).sort((a, b) => (b.pd || '').localeCompare(a.pd || ''));
+  return `<nav class="crumb" aria-label="Fil d'Ariane"><button data-pgo="ptasks">Tâches</button><span aria-hidden="true">›</span><span aria-current="page">${esc(t.t)}</span></nav>
+  <p class="kick">${lotDot(t)}${esc((LOTS[t.lot] || LOTS.autre).n)}</p><h2>${esc(t.t || 'Tâche')}</h2>
+  <p class="note" style="margin-top:0">${t.d ? `Du ${fd(pd(t.d))} au ${fd(end(t))}` : 'Pas de date'}${t.a ? ' · ' + esc(t.a) : ''}${rs.length ? ' · ' + esc(rs.join(', ')) : ''}</p>
+  <div class="pseg" role="group" aria-label="État">${['todo', 'doing', 'done'].map((s) => `<button data-pst="${s}" aria-pressed="${t.st === s}"${roStr()}>${s === 'done' ? 'Terminé' : STL[s]}</button>`).join('')}</div>
+  <h3>Photos du chantier</h3>
+  <div class="ppics">${(t.pics || []).map((p) => `<button class="ppic" data-ppic="${esc(p.id)}" aria-label="Ouvrir la photo du ${fd(pd(p.d || ymd(TODAY)))}"><img alt="" data-blob="${esc(p.id)}"></button>`).join('')}
+   ${S.ro ? '' : `<button class="ppadd" data-pact="photo" data-id="${esc(t.id)}"><span aria-hidden="true">📷</span>Prendre une photo</button>`}</div>
+  <h3>Dépenses</h3>
+  ${pays.length ? `<div class="pdeps">${pays.slice(0, 8).map((x) => `<div><span>${esc(x.n || 'Dépense')}<small>${x.pd ? fd(pd(x.pd)) : ''}</small></span><b>${eur(+x.m || 0)}</b></div>`).join('')}</div>` : '<p class="note">Aucune dépense notée.</p>'}
+  ${S.ro ? '' : `<button class="b w" data-pgo="pexp" data-id="${esc(t.id)}">Noter une dépense</button>`}
+  ${t.notes ? `<h3>Notes</h3><p class="pnotes">${esc(t.notes)}</p>` : ''}
+  <p class="note">Dates, budget, devis et échéancier se modifient sur tablette ou ordinateur.</p>`;
+}
+function vDep() {
+  const T = tasks(), paid = T.flatMap((t) => (t.pay || []).filter((x) => x.p).map((x) => ({ t, x }))).sort((a, b) => (b.x.pd || '').localeCompare(a.x.pd || ''));
+  const L = late(), tb = T.reduce((a, t) => a + (+t.b || 0), 0), ts = T.reduce((a, t) => a + (+t.s || 0), 0);
+  return `<p class="kick">Budget</p><h2>Dépenses</h2>
+  <div class="facts f3"><div>Payé<b>${eur(ts)}</b></div><div>Prévu<b>${eur(tb)}</b></div><div>Reste<b>${eur(Math.max(0, tb - ts))}</b></div></div>
+  ${S.ro ? '' : '<button class="b p w pbigbtn" data-pgo="pexp">Noter une dépense</button>'}
+  ${L.length ? `<h3>En retard</h3><div class="pdeps late">${L.map(({ t, x }) => `<div><span>${esc(x.n || 'Paiement')}<small>${esc(t.t)} · prévu le ${fd(pd(x.d))}</small></span><b>${eur(+x.m || 0)}</b></div>`).join('')}</div>` : ''}
+  <h3>Dernières dépenses</h3>${paid.length ? `<div class="pdeps">${paid.slice(0, 30).map(({ t, x }) => `<div><span>${esc(x.n || 'Dépense')}<small>${esc(t.t)}${x.pd ? ' · ' + fd(pd(x.pd)) : ''}</small></span><b>${eur(+x.m || 0)}</b></div>`).join('')}</div>` : '<p class="note">Aucune dépense pour l\'instant.</p>'}`;
+}
+function vExp(tid) {
+  const T = tasks().filter((t) => t.st !== 'done').sort((a, b) => (a.st === 'doing' ? -1 : 0) - (b.st === 'doing' ? -1 : 0) || byStart(a, b));
+  const first = T.slice(0, 4), rest = tasks().filter((t) => !first.includes(t)), sel = tid || (T[0] && T[0].id) || '';
+  const pill = (t) => `<button type="button" class="rqp" data-pexpt="${esc(t.id)}" aria-pressed="${t.id === sel}" style="--c:${(LOTS[t.lot] || LOTS.autre).c}"><i aria-hidden="true"></i>${esc(t.t)}</button>`;
+  if (!tasks().length) return `<h2>Noter une dépense</h2><p class="lead">Une dépense se rattache à une tâche du planning. Créez d'abord vos tâches sur tablette ou ordinateur.</p>`;
+  return `<nav class="crumb"><button data-pgo="pdep">Dépenses</button><span aria-hidden="true">›</span><span aria-current="page">Nouvelle dépense</span></nav><h2>Noter une dépense</h2>
+  <form class="pform" data-pexpform data-t="${esc(sel)}">
+   <label>Montant<input class="f pamount" name="m" inputmode="decimal" placeholder="0,00 €" autocomplete="off" required></label>
+   <p class="plbl">Pour quel chantier ?</p><div class="rqps">${first.map(pill).join('')}${rest.length ? `<button type="button" class="rqp" data-pmore>Autre…</button>` : ''}</div>
+   <div class="rqps rqmore" hidden>${rest.map(pill).join('')}</div>
+   <label>Note<input class="f" name="n" maxlength="80" placeholder="Ex. : raccords PER, Brico Dépôt"></label>
+   <label class="pfile"><span aria-hidden="true">📷</span><span><b>Photo du ticket</b><small>Facultatif</small></span><input type="file" name="f" accept="image/*,application/pdf" capture="environment" hidden></label>
+   <p class="gmsg" role="alert" hidden></p>
+   <button class="b p w pbigbtn" type="submit">Enregistrer la dépense</button>
+   <p class="note" style="text-align:center">Ajoutée aux paiements de la tâche et au budget.</p>
+  </form>`;
+}
+function vRoom(id) {
+  const r = C.rooms[id];
+  if (!r) return '';
+  const poly = Array.isArray(r.poly) && r.poly.length > 2, ms = (r.meas || []).slice(-3).reverse();
+  return `<div class="pcard"><p class="kick">${esc(lvlName(r.lvl))} · ${(TYPES[r.type] || TYPES.autre).n}</p><h2>${esc(r.n)}</h2>
+  <p class="note" style="margin-top:0">${(+area(r)).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} m²${poly ? ' · forme libre' : ` · ${mFmt(r.w)} × ${mFmt(r.d)}`}</p>
+  ${poly ? '<p class="note">Pièce de forme libre : ses mesures se reprennent sur grand écran.</p>' : S.ro ? '' : `<p class="plbl">Noter la mesure réelle</p><div class="row2"><button class="b" data-pmeas="w">Largeur · ${mFmt(r.w)}</button><button class="b" data-pmeas="d">Profondeur · ${mFmt(r.d)}</button></div>`}
+  ${ms.length ? `<p class="plbl">Mesures relevées</p>${ms.map((m) => `<p class="note" style="margin:2px 0">${m.k === 'w' ? 'Largeur' : 'Profondeur'} : ${mFmt(m.plan)} → <b>${mFmt(m.v)}</b> · ${m.st === 'ok' ? 'appliquée' : m.st === 'ign' ? 'ignorée' : 'à revoir sur grand écran'}</p>`).join('')}` : ''}
+  <button class="glink" data-pgo="plan">Fermer</button></div>`;
+}
+function vMeas(id, k) {
+  const r = C.rooms[id];
+  if (!r) return '';
+  const plan = k === 'w' ? r.w : r.d;
+  return `<div class="pcard"><p class="kick">${esc(r.n)} · ${k === 'w' ? 'largeur' : 'profondeur'}</p><h2>Noter la mesure réelle</h2>
+  <form class="pform" data-pmform data-id="${esc(id)}" data-k="${k}" data-plan="${plan}">
+   <div class="pmes"><div><small>Sur le plan</small><b>${mFmt(plan)}</b></div><span aria-hidden="true">→</span><label><small>Mesuré (${unit()})</small><input class="f" name="v" inputmode="decimal" placeholder="${toU(plan)}" autocomplete="off" required autofocus></label></div>
+   <p class="pdiff" aria-live="polite"></p>
+   <label class="pfile"><span aria-hidden="true">📷</span><span><b>Photo du mètre</b><small>Facultatif · utile pour vérifier plus tard</small></span><input type="file" name="f" accept="image/*" capture="environment" hidden></label>
+   <button class="b p w pbigbtn" type="submit">Enregistrer la mesure</button>
+   <p class="note" style="text-align:center">Le plan ne change pas. La mesure sera proposée sur tablette ou ordinateur, pour l'appliquer ou l'ignorer.</p>
+  </form><button class="glink" data-pgo="proom" data-id="${esc(id)}">Annuler</button></div>`;
+}
+function vPlus() {
+  const loc = mode?.kind === 'local';
+  const it = (a, t, d) => `<button class="pli" ${a}><b>${t}</b><small>${d}</small></button>`;
+  return `<h2>Plus</h2><div class="plist">
+   ${it('data-go="maison"', 'Maison 3D', 'La voir et la visiter à hauteur d\'yeux')}
+   ${it('data-pgo="pbud"', 'Budget', 'Résumé par corps de métier')}
+   ${it('data-go="dossier"', 'Dossier de mairie', 'État du dossier, en consultation')}
+   ${mode?.kind === 'house' ? it('data-pacc', 'Partager et compte', 'Membres de la maison, déconnexion') : ''}
+   ${loc ? it('data-pdl', 'Télécharger une copie', 'Pour rouvrir la maison sur un ordinateur') : ''}
+   ${it('data-go="gloss"', 'Les mots du bâtiment', 'Les termes techniques expliqués')}
+   ${it('data-pfull', 'Afficher la version complète', 'Toutes les fonctions de conception, malgré le petit écran')}
+  </div>`;
+}
+function vBud() {
+  const T = tasks(), by = {};
+  for (const t of T) { const k = t.lot || 'autre'; by[k] ??= { b: 0, s: 0 }; by[k].b += +t.b || 0; by[k].s += +t.s || 0; }
+  const M = meta(), env = +M.env || 0, tb = T.reduce((a, t) => a + (+t.b || 0), 0), ts = T.reduce((a, t) => a + (+t.s || 0), 0);
+  return `<nav class="crumb"><button data-pgo="pplus">Plus</button><span aria-hidden="true">›</span><span aria-current="page">Budget</span></nav><h2>Budget</h2>
+  <div class="facts f3"><div>Enveloppe<b>${env ? eur(env) : '—'}</b></div><div>Prévu<b>${eur(tb)}</b></div><div>Payé<b>${eur(ts)}</b></div></div>
+  <div class="pbuds">${Object.entries(by).sort((a, b) => b[1].b - a[1].b).map(([k, v]) => `<div><span>${esc((LOTS[k] || LOTS.autre).n)}<small>${eur(v.s)} payés sur ${eur(v.b)}</small></span><i style="--c:${(LOTS[k] || LOTS.autre).c};--p:${v.b ? Math.min(100, (v.s / v.b) * 100) : 0}%"></i></div>`).join('')}</div>
+  <p class="note">Enveloppe, devis et export : sur tablette ou ordinateur.</p>`;
+}
+const houseLink = () => location.origin + location.pathname + (mode?.kind === 'house' ? '?m=' + encodeURIComponent(mode.house) : '') + '#plan';
+function bigLinks() {
+  const loc = mode?.kind !== 'house';
+  return `<div class="pbiga">
+   <a class="b p w" href="mailto:?subject=${encodeURIComponent('Ma Réno · ' + (meta().name || 'Ma maison'))}&body=${encodeURIComponent('À ouvrir sur tablette ou ordinateur : ' + houseLink())}">M'envoyer le lien par e-mail</a>
+   ${navigator.share ? '<button class="b w" data-pshare>Partager le lien…</button>' : ''}
+   ${loc ? '<p class="note">Sans compte, la maison reste sur ce téléphone. Pour la reprendre ailleurs : Plus › Télécharger une copie, puis sur l\'ordinateur « Nouvelle maison › Rouvrir une copie ».</p>' : ''}
+  </div>`;
+}
+function vBig() {
+  return `<div class="pbig"><div class="pbigi" aria-hidden="true">💻</div><h2>Ceci se prépare sur un grand écran</h2>
+  <p class="lead">Dessiner le plan, la toiture, les réseaux ou remplir le Cerfa demande de la précision. Sur ce téléphone, vous pouvez consulter la maison et suivre le chantier.</p>
+  ${bigLinks()}
+  <button class="glink" data-go="maison">Voir la maison en 3D</button>
+  <p class="pbign"><b>Fonctionne sur :</b> tablette (iPad, Android) et ordinateur. ${mode?.kind === 'house' ? 'Votre maison est la même partout.' : ''}</p>
+  <button class="glink" data-pfull>Afficher quand même la version complète</button></div>`;
+}
+const PHONE_OK = new Set(['chantier', 'ptasks', 'ptask', 'pdep', 'pexp', 'pplus', 'pbud', 'proom', 'pmeas', 'gloss', 'pbig']);
+/** Contenu du panneau sur téléphone ; null = rendu habituel (3D, glossaire, dossier en consultation). */
+export function phoneSheet(v) {
+  if (!S.phone) return null;
+  const k = v.k;
+  if (k === 'task') { S.v = { k: 'ptask', id: v.id }; return vTask(v.id); }
+  if (k === 'chantier') return vChantier();
+  if (k === 'ptasks' || k === 'planning') return vTasks();
+  if (k === 'ptask') return vTask(v.id);
+  if (k === 'pdep') return vDep();
+  if (k === 'pexp') return vExp(v.id);
+  if (k === 'pplus') return vPlus();
+  if (k === 'pbud' || k === 'budget') return vBud();
+  if (k === 'proom') return vRoom(v.id);
+  if (k === 'pmeas') return vMeas(v.id, v.m);
+  if (k === 'gloss' || k === 'dossier') return null;
+  if (k === 'home' && S.mode === '3d') return null;
+  if (k === 'home' && S.mode === 'plan') return `<div class="pro"><span aria-hidden="true">👁</span><p><b>Lecture seule.</b> Touchez une pièce pour noter une mesure réelle. Pour modifier le plan, ouvrez la maison sur tablette ou ordinateur.</p></div>`;
+  if (k === 'room' && S.mode === '3d') return null;
+  return vBig();
+}
+
+// ------------------------------------------------------------------ actions
+async function upload(file) {
+  if (!file || !CAP.assets) return null;
+  const blob = await prepare(file);
+  const a = await CAP.assets.upload(blob);
+  return { id: a.id, n: (file.name || 'photo').replace(/\.[^.]+$/, '') + (blob === file ? '' : '.jpg'), t: blob.type || file.type, z: blob.size };
+}
+function pickPhoto(tid) {
+  const T = tasks();
+  const t = C.tasks[tid] || (T.filter((x) => x.st === 'doing').length === 1 ? T.find((x) => x.st === 'doing') : null);
+  if (!t) {
+    if (!T.length) { toast('Les photos se rangent dans une tâche : créez vos tâches sur grand écran', false); return; }
+    S.v = { k: 'ptasks' };
+    toast('Choisissez la tâche, puis « Prendre une photo »', false);
+    go(S.v, 'plan');
+    return;
+  }
+  const i = document.createElement('input');
+  i.type = 'file'; i.accept = 'image/*'; i.setAttribute('capture', 'environment');
+  i.onchange = async () => {
+    const f = i.files?.[0];
+    if (!f) return;
+    if (!CAP.assets) { toast('Photos indisponibles pour l\'instant', false); return; }
+    toast('Envoi de la photo…', false);
+    try {
+      const a = await upload(f), cur = C.tasks[t.id];
+      if (!cur || !a) return;
+      commit('Photo ajoutée à « ' + cur.t + ' »', () => put('tasks', { ...cur, pics: [...(cur.pics || []), { ...a, d: ymd(Date.now()) }] }));
+      if (S.v.k !== 'ptask') go({ k: 'ptask', id: t.id }, S.mode);
+    } catch (e) { toast('La photo n\'a pas pu être envoyée', false); }
+  };
+  i.click();
+}
+function loadThumbs() {
+  document.querySelectorAll('#sheet img[data-blob]:not([src])').forEach((im) => {
+    assetLoad('/_blob/' + im.dataset.blob).then((u) => (im.src = u)).catch(() => {});
+  });
+}
+export function afterPhoneSheet() { loadThumbs(); if (S.phone) phoneLayout(); }
+
+export function initPhone() {
+  S.phone = isPhone();
+  document.body.classList.toggle('phone', S.phone);
+  const nav = $('#ptabs');
+  if (!S.phone) { if (nav) nav.hidden = true; return; }
+  nav.hidden = false;
+  nav.innerHTML = TABS.map(([k, n, ic]) => `<button data-ptab="${k}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">${ic}</svg><span>${n}</span></button>`).join('');
+  if (!['plan', 'maison'].includes(location.hash.slice(1))) { S.mode = 'plan'; S.v = { k: 'chantier' }; }
+  S.tool = 'select';
+  nav.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ptab]');
+    if (!b) return;
+    const t = b.dataset.ptab;
+    S.sel = null; S.selO = null; S.selW = null;
+    go(t === 'chantier' ? { k: 'chantier' } : t === 'plan' ? { k: 'home' } : t === 'taches' ? { k: 'ptasks' } : t === 'depenses' ? { k: 'pdep' } : { k: 'pplus' }, 'plan');
+  });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('[data-pgo],[data-pchk],[data-pst],[data-pact],[data-pmeas],[data-pfull],[data-pshare],[data-pacc],[data-pdl],[data-pexpt],[data-pmore],[data-ppic]');
+    if (!b || !$('#app').contains(b)) return;
+    const d = b.dataset;
+    if (d.pgo) {
+      if (d.pgo === 'plan') { S.sel = null; go({ k: 'home' }, 'plan'); return; }
+      go({ k: d.pgo, id: d.id }, 'plan'); return;
+    }
+    if (d.pchk) {
+      const t = C.tasks[d.pchk]; if (!t || S.ro) return;
+      const st = t.st === 'done' ? 'doing' : 'done';
+      commit(st === 'done' ? '« ' + t.t + ' » terminée' : '« ' + t.t + ' » rouverte', () => put('tasks', { ...t, st }));
+      return;
+    }
+    if (d.pst) {
+      const t = C.tasks[S.v.id]; if (!t || S.ro || t.st === d.pst) return;
+      commit('Tâche : ' + (d.pst === 'done' ? 'terminée' : STL[d.pst].toLowerCase()), () => put('tasks', { ...t, st: d.pst }));
+      return;
+    }
+    if (d.pact === 'photo') { pickPhoto(d.id || (S.v.k === 'ptask' ? S.v.id : '')); return; }
+    if (d.pact === 'mesure') { S.sel = null; go({ k: 'home' }, 'plan'); toast('Touchez la pièce dont vous avez la mesure', false); return; }
+    if (d.pmeas) { go({ k: 'pmeas', id: S.v.id, m: d.pmeas }, 'plan'); return; }
+    if (d.pfull !== undefined) { localStorage.setItem(FULL, '1'); location.replace(location.pathname + location.search.replace(/([?&])appareil=telephone&?/, '$1').replace(/[?&]$/, '')); return; }
+    if (d.pshare !== undefined) { navigator.share?.({ title: 'Ma Réno · ' + (meta().name || 'Ma maison'), url: houseLink() }).catch(() => {}); return; }
+    if (d.pacc !== undefined) { import('../account/gate').then((g) => g.accountMenu()); return; }
+    if (d.pdl !== undefined) { downloadCopy(); return; }
+    if (d.pexpt) { const f = b.closest('form'); f.dataset.t = d.pexpt; f.querySelectorAll('[data-pexpt]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); return; }
+    if (d.pmore !== undefined) { const m = b.closest('form').querySelector('.rqmore'); m.hidden = !m.hidden; return; }
+    if (d.ppic) { const t = C.tasks[S.v.id], p = t && (t.pics || []).find((x) => x.id === d.ppic); if (p) assetLoad('/_blob/' + p.id).then((u) => window.open(u, '_blank')).catch(() => toast('Photo indisponible', false)); }
+  });
+  document.addEventListener('change', (e) => {
+    const f = e.target.closest?.('.pfile input');
+    if (f) { const l = f.closest('.pfile').querySelector('small'); l.textContent = f.files?.[0] ? '✓ ' + f.files[0].name : 'Facultatif'; }
+  });
+  document.addEventListener('input', (e) => {
+    const i = e.target.closest?.('[data-pmform] input[name=v]');
+    if (!i) return;
+    const f = i.form, v = fromU(i.value), plan = +f.dataset.plan, o = f.querySelector('.pdiff');
+    o.textContent = isFinite(v) && v > 0 ? `Écart : ${v - plan >= 0 ? '+' : '−'}${Math.round(Math.abs(v - plan) * 100)} cm` : '';
+  });
+  document.addEventListener('submit', async (e) => {
+    const f = e.target;
+    if (f.matches('[data-pexpform]')) {
+      e.preventDefault();
+      const m = parseFloat(String(f.m.value).replace(/[\s€]/g, '').replace(',', '.')), t = C.tasks[f.dataset.t], msg = f.querySelector('.gmsg');
+      const say = (x) => { msg.textContent = x; msg.hidden = !x; };
+      if (!isFinite(m) || m <= 0) return say('Indiquez le montant.');
+      if (!t) return say('Choisissez le chantier.');
+      const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+      let pj = null;
+      try { pj = f.f.files?.[0] ? await upload(f.f.files[0]) : null; } catch (_) { toast('Le ticket n\'a pas pu être envoyé : dépense notée sans photo', false); }
+      const cur = C.tasks[t.id], today = ymd(Date.now());
+      commit('Dépense notée · ' + eur(m), () => put('tasks', sync({ ...cur, pay: [...(cur.pay || []), { id: uid('p'), n: f.n.value.trim() || 'Dépense', m: Math.round(m * 100) / 100, d: today, p: true, pd: today, ...(pj ? { f: [pj] } : {}) }] })));
+      go({ k: 'pdep' }, 'plan');
+    }
+    if (f.matches('[data-pmform]')) {
+      e.preventDefault();
+      const r = C.rooms[f.dataset.id], v = fromU(f.v.value);
+      if (!r || !isFinite(v) || v <= 0) { f.v.focus(); return; }
+      const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+      let ph = null;
+      try { ph = f.f.files?.[0] ? await upload(f.f.files[0]) : null; } catch (_) {}
+      const cur = C.rooms[r.id], who = mode?.kind === 'house' ? mode.email : '';
+      commit('Mesure notée : elle sera proposée sur grand écran', () => put('rooms', { ...cur, meas: [...(cur.meas || []), { id: uid('m'), k: f.dataset.k, plan: +f.dataset.plan, v: Math.round(v * 1000) / 1000, at: new Date().toISOString(), by: who, st: 'new', ...(ph ? { f: ph } : {}) }] }));
+      go({ k: 'proom', id: r.id }, 'plan');
+    }
+  });
+}
+
+// ------------------------------------------------------------------ revue des mesures (tablette, ordinateur)
+const pending = () => Object.values(C.rooms).flatMap((r) => (r.meas || []).filter((m) => m.st === 'new').map((m) => ({ r, m })));
+/** Bandeau « N mesures relevées sur le chantier » avec Appliquer au plan / Ignorer. */
+export function measReview() {
+  if (S.phone) return '';
+  const P = pending();
+  if (!P.length) return '';
+  return `<section class="mrev" aria-label="Mesures relevées sur le chantier"><h3>📏 ${P.length} mesure${P.length > 1 ? 's' : ''} relevée${P.length > 1 ? 's' : ''} sur le chantier</h3>
+   ${P.map(({ r, m }) => { const d = m.v - m.plan; return `<div class="mrw"><p><b>${esc(r.n)} · ${m.k === 'w' ? 'largeur' : 'profondeur'}</b> : ${mFmt(m.plan)} → <b>${mFmt(m.v)}</b> <span class="mrd">(${d >= 0 ? '+' : '−'}${Math.round(Math.abs(d) * 100)} cm)</span><small>${m.by ? esc(m.by) + ' · ' : ''}${fd(new Date(m.at), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${m.f ? ' · <button class="lnk" data-mphoto="' + esc(m.f.id) + '">photo du mètre</button>' : ''}</small></p>
+    ${S.ro ? '' : `<div class="row2"><button class="b s p" data-mapply="${esc(r.id)}|${esc(m.id)}">Appliquer au plan</button><button class="b s" data-mign="${esc(r.id)}|${esc(m.id)}">Ignorer</button></div>`}</div>`; }).join('')}
+   <p class="note">Appliquer redimensionne la pièce (annulable). Ignorer garde la mesure dans l'historique de la pièce.</p></section>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-mapply],[data-mign],[data-mphoto]');
+  if (!b) return;
+  if (b.dataset.mphoto) { assetLoad('/_blob/' + b.dataset.mphoto).then((u) => window.open(u, '_blank')).catch(() => toast('Photo indisponible', false)); return; }
+  const [rid, mid] = (b.dataset.mapply || b.dataset.mign).split('|'), r = C.rooms[rid], m = r && (r.meas || []).find((x) => x.id === mid);
+  if (!m || S.ro) return;
+  const meas = r.meas.map((x) => (x.id === mid ? { ...x, st: b.dataset.mapply ? 'ok' : 'ign' } : x));
+  if (b.dataset.mapply) commit(`${r.n} : ${m.k === 'w' ? 'largeur' : 'profondeur'} ${mFmt(m.v)}`, () => put('rooms', { ...r, [m.k]: m.v, meas }));
+  else commit('Mesure ignorée', () => put('rooms', { ...r, meas }));
+});

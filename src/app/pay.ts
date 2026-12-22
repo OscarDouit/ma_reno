@@ -33,7 +33,7 @@ function files(t, k, x, lbl) {
   return `<div class="pjs">${fs.map(f => `<span class="pj"><button class="pjo" data-pjopen="${esc(f.id)}" title="Ouvrir ${esc(f.n)}">${CLIP}<span>${esc(f.n)}</span><small>${kb(f.z || 0)}</small></button>${ro ? '' : `<button class="px" data-pjdel="${esc(k + '|' + x.id + '|' + f.id)}" title="Retirer ce fichier" aria-label="Retirer ${esc(f.n)}">×</button>`}</span>`).join('')}${ro ? '' : `<label class="pja">${CLIP}<span>${fs.length ? 'Ajouter' : lbl}</span><input type="file" accept="application/pdf,image/*" data-pjadd="${esc(k + '|' + x.id)}" hidden></label>`}</div>`;
 }
 /** Image allégée (photo de téléphone) ; PDF et petites images inchangés. */
-async function prepare(file) {
+export async function prepare(file) {
   if (!/^image\//.test(file.type) || file.size < 1.2e6 || file.type === 'image/gif') return file;
   try {
     const u = URL.createObjectURL(file), im = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = u });

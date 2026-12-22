@@ -126,7 +126,7 @@ export function drawPlan(){
   o+=`<text x="${s.x+s.w/2}" y="${s.y-9*u}" text-anchor="middle" font-size="${ft}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(s.w)}</text><text transform="translate(${s.x-9*u} ${s.y+s.d/2}) rotate(-90)" text-anchor="middle" font-size="${ft}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(s.d)}</text>`;
   const hs=12*u,H=[['nw',s.x,s.y],['n',s.x+s.w/2,s.y],['ne',s.x+s.w,s.y],['e',s.x+s.w,s.y+s.d/2],['se',s.x+s.w,s.y+s.d],['s',s.x+s.w/2,s.y+s.d],['sw',s.x,s.y+s.d],['w',s.x,s.y+s.d/2]];
   const cu={nw:'nwse',se:'nwse',ne:'nesw',sw:'nesw',n:'ns',s:'ns',e:'ew',w:'ew'};
-  o+=H.map(([k,x,y])=>`<g data-h="${k}" style="cursor:${cu[k]}-resize"><circle cx="${x}" cy="${y}" r="${hs*1.7}" fill="transparent"/><rect x="${x-hs/2}" y="${y-hs/2}" width="${hs}" height="${hs}" fill="#fff" stroke="var(--acc)" stroke-width="${2.5*u}"/></g>`).join('');
+  if(!S.phone&&!S.ro)o+=H.map(([k,x,y])=>`<g data-h="${k}" style="cursor:${cu[k]}-resize"><circle cx="${x}" cy="${y}" r="${hs*1.7}" fill="transparent"/><rect x="${x-hs/2}" y="${y-hs/2}" width="${hs}" height="${hs}" fill="#fff" stroke="var(--acc)" stroke-width="${2.5*u}"/></g>`).join('');
  }
  if(S.tool==='cal'&&S.cal.length){const[a,b]=S.cal,r=7*u;
   if(b){const dx=b.x-a.x,dy=b.y-a.y,ln=Math.hypot(dx,dy);o+=`<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"/>`;
@@ -149,7 +149,7 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=nu
  if(d.mode==='box'){if(!d.moved&&d.room&&C.rooms[d.room]){S.multi=null;S.selW=null;S.selO=null;S.sel=d.room;S.v={k:'room',id:d.room};sheet();drawPlan();return}if(!d.moved){S.sel=null;S.selW=null;S.selO=null;S.multi=null;if(S.v.k!=='home'&&['room','wall','open','item','side','annot','multi'].includes(S.v.k)){S.v={k:'home'};sheet()}drawPlan();return}
   const M=boxPick(S.lvl,d.a,d.b);if(d.add&&S.multi&&S.v.k==='multi')for(const k of Object.keys(M))M[k]=[...new Set([...S.multi[k],...M[k]])];setMulti(M);sheet();drawPlan();return}
  if(d.mode==='omove'){const o=C.openings[d.id],no=o&&d.moved&&openRule({...o,dir:d.r.dir,x:d.r.x,y:d.r.y});if(no){toast(no,false);drawPlan();return}if(o&&d.moved&&['x','y','dir','side'].some(k=>d.r[k]!==d.o[k]))commit('Ouverture déplacée',()=>put('openings',{...o,dir:d.r.dir,x:d.r.x,y:d.r.y,side:d.r.side}));else drawPlan();return}
- if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(d.keep){drawPlan();toolsUI();return}if(!d.moved&&(S.sel||S.selD||S.selW||S.v.k==='item'||S.v.k==='side')){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
+ if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(S.phone&&!d.moved){S.sel=d.tap&&C.rooms[d.tap]?d.tap:null;S.v=S.sel?{k:'proom',id:S.sel}:{k:'home'};sheet();drawPlan();return}if(d.keep){drawPlan();toolsUI();return}if(!d.moved&&(S.sel||S.selD||S.selW||S.v.k==='item'||S.v.k==='side')){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
  if(d.mode==='dmove'){const q=C[DC()][d.id];if(q&&d.moved&&(d.r.x!==d.o.x||d.r.y!==d.o.y))commit('Appareil déplacé',()=>put(DC(),{...q,x:d.r.x,y:d.r.y,wd:d.r.wd}));else drawPlan();return}
  if(d.mode==='new'){d.r.w=r3(d.r.w);d.r.d=r3(d.r.d);if(d.r.w>=.5&&d.r.d>=.5){const n=roomsOf(S.lvl).length+1,id=uid('r');
    S.sel=id;S.v={k:'room',id};
@@ -169,7 +169,7 @@ $('#plan').addEventListener('pointerdown',e=>{
  const p=pt(e);
  if(e.button===1||V.space||S.tool==='pan'){e.preventDefault();V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false,keep:true};$('#plan').style.cursor='grabbing';try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}return}
  if(e.button>1)return;
- if(S.ro){V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}return}
+ if(S.ro||S.phone){const tr=S.phone&&e.target.closest('[data-room]');V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false,tap:tr?tr.dataset.room:null};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}return}
  const h=e.target.closest('[data-h]'),g=e.target.closest('[data-room]');let go=e.target.closest('[data-open]');
  // une poutre passe au-dessus des ouvertures : un 2e clic sur la poutre déjà sélectionnée prend l'ouverture dessous (et inversement)
  {const gi0=e.target.closest('[data-item]');if(S.tool==='select'&&!go&&gi0&&S.v.k==='item'&&S.v.id===gi0.dataset.item&&!e.target.closest('[data-ih]'))go=document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest&&x.closest('[data-open]')).find(Boolean)||null}

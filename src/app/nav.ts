@@ -111,7 +111,7 @@ export function loadSample(){
    put('tasks',o)});
   put('meta',{...DEFMETA,id:'house',name:'Maison de 1920 (exemple)',year:'1920',dpe:'F',dpeGoal:'C',heat:'Chaudière fioul',sewer:"Tout-à-l'égout",env:130000,marge:10,
    aides:[{n:"MaPrimeRénov' (PAC + isolation)",m:9000,s:'Demande déposée'},{n:"Certificats d'économie d'énergie",m:2500,s:'À demander'}]})});
- go('maison');
+ if(S.phone){S.mode='plan';S.v={k:'chantier'};renderAll()}else go('maison');
 }
 
 export function init(){

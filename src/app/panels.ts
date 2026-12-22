@@ -34,6 +34,7 @@ import { IC, toolsUI } from './tools';
 import { toast, histUi } from './save';
 import { loaderHtml } from './loader';
 import { seen, stepsBlock } from './steps';
+import { afterPhoneSheet, measReview, phoneSheet } from './phone';
 import { tip, vGloss } from './gloss';
 import { V } from './vars';
 import { vWall, vSide } from './walls';
@@ -82,6 +83,7 @@ export function vPlanHome(){
  const fs=stepsBlock();
  return`<p class="kick">Plan · ${esc(M.name)}</p>
  <div class="lvh"><span class="lvb" aria-hidden="true">${HI.lvl}</span><div><h2>${esc(cl?cl.n:'Plan')}</h2><p>${rs.length?`${pl(rs.length,'pièce')} · ${m2(lt)}`:'Niveau vide'}${sh.length?' · <em>façades fixes</em>':''}</p></div></div>
+ ${measReview()}
  ${fs}
  ${start}
  ${rs.length?`<div class="rooms">${rs.map(r=>`<button data-room="${esc(r.id)}" style="--c:${(TYPES[r.type]||TYPES.autre).c}"><b>${esc(r.n)}</b><small>${esc((TYPES[r.type]||TYPES.autre).n)} · ${m2(area(r))}</small></button>`).join('')}</div>
@@ -213,6 +215,7 @@ export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.f
   <label><span>Lot (corps de métier)${tip('lot')}</span><select class="f" data-f="lot">${opt(LOTS,t.lot)}</select></label>
   <label>Artisan<input class="f" data-f="a" value="${esc(t.a)}"></label>
  </div>
+ ${(t.pics||[]).length?`<h3 style="font-size:16px">Photos du chantier (${t.pics.length})</h3><div class="ppics">${t.pics.map(p=>`<button class="ppic" data-mphoto="${esc(p.id)}" aria-label="Ouvrir la photo"><img alt="" data-blob="${esc(p.id)}"></button>`).join('')}</div><p class="note">Prises depuis le téléphone, en mode chantier.</p>`:''}
  ${taskBlocks(t)}
  <h3 style="font-size:16px">Pièces concernées</h3>
  ${byL.map(({l,rs})=>`<p class="note" style="margin:10px 0 6px">${esc(l.n)}</p><div class="rt">${rs.map(r=>`<button data-rt="${esc(r.id)}" aria-pressed="${(t.rooms||[]).includes(r.id)}">${esc(r.n)}</button>`).join('')}</div>`).join('')||'<p class="note">Tracez des pièces sur le plan pour les rattacher.</p>'}
@@ -245,6 +248,7 @@ export function vBudget(){const M=meta(),{tb,ts}=totals(),mg=Math.round(tb*(+M.m
 export function sheet(){
  const sc=$('#sc');if(!S.ready){sc.innerHTML='<div class="skel" aria-hidden="true"><i style="width:30%"></i><i class="skt" style="width:70%"></i><i style="width:85%"></i><i style="width:60%"></i><i class="skb"></i><i class="skb"></i></div>';return}
  const v=S.v;let h;$('#app').classList.toggle('dos',v.k==='dossier');
+ {const ph=phoneSheet(v);if(ph!=null){sc.innerHTML=banner()+ph;$('#bname').textContent=meta().name||'Ma maison';afterPhoneSheet();return}}
  if(!levels().length&&v.k!=='planning'&&v.k!=='budget')h=vStart();
  else if(v.k==='task')h=vTask(v.id);
  else if(v.k==='planning')h=vPlanning();
@@ -254,7 +258,7 @@ export function sheet(){
  else if(v.k==='qty')h=crumb('Budget','Quantités et estimation')+vQty();
  else if(v.k==='fiche')h=vFiche();
  else if(v.k==='gloss')h=back('Retour')+vGloss();
- else if(v.k==='dossier')h=vDossier();
+ else if(v.k==='dossier'){const ro=S.ro;if(S.phone)S.ro=true;h=vDossier();S.ro=ro}
  else if(S.mode==='plan'&&S.roofEd&&!NET()&&['home','roof','room'].includes(v.k))h=vRoofEd();
  else if(v.k==='calque'&&S.mode==='plan')h=vCalque();
  else if(v.k==='print'&&S.mode==='plan')h=vPrint();
@@ -275,6 +279,7 @@ export function sheet(){
  const cur=v.k==='board'?'planning':v.k==='planning'||v.k==='budget'||v.k==='dossier'?v.k:v.k==='qty'?'budget':PLAN_EL.has(v.k)||!S.sec?(S.mode==='plan'?'plan':'maison'):S.sec;
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===cur));
  $('#bname').textContent=meta().name||'Ma maison';
+ afterPhoneSheet();
 }
 V.sheetDirty=false;
 V.sheetPress=false;
@@ -282,7 +287,7 @@ export function safeSheet(){const a=document.activeElement;if(V.sheetPress||(a&&
 
 export function emptyUI(){const e=$('#empty');
  if(!S.ready){e.hidden=false;e.innerHTML=loaderHtml('Chargement de votre maison…');return}
- if(!levels().length){e.hidden=false;e.innerHTML=S.ro?'<div><h2>Maison vide</h2><p>Rien n\'a encore été dessiné.</p></div>':`<div class="how"><h2>Comment voulez-vous commencer ?</h2><p>Vous pourrez changer d'avis à tout moment.</p>
+ if(!levels().length){e.hidden=false;e.innerHTML=S.phone?'<div><h2>Pas encore de plan</h2><p>Le plan se dessine sur tablette ou ordinateur : c\'est plus précis. Ici, vous suivez le chantier.</p><a class="b" href="?m=exemple">Visiter la maison d\'exemple</a></div>':S.ro?'<div><h2>Maison vide</h2><p>Rien n\'a encore été dessiné.</p></div>':`<div class="how"><h2>Comment voulez-vous commencer ?</h2><p>Vous pourrez changer d'avis à tout moment.</p>
   <div class="howc">
    <div class="rec"><span class="tag">Recommandé</span><span aria-hidden="true">${HI.room}</span><h3>Dessiner pièce par pièce</h3><p>Glissez sur la grille pour chaque pièce. Les murs se créent tout seuls.</p><button class="b p" data-start>Commencer le dessin</button></div>
    <div><span aria-hidden="true">${HI.img}</span><h3>Partir d'un plan existant</h3><p>Photo ou PDF du plan (notaire, agence, architecte) à décalquer.</p><button class="b" data-startcal>Importer un plan</button></div>

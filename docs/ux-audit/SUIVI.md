@@ -16,12 +16,12 @@ Statuts : à faire · en cours · fait (avec le commit).
 | 15 | Focus clavier enfermé dans les fenêtres | 1 | fait |
 | 16a | Confirmation du retrait d'un membre | 1 | fait |
 | 20 | Aides persistantes, visibles sur téléphone | 1 | fait |
-| 3 | Téléphone : mode chantier, plan en lecture seule, « Noter une mesure » | 2 | à faire |
-| 4 | Téléphone : onglets en bas | 2 | à faire |
-| 5 | Première pièce : « Quelle pièce est-ce ? » | 2 | à faire |
-| 6 | Démarrage guidé, « Vos premiers pas » | 2 | à faire |
-| 8 | Barre d'outils libellée et regroupée | 2 | à faire |
-| 9 | Vocabulaire expliqué | 2 | à faire |
+| 3 | Téléphone : mode chantier, plan en lecture seule, « Noter une mesure » | 2 | fait : détection (plus petit côté < 600 px + tactile, sortie « Afficher la version complète »), accueil Chantier (Photo, Dépense, Mesure, en cours, retards), tâches à cocher, photos, dépenses, plan en lecture seule, « Noter la mesure réelle » puis revue Appliquer/Ignorer sur grand écran, écran « Ceci se prépare sur un grand écran ». Reste : code QR (remplacé par « Partager le lien »), aperçu en pointillés de l'effet d'une mesure |
+| 4 | Téléphone : onglets en bas | 2 | fait : Chantier · Plan · Tâches · Dépenses · Plus ; en-tête : retour, nom de la maison, pastille, Annuler |
+| 5 | Première pièce : « Quelle pièce est-ce ? » | 2 | fait : bulle ancrée à la pièce, nom automatique, encouragement vers l'étape suivante ; fiche simplifiée (« Plus de détails » replié) ; « Plusieurs » dans la barre d'outils |
+| 6 | Démarrage guidé, « Vos premiers pas » | 2 | fait : « Comment voulez-vous commencer ? », liste de 5 étapes cochées automatiquement, panneaux et calques masqués tant qu'il n'y a pas de pièce |
+| 8 | Barre d'outils libellée et regroupée | 2 | fait : Sélection/Déplacer/Plusieurs · Dessiner · Poser · Mesurer (menu Mètre/Cote avec raccourcis) · Décalquer un plan ; repli dans « Plus » |
+| 9 | Vocabulaire expliqué | 2 | fait : Aujourd'hui / Après travaux, Mur porteur, « Que prévoyez-vous ? » (statut et état fusionnés), bulles « ? », glossaire « Les mots du bâtiment » |
 | 12 | Avancement unifié | 3 | à faire |
 | 13 | Planning et budget en pleine largeur | 3 | à faire |
 | 16b | Partage : cartes de rôle | 3 | à faire |

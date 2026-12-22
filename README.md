@@ -7,6 +7,7 @@
 - **Électricité** : prises, éclairage, commandes, appareils, tableau ; circuits, sections, disjoncteurs et différentiels selon les repères de la NF C 15-100 ; boîtes de dérivation, va-et-vient et navettes ; phase, neutre et terre visibles en 3D.
 - **Plomberie** : sanitaires, cuisine, production d'eau chaude, nourrice, chutes ; diamètres PER et PVC, pentes et débits selon les repères du DTU 60.11.
 - **Planning** des travaux rejouable sur une frise, et **budget** avec devis et aides.
+- **Sur téléphone, mode chantier** : cocher les tâches, photographier, noter une dépense ou une mesure réelle ; le plan y est en lecture seule et la conception se fait sur tablette ou ordinateur (les mesures notées y sont proposées : Appliquer ou Ignorer). Pour l'essayer sur ordinateur : `?appareil=telephone`.
 
 > Les calculs électriques et de plomberie sont des **repères simplifiés** pour préparer un chantier et dialoguer avec les artisans. Ils ne remplacent ni une étude, ni un professionnel qualifié, ni le contrôle Consuel.
 
