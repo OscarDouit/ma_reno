@@ -687,3 +687,7 @@ details.lset{margin-top:18px}
 .hist button:hover:not(:disabled){background:var(--soft)}.hist button:disabled{opacity:.3;cursor:default}
 @media(max-width:860px){.hist{display:none}}
 @media(max-width:480px){.svst{display:none!important}}
+/* maison d'exemple : bandeau permanent */
+.banner.exb{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff6d6;border-color:#f0d77a;color:var(--ink)}
+.banner.exb .b{margin:0;text-decoration:none;min-height:36px;display:inline-flex;align-items:center}
+.svst[data-ex] i{background:var(--tape)}

@@ -51,7 +51,7 @@ export const back=lbl=>`<button class="back" data-back><svg width="16" height="1
 export const pl=(n,w)=>n+' '+w+(n>1?(/eau$/.test(w)?'x':'s'):'');
 export const totals=()=>({tb:tasks().reduce((a,t)=>a+(+t.b||0),0),ts:tasks().reduce((a,t)=>a+(+t.s||0),0)});
 export const opt=(o,v)=>Object.entries(o).map(([k,x])=>`<option value="${k}"${k===v?' selected':''}>${esc(x.n||x)}</option>`).join('');
-export const banner=()=>S.ro?'<p class="banner">Lecture seule : vous pouvez consulter la maison mais pas la modifier.</p>':S.local?'<p class="banner">Aperçu hors ligne : les modifications ne sont pas enregistrées ici.</p>':S.slow?'<p class="banner">Connexion lente : les données affichées ne sont peut-être pas à jour.</p>':'';
+export const banner=()=>mode&&mode.kind==='sample'?'<p class="banner exb"><span><b>Maison d\'exemple</b> · essayez tout : rien n\'est gardé.</span><a class="b s p" href="/">Créer ma maison</a></p>':S.ro?'<p class="banner">Lecture seule : vous pouvez consulter la maison mais pas la modifier.</p>':S.local?'<p class="banner">Aperçu hors ligne : les modifications ne sont pas enregistrées ici.</p>':S.slow?'<p class="banner">Connexion lente : les données affichées ne sont peut-être pas à jour.</p>':'';
 
 export function vStart(){return`<p class="kick">Bienvenue</p><h2>Commençons par votre maison</h2>
  <p class="lead">Tracez chaque niveau pièce par pièce sur une grille en mètres. La maison apparaît ensuite en 3D, et vous y rattachez travaux, planning et budget.</p>

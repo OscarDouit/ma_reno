@@ -7,8 +7,8 @@ Statuts : à faire · en cours · fait (avec le commit).
 
 | # | Constat | Vague | Statut |
 |---|---|---|---|
-| 1 | Accueil sans mur de connexion | 1 | à faire |
-| 2 | Exemple séparé, « Nouvelle maison » toujours disponible | 1 | à faire |
+| 1 | Accueil sans mur de connexion | 1 | fait |
+| 2 | Exemple séparé, « Nouvelle maison » toujours disponible | 1 | fait (exemple en bac à sable ?m=exemple ; plusieurs maisons locales : plus tard) |
 | 7 | Sauvegarde visible, texte de partage corrigé | 1 | fait |
 | 10 | Messages d'action mieux placés, Annuler permanent | 1 | fait |
 | 11 | Onglet actif juste | 1 | fait |

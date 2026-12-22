@@ -1,5 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { mode } from '../account/session';
 import { delOp, newPh } from './phase';
 import { delAnnots } from './guides';
 import { delMulti } from './select';
@@ -222,7 +223,7 @@ document.addEventListener('click',e=>{
  else if(d.aiadd!==undefined){const N=$('#ai-n').value.trim();if(!N){toast("Indiquez le nom de l'aide",false);return}const M=meta();commit('Aide ajoutée',()=>put('meta',{...M,id:'house',aides:[...(M.aides||[]),{n:N,m:+$('#ai-m').value||0,s:$('#ai-s').value.trim()||'À demander'}]}))}
  else if(d.del!==undefined){const id=d.del;backTo();commit('Tâche supprimée',()=>del('tasks',id))}
  else if(d.start!==undefined){S.mode='plan';try{history.pushState(null,'','#plan')}catch(_){}addLevel(1)}
- else if(d.sample!==undefined)loadSample();
+ else if(d.sample!==undefined){if(mode&&mode.kind==='sample')loadSample();else location.assign(location.pathname+'?m=exemple')} // l'exemple s'ouvre à part : la maison de l'utilisateur reste intacte
  else if(d.addup!==undefined)addLevel(1);
  else if(d.adddown!==undefined)addLevel(-1);
  else if(d.copybelow!==undefined){const L=levels(),i=L.indexOf(C.levels[S.lvl]),b=L[i-1];if(!b)return;const rs=roomsOf(b.id);if(!rs.length){toast("Le niveau du dessous n'a pas de pièces",false);return}

@@ -11,12 +11,13 @@ V.DB=null;export const pend=new Map();V.flushing=false;
 export function wq(path,data){if(S.local||!V.DB)return;pend.delete(path);pend.set(path,data);svState('saving');if(!V.flushing)flush()}
 /** Pastille d'enregistrement à côté du nom de la maison : où sont les données, et si tout est bien enregistré. */
 const where=()=>mode&&mode.kind==='house'?'en ligne':'sur cet appareil';
+const isEx=()=>mode&&mode.kind==='sample';
 export function svState(st){const b=document.getElementById('svst');if(!b)return;
  if(S.ro){b.hidden=true;return}b.hidden=false;
- if(S.local&&!V.DB)st='off';b.dataset.st=st;
- const t={saving:'Enregistrement…',ok:'Enregistré '+where(),err:'Non enregistré · réessayer',off:'Non enregistré'}[st];
+ if(S.local&&!V.DB)st='off';b.dataset.st=st;b.toggleAttribute('data-ex',!!isEx());
+ const t=isEx()?{saving:'Exemple · rien n\'est gardé',ok:'Exemple · rien n\'est gardé',err:'Exemple · rien n\'est gardé',off:'Exemple'}[st]:{saving:'Enregistrement…',ok:'Enregistré '+where(),err:'Non enregistré · réessayer',off:'Non enregistré'}[st];
  document.getElementById('svtxt').textContent=t;
- b.title=st==='off'?"Aperçu hors ligne : les modifications ne sont pas gardées."
+ b.title=isEx()?"Maison d'exemple : essayez tout librement. Rien n'est gardé, et l'exemple repart de zéro à chaque visite.":st==='off'?"Aperçu hors ligne : les modifications ne sont pas gardées."
   :mode&&mode.kind==='house'?'Votre maison est enregistrée en ligne : vous la retrouvez sur tous vos appareils, et les personnes avec qui vous la partagez la voient.'
   :"Votre maison est enregistrée dans ce navigateur, sur cet appareil seulement. Elle n'est pas en ligne et personne d'autre ne la voit. Effacer les données du navigateur l'effacerait.";
  b.setAttribute('aria-label',t+'. '+b.title)}
@@ -64,7 +65,7 @@ export async function connect(){
  if(!db||db==='timeout'){S.local=true;S.ready=true;renderAll();svState('off');return}
  V.DB=db;svState('ok');const got={levels:0,rooms:0,tasks:0,openings:0,elec:0,circuits:0,plomb:0,walls:0,items:0,meta:0};
  const warn=setTimeout(()=>{if(!S.ready){S.ready=true;S.slow=true;renderAll()}},10000);
- const done=k=>{got[k]=1;if(!S.ready&&Object.values(got).every(Boolean)){S.ready=true;clearTimeout(warn);renderAll();svState('ok')}else if(S.ready)schedule()};
+ const done=k=>{got[k]=1;if(!S.ready&&Object.values(got).every(Boolean)){S.ready=true;clearTimeout(warn);if(mode&&mode.kind==='sample'&&!Object.keys(C.levels).length){import('./nav').then(n=>{n.loadSample();hist.length=0;$('#toast').classList.remove('on');renderAll()})}renderAll();svState('ok')}else if(S.ready)schedule()};
  for(const k of['levels','rooms','tasks','openings','elec','circuits','plomb','walls','items'])V.DB.collection(k).onSnapshot(s=>{
   if(V.drag&&k==='rooms'){V.pendingSnap=s;return}
   C[k]={};for(const d of s.docs){const o=d.data();if(o)C[k][d.id]={...o,id:d.id}}

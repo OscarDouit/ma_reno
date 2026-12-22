@@ -3,7 +3,7 @@
 import * as idb from './idb';
 import type { Assets, Database, Json, QuerySnap, SingleSnap } from './types';
 
-const HOUSE = 'house/local/'; // préfixe : une seule maison locale pour l'instant
+const HOUSE0 = 'house/local/'; // la maison de l'appareil ; l'exemple a son propre préfixe (house/exemple/)
 const chan = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('ma-reno') : null;
 type Listener = () => void;
 const listeners = new Map<string, Set<Listener>>();
@@ -21,7 +21,9 @@ chan?.addEventListener('message', (e) => notify(String(e.data), false));
 
 const collOf = (path: string) => path.split('/')[0];
 
-export const localDb: Database = {
+/** Base dans le navigateur, sous un préfixe (une maison). */
+export function localDbFor(HOUSE: string): Database {
+  return {
   collection(name) {
     return {
       onSnapshot(next, error) {
@@ -69,6 +71,8 @@ export const localDb: Database = {
     };
   },
 };
+}
+export const localDb = localDbFor(HOUSE0);
 
 // ---------- fichiers ----------
 export const localAssets: Assets = {

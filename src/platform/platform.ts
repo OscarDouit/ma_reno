@@ -1,7 +1,7 @@
 // Point d'entrée des services : base de données, fichiers, IA.
 // Selon le choix fait à l'ouverture : maison en ligne (Supabase) ou appareil seul (IndexedDB).
 import { ready } from '../account/session';
-import { localAssets, localDb, setRemoteAssets } from './local';
+import { localAssets, localDb, localDbFor, setRemoteAssets } from './local';
 import { houseAssets, houseDb, sb, serverSample } from './supabase';
 import type { Platform } from './types';
 
@@ -10,6 +10,7 @@ export { assetLoad, assetSrc, setAssetListener } from './local';
 let services: Promise<Record<string, unknown>> | null = null;
 function get() {
   services ??= ready.then((m) => {
+    if (m.kind === 'sample') return { db: localDbFor('house/exemple/'), assets: localAssets };
     if (m.kind === 'local' || !sb) return { db: localDb, assets: localAssets };
     const assets = houseAssets(m.house);
     setRemoteAssets((id) => assets.fetch(id));

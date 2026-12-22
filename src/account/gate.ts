@@ -113,6 +113,12 @@ export async function start() {
     qs.delete('invite');
     history.replaceState(null, '', location.pathname + (qs.size ? '?' + qs : '') + location.hash);
   }
+  // Maison d'exemple : bac à sable régénéré à chaque ouverture, avec ou sans compte
+  if (houseParam() === 'exemple') {
+    await idb.clearPrefix('docs', 'house/exemple/').catch(() => {});
+    hide();
+    return choose({ kind: 'sample' });
+  }
   if (!sb) return choose({ kind: 'local' });
 
   const link = await authLink();
@@ -124,7 +130,7 @@ export async function start() {
     if (pref.invite) return loginScreen();
     if (houseParam() === 'local') return openLocal();
     if (pref.local) return homeScreen(null);
-    return loginScreen();
+    return welcomeScreen();
   }
   return afterLogin(session.user.email ?? '');
 }
@@ -258,6 +264,39 @@ async function myHouses(): Promise<House[]> {
 }
 
 // ------------------------------------------------------------------ connexion
+/** Premier écran (sans compte) : on commence tout de suite ; la connexion est proposée en second. */
+function welcomeScreen() {
+  const steps = [
+    ['Tracez vos pièces', 'En glissant le doigt ou la souris, au centimètre près.'],
+    ['Voyez-la en 3D', 'Et visitez-la à hauteur d\'yeux.'],
+    ['Suivez le chantier', 'Tâches, artisans, budget, dossier de mairie.'],
+  ];
+  show(`<div class="wel">
+   <section class="welpro">
+    <div class="glogo">${logo}<span>Ma Réno</span></div>
+    <h1>Dessinez votre maison, pilotez vos travaux.</h1>
+    <p class="lead">Un plan simple pièce par pièce, la maison en 3D, le planning, le budget et les démarches de mairie, sans rien installer et sans savoir dessiner.</p>
+    <ol class="welsteps">${steps.map(([t, d], i) => `<li><span>${i + 1}</span><b>${t}</b><small>${d}</small></li>`).join('')}</ol>
+    <div class="welplan" aria-hidden="true">${thumb(EX_PLAN as any)}</div>
+   </section>
+   <section class="welgo">
+    <h2>Bienvenue !</h2>
+    <p>Commencez tout de suite, gratuitement. Votre maison est enregistrée dans ce navigateur.</p>
+    <button class="b p w" data-begin autofocus>Commencer ma maison →</button>
+    <a class="b w" href="?m=exemple">Visiter la maison d'exemple</a>
+    <div class="gsep"><span>Vous avez un compte ?</span></div>
+    <button class="b w" data-signin>Se connecter</button>
+    <p class="note">Les comptes (sauvegarde en ligne, partage avec un artisan ou un proche) sont ouverts sur invitation pendant l'accès anticipé. Ce que vous dessinez maintenant pourra être repris dans votre compte.</p>
+   </section>
+  </div>`, { page: true });
+  $('[data-begin]').onclick = () => {
+    pref.local = true;
+    pref.invite = null;
+    openLocal();
+  };
+  $('[data-signin]').onclick = () => loginScreen();
+}
+
 /** Connexion. Accès anticipé : pas de création de compte ici, les comptes sont ouverts sur invitation (api/invite.ts). */
 async function loginScreen(_view: 'login' = 'login', msg = '') {
   let invite = '';
@@ -399,6 +438,19 @@ function localSummary(local: [string, Record<string, any>][]): Summary | null {
   };
 }
 
+/** Carte de la maison d'exemple : toujours proposée, elle s'ouvre à part (bac à sable). */
+const EX_PLAN: ThumbRoom[] = [[0, 0, 5, 4.5, 'sejour'], [5, 0, 4, 3.5, 'cuisine'], [5, 3.5, 1.75, 4, 'entree'], [6.75, 3.5, 2.25, 2, 'escalier'], [6.75, 5.5, 2.25, 2, 'wc'], [0, 4.5, 5, 3, 'bureau'], [0, 7.5, 5, 2.5, 'exterieur']];
+function exampleCard() {
+  return `<article class="hcard hex">
+   <a class="hthumb" href="?m=exemple" aria-label="Visiter la maison d'exemple">${thumb(EX_PLAN as any)}</a>
+   <div class="hbody">
+    <div class="htop"><h3>Maison de 1920</h3><span class="hexb">Exemple</span></div>
+    <p class="hfacts">Rénovation complète : 16 pièces, 16 tâches, budget, dossier de mairie.</p>
+    <p class="hfoot">À visiter librement · vos essais ne sont pas gardés</p>
+    <a class="b s hexgo" href="?m=exemple">Visiter l'exemple</a>
+   </div>
+  </article>`;
+}
 function card(h: Summary, signedIn = true) {
   const own = h.role === 'proprietaire', dev = h.id === 'local';
   const done = h.tasks ? (h.tasks_done / h.tasks) * 100 : 0, doing = h.tasks ? (h.tasks_doing / h.tasks) * 100 : 0;
@@ -454,6 +506,7 @@ async function homeScreen(email: string | null, msg = '') {
     ${mine.map((h) => card(h)).join('')}
     ${dev ? card(dev, !!email) : ''}
     ${email || !dev ? '<button class="hnew" data-new><span aria-hidden="true">+</span><b>Nouvelle maison</b><small>Un plan, des travaux, un budget</small></button>' : ''}
+    ${exampleCard()}
    </div>
    ${shared.length ? `<h2>Partagées avec moi</h2><div class="hgrid">${shared.map((h) => card(h)).join('')}</div>` : ''}
    ${email ? `<p class="note">Pour rejoindre la maison de quelqu'un, ouvrez le lien d'invitation qu'il vous a envoyé.</p>` : ''}
@@ -469,13 +522,13 @@ async function homeScreen(email: string | null, msg = '') {
   root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', signOut);
   root!.querySelectorAll<HTMLElement>('[data-login]').forEach((b) => (b.onclick = () => { pref.local = false; loginScreen(); }));
   $('[data-new]')?.addEventListener('click', () => (email ? createScreen(email, false, false) : openById({ id: 'local' })));
-  const closeMenus = (except?: Element) => root!.querySelectorAll('.hcard').forEach((c) => {
+  const closeMenus = (except?: Element) => root!.querySelectorAll('.hcard:not(.hex)').forEach((c) => {
     if (c === except) return;
     c.querySelector<HTMLElement>('.hmenu')!.hidden = true;
     c.querySelector('[data-more]')!.setAttribute('aria-expanded', 'false');
   });
   root!.onclick = (e) => { if (!(e.target as Element).closest('.hcard')) closeMenus(); };
-  root!.querySelectorAll<HTMLElement>('.hcard').forEach((c) => {
+  root!.querySelectorAll<HTMLElement>('.hcard:not(.hex)').forEach((c) => {
     const h = list.find((x) => x.id === c.dataset.id)!;
     const menu = c.querySelector<HTMLElement>('.hmenu')!, ask = c.querySelector<HTMLElement>('.hask')!;
     c.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => (b.onclick = () => openById(h)));
@@ -730,6 +783,14 @@ async function usersList(el: HTMLElement) {
 // ------------------------------------------------------------------ menu du compte (clic sur le nom de la maison)
 export async function accountMenu() {
   if (!sb) return;
+  if (mode?.kind === 'sample') {
+    show(`<div class="glogo">${logo}<span>Ma Réno</span></div><h1>Maison d'exemple</h1>
+    <p class="lead">Une maison complète pour découvrir Ma Réno : modifiez tout librement, rien n'est gardé. À chaque visite, l'exemple repart de zéro.</p>
+    <button class="b p w" data-mine>Créer ma maison</button>`, { closable: true });
+    $('[data-close]').onclick = hide;
+    $('[data-mine]').onclick = goHome;
+    return;
+  }
   if (!mode || mode.kind === 'local') {
     show(`<div class="glogo">${logo}<span>Ma Réno</span></div><h1>Sur cet appareil</h1>
     <p class="lead">Votre maison n'est enregistrée que dans ce navigateur. Avec un compte, elle est sauvegardée en ligne, disponible sur votre téléphone et votre ordinateur, et vous pouvez la partager. Ma Réno est en accès anticipé : les comptes sont ouverts sur invitation.</p>

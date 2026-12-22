@@ -133,3 +133,22 @@
 .mconf{display:flex;flex-direction:column;gap:2px;font-size:14px}.mconf span{color:var(--mute);font-size:13px}
 .mconfb{display:flex;gap:10px;align-items:center}.mconfb .b.danger{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
 .glist li.mc{flex-direction:column;align-items:stretch;gap:10px}
+/* carte de la maison d'exemple */
+.hex .hthumb{text-decoration:none}.hexb{flex:none;background:var(--tape);color:#16171b;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;padding:3px 8px;border-radius:6px}
+.hexgo{align-self:flex-start;margin-top:10px;text-decoration:none;display:inline-flex;align-items:center}
+.hexgo{width:auto!important;color:var(--ink)!important}
+/* premier écran : accueil (constat 1) */
+.wel{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr)}
+.welpro{background:var(--soft);padding:clamp(28px,6vw,80px);display:flex;flex-direction:column;gap:18px}
+.welpro h1{font-size:clamp(34px,4.6vw,60px);line-height:1.04;margin:18px 0 0;letter-spacing:-.02em}
+.welpro .lead{max-width:620px;font-size:18px;color:var(--mute);margin:0}
+.welsteps{list-style:none;padding:0;margin:8px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;max-width:700px}
+.welsteps li{display:flex;flex-direction:column;gap:4px}.welsteps span{width:32px;height:32px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-weight:800;margin-bottom:6px}
+.welsteps small{color:var(--mute);font-size:14px;line-height:1.4}
+.welplan{margin-top:auto;max-width:360px;aspect-ratio:16/10}.welplan svg{width:100%;height:100%}
+.welgo{padding:clamp(28px,5vw,64px);display:flex;flex-direction:column;justify-content:center;gap:12px;background:var(--paper)}
+.welgo h2{font-size:30px;margin:0}.welgo p{margin:0 0 6px;color:var(--mute)}
+.welgo .b{margin:0;text-decoration:none;display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.welgo .b.p{min-height:54px;font-size:17px;color:var(--on-acc)}
+.welgo .gsep{margin:10px 0 2px}
+@media (max-width:820px){.wel{grid-template-columns:1fr}.welplan{display:none}.welsteps{grid-template-columns:1fr;gap:10px}.welsteps li{display:grid;grid-template-columns:40px 1fr;column-gap:10px}.welsteps span{grid-row:span 2;margin:0}.welpro h1{font-size:32px}.welpro .lead{font-size:16px}}
