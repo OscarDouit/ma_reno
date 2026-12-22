@@ -19,7 +19,7 @@ initPhone();
 renderAll();
 $('#brand').onclick=()=>accountMenu();
 $('#homeb').hidden=!accountsEnabled;
-ready.then(m=>{if(m.kind==='house'){DEFMETA.name=m.name;S.ro=m.role==='lecteur';const w=$('#who');w.textContent=ROLES[m.role].n;w.hidden=m.role==='proprietaire'}connect()});
+ready.then(m=>{if(m.kind==='house'){DEFMETA.name=m.name;S.ro=m.role==='lecteur';const w=$('#who');w.textContent=ROLES[m.role].n;w.hidden=m.role==='proprietaire';const h=$('#hsh');if(h&&(m.role==='proprietaire'||m.role==='coproprietaire')&&!S.phone){h.hidden=false;h.onclick=()=>accountMenu()}}connect()});
 caps();
 roP.observe($('#stage'));
 }

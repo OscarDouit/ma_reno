@@ -7,7 +7,7 @@
    - pendant la visite : toute la maison, toit compris, sans repères de travaux ni étiquettes, lumière intérieure,
      plafond blanc par défaut dans les pièces sans plafond choisi. */
 import * as THREE from 'three';
-import { C, S, esc, elevs, levels, roomsOf, rlabel, inRoom } from './state';
+import { C, S, esc, elevs, levels, roomsOf, rlabel, inRoom, rpts } from './state';
 import { G3, build3, render3, roomOf, mat, rwBasis } from './scene3d';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import { pill } from './phase';
@@ -99,6 +99,7 @@ export function enterWalk(rid) {
     light = new THREE.PointLight(0xfff0dc, .6 * Math.PI, 16, .6); amb = new THREE.AmbientLight(0xffffff, .1 * Math.PI); G3.sc.add(light); G3.sc.add(amb);
     S.walk = { rid };
     import('./tools').then(m => m.toolsUI());
+    help();
   }
   build3(); walkTo(rid);
 }
@@ -107,6 +108,7 @@ export function exitWalk(rebuild = true) {
   if (light) { G3.sc.remove(light); G3.sc.remove(amb); light = amb = null }
   clearWins(); if (saved) { if (saved.sun != null) G3.dl.intensity = saved.sun; if (saved.sb) { G3.dl.shadow.bias = saved.sb[0]; G3.dl.shadow.normalBias = saved.sb[1] } if (saved.gl) { const gm = glassM(); gm.emissive.setHex(saved.gl[0]); gm.emissiveIntensity = saved.gl[1]; gm.opacity = saved.gl[2] } }
   G3.ctl.enabled = true; if (saved) { const hemi = G3.sc.children.find(o => o.isHemisphereLight); if (hemi && saved.hemi != null) hemi.intensity = saved.hemi; G3.cam.fov = saved.fov; G3.cam.near = .1; G3.cam.updateProjectionMatrix(); G3.cam.position.copy(saved.pos); G3.ctl.target.copy(saved.tgt); Object.assign(S, { view3: saved.view3, explode: saved.explode, detail: saved.detail, roof: saved.roof }); G3.ctl.update() }
+  document.getElementById('wkmap')?.remove(); document.getElementById('wkhelp')?.remove();
   saved = null; if (rebuild) import('./tools').then(m => { m.toolsUI(); build3() });
 }
 /** Barre de la visite (à la place des boutons de la vue 3D). */
@@ -155,7 +157,34 @@ function roofDay(r, y0) {
     }
   }
 }
-function bar() { daylight(); const t = document.querySelector('#tools'); if (t && S.walk && S.mode === '3d') { const p = t.querySelector('[data-pmk="walkr"]'), r = C.rooms[S.walk.rid]; if (p && r) p.textContent = r.n } }
+function bar() { daylight(); miniMap(); roomSheet(); const t = document.querySelector('#tools'); if (t && S.walk && S.mode === '3d') { const p = t.querySelector('[data-pmk="walkr"]'), r = C.rooms[S.walk.rid]; if (p && r) p.textContent = r.n } }
+
+/** Mode d'emploi à l'entrée : quelques secondes, disparaît au premier geste. */
+function help() {
+  const st = document.getElementById('stage'); if (!st) return; document.getElementById('wkhelp')?.remove();
+  const touch = matchMedia('(pointer:coarse)').matches;
+  const d = document.createElement('div'); d.id = 'wkhelp'; d.className = 'wkhelp'; d.setAttribute('role', 'status');
+  d.innerHTML = `<b>Vous êtes dans la maison</b><ul><li><i>👆</i>Glissez pour regarder autour</li><li><i>👣</i>${touch ? 'Touchez le sol pour y aller' : 'Flèches ou Z Q S D pour avancer, ou cliquez sur le sol'}</li><li><i>🚪</i>Passez une porte, ou touchez une pièce sur le mini-plan</li></ul><small>Touchez l'écran pour commencer</small>`;
+  st.append(d);
+  const off = () => { d.classList.add('out'); setTimeout(() => d.remove(), 400); st.removeEventListener('pointerdown', off, true); removeEventListener('keydown', off, true) };
+  st.addEventListener('pointerdown', off, true); addEventListener('keydown', off, true); setTimeout(off, 5000);
+}
+/** Mini-plan cliquable du niveau visité, pièce courante en couleur. */
+function miniMap() {
+  const st = document.getElementById('stage'), r = S.walk && C.rooms[S.walk.rid]; if (!st || !r) return;
+  const rs = roomsOf(r.lvl).filter(x => x.type !== 'exterieur'); if (!rs.length) return;
+  const P = rs.map(x => ({ x, p: rpts(x) })), all = P.flatMap(o => o.p), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 || 1, h = Math.max(...ys) - y0 || 1, m = Math.max(w, h) * .04;
+  let el = document.getElementById('wkmap'); if (!el) { el = document.createElement('nav'); el.id = 'wkmap'; el.className = 'wkmap'; el.setAttribute('aria-label', 'Mini-plan : aller dans une pièce'); st.append(el) }
+  el.innerHTML = `<small>${esc(C.levels[r.lvl]?.n || '')}</small><svg viewBox="${x0 - m} ${y0 - m} ${w + 2 * m} ${h + 2 * m}">${P.map(({ x, p }) => `<polygon data-wgo="${esc(x.id)}" points="${p.map(q => q.join(',')).join(' ')}" class="${x.id === r.id ? 'on' : ''}" stroke-width="${Math.max(w, h) / 90}"><title>${esc(x.n)}</title></polygon>`).join('')}</svg>`;
+}
+let rsT = 0;
+/** Le panneau suit la pièce visitée (travaux prévus, finitions). */
+function roomSheet() {
+  if (S.phone || !S.walk) return; clearTimeout(rsT);
+  rsT = setTimeout(() => { if (!S.walk) return; const id = S.walk.rid; if (S.v.k === 'room' && S.v.id === id) return; S.v = { k: 'room', id }; import('./panels').then(m => m.sheet()) }, 250);
+}
+document.addEventListener('click', e => { const g = e.target.closest?.('[data-wgo]'); if (g && S.walk) walkTo(g.dataset.wgo) });
 
 /** Aller jusqu'au point touché du sol, en douceur. */
 function goTo(p) {

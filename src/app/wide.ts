@@ -1,0 +1,77 @@
+// @ts-nocheck
+/* Budget et Planning en pleine largeur sur ordinateur (audit, constat 13).
+   - au-delà de 1100 px de large (hors téléphone), ces onglets occupent toute la page comme le Dossier ;
+   - Budget : indicateurs, tableau par lot, paiements, export tableur ;
+   - Planning : frise (diagramme de Gantt) par lot, aujourd'hui marqué ; un clic ouvre la tâche. */
+import { C, S, esc, eur, fd, pd, end, tasks, meta } from './state';
+import { DAY, LOTS, STL, TODAY } from './ref';
+import { span } from './derive';
+import { budgetBlocks } from './pay';
+
+export const WIDE_V = ['planning', 'budget'];
+export const isWide = () => !S.phone && innerWidth >= 1100;
+/** La vue courante s'affiche-t-elle en pleine page ? (planning, budget, et une tâche ouverte depuis l'un d'eux) */
+export const widePage = (v = S.v) => isWide() && (WIDE_V.includes(v.k) || (v.k === 'task' && WIDE_V.includes(v.from?.k)) || v.k === 'board' || v.k === 'qty');
+
+const head = (kick, title, lead, act = '') => `<div class="wph"><div><p class="kick">${kick}</p><h2>${title}</h2>${lead ? `<p class="lead">${lead}</p>` : ''}</div><div class="wpa">${act}<button class="b s" data-go="maison">Voir la maison en 3D</button></div></div>`;
+
+// ------------------------------------------------------------------ budget
+export function vBudgetWide() {
+  const M = meta(), T = tasks(), tb = T.reduce((a, t) => a + (+t.b || 0), 0), ts = T.reduce((a, t) => a + (+t.s || 0), 0);
+  const mg = Math.round(tb * (+M.marge || 0) / 100), env = +M.env || 0, left = env - tb - mg, td = new Date(TODAY).toISOString().slice(0, 10);
+  const late = T.flatMap(t => (t.pay || []).filter(x => !x.p && x.d && x.d < td)), lateSum = late.reduce((a, x) => a + (+x.m || 0), 0);
+  const lots = Object.keys(LOTS).map(k => { const t = T.filter(x => (x.lot || 'autre') === k); return { k, n: t.length, b: t.reduce((a, x) => a + (+x.b || 0), 0), s: t.reduce((a, x) => a + (+x.s || 0), 0) } }).filter(l => l.b || l.n).sort((x, y) => y.b - x.b);
+  const kpi = (n, v, s = '', cls = '') => `<div class="kpi ${cls}"><span>${n}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`;
+  const aides = (M.aides || []).reduce((a, x) => a + (+x.m || 0), 0);
+  return `<div class="wpage">${head('Budget', !env ? 'Fixez votre enveloppe' : left >= 0 ? `${eur(left)} encore libres` : `${eur(-left)} de dépassement`, '', `<button class="b s" data-csv>Exporter (tableur)</button>`)}
+  <div class="kpis">${kpi('Enveloppe', env ? eur(env) : '—', env ? '' : 'à fixer ci-dessous')}${kpi('Payé', eur(ts), tb ? Math.round(ts / tb * 100) + ' % du prévu' : '')}${kpi('Reste à payer', eur(tb - ts), late.length ? `<b class="bad">${late.length} en retard · ${eur(lateSum)}</b>` : 'aucun retard')}${kpi('Imprévus', eur(mg), (+M.marge || 0) + ' % des travaux')}${kpi(left >= 0 ? 'Libre' : 'Dépassement', eur(Math.abs(left)), aides ? `+ ${eur(aides)} d'aides attendues` : '', left < 0 ? 'neg' : '')}</div>
+  <div class="wcols"><section class="wcard">
+   <h3>Par lot</h3>
+   ${lots.length ? `<table class="wtab"><thead><tr><th>Lot</th><th>Tâches</th><th class="n">Prévu</th><th class="n">Payé</th><th class="n">Reste</th><th class="pc">Avancement des paiements</th></tr></thead><tbody>
+   ${lots.map(l => `<tr data-lot="${l.k}"><td><span class="sw" style="--c:${LOTS[l.k].c}"></span>${LOTS[l.k].n}</td><td>${l.n}</td><td class="n">${eur(l.b)}</td><td class="n">${eur(l.s)}</td><td class="n">${eur(Math.max(0, l.b - l.s))}</td><td class="pc"><div class="wbar"><i style="width:${l.b ? Math.min(100, l.s / l.b * 100) : 0}%;--c:${LOTS[l.k].c}"></i></div></td></tr>`).join('')}
+   </tbody><tfoot><tr><td>Total</td><td>${T.length}</td><td class="n">${eur(tb)}</td><td class="n">${eur(ts)}</td><td class="n">${eur(tb - ts)}</td><td></td></tr></tfoot></table>` : '<p class="note">Aucune tâche chiffrée pour l\'instant : ajoutez un budget ou retenez un devis dans chaque tâche.</p>'}
+   <div class="fg"><label>Enveloppe totale (€)<input class="f" type="number" step="1000" min="0" data-mf="env" value="${esc(M.env)}"${S.ro ? ' disabled' : ''}></label><label>Imprévus (%)<input class="f" type="number" min="0" max="50" data-mf="marge" value="${esc(M.marge)}"${S.ro ? ' disabled' : ''}></label></div>
+   ${Object.keys(C.rooms).length ? '<button class="b s" data-goqty style="margin-top:12px">Estimer d\'après les quantités de la maquette</button>' : ''}
+   <h3>Aides attendues</h3>${(M.aides || []).map(a => `<div class="lr"><span>${esc(a.n)}<br><small>${esc(a.s)}</small></span><span class="v">${eur(a.m)}</span></div>`).join('') || '<p class="note">Aucune aide saisie.</p>'}
+   ${S.ro ? '' : `<details class="add"><summary>Ajouter une aide</summary><div class="fg"><label class="full">Nom<input class="f" id="ai-n" placeholder="MaPrimeRénov'"></label><label>Montant (€)<input class="f" id="ai-m" type="number" min="0" step="100"></label><label>Où en est-elle<input class="f" id="ai-s" placeholder="À demander"></label></div><button class="b s" data-aiadd style="margin-top:10px">Ajouter</button></details>`}
+   <p class="note">Montants d'aides indicatifs : vos droits dépendent de vos revenus et des travaux, à vérifier sur france-renov.gouv.fr.</p>
+  </section><section class="wcard">${budgetBlocks()}</section></div></div>`;
+}
+
+// ------------------------------------------------------------------ planning (Gantt)
+export function vPlanningWide(boardBtn) {
+  const T = tasks().sort((x, y) => pd(x.d) - pd(y.d));
+  if (!T.length) return `<div class="wpage">${head('Planning', 'Aucune tâche pour l\'instant', 'Ajoutez les travaux prévus : ils se placent sur la frise et dans les pièces.', S.ro ? '' : '<button class="b p s" data-new>Nouvelle tâche</button>')}${boardBtn()}</div>`;
+  let [a, b] = span(); const d0 = new Date(a); d0.setDate(1); a = +d0; const d1 = new Date(b); d1.setMonth(d1.getMonth() + 1, 1); b = +d1;
+  const pc = t => (t - a) / (b - a) * 100, last = Math.max(...T.map(end)), wk = Math.max(0, Math.ceil((last - TODAY) / (7 * DAY)));
+  const months = []; for (const m = new Date(a); +m < b; m.setMonth(m.getMonth() + 1)) months.push(+m);
+  const groups = Object.keys(LOTS).map(k => ({ k, t: T.filter(x => (x.lot || 'autre') === k) })).filter(g => g.t.length).sort((x, y) => pd(x.t[0].d) - pd(y.t[0].d));
+  const bar = t => { const L = LOTS[t.lot] || LOTS.autre, x = pc(pd(t.d)), w = Math.max(.8, pc(end(t)) - x), late = t.st !== 'done' && end(t) < TODAY;
+    return `<button class="gtr" data-task="${esc(t.id)}"><span class="gtl"><b>${esc(t.t)}</b><small>${esc(t.a || '')}${t.a ? ' · ' : ''}${fd(pd(t.d), { day: 'numeric', month: 'short' })} → ${fd(end(t), { day: 'numeric', month: 'short' })}</small></span><span class="gtk"><i class="gb ${esc(t.st)}${late ? ' late' : ''}" style="left:${x}%;width:${w}%;--c:${L.c}" title="${esc(t.t)} · ${STL[t.st] || ''}${late ? ' · en retard' : ''}"></i></span></button>` };
+  return `<div class="wpage">${head(`Du ${fd(Math.min(...T.map(t => pd(t.d))), { day: 'numeric', month: 'long' })} au ${fd(last, { day: 'numeric', month: 'long', year: 'numeric' })}`, wk ? `Encore ${wk} semaine${wk > 1 ? 's' : ''} de chantier` : 'Chantier terminé', '', S.ro ? '' : '<button class="b p s" data-new>Nouvelle tâche</button>')}
+  <div class="wcols w2">${boardBtn()}</div>
+  <section class="wcard gantt" aria-label="Frise des travaux">
+   <div class="gth"><span class="gtl">Tâche</span><span class="gtk">${months.map((m, i) => `<i style="left:${pc(m)}%;width:${pc(months[i + 1] || b) - pc(m)}%">${fd(m, { month: 'short' })}${new Date(m).getMonth() === 0 || i === 0 ? ' ' + new Date(m).getFullYear() : ''}</i>`).join('')}</span></div>
+   <div class="gbody" style="--today:${pc(TODAY).toFixed(2)}">${groups.map(g => `<div class="gg"><p class="ggh"><span class="sw" style="--c:${LOTS[g.k].c}"></span>${LOTS[g.k].n}</p>${g.t.map(bar).join('')}</div>`).join('')}</div>
+   <div class="gleg"><span><i class="gb todo" style="--c:#888"></i>À faire</span><span><i class="gb doing" style="--c:#888"></i>En cours</span><span><i class="gb done" style="--c:#888"></i>Fait</span><span><i class="gb late todo" style="--c:#888"></i>En retard</span><span><i class="gtd"></i>Aujourd'hui</span></div>
+  </section></div>`;
+}
+
+// ------------------------------------------------------------------ export tableur
+const cell = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s };
+const num = n => (Math.round((+n || 0) * 100) / 100).toString().replace('.', ',');
+export function exportCsv() {
+  const T = tasks().sort((x, y) => pd(x.d) - pd(y.d)), rows = [['Tâche', 'Lot', 'Artisan', 'Début', 'Fin', 'Statut', 'Prévu (€)', 'Payé (€)', 'Reste (€)', 'Paiement', 'Échéance', 'Montant (€)', 'Payé ?']];
+  for (const t of T) {
+    const base = [t.t, (LOTS[t.lot] || LOTS.autre).n, t.a || '', t.d || '', new Date(end(t)).toISOString().slice(0, 10), STL[t.st] || '', num(t.b), num(t.s), num((+t.b || 0) - (+t.s || 0))];
+    const P = t.pay || [];
+    if (!P.length) rows.push([...base, '', '', '', '']);
+    P.forEach((x, i) => rows.push([...(i ? base.map(() => '') : base), x.n || '', x.d || '', num(x.m), x.p ? 'oui' : 'non']));
+  }
+  const csv = '\ufeff' + rows.map(r => r.map(cell).join(';')).join('\r\n'), name = (meta().name || 'ma-maison').replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase();
+  const u = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), l = document.createElement('a');
+  l.href = u; l.download = `${name}-budget.csv`; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000);
+}
+document.addEventListener('click', e => { if (e.target.closest?.('[data-csv]')) exportCsv() });
+let wasWide = null;
+addEventListener('resize', () => { const w = isWide(); if (wasWide !== null && w !== wasWide && (WIDE_V.includes(S.v.k) || S.v.k === 'task')) import('./panels').then(m => m.sheet()); wasWide = w });

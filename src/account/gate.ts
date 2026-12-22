@@ -465,6 +465,7 @@ function card(h: Summary, signedIn = true) {
     <p class="hfacts">${facts}</p>
     ${h.tasks ? `<div class="hprog" role="img" aria-label="${h.tasks_done} tâches terminées sur ${h.tasks}"><span style="width:${done}%"></span><span class="doing" style="width:${doing}%"></span></div>
     <p class="hfacts">${plural(h.tasks_done, 'tâche')} terminée${h.tasks_done > 1 ? 's' : ''} sur ${h.tasks}${h.budget ? ` · ${eur(h.budget)} prévus` : ''}${h.spent ? `, ${eur(h.spent)} dépensés` : ''}</p>` : '<p class="hfacts">Pas encore de travaux planifiés</p>'}
+    <p class="hgo"><button class="b s p" data-open>${h.rooms ? 'Continuer' : 'Commencer le plan'}</button></p>
     <p class="hfoot">${dev ? '<span class="hrole">Sur cet appareil</span> sans sauvegarde en ligne ni partage' : `${own ? '' : `<span class="hrole">${ROLES[h.role].n}</span>${h.owner_email ? ` chez ${esc(h.owner_email)} · ` : ' · '}`}${h.members > 1 ? plural(h.members, 'membre') + ' · ' : ''}modifiée ${ago(h.updated_at)}`}</p>
    </div>
    <div class="hmenu" hidden>
@@ -498,18 +499,18 @@ async function homeScreen(email: string | null, msg = '') {
   const devs = await localHouses();
   const n = mine.length + devs.length;
   show(`<header class="hbar"><div class="glogo">${logo}<span>Ma Réno</span></div>
-   <div class="hme">${email ? `<button class="b s hadmb" data-admin title="Administration" aria-label="Administration" hidden>Administration</button><span>${esc(email)}</span><button class="glink" data-out>Se déconnecter</button>` : '<button class="b s p" data-login>Se connecter</button>'}</div></header>
+   <div class="hme">${email ? `<button class="b s hadmb" data-admin title="Administration" aria-label="Administration" hidden>Administration</button><span>${esc(email)}</span><button class="glink" data-out>Se déconnecter</button>` : '<button class="b s" data-login>J\'ai un compte</button>'}</div></header>
   <div class="hwrap">
    <h1>Mes maisons</h1>
    <p class="lead">${n || shared.length ? `${plural(n, 'maison')} à vous${shared.length ? `, ${shared.length} partagée${shared.length > 1 ? 's' : ''} avec vous` : ''}.` : 'Créez votre première maison pour commencer.'}</p>
    <p class="gmsg" role="alert" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
-   ${email ? '' : `<div class="hacc"><div><b>Sans compte, votre maison reste dans ce navigateur.</b> Avec un compte, elle est sauvegardée en ligne, sur votre téléphone comme sur votre ordinateur, et vous pouvez la partager. Ma Réno est en accès anticipé : les comptes sont ouverts sur invitation.</div><button class="b p s" data-login>Se connecter</button></div>`}
    <div class="hgrid">
     ${mine.map((h) => card(h)).join('')}
     ${devs.map((d) => card(d, !!email)).join('')}
     ${exampleCard()}
-    <button class="hnew" data-new><span aria-hidden="true">+</span><b>Nouvelle maison</b><small>${email ? 'Un plan, des travaux, un budget' : 'Un nom, un premier niveau, et c\'est parti'}</small></button>
+    <article class="hnew"><div class="hnewi" aria-hidden="true">+</div><b>Nouvelle maison</b><small>Un nom, puis votre première pièce : environ 2 minutes. Le plan, les travaux et le budget suivent.</small><button class="b p" data-new>Créer une maison</button></article>
    </div>
+   ${email ? '' : `<p class="note hsave">Sans compte, vos maisons restent dans ce navigateur : pensez de temps en temps à « Télécharger une copie » (pastille d'enregistrement, en haut d'une maison). Les comptes (sauvegarde en ligne, partage) sont ouverts sur invitation.</p>`}
    ${shared.length ? `<h2>Partagées avec moi</h2><div class="hgrid">${shared.map((h) => card(h)).join('')}</div>` : ''}
    ${email ? `<p class="note">Pour rejoindre la maison de quelqu'un, ouvrez le lien d'invitation qu'il vous a envoyé.</p>` : ''}
   </div>`, { page: true });
@@ -744,7 +745,7 @@ async function adminScreen(email: string) {
   const { data } = await apiInvite('GET');
   if (!data?.admin) return homeScreen(email);
   show(`<header class="hbar"><div class="glogo">${logo}<span>Ma Réno</span></div>
-   <div class="hme"><button class="b s" data-homeb>← Mes maisons</button><span>${esc(email)}</span><button class="glink" data-out>Se déconnecter</button></div></header>
+   <div class="hme"><button class="b s hback" data-homeb aria-label="Mes maisons"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Mes maisons</span></button><span>${esc(email)}</span><button class="glink" data-out>Se déconnecter</button></div></header>
   <div class="hwrap"><h1>Administration</h1><p class="lead">Accès anticipé : invitez des personnes et gérez leurs comptes.</p><div data-adm></div></div>`, { page: true });
   root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', signOut);
   root!.querySelector<HTMLElement>('[data-homeb]')!.onclick = () => homeScreen(email);
@@ -775,6 +776,7 @@ async function adminInvite() {
 }
 
 type AdmUser = { id: string; email: string; name: string; admin: boolean; status: 'invited' | 'active' | 'suspended'; invited_at: string; last_sign_in_at: string | null; houses: number | null; shared: number | null };
+let uQ = '', uF = '';
 const STATUS = { invited: 'Invitation envoyée', active: 'Actif', suspended: 'Suspendu' };
 const dateFr = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -789,13 +791,31 @@ async function usersList(el: HTMLElement) {
      <span class="umeta"><i class="ust ${u.status}">${u.admin ? 'Administrateur' : STATUS[u.status]}</i>
       invité le ${dateFr(u.invited_at)} · ${u.last_sign_in_at ? 'connecté ' + ago(u.last_sign_in_at) : 'jamais connecté'} · ${u.houses == null ? `<span title="${esc(data.houses_error ?? '')}">maisons inconnues</span>` : plural(u.houses, 'maison') + (u.shared ? `, ${u.shared} partagée${u.shared > 1 ? 's' : ''}` : '')}</span></div>
     <div class="uact">
-     ${u.status === 'invited' ? '<button class="glink" data-u="resend">Renvoyer</button>' : ''}
-     <button class="glink" data-u="edit">Modifier</button>
-     ${u.admin || u.id === data.me ? '' : `<button class="glink" data-u="${u.status === 'suspended' ? 'restore' : 'suspend'}">${u.status === 'suspended' ? 'Réactiver' : 'Suspendre'}</button>
-     <button class="glink danger" data-u="delete">Supprimer</button>`}
+     ${u.status === 'invited' ? '<button class="b s" data-u="resend">Renvoyer</button>' : u.status === 'suspended' && !u.admin ? '<button class="b s" data-u="restore">Réactiver</button>' : '<button class="b s" data-u="edit">Modifier</button>'}
+     <details class="umore"><summary aria-label="Autres actions pour ${esc(u.email)}">⋯</summary><div class="umenu">
+      ${u.status === 'invited' || u.status === 'suspended' ? '<button data-u="edit">Modifier</button>' : ''}
+      ${u.admin || u.id === data.me ? '' : `${u.status === 'suspended' ? '' : '<button data-u="suspend">Suspendre</button>'}<button class="danger" data-u="delete">Supprimer…</button>`}
+     </div></details>
     </div>
     <p class="imsg umsg" role="status" hidden></p></div>`;
-  el.innerHTML = `<h3>${plural(users.length, 'compte')}</h3>${users.map(row).join('')}`;
+  const cnt = (k: string) => users.filter((u) => u.status === k).length;
+  el.innerHTML = `<div class="uhead"><h3>${plural(users.length, 'compte')}</h3>
+   <input class="f usearch" type="search" placeholder="Rechercher un nom ou un e-mail" aria-label="Rechercher un compte" value="${esc(uQ)}">
+   <div class="ufil" role="group" aria-label="Filtrer par statut">${[['', 'Tous', users.length], ['invited', 'Invitation envoyée', cnt('invited')], ['active', 'Actifs', cnt('active')], ['suspended', 'Suspendus', cnt('suspended')]].filter((x) => !x[0] || x[2]).map(([k, n, c]) => `<button class="ufb" data-ufil="${k}" aria-pressed="${uF === k}">${n} <small>${c}</small></button>`).join('')}</div></div>
+   <div class="ulst">${users.map(row).join('')}</div><p class="note unone" hidden>Aucun compte ne correspond.</p>`;
+  const apply = () => {
+    const q = uQ.trim().toLowerCase();
+    let n = 0;
+    el.querySelectorAll<HTMLElement>('.urow').forEach((r) => {
+      const u = users.find((x) => x.id === r.dataset.uid)!;
+      const ok = (!uF || u.status === uF) && (!q || (u.email + ' ' + (u.name || '')).toLowerCase().includes(q));
+      r.hidden = !ok; if (ok) n++;
+    });
+    el.querySelector<HTMLElement>('.unone')!.hidden = n > 0;
+  };
+  el.querySelector<HTMLInputElement>('.usearch')!.oninput = (e) => { uQ = (e.target as HTMLInputElement).value; apply(); };
+  el.querySelectorAll<HTMLElement>('[data-ufil]').forEach((b) => (b.onclick = () => { uF = b.dataset.ufil!; el.querySelectorAll('[data-ufil]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); apply(); }));
+  apply();
   const ERR: Record<string, string> = { exists: 'Cette adresse est déjà utilisée par un autre compte.', email: 'Adresse e-mail invalide.', rate: "Trop d'e-mails envoyés : réessayez dans une heure.", self: "Impossible sur un compte administrateur (son adresse se change dans ADMIN_EMAILS, sur Vercel).", active: 'Ce compte est déjà actif.', notfound: "Ce compte n'existe plus." };
   const act = async (r: HTMLElement, body: object, okMsg: string) => {
     const msg = r.querySelector<HTMLElement>('.umsg')!;
@@ -865,6 +885,11 @@ export async function accountMenu() {
   shareScreen(mode, hide, 'Pour renommer, supprimer ou quitter cette maison : page « Mes maisons ».');
 }
 
+const RDET: Record<string, { can: string; no: string; ex: string }> = {
+  coproprietaire: { can: 'Modifie tout : plan, travaux, budget. Peut inviter.', no: 'Ne peut pas supprimer la maison.', ex: 'Votre conjoint, un associé' },
+  artisan: { can: 'Voit tout, met à jour l\'avancement des tâches.', no: 'Ne modifie ni le plan ni le budget.', ex: 'L\'électricien, le plombier, le maître d\'œuvre' },
+  lecteur: { can: 'Voit le plan, la 3D et le planning.', no: 'Ne modifie rien.', ex: 'Un proche, la banque, un futur acheteur' },
+};
 /** Partage d'une maison : lien d'invitation et membres. Ouvert depuis l'accueil ou depuis la maison. */
 function shareScreen(m: { house: string; name: string; role: Role; email: string }, onClose: () => void, foot = '') {
   const canInvite = m.role === 'proprietaire' || m.role === 'coproprietaire';
@@ -883,12 +908,13 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
   <p class="lead">Vous êtes <b>${ROLES[m.role].n.toLowerCase()}</b> : ${ROLES[m.role].d.toLowerCase()}.</p>
   ${canInvite ? `<h2>Inviter quelqu'un</h2>
    <form class="gmail" novalidate><input class="f" type="email" name="email" placeholder="adresse@exemple.fr" autocomplete="off" aria-label="E-mail de la personne">
-   <div class="ginv"><select class="f" id="g-role" aria-label="Rôle de la personne invitée">
+   <fieldset class="groles"><legend>Ce que cette personne pourra faire</legend>
     ${(['coproprietaire', 'artisan', 'lecteur'] as Role[]).filter((r) => r !== 'coproprietaire' || m.role === 'proprietaire')
-      .map((r) => `<option value="${r}" ${r === 'artisan' ? 'selected' : ''}>${ROLES[r].n} — ${ROLES[r].d.toLowerCase()}</option>`).join('')}
-   </select><button class="b p s" type="submit" data-send>Partager</button></div></form>
+      .map((r) => `<label class="grole"><input type="radio" name="g-role" value="${r}" ${r === 'artisan' ? 'checked' : ''}><span><b>${ROLES[r].n}</b><small>${RDET[r].can}</small><small class="no">${RDET[r].no}</small><em>${RDET[r].ex}</em></span></label>`).join('')}
+   </fieldset>
+   <button class="b p w" type="submit" data-send>Envoyer l'invitation par e-mail</button></form>
    <p class="imsg" id="g-sent" role="status" hidden></p>
-   <button class="glink" data-inv>Ou créer un lien d'invitation à envoyer vous-même</button>
+   <button class="glink" data-inv>Préférez envoyer vous-même un lien (SMS, messagerie) ?</button>
    <div id="g-link"></div>` : ''}
   <h2>Membres</h2><ul class="glist mem" id="g-mem"><li class="note">Chargement…</li></ul>
   <p class="gmsg" role="alert" hidden></p>
@@ -899,7 +925,7 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
   const mf = root!.querySelector<HTMLFormElement>('.gmail');
   if (mf) mf.onsubmit = async (e) => {
     e.preventDefault();
-    const inp = mf.email as HTMLInputElement, email = inp.value.trim(), role = $<HTMLSelectElement>('#g-role').value as Role;
+    const inp = mf.email as HTMLInputElement, email = inp.value.trim(), role = (root!.querySelector<HTMLInputElement>('[name=g-role]:checked')?.value || 'artisan') as Role;
     const out = $('#g-sent'), tell = (t: string, ok = false) => { out.textContent = t; out.classList.toggle('ok', ok); out.hidden = !t; };
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return tell('Adresse e-mail invalide.');
     const btn = $<HTMLButtonElement>('[data-send]');
@@ -926,7 +952,7 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
       ?? (st === 0 ? 'Pas de connexion internet.' : 'Le partage a échoué' + (r.message ? ' : ' + r.message : '.')));
   };
   root!.querySelector<HTMLElement>('[data-inv]')?.addEventListener('click', async () => {
-    const role = $<HTMLSelectElement>('#g-role').value;
+    const role = (root!.querySelector<HTMLInputElement>('[name=g-role]:checked')?.value || 'artisan');
     const { data, error } = await sb!.from('invites').insert({ house_id: m.house, role }).select('code').single();
     if (error || !data) return say("Le lien n'a pas pu être créé.");
     const url = `${location.origin}${location.pathname}?invite=${data.code}`;
@@ -981,3 +1007,8 @@ async function members(house: string, myRole: Role) {
     };
   }));
 }
+// menus « ⋯ » de l'administration : un seul ouvert, fermé par un clic ailleurs
+document.addEventListener('click', (e) => {
+  const d = (e.target as HTMLElement).closest?.('details.umore');
+  document.querySelectorAll<HTMLDetailsElement>('details.umore[open]').forEach((x) => { if (x !== d) x.open = false; });
+});

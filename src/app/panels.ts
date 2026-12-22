@@ -35,6 +35,7 @@ import { toast, histUi } from './save';
 import { loaderHtml } from './loader';
 import { seen, stepsBlock } from './steps';
 import { afterPhoneSheet, measReview, phoneSheet } from './phone';
+import { vBudgetWide, vPlanningWide, widePage } from './wide';
 import { tip, vGloss } from './gloss';
 import { V } from './vars';
 import { vWall, vSide } from './walls';
@@ -205,14 +206,13 @@ export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.f
  lbl=f?.k==='room'?C.rooms[f.id]?.n||'Retour':f?.k==='planning'?'Planning':f?.k==='budget'?'Budget':'Maison';
  const byL=levels().map(l=>({l,rs:roomsOf(l.id)})).filter(x=>x.rs.length);
  return`${crumb(esc(lbl),esc(t.t||'Tâche'))}<p class="kick">${(LOTS[t.lot]||LOTS.autre).n}</p>
- <input class="tt" id="e-t" data-f="t" value="${esc(t.t)}" aria-label="Intitulé de la tâche">
+ <textarea class="tt" id="e-t" data-f="t" rows="1" aria-label="Intitulé de la tâche"${S.ro?' disabled':''}>${esc(t.t)}</textarea>
  <div class="seg3">${['todo','doing','done'].map(s=>`<button class="${s}" data-st="${s}" aria-pressed="${t.st===s}">${s==='done'?'Terminé':STL[s]}</button>`).join('')}</div>
  <div class="fg">
   <label>Début<input class="f" type="date" data-f="d" value="${esc(t.d)}"></label>
   <label>Durée (semaines)<input class="f" type="number" data-f="w" min="1" max="104" value="${esc(t.w)}"></label>
   <label>Budget prévu (€)<input class="f" type="number" data-f="b" min="0" step="100" value="${esc(t.b)}"${retained(t)?' disabled title="Fixé par le devis retenu"':''}></label>
-  <label>Déjà payé (€)<input class="f" type="number" data-f="s" min="0" step="100" value="${esc(t.s)}"${(t.pay||[]).length?' disabled title="Somme des paiements cochés"':''}></label>
-  <label><span>Lot (corps de métier)${tip('lot')}</span><select class="f" data-f="lot">${opt(LOTS,t.lot)}</select></label>
+${(t.pay||[]).length?'':`  <label>Déjà payé (€)<input class="f" type="number" data-f="s" min="0" step="100" value="${esc(t.s)}"></label>\n`}  <label><span>Lot (corps de métier)${tip('lot')}</span><select class="f" data-f="lot">${opt(LOTS,t.lot)}</select></label>
   <label>Artisan<input class="f" data-f="a" value="${esc(t.a)}"></label>
  </div>
  ${(t.pics||[]).length?`<h3 style="font-size:16px">Photos du chantier (${t.pics.length})</h3><div class="ppics">${t.pics.map(p=>`<button class="ppic" data-mphoto="${esc(p.id)}" aria-label="Ouvrir la photo"><img alt="" data-blob="${esc(p.id)}"></button>`).join('')}</div><p class="note">Prises depuis le téléphone, en mode chantier.</p>`:''}
@@ -221,7 +221,9 @@ export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.f
  ${byL.map(({l,rs})=>`<p class="note" style="margin:10px 0 6px">${esc(l.n)}</p><div class="rt">${rs.map(r=>`<button data-rt="${esc(r.id)}" aria-pressed="${(t.rooms||[]).includes(r.id)}">${esc(r.n)}</button>`).join('')}</div>`).join('')||'<p class="note">Tracez des pièces sur le plan pour les rattacher.</p>'}
  <p class="note">Fin prévue le ${fd(end(t),{day:'numeric',month:'long',year:'numeric'})}. Chaque changement est enregistré tout de suite.</p>
  <button class="del" data-del="${esc(t.id)}">Supprimer cette tâche</button>`}
-const boardBtn=()=>{const T=tickets(),d=T.filter(isDone).length,b=T.filter(x=>x.blk).length;return`<button class="big" data-goboard><span>Suivi des travaux${b?` · <b style="color:#d8322a">${b} bloqué${b>1?'s':''}</b>`:''}</span><b>${T.length?`${d} / ${T.length}`:'—'}</b><small>${T.length?'éléments terminés':'portes, murs, poutres avec des travaux'}</small></button>`};
+const boardBtn=()=>{const T=tickets(),d=T.filter(isDone).length,b=T.filter(x=>x.blk).length,K=tasks(),kd=K.filter(x=>x.st==='done').length,kc=K.filter(x=>x.st==='doing').length;
+ return`${K.length?`<div class="big" role="group" aria-label="Avancement des tâches"><span>Avancement des travaux</span><b>${kd} tâche${kd>1?'s':''} terminée${kd>1?'s':''} sur ${K.length}</b><div class="prog two" aria-hidden="true"><i style="width:${kd/K.length*100}%"></i><i class="c" style="width:${kc/K.length*100}%"></i></div><small>${kc} en cours · ${K.length-kd-kc} à venir</small></div>`:''}
+ <button class="lnkrow" data-goboard><span><b>Suivi des ouvrages posés</b><small>portes, fenêtres, murs, poutres${b?` · <em class="bad">${b} bloqué${b>1?'s':''}</em>`:''}</small></span><b>${T.length?`${d} / ${T.length} posés`:'—'}</b><i aria-hidden="true">›</i></button>`};
 export function vPlanning(){const T=tasks().sort((x,y)=>pd(x.d)-pd(y.d));
  if(!T.length)return`<p class="kick">Planning</p><h2>Aucune tâche pour l'instant</h2><p class="lead">Ajoutez les travaux prévus : ils se placent sur la frise et dans les pièces.</p><button class="b p w" data-new>Nouvelle tâche</button>${boardBtn()}`;
  const[a,b]=span(),pc=t=>(t-a)/(b-a)*100,last=Math.max(...T.map(end)),wk=Math.max(0,Math.ceil((last-TODAY)/(7*DAY)));
@@ -247,14 +249,14 @@ export function vBudget(){const M=meta(),{tb,ts}=totals(),mg=Math.round(tb*(+M.m
 
 export function sheet(){
  const sc=$('#sc');if(!S.ready){sc.innerHTML='<div class="skel" aria-hidden="true"><i style="width:30%"></i><i class="skt" style="width:70%"></i><i style="width:85%"></i><i style="width:60%"></i><i class="skb"></i><i class="skb"></i></div>';return}
- const v=S.v;let h;$('#app').classList.toggle('dos',v.k==='dossier');
+ const v=S.v;let h;const WP=widePage(v);$('#app').classList.toggle('dos',v.k==='dossier'||WP);$('#app').classList.toggle('wide',WP);
  {const ph=phoneSheet(v);if(ph!=null){sc.innerHTML=banner()+ph;$('#bname').textContent=meta().name||'Ma maison';afterPhoneSheet();return}}
  if(!levels().length&&v.k!=='planning'&&v.k!=='budget')h=vStart();
  else if(v.k==='task')h=vTask(v.id);
- else if(v.k==='planning')h=vPlanning();
+ else if(v.k==='planning')h=WP?vPlanningWide(boardBtn):vPlanning();
  else if(v.k==='board')h=crumb('Planning','Suivi des travaux')+vBoard();
  else if(v.k==='wfcfg')h=(v.from&&v.from.k==='board'?crumb('Suivi des travaux','Étapes du suivi'):back('Retour'))+vWfCfg();
- else if(v.k==='budget')h=vBudget();
+ else if(v.k==='budget')h=WP?vBudgetWide():vBudget();
  else if(v.k==='qty')h=crumb('Budget','Quantités et estimation')+vQty();
  else if(v.k==='fiche')h=vFiche();
  else if(v.k==='gloss')h=back('Retour')+vGloss();
@@ -321,3 +323,8 @@ addEventListener('pointerup',()=>{if(!V.sheetPress)return;setTimeout(()=>{V.shee
 addEventListener('pointercancel',()=>{V.sheetPress=false},true);
 $('#sheet').addEventListener('focusout',()=>setTimeout(()=>{if(V.sheetDirty&&!$('#sheet').contains(document.activeElement)){V.sheetDirty=false;sheet()}},0));
 }
+// titre de tâche sur plusieurs lignes : hauteur ajustée au texte (navigateurs sans field-sizing)
+const fitTt=el=>{if(!CSS.supports?.('field-sizing','content')){el.style.height='auto';el.style.height=el.scrollHeight+'px'}};
+document.addEventListener('input',e=>{if(e.target.matches?.('textarea.tt'))fitTt(e.target)});
+new MutationObserver(()=>document.querySelectorAll('textarea.tt').forEach(fitTt)).observe(document.getElementById('sheet')||document.body,{childList:true});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('textarea.tt')){e.preventDefault();e.target.blur()}});

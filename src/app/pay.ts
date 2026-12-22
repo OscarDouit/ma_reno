@@ -63,7 +63,9 @@ async function openFile(id) {
 export function taskBlocks(t) {
   const ro = S.ro ? ' disabled' : '', dv = t.dv || [], pay = (t.pay || []).slice().sort((a, b) => (a.d || '').localeCompare(b.d || '')), r = retained(t);
   const lo = dv.length ? Math.min(...dv.map(x => +x.m || 0)) : 0, td = today();
-  let h = `<h3 style="font-size:16px">Devis</h3>`;
+  const T0 = r ? +r.m || 0 : +t.b || 0, P0 = (t.pay || []).length ? paidSum(t) : +t.s || 0;
+  let h = T0 || P0 ? `<div class="facts f3 tsum"><div><b>${eur(T0)}</b><span>Prévu</span></div><div><b>${eur(P0)}</b><span>Payé</span></div><div><b>${eur(Math.max(0, T0 - P0))}</b><span>Reste</span></div></div>` : '';
+  h += `<h3 style="font-size:16px">Devis</h3>`;
   if (dv.length) h += `<div class="dvg">${dv.map(x => {
     const exp = x.v && x.v < td && !x.ok;
     return `<div class="pdv${x.ok ? ' on' : ''}"><button class="dvr${x.ok ? ' on' : ''}" data-tdvok="${esc(x.id)}" aria-pressed="${!!x.ok}"${ro}><span class="ck"></span><span class="n">${esc(x.a || 'Artisan')}<small>${dv.length > 1 ? (+x.m === lo ? 'Le moins cher' : '+' + eur(x.m - lo)) + ' · ' : ''}reçu ${fdl(x.d)}${x.v ? ` · ${exp ? 'expiré' : 'valable'} jusqu'au ${fdl(x.v)}` : ''}</small></span><span class="m">${eur(x.m)}</span></button><button class="px" data-tdvdel="${esc(x.id)}" title="Supprimer ce devis" aria-label="Supprimer ce devis"${ro}>×</button></div>${files(t, 'dv', x, 'Joindre le devis')}` }).join('')}</div>
@@ -79,7 +81,7 @@ export function taskBlocks(t) {
     if (tot && Math.abs(pl - tot) > 1) h += `<p class="note warn">L'échéancier fait ${eur(pl)} pour ${r ? 'un devis retenu' : 'un budget'} de ${eur(tot)} : ${pl > tot ? 'supplément ou avenant à vérifier' : 'il manque ' + eur(tot - pl)}.</p>`;
   } else h += `<p class="note">Aucun paiement prévu.${tot ? '' : ' Retenez un devis ou fixez un budget pour créer un échéancier type.'}</p>`;
   if (!S.ro) {
-    h += `<div class="row2">${tot ? `<button class="b" data-tsched>${pay.length ? 'Refaire' : 'Créer'} l'échéancier type</button>` : ''}<button class="b" data-tpaynew>Ajouter un paiement</button></div>`;
+    h += `<div class="row2">${tot ? `<button class="b" data-tsched>${pay.length ? 'Refaire l\'échéancier' : 'Échéancier type'}</button>` : ''}<button class="b" data-tpaynew>+ Paiement</button></div>`;
     if (tot) h += `<p class="note">Échéancier type : acompte de 30 % à la signature, 40 % à mi-chantier, solde de 30 % à la fin. Modifiez libellés, dates et montants à votre guise ; pour garder 5 % jusqu'à la levée des réserves, ajoutez une ligne « Retenue de garantie ».</p>`;
   }
   return h;

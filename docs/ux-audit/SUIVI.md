@@ -22,14 +22,17 @@ Statuts : à faire · en cours · fait (avec le commit).
 | 6 | Démarrage guidé, « Vos premiers pas » | 2 | fait : « Comment voulez-vous commencer ? », liste de 5 étapes cochées automatiquement, panneaux et calques masqués tant qu'il n'y a pas de pièce |
 | 8 | Barre d'outils libellée et regroupée | 2 | fait : Sélection/Déplacer/Plusieurs · Dessiner · Poser · Mesurer (menu Mètre/Cote avec raccourcis) · Décalquer un plan ; repli dans « Plus » |
 | 9 | Vocabulaire expliqué | 2 | fait : Aujourd'hui / Après travaux, Mur porteur, « Que prévoyez-vous ? » (statut et état fusionnés), bulles « ? », glossaire « Les mots du bâtiment » |
-| 12 | Avancement unifié | 3 | à faire |
-| 13 | Planning et budget en pleine largeur | 3 | à faire |
-| 16b | Partage : cartes de rôle | 3 | à faire |
-| 17 | Fiche tâche | 3 | à faire |
-| 18 | « Mes maisons » : appel à la connexion, état vide | 3 | à faire |
-| 19 | Système visuel unifié | 3 | à faire |
-| 21 | Visite 3D guidée | 3 | à faire |
-| 22 | Administration | 3 | à faire |
-| 23 | Dossier d'urbanisme aligné | 3 | à faire |
-| 24 | Menu du compte | 3 | à faire |
+| 12 | Avancement unifié | 3 | fait : encart principal = tâches (terminées, en cours, à venir) ; « Suivi des ouvrages posés » en ligne secondaire |
+| 13 | Planning et budget en pleine largeur | 3 | fait (≥ 1100 px) : indicateurs, tableau par lot, paiements, export tableur (CSV) ; frise (Gantt) par lot avec aujourd'hui et retards ; tâche ouverte en pleine page. Reste : vignette 3D liée au survol d'un lot |
+| 16b | Partage : cartes de rôle | 3 | fait : 3 cartes (peut / ne peut pas / exemple), bouton unique « Envoyer l'invitation par e-mail », lien en option |
+| 17 | Fiche tâche | 3 | fait : titre sur plusieurs lignes, résumé Prévu / Payé / Reste, « Déjà payé » masqué quand il y a des paiements, boutons courts |
+| 18 | « Mes maisons » : appel à la connexion, état vide | 3 | fait : un seul « J'ai un compte », rappel court en bas, carte « Nouvelle maison » avec bouton et promesse, bouton « Continuer » sur chaque carte |
+| 19 | Système visuel unifié | 3 | fait : système documenté en tête de styles.css (4 boutons, statuts, échelles), jetons --ok/--bad/--t1…/--s1…, un seul style de lien, rouges unifiés, bleu du Dossier retiré, « Tout » n'est plus noir |
+| 21 | Visite 3D guidée | 3 | fait : mode d'emploi à l'entrée, mini-plan cliquable, panneau qui suit la pièce visitée |
+| 22 | Administration | 3 | fait : une action principale par ligne, menu ⋯ (Suspendre, Supprimer), recherche, filtres par statut, retour compact sur téléphone |
+| 23 | Dossier d'urbanisme aligné | 3 | fait : verdict en carte encre, « Pourquoi ? » dépliable, codes DPC expliqués, « À préparer » neutre, étapes auto expliquées, vocabulaire Aujourd'hui / Après travaux |
+| 24 | Menu du compte | 3 | fait : bouton « Partager » dans l'en-tête (propriétaire, co-propriétaire), flèche ⌄ sur le nom de la maison |
 | — | Conception tactile iPad, revue des mesures relevées | 3 | à faire |
+
+
+Tablette (vague 3) : en paysage, Budget et Planning passent en pleine largeur ; cibles tactiles d'au moins 44 px dans les barres ; nom de maison tronqué proprement. Vérifié en simulation iPad Pro 11 (portrait et paysage).
