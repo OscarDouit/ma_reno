@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Nouveau mot de passe Ma Réno</title>
+</head>
+<body style="margin:0;padding:0;background:#f4f3ef;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#f4f3ef;">Choisissez un nouveau mot de passe pour votre compte Ma Réno.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f3ef;">
+ <tr><td align="center" style="padding:32px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+   <tr><td style="padding:0 4px 20px 4px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+     <td style="vertical-align:middle;"><img src="{{ .SiteURL }}/icon-192.png" width="36" height="36" alt="" style="display:block;border:0;border-radius:9px;"></td>
+     <td style="vertical-align:middle;padding-left:10px;font-family:Helvetica,Arial,sans-serif;font-size:19px;font-weight:800;color:#16171b;letter-spacing:-.2px;">Ma Réno</td>
+    </tr></table>
+   </td></tr>
+   <tr><td style="background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 1px 0 rgba(0,0,0,.06);">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+     <tr><td style="height:6px;line-height:6px;font-size:0;background:#16171b;">&nbsp;</td></tr>
+     <tr><td style="padding:34px 36px 8px 36px;font-family:Helvetica,Arial,sans-serif;">
+      <h1 style="margin:0 0 10px 0;font-size:26px;line-height:1.2;font-weight:800;color:#16171b;letter-spacing:-.4px;">Nouveau mot de passe</h1>
+      <p style="margin:0;font-size:16px;line-height:1.55;color:#3d4048;">Vous avez demandé à changer le mot de passe du compte <b style="color:#16171b;">{{ .Email }}</b>. Cliquez sur le bouton pour en choisir un nouveau.</p>
+     </td></tr>
+     <tr><td style="padding:26px 36px 8px 36px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+       <td style="border-radius:10px;background:#ff5b1f;">
+        <a href="{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=recovery" style="display:inline-block;padding:14px 26px;font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">Choisir un nouveau mot de passe&nbsp;&nbsp;→</a>
+       </td>
+      </tr></table>
+     </td></tr>
+     <tr><td style="padding:22px 36px 0 36px;font-family:Helvetica,Arial,sans-serif;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:#f4f3ef;border-radius:10px;padding:14px 16px;font-size:14px;line-height:1.5;color:#3d4048;">
+       <b style="color:#16171b;">Vous n'avez rien demandé ?</b> Ignorez cet e-mail : votre mot de passe actuel reste valable et personne n'a accès à votre compte.
+      </td></tr></table>
+     </td></tr>
+     <tr><td style="padding:24px 36px 32px 36px;font-family:Helvetica,Arial,sans-serif;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-top:1px solid #e7e5e0;padding-top:18px;font-size:13px;line-height:1.5;color:#61646d;">
+       Le bouton ne marche pas ? Copiez ce lien dans votre navigateur :<br>
+       <a href="{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=recovery" style="color:#ff5b1f;word-break:break-all;">{{ .SiteURL }}/?token_hash={{ .TokenHash }}&amp;type=recovery</a><br><br>
+       Ce lien ne sert qu'une fois et n'est valable que pour une durée limitée.
+      </td></tr></table>
+     </td></tr>
+    </table>
+   </td></tr>
+   <tr><td style="padding:20px 8px 0 8px;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#8a8d95;text-align:center;">
+    Ma Réno · le suivi des travaux de votre maison
+   </td></tr>
+  </table>
+ </td></tr>
+</table>
+</body>
+</html>

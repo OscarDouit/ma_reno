@@ -39,7 +39,7 @@ Voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   1. Supabase → Authentication → Sign In / Providers : décocher « Allow new users to sign up » (les invitations restent possibles).
   2. Vercel → Settings → Environment Variables : `ADMIN_EMAILS` (vos adresses, séparées par des virgules) et `SUPABASE_SERVICE_ROLE_KEY` (clé secrète Supabase, jamais dans le code ni dans une variable `VITE_`), puis redéployer.
   3. Supabase → Authentication → URL Configuration : l'adresse du site dans « Redirect URLs » (ex. `https://mareno-tau.vercel.app/**`).
-  4. Facultatif, conseillé : dans les modèles d'e-mail « Invite user » et « Reset password », remplacer le lien par `{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=invite` (ou `type=recovery`) : le lien marche alors même ouvert dans un autre navigateur.
+  4. Facultatif, conseillé (SMTP personnalisé requis) : coller les modèles de `docs/emails/` (invite.html, recovery.html) dans « Invite user » et « Reset password » ; ils utilisent le lien `{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=invite` (ou `type=recovery`) : le lien marche alors même ouvert dans un autre navigateur.
 
 ## Feuille de route
 
