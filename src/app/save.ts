@@ -5,9 +5,21 @@ import { renderAll, safeSheet } from './panels';
 import { $, C, S } from './state';
 import { V } from './vars';
 import { mode } from '../account/session';
+import { acted } from './hint';
 
 V.DB=null;export const pend=new Map();V.flushing=false;
-export function wq(path,data){if(S.local||!V.DB)return;pend.delete(path);pend.set(path,data);if(!V.flushing)flush()}
+export function wq(path,data){if(S.local||!V.DB)return;pend.delete(path);pend.set(path,data);svState('saving');if(!V.flushing)flush()}
+/** Pastille d'enregistrement à côté du nom de la maison : où sont les données, et si tout est bien enregistré. */
+const where=()=>mode&&mode.kind==='house'?'en ligne':'sur cet appareil';
+export function svState(st){const b=document.getElementById('svst');if(!b)return;
+ if(S.ro){b.hidden=true;return}b.hidden=false;
+ if(S.local&&!V.DB)st='off';b.dataset.st=st;
+ const t={saving:'Enregistrement…',ok:'Enregistré '+where(),err:'Non enregistré · réessayer',off:'Non enregistré'}[st];
+ document.getElementById('svtxt').textContent=t;
+ b.title=st==='off'?"Aperçu hors ligne : les modifications ne sont pas gardées."
+  :mode&&mode.kind==='house'?'Votre maison est enregistrée en ligne : vous la retrouvez sur tous vos appareils, et les personnes avec qui vous la partagez la voient.'
+  :"Votre maison est enregistrée dans ce navigateur, sur cet appareil seulement. Elle n'est pas en ligne et personne d'autre ne la voit. Effacer les données du navigateur l'effacerait.";
+ b.setAttribute('aria-label',t+'. '+b.title)}
 export async function flush(){V.flushing=true;
  while(pend.size){const[path,data]=pend.entries().next().value;pend.delete(path);
   try{data===null?await V.DB.doc(path).delete():await V.DB.doc(path).set(data)}
@@ -17,19 +29,31 @@ export async function flush(){V.flushing=true;
    else if(c==='invalid_argument'){S.ro=true;toast("Vous n'avez pas les droits pour modifier cette maison",false);pend.clear();safeSheet()}
    else if(c==='walls_missing'){toast(path.startsWith('items/')?'Mise à jour de la base nécessaire pour les escaliers (migration 0005)':'Mise à jour de la base nécessaire pour les murs (migration 0003)',false);pend.delete(path)}
    else if(c==='quota_exceeded')toast('Espace de stockage plein : supprimez des éléments',false);
-   else toast("Une modification n'a pas pu être enregistrée",false)}}
- V.flushing=false}
+   else{V.saveErr=true;toast("Une modification n'a pas pu être enregistrée",false)}}}
+ V.flushing=false;svState(V.saveErr?'err':'ok');V.saveErr=false}
 V.ops=null;export const hist=[];
 export const clone=o=>o?JSON.parse(JSON.stringify(o)):null;
 export function put(col,o){if(S.ro)return;const before=col==='meta'?C.meta:C[col][o.id];V.ops&&V.ops.push({col,id:o.id,before:clone(before)});
  if(col==='meta'){C.meta=o;wq('meta/house',o)}else{C[col][o.id]=o;wq(col+'/'+o.id,o)}}
 export function del(col,id){if(S.ro)return;const before=C[col][id];if(!before)return;V.ops&&V.ops.push({col,id,before:clone(before)});delete C[col][id];wq(col+'/'+id,null)}
-export function commit(msg,fn){V.ops=[];fn();if(V.ops.length){hist.push(V.ops);if(hist.length>80)hist.shift()}V.ops=null;renderAll();if(msg)toast(msg)}
-export function undo(){const o=hist.pop();if(!o)return;for(const op of o.slice().reverse()){
+export const redoSt=[];
+export function commit(msg,fn){V.ops=[];fn();const did=V.ops.length;if(did){hist.push(V.ops);if(hist.length>80)hist.shift();redoSt.length=0}V.ops=null;renderAll();if(msg)toast(msg);if(did)acted()}
+/** Rejoue une liste d'opérations à l'envers et rend l'opération inverse (pour Rétablir / Annuler). */
+function revert(o){const inv=[];for(const op of o.slice().reverse()){
+ const cur=op.col==='meta'?C.meta:C[op.col][op.id];inv.push({col:op.col,id:op.id,before:clone(cur)});
  if(op.col==='meta'){C.meta=op.before;wq('meta/house',op.before)}
  else if(op.before){C[op.col][op.id]=op.before;wq(op.col+'/'+op.id,op.before)}else{delete C[op.col][op.id];wq(op.col+'/'+op.id,null)}}
- if(S.v.k==='task'&&!C.tasks[S.v.id])S.v={k:'home'};renderAll();$('#toast').classList.remove('on')}
-V.tt=undefined;export function toast(m,u=true){$('#tmsg').textContent=m;$('#undo').hidden=!u;$('#toast').classList.add('on');clearTimeout(V.tt);V.tt=setTimeout(()=>$('#toast').classList.remove('on'),5000)}
+ return inv.reverse()}
+function after(){if(S.v.k==='task'&&!C.tasks[S.v.id])S.v={k:'home'};renderAll();$('#toast').classList.remove('on')}
+export function undo(){const o=hist.pop();if(!o)return;redoSt.push(revert(o));after()}
+export function redo(){const o=redoSt.pop();if(!o)return;hist.push(revert(o));after()}
+/** Boutons Annuler / Rétablir de l'en-tête (appelé à chaque rendu). */
+export function histUi(){const h=document.getElementById('hist');if(!h)return;h.hidden=!!S.ro||!S.ready;
+ document.getElementById('hundo').disabled=!hist.length;document.getElementById('hredo').disabled=!redoSt.length}
+V.tt=undefined;const TOAST_MS=9000;
+/** Message d'action : 9 s, en pause tant que la souris ou le clavier est dessus. */
+export function toast(m,u=true){$('#tmsg').textContent=m;$('#undo').hidden=!u;$('#toast').classList.add('on');armToast()}
+function armToast(){clearTimeout(V.tt);V.tt=setTimeout(()=>{const t=$('#toast');if(t.matches(':hover,:focus-within'))return armToast();t.classList.remove('on')},TOAST_MS)}
 
 V.pendingSnap=null,V.rq=0;
 export function schedule(){if(V.rq)return;V.rq=requestAnimationFrame(()=>{V.rq=0;renderAll()})}
@@ -37,10 +61,10 @@ export async function connect(){
  let tm;const timeout=new Promise(r=>tm=setTimeout(()=>r('timeout'),12000));
  let db=null;try{db=await Promise.race([platform.use('db'),timeout])}catch(e){db=null}
  clearTimeout(tm);
- if(!db||db==='timeout'){S.local=true;S.ready=true;renderAll();return}
- V.DB=db;const got={levels:0,rooms:0,tasks:0,openings:0,elec:0,circuits:0,plomb:0,walls:0,items:0,meta:0};
+ if(!db||db==='timeout'){S.local=true;S.ready=true;renderAll();svState('off');return}
+ V.DB=db;svState('ok');const got={levels:0,rooms:0,tasks:0,openings:0,elec:0,circuits:0,plomb:0,walls:0,items:0,meta:0};
  const warn=setTimeout(()=>{if(!S.ready){S.ready=true;S.slow=true;renderAll()}},10000);
- const done=k=>{got[k]=1;if(!S.ready&&Object.values(got).every(Boolean)){S.ready=true;clearTimeout(warn);renderAll()}else if(S.ready)schedule()};
+ const done=k=>{got[k]=1;if(!S.ready&&Object.values(got).every(Boolean)){S.ready=true;clearTimeout(warn);renderAll();svState('ok')}else if(S.ready)schedule()};
  for(const k of['levels','rooms','tasks','openings','elec','circuits','plomb','walls','items'])V.DB.collection(k).onSnapshot(s=>{
   if(V.drag&&k==='rooms'){V.pendingSnap=s;return}
   C[k]={};for(const d of s.docs){const o=d.data();if(o)C[k][d.id]={...o,id:d.id}}
@@ -49,5 +73,6 @@ export async function connect(){
 }
 
 export function init(){
-$('#undo').onclick=undo;
+$('#undo').onclick=undo;$('#hundo').onclick=undo;$('#hredo').onclick=redo;
+$('#svst').onclick=()=>{const b=$('#svst');if(b.dataset.st==='err'){V.saveErr=false;if(!V.flushing)flush();return}toast(b.title,false)};
 }

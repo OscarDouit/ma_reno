@@ -140,7 +140,7 @@ export function vCalque(){
     ${d&&d.run?'<button class="b s" data-detstop style="margin-top:10px">Arrêter</button>':`<button class="b p w" data-detect style="margin-top:12px">${d&&d.ok?'Relancer la détection':'Détecter les pièces'}</button>`}</div>`}
  }
  h+=`<div class="row2" style="margin-top:22px"><button class="b s" data-bghide>${S.bgHide?'Afficher le plan':'Masquer le plan'}</button>${S.ro||!(S.local||CAP.assets)?'':file('Remplacer')}</div>`;
- if(!S.ro)h+=S.confirm?.k==='bg'?`<p class="banner" style="margin-top:14px">Retirer le plan de ce niveau ? Le fichier sera supprimé ; vos pièces restent. <button class="b s" data-bgdel2 style="margin-left:6px;border-color:var(--acc);color:var(--acc)">Retirer</button></p>`:'<button class="del" data-bgdel>Retirer le plan</button>';
+ if(!S.ro)h+=S.confirm?.k==='bg'?`<p class="banner" style="margin-top:14px">Retirer le plan de ce niveau ? Le fichier sera supprimé ; vos pièces restent. <button class="b s" data-bgdel2 style="margin-left:6px;border-color:var(--acc);color:var(--acc-t)">Retirer</button></p>`:'<button class="del" data-bgdel>Retirer le plan</button>';
  return h}
 
 export function newRoom(g){const id=uid('r'),n=roomsOf(S.lvl).length+1;S.sel=id;S.v={k:'room',id};S.tool='select';

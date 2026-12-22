@@ -1,5 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { mode } from '../account/session';
 import { facBlock } from './facade';
 import { vRoofEd } from './roofui';
 import { vDossier } from './dossier';
@@ -30,7 +31,7 @@ import { COND, DAY, DPE, LOTS, STL, TODAY, TYPES } from './ref';
 import { G3, build3, init3, size3, vNet3 } from './scene3d';
 import { $, C, S, UNITS, end, esc, eur, fd, fmtN, isPoly, inRoom, levels, lvlName, m2, meta, mm, pd, rlabel, roomsOf, setUnit, tasks, toU, unit, ust } from './state';
 import { IC, toolsUI } from './tools';
-import { toast } from './save';
+import { toast, histUi } from './save';
 import { loaderHtml } from './loader';
 import { V } from './vars';
 import { vWall, vSide } from './walls';
@@ -56,7 +57,7 @@ export function vStart(){return`<p class="kick">Bienvenue</p><h2>Commençons par
  <p class="lead">Tracez chaque niveau pièce par pièce sur une grille en mètres. La maison apparaît ensuite en 3D, et vous y rattachez travaux, planning et budget.</p>
  <h3>Comment faire</h3><p style="margin:0">Créez le rez-de-chaussée, tracez les pièces en glissant sur la grille, puis ajoutez étages, cave ou combles. Le niveau du dessous reste visible en pointillés pour vous aligner.</p>
  <div class="row2" style="margin-top:8px"><button class="b p" data-start>Créer le rez-de-chaussée</button><button class="b" data-sample>Voir l'exemple</button></div>
- <p class="note">Tout ce que vous saisissez est enregistré et visible par les personnes avec qui vous partagez cette page.</p>`}
+ <p class="note">${mode&&mode.kind==='house'?'Tout ce que vous saisissez est enregistré en ligne, et visible par les personnes avec qui vous partagez cette maison.':"Tout ce que vous saisissez est enregistré dans ce navigateur, sur cet appareil seulement : personne d'autre ne le voit."}</p>`}
 /** Choix de l'unité des longueurs (personnel, gardé sur cet appareil). */
 export const unitPick=()=>`<div class="unitp"><span>Unité des longueurs</span><div class="rt" role="group" aria-label="Unité des longueurs">${Object.entries(UNITS).map(([k,u])=>`<button data-unit="${k}" aria-pressed="${unit()===k}" title="${u.n}">${k}</button>`).join('')}</div></div>`;
 export function vPlanHome(){
@@ -86,7 +87,7 @@ export function vPlanHome(){
  ${cl?`<details class="add lset"><summary>Réglages de « ${esc(cl.n)} » et unité</summary>${unitPick()}<div class="fg" style="margin:10px 0"><label>Épaisseur des façades (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.05)}" max="${toU(1.2)}" inputmode="decimal" data-lf="ext" data-id="${esc(cl.id)}" value="${toU(thick(cl).ext)}"${S.ro?' disabled':''}></label><label>Murs intérieurs (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.03)}" max="${toU(.6)}" inputmode="decimal" data-lf="int" data-id="${esc(cl.id)}" value="${toU(thick(cl).int)}"${S.ro?' disabled':''}></label></div><p class="note">Les façades partent vers l'extérieur depuis le bord des pièces : dessinez vos pièces avec leurs cotes intérieures, mesurées au mètre. Surfaces et cotes du PDF sont prises aux faces des murs.</p></details>`:''}
  <h3>Niveaux</h3>
  ${L.slice().reverse().map(l=>`<div class="lv"><label><span class="note" style="margin:0 0 2px;display:block">${l.ground?'Niveau du sol':'Nom'}</span><input class="f" data-lf="n" data-id="${esc(l.id)}" value="${esc(l.n)}" aria-label="Nom du niveau"></label><label><span class="note" style="margin:0 0 2px;display:block">Hauteur (${unit()})</span><input class="f" type="number" step="${ust()}" min="${toU(1.5)}" max="${toU(6)}" data-lf="h" data-id="${esc(l.id)}" value="${toU(l.h)}"></label><div style="display:flex;gap:6px;align-self:end"><button class="ic" data-lvlgo="${esc(l.id)}" aria-label="Afficher ${esc(l.n)}" title="Afficher"${l.id===S.lvl?' style="border-color:var(--ink)"':''}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M7 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>${L.length>1&&!S.ro?`<button class="ic" data-lvldel="${esc(l.id)}" aria-label="Supprimer ${esc(l.n)}" title="Supprimer"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M6 4V2h4v2M4.5 4l.8 10h5.4l.8-10" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>`:''}</div></div>`).join('')}
- ${S.confirm?.k==='lvl'&&C.levels[S.confirm.id]?`<p class="banner" style="margin-top:8px">Supprimer « ${esc(lvlName(S.confirm.id))} » et ses ${pl(roomsOf(S.confirm.id).length,'pièce')} ? <button class="b s" data-lvldel2="${esc(S.confirm.id)}" style="margin-left:6px;border-color:var(--acc);color:var(--acc)">Supprimer</button></p>`:''}
+ ${S.confirm?.k==='lvl'&&C.levels[S.confirm.id]?`<p class="banner" style="margin-top:8px">Supprimer « ${esc(lvlName(S.confirm.id))} » et ses ${pl(roomsOf(S.confirm.id).length,'pièce')} ? <button class="b s" data-lvldel2="${esc(S.confirm.id)}" style="margin-left:6px;border-color:var(--acc);color:var(--acc-t)">Supprimer</button></p>`:''}
  <div class="row2" style="margin-top:8px"><button class="b s" data-addup>Ajouter un étage</button><button class="b s" data-adddown>Ajouter un sous-sol</button></div>
  <details class="add keys"><summary>Raccourcis clavier et souris</summary><dl>
   <dt>Molette</dt><dd>Zoomer sous le curseur</dd><dt>Clic molette, Espace + glisser, H</dt><dd>Se déplacer (main)</dd>
@@ -160,7 +161,7 @@ export function vFiche(){const M=meta();
   <label class="full">Notes<textarea class="f" data-mf="notes" placeholder="Diagnostics, servitudes, points d'attention…">${esc(M.notes)}</textarea></label>
  </div>
  <h3>Repartir de zéro</h3><p class="note" style="margin-top:0">Efface tous les niveaux, pièces, tâches et le budget, pour tout le monde.</p>
- ${S.confirm?.k==='wipe'?'<button class="b" data-wipe2 style="border-color:var(--acc);color:var(--acc)">Oui, tout effacer</button>':'<button class="del" data-wipe style="margin-top:4px">Effacer toute la maison</button>'}`}
+ ${S.confirm?.k==='wipe'?'<button class="b" data-wipe2 style="border-color:var(--acc);color:var(--acc-t)">Oui, tout effacer</button>':'<button class="del" data-wipe style="margin-top:4px">Effacer toute la maison</button>'}`}
 export function vHome(){
  const by=(a,b)=>pd(a.d)-pd(b.d),T=tasks(),doing=T.filter(t=>t.st==='doing').sort(by),next=T.filter(t=>t.st==='todo').sort(by),{tb,ts}=totals(),n=next[0],M=meta();
  return`<p class="kick">${fd(TODAY,{weekday:'long',day:'numeric',month:'long'})}</p>
@@ -269,6 +270,7 @@ export function emptyUI(){const e=$('#empty');
 }
 /** b3 : true = recadrer la vue 3D, 'skip' = ne pas reconstruire la 3D (l'appelant s'en charge). */
 export function renderAll(b3?){
+ histUi();
  if(S.ready&&levels().length&&!C.levels[S.lvl]){const L=levels();S.lvl=(L.find(l=>l.ground)||L[0]).id}
  if(S.sel&&!C.rooms[S.sel]){S.sel=null;if(S.v.k==='room')S.v={k:'home'}}
  if(S.selD&&!C[DC()][S.selD]){S.selD=null;if(S.v.k==='dev')S.v={k:'home'}}if(S.circFocus&&!C.circuits[S.circFocus])S.circFocus=null;

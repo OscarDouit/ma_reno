@@ -12,7 +12,7 @@
 .gform .note{margin:-6px 0 0}
 .gcheck{display:flex!important;grid-template-columns:none!important;align-items:center;gap:10px!important;font-weight:500!important;font-size:15px!important}
 .gcheck input{width:20px;height:20px;accent-color:var(--acc)}
-.gmsg{margin:0;font-size:14px;font-weight:600;color:var(--acc)}
+.gmsg{margin:0;font-size:14px;font-weight:600;color:var(--acc-t)}
 .gmsg.ok{color:var(--mute)}
 .glink{background:none;border:0;padding:8px 0;min-height:40px;color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--gl2)}
 .glink:hover{text-decoration-color:var(--acc)}
@@ -73,13 +73,13 @@
 .hmenu{position:absolute;top:calc(62.5% - 14px);right:10px;z-index:3;display:grid;min-width:200px;background:var(--paper);border:1px solid var(--rule);border-radius:12px;padding:6px;box-shadow:0 18px 40px #00000026}
 .hmenu button{text-align:left;border:0;background:none;min-height:42px;padding:0 12px;border-radius:8px;font-weight:600}
 .hmenu button:hover{background:var(--soft)}
-.hmenu .danger{color:var(--acc)}
+.hmenu .danger{color:var(--acc-t)}
 .hask{margin:0 16px 16px;padding:12px;border-radius:12px;background:var(--soft);display:grid;gap:10px;font-size:14px}
 .hask p{margin:0}.hask label{display:grid;gap:5px;font-weight:600}
 .hask .row2{justify-content:flex-end}
 .hnew{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:4px;min-height:240px;padding:20px;border:2px dashed var(--gl2);border-radius:16px;background:none;text-align:left;color:var(--ink)}
 .hnew:hover{border-color:var(--acc)}
-.hnew span{font-size:44px;line-height:1;font-weight:300;color:var(--acc);margin-bottom:auto}
+.hnew span{font-size:44px;line-height:1;font-weight:300;color:var(--acc-t);margin-bottom:auto}
 .hnew b{font-size:20px;font-weight:800;font-variation-settings:'wdth' 118}
 .hnew small{font-size:14px;color:var(--mute)}
 .hlocal{border-style:solid;border-color:var(--tape);background:color-mix(in srgb,var(--tape) 12%,transparent)}
@@ -96,7 +96,7 @@
 .hacc .b{margin:0;flex:none}
 @media (max-width:520px){.hacc{flex-direction:column;align-items:stretch}}
 .hshare{flex:none;display:inline-grid;place-items:center;width:36px;height:36px;margin:-6px -2px 0 auto;border:0;border-radius:10px;background:var(--soft);color:var(--ink)}
-.hshare:hover{background:var(--acc);color:#fff}
+.hshare:hover{background:var(--acc);color:var(--on-acc)}
 .gate+.gate{z-index:51}
 .glist.mem>li>button{width:auto;min-height:40px;border:0;padding:0;background:none;flex:none}
 .glist.mem select{width:auto}
@@ -105,7 +105,7 @@
 .hadm{margin-top:34px;padding:18px 20px;border-radius:14px;background:var(--paper);box-shadow:0 1px 0 #0000001a}
 .hadm h2{margin:0 0 4px}
 .hinv{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}.hinv .f{flex:1 1 240px;min-width:0}
-.imsg{margin:10px 0 0;font-size:14px;font-weight:600;color:var(--acc)}.imsg.ok{color:#2f7d4f}
+.imsg{margin:10px 0 0;font-size:14px;font-weight:600;color:var(--acc-t)}.imsg.ok{color:#2f7d4f}
 /* comptes (administrateur) */
 .ulist{margin-top:22px;border-top:1px solid var(--rule);padding-top:14px}
 .ulist h3{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
@@ -118,7 +118,7 @@
 .ust{font-style:normal;font-weight:700;font-size:11px;padding:2px 7px;border-radius:5px;margin-right:6px;background:var(--soft);color:var(--ink)}
 .ust.invited{background:#ffd23f;color:#16171b}.ust.active{background:#d9f0e1;color:#1f6b3f}.ust.suspended{background:#fde2d6;color:#b3401a}
 .uact{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.uact .glink{margin:0;font-size:13px}
-.uact .danger{color:var(--acc)}.uact .b.danger{background:var(--acc);color:#fff;border-color:var(--acc)}
+.uact .danger{color:var(--acc-t)}.uact .b.danger{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
 .uconf{font-size:13px;font-weight:600}
 .umsg{grid-column:2/-1;margin:2px 0 0}
 .uedit{display:flex;gap:10px;flex-wrap:wrap}.uedit label{flex:1 1 180px;font-size:12px;font-weight:600}.uedit .f{margin-top:3px}

@@ -191,9 +191,9 @@ export function vDev(d){const K=EK[d.kind]||EK.prise,r=roomAt(d.lvl,d.x,d.y),c=C
  <div class="row2" style="margin-top:12px"><button class="b s" data-ddup="${esc(d.id)}">Dupliquer</button></div>
  <button class="del" data-ddel="${esc(d.id)}">Supprimer du plan</button>`}
 export function hNote(d,K){const h=+d.h;if(K.ceil)return'';
- if(K.f==='prise'&&h<.05)return'<p class="note" style="color:var(--acc)">Une prise doit être à 5 cm du sol au moins (bas de l\'axe).</p>';
- if(d.kind==='plaque'&&h<.12)return'<p class="note" style="color:var(--acc)">Sortie 32 A : 12 cm du sol au moins.</p>';
- if(K.f==='cmd'&&(h<.9||h>1.3))return'<p class="note" style="color:var(--acc)">Commandes conseillées entre 0,90 et 1,30 m (accessibilité).</p>';
+ if(K.f==='prise'&&h<.05)return'<p class="note" style="color:var(--acc-t)">Une prise doit être à 5 cm du sol au moins (bas de l\'axe).</p>';
+ if(d.kind==='plaque'&&h<.12)return'<p class="note" style="color:var(--acc-t)">Sortie 32 A : 12 cm du sol au moins.</p>';
+ if(K.f==='cmd'&&(h<.9||h>1.3))return'<p class="note" style="color:var(--acc-t)">Commandes conseillées entre 0,90 et 1,30 m (accessibilité).</p>';
  return''}
 export function vCirc(c){const ds=cdevs(c),w=cWarn(c),run=cRun(c),sg=suggest(c),G=grpCount(),dr=cDrop(c);
  const cnt={};for(const d of ds)cnt[d.kind]=(cnt[d.kind]||0)+1;
@@ -209,7 +209,7 @@ export function vCirc(c){const ds=cdevs(c),w=cWarn(c),run=cRun(c),sg=suggest(c),
  ${w.length?`<div class="warnb">${w.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`:c.type==='com'?'':`<p class="okb">${ckIc} Circuit conforme aux repères de la norme.</p>`}
  <h3>Appareils</h3>${ds.length?Object.entries(cnt).map(([k,n])=>`<p style="margin:4px 0">${n} × ${esc(EK[k]?.n||k)}</p>`).join(''):'<p class="note">Aucun appareil.</p>'}
  <div class="row2" style="margin-top:12px"><button class="b s" data-cfocus="${esc(c.id)}" aria-pressed="${S.circFocus===c.id}">${S.circFocus===c.id?'Afficher tous les circuits':'Isoler sur le plan'}</button></div>
- ${S.confirm?.k==='circ'?`<p class="banner" style="margin-top:14px">Supprimer ce circuit ? Ses ${pl(ds.length,'appareil')} resteront sur le plan, sans circuit. <button class="b s" data-cdel2="${esc(c.id)}" style="margin-left:6px;border-color:var(--acc);color:var(--acc)">Supprimer</button></p>`:`<button class="del" data-cdel>Supprimer le circuit</button>`}
+ ${S.confirm?.k==='circ'?`<p class="banner" style="margin-top:14px">Supprimer ce circuit ? Ses ${pl(ds.length,'appareil')} resteront sur le plan, sans circuit. <button class="b s" data-cdel2="${esc(c.id)}" style="margin-left:6px;border-color:var(--acc);color:var(--acc-t)">Supprimer</button></p>`:`<button class="del" data-cdel>Supprimer le circuit</button>`}
  <p class="note">Longueur estimée depuis le tableau en suivant les murs, descentes comprises, +15 %. Chute de tension calculée au point le plus éloigné.</p>`}
 export function vTab(){const cs=circs().filter(c=>c.type!=='com'&&cdevs(c).length),G=grpCount(),rows=[];let mod=0;
  for(let g=1;g<=G;g++){const gc=cs.filter(c=>(+c.grp||1)===g);mod+=2+gc.length;rows.push({g,gc})}

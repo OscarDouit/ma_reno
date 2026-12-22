@@ -11,7 +11,7 @@ import { busy, navCur } from './loader';
 import { drawPlan, fitPlan, panBy, zoomAt } from './plan';
 import { DC, NET, PK, PL, pPos, pdevs } from './plomb';
 import { GRID, NXT, TODAY, TYPES } from './ref';
-import { clone, commit, del, put, toast, undo, wq } from './save';
+import { clone, commit, del, put, toast, undo, redo, wq } from './save';
 import { build3, selectRoom } from './scene3d';
 import { $, BLOBS, C, CAP, DEFMETA, S, fu, fromU, levels, meta, pd, r3, roomsOf, uid, ymd } from './state';
 import { addLevel, delLevel, toolsUI } from './tools';
@@ -116,6 +116,7 @@ $('#grip').onclick=()=>$('#app').classList.toggle('tall');
 addEventListener('keyup',e=>{if(e.code==='Space'&&V.space){V.space=false;if(!V.drag||V.drag.mode!=='pan')$('#plan').style.cursor=''}});
 addEventListener('blur',()=>{V.space=false;$('#plan').style.cursor=''});
 document.addEventListener('keydown',e=>{const inF=e.target.matches('input,select,textarea');
+ if((e.ctrlKey||e.metaKey)&&!inF&&(e.key.toLowerCase()==='y'||(e.key.toLowerCase()==='z'&&e.shiftKey))){e.preventDefault();redo();return}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!inF){e.preventDefault();undo();return}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&S.mode==='plan'&&S.ready){e.preventDefault();S.v={k:'print'};sheet();return}
  if(inF)return;
