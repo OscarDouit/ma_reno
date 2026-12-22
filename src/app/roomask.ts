@@ -1,6 +1,6 @@
 // @ts-nocheck
 // Après le tracé d'une pièce : bulle « Quelle pièce est-ce ? » ancrée à la pièce (constat 5 de l'audit UX).
-import { C, S, esc, m2, rpts } from './state';
+import { C, S, esc, m2, rpts, roomsOf } from './state';
 import { TYPES } from './ref';
 import { area } from './derive';
 import { commit, put, toast } from './save';
@@ -66,6 +66,8 @@ function done(type, n) {
   if (!r) return;
   commit('', () => put('rooms', { ...r, type, n: n || sameName(type) }));
   const L = steps(), k = L.filter((x) => x.ok).length, next = L.find((x) => !x.ok);
+  const lv = roomsOf(r.lvl).filter((x) => x.type !== 'exterieur');
+  if (lv.length === 3) { const a = lv.reduce((s, x) => s + area(x), 0); toast(`Votre ${(C.levels[r.lvl]?.n || 'niveau').toLowerCase()} fait ${Math.round(a)} m². ${Object.keys(C.openings).length ? 'Voyez-le en 3D : onglet Maison.' : 'Ajoutez portes et fenêtres : outil Porte ou Fenêtre, puis touchez un mur.'}`, true); return; }
   toast(next ? `Bravo ! ${next === L[1] ? 'Tracez la pièce voisine : elle se collera toute seule au mur commun.' : next === L[2] ? 'Ajoutez maintenant portes et fenêtres : choisissez l\'outil, puis touchez un mur.' : 'Étape suivante : ' + next.t.toLowerCase() + '.'} (${k}/${L.length})` : 'Pièce nommée', !next);
 }
 

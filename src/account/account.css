@@ -170,3 +170,10 @@
 .urow[hidden]{display:none}
 .hback{display:inline-flex;align-items:center;gap:4px}
 @media (max-width:520px){.hback span{display:none}.hback{padding:0 8px}}
+.gproj{border:0;padding:0;margin:4px 0 0}.gproj legend{font-weight:700;font-size:14px;padding:0;margin-bottom:6px}.gproj legend small{font-weight:400;color:var(--mute)}
+.gproj label{display:inline-block;margin:0 6px 6px 0}.gproj input{position:absolute;opacity:0}
+.gproj span{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1.5px solid var(--rule);border-radius:999px;cursor:pointer}
+.gproj input:checked+span{background:var(--ink);color:var(--paper);border-color:var(--ink)}.gproj input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+.welph{display:flex;flex-direction:column}.welph .welgo{order:-1}.welph .welplan{display:none}
+.welph-n{font-size:15px;background:var(--soft);border-radius:12px;padding:10px 12px}
+.welgo .glink{display:block;margin:6px auto 0}

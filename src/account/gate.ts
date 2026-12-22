@@ -273,7 +273,10 @@ function welcomeScreen() {
     ['Voyez-la en 3D', 'Et visitez-la à hauteur d\'yeux.'],
     ['Suivez le chantier', 'Tâches, artisans, budget, dossier de mairie.'],
   ];
-  show(`<div class="wel">
+  const q = new URLSearchParams(location.search).get('appareil');
+  const phone = q === 'telephone' || (q !== 'complet' && matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600);
+  const site = location.origin + '/';
+  show(`<div class="wel${phone ? ' welph' : ''}">
    <section class="welpro">
     <div class="glogo">${logo}<span>Ma Réno</span></div>
     <h1>Dessinez votre maison, pilotez vos travaux.</h1>
@@ -284,8 +287,12 @@ function welcomeScreen() {
    <section class="welgo">
     <h2>Bienvenue !</h2>
     <p>Commencez tout de suite, gratuitement. Votre maison est enregistrée dans ce navigateur.</p>
-    <button class="b p w" data-begin autofocus>Commencer ma maison →</button>
-    <a class="b w" href="?m=exemple">Visiter la maison d'exemple</a>
+    ${phone ? `<p class="welph-n">Sur téléphone, Ma Réno sert à <b>suivre le chantier</b>. Le plan se dessine sur tablette ou ordinateur.</p>
+    <a class="b p w" href="?m=exemple">Visiter la maison d'exemple</a>
+    <a class="b w" href="mailto:?subject=${encodeURIComponent('Ma Réno')}&body=${encodeURIComponent('À ouvrir sur ordinateur ou tablette : ' + site)}">Continuer sur ordinateur ou tablette</a>
+    <button class="glink" data-begin>Commencer quand même ici</button>`
+    : `<button class="b p w" data-begin autofocus>Commencer ma maison →</button>
+    <a class="b w" href="?m=exemple">Visiter la maison d'exemple</a>`}
     <div class="gsep"><span>Vous avez un compte ?</span></div>
     <button class="b w" data-signin>Se connecter</button>
     <p class="note">Les comptes (sauvegarde en ligne, partage avec un artisan ou un proche) sont ouverts sur invitation pendant l'accès anticipé. Ce que vous dessinez maintenant pourra être repris dans votre compte.</p>
@@ -617,6 +624,7 @@ function localCreateScreen(others: boolean) {
   <p class="lead">Donnez-lui un nom : son adresse, la ville, ou simplement « La maison ».${others ? ' Vos autres maisons restent intactes.' : ''}</p>
   <form class="gform">
    <label>Nom<input class="f" name="n" maxlength="80" placeholder="Ex. : Maison de Saint-Malo" autofocus></label>
+   <fieldset class="gproj"><legend>Quel type de projet ? <small>(facultatif)</small></legend>${[['rafraichir', 'Rafraîchir'], ['renover', 'Rénover'], ['agrandir', 'Agrandir']].map(([k, n]) => `<label><input type="radio" name="pj" value="${k}"><span>${n}</span></label>`).join('')}</fieldset>
    <button class="b p w" type="submit">Créer la maison</button>
   </form>
   <p class="note">Elle est enregistrée dans ce navigateur, sur cet appareil.</p>
@@ -649,7 +657,8 @@ function localCreateScreen(others: boolean) {
     e.preventDefault();
     const name = (form.elements.namedItem('n') as HTMLInputElement).value.trim() || 'Ma maison';
     const id = others ? 'local-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) : 'local';
-    await idb.put('docs', `house/${id}/meta/house`, { id: 'house', name });
+    const proj = (form.querySelector('[name=pj]:checked') as HTMLInputElement | null)?.value || '';
+    await idb.put('docs', `house/${id}/meta/house`, { id: 'house', name, ...(proj ? { proj } : {}) });
     pref.local = true;
     openById({ id });
   };
@@ -1012,3 +1021,10 @@ document.addEventListener('click', (e) => {
   const d = (e.target as HTMLElement).closest?.('details.umore');
   document.querySelectorAll<HTMLDetailsElement>('details.umore[open]').forEach((x) => { if (x !== d) x.open = false; });
 });
+
+/** Renomme une maison en ligne (propriétaire ou co-propriétaire). */
+export async function renameHouse(id: string, name: string) {
+  if (!sb) return false;
+  const { error } = await sb.rpc('rename_house', { h: id, new_name: name });
+  return !error;
+}

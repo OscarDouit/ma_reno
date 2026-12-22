@@ -31,8 +31,12 @@ Statuts : à faire · en cours · fait (avec le commit).
 | 21 | Visite 3D guidée | 3 | fait : mode d'emploi à l'entrée, mini-plan cliquable, panneau qui suit la pièce visitée |
 | 22 | Administration | 3 | fait : une action principale par ligne, menu ⋯ (Suspendre, Supprimer), recherche, filtres par statut, retour compact sur téléphone |
 | 23 | Dossier d'urbanisme aligné | 3 | fait : verdict en carte encre, « Pourquoi ? » dépliable, codes DPC expliqués, « À préparer » neutre, étapes auto expliquées, vocabulaire Aujourd'hui / Après travaux |
-| 24 | Menu du compte | 3 | fait : bouton « Partager » dans l'en-tête (propriétaire, co-propriétaire), flèche ⌄ sur le nom de la maison |
-| — | Conception tactile iPad, revue des mesures relevées | 3 | à faire |
+| 24 | Menu du compte | 3 | fait : bouton « Partager » dans l'en-tête (propriétaire, co-propriétaire) ; renommage direct en touchant le nom (crayon ✎) ; menu ⋯ (renommer, compte ou partage, plans en PDF, copie, raccourcis, lexique, thème Auto / Clair / Sombre) |
+| — | Conception tactile iPad, revue des mesures relevées | 3 | fait : revue des mesures avec l'effet sur le plan (maquette 23) : murs en pointillés orange, surfaces avant / après, pièce voisine décalée, portes et fenêtres suivies, application refusée si une pièce deviendrait trop petite ; bandeau « mesures à vérifier » sur le plan ; historique des mesures dans la fiche de la pièce ; cotes vérifiées signalées dans le dossier |
+| 13 | Vignette du budget | 3 | fait : mini-plans des niveaux dans le budget pleine largeur, survoler (ou parcourir au clavier) un lot allume ses pièces. C'est un plan 2D, pas une 3D |
+| — | Écran « grand écran » sur téléphone | 2 | fait : code QR à scanner en plus du lien par e-mail, accessible aussi depuis la carte du plan |
+| — | Parcours débutant idéal | 1-2 | fait : type de projet facultatif (Rafraîchir, Rénover, Agrandir) à la création et sur l'écran de départ ; message après la 3e pièce (surface du niveau, puis portes et fenêtres) ; « Que voulez-vous faire en premier ? » (lot, pièces, date, budget) pour la 5e étape ; accueil sur téléphone qui propose d'abord l'exemple et « Continuer sur ordinateur ou tablette » |
+| — | Fenêtre d'ordinateur étroite | 3 | fait : de 861 à 1180 px, en-tête et barres d'outils sur une ligne (statut réduit à la pastille, onglets prioritaires sur le nom) ; iPad portrait vérifié |
 
 
 Tablette (vague 3) : en paysage, Budget et Planning passent en pleine largeur ; cibles tactiles d'au moins 44 px dans les barres ; nom de maison tronqué proprement. Vérifié en simulation iPad Pro 11 (portrait et paysage).

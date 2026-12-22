@@ -1,6 +1,7 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { initPhone } from './phone';
+import { canRename, initHeader, renameInline } from './hmenu';
 import { caps } from './calque';
 import { VIEWS } from './nav';
 import { renderAll } from './panels';
@@ -17,9 +18,9 @@ export function init(){
 if(VIEWS[h0]){S.mode=VIEWS[h0].mode;S.v={k:VIEWS[h0].v}}
 initPhone();
 renderAll();
-$('#brand').onclick=()=>accountMenu();
+$('#brand').onclick=()=>{if(!S.phone&&canRename())renameInline();else accountMenu()};initHeader();
 $('#homeb').hidden=!accountsEnabled;
-ready.then(m=>{if(m.kind==='house'){DEFMETA.name=m.name;S.ro=m.role==='lecteur';const w=$('#who');w.textContent=ROLES[m.role].n;w.hidden=m.role==='proprietaire';const h=$('#hsh');if(h&&(m.role==='proprietaire'||m.role==='coproprietaire')&&!S.phone){h.hidden=false;h.onclick=()=>accountMenu()}}connect()});
+ready.then(m=>{setTimeout(()=>{const b=$('#brand');b.classList.toggle('ren',!S.phone&&canRename());b.title=b.classList.contains('ren')?'Renommer la maison':'Compte et maison'});if(m.kind==='house'){DEFMETA.name=m.name;S.ro=m.role==='lecteur';const w=$('#who');w.textContent=ROLES[m.role].n;w.hidden=m.role==='proprietaire';const h=$('#hsh');if(h&&(m.role==='proprietaire'||m.role==='coproprietaire')&&!S.phone){h.hidden=false;h.onclick=()=>accountMenu()}}connect()});
 caps();
 roP.observe($('#stage'));
 }

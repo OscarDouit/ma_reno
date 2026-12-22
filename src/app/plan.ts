@@ -25,6 +25,7 @@ import { alignBox, alignSvg } from './align';
 import { boxPick, emptyMulti, multiSvg, setMulti, toggleMulti } from './select';
 import { V } from './vars';
 import { askRoom } from './roomask';
+import { measPrevSvg } from './measfx';
 import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideSvg, sideDragMove, sideDragEnd, wallSide } from './walls';
 
 V.drag=null,V.vbP=[-2,-2,16,12];export const Z={k:1,cx:0,cy:0,free:false},PTR=new Map();V.pinch=null,V.space=false,V.overPlan=false;export const ZMIN=.25,ZMAX=40;
@@ -118,6 +119,7 @@ export function drawPlan(){
     return`<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}M${e0[0]} ${e0[1]}L${e1[0]} ${e1[1]}M${f0[0]} ${f0[1]}L${f1[0]} ${f1[1]}" stroke="var(--acc)" stroke-width="${1.3*u}" pointer-events="none"/><text x="${m[0]}" y="${m[1]}" dy="${h?(inn>0?13*u:-5*u):4*u}" dx="${h?0:(inn>0?6*u:-6*u)}" text-anchor="${h?'middle':inn>0?'start':'end'}" font-size="${12*u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${3*u}" paint-order="stroke" pointer-events="none">${mm(val)}</text>`};
    const j0=g.c-g.w/2,j1=g.c+g.w/2;o+=seg(g.a0,j0,j0-g.a0)+seg(j1,g.a1,g.a1-j1)}}}
  if(S.hov&&(S.tool==='door'||S.tool==='win')&&!V.drag){const K=OK[S.tool==='door'?S.lastDoor:S.lastWin];o+=opSvg({...S.hov,id:'_g',kind:S.tool==='door'?S.lastDoor:S.lastWin,w:K.w},u,T0,'ghost')}
+ o+=measPrevSvg(u);
  const s=rs.find(r=>r.id===S.sel);
  if(s&&S.tool==='select'&&S.layer!=='elec'&&isPoly(s))o+=shapeSvg(s,`fill="none" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"`);
  if(s&&S.tool==='select'&&S.layer!=='elec'&&!isPoly(s)){

@@ -36,6 +36,7 @@ import { loaderHtml } from './loader';
 import { seen, stepsBlock } from './steps';
 import { afterPhoneSheet, measReview, phoneSheet } from './phone';
 import { vBudgetWide, vPlanningWide, widePage } from './wide';
+import { projPick, vFirst } from './first';
 import { tip, vGloss } from './gloss';
 import { V } from './vars';
 import { vWall, vSide } from './walls';
@@ -153,6 +154,7 @@ export function vRoomPlan(r){const pv=planOf(r);
  <div class="rplan" role="group" aria-label="Que prévoyez-vous dans cette pièce ?">${RPLAN.map(([k,t,d])=>`<button data-rplan="${k}" aria-pressed="${pv===k}"${S.ro?' disabled':''}><b>${t}</b><small>${d}</small></button>`).join('')}</div>
  <p class="note" style="margin:6px 0 0">Sert au budget, au planning et au dossier de mairie. « Créer » et « Démolir » se voient en mode Après travaux.</p>
  <div class="row2" style="margin-top:14px">${S.ro?'':'<button class="b s" data-picktool="door">Ajouter une porte ou une fenêtre</button>'}<button class="b s" data-go="maison">Voir en 3D</button></div>
+ ${(r.meas||[]).length?`<h3 style="font-size:16px">Mesures relevées sur le chantier</h3><ul class="mhist">${r.meas.map(m=>`<li>${m.k==='w'?'Largeur':'Profondeur'} : ${(+m.plan).toFixed(2).replace('.',',')} → <b>${(+m.v).toFixed(2).replace('.',',')} m</b> <em>· ${m.st==='ok'?'appliquée':m.st==='ign'?'ignorée':'à revoir'} · ${new Date(m.at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}${m.by?' · '+esc(m.by):''}</em></li>`).join('')}</ul>`:''}
  <details class="add rmore"${S.rmore?' open':''}><summary>Plus de détails (position, hauteur, surfaces, quantités…)</summary>
  <details class="dpos"><summary>Position précise sur le plan</summary><p class="note" style="margin:6px 0 0">Distance du coin haut-gauche de la pièce à l'origine du plan. Le plus simple reste de la faire glisser sur le plan.</p>
   <div class="fg" style="margin-top:8px"><label>Depuis la gauche (X)${uin('data-rf="x"',toU(r.x))}</label><label>Depuis le haut (Y)${uin('data-rf="y"',toU(r.y))}</label></div></details>
@@ -252,6 +254,7 @@ export function sheet(){
  const v=S.v;let h;const WP=widePage(v);$('#app').classList.toggle('dos',v.k==='dossier'||WP);$('#app').classList.toggle('wide',WP);
  {const ph=phoneSheet(v);if(ph!=null){sc.innerHTML=banner()+ph;$('#bname').textContent=meta().name||'Ma maison';afterPhoneSheet();return}}
  if(!levels().length&&v.k!=='planning'&&v.k!=='budget')h=vStart();
+ else if(v.k==='first')h=back('Retour')+vFirst();
  else if(v.k==='task')h=vTask(v.id);
  else if(v.k==='planning')h=WP?vPlanningWide(boardBtn):vPlanning();
  else if(v.k==='board')h=crumb('Planning','Suivi des travaux')+vBoard();
@@ -289,7 +292,7 @@ export function safeSheet(){const a=document.activeElement;if(V.sheetPress||(a&&
 
 export function emptyUI(){const e=$('#empty');
  if(!S.ready){e.hidden=false;e.innerHTML=loaderHtml('Chargement de votre maison…');return}
- if(!levels().length){e.hidden=false;e.innerHTML=S.phone?'<div><h2>Pas encore de plan</h2><p>Le plan se dessine sur tablette ou ordinateur : c\'est plus précis. Ici, vous suivez le chantier.</p><a class="b" href="?m=exemple">Visiter la maison d\'exemple</a></div>':S.ro?'<div><h2>Maison vide</h2><p>Rien n\'a encore été dessiné.</p></div>':`<div class="how"><h2>Comment voulez-vous commencer ?</h2><p>Vous pourrez changer d'avis à tout moment.</p>
+ if(!levels().length){e.hidden=false;e.innerHTML=S.phone?'<div><h2>Pas encore de plan</h2><p>Le plan se dessine sur tablette ou ordinateur : c\'est plus précis. Ici, vous suivez le chantier.</p><a class="b" href="?m=exemple">Visiter la maison d\'exemple</a></div>':S.ro?'<div><h2>Maison vide</h2><p>Rien n\'a encore été dessiné.</p></div>':`<div class="how">${projPick()}<h2>Comment voulez-vous commencer ?</h2><p>Vous pourrez changer d'avis à tout moment.</p>
   <div class="howc">
    <div class="rec"><span class="tag">Recommandé</span><span aria-hidden="true">${HI.room}</span><h3>Dessiner pièce par pièce</h3><p>Glissez sur la grille pour chaque pièce. Les murs se créent tout seuls.</p><button class="b p" data-start>Commencer le dessin</button></div>
    <div><span aria-hidden="true">${HI.img}</span><h3>Partir d'un plan existant</h3><p>Photo ou PDF du plan (notaire, agence, architecte) à décalquer.</p><button class="b" data-startcal>Importer un plan</button></div>

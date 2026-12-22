@@ -3,7 +3,7 @@
    - au-delà de 1100 px de large (hors téléphone), ces onglets occupent toute la page comme le Dossier ;
    - Budget : indicateurs, tableau par lot, paiements, export tableur ;
    - Planning : frise (diagramme de Gantt) par lot, aujourd'hui marqué ; un clic ouvre la tâche. */
-import { C, S, esc, eur, fd, pd, end, tasks, meta } from './state';
+import { C, S, esc, eur, fd, pd, end, tasks, meta, levels, roomsOf, rpts } from './state';
 import { DAY, LOTS, STL, TODAY } from './ref';
 import { span } from './derive';
 import { budgetBlocks } from './pay';
@@ -26,9 +26,10 @@ export function vBudgetWide() {
   return `<div class="wpage">${head('Budget', !env ? 'Fixez votre enveloppe' : left >= 0 ? `${eur(left)} encore libres` : `${eur(-left)} de dépassement`, '', `<button class="b s" data-csv>Exporter (tableur)</button>`)}
   <div class="kpis">${kpi('Enveloppe', env ? eur(env) : '—', env ? '' : 'à fixer ci-dessous')}${kpi('Payé', eur(ts), tb ? Math.round(ts / tb * 100) + ' % du prévu' : '')}${kpi('Reste à payer', eur(tb - ts), late.length ? `<b class="bad">${late.length} en retard · ${eur(lateSum)}</b>` : 'aucun retard')}${kpi('Imprévus', eur(mg), (+M.marge || 0) + ' % des travaux')}${kpi(left >= 0 ? 'Libre' : 'Dépassement', eur(Math.abs(left)), aides ? `+ ${eur(aides)} d'aides attendues` : '', left < 0 ? 'neg' : '')}</div>
   <div class="wcols"><section class="wcard">
+   ${vignette(T)}
    <h3>Par lot</h3>
    ${lots.length ? `<table class="wtab"><thead><tr><th>Lot</th><th>Tâches</th><th class="n">Prévu</th><th class="n">Payé</th><th class="n">Reste</th><th class="pc">Avancement des paiements</th></tr></thead><tbody>
-   ${lots.map(l => `<tr data-lot="${l.k}"><td><span class="sw" style="--c:${LOTS[l.k].c}"></span>${LOTS[l.k].n}</td><td>${l.n}</td><td class="n">${eur(l.b)}</td><td class="n">${eur(l.s)}</td><td class="n">${eur(Math.max(0, l.b - l.s))}</td><td class="pc"><div class="wbar"><i style="width:${l.b ? Math.min(100, l.s / l.b * 100) : 0}%;--c:${LOTS[l.k].c}"></i></div></td></tr>`).join('')}
+   ${lots.map(l => `<tr data-lot="${l.k}" tabindex="0"><td><span class="sw" style="--c:${LOTS[l.k].c}"></span>${LOTS[l.k].n}</td><td>${l.n}</td><td class="n">${eur(l.b)}</td><td class="n">${eur(l.s)}</td><td class="n">${eur(Math.max(0, l.b - l.s))}</td><td class="pc"><div class="wbar"><i style="width:${l.b ? Math.min(100, l.s / l.b * 100) : 0}%;--c:${LOTS[l.k].c}"></i></div></td></tr>`).join('')}
    </tbody><tfoot><tr><td>Total</td><td>${T.length}</td><td class="n">${eur(tb)}</td><td class="n">${eur(ts)}</td><td class="n">${eur(tb - ts)}</td><td></td></tr></tfoot></table>` : '<p class="note">Aucune tâche chiffrée pour l\'instant : ajoutez un budget ou retenez un devis dans chaque tâche.</p>'}
    <div class="fg"><label>Enveloppe totale (€)<input class="f" type="number" step="1000" min="0" data-mf="env" value="${esc(M.env)}"${S.ro ? ' disabled' : ''}></label><label>Imprévus (%)<input class="f" type="number" min="0" max="50" data-mf="marge" value="${esc(M.marge)}"${S.ro ? ' disabled' : ''}></label></div>
    ${Object.keys(C.rooms).length ? '<button class="b s" data-goqty style="margin-top:12px">Estimer d\'après les quantités de la maquette</button>' : ''}
@@ -37,6 +38,21 @@ export function vBudgetWide() {
    <p class="note">Montants d'aides indicatifs : vos droits dépendent de vos revenus et des travaux, à vérifier sur france-renov.gouv.fr.</p>
   </section><section class="wcard">${budgetBlocks()}</section></div></div>`;
 }
+
+/** Mini-plans des niveaux : survoler un lot du tableau allume les pièces où il intervient. */
+function vignette(T) {
+  const L = levels().slice().reverse().map((l) => ({ l, rs: roomsOf(l.id) })).filter((x) => x.rs.length);
+  if (!L.length) return '';
+  const lotsOf = (rid) => [...new Set(T.filter((t) => !(t.rooms || []).length || t.rooms.includes(rid)).map((t) => t.lot || 'autre'))];
+  return `<div class="wvig" aria-label="Pièces concernées par chaque lot"><p class="note" style="margin:0 0 6px">Survolez un lot : ses pièces s'allument.</p><div class="wvl">${L.map(({ l, rs }) => {
+    const P = rs.map((r) => ({ r, p: rpts(r) })), all = P.flatMap((o) => o.p), xs = all.map((q) => q[0]), ys = all.map((q) => q[1]);
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 || 1, h = Math.max(...ys) - y0 || 1, m = Math.max(w, h) * .05;
+    return `<figure><svg viewBox="${x0 - m} ${y0 - m} ${w + 2 * m} ${h + 2 * m}">${P.map(({ r, p }) => `<polygon data-lots=" ${lotsOf(r.id).join(' ')} " points="${p.map((q) => q.join(',')).join(' ')}" stroke-width="${Math.max(w, h) / 80}"${r.type === 'exterieur' ? ' class="ext"' : ''}><title>${esc(r.n)}</title></polygon>`).join('')}</svg><figcaption>${esc(l.n)}</figcaption></figure>`;
+  }).join('')}</div></div>`;
+}
+const hot = (k) => document.querySelectorAll('.wvig polygon').forEach((p) => { const on = !!k && p.dataset.lots.includes(' ' + k + ' '); p.classList.toggle('on', on); p.style.setProperty('--c', on ? LOTS[k].c : ''); });
+document.addEventListener('mouseover', (e) => { const tr = e.target.closest?.('.wtab tr[data-lot]'); if (tr) hot(tr.dataset.lot); else if (e.target.closest?.('.wtab') == null) hot(null); });
+document.addEventListener('focusin', (e) => { const tr = e.target.closest?.('.wtab tr[data-lot]'); hot(tr ? tr.dataset.lot : null); });
 
 // ------------------------------------------------------------------ planning (Gantt)
 export function vPlanningWide(boardBtn) {

@@ -19,6 +19,7 @@
     "nodemailer": "^11.1.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
+    "qrcode-generator": "^1.4.4",
     "svg2pdf.js": "^2.9.0",
     "three": "^0.187.0"
   },

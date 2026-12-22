@@ -13,6 +13,10 @@ import { prepare, sync } from './pay';
 import { area } from './derive';
 import { mode } from '../account/session';
 import { assetLoad } from '../platform/platform';
+import { measEffect } from './measfx';
+import qrcode from 'qrcode-generator';
+/** Code QR en SVG (niveau de correction M). */
+function qrSvg(txt) { const q = qrcode(0, 'M'); q.addData(txt); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); }
 
 const FULL = 'mareno.full';
 /** Téléphone, d'après l'écran (pas le nom de l'appareil). ?appareil=telephone force le mode, pour essayer. */
@@ -178,6 +182,7 @@ function bigLinks() {
   return `<div class="pbiga">
    <a class="b p w" href="mailto:?subject=${encodeURIComponent('Ma Réno · ' + (meta().name || 'Ma maison'))}&body=${encodeURIComponent('À ouvrir sur tablette ou ordinateur : ' + houseLink())}">M'envoyer le lien par e-mail</a>
    ${navigator.share ? '<button class="b w" data-pshare>Partager le lien…</button>' : ''}
+   ${loc && mode?.kind !== 'sample' ? '' : `<details class="pqr"><summary>Afficher un code QR à scanner</summary><div class="pqrc">${qrSvg(houseLink())}</div><p class="note">Visez ce code avec l'appareil photo de la tablette ou de l'ordinateur portable.</p></details>`}
    ${loc ? '<p class="note">Sans compte, la maison reste sur ce téléphone. Pour la reprendre ailleurs : Plus › Télécharger une copie, puis sur l\'ordinateur « Nouvelle maison › Rouvrir une copie ».</p>' : ''}
   </div>`;
 }
@@ -206,7 +211,7 @@ export function phoneSheet(v) {
   if (k === 'pmeas') return vMeas(v.id, v.m);
   if (k === 'gloss' || k === 'dossier') return null;
   if (k === 'home' && S.mode === '3d') return null;
-  if (k === 'home' && S.mode === 'plan') return `<div class="pro"><span aria-hidden="true">👁</span><p><b>Lecture seule.</b> Touchez une pièce pour noter une mesure réelle. Pour modifier le plan, ouvrez la maison sur tablette ou ordinateur.</p></div>`;
+  if (k === 'home' && S.mode === 'plan') return `<div class="pro"><span aria-hidden="true">👁</span><p><b>Lecture seule.</b> Touchez une pièce pour noter une mesure réelle. Pour modifier le plan, ouvrez la maison sur tablette ou ordinateur · <button class="lnk" data-pbig>M'envoyer le lien</button></p></div>`;
   if (k === 'room' && S.mode === '3d') return null;
   return vBig();
 }
@@ -249,7 +254,7 @@ function loadThumbs() {
     assetLoad('/_blob/' + im.dataset.blob).then((u) => (im.src = u)).catch(() => {});
   });
 }
-export function afterPhoneSheet() { loadThumbs(); if (S.phone) phoneLayout(); }
+export function afterPhoneSheet() { loadThumbs(); syncMeasBar(); if (S.phone) phoneLayout(); }
 
 export function initPhone() {
   S.phone = isPhone();
@@ -338,23 +343,49 @@ export function initPhone() {
 
 // ------------------------------------------------------------------ revue des mesures (tablette, ordinateur)
 const pending = () => Object.values(C.rooms).flatMap((r) => (r.meas || []).filter((m) => m.st === 'new').map((m) => ({ r, m })));
-/** Bandeau « N mesures relevées sur le chantier » avec Appliquer au plan / Ignorer. */
+/** Bandeau « N mesures relevées sur le chantier » : écart, effet sur le plan (pointillés), Appliquer au plan / Ignorer. */
 export function measReview() {
   if (S.phone) return '';
   const P = pending();
-  if (!P.length) return '';
+  if (!P.length) { S.mprev = null; return ''; }
+  if (!S.mprev || !P.some(({ r, m }) => r.id === S.mprev.rid && m.id === S.mprev.mid)) { S.mprev = { rid: P[0].r.id, mid: P[0].m.id }; requestAnimationFrame(() => import('./plan').then((x) => x.drawPlan())); }
   return `<section class="mrev" aria-label="Mesures relevées sur le chantier"><h3>📏 ${P.length} mesure${P.length > 1 ? 's' : ''} relevée${P.length > 1 ? 's' : ''} sur le chantier</h3>
-   ${P.map(({ r, m }) => { const d = m.v - m.plan; return `<div class="mrw"><p><b>${esc(r.n)} · ${m.k === 'w' ? 'largeur' : 'profondeur'}</b> : ${mFmt(m.plan)} → <b>${mFmt(m.v)}</b> <span class="mrd">(${d >= 0 ? '+' : '−'}${Math.round(Math.abs(d) * 100)} cm)</span><small>${m.by ? esc(m.by) + ' · ' : ''}${fd(new Date(m.at), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${m.f ? ' · <button class="lnk" data-mphoto="' + esc(m.f.id) + '">photo du mètre</button>' : ''}</small></p>
-    ${S.ro ? '' : `<div class="row2"><button class="b s p" data-mapply="${esc(r.id)}|${esc(m.id)}">Appliquer au plan</button><button class="b s" data-mign="${esc(r.id)}|${esc(m.id)}">Ignorer</button></div>`}</div>`; }).join('')}
-   <p class="note">Appliquer redimensionne la pièce (annulable). Ignorer garde la mesure dans l'historique de la pièce.</p></section>`;
+   ${P.map(({ r, m }) => { const d = m.v - r[m.k], on = S.mprev.rid === r.id && S.mprev.mid === m.id, e = measEffect(r, m);
+    return `<div class="mrw${on ? ' on' : ''}"><p><b>${esc(r.n)} · ${m.k === 'w' ? 'largeur' : 'profondeur'}</b> : ${mFmt(r[m.k])} → <b>${mFmt(m.v)}</b> <span class="mrd">(écart ${d >= 0 ? '+' : '−'}${Math.round(Math.abs(d) * 100)} cm)</span><small>${m.by ? 'par ' + esc(m.by) + ' · ' : ''}${fd(new Date(m.at), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${m.f ? ' · <button class="lnk" data-mphoto="' + esc(m.f.id) + '">photo du mètre</button>' : ''}</small></p>
+    ${on && e ? `<div class="mfx"><b>Effet sur le plan</b>${e.bad ? `<p>Impossible d'appliquer automatiquement : ${esc(e.bad)}. Corrigez le plan à la main.</p>` : `<ul>${e.txt.map((t) => `<li>${t}</li>`).join('')}</ul><p class="note">Pointillés orange sur le plan : position des murs si la mesure est appliquée.</p>`}</div>` : `<button class="lnk" data-mprev="${esc(r.id)}|${esc(m.id)}">Voir l'effet sur le plan</button>`}
+    ${S.ro ? '' : `<div class="row2"><button class="b s p" data-mapply="${esc(r.id)}|${esc(m.id)}"${e && e.bad ? ' disabled' : ''}>Appliquer au plan</button><button class="b s" data-mign="${esc(r.id)}|${esc(m.id)}">Ignorer</button></div>`}</div>`; }).join('')}
+   <p class="note">« Appliquer » s'annule comme toute modification. « Ignorer » garde la mesure dans l'historique de la pièce.</p></section>`;
 }
+/** Bandeau sur le plan (tablette, ordinateur) quand des mesures attendent. */
+export function syncMeasBar() {
+  const st = document.getElementById('stage'); if (!st) return;
+  let el = document.getElementById('mrbar');
+  const P = S.phone || S.mode !== 'plan' ? [] : pending();
+  const onHome = S.v.k === 'home' || S.v.k === 'level';
+  if (!P.length || onHome) { el?.remove(); return; }
+  if (!el) { el = document.createElement('button'); el.id = 'mrbar'; el.className = 'mrbar'; el.dataset.mrgo = '1'; st.append(el); }
+  const { m } = P[0];
+  el.innerHTML = `📏 <b>${P.length} mesure${P.length > 1 ? 's' : ''} relevée${P.length > 1 ? 's' : ''} sur le chantier</b><span>${m.by ? ' · par ' + esc(m.by) : ''} · ${fd(new Date(m.at), { day: 'numeric', month: 'short' })}</span><u>Voir</u>`;
+}
+document.addEventListener('click', (e) => {
+  const g = e.target.closest?.('[data-mrgo],[data-mprev]');
+  if (!g) return;
+  const P = pending(), [rid, mid] = g.dataset.mprev ? g.dataset.mprev.split('|') : [P[0]?.r.id, P[0]?.m.id];
+  if (!rid) return;
+  S.mprev = { rid, mid }; S.lvl = C.rooms[rid].lvl; S.v = { k: 'home' };
+  import('./panels').then((x) => x.renderAll());
+});
 document.addEventListener('click', (e) => {
   const b = e.target.closest?.('[data-mapply],[data-mign],[data-mphoto]');
   if (!b) return;
   if (b.dataset.mphoto) { assetLoad('/_blob/' + b.dataset.mphoto).then((u) => window.open(u, '_blank')).catch(() => toast('Photo indisponible', false)); return; }
   const [rid, mid] = (b.dataset.mapply || b.dataset.mign).split('|'), r = C.rooms[rid], m = r && (r.meas || []).find((x) => x.id === mid);
   if (!m || S.ro) return;
-  const meas = r.meas.map((x) => (x.id === mid ? { ...x, st: b.dataset.mapply ? 'ok' : 'ign' } : x));
-  if (b.dataset.mapply) commit(`${r.n} : ${m.k === 'w' ? 'largeur' : 'profondeur'} ${mFmt(m.v)}`, () => put('rooms', { ...r, [m.k]: m.v, meas }));
-  else commit('Mesure ignorée', () => put('rooms', { ...r, meas }));
+  const meas = r.meas.map((x) => (x.id === mid ? { ...x, st: b.dataset.mapply ? 'ok' : 'ign', done: Date.now() } : x));
+  S.mprev = null;
+  if (b.dataset.mapply) {
+    const fx = measEffect(r, m); if (!fx || fx.bad) return;
+    commit(`${r.n} : ${m.k === 'w' ? 'largeur' : 'profondeur'} ${mFmt(m.v)}`, () => { fx.rooms.forEach((q, i) => put('rooms', i ? q : { ...q, meas })); fx.ops.forEach((o) => put('openings', o)); });
+  } else commit('Mesure ignorée', () => put('rooms', { ...r, meas }));
 });
+document.addEventListener('click', (e) => { if (e.target.closest?.('[data-pbig]')) { S.v = { k: 'pbig' }; import('./panels').then((x) => x.sheet()); } });
