@@ -49,13 +49,17 @@ export async function GET(req: Request) {
     users.push(...data.users);
     if (data.users.length < 200) break;
   }
-  // nombre de maisons créées par chacun (supprimées avec le compte)
-  const houses: Record<string, number> = {};
-  const { data: hs } = await sb.from('houses').select('created_by');
-  for (const h of hs ?? []) houses[h.created_by] = (houses[h.created_by] ?? 0) + 1;
+  // maisons de chacun, comme dans « Mes maisons » : à soi (propriétaire) et partagées avec soi
+  const houses: Record<string, number> = {}, shared: Record<string, number> = {};
+  const { data: ms, error: mErr } = await sb.from('members').select('user_id, role');
+  for (const m of ms ?? []) {
+    const t = m.role === 'proprietaire' ? houses : shared;
+    t[m.user_id] = (t[m.user_id] ?? 0) + 1;
+  }
   const ad = admins();
   return json({
     me: me.id,
+    houses_error: mErr?.message ?? null,
     users: users
       .map((u) => ({
         id: u.id,
@@ -65,7 +69,8 @@ export async function GET(req: Request) {
         status: u.banned_until && new Date(u.banned_until) > new Date() ? 'suspended' : u.last_sign_in_at || u.email_confirmed_at ? 'active' : 'invited',
         invited_at: u.invited_at ?? u.created_at,
         last_sign_in_at: u.last_sign_in_at ?? null,
-        houses: houses[u.id] ?? 0,
+        houses: mErr ? null : houses[u.id] ?? 0,
+        shared: mErr ? null : shared[u.id] ?? 0,
       }))
       .sort((a, b) => String(b.invited_at).localeCompare(String(a.invited_at))),
   });

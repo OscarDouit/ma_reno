@@ -636,7 +636,7 @@ async function adminInvite() {
   };
 }
 
-type AdmUser = { id: string; email: string; name: string; admin: boolean; status: 'invited' | 'active' | 'suspended'; invited_at: string; last_sign_in_at: string | null; houses: number };
+type AdmUser = { id: string; email: string; name: string; admin: boolean; status: 'invited' | 'active' | 'suspended'; invited_at: string; last_sign_in_at: string | null; houses: number | null; shared: number | null };
 const STATUS = { invited: 'Invitation envoyée', active: 'Actif', suspended: 'Suspendu' };
 const dateFr = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -649,7 +649,7 @@ async function usersList(el: HTMLElement) {
     <span class="uav">${esc((u.name || u.email).charAt(0).toUpperCase())}</span>
     <div class="uinfo"><b>${esc(u.name || u.email)}</b>${u.name ? `<span class="umail">${esc(u.email)}</span>` : ''}
      <span class="umeta"><i class="ust ${u.status}">${u.admin ? 'Administrateur' : STATUS[u.status]}</i>
-      invité le ${dateFr(u.invited_at)} · ${u.last_sign_in_at ? 'connecté ' + ago(u.last_sign_in_at) : 'jamais connecté'} · ${plural(u.houses, 'maison')}</span></div>
+      invité le ${dateFr(u.invited_at)} · ${u.last_sign_in_at ? 'connecté ' + ago(u.last_sign_in_at) : 'jamais connecté'} · ${u.houses == null ? `<span title="${esc(data.houses_error ?? '')}">maisons inconnues</span>` : plural(u.houses, 'maison') + (u.shared ? `, ${u.shared} partagée${u.shared > 1 ? 's' : ''}` : '')}</span></div>
     <div class="uact">
      ${u.status === 'invited' ? '<button class="glink" data-u="resend">Renvoyer</button>' : ''}
      <button class="glink" data-u="edit">Modifier</button>
@@ -677,7 +677,7 @@ async function usersList(el: HTMLElement) {
     if (k === 'suspend') return act(r, { action: 'suspend', id: u.id }, 'Compte suspendu : la personne ne peut plus se connecter.');
     if (k === 'restore') return act(r, { action: 'restore', id: u.id }, 'Compte réactivé.');
     if (k === 'delete') {
-      act2.innerHTML = `<span class="uconf">Supprimer ce compte${u.houses ? ` et ${u.houses > 1 ? `ses ${u.houses} maisons` : 'sa maison'}` : ''} ? C'est définitif.</span>
+      act2.innerHTML = `<span class="uconf">Supprimer ce compte${u.houses == null ? ' et les maisons qu\'il a créées' : u.houses ? ` et ${u.houses > 1 ? `ses ${u.houses} maisons` : 'sa maison'}` : ''} ? C'est définitif.</span>
        <button class="b s danger" data-u="delete-ok">Supprimer</button><button class="glink" data-u="cancel">Annuler</button>`;
       return;
     }
