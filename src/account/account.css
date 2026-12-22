@@ -126,3 +126,4 @@
 .hadmb{margin-right:6px}.hwrap .hadm{margin-top:22px}
 .glogo span,.hme .glink{white-space:nowrap}
 @media (max-width:520px){.hadmb{font-size:0!important;width:40px;padding:0!important}.hadmb::before{content:"⚙";font-size:18px}.hbar .glogo span{font-size:18px}}
+.uload{min-height:260px;display:grid;place-items:center}

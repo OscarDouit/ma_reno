@@ -602,7 +602,7 @@ async function apiInvite(method: 'GET' | 'POST', body?: unknown, query = '') {
 /** Page d'administration (?admin) : inviter et gérer les comptes. */
 async function adminScreen(email: string) {
   history.replaceState(null, '', homeUrl() + '?admin');
-  show(`<div class="hwrap hload">${loaderHtml('Chargement…')}</div>`, { page: true });
+  show(`<div class="hwrap hload">${loaderHtml("Chargement de l'administration…")}</div>`, { page: true });
   const { data } = await apiInvite('GET');
   if (!data?.admin) return homeScreen(email);
   show(`<header class="hbar"><div class="glogo">${logo}<span>Ma Réno</span></div>
@@ -619,7 +619,7 @@ async function adminInvite() {
    <p class="note">Saisissez l'e-mail de la personne : elle reçoit un lien pour choisir son mot de passe et ouvrir son compte.</p>
    <form class="hinv" novalidate><input class="f" type="email" name="email" placeholder="adresse@exemple.fr" autocomplete="off" required><button class="b p" type="submit">Inviter</button></form>
    <p class="imsg" role="status" hidden></p>
-   <div class="ulist" data-users><p class="note">Chargement des comptes…</p></div></section>`;
+   <div class="ulist" data-users><div class="uload">${loaderHtml('Chargement des comptes…')}</div></div></section>`;
   const form = box.querySelector<HTMLFormElement>('form')!, out = box.querySelector<HTMLElement>('.imsg')!;
   usersList(box.querySelector<HTMLElement>('[data-users]')!);
   const tell = (m: string, ok = false) => { out.textContent = m; out.classList.toggle('ok', ok); out.hidden = !m; };
