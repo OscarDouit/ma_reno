@@ -347,21 +347,26 @@ function finRoom(r,y,H,ops,floor,ceil){const P=netPts(r);if(P.length<3)return;
   const A=[a[0]+n[0]*.004,a[1]+n[1]*.004],ax=Math.abs(u[1])<1e-6?'h':Math.abs(u[0])<1e-6?'v':null,line=ax==='h'?a[1]:a[0];
   // baies du côté : intervalles le long du côté (t de 0 à L), allège et linteau gardés
   const iv=ax?ops.filter(o=>o.dir===ax&&Math.abs((ax==='h'?o.y:o.x)-line)<.2).map(o=>{const c=((ax==='h'?o.x-a[0]:o.y-a[1]))*(ax==='h'?u[0]:u[1]),s0=+o.sill||0;return{s:Math.max(0,c-o.w/2),e:Math.min(L,c+o.w/2),b:s0,top:s0+(+o.h||2),d:Math.min(.5,Math.abs((ax==='h'?o.y:o.x)-line))}}).filter(v=>v.e-v.s>.05).sort((p,q)=>p.s-q.s):[];
+  // quadrilatère orienté vers N (le revêtement n'est rendu que de face : son envers ne fait plus de liseré sur les arêtes)
+  const quad=(V,UV,N)=>{const e1=[V[1][0]-V[0][0],V[1][1]-V[0][1],V[1][2]-V[0][2]],e2=[V[2][0]-V[0][0],V[2][1]-V[0][1],V[2][2]-V[0][2]],c=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],ord=c[0]*N[0]+c[1]*N[1]+c[2]*N[2]<0?[0,2,1,0,3,2]:[0,1,2,0,2,3];
+   for(const k of ord){pos.push(V[k][0],V[k][1],V[k][2]);uv.push(UV[k][0],UV[k][1])}},NW=[n[0],0,n[1]];
   const U=t=>ax==='h'?A[0]+u[0]*t:ax==='v'?A[1]+u[1]*t:t,q=(t0,t1,h0,h1)=>{if(t1-t0<.005||h1-h0<.005)return;const p0=[A[0]+u[0]*t0,A[1]+u[1]*t0],p1=[A[0]+u[0]*t1,A[1]+u[1]*t1],V=[[p0,h0,t0],[p1,h0,t1],[p1,h1,t1],[p0,h1,t0]];
-   for(const k of[0,1,2,0,2,3]){const[p,h,t]=V[k];pos.push(p[0],y+h,p[1]);uv.push(U(t)/fw.W,h/fw.H)}},
+   quad(V.map(([p,h])=>[p[0],y+h,p[1]]),V.map(([,h,t])=>[U(t)/fw.W,h/fw.H]),NW)},
    // jusqu'au plafond (rampants, pignons) quand il est dessiné, sinon jusqu'en haut du mur
    tp=t=>fc?hz(a[0]+u[0]*t,a[1]+u[1]*t):H,
    qT=(t0,t1,h0)=>{if(t1-t0<.005)return;const n=fc?Math.max(1,Math.ceil((t1-t0)/.25)):1;for(let k=0;k<n;k++){const s0=t0+(t1-t0)*k/n,s1=t0+(t1-t0)*(k+1)/n,e0=tp(s0),e1=tp(s1);if(Math.max(e0,e1)-h0<.005)continue;
     const p0=[A[0]+u[0]*s0,A[1]+u[1]*s0],p1=[A[0]+u[0]*s1,A[1]+u[1]*s1],V=[[p0,h0,s0],[p1,h0,s1],[p1,Math.max(h0,e1),s1],[p0,Math.max(h0,e0),s0]];
-    for(const j of[0,1,2,0,2,3]){const[p,h,t]=V[j];pos.push(p[0],y+h,p[1]);uv.push(U(t)/fw.W,h/fw.H)}}};
+    quad(V.map(([p,h])=>[p[0],y+h,p[1]]),V.map(([,h,t])=>[U(t)/fw.W,h/fw.H]),NW)}};
   // retours sur le pourtour des baies, du revêtement jusqu'à l'axe de la baie (tableaux enduits comme le mur) : sinon, vu de biais, on aperçoit par cette fente
   // le dos du revêtement ou l'arête du mur (traits clairs ou sombres le long des tableaux et sous les linteaux)
-  const rt=(t0,t1,h0,h1,d)=>{const B0=[a[0]-n[0]*Math.max(.002,d),a[1]-n[1]*Math.max(.002,d)],A2=[a[0]+n[0]*.006,a[1]+n[1]*.006],P=(t,o)=>[(o?A2:B0)[0]+u[0]*t,(o?A2:B0)[1]+u[1]*t],V=t0===t1?[[P(t0,0),h0],[P(t0,1),h0],[P(t0,1),h1],[P(t0,0),h1]]:[[P(t0,0),h0],[P(t1,0),h0],[P(t1,1),h0],[P(t0,1),h0]];
-   for(const k of[0,1,2,0,2,3]){const[p,h]=V[k];pos.push(p[0],y+h,p[1]);uv.push(0,h/fw.H)}};
+  const rt=(t0,t1,h0,h1,d,N)=>{const B0=[a[0]-n[0]*Math.max(.002,d),a[1]-n[1]*Math.max(.002,d)],A2=[a[0]+n[0]*.006,a[1]+n[1]*.006],P=(t,o)=>[(o?A2:B0)[0]+u[0]*t,(o?A2:B0)[1]+u[1]*t],V=t0===t1?[[P(t0,0),h0],[P(t0,1),h0],[P(t0,1),h1],[P(t0,0),h1]]:[[P(t0,0),h0],[P(t1,0),h0],[P(t1,1),h0],[P(t0,1),h0]];
+   const dp=p=>(p[0]-a[0])*n[0]+(p[1]-a[1])*n[1],tq=p=>(p[0]-a[0])*u[0]+(p[1]-a[1])*u[1];
+   quad(V.map(([p,h])=>[p[0],y+h,p[1]]),V.map(([p,h])=>t0===t1?[dp(p)/fw.W,h/fw.H]:[tq(p)/fw.W,dp(p)/fw.H]),N)};
   let cur=0;for(const v of iv){if(v.s>cur)qT(cur,v.s,0);const st=Math.max(cur,v.s);if(v.e>st){q(st,v.e,0,Math.min(H,v.b));qT(st,v.e,Math.min(H,v.top))}cur=Math.max(cur,v.e);
-   const b0=Math.min(H,v.b),t0=Math.min(H,v.top);if(v.s>.001)rt(v.s,v.s,b0,t0,v.d);if(v.e<L-.001)rt(v.e,v.e,b0,t0,v.d);if(t0<H-.005)rt(v.s,v.e,t0,t0,v.d);if(b0>.005)rt(v.s,v.e,b0,b0,v.d)}qT(cur,L,0)}
+   const b0=Math.min(H,v.b),t0=Math.min(H,v.top);if(v.s>.001)rt(v.s,v.s,b0,t0,v.d,[u[0],0,u[1]]);if(v.e<L-.001)rt(v.e,v.e,b0,t0,v.d,[-u[0],0,-u[1]]);if(t0<H-.005)rt(v.s,v.e,t0,t0,v.d,[0,-1,0]);if(b0>.005)rt(v.s,v.e,b0,b0,v.d,[0,1,0])}qT(cur,L,0)}
  if(!pos.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
- const o=new THREE.Mesh(g,fw.m);o.receiveShadow=true;o.userData.room=r.id;G3.grp.add(o)}
+ if(!fw.mF){fw.mF=fw.m.clone();fw.mF.side=THREE.FrontSide}
+ const o=new THREE.Mesh(g,fw.mF);o.receiveShadow=true;o.userData.room=r.id;G3.grp.add(o)}
 /** Pan de mur (ou garde-corps) le long d'un côté quelconque, posé à l'intérieur de la pièce. */
 function slab(sd,t,h,y0,yc,m,rid){if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UBOX.userData.keep=1}const ux=(sd.b[0]-sd.a[0])/sd.L,uy=(sd.b[1]-sd.a[1])/sd.L;
  DUM.rotation.set(0,-Math.atan2(uy,ux),0);DUM.scale.set(sd.L,h,t);DUM.position.set((sd.a[0]+sd.b[0])/2+sd.n[0]*t/2,yc,(sd.a[1]+sd.b[1])/2+sd.n[1]*t/2);ibAdd(UBOX,m,null,rid||null,true)}

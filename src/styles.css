@@ -108,7 +108,13 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 440px;min-height:0}
 .grp svg{flex:none}
 .hint{position:absolute;left:12px;bottom:12px;right:12px;font-size:14px;color:var(--mute);pointer-events:none;z-index:2}
 .stage:not(.d3) .hint{bottom:72px;text-align:center;left:180px;right:80px;font-size:13px}
-.hint span{background:var(--paper);padding:6px 10px;border-radius:8px;display:inline-block;box-shadow:0 1px 0 #0000001a}
+/* aide repliable (src/app/hint.ts) : texte affiché au début, puis rangé dans un petit « i » */
+.hintx{display:inline-flex;align-items:center;pointer-events:auto;background:var(--paper);padding:4px;border-radius:14px;box-shadow:0 1px 0 #0000001a,0 2px 8px #0000000f;text-align:left;vertical-align:bottom}
+.hintx .hi{flex:none;width:22px;height:22px;border-radius:50%;border:0;padding:0;background:#16171b12;color:var(--ink);font:italic 700 13px/22px Georgia,serif;cursor:pointer}
+.hintx .hi:hover{background:#16171b24}
+.hintx .ht{display:block;max-width:0;max-height:22px;opacity:0;overflow:hidden;white-space:nowrap;padding:0;transition:max-width .5s cubic-bezier(.4,0,.2,1),opacity .3s,padding .5s,max-height .5s}
+.hintx.open .ht{max-width:min(900px,calc(100vw - 120px));max-height:6em;opacity:1;white-space:normal;padding:0 8px 0 7px}
+@media (prefers-reduced-motion:reduce){.hintx .ht{transition:none}}
 .d3 .hint{bottom:74px}#labels.ghost .lab{pointer-events:none;background:#ffffffa6;box-shadow:none;padding:1px 6px;border-radius:5px;color:#16171bcc}#labels.ghost .lab b{font-size:11px;font-weight:600}.conds{display:grid;gap:8px}.conds div{display:flex;gap:12px;align-items:center}.conds i{width:34px;height:10px;border-radius:5px;flex:none}.conds b{display:block}.conds small{color:var(--mute)}.pnt{display:inline-flex;gap:2px}.pnt i{width:4px;height:14px;border-radius:2px}.dot3{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--c);margin-right:10px;vertical-align:middle}.leg3 i{display:inline-block;width:14px;height:6px;border-radius:3px;background:var(--c);margin:0 5px 1px 8px;vertical-align:middle}.leg3 i:first-child{margin-left:0}
 .scrub{position:absolute;left:12px;right:12px;bottom:12px;display:flex;align-items:center;gap:10px;background:var(--paper);border-radius:14px;padding:6px 12px 6px 6px;box-shadow:0 2px 0 #0000001f,0 6px 18px #0000001a;z-index:2}
 .scrub[hidden]{display:none}
@@ -664,6 +670,6 @@ details.lset{margin-top:18px}
 .mlist .mx{width:26px;height:26px;font-size:16px;line-height:1}
 /* visite à hauteur d'yeux */
 .walkb .grp{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 12px}.walkb .wlab{font-weight:700;font-size:14px;color:var(--acc)}.walkb .pk .pill{min-width:150px}.walkb .wx{font-weight:600}.walkb .wz{display:flex;gap:2px}.walkb .wz button{min-width:34px;font-size:18px;font-weight:600;line-height:1}.walkb .wz button[disabled]{opacity:.35}
-.walkh{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);margin:0;padding:6px 12px;border-radius:999px;background:rgba(22,23,27,.72);color:#fff;font-size:12.5px;white-space:nowrap;pointer-events:none;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis}
+.walkh{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);margin:0;background:rgba(22,23,27,.72);color:#fff;font-size:12.5px;max-width:calc(100% - 24px);box-shadow:none}.walkh .hi{background:#ffffff2e;color:#fff}.walkh .hi:hover{background:#ffffff45}
 /* chargement par-dessus la scène pendant la construction 3D (voir busy() dans src/app/loader.ts) */
 .empty.busy{z-index:6;background:color-mix(in srgb,var(--grid) 88%,transparent)}

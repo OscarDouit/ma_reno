@@ -1,5 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { hintBox } from './hint';
 import { walkBar } from './walk';
 import { roofBtn, roofDock, roofHint, roofOkp } from './roofui';
 import { dispUI, show } from './display';
@@ -107,7 +108,7 @@ export function toolsUI(){
   const okb=t.querySelector('.okp [aria-pressed=true]');if(okb)okb.scrollIntoView({block:'nearest',inline:'center'});
   const inp=t.querySelector('.lvin');if(inp){inp.focus();inp.select()}
   $('#plan').style.cursor=V.space||S.tool==='pan'?'grab':S.tool==='wall'&&!EL?'crosshair':'';
-  $('#hint').innerHTML=`<span>${hn}</span>`;
+  $('#hint').innerHTML=hintBox(hn);
   if(S.roofEd&&!EL){const dk=t.querySelector('.tz-dock');if(dk)dk.innerHTML=roofDock();t.querySelectorAll('.tz-okp,[aria-label="Calque affiché"]').forEach(x=>x.remove());{const ok=roofOkp();if(ok&&dk)dk.insertAdjacentHTML('beforebegin',ok)}$('#plan').style.cursor='';$('#hint').innerHTML=`<span>${roofHint()}</span>`}
  }else{
   t.innerHTML=`${lvlStack(`<button data-v3="all" aria-pressed="${!v3set().length}" title="Afficher tous les niveaux" class="all"><span class="ln">Toute la maison</span><span class="ls">Tout</span></button>${L.slice().reverse().map(l=>`<button data-v3="${esc(l.id)}" aria-pressed="${v3set().includes(l.id)}"${l.ground?' class="gnd"':''} title="${esc(l.n)}">${lname(l.n)}</button>`).join('')}`,false)}

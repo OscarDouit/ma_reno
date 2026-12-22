@@ -15,6 +15,7 @@ import { OK, opens, wallSide } from './openings';
 import { roofGeomC, roofWins } from './roof';
 import { netPts } from './thick';
 import { busy, navCur } from './loader';
+import { hintBox } from './hint';
 
 const EYE = 1.6, FMIN = 40, FMAX = 110;
 /** Champ de vision (dézoomer = angle plus large), retenu d'une visite à l'autre. */
@@ -113,7 +114,7 @@ export function walkBar() {
   const r = S.walk && C.rooms[S.walk.rid], opts = [];
   for (const l of levels().slice().reverse()) { const rs = roomsOf(l.id).filter(x => x.type !== 'exterieur'); if (!rs.length) continue; opts.push({ g: esc(l.n) }); for (const x of rs) opts.push([x.id, esc(x.n)]) }
   return `<div class="tz-top walkb"><div class="grp" role="group" aria-label="Visite"><span class="wlab">Visite</span>${pill('walkr', opts, r ? r.id : '')}<span class="wz" role="group" aria-label="Zoom"><button data-wfov="-1" title="Dézoomer (voir plus large)" aria-label="Dézoomer"${fovW >= FMAX ? ' disabled' : ''}>−</button><button data-wfov="1" title="Zoomer" aria-label="Zoomer"${fovW <= FMIN ? ' disabled' : ''}>+</button></span><button data-walkx class="wx">Quitter</button></div></div>
-  <p class="walkh">Glissez pour regarder · touchez le sol pour y aller · molette, flèches ou ZQSD pour marcher · pincer, Ctrl + molette ou − / + pour (dé)zoomer</p>`;
+  ${hintBox('Glissez pour regarder · touchez le sol pour y aller · molette, flèches ou ZQSD pour marcher · pincer, Ctrl + molette ou − / + pour (dé)zoomer','walkh')}`;
 }
 /** Lumière du jour : une source douce sur chaque fenêtre de la pièce, tournée vers l'intérieur. */
 let wins = [], winRid = null, rectInit = false;

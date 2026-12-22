@@ -13,6 +13,7 @@ import * as openings from './app/openings';
 import * as elec from './app/elec';
 import * as plomb from './app/plomb';
 import * as scene3d from './app/scene3d';
+import * as hint from './app/hint';
 import * as tools from './app/tools';
 import * as calque from './app/calque';
 import * as frise from './app/frise';
@@ -49,7 +50,7 @@ import * as walk from './app/walk';
 import * as diag from './app/diag';
 
 setAssetListener(() => save.schedule());
-for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, print, site, qty, pay, guides, select, phase, display, wf, sx, dossier, cerfa, photos, insert, notice, derog, facade, finish, walk, diag, aspect, roofui, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
+for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, print, site, qty, pay, guides, select, phase, display, wf, sx, dossier, cerfa, photos, insert, notice, derog, facade, finish, walk, hint, diag, aspect, roofui, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
 start();
 
 // Application installable et utilisable hors ligne (service worker généré au build).
