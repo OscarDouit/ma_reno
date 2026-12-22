@@ -123,3 +123,6 @@
 .umsg{grid-column:2/-1;margin:2px 0 0}
 .uedit{display:flex;gap:10px;flex-wrap:wrap}.uedit label{flex:1 1 180px;font-size:12px;font-weight:600}.uedit .f{margin-top:3px}
 @media (max-width:620px){.urow{grid-template-columns:auto 1fr}.uact{grid-column:2;justify-content:flex-start}}
+.hadmb{margin-right:6px}.hwrap .hadm{margin-top:22px}
+.glogo span,.hme .glink{white-space:nowrap}
+@media (max-width:520px){.hadmb{font-size:0!important;width:40px;padding:0!important}.hadmb::before{content:"⚙";font-size:18px}.hbar .glogo span{font-size:18px}}

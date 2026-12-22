@@ -188,6 +188,7 @@ async function afterLogin(email: string) {
     return location.replace(houseUrl(data as string));
   }
   const m = houseParam();
+  if (!m && new URLSearchParams(location.search).has('admin')) return adminScreen(email);
   if (!m) return homeScreen(email);
   if (m === 'local') return openLocal();
   hide(); // pas d'écran intermédiaire : l'animation de chargement de l'app suffit
@@ -417,7 +418,7 @@ async function homeScreen(email: string | null, msg = '') {
   const dev = localSummary(await localHouse());
   const n = mine.length + (dev ? 1 : 0);
   show(`<header class="hbar"><div class="glogo">${logo}<span>Ma Réno</span></div>
-   <div class="hme">${email ? `<span>${esc(email)}</span><button class="glink" data-out>Se déconnecter</button>` : '<button class="b s p" data-login>Se connecter</button>'}</div></header>
+   <div class="hme">${email ? `<button class="b s hadmb" data-admin title="Administration" aria-label="Administration" hidden>Administration</button><span>${esc(email)}</span><button class="glink" data-out>Se déconnecter</button>` : '<button class="b s p" data-login>Se connecter</button>'}</div></header>
   <div class="hwrap">
    <h1>Mes maisons</h1>
    <p class="lead">${n || shared.length ? `${plural(n, 'maison')} à vous${shared.length ? `, ${shared.length} partagée${shared.length > 1 ? 's' : ''} avec vous` : ''}.` : 'Créez votre première maison pour commencer.'}</p>
@@ -430,9 +431,13 @@ async function homeScreen(email: string | null, msg = '') {
    </div>
    ${shared.length ? `<h2>Partagées avec moi</h2><div class="hgrid">${shared.map((h) => card(h)).join('')}</div>` : ''}
    ${email ? `<p class="note">Pour rejoindre la maison de quelqu'un, ouvrez le lien d'invitation qu'il vous a envoyé.</p>` : ''}
-   <div data-adm></div>
   </div>`, { page: true });
-  if (email) adminInvite();
+  if (email) apiInvite('GET').then(({ data }) => {
+    const b = root?.querySelector<HTMLButtonElement>('[data-admin]');
+    if (!data?.admin || !b) return;
+    b.hidden = false;
+    b.onclick = () => adminScreen(email);
+  });
   list = dev ? [...list, dev] : list;
 
   root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', signOut);
@@ -594,11 +599,23 @@ async function apiInvite(method: 'GET' | 'POST', body?: unknown, query = '') {
   }
 }
 /** Bloc « Inviter quelqu'un » en bas de « Mes maisons », visible seulement des adresses de ADMIN_EMAILS. */
-async function adminInvite() {
+/** Page d'administration (?admin) : inviter et gérer les comptes. */
+async function adminScreen(email: string) {
+  history.replaceState(null, '', homeUrl() + '?admin');
+  show(`<div class="hwrap hload">${loaderHtml('Chargement…')}</div>`, { page: true });
   const { data } = await apiInvite('GET');
+  if (!data?.admin) return homeScreen(email);
+  show(`<header class="hbar"><div class="glogo">${logo}<span>Ma Réno</span></div>
+   <div class="hme"><button class="b s" data-homeb>← Mes maisons</button><span>${esc(email)}</span><button class="glink" data-out>Se déconnecter</button></div></header>
+  <div class="hwrap"><h1>Administration</h1><p class="lead">Accès anticipé : invitez des personnes et gérez leurs comptes.</p><div data-adm></div></div>`, { page: true });
+  root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', signOut);
+  root!.querySelector<HTMLElement>('[data-homeb]')!.onclick = () => homeScreen(email);
+  adminInvite();
+}
+async function adminInvite() {
   const box = root?.querySelector<HTMLElement>('[data-adm]');
-  if (!data?.admin || !box) return;
-  box.innerHTML = `<section class="hadm"><h2>Accès anticipé</h2>
+  if (!box) return;
+  box.innerHTML = `<section class="hadm"><h2>Inviter quelqu'un</h2>
    <p class="note">Saisissez l'e-mail de la personne : elle reçoit un lien pour choisir son mot de passe et ouvrir son compte.</p>
    <form class="hinv" novalidate><input class="f" type="email" name="email" placeholder="adresse@exemple.fr" autocomplete="off" required><button class="b p" type="submit">Inviter</button></form>
    <p class="imsg" role="status" hidden></p>
