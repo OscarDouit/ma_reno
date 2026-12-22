@@ -6,6 +6,7 @@
 // Variables Vercel : ANTHROPIC_API_KEY (secrète), VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY.
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './_public.js';
 
 const MAX_IMAGE = 4 * 1024 * 1024; // Vercel refuse les requêtes de plus de 4,5 Mo
 const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -15,7 +16,7 @@ const json = (body: unknown, status = 200) =>
 const fail = (code: string, status: number) => json({ code }, status);
 
 async function user(req: Request) {
-  const url = process.env.VITE_SUPABASE_URL, key = process.env.VITE_SUPABASE_ANON_KEY;
+  const url = SUPABASE_URL, key = SUPABASE_ANON_KEY;
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!url || !key || !token) return null;
   const sb = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });

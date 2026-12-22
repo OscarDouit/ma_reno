@@ -5,8 +5,9 @@
 // Réservé aux adresses listées dans ADMIN_EMAILS. Variables Vercel :
 //   ADMIN_EMAILS              adresses autorisées à inviter, séparées par des virgules
 //   SUPABASE_SERVICE_ROLE_KEY clé secrète Supabase (à ne JAMAIS mettre dans le code ni dans une variable VITE_)
-//   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
+//   (adresse et clé publique Supabase : api/_public.ts)
 import { createClient } from '@supabase/supabase-js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './_public.js';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -14,7 +15,7 @@ const admins = () => (process.env.ADMIN_EMAILS ?? '').split(/[,;\s]+/).map((s) =
 const opts = { auth: { persistSession: false, autoRefreshToken: false } };
 
 async function admin(req: Request) {
-  const url = process.env.VITE_SUPABASE_URL, key = process.env.VITE_SUPABASE_ANON_KEY;
+  const url = SUPABASE_URL, key = SUPABASE_ANON_KEY;
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!url || !key || !token || !process.env.SUPABASE_SERVICE_ROLE_KEY) return null;
   const { data, error } = await createClient(url, key, opts).auth.getUser(token);
@@ -30,8 +31,7 @@ export async function GET(req: Request) {
       config: {
         ADMIN_EMAILS: admins().length,
         SUPABASE_SERVICE_ROLE_KEY: !!process.env.SUPABASE_SERVICE_ROLE_KEY,
-        VITE_SUPABASE_URL: !!process.env.VITE_SUPABASE_URL,
-        VITE_SUPABASE_ANON_KEY: !!process.env.VITE_SUPABASE_ANON_KEY,
+        supabase: !!SUPABASE_URL && !!SUPABASE_ANON_KEY,
       },
     });
   }
@@ -45,7 +45,7 @@ export async function POST(req: Request) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return json({ code: 'email' }, 400);
   // Le lien ramène sur le site, sur l'écran « Choisissez votre mot de passe ».
   const site = req.headers.get('origin') || new URL(req.url).origin;
-  const sb = createClient(process.env.VITE_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, opts);
+  const sb = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY!, opts);
   const { error } = await sb.auth.admin.inviteUserByEmail(email, { redirectTo: `${site}/?welcome=1` });
   if (error) {
     const m = error.message || '';
