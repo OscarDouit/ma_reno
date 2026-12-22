@@ -92,7 +92,7 @@ export async function start() {
   const link = await authLink();
   const { data } = await sb.auth.getSession();
   const session = data.session;
-  if (link === 'expired') return loginScreen('login', "Ce lien n'est plus valable (il a déjà servi ou il est trop ancien). Demandez-en un nouveau.");
+  if (link === 'expired') return loginScreen('login', "Ce lien n'est plus valable (il a déjà servi ou il est trop ancien). Demandez-en un nouveau." + (linkError ? ` (${linkError})` : ''));
   if (session && link) return passwordScreen(session.user.email ?? '', link);
   if (!session) {
     if (pref.invite) return loginScreen();
@@ -112,18 +112,40 @@ async function authLink(): Promise<'invite' | 'recovery' | 'expired' | null> {
   const welcome = qs.has('welcome'), reset = qs.has('reset');
   if (!th && !at && !welcome && !reset && !hs.get('error_code')) return null;
   for (const k of ['token_hash', 'type', 'welcome', 'reset']) qs.delete(k);
-  history.replaceState(null, '', location.pathname + (qs.size ? '?' + qs : ''));
+  history.replaceState(null, '', location.pathname.replace(/^\/+/, '/') + (qs.size ? '?' + qs : ''));
   const kind = (t: string | null): 'invite' | 'recovery' | null => (t === 'invite' || t === 'recovery' ? t : null);
-  if (hs.get('error_code')) return 'expired';
+  if (hs.get('error_code')) { linkError = hs.get('error_description') ?? hs.get('error_code') ?? ''; return 'expired'; }
   if (th && type) {
+    // Validé seulement au clic sur « Continuer » : certaines messageries (Outlook, antivirus) ouvrent les liens
+    // d'elles-mêmes pour les vérifier, ce qui consommerait le lien avant la personne.
+    const k = kind(type) ?? 'invite';
+    await new Promise<void>((ok) => confirmLink(k, ok));
+    linking = true;
     const { error } = await sb!.auth.verifyOtp({ token_hash: th, type: type as any });
-    return error ? 'expired' : kind(type) ?? (welcome ? 'invite' : reset ? 'recovery' : null);
+    setTimeout(() => (linking = false), 1000);
+    linkError = error?.message ?? '';
+    return error ? 'expired' : k;
   }
   if (at && rt) {
+    linking = true;
     const { error } = await sb!.auth.setSession({ access_token: at, refresh_token: rt });
+    setTimeout(() => (linking = false), 1000);
     return error ? 'expired' : kind(type) ?? (welcome ? 'invite' : null);
   }
   return welcome ? 'invite' : reset ? 'recovery' : null;
+}
+
+let linkError = '';
+let linking = false; // lien d'e-mail en cours : la connexion qu'il ouvre mène au choix du mot de passe, pas à l'accueil
+function confirmLink(kind: 'invite' | 'recovery', go: () => void) {
+  const inv = kind === 'invite';
+  show(`<div class="glogo">${logo}<span>Ma Réno</span></div>
+  <h1>${inv ? 'Bienvenue sur Ma Réno' : 'Nouveau mot de passe'}</h1>
+  <p class="lead">${inv ? 'Votre accès anticipé est prêt. Continuez pour choisir votre mot de passe.' : 'Continuez pour choisir un nouveau mot de passe.'}</p>
+  <p class="gmsg" role="alert" hidden></p>
+  <button class="b p w" data-golink>Continuer</button>`);
+  const btn = $<HTMLButtonElement>('[data-golink]');
+  btn.onclick = () => { busy(btn, true); go(); };
 }
 
 /** Choix du mot de passe : à l'arrivée par une invitation, ou après « mot de passe oublié ». */
@@ -283,7 +305,7 @@ function mailScreen(email: string, what: string) {
 
 // L'onglet reste ouvert pendant qu'on clique sur le lien dans un autre : on suit la connexion.
 sb?.auth.onAuthStateChange((ev, s) => {
-  if (ev === 'SIGNED_IN' && s && !mode && root) afterLogin(s.user.email ?? '');
+  if (ev === 'SIGNED_IN' && s && !mode && root && !linking) afterLogin(s.user.email ?? '');
   if (ev === 'SIGNED_OUT' && mode?.kind === 'house') goHome();
 });
 
