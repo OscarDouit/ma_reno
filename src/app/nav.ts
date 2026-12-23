@@ -265,7 +265,7 @@ document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&t.m
 document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.ro)return;
  if(el.id==='bgfile'){const f=el.files&&el.files[0];el.value='';importBg(f);return}
  if(d.bgop!==undefined){const l=C.levels[S.lvl];if(l&&l.bg)put('levels',{...l,bg:{...l.bg,op:+el.value}});return}
- if(d.f&&S.v.k==='task'&&C.tasks[S.v.id]){const k=d.f;let v=el.value;if(['w','b','s'].includes(k))v=Math.max(k==='w'?1:0,+v||0);if(k==='t')v=v.trim()||'Sans titre';if(k==='d'&&!v)return;
+ if(d.f&&S.v.k==='task'&&C.tasks[S.v.id]){const k=d.f;let v=el.value;if(['w','b','s'].includes(k))v=Math.max(k==='w'?1:0,+v||0);if(k==='t')v=v.trim()||'Sans titre';if(k==='d'&&!v){sheet();return}
   commit('Tâche modifiée',()=>put('tasks',{...C.tasks[S.v.id],[k]:v}))}
  else if(d.rf&&S.v.k==='room'&&C.rooms[S.v.id]){const k=d.rf,r=C.rooms[S.v.id];let v=el.value;if(['x','y','w','d'].includes(k)){v=r3(fu(v));if((k==='w'||k==='d')&&v<.5)v=.5}if(k==='hsp'||k==='lo'){const x=fu(v);if(!(x>=0)){sheet();return}v=r3(Math.min(8,x));if(k==='hsp'&&v<1)v=1}if(k==='plafH'){if(String(v).trim()==='')v='';else{const x=fu(v);if(!(x>=1)){sheet();return}v=r3(Math.min(8,x))}}if(k==='n')v=v.trim()||'Pièce';
   if(k==='type'&&/^Pièce \d+$/.test(r.n))commit('Pièce modifiée',()=>put('rooms',{...r,type:v,n:TYPES[v].n.split(' /')[0]}));else commit('Pièce modifiée',()=>put('rooms',{...r,[k]:v}))}

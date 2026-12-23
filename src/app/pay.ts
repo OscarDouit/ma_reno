@@ -160,7 +160,6 @@ export function init() {
       const t = cur(); if (!t) return; const [pid, k] = d.tpf.split('|'); let v = el.value;
       if (k === 'm') { v = num(v); if (!(v >= 0)) { import('./panels').then(m => m.sheet()); return } }
       save({ ...t, pay: (t.pay || []).map(x => x.id === pid ? { ...x, [k]: v } : x) }, '');
-      import('./panels').then(m => m.sheet());
     } else if (d.dvmvsel !== undefined && el.value) {
       const M = meta(), g = d.dvmvsel, ds = (M.devis || []).filter(x => x.g === g); if (!ds.length) return;
       const conv = ds.map(x => ({ id: uid('d'), a: x.a, m: +x.m || 0, d: '', v: '', ok: x.ok ? 1 : 0 }));

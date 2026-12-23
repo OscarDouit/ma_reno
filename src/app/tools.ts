@@ -19,6 +19,7 @@ import { WT, endChain, wallsOf } from './walls';
 import { itemsOf } from './items';
 import { SK } from './struct';
 import { clearGuides, dropLastGuide, guidesOf } from './guides';
+import { mark, refocus } from './focus';
 const XI='<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 2l6 6M8 2 2 8" stroke="currentColor" stroke-width="1.8"/></svg>';
 /** Barre de légende de la vue 3D : les usages sont des pastilles cliquables qui déplient la liste de leurs circuits (au-dessus de la barre). */
 /* Légende des couleurs de pièces (vue maison) : types présents, ou états de travaux. */
@@ -108,7 +109,10 @@ function foldTop(t){const tp=t.querySelector('.tz-top');if(!tp||!tp.clientWidth)
   ()=>{const b=tp.querySelector('[data-phase=projet]');if(b){b.textContent='Après';b.setAttribute('aria-label','Après travaux')}},()=>tp.querySelector('.phg .tip')?.setAttribute('hidden',''),
   ()=>{for(const[q,n]of[['[data-ex]','Éclatée'],['[data-col]','Repères']]){const b=tp.querySelector(q);if(b&&!b.querySelector('*'))b.textContent=n}}];
  for(const f of steps){f();if(!over())break}}
-export function toolsUI(){
+/** Barres du plan et de la 3D : redessinées en gardant le focus (audit passe 4, Q6). Les champs de longueur gèrent le leur. */
+export function toolsUI(){const t=$('#tools'),a=document.activeElement,lv=a&&a.dataset&&a.dataset.lvlname,k=a&&!a.matches('input')?mark(t,a):null;
+ drawTools();if(k&&!t.contains(document.activeElement))refocus(t,k);else if(lv&&!t.querySelector('.lvin')&&!t.contains(document.activeElement))t.querySelector(`[data-lvl="${lv}"]`)?.focus({preventScroll:true})}
+function drawTools(){
  // Débutant (un seul niveau, moins de 3 pièces) : Toit, + Étage et + Sous-sol attendent la 3e pièce (audit passe 2, N14)
  const early=!S.ro&&levels().length<=1&&Object.values(C.rooms).filter(r=>r.type!=='exterieur').length<3;
  const L=levels(),t=$('#tools');

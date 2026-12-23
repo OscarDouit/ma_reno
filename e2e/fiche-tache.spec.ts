@@ -1,0 +1,174 @@
+import type { Page } from '@playwright/test';
+import { test, expect } from './base-simulee';
+import { erreurs, exemple } from './outils';
+
+// Lot 1B des correctifs de la passe 4 : fiche de tâche fiable (Q6, Q7, Q8, Q43a).
+// Le navigateur de test affiche les dates dans l'ordre mois, jour, année : 03042027 est le 4 mars 2027.
+
+/** Ouvre une tâche de la maison d'exemple depuis le planning. */
+async function tache(page: Page, id: string) {
+  await exemple(page);
+  await page.click('nav [data-go=planning]');
+  await page.click(`.gtr[data-task="${id}"]`);
+  await expect(page.locator('#e-t')).toBeVisible();
+}
+/** Élément qui a le focus, sous une forme lisible ; « rien » s'il est perdu. */
+const actif = (page: Page) => page.evaluate(() => {
+  const a = document.activeElement as HTMLElement | null;
+  if (!a || a === document.body) return 'rien';
+  return a.id || [...a.attributes].filter((x) => x.name.startsWith('data-')).map((x) => `${x.name}=${x.value}`).join(' ') || `${a.tagName} ${a.textContent!.trim().slice(0, 30)}`;
+});
+const pose = (page: Page) => page.waitForTimeout(150);
+
+test.describe('Q6 : la saisie n\'est jamais interrompue', () => {
+  test('une date tapée au clavier est gardée, enregistrée à la sortie du champ', async ({ page }) => {
+    const errs = erreurs(page);
+    await tache(page, 't-ex7');
+    await page.locator('[data-f=t]').focus();
+    const debut = page.locator('[data-f=d]');
+    await debut.focus();
+    await page.keyboard.type('03042027', { delay: 60 });
+    await expect(debut).toHaveValue('2027-03-04');
+    await expect(page.locator('#toast')).not.toHaveClass(/on/); // rien n'est enregistré pendant la frappe
+    await page.locator('[data-f=w]').focus();
+    await pose(page);
+    await expect(debut).toHaveValue('2027-03-04');
+    await expect(page.locator('#sc')).toContainText('Fin prévue le 18 mars 2027');
+    expect(errs).toEqual([]);
+  });
+
+  test('échéance d\'un paiement tapée au clavier, validée avec Entrée', async ({ page }) => {
+    await tache(page, 't-ex7');
+    const ech = page.locator('[data-tpf="p-ex7-2|d"]');
+    await ech.focus();
+    await page.keyboard.type('06152027', { delay: 60 });
+    await page.keyboard.press('Enter');
+    await pose(page);
+    await expect(ech).toHaveValue('2027-06-15');
+    expect(await actif(page)).toBe('data-tpf=p-ex7-2|d');
+    await page.click('nav [data-go=planning]');
+    await page.click('.gtr[data-task="t-ex7"]');
+    await expect(ech).toHaveValue('2027-06-15');
+  });
+
+  test('une date incomplète ou impossible ne remplace pas la bonne', async ({ page }) => {
+    await tache(page, 't-ex7');
+    const ech = page.locator('[data-tpf="p-ex7-2|d"]'), avant = await ech.inputValue();
+    await ech.focus();
+    await page.keyboard.type('061500', { delay: 60 }); // année à moitié tapée
+    await page.locator('[data-f=t]').focus();
+    await pose(page);
+    await expect(ech).toHaveValue(avant);
+    await expect(page.locator('#tmsg')).toContainText('la date précédente est gardée');
+    await ech.focus();
+    await page.keyboard.press('Backspace');
+    await page.locator('[data-f=t]').focus();
+    await pose(page);
+    await expect(ech).toHaveValue(avant);
+  });
+
+  test('Tab passe de champ en champ et chaque valeur est gardée', async ({ page }) => {
+    await tache(page, 't-ex7');
+    await page.locator('#e-t').focus();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('Pompe à chaleur');
+    const vus: string[] = [];
+    const tab = async () => { await page.keyboard.press('Tab'); await pose(page); vus.push(await actif(page)); };
+    for (let i = 0; i < 4; i++) await tab(); // les trois états, puis la date
+    await page.keyboard.type('03042027', { delay: 40 });
+    await page.keyboard.press('Tab'); await pose(page); // bouton du calendrier
+    if ((await actif(page)).includes('data-f=d')) await page.keyboard.press('Tab');
+    await pose(page); vus.push(await actif(page));
+    await page.keyboard.type('6');
+    await tab();
+    expect(vus).toEqual(['data-st=todo', 'data-st=doing', 'data-st=done', 'data-f=d', 'data-f=w', 'data-tip=lot']);
+    await expect(page.locator('.crumb')).toContainText('Pompe à chaleur');
+    await expect(page.locator('[data-f=d]')).toHaveValue('2027-03-04');
+    await expect(page.locator('[data-f=w]')).toHaveValue('6');
+    await expect(page.locator('#sc')).toContainText('Fin prévue le 15 avril 2027');
+  });
+
+  test('montant tapé puis « payé » : un seul clic', async ({ page }) => {
+    await tache(page, 't-ex7');
+    const rond = page.locator('[data-tpaytog="t-ex7|p-ex7-0"]');
+    await page.locator('[data-tpf="p-ex7-0|m"]').fill('4000');
+    await rond.click();
+    await expect(rond).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-tpf="p-ex7-0|m"]')).toHaveValue('4000');
+    await expect(page.locator('.tsum')).toContainText(/4\s000\s€\s*Payé/);
+  });
+
+  test('un devis en cours de saisie survit à un autre changement de la fiche', async ({ page }) => {
+    await tache(page, 't-ex8');
+    await page.getByText('Ajouter un devis').click();
+    await page.fill('#tdv-a', 'Élec Exemple');
+    await page.fill('#tdv-m', '5100');
+    await page.click('[data-st=doing]');
+    await pose(page);
+    await expect(page.locator('#tdv-a')).toHaveValue('Élec Exemple');
+    await expect(page.locator('#tdv-m')).toHaveValue('5100');
+    await page.click('[data-tdvadd]');
+    await expect(page.locator('.pdv')).toHaveCount(1);
+    await page.getByText('Ajouter un devis').click();
+    await expect(page.locator('#tdv-m')).toHaveValue('');
+  });
+
+  test('24 actions au clavier : le focus n\'est jamais perdu', async ({ page }) => {
+    await tache(page, 't-ex7');
+    const pertes: string[] = [];
+    let n = 0;
+    /** Agit au clavier sur un élément ; attendu : ce qui doit avoir le focus ensuite (lui-même par défaut). */
+    const agir = async (sel: string, touches: string[], attendu: RegExp = /./) => {
+      n++;
+      await page.locator(sel).first().focus();
+      for (const t of touches) await (t.length > 1 ? page.keyboard.press(t) : page.keyboard.type(t));
+      await page.waitForTimeout(250);
+      const a = await actif(page);
+      if (a === 'rien' || !attendu.test(a)) pertes.push(`${sel} [${touches.join(' ')}] : ${a}`);
+    };
+    // fiche d'une tâche
+    await agir('#e-t', ['x', 'Tab'], /data-st=todo/);
+    await agir('#e-t', ['y', 'Enter'], /e-t/);
+    await agir('[data-f=w]', ['5', 'Tab']);
+    await agir('[data-f=a]', ['z', 'Shift+Tab']);
+    await agir('[data-st=doing]', ['Enter'], /data-st=doing/);
+    await agir('[data-st=done]', ['Space'], /data-st=done/);
+    await agir('[data-rt=r-sejour]', ['Enter'], /data-rt=r-sejour/);
+    await agir('[data-tpaytog="t-ex7|p-ex7-0"]', ['Enter'], /data-tpaytog=t-ex7\|p-ex7-0/);
+    await agir('[data-tpf="p-ex7-1|n"]', ['s', 'Tab'], /data-tpaydel=p-ex7-1/);
+    await agir('[data-tpf="p-ex7-1|m"]', ['9', 'Enter'], /p-ex7-1\|m/);
+    await agir('[data-tpaynew]', ['Enter'], /data-tpaynew/);
+    await agir('[data-tpaydel]', ['Enter'], /data-/);
+    await agir('[data-tdvok="d-ex7-1"]', ['Enter'], /data-tdvok=d-ex7-1/);
+    await agir('label:has([data-f=lot]) button.sx', ['Enter', 'ArrowDown', 'Enter']);
+    await expect(page.locator('label:has([data-f=lot]) button.sx')).toBeFocused();
+    await agir('.crumb [data-back]', ['Enter']); // retour au planning
+    // budget
+    await page.click('nav [data-go=budget]');
+    await agir('[data-mf=marge]', ['5', 'Tab']);
+    await agir('.pay [data-tpaytog]', ['Enter'], /data-/);
+    // plan : barres et fiche d'une pièce
+    await page.click('nav [data-go=plan]');
+    await agir('#tools [data-tool=door]', ['Enter'], /data-tool=door/);
+    await agir('#tools [data-zoom="1"]', ['Enter'], /data-zoom=1/);
+    await agir('#tools [data-layer=elec]', ['Enter'], /data-layer=elec/);
+    await agir('#tools [data-layer=archi]', ['Enter'], /data-layer=archi/);
+    await agir('#sc [data-room=r-sejour]', ['Enter']);
+    await agir('[data-rf=w]', ['Control+a', '5', '1', '0', 'Tab'], /data-rf=d/);
+    await agir('[data-rf=d]', ['Control+a', '4', '6', '0', 'Enter']);
+    expect(n).toBe(24);
+    expect(pertes).toEqual([]);
+  });
+
+  test('sur le plan, les raccourcis marchent encore après Entrée dans un champ', async ({ page }) => {
+    await exemple(page);
+    await page.click('nav [data-go=plan]');
+    await page.click('#sc [data-room=r-sejour]');
+    await page.locator('[data-rf=w]').fill('480');
+    await page.keyboard.press('Enter');
+    await pose(page);
+    expect(await actif(page)).not.toBe('rien');
+    await page.keyboard.press('d');
+    await expect(page.locator('#tools [data-tool=door]')).toHaveAttribute('aria-pressed', 'true');
+  });
+});
