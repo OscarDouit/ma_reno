@@ -2,7 +2,7 @@
 /* Téléphone = « mode chantier » (constats 3 et 4 de l'audit UX, décision du propriétaire du produit).
    - Onglets en bas : Chantier · Plan · Tâches · Dépenses · Plus.
    - Gestes de chantier : cocher une tâche, photographier, noter une dépense, noter une mesure réelle.
-   - « Photo » ouvre l'équipement tout de suite, puis demande « C'est où ? » (tâche, pièce, à reprendre ou plus tard).
+   - « Photo » ouvre l'appareil photo tout de suite, puis demande « C'est où ? » (tâche, pièce, à reprendre ou plus tard).
      En attendant d'être rangée, la photo est dans meta.ranger ; celles d'une pièce sont dans son champ pics.
    - Le plan est en lecture seule ; toucher une pièce permet de « Noter la mesure réelle » (le plan ne change pas :
      la mesure est proposée sur tablette ou ordinateur, à appliquer ou ignorer).

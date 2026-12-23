@@ -126,13 +126,13 @@ Quatrième passe d'audit (23 décembre 2026, commit audité 13703f5) : `passe-4/
 | Q22 | La 3D recalcule toutes les ombres à chaque image | Important | S | 2 | fait (afc365b) |
 | Q23 | Téléphone : la page saute pendant le chargement | Important | S | 2 | fait (158efa7) |
 | Q24 | Portes, fenêtres, murs et escaliers impossibles à poser au clavier | Important | M | 3 | fait (015fc76) |
-| Q25 | À 200 % le plan est illisible, à 400 % les barres se superposent | Important | M | 3 | à faire |
+| Q25 | À 200 % le plan est illisible, à 400 % les barres se superposent | Important | M | 3 | fait : app utilisable à 200 et 400 %, barres repliées dans « Outils » (a95e0a8). Limite : à 400 %, il faut zoomer sur le plan |
 | Q26 | L'état et le retard ne sont pas écrits tâche par tâche | Important | S | 3 | fait (3855185 au téléphone, 4dcbb04 sur la frise) |
 | Q27 | Des boutons identiques ne disent pas sur quoi ils agissent | Important | S | 3 | fait (a2c41eb) |
 | Q28 | Bords des champs, ronds de paiement et barres trop pâles | Important | S | 3 | fait (5598c86, dca89ff) |
-| Q29 | Les messages emploient des mots absents de l'écran, ou un mot pour deux choses | Important | S | 3 | à faire |
+| Q29 | Les messages emploient des mots absents de l'écran, ou un mot pour deux choses | Important | S | 3 | fait : un mot par notion (645f174, ccf3117) |
 | Q30 | L'e-mail d'invitation de l'artisan contient une faute | Important | S | 3 | fait (1bce0b6) |
-| Q31 | Les messages d'échec ne disent pas quoi faire, ou parlent technique | Important | S | 3 | à faire |
+| Q31 | Les messages d'échec ne disent pas quoi faire, ou parlent technique | Important | S | 3 | fait : chaque échec dit ce qui est sauf et quoi faire (bb506d8) |
 | Q32 | Téléphone : la maison commencée disparaît | Important | S | 3 | fait (3855185, voir P14) |
 | Q33 | Dossier : façades « avant » et « après » identiques, notées « Prête » | Important | M | 3 | fait (ff89205, 6d2c6a9) |
 | Q34 | Cerfa : la section se replie après deux réponses sur cinq | Important | S | 3 | fait (e41f59d) |
@@ -168,15 +168,15 @@ Quatrième passe d'audit (23 décembre 2026, commit audité 13703f5) : `passe-4/
 | Q64 | La maison partagée arrive en bas de « Mes maisons » | Confort | S | 3 | fait (b39a5bb) |
 | Q65 | Téléphone : petites cibles et montants collés au bouton | Confort | S | 3 | fait (f121143) |
 | Q66 | Dossier : planches non agrandissables au clavier, étapes sans nom, pas de remplissage automatique | Confort | S | 3 | fait (ec48fb3) |
-| Q67 | Même titre de page partout, pas de lien d'évitement | Confort | S | 3 | à faire |
+| Q67 | Même titre de page partout, pas de lien d'évitement | Confort | S | 3 | fait : titre par écran et par maison, lien « Aller au panneau » (4d44ad2) |
 | Q68 | 3D sans nom, rotation et zoom impossibles au clavier | Confort | M | 4 | fait (d15734a) |
 | Q69 | « Ajouter une pièce » : le focus sort de la fenêtre, l'erreur n'est pas reliée au champ | Confort | S | 3 | fait (015fc76) |
-| Q70 | Petits écarts ARIA, tableaux et listes | Confort | S | 3 | à faire |
-| Q71 | Un toit à deux pans s'appelle « Pan de toit » | Confort | S | 3 | à faire |
-| Q72 | Aucune espace insécable : la ponctuation tombe seule à la ligne | Confort | S | 3 | à faire |
-| Q73 | Formulations brutes et formes administratives (« Pièce : démolir », « circuit(s) ») | Confort | S | 3 | à faire |
-| Q74 | Des termes de métier sans bulle « ? » | Confort | M | 3 | à faire |
-| Q75 | « Touchez » et « Cliquez » se mélangent | Confort | S | 3 | à faire |
+| Q70 | Petits écarts ARIA, tableaux et listes | Confort | S | 3 | fait : listes, titres et étapes annoncés (e81d624) |
+| Q71 | Un toit à deux pans s'appelle « Pan de toit » | Confort | S | 3 | fait : « toit » et « pan » distingués (b2d9c02) ; un toit déjà nommé garde son nom |
+| Q72 | Aucune espace insécable : la ponctuation tombe seule à la ligne | Confort | S | 3 | fait : espaces insécables à l'écran et dans les e-mails (b0f43da) |
+| Q73 | Formulations brutes et formes administratives (« Pièce : démolir », « circuit(s) ») | Confort | S | 3 | fait : phrases complètes et pluriels justes (8b8aaf9) |
+| Q74 | Des termes de métier sans bulle « ? » | Confort | M | 3 | fait : treize mots ajoutés au lexique (b8f70bf, 31d3576) |
+| Q75 | « Touchez » et « Cliquez » se mélangent | Confort | S | 3 | fait : « Touchez » partout, « clic » pour la souris seulement (c0ac003) |
 | Q76 | Entrer dans la visite prend 2 s | Confort | M | 4 | fait (46ae381). Limite : l'entrée prend encore environ 2 s si la préparation n'est pas finie |
 | Q77 | Montrer le magnétisme et les distances pendant la pose | Excellence | M | 5 | à faire |
 | Q78 | Recherche et menu de commandes (Ctrl+K) | Excellence | M | 5 | à faire |
