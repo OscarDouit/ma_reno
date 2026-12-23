@@ -103,6 +103,8 @@ function authError(e: any): string {
 const houseParam = () => new URLSearchParams(location.search).get('m');
 /** Maison de l'appareil (sans compte) : 'local' ou 'local-…'. */
 const isLocalId = (id: string | null | undefined) => !!id && (id === 'local' || /^local-[\w-]+$/.test(id));
+/** Maison en ligne demandée par l'adresse, ou null. */
+const onlineParam = () => { const m = houseParam(); return m && m !== 'exemple' && !isLocalId(m) ? m : null; };
 const homeUrl = () => location.pathname;
 const houseUrl = (id: string) => `${location.pathname}?m=${encodeURIComponent(id)}`;
 export const accountsEnabled = !!sb;
@@ -144,7 +146,7 @@ export async function start() {
   if (link === 'expired') return loginScreen('login', "Ce lien n'est plus valable (il a déjà servi ou il est trop ancien). Demandez-en un nouveau." + (linkError ? ` (${linkError})` : ''));
   if (session && link) return passwordScreen(session.user.email ?? '', link);
   if (!session) {
-    if (pref.invite) return loginScreen();
+    if (pref.invite || onlineParam()) return loginScreen(); // lien d'un e-mail de partage : droit à la connexion (audit passe 4, Q36)
     if (isLocalId(houseParam())) return openLocal(houseParam()!);
     if (pref.local) return homeScreen(null);
     return welcomeScreen();
@@ -360,17 +362,21 @@ function welcomeScreen() {
 async function loginScreen(_view: 'login' = 'login', msg = '') {
   let invite = '';
   if (pref.invite) {
-    const { data } = await sb!.rpc('invite_info', { invite_code: pref.invite });
+    const { data, error } = await sb!.rpc('invite_info', { invite_code: pref.invite });
     const i = Array.isArray(data) ? data[0] : null;
     invite = i
-      ? `<p class="banner">Vous êtes invité·e à rejoindre <b>${esc(i.house_name)}</b> en tant que ${esc(ROLES[i.role as Role]?.n.toLowerCase())}. Connectez-vous pour l'ouvrir. Pas encore de compte ? Demandez un accès à Ma Réno.</p>`
+      ? `<p class="banner">Vous avez une invitation pour <b>« ${esc(i.house_name)} »</b>. Votre rôle : ${esc(ROLES[i.role as Role]?.n)}. ${esc(ROLES[i.role as Role]?.vous)} Connectez-vous pour l'ouvrir. Pas encore de compte ? Demandez à la personne qui vous invite de vous en faire ouvrir un.</p>`
+      // Sans compte ouvert, la base peut refuser de lire l'invitation : elle n'est pas perdue, la connexion la validera.
+      : error ? `<p class="banner"><b>Connectez-vous pour ouvrir la maison qu'on partage avec vous.</b> Pas encore de compte ? Demandez à la personne qui vous invite de vous en faire ouvrir un.</p>`
       : `<p class="banner">Ce lien d'invitation n'est plus valable : demandez-en un nouveau.</p>`;
-    if (!i) pref.invite = null;
+    if (!i && !error) pref.invite = null;
+  } else if (onlineParam()) {
+    const k = opened()[onlineParam()!]; // déjà ouverte ici : on peut la nommer
+    invite = `<p class="banner">${k ? `Connectez-vous pour rouvrir <b>« ${esc(k.name)} »</b>.` : `<b>Connectez-vous pour ouvrir la maison qu'on partage avec vous.</b> Première visite ? Choisissez d'abord votre mot de passe avec l'e-mail « Votre accès à Ma Réno ».`}</p>`;
   }
   show(`<div class="glogo">${logo}<span>Ma Réno</span></div>
   <h1>Connexion</h1>
-  <p class="lead">Retrouvez votre maison sur tous vos appareils.</p>
-  ${invite}
+  ${invite || '<p class="lead">Retrouvez votre maison sur tous vos appareils.</p>'}
   <form class="gform" novalidate>
    <label>E-mail<input class="f" type="email" name="email" autocomplete="email" required autofocus></label>
    <label>Mot de passe<input class="f" type="password" name="pw" autocomplete="current-password" required></label>
