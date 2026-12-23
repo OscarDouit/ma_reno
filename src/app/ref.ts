@@ -9,7 +9,7 @@ export const LOTS={demol:{n:'Démolition',c:'#9aa3ad'},toit:{n:'Toiture',c:'#7c8
  chauf:{n:'Chauffage',c:'#ff6352'},iso:{n:'Isolation & placo',c:'#ef84bb'},sol:{n:'Sols & escalier',c:'#7cc95a'},peint:{n:'Peinture',c:'#b97ce6'},autre:{n:'Autre',c:'#8d8f96'}};
 export const DPE=['A','B','C','D','E','F','G'];
 export const DAY=864e5,TODAY=(()=>{const d=new Date();d.setHours(0,0,0,0);return +d})();
-export const STL={todo:'À faire',doing:'En cours',done:'Fait'},NXT={todo:'doing',doing:'done',done:'todo'};
+export const STL={todo:'À faire',doing:'En cours',done:'Terminée'},NXT={todo:'doing',doing:'done',done:'todo'};
 export const RSL={none:'Pas de travaux',todo:'Travaux à venir',doing:'En travaux',done:'Terminée'};
 // pas d'accroche du plan : 1 cm (pièces, murs, ouvertures, appareils)
 export const GRID=.01;

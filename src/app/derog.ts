@@ -78,10 +78,10 @@ export function vDerog(need, prot) {
   };
   return `<h3>Note de dérogation</h3><div class="pvc ntc0"><div class="pvh"><span class="dpc">DPC8-1</span><b>Dérogation au PLU pour isoler</b><em class="dps" data-pst="${st}">${st === 'ok' ? 'Prête' : st === 'part' ? 'À compléter' : 'À faire'}</em></div>
   <p class="note" style="margin:6px 0 10px">Le PLU impose des reculs, une hauteur, une emprise. Pour isoler une maison existante, la mairie peut accepter de les dépasser de ${MAXCM} cm au plus (art. L.152-5). Le règlement de votre zone dit ce qui est fixé : en cas de doute, demandez au service urbanisme.</p>
-  ${prot ? '<p class="dgw">En abords de monument historique, en site patrimonial remarquable ou en site classé, cette dérogation ne s\'applique en principe pas : l\'architecte des Bâtiments de France décide de l\'aspect.</p>' : ''}
+  ${prot ? '<p class="dgw">Aux abords d\'un monument historique, en site patrimonial remarquable ou en site classé, cette dérogation ne s\'applique en principe pas : l\'architecte des Bâtiments de France décide de l\'aspect.</p>' : ''}
   <div class="dgs">${DTYPES.map(card).join('')}</div>
   ${on().length ? `<label class="full" style="display:grid;gap:4px;margin-top:12px;font-size:14px;color:var(--mute);font-weight:600">Justification<textarea class="f" data-dgx="just" rows="6"${dis}>${esc(d.just || autoJust())}</textarea></label>
-  ${d.just ? '<button class="lnk" data-dgauto>Revenir au texte généré</button>' : '<p class="note" style="margin-top:4px">Texte généré d\'après vos réponses : modifiez-le librement (pourquoi l\'isolation ne peut pas se faire autrement, gain attendu…).</p>'}
+  ${d.just ? '<button class="lnk" data-dgauto>Revenir au texte proposé</button>' : '<p class="note" style="margin-top:4px">Texte écrit d\'après vos réponses : modifiez-le librement (pourquoi l\'isolation ne peut pas se faire autrement, gain attendu…).</p>'}
   <button class="b ${st === 'ok' ? 'p ' : ''}w" data-dgdl style="margin-top:10px">Télécharger la note (PDF A4)</button>` : '<p class="note">Cochez ce que vous prévoyez.</p>'}</div>`;
 }
 

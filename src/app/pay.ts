@@ -160,7 +160,7 @@ function schedule(t, past = 0) {
   const tot = Math.round(((retained(t) ? +retained(t).m : +t.b) - past) * 100) / 100, du = past ? ' du reste' : ''; if (!(tot > 0)) return null;
   const st = pd(t.d), sig = ymd(Math.max(Date.now(), st - 14 * 864e5)), mid = ymd(st + (+t.w || 1) * 7 * 864e5 / 2), fin = ymd(end(t));
   const a = Math.round(tot * .3), b2 = Math.round(tot * .4);
-  return [{ id: uid('p'), n: `Acompte à la signature (30 %${du})`, m: a, d: sig, p: 0 }, { id: uid('p'), n: `Situation de travaux (40 %${du})`, m: b2, d: mid, p: 0 }, { id: uid('p'), n: `Solde à la réception (30 %${du})`, m: Math.round((tot - a - b2) * 100) / 100, d: fin, p: 0 }];
+  return [{ id: uid('p'), n: `Acompte à la signature (30 %${du})`, m: a, d: sig, p: 0 }, { id: uid('p'), n: `Paiement à mi-chantier (40 %${du})`, m: b2, d: mid, p: 0 }, { id: uid('p'), n: `Solde à la réception (30 %${du})`, m: Math.round((tot - a - b2) * 100) / 100, d: fin, p: 0 }];
 }
 function cur() { return S.v.k === 'task' ? C.tasks[S.v.id] : null }
 

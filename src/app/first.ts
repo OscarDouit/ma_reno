@@ -27,7 +27,7 @@ export function projLine() {
 function projLine0() {
   const k = meta().proj;
   if (!k || !PROJ[k]) return `<div class="projw">${projPick()}</div>`;
-  return `<div class="projw"><p class="projr">Projet : <b>${PROJ[k].n}</b> · ${projWhy(k)}. ${S.ro ? '' : '<button class="lnk" data-projchg>Changer</button>'}</p></div>`;
+  return `<div class="projw"><p class="projr">Type de projet : <b>${PROJ[k].n}</b> · ${projWhy(k)}. ${S.ro ? '' : '<button class="lnk" data-projchg>Changer</button>'}</p></div>`;
 }
 document.addEventListener('click', (e) => { if (e.target.closest?.('[data-namehouse]')) { import('./hmenu').then((m) => m.renameInline()); return; } const b = e.target.closest?.('[data-projchg]'); if (b) b.closest('.projw').innerHTML = projPick(); });
 
@@ -36,8 +36,8 @@ export function vFirst() {
   const pj = PROJ[meta().proj], sug = pj ? pj.lots : ['peint', 'sol', 'elec', 'plomb'], rest = Object.keys(LOTS).filter((k) => k !== 'autre' && !sug.includes(k));
   const lot = S.first?.lot || '', rs = levels().flatMap((l) => roomsOf(l.id).map((r) => ({ r, l })));
   const chip = (k) => `<button type="button" class="fchip" data-flot="${k}" aria-pressed="${lot === k}" style="--c:${LOTS[k].c}"><i></i>${LOTS[k].n}</button>`;
-  return `<p class="kick">Premier chantier</p><h2>Que voulez-vous faire en premier ?</h2>
-  <p class="lead">Un corps de métier, les pièces concernées, une date et un budget à la louche : le planning et le budget se remplissent tout seuls. Tout se modifie ensuite.</p>
+  return `<p class="kick">Première tâche</p><h2>Que voulez-vous faire en premier ?</h2>
+  <p class="lead">Un corps de métier, les pièces concernées, une date et un budget approximatif : le planning et le budget se remplissent tout seuls. Tout se modifie ensuite.</p>
   <form class="first" data-firstf>
    <p class="plbl">Le travail${pj ? ` <small>· suggestions pour « ${pj.n} »</small>` : ''}</p>
    <div class="fchips">${sug.map(chip).join('')}</div>
@@ -45,7 +45,7 @@ export function vFirst() {
    ${rs.length ? `<p class="plbl">Dans quelles pièces ? <small>(aucune = toute la maison)</small></p><div class="frooms">${rs.map(({ r, l }) => `<label><input type="checkbox" name="r" value="${esc(r.id)}"> ${esc(r.n)}${levels().length > 1 ? ` <small>${esc(l.n)}</small>` : ''}</label>`).join('')}</div>` : ''}
    <div class="fg"><label>À partir du<input class="f" type="date" name="d" value="${ymd(TODAY + 14 * 864e5)}"></label><label>Durée (semaines)<input class="f" type="number" name="w" min="1" max="52" value="2"></label>
    <label class="full">Budget approximatif (€) <small>facultatif</small><input class="f" type="number" name="b" min="0" step="any" inputmode="numeric" placeholder="Ex. : 3000"></label></div>
-   <button class="b p w" type="submit">Ajouter ce chantier</button>
+   <button class="b p w" type="submit">Ajouter cette tâche</button>
   </form>`;
 }
 
@@ -70,7 +70,7 @@ document.addEventListener('submit', (e) => {
   const names = rooms.map((r) => C.rooms[r]?.n).filter(Boolean);
   const t = { id, t: LOTS[lot].n + (names.length ? ' · ' + (names.length > 2 ? names.length + ' pièces' : names.join(', ')) : ''), lot, rooms, d: f.d.value || ymd(TODAY), w: Math.max(1, +f.w.value || 2), b: +f.b.value || 0, s: 0, st: 'todo', a: '' };
   S.first = null;
-  commit('Premier chantier ajouté', () => put('tasks', t));
+  commit('Première tâche ajoutée', () => put('tasks', t));
   toast(`« ${t.t} » est au planning${t.b ? ' et au budget' : ''}`, true);
   import('./nav').then((n) => n.go('planning'));
 });

@@ -101,7 +101,7 @@ export function vAspect() {
   const im = OUT.img;
   return head + `<p class="note" style="margin:6px 0 8px">La maquette dans ses deux états, vue sous les mêmes angles. Les vues partent de la façade qui change le plus.</p>
   ${V.map((b, i) => `<div class="asr"><div class="asl"><b>Vue ${i + 1}</b>${ro ? `<span>${dirName(b)}</span>` : pill('aspv', DIRS.map(([v, n]) => [i + ':' + v, n]), i + ':' + ((Math.round(b / 45) * 45) % 360))}</div>
-  <div class="asi">${im[i] ? `<figure><img src="${im[i][0]}" alt=""><figcaption>Existant</figcaption></figure><figure><img src="${im[i][1]}" alt=""><figcaption>Projet</figcaption></figure>` : '<div class="pvl">Calcul des vues…</div>'}</div></div>`).join('')}
+  <div class="asi">${im[i] ? `<figure><img src="${im[i][0]}" alt=""><figcaption>Aujourd'hui</figcaption></figure><figure><img src="${im[i][1]}" alt=""><figcaption>Après travaux</figcaption></figure>` : '<div class="pvl">Calcul des vues…</div>'}</div></div>`).join('')}
   ${ro ? '' : '<button class="lnk" data-aspoff>Ne pas joindre cette pièce</button>'}</div>`;
 }
 

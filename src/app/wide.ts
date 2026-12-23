@@ -37,12 +37,12 @@ export function vBudgetWide() {
   <div class="kpis">${env || S.ro ? kpi('Enveloppe', env ? eur(env) : '—', env ? '' : 'non fixée') : `<label class="kpi kenv"><span>Votre enveloppe totale</span><span class="kin"><input class="f" type="number" step="any" min="0" inputmode="numeric" data-mf="env" placeholder="Ex. : 40000" aria-label="Enveloppe totale en euros"><i>€</i></span><small>Ce que vous pouvez dépenser en tout</small></label>`}${kpi('Payé', eur(ts), tb ? Math.round(ts / tb * 100) + ' % du prévu' : '')}${kpi('Reste à payer', eur(tb - ts), late.length ? `<b class="bad">${late.length} en retard · ${eur(lateSum)}</b>` : 'aucun retard')}${kpi('Imprévus', eur(mg), (+M.marge || 0) + ' % des travaux')}${!env ? kpi('Prévu + imprévus', eur(tb + mg), aides ? `− ${eur(aides)} d'aides attendues` : 'à comparer à votre enveloppe') : kpi(left >= 0 ? 'Libre' : 'Dépassement', eur(Math.abs(left)), aides ? `+ ${eur(aides)} d'aides attendues` : '', left < 0 ? 'neg' : '')}</div>
   <div class="wcols"><section class="wcard">
    ${vignette(T)}
-   <h3>Par lot</h3>
-   ${lots.length ? `<table class="wtab"><thead><tr><th>Lot</th><th>Tâches</th><th class="n">Prévu</th><th class="n">Payé</th><th class="n">Reste</th><th class="pc">Avancement des paiements</th></tr></thead><tbody>
+   <h3>Par corps de métier</h3>
+   ${lots.length ? `<table class="wtab"><thead><tr><th>Corps de métier</th><th>Tâches</th><th class="n">Prévu</th><th class="n">Payé</th><th class="n">Reste</th><th class="pc">Avancement des paiements</th></tr></thead><tbody>
    ${lots.map(l => `<tr data-lot="${l.k}"><td><span class="sw" style="--c:${LOTS[l.k].c}"></span><button class="lotb" data-lotgo="${l.k}" aria-expanded="${V.lotOpen === l.k}">${LOTS[l.k].n}</button></td><td data-n="Tâches">${l.n}</td><td class="n" data-n="Prévu">${eur(l.b)}</td><td class="n" data-n="Payé">${eur(l.s)}</td><td class="n" data-n="Reste">${eur(Math.max(0, l.b - l.s))}</td><td class="pc"><div class="wbar"><i style="width:${l.b ? Math.min(100, l.s / l.b * 100) : 0}%;--c:${LOTS[l.k].c}"></i></div></td></tr>${V.lotOpen === l.k ? lotTasks(T, l.k) : ''}`).join('')}
    </tbody><tfoot><tr><td>Total</td><td data-n="Tâches">${T.length}</td><td class="n" data-n="Prévu">${eur(tb)}</td><td class="n" data-n="Payé">${eur(ts)}</td><td class="n" data-n="Reste">${eur(tb - ts)}</td><td></td></tr></tfoot></table>` : '<p class="note">Aucune tâche chiffrée pour l\'instant : ajoutez un budget ou retenez un devis dans chaque tâche.</p>'}
    <div class="fg">${+M.env ? `<label>Enveloppe totale (€)<input class="f" type="number" step="any" min="0" data-mf="env" value="${esc(M.env)}"${S.ro ? ' disabled' : ''}></label>` : ''}<label>Imprévus (%)<input class="f" type="number" min="0" max="50" data-mf="marge" value="${esc(M.marge)}"${S.ro ? ' disabled' : ''}></label></div>
-   ${Object.keys(C.rooms).length ? '<button class="b s" data-goqty style="margin-top:12px">Estimer d\'après les quantités de la maquette</button>' : ''}
+   ${Object.keys(C.rooms).length ? '<button class="b s" data-goqty style="margin-top:12px">Estimer d\'après les quantités du plan</button>' : ''}
    <h3>Aides attendues</h3>${(M.aides || []).map(a => `<div class="lr"><span>${esc(a.n)}<br><small>${esc(a.s)}</small></span><span class="v">${eur(a.m)}</span></div>`).join('') || '<p class="note">Aucune aide saisie.</p>'}
    ${S.ro ? '' : `<details class="add"><summary>Ajouter une aide</summary><div class="fg"><label class="full">Nom<input class="f" id="ai-n" placeholder="MaPrimeRénov'"></label><label>Montant (€)<input class="f" id="ai-m" type="number" min="0" step="any"></label><label>Où en est-elle<input class="f" id="ai-s" placeholder="À demander"></label></div><button class="b s" data-aiadd style="margin-top:10px">Ajouter</button></details>`}
    <p class="note">Montants d'aides indicatifs : vos droits dépendent de vos revenus et des travaux, à vérifier sur france-renov.gouv.fr.</p>
@@ -61,7 +61,7 @@ function vignette(T) {
   const L = levels().slice().reverse().map((l) => ({ l, rs: roomsOf(l.id) })).filter((x) => x.rs.length);
   if (!L.length) return '';
   const lotsOf = (rid) => [...new Set(T.filter((t) => !(t.rooms || []).length || t.rooms.includes(rid)).map((t) => t.lot || 'autre'))];
-  return `<div class="wvig" aria-label="Pièces concernées par chaque lot"><p class="note" style="margin:0 0 6px">Touchez ou survolez un lot : ses pièces s'allument.</p><div class="wvl">${L.map(({ l, rs }) => {
+  return `<div class="wvig" aria-label="Pièces concernées par chaque corps de métier"><p class="note" style="margin:0 0 6px">Touchez ou survolez un corps de métier : ses pièces s'allument.</p><div class="wvl">${L.map(({ l, rs }) => {
     const P = rs.map((r) => ({ r, p: rpts(r) })), all = P.flatMap((o) => o.p), xs = all.map((q) => q[0]), ys = all.map((q) => q[1]);
     const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 || 1, h = Math.max(...ys) - y0 || 1, m = Math.max(w, h) * .05;
     return `<figure><svg viewBox="${x0 - m} ${y0 - m} ${w + 2 * m} ${h + 2 * m}">${P.map(({ r, p }) => `<polygon data-lots=" ${lotsOf(r.id).join(' ')} " points="${p.map((q) => q.join(',')).join(' ')}" stroke-width="${Math.max(w, h) / 80}"${r.type === 'exterieur' ? ' class="ext"' : ''}><title>${esc(r.n)}</title></polygon>`).join('')}</svg><figcaption>${esc(l.n)}</figcaption></figure>`;
@@ -100,7 +100,7 @@ export function vPlanningWide(boardBtn) {
    <div class="gth"><span class="gtl">Tâche</span><span class="gtk">${months.map((m, i) => `<i style="left:${pc(m)}%;width:${pc(months[i + 1] || b) - pc(m)}%">${capM(fd(m, { month: 'short' }))}${new Date(m).getMonth() === 0 || i === 0 ? ' ' + new Date(m).getFullYear() : ''}</i>`).join('')}</span></div>
    <div class="gbody" style="--today:${pc(TODAY).toFixed(2)}">${groups.map(g => `<div class="gg"><p class="ggh"><span class="sw" style="--c:${LOTS[g.k].c}"></span>${LOTS[g.k].n}</p>${g.t.map(bar).join('')}</div>`).join('')}</div>
    ${ligneAjout()}
-   <div class="gleg"><span><i class="gb todo" style="--c:#888"></i>À faire</span><span><i class="gb doing" style="--c:#888"></i>En cours</span><span><i class="gb done" style="--c:#888"></i>Fait</span><span><i class="gb late todo" style="--c:#888"></i>En retard</span><span><i class="gtd"></i>Aujourd'hui</span>${R.length ? '<span><i class="gfut"></i>Décalage proposé</span>' : ''}</div>
+   <div class="gleg"><span><i class="gb todo" style="--c:#888"></i>À faire</span><span><i class="gb doing" style="--c:#888"></i>En cours</span><span><i class="gb done" style="--c:#888"></i>Terminée</span><span><i class="gb late todo" style="--c:#888"></i>En retard</span><span><i class="gtd"></i>Aujourd'hui</span>${R.length ? '<span><i class="gfut"></i>Décalage proposé</span>' : ''}</div>
    ${roT() ? '' : '<p class="note gaide" id="gaide">Glissez une barre pour changer ses dates, ou son bord droit pour sa durée. Au clavier : flèches gauche et droite pour un jour, avec Maj pour une semaine, + et − pour la durée.</p>'}
   </section>${blocSuite()}</div>`;
 }
@@ -109,7 +109,7 @@ export function vPlanningWide(boardBtn) {
 const cell = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s };
 const num = n => (Math.round((+n || 0) * 100) / 100).toString().replace('.', ',');
 export function exportCsv() {
-  const T = tasks().sort((x, y) => pd(x.d) - pd(y.d)), rows = [['Tâche', 'Lot', 'Artisan', 'Début', 'Fin', 'Statut', 'Prévu (€)', 'Payé (€)', 'Reste (€)', 'Paiement', 'Échéance', 'Montant (€)', 'Payé ?']];
+  const T = tasks().sort((x, y) => pd(x.d) - pd(y.d)), rows = [['Tâche', 'Corps de métier', 'Artisan', 'Début', 'Fin', 'État', 'Prévu (€)', 'Payé (€)', 'Reste (€)', 'Paiement', 'Échéance', 'Montant (€)', 'Payé ?']];
   for (const t of T) {
     const base = [t.t, (LOTS[t.lot] || LOTS.autre).n, t.a || '', t.d || '', new Date(end(t)).toISOString().slice(0, 10), STL[t.st] || '', num(t.b), num(t.s), num((+t.b || 0) - (+t.s || 0))];
     const P = t.pay || [];

@@ -75,7 +75,7 @@ export function svState(st){const b=document.getElementById('svst');if(!b)return
  if(online()&&(navigator.onLine===false||V.cut&&(pend.size||V.stale)&&(st==='saving'||st==='sync')))st='offline';b.dataset.st=st;const n=pend.size;
  const t=isEx()?{saving:'Exemple · rien n\'est gardé',ok:'Exemple · rien n\'est gardé',err:'Exemple · rien n\'est gardé',off:'Exemple',offline:'Exemple'}[st]:{sync:'Actualisation…',saving:'Enregistrement…',ok:'Enregistré '+where(),err:'Non enregistré · réessayer',off:'Non enregistré',offline:S.phone&&n?n+' en attente':'Hors ligne'+(n?' · '+n+' modification'+(n>1?'s':'')+' en attente':V.stale&&day()&&!S.phone?' · données du '+day():'')}[st];
  document.getElementById('svtxt').textContent=t;
- b.title=isEx()?"Maison d'exemple : essayez tout librement. Rien n'est gardé, et l'exemple repart de zéro à chaque visite.":st==='off'?"Aperçu hors ligne : les modifications ne sont pas gardées."
+ b.title=isEx()?"Maison d'exemple : essayez tout librement. Rien n'est gardé, et l'exemple repart de zéro à chaque visite.":st==='off'?"Aperçu : les modifications ne sont pas gardées."
   :st==='offline'?"Pas de connexion internet. "+(V.stale&&day()?'Vous voyez les données du '+day()+'. ':'')+(V.noKeep?"Vos modifications partiront en ligne dès le retour de la connexion. Cet appareil n'a pas pu les garder : ne fermez pas cette page d'ici là.":"Vos modifications sont gardées sur cet appareil, même si vous fermez cette page. Elles partiront en ligne au retour de la connexion, ou à la prochaine ouverture de cette maison.")
   :st==='sync'?"Vous voyez la copie gardée sur cet appareil"+(day()?', données du '+day():'')+". Les dernières modifications arrivent."
   :st==='err'&&online()?"Une modification n'est pas encore en ligne. Elle est gardée sur cet appareil : vous pouvez réessayer maintenant."
@@ -130,7 +130,7 @@ export function commit(msg,fn,{g=null,label='',say=null}={}){V.ops=[];fn();const
  renderAll();if(msg)toast(msg+(did&&online()&&(navigator.onLine===false||V.cut)?' · gardé sur cet appareil, envoi au retour du réseau':''),did>0);if(did)acted()}
 /** Message d'un déplacement aux flèches : « Pièce déplacée de 30 cm ». */
 export const moved=n=>(a,b)=>{const P=o=>o.a||[o.x,o.y],[x,y]=P(a),[u,v]=P(b);return`${n} de ${mm(Math.hypot(u-x,v-y))}`};
-const KIND={rooms:['Pièce','e'],tasks:['Tâche','e'],openings:['Ouverture','e'],elec:['Appareil',''],plomb:['Appareil',''],circuits:['Circuit',''],walls:['Mur',''],items:['Élément',''],levels:['Niveau','']};
+const KIND={rooms:['Pièce','e'],tasks:['Tâche','e'],openings:['Ouverture','e'],elec:['Équipement',''],plomb:['Équipement',''],circuits:['Circuit',''],walls:['Mur',''],items:['Élément',''],levels:['Niveau','']};
 /** Nom d'une entrée d'historique : son message sans les précisions, sinon ce qu'elle a changé. */
 const titleOf=h=>{if(h.msg)return h.msg.split(' · ')[0];const o=h[0],k=KIND[o.col];return k?`${k[0]} ${o.before?o.after?'modifié':'supprimé':'ajouté'}${k[1]}`:'Réglage modifié'};
 /** Prépare l'annulation d'une liste d'opérations, sans rien écrire : seuls les champs que cette action a changés
@@ -154,7 +154,7 @@ function step(from,to,choix){const o=from[from.length-1];if(!o)return;const p=pl
  if(told)toast(`${from===hist?'Annulé':'Rétabli'} : ${p.inv.msg}`,from===hist?'redo':true);
  if(p.gone.length)toast(`« ${nameOf(p.gone[0])} » a été supprimé entre-temps par une autre personne : rien à annuler ici`,false)}
 const nameOf=d=>d&&(d.t||d.n||d.name)||'Cet élément';
-const FIELD={tasks:{t:'le nom',b:'le budget prévu',s:'le montant payé',a:"l'artisan",d:'la date de début',w:'la durée',st:"l'état",pay:'les paiements',dv:'les devis',rooms:'les pièces',lot:'le lot',notes:'les notes'},
+const FIELD={tasks:{t:'le nom',b:'le budget prévu',s:'le montant payé',a:"l'artisan",d:'la date de début',w:'la durée',st:"l'état",pay:'les paiements',dv:'les devis',rooms:'les pièces',lot:'le corps de métier',notes:'les notes'},
  rooms:{x:'la forme ou la position',n:'le nom',type:'le type',notes:'les notes',cond:"l'état actuel"},openings:{x:'la position',w:'la largeur',h:'la hauteur',notes:'les notes'},meta:{name:'le nom',env:"l'enveloppe",marge:'la marge'}};
 const say=(c,k,v)=>v==null||v===''?'vide':c==='tasks'&&(k==='b'||k==='s')||k==='env'?eur(v):typeof v==='number'&&c==='tasks'&&k==='w'?v+' semaine'+(v>1?'s':''):typeof v==='string'&&['t','n','a','name'].includes(k)?`« ${v} »`:null;
 /** L'autre a changé la même chose depuis : on demande avant de défaire son changement. */

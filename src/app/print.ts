@@ -612,7 +612,7 @@ export function vPrint() {
   ${o.sect ? `<div class="fg"><label>Sens de la coupe${sel('cutDir', { auto: 'Automatique (par l\'escalier)', x: 'Trait vertical sur le plan', y: 'Trait horizontal sur le plan' }, o.cutDir || 'auto')}</label>
    <label>Position (m, vide = auto)<input class="f" type="number" step=".1" inputmode="decimal" data-pf="cutAt" placeholder="auto" value="${esc(o.cutAt ?? '')}"${ro}></label></div>` : ''}
   <p class="note">L'échelle est choisie pour que tous les niveaux tiennent sur la planche (1:50 si possible, sinon 1:100). Nord : 0 = vers le haut du plan, sens des aiguilles d'une montre.</p>
-  <p class="note">Cotes et surfaces sont prises aux faces des murs, d'après les épaisseurs du niveau (fiche du plan) : faites-les vérifier sur place avant de commander ou de construire. Façades et coupe sont déduites de la maquette (toiture schématique à deux pans, terrain supposé plat). Plan de situation et plan de masse viennent des données publiques de l'IGN.</p>`;
+  <p class="note">Cotes et surfaces sont prises aux faces des murs, d'après les épaisseurs du niveau (fiche du plan) : faites-les vérifier sur place avant de commander ou de construire. Façades et coupe sont déduites du plan (toiture schématique à deux pans, terrain supposé plat). Plan de situation et plan de masse viennent des données publiques de l'IGN.</p>`;
 }
 function setOpt(patch) { const M = meta(); commit('', () => put('meta', { ...M, id: 'house', print: { ...popt(), ...patch } })) }
 

@@ -8,7 +8,7 @@ export const GLOSS = {
   projet: ['Après travaux (le projet)', 'La maison une fois les travaux faits : pièces créées (en rouge) et démolies (en jaune). Le dossier de mairie compare les deux versions.'],
   porteur: ['Mur porteur', 'Il soutient les planchers ou la toiture. Ne l\'ouvrez jamais sans l\'avis d\'un professionnel (bureau d\'études, maçon).'],
   cloison: ['Cloison', 'Mur fin qui sépare deux pièces sans rien porter : on peut le déplacer ou le supprimer.'],
-  lot: ['Lot', 'Un corps de métier : électricité, plomberie, peinture… Chaque tâche appartient à un lot, ce qui permet de regrouper le budget par artisan.'],
+  lot: ['Corps de métier (lot)', 'Électricité, plomberie, peinture… Sur un devis ou un plan d\'architecte, on dit aussi « lot ». Chaque tâche en a un, ce qui regroupe le planning et le budget par métier.'],
   cote: ['Cote', 'Une longueur écrite sur le plan, avec ses flèches. Elle apparaît à l\'impression et dans le dossier.'],
   ipn: ['IPN (poutre)', 'Poutre métallique en forme de I, posée quand on ouvre un mur porteur pour reprendre la charge.'],
   habitable: ['Surface habitable', 'Surface des pièces de vie, sans les murs, les escaliers, ni les parties de moins de 1,80 m de hauteur. Les caves et garages n\'en font pas partie.'],

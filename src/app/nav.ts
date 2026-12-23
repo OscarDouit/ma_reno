@@ -66,7 +66,7 @@ export function backTo(){const v=S.v;S.confirm=null;
  sheet();$('#sheet').scrollTop=0}
 
 /** Change l'état d'une tâche, et rien d'autre : finir un travail n'est pas le régler (audit passe 4, Q7). */
-function setSt(id,st){const t=C.tasks[id];if(!t||t.st===st)return;const r=st==='done'&&!S.ro?restDue(t):0;V.justDone=st==='done'?id:null;commit(r?`Tâche terminée · reste ${eur(r)} à régler`:'Statut mis à jour',()=>put('tasks',{...t,st}))}
+function setSt(id,st){const t=C.tasks[id];if(!t||t.st===st)return;const r=st==='done'&&!S.ro?restDue(t):0;V.justDone=st==='done'?id:null;commit(r?`Tâche terminée · reste ${eur(r)} à régler`:'État mis à jour',()=>put('tasks',{...t,st}))}
 export function loadSample(){
  const L=[['l0','Sous-sol',2.2,0,false],['l1','Rez-de-chaussée',2.6,1,true],['l2','Étage',2.5,2,false],['l3','Combles',2,3,false]];
  const R=[['r-cave','l0','Cave','cave',0,0,5,7.5,'renover'],['r-chauff','l0','Chaufferie','buanderie',5,0,4,7.5,'renover'],
@@ -121,7 +121,7 @@ export function loadSample(){
   T.forEach(([t,lot,rooms,d,w,b,s,st,a],i)=>{const o={id:'t-ex'+i,t,lot,rooms,d,w,b,s,st,a};
    if(DV[i])o.dv=DV[i].map(([a2,m,ok],j)=>({id:'d-ex'+i+'-'+j,a:a2,m,d:'2026-08-'+String(20+j).padStart(2,'0'),v:'2027-02-28',ok}));
    // échéancier 30/40/30 ; les paiements faits couvrent ce qui était déjà payé
-   if(b&&!/Nous-mêmes/.test(a)&&(s||DV[i]&&DV[i].some(x=>x[2]))){const st0=pd(d),ws=w*7*864e5,parts=[['Acompte à la signature (30 %)',.3,st0-14*864e5],['Situation de travaux (40 %)',.4,st0+ws/2],['Solde à la réception (30 %)',.3,st0+ws]];let cum=0;
+   if(b&&!/Nous-mêmes/.test(a)&&(s||DV[i]&&DV[i].some(x=>x[2]))){const st0=pd(d),ws=w*7*864e5,parts=[['Acompte à la signature (30 %)',.3,st0-14*864e5],['Paiement à mi-chantier (40 %)',.4,st0+ws/2],['Solde à la réception (30 %)',.3,st0+ws]];let cum=0;
     o.pay=parts.map(([n,f,t0],j)=>{const m=Math.round(b*f);cum+=m;const p=cum<=s+1||(j===0&&s>0)?1:0;return{id:'p-ex'+i+'-'+j,n,m,d:ymd(t0),p,pd:p?ymd(t0):''}});o.s=o.pay.filter(x=>x.p).reduce((x,y)=>x+y.m,0)}
    put('tasks',o)});
   put('meta',{...DEFMETA,id:'house',name:'Maison de 1920 (exemple)',year:'1920',dpe:'F',dpeGoal:'C',heat:'Chaudière fioul',sewer:"Tout-à-l'égout",env:130000,marge:10,
@@ -171,8 +171,8 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
  // Échap remonte d'une sous-page, jamais d'une page de premier niveau (audit passe 3, P4)
  if(e.key==='Escape'&&S.v.k!=='home'&&!['planning','budget','dossier'].includes(S.v.k)){backTo();return}
  if(S.mode==='plan'&&NET()&&S.selD&&C[DC()][S.selD]&&!S.ro){const q=C[DC()][S.selD],col=DC();
-  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();S.selD=null;S.v={k:'home'};commit('Appareil supprimé',()=>del(col,q.id));return}
-  const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:GRID;if(mv){e.preventDefault();commit('',()=>put(col,{...q,x:r3(q.x+mv[0]*st),y:r3(q.y+mv[1]*st)}),{g:col+q.id,say:moved('Appareil déplacé')});return}}
+  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();S.selD=null;S.v={k:'home'};commit('Équipement supprimé',()=>del(col,q.id));return}
+  const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:GRID;if(mv){e.preventDefault();commit('',()=>put(col,{...q,x:r3(q.x+mv[0]*st),y:r3(q.y+mv[1]*st)}),{g:col+q.id,say:moved('Équipement déplacé')});return}}
  if(S.mode==='plan'&&!NET()&&S.selW&&C.walls[S.selW]&&!S.ro&&(e.key==='Delete'||e.key==='Backspace')){e.preventDefault();delWall(S.selW);return}
  if(S.mode==='plan'&&!NET()&&selItem()&&!S.ro){const id=selItem();
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();delItem(id);return}
@@ -215,10 +215,10 @@ document.addEventListener('click',e=>{
  else if(d.detect!==undefined)detect();
  else if(d.devk){S.devKind=d.devk;S.tool='dev';S.selD=null;S.v={k:'home'};renderAll();if(innerWidth<=860)$('#app').classList.remove('tall')}
  else if(d.pk){S.pKind=d.pk;S.tool='dev';S.selD=null;S.v={k:'home'};renderAll();if(innerWidth<=860)$('#app').classList.remove('tall')}
- else if(d.dst){const col=DC(),q=C[col][S.v.id];if(q)commit('Appareil modifié',()=>put(col,{...q,st:d.dst}))}
- else if(d.ddup&&PL()){const q=C.plomb[d.ddup];if(!q)return;const id=uid('p'),K=PK[q.kind],v={n:[1,0],s:[1,0],w:[0,1],e:[0,1]}[q.wd||'n'];S.selD=id;S.v={k:'dev',id};commit('Appareil dupliqué',()=>put('plomb',{...q,id,x:r3(q.x+v[0]*(K.w+.1)),y:r3(q.y+v[1]*(K.w+.1))}))}
- else if(d.ddup){const q=C.elec[d.ddup];if(!q)return;const id=uid('e'),v={n:[1,0],s:[1,0],w:[0,1],e:[0,1],'':[1,0]}[q.wd||''];S.selD=id;S.v={k:'dev',id};commit('Appareil dupliqué',()=>{const n={...q,id,x:r3(q.x+v[0]*.4),y:r3(q.y+v[1]*.4)};if(q.circ&&C.circuits[q.circ]&&isPoint(n)&&cPts(C.circuits[q.circ])>=cMax(C.circuits[q.circ]))n.circ=autoCirc(n);put('elec',n)})}
- else if(d.ddel){const id=d.ddel,col=DC();S.selD=null;S.v={k:'home'};commit('Appareil supprimé',()=>del(col,id))}
+ else if(d.dst){const col=DC(),q=C[col][S.v.id];if(q)commit('Équipement modifié',()=>put(col,{...q,st:d.dst}))}
+ else if(d.ddup&&PL()){const q=C.plomb[d.ddup];if(!q)return;const id=uid('p'),K=PK[q.kind],v={n:[1,0],s:[1,0],w:[0,1],e:[0,1]}[q.wd||'n'];S.selD=id;S.v={k:'dev',id};commit('Équipement dupliqué',()=>put('plomb',{...q,id,x:r3(q.x+v[0]*(K.w+.1)),y:r3(q.y+v[1]*(K.w+.1))}))}
+ else if(d.ddup){const q=C.elec[d.ddup];if(!q)return;const id=uid('e'),v={n:[1,0],s:[1,0],w:[0,1],e:[0,1],'':[1,0]}[q.wd||''];S.selD=id;S.v={k:'dev',id};commit('Équipement dupliqué',()=>{const n={...q,id,x:r3(q.x+v[0]*.4),y:r3(q.y+v[1]*.4)};if(q.circ&&C.circuits[q.circ]&&isPoint(n)&&cPts(C.circuits[q.circ])>=cMax(C.circuits[q.circ]))n.circ=autoCirc(n);put('elec',n)})}
+ else if(d.ddel){const id=d.ddel,col=DC();S.selD=null;S.v={k:'home'};commit('Équipement supprimé',()=>del(col,id))}
  else if(d.cdel!==undefined){S.confirm={k:'circ'};sheet()}
  else if(d.cdel2){const id=d.cdel2,ds=devs().filter(x=>x.circ===id);S.confirm=null;S.v={k:'home'};commit('Circuit supprimé',()=>{ds.forEach(x=>put('elec',{...x,circ:''}));del('circuits',id)})}
  else if(d.csug!==undefined){const c=C.circuits[S.v.id];if(!c)return;const sg=suggest(c);commit('Circuit mis à jour',()=>put('circuits',{...c,sec:sg.sec,A:sg.A}))}
@@ -292,10 +292,10 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.r
  else if(d.rf&&S.v.k==='room'&&C.rooms[S.v.id]){const k=d.rf,r=C.rooms[S.v.id];let v=el.value;if(ROOM_LEN[k]&&!(k==='plafH'&&!v.trim()&&!el.validity.badInput)){v=askLen(el,...ROOM_LEN[k]);if(v===null)return}if(k==='n')v=v.trim()||'Pièce';
   if(k==='type'&&/^Pièce \d+$/.test(r.n))commit('Pièce modifiée',()=>put('rooms',{...r,type:v,n:TYPES[v].n.split(' /')[0]}));else{const n={...r,[k]:v},f=followOpens(r,n);commit('Pièce modifiée'+followTxt(f),()=>{put('rooms',n);f.ops.forEach(o=>put('openings',o))})}}
  else if(d.pf&&PL()&&S.v.k==='dev'&&C.plomb[S.v.id]){const q=C.plomb[S.v.id],k=d.pf;let v=el.type==='checkbox'?(el.checked?1:0):el.value;
-  if(k==='slope')v=Math.min(5,Math.max(.5,+v||2));if(k==='vol')v=Math.max(0,Math.round(+v||0));commit('Appareil modifié',()=>put('plomb',{...q,[k]:v}))}
+  if(k==='slope')v=Math.min(5,Math.max(.5,+v||2));if(k==='vol')v=Math.max(0,Math.round(+v||0));commit('Équipement modifié',()=>put('plomb',{...q,[k]:v}))}
  else if(d.df&&S.layer==='elec'&&S.v.k==='dev'&&C.elec[S.v.id]){const q=C.elec[S.v.id],k=d.df;let v=el.value;
   if(k==='circ'){if(v==='_new'){commit('Circuit créé',()=>{const K=EK[q.kind],c=newCircuit(K.ct==='com'?'com':K.ct,q.lvl);put('elec',{...q,circ:c.id})});return}commit('Circuit modifié',()=>put('elec',{...q,circ:v}));return}
-  if(k==='h')v=Math.max(0,fu(v));if(k==='pw')v=Math.max(0,Math.round(+v||0));commit('Appareil modifié',()=>put('elec',{...q,[k]:v}))}
+  if(k==='h')v=Math.max(0,fu(v));if(k==='pw')v=Math.max(0,Math.round(+v||0));commit('Équipement modifié',()=>put('elec',{...q,[k]:v}))}
  else if(d.cf&&S.v.k==='circ'&&C.circuits[S.v.id]){const c=C.circuits[S.v.id],k=d.cf;let v=el.value;if(k==='n')v=v.trim()||c.n;if(k==='sec'||k==='A'||k==='grp')v=+v;
   if(k==='type'){const t=CT[v];commit('Circuit modifié',()=>put('circuits',{...c,type:v,sec:t.sec,A:t.A}));return}
   commit('Circuit modifié',()=>put('circuits',{...c,[k]:v}))}

@@ -300,13 +300,13 @@ export function vRoofEd() {
   }
   const wed = w && !ro ? winEd(w) : '';
   const G = roofGeom(), noAttic = !ro && G && G.top - G.th - baseZ0() > 1.2 && !levels().some(l => atticH(l) != null);
-  return `<p class="kick">Plan · ${pj ? 'après travaux' : 'existant'}</p><h2>Toiture</h2>
+  return `<p class="kick">Plan · ${pj ? 'après travaux' : 'aujourd\'hui'}</p><h2>Toiture</h2>
   <p class="lead">Un pan de toit par volume de la maison, chacun avec sa forme, son sens et sa pente. Façades, coupe, 3D et plan de toiture du dossier suivent.</p>
   ${noAttic ? `<div class="rse"><div class="rseh"><b>Combles</b></div><p class="note" style="margin:0 0 8px">Sous ce toit, il y a ${fz(G.top - G.th - baseZ0())} au faîtage. Créez le niveau des combles : hauteurs et surfaces de plus de 1,80 m seront calculées d'après la toiture.</p><button class="b p" data-rattic>Créer les combles</button></div>` : ''}
   ${wed}${ed}
   <p class="ntl" style="margin-top:16px">Pans de toit</p><div class="rsl">${SC.filter(x => x.ph !== hidden()).map(row).join('')}</div>
   ${ro ? '' : `<div class="insb"><button class="b${ADD === 'sec' ? ' p' : ''}" data-radd="sec">+ Pan de toit</button><button class="b${ADD === 'win' ? ' p' : ''}" data-radd="win">+ Fenêtre de toit</button></div>`}
-  <p class="note">${roofDrawn() ? 'Pour une maison en L ou une avancée, dessinez un pan par aile : les toits se croisent comme dans la réalité.' : 'Pans déduits de la maison (toit principal et extensions). Modifiez-les librement.'}${pj ? '' : ' Passez en mode Projet pour dessiner les toits à créer.'}</p>
+  <p class="note">${roofDrawn() ? 'Pour une maison en L ou une avancée, dessinez un pan par aile : les toits se croisent comme dans la réalité.' : 'Pans déduits de la maison (toit principal et extensions). Modifiez-les librement.'}${pj ? '' : ' Choisissez « Après travaux » pour dessiner les toits à créer.'}</p>
   ${roofDrawn() && !ro ? '<button class="lnk" data-rreset>Revenir aux pans déduits de la maison</button>' : ''}`;
 }
 

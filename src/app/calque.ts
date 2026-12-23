@@ -100,7 +100,7 @@ Example: {"widthMeters": 14.2, "rooms": [{"name": "Séjour", "type": "sejour", "
    const x=r5(B.x+a*w),y=r5(B.y+c*h),rw=r5((bb-a)*w),rd=r5((d-c)*h);if(rw<.5||rd<.5)continue;
    const type=TYPES[q.type]?q.type:'autre',n=String(q.name||'').trim().slice(0,40)||TYPES[type].n.split(' /')[0];
    out.push({id:uid('r')+out.length,lvl:lid,n,type,x,y,w:rw,d:rd,...newCond(),notes:'',floor:''})}
-  if(!out.length){S.det={lvl:lid,msg:"Aucune pièce n'a été reconnue. Essayez une image plus nette, recadrée sur ce seul niveau, ou tracez les pièces à la main sur le calque."};safeSheet();return}
+  if(!out.length){S.det={lvl:lid,msg:"Aucune pièce n'a été reconnue. Essayez une image plus nette, recadrée sur ce seul niveau, ou tracez les pièces à la main sur le plan de fond."};safeSheet();return}
   const old=repl?roomsOf(lid).map(r=>r.id):[],oldO=repl?opens(lid).map(o=>o.id):[];
   const rawO=Array.isArray(res&&res.openings)?res.openings.slice(0,120):[];
   S.det={lvl:lid,ok:true,msg:`${pl(out.length,'pièce')} ajoutée${out.length>1?'s':''}${cal&&!B.cal?', échelle déduite des cotes du plan':''}. Vérifiez-les : les dimensions sont approximatives, ajustez-les à la main.`};
@@ -119,12 +119,12 @@ export function vCalque(){
  const l=C.levels[S.lvl];if(!l)return vPlanHome();const b=l.bg,busy=S.bgBusy;
  const canUp=!S.ro&&(S.local||CAP.assets),wait=!S.local&&!CAP.done;
  const file=lbl=>`<label class="b${b?' s':' p w'}"${b?'':' style="margin-top:20px"'}>${lbl}<input type="file" id="bgfile" accept="image/*,application/pdf" hidden></label>`;
- let h=`${back('Plan')}<p class="kick">Calque · ${esc(l.n)}</p><h2>${b?'Votre plan en fond':'Partir d\'un plan existant'}</h2>`;
- if(!b){h+=`<p class="lead">Importez le plan de ce niveau (plan de l'agence, du notaire, du métré Carrez, ou une simple photo bien droite). Il s'affiche sous la grille : vous le mettez à l'échelle, puis vous retracez les pièces dessus${CAP.sample?', ou vous laissez l\'IA les repérer':''}.</p>`;
+ let h=`${back('Plan')}<p class="kick">Plan de fond · ${esc(l.n)}</p><h2>${b?'Votre plan de fond':'Partir d\'un plan existant'}</h2>`;
+ if(!b){h+=`<p class="lead">Importez le plan de ce niveau (plan de l'agence, du notaire, du diagnostic Carrez, ou une simple photo bien droite). Il s'affiche sous la grille : vous le mettez à l'échelle, puis vous retracez les pièces dessus${CAP.sample?', ou vous laissez la détection automatique les repérer':''}.</p>`;
   // la détection demande un compte : le dire ici, sans la promettre à un compte où elle n'est pas active (audit passe 4, Q59)
   if(!S.ro&&!CAP.sample&&mode?.kind!=='house')h+='<p class="note" id="det-acc">Avec un compte, les pièces peuvent être repérées automatiquement.</p>';
   if(busy)h+=`<p class="ai"><span class="msg run">${esc(busy)}</span></p>`;
-  else if(canUp)h+=file('Importer une image ou un PDF')+`<p class="note">JPG, PNG ou PDF (première page)${innerWidth>860?', à déposer aussi sur le plan avec la souris':''}. ${S.local?'En aperçu hors ligne, le plan n\'est pas enregistré.':'Le fichier est enregistré avec la maison.'}</p>`;
+  else if(canUp)h+=file('Importer une image ou un PDF')+`<p class="note">JPG, PNG ou PDF (première page)${innerWidth>860?', à déposer aussi sur le plan avec la souris':''}. ${S.local?'Dans cet aperçu, le plan n\'est pas enregistré.':'Le fichier est enregistré avec la maison.'}</p>`;
   else if(wait)h+='<p class="note">Préparation de l\'import…</p>';
   else h+='<p class="banner" style="margin-top:16px">L\'import de plan est réservé aux personnes qui peuvent modifier cette maison.</p>';
   return h}
@@ -140,7 +140,7 @@ export function vCalque(){
    <label class="range">Opacité<input type="range" min="0.15" max="1" step="0.05" value="${esc(b.op||.6)}" data-bgop aria-label="Opacité du plan"></label></div>
   <div class="step"><i>3</i><b>Tracer les pièces</b><p>Avec l'outil « Tracer une pièce », suivez les murs du plan.</p><div><button class="b s" data-tool2="draw">Tracer une pièce</button></div></div>`;
   if(CAP.sample){const d=S.det&&S.det.lvl===S.lvl?S.det:null,n=roomsOf(S.lvl).length;
-   h+=`<div class="ai"><h3>Détection automatique</h3><p>Claude lit le plan, repère les pièces, leurs noms, les portes et les fenêtres, puis les crée sur ce niveau. ${b.cal?'':'Si des cotes sont écrites sur le plan, il en déduit aussi l\'échelle. '}Le résultat est approximatif : vous ajustez ensuite.</p>
+   h+=`<div class="ai"><h3>Détection automatique</h3><p>Ma Réno envoie l'image du plan à une intelligence artificielle (Claude, d'Anthropic), qui repère les pièces, leurs noms, les portes et les fenêtres. Elles sont ensuite créées sur ce niveau. ${b.cal?'':'Si des cotes sont écrites sur le plan, il en déduit aussi l\'échelle. '}Le résultat est approximatif : vous ajustez ensuite.</p>
     ${n&&!(d&&d.run)?`<label class="ck2"><input type="checkbox" id="det-r"> Remplacer les ${pl(n,'pièce')} déjà tracée${n>1?'s':''}</label>`:''}
     ${d?`<p class="msg${d.run?' run':''}">${esc(d.msg)}</p>`:''}
     ${d&&d.run?'<button class="b s" data-detstop style="margin-top:10px">Arrêter</button>':`<button class="b p w" data-detect style="margin-top:12px">${d&&d.ok?'Relancer la détection':'Détecter les pièces'}</button>`}</div>`}

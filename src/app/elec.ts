@@ -11,7 +11,7 @@ import { V } from './vars';
 // Repères NF C 15-100 (logement), simplifiés : à faire valider par un électricien.
 // appareil : {id,lvl,kind,x,y,h,wd (mur : n|s|e|w|''),circ,st:'neuf'|'garder'|'deplacer'|'supprimer',pw,notes}
 // circuit  : {id,n,type,sec,A,grp (n° d'interrupteur différentiel),lvl}
-export const EF={prise:'Prises',light:'Éclairage',cmd:'Commandes',app:'Appareils',heat:'Chauffage & eau',com:'Communication',secu:'Sécurité & tableau'};
+export const EF={prise:'Prises',light:'Éclairage',cmd:'Commandes',app:'Équipements',heat:'Chauffage & eau',com:'Communication',secu:'Sécurité & tableau'};
 export const EK={
  prise:{n:'Prise 16 A',f:'prise',ct:'prises',h:.3,wall:1,g:'dots'},
  prisePT:{n:'Prise plan de travail',f:'prise',ct:'prises',h:1.1,wall:1,g:'dots',pt:1},
@@ -52,7 +52,7 @@ export const circs=()=>Object.values(C.circuits).sort((a,b)=>(a.o||0)-(b.o||0)||
 export const live=d=>d.st!=='supprimer';
 export const cdevs=c=>devs().filter(d=>d.circ===c.id&&live(d));
 /** En 3D, les circuits sont colorés par usage (4 couleurs) plutôt qu'un par un. */
-export const USE={light:['Éclairage','#e3a400'],prise:['Prises','#2f6fd6'],spe:['Gros appareils','#d6402b'],autre:['Autres','#8a8f98']};
+export const USE={light:['Éclairage','#e3a400'],prise:['Prises','#2f6fd6'],spe:['Gros équipements','#d6402b'],autre:['Autres','#8a8f98']};
 export const cuse=c=>!c?'autre':c.type==='eclairage'?'light':c.type==='prises'?'prise':['spe','cuisson','ce','pac','ve','chauffage'].includes(c.type)?'spe':'autre';
 export const ucol=c=>c?USE[cuse(c)][1]:'#8d8f96';
 export const ccol=c=>c?PAL[(circs().indexOf(c)%PAL.length+PAL.length)%PAL.length]:'#8d8f96';
@@ -138,7 +138,7 @@ export function autoCirc(d){const K=EK[d.kind];if(!K||!K.ct||!live(d))return'';c
  if(K.ct==='com')return newCircuit('com',d.lvl,'Communication').id;
  return newCircuit(K.ct,d.lvl,kit?'Prises cuisine':'',kit?{kitchen:1}:{}).id}
 export function placeDev(p){const kind=S.devKind,K=EK[kind];if(!K)return;const lid=S.lvl,pos=devPos(kind,p,lid);
- if(!roomAt(lid,pos.x,pos.y)&&kind!=='priseExt'&&kind!=='ve'){toast('Placez l\'appareil dans une pièce',false);return}
+ if(!roomAt(lid,pos.x,pos.y)&&kind!=='priseExt'&&kind!=='ve'){toast('Placez l\'équipement dans une pièce',false);return}
  if(kind==='tableau'&&tab()){toast('Il y a déjà un tableau : déplacez-le',false);return}
  const id=uid('e');S.selD=id;S.v={k:'dev',id};
  commit('Ajouté : '+K.n,()=>{const d={id,lvl:lid,kind,x:pos.x,y:pos.y,wd:pos.wd,h:K.ceil?0:K.h,st:'neuf',pw:K.pw||0,notes:'',circ:''};d.circ=autoCirc(d);put('elec',d)})}
@@ -170,13 +170,13 @@ export const ckIc='<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="
 export function vElec(){const L=levels(),cl=C.levels[S.lvl],rs=roomsOf(S.lvl).filter(r=>r.type!=='exterieur'),cs=circs(),hw=houseChecks(),G=grpCount();
  const pal=Object.entries(EF).map(([f,fn])=>`<p class="note" style="margin:12px 0 6px;font-weight:700;color:var(--ink)">${fn}</p><div class="pal">${Object.entries(EK).filter(([,k])=>k.f===f).map(([k,K])=>`<button data-devk="${k}" aria-pressed="${S.tool==='dev'&&S.devKind===k}"><svg viewBox="-12 -12 24 24" width="26" height="26" aria-hidden="true">${devSvg({id:'_',kind:k,x:0,y:0,st:'neuf',wd:''},1,false).replace(/data-dev="[^"]*"/,'')}</svg><span>${esc(K.n)}</span></button>`).join('')}</div>`).join('');
  return`<p class="kick">Réseau électrique · ${esc(cl?cl.n:'')}</p><h2>Électricité</h2>
- <p class="lead">Choisissez un appareil puis touchez le plan : prises et interrupteurs se calent contre le mur, les points lumineux au centre de la pièce. Chaque appareil rejoint automatiquement un circuit conforme.</p>
+ <p class="lead">Choisissez un équipement puis touchez le plan : prises et interrupteurs se calent contre le mur, les points lumineux au centre de la pièce. Chaque équipement rejoint automatiquement un circuit conforme.</p>
  ${S.ro?'':pal}
  <div class="row2" style="margin-top:20px"><button class="b" data-etab>Tableau électrique</button><button class="b" data-emat>Liste de matériel</button></div>
  <label class="ck2"><input type="checkbox" data-wires${S.wires?' checked':''}> Afficher le tracé des circuits</label>
  ${hw.length?`<div class="warnb">${hw.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`:''}
  <h3>Pièces de ce niveau</h3>${rs.length?rs.map(r=>{const k=roomCheck(r);return`<button class="chk" data-room="${esc(r.id)}"><span class="ok${k.ok?'':' no'}">${k.ok?ckIc:'!'}</span><span><b>${esc(r.n)}</b><small>${k.ok?'Conforme'+([k.P?pl(k.P,'prise'):'',k.L?pl(k.L,'point')+' lumineux':''].filter(Boolean).map((x,i)=>(i?', ':' : ')+x).join('')):'Manque '+esc(k.m.join(', '))}</small></span></button>`}).join(''):'<p class="note">Aucune pièce sur ce niveau.</p>'}
- <h3>Circuits</h3>${cs.length?cs.map(c=>{const w=cWarn(c),n=cdevs(c).length;return`<button class="crow" data-circ="${esc(c.id)}"><i style="--c:${ccol(c)}"></i><span><b>${esc(c.n)}</b><small>${c.type==='com'?pl(n,'prise'):`${fr(c.sec)} mm² · ${c.A} A · ${CT[c.type]?.max<99?`${cPts(c)}/${cMax(c)} points`:pl(n,'appareil')} · ${cRun(c).len} m`}</small></span>${w.length?'<em>!</em>':''}</button>`}).join(''):'<p class="note">Les circuits apparaissent quand vous placez des appareils.</p>'}
+ <h3>Circuits</h3>${cs.length?cs.map(c=>{const w=cWarn(c),n=cdevs(c).length;return`<button class="crow" data-circ="${esc(c.id)}"><i style="--c:${ccol(c)}"></i><span><b>${esc(c.n)}</b><small>${c.type==='com'?pl(n,'prise'):`${fr(c.sec)} mm² · ${c.A} A · ${CT[c.type]?.max<99?`${cPts(c)}/${cMax(c)} points`:pl(n,'équipement')} · ${cRun(c).len} m`}</small></span>${w.length?'<em>!</em>':''}</button>`}).join(''):'<p class="note">Les circuits apparaissent quand vous placez des équipements.</p>'}
  <p class="note">Repères simplifiés de la norme NF C 15-100 pour un logement. Faites valider votre installation par un électricien ; en rénovation complète, l'attestation Consuel est obligatoire pour la remise sous tension.</p>`}
 export function vDev(d){const K=EK[d.kind]||EK.prise,r=roomAt(d.lvl,d.x,d.y),c=C.circuits[d.circ],cs=circs().filter(x=>K.ct&&(x.type===K.ct||(K.f==='prise'&&x.type==='prises')));
  return`${back('Électricité')}<p class="kick">${esc(lvlName(d.lvl))}${r?' · '+esc(r.n):''}</p><h2>${esc(K.n)}</h2>
@@ -207,9 +207,9 @@ export function vCirc(c){const ds=cdevs(c),w=cWarn(c),run=cRun(c),sg=suggest(c),
  ${(+c.sec!==sg.sec||+c.A!==sg.A)?`<button class="b s" data-csug style="margin-top:10px">Appliquer la recommandation : ${fr(sg.sec)} mm² · ${sg.A} A</button>`:''}
  <div class="facts"><div>Points<b>${CT[c.type]?.max<99?`${cPts(c)} / ${cMax(c)}`:ds.length}</b></div><div>Câble estimé<b>${run.len} m</b></div><div>Câble<b>${c.sec?`3G${fr(c.sec)}`:'—'}${c.type==='eclairage'?`<small style="display:block;font-weight:500;color:var(--mute)">${pl(cTopo(c).B.length,'boîte')} de dérivation</small>`:''}</b></div><div>Chute de tension<b>${fr(dr.toFixed(1))} %</b></div>${cPow(c)?`<div>Puissance<b>${cPow(c)} W</b></div>`:''}</div>`}
  ${w.length?`<div class="warnb">${w.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`:c.type==='com'?'':`<p class="okb">${ckIc} Circuit conforme aux repères de la norme.</p>`}
- <h3>Appareils</h3>${ds.length?Object.entries(cnt).map(([k,n])=>`<p style="margin:4px 0">${n} × ${esc(EK[k]?.n||k)}</p>`).join(''):'<p class="note">Aucun appareil.</p>'}
+ <h3>Équipements</h3>${ds.length?Object.entries(cnt).map(([k,n])=>`<p style="margin:4px 0">${n} × ${esc(EK[k]?.n||k)}</p>`).join(''):'<p class="note">Aucun équipement.</p>'}
  <div class="row2" style="margin-top:12px"><button class="b s" data-cfocus="${esc(c.id)}" aria-pressed="${S.circFocus===c.id}">${S.circFocus===c.id?'Afficher tous les circuits':'Isoler sur le plan'}</button></div>
- ${S.confirm?.k==='circ'?`<p class="banner" style="margin-top:14px">Supprimer ce circuit ? Ses ${pl(ds.length,'appareil')} resteront sur le plan, sans circuit. <button class="b s" data-cdel2="${esc(c.id)}" style="margin-left:6px;border-color:var(--acc);color:var(--acc-t)">Supprimer</button></p>`:`<button class="del" data-cdel>Supprimer le circuit</button>`}
+ ${S.confirm?.k==='circ'?`<p class="banner" style="margin-top:14px">Supprimer ce circuit ? Ses ${pl(ds.length,'équipement')} resteront sur le plan, sans circuit. <button class="b s" data-cdel2="${esc(c.id)}" style="margin-left:6px;border-color:var(--acc);color:var(--acc-t)">Supprimer</button></p>`:`<button class="del" data-cdel>Supprimer le circuit</button>`}
  <p class="note">Longueur estimée depuis le tableau en suivant les murs, descentes comprises, +15 %. Chute de tension calculée au point le plus éloigné.</p>`}
 export function vTab(){const cs=circs().filter(c=>c.type!=='com'&&cdevs(c).length),G=grpCount(),rows=[];let mod=0;
  for(let g=1;g<=G;g++){const gc=cs.filter(c=>(+c.grp||1)===g);mod+=2+gc.length;rows.push({g,gc})}
@@ -232,7 +232,7 @@ export function vMat(){const cs=circs(),bySec={},br={},D=devs().filter(d=>live(d
  <h3>Câbles et gaines</h3>${Object.keys(bySec).sort((a,b)=>a-b).map(s=>line(`Câble 3G${fr(s)} (ou fils H07V-U ${fr(s)} mm² sous gaine)`,`${bySec[s]} m`)+line(`Gaine ICTA Ø${GAINE[s]||20}`,`${bySec[s]} m`)).join('')||'<p class="note">Aucun circuit.</p>'}
  ${com?line('Câble RJ45 catégorie 6',`${com} m`):''}
  <h3>Tableau</h3>${line('Interrupteurs différentiels 40 A 30 mA',`${G}`)}${Object.entries(br).sort((a,b)=>parseInt(a)-parseInt(b)).map(([k,n])=>line('Disjoncteurs '+k,n)).join('')}
- <h3>Appareillage</h3>${Object.entries(cnt).map(([k,n])=>line(esc(EK[k]?.n||k),n)).join('')||'<p class="note">Aucun appareil.</p>'}
+ <h3>Appareillage</h3>${Object.entries(cnt).map(([k,n])=>line(esc(EK[k]?.n||k),n)).join('')||'<p class="note">Aucun équipement.</p>'}
  ${line("Boîtes d'encastrement",boxes)}${jb?line('Boîtes de dérivation (plafond, éclairage)',jb):''}${nav?line('Fil H07V-U 1,5 mm² pour navettes (violet / noir)',`${Math.ceil(nav*1.15)} m`):''}${dcl?line('Douilles DCL (fiche + couvercle)',dcl):''}
  <p class="note">Les existants conservés ne sont pas comptés. Longueurs majorées de 15 % ; ajoutez les chutes et le passage réel des câbles.</p>`}
 
