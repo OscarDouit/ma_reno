@@ -27,7 +27,7 @@ function roomLeg(R,col=S.color){const n={},chip=(c,t,k)=>`<span class="lgr${k?' 
   return`<div class="lgrs" aria-label="Couleurs des pièces">${ks.map(k=>{n[TYPES[k].n]=n[k];return chip(TYPES[k].c,TYPES[k].n)}).join('')}</div>`}
  const D={todo:['Travaux à venir'],doing:['En travaux'],done:['Terminée'],ok:['Pas de travaux planifiés']};
  for(const r of R){const c=roomCat(r);n[D[c][0]]=(n[D[c][0]]||0)+1}
- return`<div class="lgrs" aria-label="État des pièces">${Object.entries(D).filter(([,d])=>n[d[0]]).map(([k,d])=>`<span class="lgr">${MARK[k]?`<span class="lgm">${markSvg(k,13,16)}</span>`:'<i class="pat ok"></i>'}${d[0]}${n[d[0]]>1?`<small>${n[d[0]]}</small>`:''}</span>`).join('')}</div>`}
+ return`<div class="lgrs" aria-label="État des pièces">${Object.entries(D).filter(([,d])=>n[d[0]]).map(([k,d])=>`<span class="lgr" title="${d[0]} : ${n[d[0]]}">${MARK[k]?`<span class="lgm">${markSvg(k,13,16)}</span>`:'<i class="pat ok"></i>'}<span class="lgt">${d[0]}</span>${n[d[0]]>1||S.phone?`<small>${n[d[0]]}</small>`:''}</span>`).join('')}</div>`}
 /* Plan : petite légende repliable des types de pièces du niveau affiché (repliée par défaut sur téléphone). */
 // sélecteur de niveaux replié en « RDC ▾ » jusqu'à 1180 px (audit passe 2, N7)
 const lvlC=()=>matchMedia('(max-width:1180px)').matches;
@@ -47,7 +47,10 @@ function legend(){const F=foc3(),fc=F&&F.k==='circ'?F.id:null,cur=fc&&C.circuits
    o.push(`<div class="lgw"><button class="lgc${has?' has':''}" data-ug="${k}" aria-expanded="${op}" style="--c:${PCOL[t]}"><i></i>${PNAME[t]}<small>${L.length}</small></button>${op?`<div class="lgp" role="menu"><b>${PNAME[t]}</b><button data-p3="net:${t}" role="menuitem" aria-pressed="${!!(F&&F.k==='pt'&&F.t===t)}"><span>Tout le réseau</span><small>${pl(L.length,'appareil')}</small></button>${L.map(d=>`<button data-p3="${esc(d.id)}" role="menuitem" aria-pressed="${!!(pd&&pd.id===d.id)}"><span>${esc(PK[d.kind]?.n||'Appareil')}</span><small>${esc(where(d))}</small></button>`).join('')}</div>`:''}</div>`)}}
  if(S.n3.e&&(S.pnt||cur))o.push(`<span class="lgs cnd">${Object.values(CND).map(c=>`<i style="--c:${c[1]}"></i>${c[0]}`).join('')}</span>`);
  if(!S.n3.e&&!S.n3.p){const R=visLevels().flatMap(l=>roomsOf(l.id));if(R.length)o.push(roomLeg(R))}
- return o.length?`<div class="tz-bot"><div class="lgb">${o.join('')}</div></div>`:''}
+ return o.length?`<div class="tz-bot"><div class="lgb${legFull?' full':''}"${S.phone?` role="button" tabindex="0" aria-expanded="${legFull}" title="Toucher pour ${legFull?'replier':'afficher'} les libellés"`:''}>${o.join('')}</div></div>`:''}
+// téléphone : la légende 3D se replie en pictos et nombres ; un toucher affiche les libellés (audit passe 2, N20)
+let legFull=false;
+document.addEventListener('click',e=>{if(!S.phone)return;const l=e.target.closest('.tz-bot .lgb');if(!l||e.target.closest('button'))return;legFull=!legFull;l.classList.toggle('full',legFull);l.setAttribute('aria-expanded',String(legFull))});
 import { $, C, S, UNITS, esc, fmtN, levels, lvlName, mm, roomsOf, uid, unit } from './state';
 import { V } from './vars';
 

@@ -45,3 +45,23 @@ test('dossier : les réponses non données sont marquées « supposé, à confir
   }
   expect(errs).toEqual([]);
 });
+
+test('téléphone : la légende de la 3D laisse voir la maison, un toucher affiche les libellés', async ({ browser }) => {
+  const ctx = await browser.newContext({ ...devices['iPhone 13'] });
+  const page = await ctx.newPage();
+  const errs = erreurs(page);
+  await exemple(page);
+  await page.click('#ptabs [data-ptab=plus]');
+  await page.click('[data-go=maison]:visible');
+  const leg = page.locator('.tz-bot .lgb');
+  await expect(leg).toBeVisible();
+  // repliée : pictos et nombres sur une ligne, à moitié de la largeur au plus
+  const st = (await page.locator('#stage').boundingBox())!, lb = (await leg.boundingBox())!;
+  expect(lb.width).toBeLessThan(st.width * .6);
+  await expect(leg.locator('.lgt').first()).not.toBeInViewport();
+  await leg.click();
+  await expect(leg).toHaveAttribute('aria-expanded', 'true');
+  await expect(leg.locator('.lgt').first()).toBeVisible();
+  expect(errs).toEqual([]);
+  await ctx.close();
+});

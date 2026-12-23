@@ -74,8 +74,14 @@ function doorView(r) {
       const x = h ? o.x : o.x + sg * .3, z = h ? o.y + sg * .3 : o.y; if (!inRoom(r, x, z)) continue;
       // on regarde vers le centre de la pièce, sinon droit devant
       let a = Math.atan2(cx - x, -(cz - z)); if (Math.hypot(cx - x, cz - z) < .3) a = h ? (sg > 0 ? Math.PI : 0) : (sg > 0 ? Math.PI / 2 : -Math.PI / 2);
-      const sc = depth(r, x, z, a) + (K.t === 'door' && !K.glass ? .5 : 0) + (facing(x, z, a) ? 3 : 0);
-      if (!best || sc > best.sc) best = { x, z, a, sc };
+      const bonus = K.t === 'door' && !K.glass ? .5 : 0;
+      // regards possibles : vers le centre, ou entre le centre et une fenêtre de la pièce (pour ne pas démarrer face à un mur nu)
+      const as = [a, ...wins.filter(w => inRoomNear(r, w)).flatMap(w => [.5, .7].map(k => Math.atan2(w.x * k + cx * (1 - k) - x, -(w.y * k + cz * (1 - k) - z))))];
+      for (const b of as) {
+        const dp = depth(r, x, z, b); if (dp < 1.2 && b !== a) continue;
+        const sc = Math.min(dp, 6) + bonus + (facing(x, z, b) ? 3 : 0);
+        if (!best || sc > best.sc) best = { x, z, a: b, sc };
+      }
     }
   }
   return best;

@@ -66,7 +66,7 @@ Deuxième passe d'audit (23 décembre 2026) : `passe-2/rapport.md` (version mise
 | N17 | Planning | D | fait : « Début dans 2 semaines · 4 semaines de chantier » tant que rien n'a commencé ; mois avec majuscule ; légende sous la barre ; « 16 à suivre » au lieu de « 0 / 16 posés » tant que le suivi n'a pas commencé |
 | N18 | Dépenses | D | fait : centimes affichés sous 1 000 € (48,90 €), arrondi à l'euro au-delà |
 | N19 | Clavier | D | fait : menu ⋯ au clavier (flèches, Début, Fin, lettre initiale, Tab referme) ; la fenêtre de la pastille se ferme quand le focus la quitte |
-| N20 | 3D et visite | D | fait : 3D ouverte toit masqué tant qu'aucune toiture n'est dessinée ; visite face à une fenêtre si possible ; une seule consigne à la fois ; plus de « Visiter cette pièce » quand on y est |
+| N20 | 3D et visite | D | fait : 3D ouverte toit masqué tant qu'aucune toiture n'est dessinée ; visite face à une fenêtre si possible ; une seule consigne à la fois ; plus de « Visiter cette pièce » quand on y est ; après la 3e passe (partiel) : la visite peut aussi tourner le regard vers une fenêtre (Séjour, Bureau, Cuisine de l'exemple démarrent fenêtre en vue) ; sur téléphone, légende de la 3D réduite aux pictos et nombres, libellés d'un toucher |
 | N21 | Accueil sur téléphone | D | fait : logo et promesse au-dessus de « Bienvenue » ; bouton « M'envoyer le lien par e-mail » avec enveloppe |
 
 ## Tests automatiques
