@@ -1,7 +1,7 @@
 // Cerfa 16702 : adresse découpée, champs remplis d'après les surfaces et les réponses.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { C } from '../src/app/state';
-import { cerfaValues, splitAddr } from '../src/app/cerfa';
+import { cerfaMissing, cerfaValues, splitAddr } from '../src/app/cerfa';
 
 const F0 = { sdpE: 100, sdpP: 115, sdpCree: 15, sdpSupp: 0, empE: 80, empP: 96, empCree: 16, empSupp: 0, ouv: { neuf: [{ kind: 'fenetre' }], demol: [], remplace: [] }, extWalls: 0, has: true };
 const A0 = { zoneU: 'oui', prot: 'mh', vue: 'oui', aspect: 'oui', toit: 'non', terrain: 'non' };
@@ -30,5 +30,11 @@ describe('cerfa 16702', () => {
     expect([ck.P5PA2, ck.P5PB1, ck.P3GD1, ck.P4CD1, ck.P5PC1]).toEqual([true, true, true, true, undefined]);
     expect(tx.C2ZD1_description).toMatch(/extension .*15 m².*Véranda.*création en façade de 1 fenêtre/);
     expect(tx.C5ZJ1_niveaux).toBe('1');
+  });
+  it('Q34 : situation juridique complète à cinq réponses sur cinq, pas avant', () => {
+    const d = (C as any).meta.dp.decl, manque = () => cerfaMissing().includes('situation juridique du terrain');
+    Object.assign(d, { lot: 'non', cu: 'non' }); expect(manque()).toBe(true);
+    Object.assign(d, { zac: 'non', afu: 'nsp' }); expect(manque()).toBe(true);
+    d.pup = 'non'; expect(manque()).toBe(false);
   });
 });

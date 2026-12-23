@@ -62,12 +62,13 @@ export function sideName(side, north = 0) {
 }
 
 // ------------------------------------------------------------------ menuiseries en élévation
-function opElev(o, h0, h1, z0, q) {
-  const K = OK[o.kind] || OK.porte, hh = +o.h || K.h, z1 = z0 + hh, w = .5 * q, t = .25 * q, m = (h0 + h1) / 2, a = `fill="#fff" stroke="#000" stroke-width="${w}"`;
+/** rp : menuiserie changée (repère du dossier) : teinte du cadre si elle est connue, trait renforcé après travaux. */
+function opElev(o, h0, h1, z0, q, rp = null) {
+  const K = OK[o.kind] || OK.porte, hh = +o.h || K.h, z1 = z0 + hh, w = (rp && rp.after ? 1 : .5) * q, t = .25 * q, m = (h0 + h1) / 2, fr = rp && rp.hex || '#fff', a = `fill="${fr}" stroke="#000" stroke-width="${w}"`;
   let s = '';
-  if (K.sym === 'round') { const r = Math.min(h1 - h0, hh) / 2; return `<circle cx="${m}" cy="${-(z0 + z1) / 2}" r="${r}" ${a}/><circle cx="${m}" cy="${-(z0 + z1) / 2}" r="${r * .8}" fill="none" stroke="#000" stroke-width="${t}"/>` }
+  if (K.sym === 'round') { const r = Math.min(h1 - h0, hh) / 2; return `<circle cx="${m}" cy="${-(z0 + z1) / 2}" r="${r}" ${a}/><circle cx="${m}" cy="${-(z0 + z1) / 2}" r="${r * .8}" fill="${rp ? '#fff' : 'none'}" stroke="#000" stroke-width="${t}"/>` }
   s += R(h0, z0, h1, z1, a);
-  const i = .05, G = (a0, b0, a1, b1) => R(a0, b0, a1, b1, `fill="none" stroke="#000" stroke-width="${t}"`);
+  const i = rp ? .08 : .05, G = (a0, b0, a1, b1) => R(a0, b0, a1, b1, `fill="${!rp ? 'none' : K.glass ? '#fff' : fr}" stroke="#000" stroke-width="${t}"`);
   if (K.sym === 'garage') { for (let z = z0 + .4; z < z1 - .05; z += .4) s += Ln(h0, -z, h1, -z, t); return s }
   if (K.sym === 'none') return R(h0, z0, h1, z1, `fill="#fff" stroke="#000" stroke-width="${w}" stroke-dasharray="${2 * q} ${1 * q}"`);
   if (K.t === 'door' && !K.glass) {
@@ -83,6 +84,11 @@ function opElev(o, h0, h1, z0, q) {
   if (K.sym === 'fixed' || K.sym === 'high') s += Ln(h0 + i, -(z0 + i), h1 - i, -(z1 - i), t * .7);
   return s;
 }
+/** Numéro de repère : sous l'appui de la fenêtre s'il y a la place, sinon au milieu de la baie. */
+function repSvg(o, h0, h1, z0, q, rp) {
+  const K = OK[o.kind] || OK.porte, r = 1.7 * q, m = (h0 + h1) / 2, z = (+o.sill || 0) > 2 * r + .1 ? z0 - r - .06 : z0 + (+o.h || K.h) / 2;
+  return `<g data-rep="${rp.n}"><circle cx="${m}" cy="${-z}" r="${r}" fill="${rp.after ? '#000' : '#fff'}" stroke="#000" stroke-width="${.3 * q}"/>${T(m, -z + .8 * q, rp.n, { fs: 2.2 * q, b: 1, a: 'middle', c: rp.after ? '#fff' : '#000' })}</g>`;
+}
 /** Baies posées sur une bande de façade. */
 function bandOpens(s, lid) {
   const h = Math.abs(s.u[1]) < .01, line = h ? s.a[1] : s.a[0], lo = Math.min(h ? s.a[0] : s.a[1], h ? s.b[0] : s.b[1]) - .01, hi = Math.max(h ? s.a[0] : s.a[1], h ? s.b[0] : s.b[1]) + .01;
@@ -97,8 +103,8 @@ export function opSides() {
 }
 
 // ------------------------------------------------------------------ façades
-/** Élévation d'un côté : { svg, box:{h0,h1,z0,z1}, marks:[{z,t}] } en mètres (y = -z). */
-export function elevation(side, q) {
+/** Élévation d'un côté : { svg, box:{h0,h1,z0,z1}, marks:[{z,t}] } en mètres (y = -z). rep : repères des menuiseries changées, par ouverture. */
+export function elevation(side, q, rep = {}) {
   const V = SIDES[side], E = elevs(), L = LV(), items = [];
   let h0 = 1e9, h1 = -1e9, z0 = 1e9, z1 = -1e9;
   const ext = (h, z) => { h0 = Math.min(h0, h); h1 = Math.max(h1, h); z0 = Math.min(z0, z); z1 = Math.max(z1, z) };
@@ -110,7 +116,7 @@ export function elevation(side, q) {
       const hs = s.q.map(p => V.h(p[0], p[1])), a = Math.min(...hs), b = Math.max(...hs), d = Math.min(...s.q.map(p => V.d(p[0], p[1])));
       ext(a, zb); ext(b, zt);
       let g = R(a, zb, b, zt, below ? `fill="none" stroke="#000" stroke-width="${.25 * q}" stroke-dasharray="${2 * q} ${1.2 * q}"` : `fill="#fff" stroke="#000" stroke-width="${.5 * q}"`);
-      if (!below) for (const o of bandOpens(s, l.id)) { const c = s.u[1] === 0 || Math.abs(s.u[1]) < .01 ? o.x : o.y, w = +o.w || .8, p0 = Math.abs(s.u[1]) < .01 ? [c - w / 2, o.y] : [o.x, c - w / 2], p1 = Math.abs(s.u[1]) < .01 ? [c + w / 2, o.y] : [o.x, c + w / 2]; const ha = V.h(...p0), hb = V.h(...p1); g += opElev({ ...o, hinge: ha > hb ? !o.hinge : o.hinge }, Math.min(ha, hb), Math.max(ha, hb), e + (+o.sill || 0), q) }
+      if (!below) for (const o of bandOpens(s, l.id)) { const c = s.u[1] === 0 || Math.abs(s.u[1]) < .01 ? o.x : o.y, w = +o.w || .8, p0 = Math.abs(s.u[1]) < .01 ? [c - w / 2, o.y] : [o.x, c - w / 2], p1 = Math.abs(s.u[1]) < .01 ? [c + w / 2, o.y] : [o.x, c + w / 2]; const ha = V.h(...p0), hb = V.h(...p1); const rp = rep[o.id], A = [Math.min(ha, hb), Math.max(ha, hb), e + (+o.sill || 0), q, rp]; g += opElev({ ...o, hinge: ha > hb ? !o.hinge : o.hinge }, ...A); if (rp) g += repSvg(o, ...A) }
       items.push({ d, g });
     }
   });

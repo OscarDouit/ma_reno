@@ -58,6 +58,7 @@ import * as display from './app/display';
 import * as wf from './app/wf';
 import * as sx from './app/sx';
 import * as dossier from './app/dossier';
+import * as menuis from './app/menuis';
 import * as cerfa from './app/cerfa';
 import * as photos from './app/photos';
 import * as insert from './app/insert';
@@ -72,7 +73,7 @@ import * as walk from './app/walk';
 import * as diag from './app/diag';
 
 setAssetListener(() => save.schedule());
-for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, print, site, qty, pay, guides, select, phase, display, wf, sx, dossier, cerfa, photos, insert, notice, derog, facade, finish, walk, hint, diag, aspect, roofui, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
+for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, print, site, qty, pay, guides, select, phase, display, wf, sx, dossier, menuis, cerfa, photos, insert, notice, derog, facade, finish, walk, hint, diag, aspect, roofui, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
 start();
 
 // Application installable et utilisable hors ligne (service worker généré au build).
