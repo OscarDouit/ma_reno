@@ -148,7 +148,7 @@ export async function downloadNotice(F, V) {
     writeNotice(doc, F, V, true);
     const name = meta().name || 'Ma maison';
     doc.setProperties({ title: `${name} — notice DPC11`, creator: 'Ma Réno' }); doc.save(`${name} - DPC11 notice materiaux.pdf`.replace(/[\\/:*?"<>|]+/g, '-'));
-  } catch (e) { console.error(e); toast(navigator.onLine ? 'La notice n\'a pas pu être créée.' : echecPdf(), false) }
+  } catch (e) { console.error(e); toast(navigator.onLine ? 'Le document n\'a pas pu être créé. Vos réponses sont gardées : réessayez.' : echecPdf(), false) }
 }
 
 /** Écrit la notice dans un document jsPDF (nouvelle page A4 portrait sauf si first). */

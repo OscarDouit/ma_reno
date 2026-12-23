@@ -24,7 +24,7 @@ import { setLayer } from './calque';
 import { ccol, circs, live } from './elec';
 import { DK, NET, PL, dIcon, dList } from './plomb';
 /** Le code QR se dessine quand on l'ouvre (qr.ts, chargé à ce moment). */
-document.addEventListener('toggle', (e) => { const b = e.target.matches?.('.pqr[open]') && e.target.querySelector('.pqrc'); if (b && !b.innerHTML) import('./qr').then((m) => { b.innerHTML = m.qrSvg(houseLink()); }, () => { b.textContent = 'Le code n\'a pas pu s\'afficher. Vérifiez votre connexion, puis réessayez.'; }); }, true);
+document.addEventListener('toggle', (e) => { const b = e.target.matches?.('.pqr[open]') && e.target.querySelector('.pqrc'); if (b && !b.innerHTML) import('./qr').then((m) => { b.innerHTML = m.qrSvg(houseLink()); }, () => { b.textContent = 'Le code ne s\'affiche pas. Vérifiez votre connexion, puis réessayez.'; }); }, true);
 
 const FULL = 'mareno.full';
 /** Téléphone : décidé une seule fois, par le court script en tête de index.html, avant le premier affichage
@@ -365,7 +365,7 @@ function prendrePhoto({ task, room }) {
     if (!f) return;
     toast('Un instant, la photo se prépare…', false);
     let p;
-    try { p = { ...(await upload(f)), d: ymd(Date.now()) }; } catch (_) { toast('La photo n\'a pas pu être gardée : il manque peut-être de la place sur ce téléphone. Libérez-en, puis reprenez la photo', false); return; }
+    try { p = { ...(await upload(f)), d: ymd(Date.now()) }; } catch (_) { toast('La photo n\'a pas pu être gardée : il manque peut-être de la place sur ce téléphone. Libérez-en, puis reprenez la photo.', false); return; }
     const t = C.tasks[task], r = C.rooms[room];
     if (t) commit('Photo ajoutée à « ' + t.t + ' »', () => ajouter('tasks', t, p));
     else if (r) commit('Photo ajoutée à « ' + r.n + ' »', () => ajouter('rooms', r, p));
@@ -391,7 +391,7 @@ export function initPhone() {
   S.phone = isPhone();
   reprendrePhotos(
     () => { if (S.phone && ['chantier', 'ptask', 'proom'].includes(S.v.k)) import('./panels').then((p) => p.safeSheet()); },
-    () => toast("Vous n'avez plus le droit d'ajouter des photos à cette maison", false),
+    () => toast("Votre rôle ne permet plus d'ajouter des photos à cette maison. Demandez au propriétaire.", false),
   );
   const nav = $('#ptabs');
   if (!S.phone) { if (nav) nav.hidden = true; return; }
@@ -454,7 +454,7 @@ export function initPhone() {
     if (d.pexpt) { const f = b.closest('form'); f.dataset.t = d.pexpt; delete f.dataset.solde; f.querySelector('.gmsg').hidden = true; f.querySelectorAll('[data-pexpt]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); saveDraft(f); return; }
     if (d.pdraft !== undefined) { dropDraft(); import('./panels').then((p) => p.sheet()); return; }
     if (d.pmore !== undefined) { const m = b.closest('form').querySelector('.rqmore'); m.hidden = !m.hidden; return; }
-    if (d.ppic) { assetLoad('/_blob/' + d.ppic).then((u) => window.open(u, '_blank')).catch(() => toast('Photo indisponible', false)); }
+    if (d.ppic) { assetLoad('/_blob/' + d.ppic).then((u) => window.open(u, '_blank')).catch(() => toast('La photo ne s\'ouvre pas. Vérifiez votre connexion, puis réessayez.', false)); }
   });
   document.addEventListener('change', (e) => {
     const f = e.target.closest?.('.pfile input');
@@ -502,7 +502,7 @@ export function initPhone() {
       }
       const btn = f.querySelector('[type=submit]'); btn.disabled = true;
       let pj = null;
-      try { pj = f.f?.files?.[0] ? await upload(f.f.files[0]) : null; } catch (_) { toast('Le ticket n\'a pas pu être gardé : dépense notée sans photo', false); }
+      try { pj = f.f?.files?.[0] ? await upload(f.f.files[0]) : null; } catch (_) { toast('La dépense est notée, mais sans la photo du ticket : gardez le ticket.', false); }
       const cur = C.tasks[t.id], today = ymd(Date.now());
       const sid = f.dataset.solde;
       dropDraft(); formulaireFini();
@@ -590,7 +590,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('click', (e) => {
   const b = e.target.closest?.('[data-mapply],[data-mign],[data-mphoto]');
   if (!b) return;
-  if (b.dataset.mphoto) { assetLoad('/_blob/' + b.dataset.mphoto).then((u) => window.open(u, '_blank')).catch(() => toast('Photo indisponible', false)); return; }
+  if (b.dataset.mphoto) { assetLoad('/_blob/' + b.dataset.mphoto).then((u) => window.open(u, '_blank')).catch(() => toast('La photo ne s\'ouvre pas. Vérifiez votre connexion, puis réessayez.', false)); return; }
   const [rid, mid] = (b.dataset.mapply || b.dataset.mign).split('|'), r = C.rooms[rid], m = r && (r.meas || []).find((x) => x.id === mid);
   if (!m || S.ro) return;
   const meas = r.meas.map((x) => (x.id === mid ? { ...x, st: b.dataset.mapply ? 'ok' : 'ign', done: Date.now() } : x));

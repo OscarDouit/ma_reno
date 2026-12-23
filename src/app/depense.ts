@@ -72,7 +72,7 @@ async function send(solde) {
     : [...withPast(cur), { id: uid('p'), n: n || 'Dépense', m, d: today, p: 1, pd: today, ...(pj ? { f } : {}) }];
   close();
   savePay({ ...cur, pay }, `${prev ? 'Paiement soldé' : 'Dépense notée'} · ${eur(m)}`);
-  if (lost) toast('Dépense notée, mais le ticket n\'a pas pu être envoyé : joignez-le depuis la fiche de la tâche', false);
+  if (lost) toast('La dépense est notée, mais le ticket n\'est pas parti : joignez-le depuis la fiche de la tâche.', false);
 }
 
 export function init() {

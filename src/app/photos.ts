@@ -68,11 +68,11 @@ export const houseC = () => { const s = site(); if (!s) return [0, 0]; const H =
 
 async function addPhoto(k, file) {
   if (!file || !/^image\//.test(file.type)) { toast('Choisissez une photo', false); return }
-  if (!CAP.assets) { toast('Photos indisponibles pour l\'instant', false); return }
+  if (!CAP.assets) { toast('Les photos ne sont pas disponibles ici. Le reste de la maison fonctionne normalement.', false); return }
   toast('Préparation de la photo…', false);
   let ex = null; try { ex = readExif(await file.slice(0, 256 * 1024).arrayBuffer()) } catch (_) {}
   const { blob, w, h } = await shrink(file);
-  let a; try { a = await CAP.assets.upload(blob) } catch (e) { toast('La photo n\'a pas pu être enregistrée', false); return }
+  let a; try { a = await CAP.assets.upload(blob) } catch (e) { toast('La photo n\'est pas enregistrée. Vérifiez votre connexion, puis choisissez-la à nouveau.', false); return }
   const old = photos()[k], s = site(), v = { f: { id: a.id, n: file.name.slice(0, 80), z: blob.size }, w, h, d: ex && ex.date ? ex.date.slice(0, 10).replace(/:/g, '-') : '' };
   if (ex && ex.f35) v.f35 = ex.f35;
   if (ex && ex.lat != null && s) {

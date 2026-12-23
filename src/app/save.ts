@@ -96,14 +96,14 @@ export async function flush(){if(V.flushing)return;V.flushing=true;let bad=false
    // sans réseau : on attend son retour, de plus en plus longtemps entre deux essais
    if(c==='unavailable'){V.cut=wait>600||navigator.onLine===false;svState('saving');await pause(wait+Math.random()*wait);wait=Math.min(wait*2,15000);continue}
    if(c==='invalid_argument'){drop();
-    if(mode&&mode.kind==='house'&&mode.role==='artisan')toast(/confiée/.test(x.message)?'Paiement non enregistré : cette tâche ne vous est pas confiée. Demandez au propriétaire de vous la confier.':/existe plus/.test(x.message)?'Cette tâche vient d\'être supprimée':'En tant qu\'artisan, vous ne pouvez modifier que l\'avancement et vos paiements',false);
-    else if(moe())toast(/chiffrée/.test(x.message)?'Seul le propriétaire peut supprimer une tâche chiffrée ou confiée':'En tant que maître d\'œuvre, vous ne pouvez modifier que le planning',false);
-    else{S.ro=true;toast("Vous n'avez pas les droits pour modifier cette maison",false);safeSheet()}
+    if(mode&&mode.kind==='house'&&mode.role==='artisan')toast(/confiée/.test(x.message)?'Paiement non enregistré : cette tâche ne vous est pas confiée. Demandez au propriétaire de vous la confier.':/existe plus/.test(x.message)?'Cette tâche vient d\'être supprimée par une autre personne : votre changement n\'est pas gardé.':'Votre rôle permet de changer l\'avancement des tâches et de noter vos dépenses. Pour le reste, demandez au propriétaire.',false);
+    else if(moe())toast(/chiffrée/.test(x.message)?'Seul le propriétaire peut supprimer une tâche chiffrée ou confiée. La tâche reste en place.':'Votre rôle permet de modifier le planning. Pour le plan et les montants, demandez au propriétaire.',false);
+    else{S.ro=true;toast("Vous pouvez consulter cette maison, pas la modifier. Demandez au propriétaire de changer votre rôle.",false);safeSheet()}
     continue}
-   bad=true;tried.add(e);
-   if(c==='session_expired'){tell(e,'Votre session a expiré : reconnectez-vous. Vos modifications sont gardées sur cet appareil');break}
-   tell(e,c==='walls_missing'?(path.startsWith('items/')?'Mise à jour de la base nécessaire pour les escaliers (migration 0005)':'Mise à jour de la base nécessaire pour les murs (migration 0003)')
-    :c==='quota_exceeded'?'Espace de stockage plein : supprimez des éléments':"Une modification n'a pas pu être enregistrée")}}
+   bad=true;tried.add(e);console.warn('enregistrement',c||'',x&&x.message||'');
+   if(c==='session_expired'){tell(e,'Votre session a expiré : reconnectez-vous. Vos modifications sont gardées sur cet appareil.');break}
+   tell(e,c==='walls_missing'?(path.startsWith('items/')?'Les escaliers et les poutres ne peuvent pas être enregistrés en ligne pour le moment. Ils sont gardés sur cet appareil. Le problème vient de Ma Réno, pas de vous.':'Les murs ne peuvent pas être enregistrés en ligne pour le moment. Ils sont gardés sur cet appareil. Le problème vient de Ma Réno, pas de vous.')
+    :c==='quota_exceeded'?'Cet élément contient trop d\'informations pour être enregistré. Raccourcissez ses notes ou retirez des pièces jointes.':"Votre dernière modification n'est pas encore en ligne. Elle est gardée sur cet appareil : touchez « Non enregistré », en haut, pour la renvoyer.")}}
  V.flushing=false;svState(bad?'err':'ok')}
 V.ops=null;export const hist=[];
 export const clone=o=>o?JSON.parse(JSON.stringify(o)):null;
@@ -152,7 +152,7 @@ function step(from,to,choix){const o=from[from.length-1];if(!o)return;const p=pl
  for(const L of[hist,redoSt])if(L.length)L[L.length-1].at=0;// la suite ne se regroupe pas avec ce qui précède
  const told=p.inv.length&&!p.gone.length;if(p.inv.length){p.inv.msg=titleOf(o);to.push(p.inv)}held(()=>after(told));reveal(p.inv.filter(x=>x.col==='rooms').map(x=>x.after));
  if(told)toast(`${from===hist?'Annulé':'Rétabli'} : ${p.inv.msg}`,from===hist?'redo':true);
- if(p.gone.length)toast(`« ${nameOf(p.gone[0])} » a été supprimé entre-temps par une autre personne : rien à annuler ici`,false)}
+ if(p.gone.length)toast(`« ${nameOf(p.gone[0])} » a été supprimé entre-temps par une autre personne : il n\'y a plus rien à annuler ici.`,false)}
 const nameOf=d=>d&&(d.t||d.n||d.name)||'Cet élément';
 const FIELD={tasks:{t:'le nom',b:'le budget prévu',s:'le montant payé',a:"l'artisan",d:'la date de début',w:'la durée',st:"l'état",pay:'les paiements',dv:'les devis',rooms:'les pièces',lot:'le corps de métier',notes:'les notes'},
  rooms:{x:'la forme ou la position',n:'le nom',type:'le type',notes:'les notes',cond:"l'état actuel"},openings:{x:'la position',w:'la largeur',h:'la hauteur',notes:'les notes'},meta:{name:'le nom',env:"l'enveloppe",marge:'la marge'}};

@@ -118,7 +118,7 @@ export async function downloadDerog() {
     writeDerog(doc, true);
     const name = meta().name || 'Ma maison';
     doc.setProperties({ title: `${name} — note de dérogation DPC8-1`, creator: 'Ma Réno' }); doc.save(`${name} - DPC8-1 note de derogation.pdf`.replace(/[\\/:*?"<>|]+/g, '-'));
-  } catch (e) { console.error(e); toast(navigator.onLine ? 'La note n\'a pas pu être créée.' : echecPdf(), false) }
+  } catch (e) { console.error(e); toast(navigator.onLine ? 'Le document n\'a pas pu être créé. Vos réponses sont gardées : réessayez.' : echecPdf(), false) }
 }
 
 export function init() {

@@ -27,7 +27,7 @@ export function renameInline() {
     if (!n || n === old) return;
     if (mode?.kind === 'house') {
       const g = await import('../account/gate'); const ok = await g.renameHouse(mode.house, n);
-      if (!ok) return toast("Le nom n'a pas pu être changé", false);
+      if (!ok) return toast("Le nom n'a pas changé. Vérifiez votre connexion, puis réessayez.", false);
       mode.name = n;
     }
     commit(`Maison renommée « ${n} »`, () => put('meta', { ...meta(), id: 'house', name: n }));

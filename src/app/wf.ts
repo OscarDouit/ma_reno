@@ -83,7 +83,7 @@ function card(x, L, i) {
 /* ── Réglages : étapes par type ── */
 export function vWfCfg() {
   const ro = S.ro ? ' disabled' : '';
-  let h = `<p class="kick">Réglages</p><h2>Étapes du suivi</h2><p class="lead">Chaque type d'élément a son propre workflow. La dernière étape compte comme terminée. Les éléments d'une étape supprimée reviennent à l'étape d'avant.</p>`;
+  let h = `<p class="kick">Réglages</p><h2>Étapes du suivi</h2><p class="lead">Choisissez les étapes à suivre pour chaque type d'élément. La dernière veut dire « terminé ». Si vous supprimez une étape, ses éléments reviennent à la précédente.</p>`;
   for (const [t, nm] of Object.entries(WF_T)) {
     const L = steps(t);
     h += `<h3>${nm}</h3><div class="wfcfg">${L.map((s, i) => `<div class="wfr"><input type="color" value="${s.c}" data-wfc="${t}|${i}" aria-label="Couleur"${ro}><input class="f" value="${esc(s.n)}" data-wfn="${t}|${i}" maxlength="24" aria-label="Nom de l'étape"${ro}>

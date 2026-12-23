@@ -75,11 +75,11 @@ export async function prepare(file) {
   } catch (_) { return file }
 }
 async function attach(tid, k, id, file) {
-  if (!file) return; if (!CAP.assets) { toast('Pièces jointes indisponibles pour l\'instant', false); return }
+  if (!file) return; if (!CAP.assets) { toast('Les pièces jointes ne sont pas disponibles ici. Le reste de la tâche fonctionne normalement.', false); return }
   if (!/^image\/|application\/pdf/.test(file.type) && !/\.pdf$/i.test(file.name)) { toast('Joignez un PDF ou une photo', false); return }
-  const blob = await prepare(file); if (blob.size > 20e6) { toast('Fichier trop lourd (20 Mo maximum)', false); return }
+  const blob = await prepare(file); if (blob.size > 20e6) { toast('Ce fichier est trop lourd (20 Mo maximum). Joignez plutôt une photo du document.', false); return }
   toast('Envoi du fichier…', false);
-  let a; try { a = await CAP.assets.upload(blob) } catch (e) { toast(e && e.code === 'too_large' ? 'Fichier trop lourd (20 Mo maximum)' : 'Le fichier n\'a pas pu être envoyé', false); return }
+  let a; try { a = await CAP.assets.upload(blob) } catch (e) { toast(e && e.code === 'too_large' ? 'Ce fichier est trop lourd (20 Mo maximum). Joignez plutôt une photo du document.' : 'Le fichier n\'est pas parti. Vérifiez votre connexion, puis joignez-le à nouveau.', false); return }
   const t = C.tasks[tid]; if (!t) return;
   const n = blob === file ? file.name : file.name.replace(/\.[^.]+$/, '') + '.jpg', f = { id: a.id, n: n.slice(0, 80), t: blob.type || file.type, z: blob.size };
   save({ ...t, [k]: (t[k] || []).map(x => x.id === id ? { ...x, f: [...(x.f || []), f] } : x) }, 'Fichier joint');
@@ -88,7 +88,7 @@ const dropFiles = fs => { for (const f of fs || []) CAP.assets && CAP.assets.del
 async function openFile(id) {
   const w = window.open('', '_blank');
   try { const u = await assetLoad('/_blob/' + id); if (w) w.location.href = u; else location.assign(u) }
-  catch (_) { if (w) w.close(); toast('Ce fichier n\'a pas pu être ouvert', false) }
+  catch (_) { if (w) w.close(); toast('Ce fichier ne s\'ouvre pas. Vérifiez votre connexion, puis réessayez.', false) }
 }
 
 // ------------------------------------------------------------------ fiche tâche

@@ -263,7 +263,7 @@ async function pick(i) {
     const s = await fetchSite(a), al = alignOn(s), M = meta();
     if (al) { s.dx = al.dx; s.dy = al.dy }
     setSite({ site: s, print: { ...(M.print || {}), addr: a.label, ...(al ? { north: al.north } : {}) } }, al ? 'Parcelle trouvée, maison calée sur le bâti du cadastre' : 'Parcelle trouvée');
-  } catch (e) { console.error(e); err = e.message && /parcelle/.test(e.message) ? e.message : 'Le cadastre n\'a pas pu être chargé. Réessayez dans un instant.' }
+  } catch (e) { console.error(e); err = e.message && /parcelle/.test(e.message) ? e.message : 'Le cadastre ne répond pas. Réessayez dans un instant.' }
   busy = ''; rerender();
 }
 const rerender = () => import('./panels').then(m => m.sheet());

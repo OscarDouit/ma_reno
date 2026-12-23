@@ -46,7 +46,7 @@ export async function importBg(file){
   let url=tmp,id=null;
   if(!S.local&&CAP.assets){S.bgBusy='Envoi du plan…';sheet();
    try{const a=await CAP.assets.upload(blob);id=a.id;url='/_blob/'+a.id;URL.revokeObjectURL(tmp)}
-   catch(e){S.bgBusy='';sheet();toast(e&&e.code==='unsupported_type'?e.message:e&&e.code==='too_large'?'Fichier trop lourd (32 Mo maximum)':"Le plan n'a pas pu être envoyé",false);return}}
+   catch(e){S.bgBusy='';sheet();toast(e&&e.code==='unsupported_type'?e.message:e&&e.code==='too_large'?'Ce fichier est trop lourd (32 Mo maximum). Essayez avec une photo ou une capture d\'écran du plan.':"Le plan n'est pas parti. Vérifiez votre connexion, puis importez-le à nouveau.",false);return}}
   BLOBS[lid]=blob;
   const L=C.levels[lid];if(!L){S.bgBusy='';return}
   const old=L.bg,rs=roomsOf(lid);let x=0,y=0,w=15;
@@ -54,11 +54,11 @@ export async function importBg(file){
   S.bgBusy='';S.bgHide=false;S.tool='cal';S.cal=[];S.v={k:'calque'};
   commit(note||'Plan importé : réglez maintenant l\'échelle',()=>put('levels',{...L,bg:{id,url,iw,ih,x,y,w,op:.6,cal:false}}));
   if(old&&old.id&&old.id!==id&&CAP.assets)CAP.assets.delete(old.id).catch(()=>{});
- }catch(e){S.bgBusy='';sheet();toast(isPdf?"Ce PDF n'a pas pu être lu : faites une capture d'écran du plan et importez l'image":"Cette image n'a pas pu être lue",false)}}
+ }catch(e){S.bgBusy='';sheet();toast(isPdf?"Ce PDF ne s'ouvre pas. Faites une capture d'écran du plan, puis importez l'image.":"Cette image ne s'ouvre pas. Essayez en JPG ou en PNG.",false)}}
 export function applyCal(){const l=C.levels[S.lvl],b=l&&l.bg,i=$('#cal-d');if(!b||S.cal.length<2||!i)return;
  const real=fu(i.value),[p,q]=S.cal,meas=Math.hypot(q.x-p.x,q.y-p.y);
  if(!(real>0)){toast(`Indiquez la distance en ${UNITS[unit()].n.toLowerCase()}, par exemple ${fmtN(4.2)}`,false);i.focus();return}
- if(meas<1e-3){toast('Les deux points sont confondus',false);return}
+ if(meas<1e-3){toast('Les deux points sont au même endroit : choisissez-en deux plus éloignés.',false);return}
  const f=real/meas,r2=v=>Math.round(v*1000)/1000;
  S.cal=[];S.tool='select';i.blur();V.sheetDirty=false;
  commit('Plan mis à l\'échelle',()=>put('levels',{...l,bg:{...b,w:r2(b.w*f),x:r2(p.x+(b.x-p.x)*f),y:r2(p.y+(b.y-p.y)*f),cal:true}}))}
@@ -112,8 +112,8 @@ Example: {"widthMeters": 14.2, "rooms": [{"name": "Séjour", "type": "sejour", "
    S.det.msg=S.det.msg.replace(' ajoutée',`${no?` et ${pl(no,'ouverture')}`:''} ajoutée`)});
  }catch(e){const c=e&&e.code;
   if(c==='cancelled')S.det=null;
-  else if(OFF.includes(c)){CAP.sample=null;S.det={lvl:lid,msg:"La détection automatique n'est pas disponible ici."}}
-  else S.det={lvl:lid,msg:c==='rate_limited'?'Trop de demandes pour le moment : réessayez dans quelques minutes.':c==='image_rejected'?'Cette image a été refusée : essayez une autre version du plan.':c==='session_expired'?'Votre session a expiré : reconnectez-vous puis réessayez.':['invalid_json','empty_completion','refused'].includes(c)?"Le plan n'a pas pu être lu. Essayez une image plus nette ou recadrée sur ce niveau.":'La détection a échoué. Vous pouvez réessayer.'};
+  else if(OFF.includes(c)){CAP.sample=null;S.det={lvl:lid,msg:"La détection automatique n'est pas disponible ici. Tracez les pièces à la main sur le plan de fond."}}
+  else S.det={lvl:lid,msg:c==='rate_limited'?'Trop de demandes pour le moment : réessayez dans quelques minutes.':c==='image_rejected'?'Cette image a été refusée : essayez une autre version du plan.':c==='session_expired'?'Votre session a expiré : reconnectez-vous puis réessayez.':['invalid_json','empty_completion','refused'].includes(c)?"Aucune pièce n'a pu être repérée. Essayez une image plus nette ou recadrée sur ce niveau.":'La détection n\'a pas abouti. Votre plan est intact : réessayez dans un instant.'};
   safeSheet()}}
 export function vCalque(){
  const l=C.levels[S.lvl];if(!l)return vPlanHome();const b=l.bg,busy=S.bgBusy;

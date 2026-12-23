@@ -99,7 +99,7 @@ const DOC = { PLU: 'du PLU', PLUi: 'du PLU intercommunal', PSMV: 'du plan de sau
 export function urbaNote(k, u = urba()) {
   if (BUSY && !u) return 'Recherche sur le Géoportail de l\'urbanisme…';
   if (!u) return '';
-  if (u.err) return 'Le Géoportail de l\'urbanisme n\'a pas répondu.';
+  if (u.err) return 'Le Géoportail de l\'urbanisme n\'a pas répondu. Réessayez, ou répondez vous-même.';
   if (k === 'zoneU') {
     if (u.zone && u.zone.type && u.doc === 'PSMV') return `Secteur sauvegardé (plan de sauvegarde et de mise en valeur)${u.docName ? ' de ' + nice(u.docName) : ''} : zone urbaine.`;
     if (u.zone && u.zone.type) return `Zone ${u.zone.lib || u.zone.type}${u.zone.long ? ' (' + u.zone.long + ')' : ''} ${DOC[u.doc] || ''}${u.docName ? ' — ' + nice(u.docName) : ''}.`.replace(/\s+\./, '.').replace(/\s+/g, ' ');
