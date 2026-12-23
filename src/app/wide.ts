@@ -56,12 +56,15 @@ document.addEventListener('mouseover', (e) => { const tr = e.target.closest?.('.
 document.addEventListener('focusin', (e) => { const tr = e.target.closest?.('.wtab tr[data-lot]'); hot(tr ? tr.dataset.lot : null); });
 
 // ------------------------------------------------------------------ planning (Gantt)
-/** Titre du planning (audit passe 2, N17) : tant que rien n'a commencé, on dit quand ça commence et combien de temps ça dure. */
+/** Titre du planning : « terminé » seulement si toutes les tâches le sont (audit passe 4, Q8). Passe 2, N17 : tant que rien n'a commencé, on dit quand ça commence et combien de temps ça dure. */
 export function planTitle(T) {
   const first = Math.min(...T.map(t => pd(t.d))), last = Math.max(...T.map(end)), w = (x) => Math.max(1, Math.ceil(x / (7 * DAY)));
   const pw = (n) => `${n} semaine${n > 1 ? 's' : ''}`;
+  if (T.every(t => t.st === 'done')) return 'Chantier terminé';
   if (T.every(t => t.st === 'todo') && first > TODAY) return `Début dans ${pw(w(first - TODAY))} · ${pw(w(last - first))} de chantier`;
-  return last > TODAY ? `Encore ${pw(w(last - TODAY))} de chantier` : 'Chantier terminé';
+  if (last > TODAY) return `Encore ${pw(w(last - TODAY))} de chantier`;
+  const late = T.filter(t => t.st !== 'done' && end(t) < TODAY).length;
+  return late ? `${late} tâche${late > 1 ? 's' : ''} en retard · fin prévue le ${fd(last, { day: 'numeric', month: 'short', ...(new Date(last).getFullYear() === new Date(TODAY).getFullYear() ? {} : { year: 'numeric' }) })}` : 'Fin du chantier prévue aujourd\'hui';
 }
 /** Mois de la frise : toujours avec une majuscule (« Avr. », pas « avr. »). */
 const capM = (s) => s.charAt(0).toUpperCase() + s.slice(1);

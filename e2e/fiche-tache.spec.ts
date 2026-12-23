@@ -215,3 +215,17 @@ test.describe('Q7 : « Terminé » ne déclare rien payé', () => {
     await expect(page.locator('.tsum div').nth(1)).toContainText(/^0\s€/);
   });
 });
+
+test('Q8 : « Chantier terminé » seulement quand toutes les tâches le sont', async ({ base, browser }) => {
+  for (const id of ['t-elec', 't-peint', 't-demol']) await base.ecrire('proprietaire', 'tasks', id, { ...(await base.doc('tasks', id)), d: '2020-03-02', w: 2, st: 'todo' });
+  const page = await (await base.contexte(browser, 'proprietaire', { viewport: { width: 1440, height: 900 } })).newPage();
+  await page.goto(base.url);
+  await page.click('nav [data-go=planning]');
+  const titre = page.locator('.wph h2');
+  await expect(titre).toHaveText('3 tâches en retard · fin prévue le 16 mars 2020');
+  await base.ecrire('proprietaire', 'tasks', 't-elec', { ...(await base.doc('tasks', 't-elec')), st: 'done' });
+  await base.ecrire('proprietaire', 'tasks', 't-demol', { ...(await base.doc('tasks', 't-demol')), st: 'done' });
+  await expect(titre).toHaveText('1 tâche en retard · fin prévue le 16 mars 2020');
+  await base.ecrire('proprietaire', 'tasks', 't-peint', { ...(await base.doc('tasks', 't-peint')), st: 'done' });
+  await expect(titre).toHaveText('Chantier terminé');
+});
