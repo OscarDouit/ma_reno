@@ -1006,3 +1006,11 @@ body.wkh .hintx.walkh{visibility:hidden}
 .dpqr small.dpg{margin-top:6px;color:light-dark(#8a5a00,#f0c36a);font-size:12.5px}
 .dprf i{background:var(--rule)!important;color:var(--ink)!important;border-color:transparent!important}
 .pst.late{background:color-mix(in srgb,var(--bad) 14%,var(--paper));color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 40%,transparent)}
+/* Bandeau de l'exemple aligné sur le contenu de la page pleine largeur (audit passe 3, P16) */
+.app.wide #sc>.banner:has(+ .wpage){max-width:1240px}
+#sc>.banner:has(+ .dosw){max-width:1120px;margin-left:auto;margin-right:auto}
+/* Carte d'avancement du planning : mêmes motifs que la frise (plein = fait, hachures = en cours, pâle cerclé = à venir) (audit passe 3, P16) */
+.big .prog.two{--c:var(--acc);background:color-mix(in srgb,var(--c) 22%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 55%,transparent);height:10px}
+.big .prog.two i{background:var(--c)}
+.big .prog.two i.c,.progl i.c{background:repeating-linear-gradient(-45deg,var(--c,var(--acc)) 0 4px,color-mix(in srgb,var(--c,var(--acc)) 55%,#16171b) 4px 8px)}
+.progl i.d{background:var(--acc)}.progl i.t{background:color-mix(in srgb,var(--acc) 22%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--acc) 70%,transparent)}
