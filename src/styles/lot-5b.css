@@ -6,3 +6,6 @@
 .ftip>label>.f,.ftip>label>.uin{margin-right:-26px}
 .ftip>.tip{position:absolute;top:-2px;right:0;margin:0}
 .note .tip,h3 .tip{vertical-align:middle}
+
+/* Q70 : chaque pièce est un élément de liste, son bouton en remplit la case. */
+.rooms>[role=listitem]{display:grid;min-width:0}

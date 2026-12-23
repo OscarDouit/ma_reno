@@ -5,6 +5,7 @@
    - génère les pièces graphiques numérotées (DPC1, DPC2, DPC4 avant / après…).
    Règles reprises du code de l'urbanisme (R.421-9, R.421-14, R.421-17, R.431-2), en version simplifiée :
    le service urbanisme de la mairie reste seul juge. */
+import { doux } from './liste';
 import { cerfaMissing, downloadCerfa, vCerfa } from './cerfa';
 import { C, S, esc, levels, meta, roomsOf } from './state';
 import { commit, put } from './save';
@@ -211,13 +212,13 @@ function spy() {
   H.forEach((h, i) => { if (h.getBoundingClientRect().top <= top) cur = i });
   if (sh.scrollTop + sh.clientHeight >= sh.scrollHeight - 4) cur = H.length - 1;
   const bar = document.querySelector('.dst');
-  L.forEach((a, i) => { a.classList.toggle('on', i === cur); i === cur ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current'); if (i === cur && bar && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: a.parentElement.offsetLeft - bar.offsetLeft - 8, behavior: 'smooth' }) });
+  L.forEach((a, i) => { a.classList.toggle('on', i === cur); i === cur ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current'); if (i === cur && bar && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: a.parentElement.offsetLeft - bar.offsetLeft - 8, behavior: doux() }) });
 }
 
 export function init() {
   document.addEventListener('change', e => { if (e.target.closest('.dosc')) setTimeout(() => { if ('Cerfa' in DONE) DONE.Cerfa = !!site() && !cerfaMissing().length; mountToc() }, 50) });
   document.getElementById('sheet')?.addEventListener('scroll', () => { if (S.v.k === 'dossier') requestAnimationFrame(spy) }, { passive: true });
-  document.addEventListener('click', e => { const a = e.target.closest('[data-dtoc]'); if (!a) return; e.preventDefault(); const h = document.getElementById('dsec' + a.dataset.dtoc); if (h) { const r = h.querySelector(':scope > .rfd'); if (r) r.open = true; h.scrollIntoView({ behavior: 'smooth', block: 'start' }) } });
+  document.addEventListener('click', e => { const a = e.target.closest('[data-dtoc]'); if (!a) return; e.preventDefault(); const h = document.getElementById('dsec' + a.dataset.dtoc); if (h) { const r = h.querySelector(':scope > .rfd'); if (r) r.open = true; h.scrollIntoView({ behavior: doux(), block: 'start' }) } });
   document.addEventListener('click', e => {
     const q = e.target.closest('[data-dpq]'); if (q && !q.matches('.pill') && !S.ro) { const [k, v] = q.dataset.dpq.split(':'), M = meta(); commit('', () => put('meta', { ...M, id: 'house', dp: { ...(M.dp || {}), [k]: v } })); import('./panels').then(m => m.sheet()); return }
     const au = e.target.closest('[data-dpauto]'); if (au && !S.ro) { const M = meta(), dp = { ...(M.dp || {}) }; delete dp[au.dataset.dpauto]; commit('', () => put('meta', { ...M, id: 'house', dp })); import('./panels').then(m => m.sheet()); return }

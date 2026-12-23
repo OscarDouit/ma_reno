@@ -2,6 +2,7 @@
 /* Quantités (métré) et estimation : surfaces de sol, murs, plafonds, plinthes, menuiseries et appareils,
    pièce par pièce, tirées de la maquette ; postes de travaux chiffrés avec des prix unitaires réglables,
    reportés dans le budget (une tâche par corps de métier). */
+import { doux } from './liste';
 import { tip } from './gloss';
 import { C, S, esc, eur, levels, roomsOf, rpts, meta, uid, ymd } from './state';
 import { LOTS, TYPES } from './ref';
@@ -279,7 +280,7 @@ export function init() {
     const b = e.target.closest('[data-goqty],[data-qbud],[data-qcsv],[data-qpxgo],[data-qwho],[data-qwdef],[data-qwlot]'); if (!b) return; const d = b.dataset;
     if (d.goqty !== undefined) { import('./nav').then(n => { n.go('budget'); S.v = { k: 'qty', from: { k: 'budget' } }; import('./panels').then(m => { m.renderAll(); const sh = document.querySelector('#sheet'); if (sh) sh.scrollTop = 0 }) }); return }
     if (d.qcsv !== undefined) { csv(); return }
-    if (d.qpxgo !== undefined) { const x = document.getElementById('qpx'); if (x) { x.open = true; openQ.add('#px'); x.scrollIntoView({ behavior: 'smooth', block: 'start' }) } return }
+    if (d.qpxgo !== undefined) { const x = document.getElementById('qpx'); if (x) { x.open = true; openQ.add('#px'); x.scrollIntoView({ behavior: doux(), block: 'start' }) } return }
     if (S.ro) return;
     if (d.qbud !== undefined) {
       const n = supRooms().length; if (!n) { toBudget(); return }

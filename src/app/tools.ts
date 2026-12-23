@@ -27,10 +27,10 @@ const XI='<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><pa
 /* Légende des couleurs de pièces (vue maison) : types présents, ou états de travaux. */
 function roomLeg(R,col=S.color){const n={},chip=(c,t,k)=>`<span class="lgr${k?' '+k:''}"><i style="--c:${c}"></i>${t}${n[t]>1?`<small>${n[t]}</small>`:''}</span>`;
  if(col==='type'){const ks=[];for(const r of R){const k=TYPES[r.type]?r.type:'autre';if(!(k in n)){n[k]=0;ks.push(k)}n[k]++}
-  return`<div class="lgrs" aria-label="Couleurs des pièces">${ks.map(k=>{n[TYPES[k].n]=n[k];return chip(TYPES[k].c,TYPES[k].n)}).join('')}</div>`}
+  return`<div class="lgrs" role="group" aria-label="Couleurs des pièces">${ks.map(k=>{n[TYPES[k].n]=n[k];return chip(TYPES[k].c,TYPES[k].n)}).join('')}</div>`}
  const D={todo:['Travaux à venir'],doing:['En travaux'],done:['Terminée'],ok:['Pas de travaux planifiés']};
  for(const r of R){const c=roomCat(r);n[D[c][0]]=(n[D[c][0]]||0)+1}
- return`<div class="lgrs" aria-label="État des pièces">${Object.entries(D).filter(([,d])=>n[d[0]]).map(([k,d])=>`<span class="lgr" title="${d[0]} : ${n[d[0]]}">${MARK[k]?`<span class="lgm">${markSvg(k,13,16)}</span>`:'<i class="pat ok"></i>'}<span class="lgt">${d[0]}</span>${n[d[0]]>1||S.phone?`<small>${n[d[0]]}</small>`:''}</span>`).join('')}</div>`}
+ return`<div class="lgrs" role="group" aria-label="État des pièces">${Object.entries(D).filter(([,d])=>n[d[0]]).map(([k,d])=>`<span class="lgr" title="${d[0]} : ${n[d[0]]}">${MARK[k]?`<span class="lgm">${markSvg(k,13,16)}</span>`:'<i class="pat ok"></i>'}<span class="lgt">${d[0]}</span>${n[d[0]]>1||S.phone?`<small>${n[d[0]]}</small>`:''}</span>`).join('')}</div>`}
 /* Plan : petite légende repliable des types de pièces du niveau affiché (repliée par défaut sur téléphone). */
 // sélecteur de niveaux replié en « RDC ▾ » jusqu'à 1180 px (audit passe 2, N7)
 // (fenêtre basse : la liste entière est dans les outils dépliés)

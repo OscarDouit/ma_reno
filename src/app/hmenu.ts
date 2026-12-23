@@ -2,6 +2,7 @@
 /* En-tête d'une maison (audit, constat 24) :
    - toucher le nom de la maison : le renommer sur place ;
    - menu « ⋯ » : compte et partage, plans en PDF, copie, raccourcis, glossaire, thème, version complète. */
+import { doux } from './liste';
 import { $, C, S, esc, meta } from './state';
 import { commit, put, toast, downloadCopy } from './save';
 import { mode } from '../account/session';
@@ -48,7 +49,7 @@ function menu() {
     loc ? it('data-hm="copy"', 'Télécharger une copie', 'Fichier à garder ou à rouvrir ailleurs') : '',
     Object.keys(C.rooms).length ? it('data-hm="keys"', 'Raccourcis clavier et souris') : '',
     it('data-hm="gloss"', 'Les mots du bâtiment'),
-    `<div class="hmth" role="group" aria-label="Thème"><span>Thème</span>${[['', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([k, n]) => `<button role="menuitemradio" data-hmt="${k}" aria-checked="${t === k}" aria-pressed="${t === k}" aria-label="Thème ${n.toLowerCase()}">${n}</button>`).join('')}</div>`,
+    `<div class="hmth" role="group" aria-label="Thème"><span>Thème</span>${[['', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([k, n]) => `<button role="menuitemradio" data-hmt="${k}" aria-checked="${t === k}" aria-label="Thème ${n.toLowerCase()}">${n}</button>`).join('')}</div>`,
   ].join('');
   document.body.append(p);
   const r = $('#hmenu').getBoundingClientRect();
@@ -75,7 +76,7 @@ export function initHeader() {
     const pop = document.getElementById('hmpop'); if (!pop) return;
     const b = e.target.closest('[data-hm],[data-hmt]');
     if (!b) { if (!pop.contains(e.target)) closeMenu(); return; }
-    if (b.dataset.hmt !== undefined) { const v = b.dataset.hmt; v ? localStorage.setItem(THEME, v) : localStorage.removeItem(THEME); applyTheme(v); pop.querySelectorAll('[data-hmt]').forEach((x) => { x.setAttribute('aria-pressed', String(x === b)); x.setAttribute('aria-checked', String(x === b)); }); return; }
+    if (b.dataset.hmt !== undefined) { const v = b.dataset.hmt; v ? localStorage.setItem(THEME, v) : localStorage.removeItem(THEME); applyTheme(v); pop.querySelectorAll('[data-hmt]').forEach((x) => { x.setAttribute('aria-checked', String(x === b)); }); return; }
     closeMenu();
     const k = b.dataset.hm, nav = await import('./nav');
     if (k === 'ren') renameInline();
@@ -83,6 +84,6 @@ export function initHeader() {
     else if (k === 'copy') downloadCopy();
     else if (k === 'gloss') nav.go('gloss');
     else if (k === 'pdf') { nav.go('plan'); setTimeout(() => document.querySelector('[data-gopdf]')?.click(), 60); }
-    else if (k === 'keys') { nav.go('plan'); setTimeout(() => { const d = document.querySelector('details.keys'); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }, 80); }
+    else if (k === 'keys') { nav.go('plan'); setTimeout(() => { const d = document.querySelector('details.keys'); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: doux() }); } }, 80); }
   });
 }

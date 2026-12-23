@@ -8,6 +8,7 @@
      la mesure est proposée sur tablette ou ordinateur, à appliquer ou ignorer).
    - Toute fonction de conception affiche « Ceci se prépare sur un grand écran ».
    Téléphone : plus petit côté de l'écran < 600 px et pointeur tactile ; sortie « Afficher la version complète ». */
+import { liste } from './liste';
 import { $, C, S, end, esc, eur, fd, fromU, levels, lvlName, meta, pd, roomIn, tasks, toU, uid, unit, ymd } from './state';
 import { DAY, LOTS, STL, TODAY, TYPES } from './ref';
 import { commit, hideToast, put, toast, downloadCopy } from './save';
@@ -115,16 +116,16 @@ function vChantier() {
   ${attenteTxt()}
   ${tri.length ? `<button class="plate ptri" data-pgo="pou" data-id="${esc(tri[0].id)}"><span class="ptrn"><b>${tri.length} photo${tri.length > 1 ? 's' : ''} à ranger</b> · c'est où ?</span><span aria-hidden="true">›</span></button>` : ''}
   ${L.length ? `<button class="plate" data-pgo="pdep"><b>! ${L.length} paiement${L.length > 1 ? 's' : ''} en retard</b> · ${eur(lateSum)}<span aria-hidden="true">›</span></button>` : ''}
-  ${rep.length ? `<h3>À reprendre (${rep.length})</h3>${rep.map((t) => row(t)).join('')}` : ''}
-  <h3>En cours (${doing.length})</h3>${doing.length ? doing.map((t) => row(t, { when: (x) => 'fin prévue ' + fd(end(x)) })).join('') : '<p class="note">Aucune tâche en cours.</p>'}
+  ${rep.length ? `<h3>À reprendre (${rep.length})</h3>${liste(rep.map((t) => row(t)))}` : ''}
+  <h3>En cours (${doing.length})</h3>${doing.length ? liste(doing.map((t) => row(t, { when: (x) => 'fin prévue ' + fd(end(x)) }))) : '<p class="note">Aucune tâche en cours.</p>'}
   ${(() => { const hid = lateT.filter((t) => !t.rep && !doing.includes(t) && !next.includes(t)); return hid.length ? `<p class="note pwarn">Aussi en retard : ${hid.map((t) => esc(t.t)).join(', ')}.</p>` : ''; })()}
-  ${next.length ? `<h3>À venir</h3>${next.map((t) => row(t, { when: (x) => 'à partir du ' + fd(pd(x.d)) })).join('')}` : ''}
+  ${next.length ? `<h3>À venir</h3>${liste(next.map((t) => row(t, { when: (x) => 'à partir du ' + fd(pd(x.d)) })))}` : ''}
   ${!T.length ? `<p class="lead">Pas encore de tâches. Elles se planifient sur tablette ou ordinateur ; ici, vous les cochez, les photographiez et notez les dépenses.</p>${bigLinks()}` : ''}`;
 }
 function vTasks() {
   const T = tasks().sort(byStart), rep = aReprendre(T), g = (st) => T.filter((t) => !rep.includes(t) && secOf(t) === st);
-  const sec = (st, n) => (g(st).length ? `<h3>${n} (${g(st).length})</h3>${g(st).map((t) => row(t)).join('')}` : '');
-  return `<p class="kick">Planning</p><h2>Tâches</h2>${T.length ? (rep.length ? `<h3>À reprendre (${rep.length})</h3>${rep.map((t) => row(t)).join('')}` : '') + sec('doing', 'En cours') + sec('todo', 'À faire') + sec('done', 'Terminées') : '<p class="lead">Aucune tâche pour l\'instant.</p>'}
+  const sec = (st, n) => (g(st).length ? `<h3>${n} (${g(st).length})</h3>${liste(g(st).map((t) => row(t)))}` : '');
+  return `<p class="kick">Planning</p><h2>Tâches</h2>${T.length ? (rep.length ? `<h3>À reprendre (${rep.length})</h3>${liste(rep.map((t) => row(t)))}` : '') + sec('doing', 'En cours') + sec('todo', 'À faire') + sec('done', 'Terminées') : '<p class="lead">Aucune tâche pour l\'instant.</p>'}
   ${roT() ? '' : '<button class="b w prepb" data-pgo="prep"><span aria-hidden="true">⚠︎</span>Noter un point à reprendre</button>'}
   <p class="note">Planifier une tâche, changer ses dates ou son budget : sur tablette ou ordinateur.</p>`;
 }

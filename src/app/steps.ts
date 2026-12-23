@@ -29,9 +29,9 @@ export function stepsBlock(force = false) {
   const next = L.findIndex((x) => !x.ok);
   return `<section class="fsteps" aria-label="Vos premiers pas">
    <div class="fsh"><h3>${n === L.length ? 'Bravo, vous savez tout faire !' : 'Vos premiers pas'}</h3><button class="lnk" data-stepshide>Masquer</button></div>
-   <div class="fsbar" role="progressbar" aria-valuemin="0" aria-valuemax="${L.length}" aria-valuenow="${n}"><span style="width:${(n / L.length) * 100}%"></span></div>
+   <div class="fsbar" role="progressbar" aria-label="Étapes terminées" aria-valuetext="${n} sur ${L.length}" aria-valuemin="0" aria-valuemax="${L.length}" aria-valuenow="${n}"><span style="width:${(n / L.length) * 100}%"></span></div>
    <p class="note">${n} sur ${L.length}${n < L.length ? ' · environ 10 minutes en tout' : ''}</p>
-   <ol>${L.map((x, i) => `<li><button class="fstep${x.ok ? ' ok' : ''}${i === next ? ' cur' : ''}" ${x.ok || S.ro ? 'disabled' : x.a} aria-label="Étape ${i + 1} : ${x.t}. ${x.ok ? 'Terminée' : x.d}"><i aria-hidden="true">${x.ok ? '✓' : i + 1}</i><span><b>${x.t}</b><small>${x.ok ? 'Terminée' : x.d}</small></span></button></li>`).join('')}</ol>${ligneEstimation()}
+   <ol>${L.map((x, i) => `<li><button class="fstep${x.ok ? ' ok' : ''}${i === next ? ' cur' : ''}" ${x.ok || S.ro ? 'disabled' : x.a}><i aria-hidden="true">${x.ok ? '✓' : i + 1}</i><span><b>${x.t}</b><small>${x.ok ? 'Terminée' : x.d}</small></span></button></li>`).join('')}</ol>${ligneEstimation()}
   </section>`;
 }
 export function hideSteps() { const o = flags(); o.hide = 1; localStorage.setItem(key(), JSON.stringify(o)); }
