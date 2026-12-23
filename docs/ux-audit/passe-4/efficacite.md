@@ -206,7 +206,7 @@ Le formulaire « Premier chantier » a déjà les bons champs : le proposer pour
 
 ### E9. La vue se recadre pendant le tracé
 
-**Confort · S · vu en vrai.** Après la troisième pièce, le plan change d'échelle tout seul, sur ordinateur comme sur téléphone. Le geste suivant part d'un repère qui a bougé. Voir aussi I12 ([interaction](interaction.md)). Ne recadrer que si la pièce sort de l'écran, et jamais tant que l'outil Pièce est actif. **Fichier** : `src/app/plan.ts` (à confirmer).
+**Confort · S · vu en vrai.** Après la troisième pièce, le plan change d'échelle tout seul, sur ordinateur comme sur téléphone. Le geste suivant part d'un repère qui a bougé. Voir aussi I12 ([interaction](interaction.md)). Une protection existe déjà (`holdView`, ajoutée après la passe 2) mais ne suffit pas ici ; la cause exacte n'a pas été cherchée. Garder la vue fixe tant que l'outil Pièce est actif et que la maison tient à l'écran. **Fichier** : `src/app/plan.ts` (66 à 74).
 
 ### E10. Ordinateur : pas de « Noter une dépense » direct
 
