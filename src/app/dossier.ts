@@ -193,7 +193,7 @@ function mountToc() {
   });
   t.innerHTML = `<div class="dtt"><span>Votre dossier</span><small>${nd} / ${L.length} étapes complètes</small><small class="dtn">Elles se cochent seules, d'après votre plan et vos réponses.</small><i style="--p:${Math.round(nd / L.length * 100)}%"></i></div>
   <ol class="dst">${L.map((x, i) => `<li${x.ok ? ' class="ok"' : ''}${x.ok && L[i + 1] && L[i + 1].ok ? ' data-lk' : ''}><a href="#dsec${i}" data-dtoc="${i}"><span class="dsn">${x.ok ? CHK : i + 1}</span><span class="dsl">${esc(x.lab)}</span></a></li>`).join('')}</ol>
-  <button class="b dtb" data-go="plan">← <span>Modifier la </span>maquette</button>`;
+  <button class="b dtb" data-go="plan">← ${S.phone ? 'Retour' : '<span>Modifier la </span>maquette'}</button>`;
   spy();
 }
 function spy() {

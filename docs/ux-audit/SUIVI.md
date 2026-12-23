@@ -42,3 +42,17 @@ Statuts : à faire · en cours · fait (avec le commit).
 Tablette (vague 3) : en paysage, Budget et Planning passent en pleine largeur ; cibles tactiles d'au moins 44 px dans les barres ; nom de maison tronqué proprement. Vérifié en simulation iPad Pro 11 (portrait et paysage).
 
 Deuxième passe d'audit (23 décembre 2026) : `passe-2/rapport.md` (version mise en page `passe-2/index.html`). 30 points vérifiés (16 résolus, 12 partiellement, 2 régressions) et 21 nouveaux constats, feuille de route en vagues A à D.
+
+## Deuxième passe (rapport : passe-2/rapport.md)
+
+| N | Constat | Vague | Statut |
+|---|---|---|---|
+| N1 | Dossier de mairie vide sur téléphone | A | fait : le panneau prend toute la hauteur quand la scène est retirée ; bouton « Retour » au lieu de « maquette » |
+| N9 | « Créer une maison » affiche « Tâche créée » | A | fait : les clics de l'écran de compte ne descendent plus jusqu'à l'application (tous les attributs communs protégés d'un coup) |
+| N2 | Thème sombre : bandeau illisible, rouges pâles | A | fait : bandeau de l'exemple aux couleurs du thème, rouges et verts codés en dur remplacés par --bad / --ok, transparences invalides (var(--bad)40) réécrites en color-mix ; contrôle de contraste automatique sur 10 écrans × 2 thèmes : zéro écart |
+| N3 | Barre d'outils : débordement et libellés perdus | A | fait : repli recalculé quand le plan réapparaît, barre resserrée avant d'effacer un libellé, Sélection perd son nom en premier et Pièce / Mur / Porte / Fenêtre en dernier, place de « Plusieurs » réservée (grisé) pour que rien ne bouge |
+| N13 | Erreurs console (budget, téléphone) | A | fait : le plan n'est plus dessiné dans une zone de 0 px ; zéro erreur sur le parcours de test |
+| N8 | Fausse alerte « Dépassement » sans enveloppe | A | fait : champ « Votre enveloppe totale » directement dans la carte, « Prévu + imprévus » au lieu de « Dépassement » tant qu'elle n'est pas fixée |
+| N4, N5, N6, N10 | Fiabiliser le plan | B | à faire |
+| N7, N12, N14, N15 | Une seule mise en page par écran | C | à faire |
+| N11, N16 à N21 | Finitions et partage | D | à faire |

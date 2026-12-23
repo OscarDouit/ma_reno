@@ -30,6 +30,13 @@ function show(html: string, opts: { closable?: boolean; page?: boolean } = {}) {
   if (!root) {
     root = document.createElement('div');
     root.className = 'gate';
+    // Les clics de l'écran de compte ne descendent pas jusqu'à l'application chargée derrière
+    // (attributs communs data-new, data-del, data-back… : audit passe 2, N9).
+    root.addEventListener('click', (e) => {
+      const d = (e.target as HTMLElement).closest?.('details.umore');
+      (e.currentTarget as HTMLElement).querySelectorAll<HTMLDetailsElement>('details.umore[open]').forEach((x) => { if (x !== d) x.open = false; });
+      e.stopPropagation();
+    });
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-modal', 'true');
     openers.set(root, document.activeElement);
@@ -1016,11 +1023,6 @@ async function members(house: string, myRole: Role) {
     };
   }));
 }
-// menus « ⋯ » de l'administration : un seul ouvert, fermé par un clic ailleurs
-document.addEventListener('click', (e) => {
-  const d = (e.target as HTMLElement).closest?.('details.umore');
-  document.querySelectorAll<HTMLDetailsElement>('details.umore[open]').forEach((x) => { if (x !== d) x.open = false; });
-});
 
 /** Renomme une maison en ligne (propriétaire ou co-propriétaire). */
 export async function renameHouse(id: string, name: string) {

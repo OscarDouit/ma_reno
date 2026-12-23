@@ -6,13 +6,15 @@ import { caps } from './calque';
 import { VIEWS } from './nav';
 import { renderAll } from './panels';
 import { drawPlan } from './plan';
+import { toolsUI } from './tools';
 import { connect } from './save';
 import { $, DEFMETA, S } from './state';
 import { ready, ROLES } from '../account/session';
 import { accountMenu, accountsEnabled } from '../account/gate';
 
 export const h0=location.hash.slice(1);
-export const roP=new ResizeObserver(()=>{if(S.mode==='plan')drawPlan()});
+// Taille de la zone du plan changée (ou zone de nouveau visible) : on redessine et on recalcule le repli de la barre d'outils (audit passe 2, N3).
+let roW=-1;export const roP=new ResizeObserver(()=>{if(S.mode!=='plan')return;drawPlan();const w=$('#stage').clientWidth;if(w!==roW){roW=w;toolsUI()}});
 
 export function init(){
 if(VIEWS[h0]){S.mode=VIEWS[h0].mode;S.v={k:VIEWS[h0].v}}

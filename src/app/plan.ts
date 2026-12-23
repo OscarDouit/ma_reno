@@ -76,6 +76,8 @@ function overlaySvg(u){let o='';const EL=NET();
   o+='</g>'}
  return o.replace(/data-(room|dev|op|open|circ|pt|seg)="[^"]*"/g,'')}
 export function drawPlan(){
+ // Zone cachée (budget pleine largeur, onglet du téléphone) : rien à dessiner, l'observateur de taille redessinera (audit passe 2, N13).
+ {const st=$('#stage');if(!st.clientWidth||!st.clientHeight)return}
  const svg=$('#plan');if(!V.drag||V.drag.mode==='pan')V.vbP=planVB();svg.setAttribute('viewBox',V.vbP.join(' '));
  const[x0,y0,w,h]=V.vbP,u=w/Math.max(1,$('#stage').clientWidth);
  const L=levels(),cur=C.levels[S.lvl];

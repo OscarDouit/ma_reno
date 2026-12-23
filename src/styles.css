@@ -346,13 +346,13 @@ label.b{display:inline-flex;align-items:center;justify-content:center}
 .okg button:hover:not([aria-pressed=true]){border-color:#16171b55}
 /* vérification des règles de pose (fiche du plan) */
 .chk{display:grid;gap:6px;margin-top:8px}
-.chk button{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:10px;border:1.5px solid var(--bad)40;background:var(--bad)0d;font:inherit;font-size:13.5px;line-height:1.35;color:var(--ink);cursor:pointer}
+.chk button{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:10px;border:1.5px solid color-mix(in srgb,var(--bad) 25%,transparent);background:color-mix(in srgb,var(--bad) 5%,transparent);font:inherit;font-size:13.5px;line-height:1.35;color:var(--ink);cursor:pointer}
 .chk button.warn{border-color:#b4530955;background:#b453090f}
 .chk button:hover{border-color:currentColor}
 .chk i{flex:none;width:20px;height:20px;border-radius:50%;background:var(--bad);color:#fff;font-style:normal;font-weight:900;font-size:12px;display:grid;place-items:center;margin-top:1px}
 .chk .warn i{background:#b45309}
 .chk small{color:var(--mute);font-weight:500}
-.chk-ok{color:#2f7a3d}
+.chk-ok{color:var(--ok)}
 
 /* Plans en PDF : aperçu dans la fiche et en plein écran */
 .pvw{margin-top:14px;border:1px solid var(--rule);border-radius:10px;overflow:hidden;background:#fff;cursor:zoom-in;line-height:0}
@@ -395,7 +395,7 @@ label.b{display:inline-flex;align-items:center;justify-content:center}
 .pay.pe .pck{grid-area:ck}.pay.pe .pn{grid-area:n;min-height:36px;padding:4px 8px;font-size:14.5px;font-weight:600}.pay.pe .px{grid-area:x}.pay.pe .ps{grid-area:s}.pay.pe .pd{grid-area:d}.pay.pe .pm{grid-area:m}
 .pay small{color:var(--mute,#777);font-size:12px}
 .pay .pd{width:140px;min-height:34px;padding:4px 6px;font-size:13px}.pay .pm{display:flex;align-items:center;gap:3px}.pay .pm .f{width:84px;min-height:34px;padding:4px 6px;text-align:right;font-size:14px}.pay .pm em{font-style:normal;color:var(--mute,#777)}
-.pay.ok .pn{color:var(--mute,#777);font-weight:500}.pay.late small{color:#b23a1e;font-weight:600}
+.pay.ok .pn{color:var(--mute,#777);font-weight:500}.pay.late small{color:var(--bad);font-weight:600}
 input.f:disabled{background:var(--soft,#f3f1ec);color:var(--mute,#777);cursor:not-allowed}
 .pck{width:26px;height:26px;border-radius:50%;border:2px solid var(--rule);background:none;flex:none;display:grid;place-items:center;cursor:pointer;padding:0}
 .pck[aria-pressed="true"]{background:var(--ok,#2e9e5b);border-color:var(--ok,#2e9e5b)}.pck[aria-pressed="true"]::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg)}
@@ -411,7 +411,7 @@ button.lr.pgo{width:100%;display:flex}
 
 /* anomalie en tête de la fiche d'un élément */
 .chk.iss{margin:12px 0 4px}
-.chk.iss>div{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;border:1.5px solid var(--bad)40;background:var(--bad)0d;font-size:13.5px;line-height:1.35}
+.chk.iss>div{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;border:1.5px solid color-mix(in srgb,var(--bad) 25%,transparent);background:color-mix(in srgb,var(--bad) 5%,transparent);font-size:13.5px;line-height:1.35}
 .chk.iss>div.warn{border-color:#b4530955;background:#b453090f}
 
 /* outil Mètre */
@@ -707,7 +707,7 @@ details.lset{margin-top:18px}
 @media(max-width:560px){.hist #hredo{display:none}.hist{gap:0}header nav{min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}header nav::-webkit-scrollbar{display:none}header nav button{flex:none;padding:0 9px}}
 @media(max-width:480px){.svst #svtxt{display:none}.svst{padding:0 10px}}
 /* maison d'exemple : bandeau permanent */
-.banner.exb{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff6d6;border-color:#f0d77a;color:var(--ink)}
+.banner.exb{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:light-dark(#fff6d6,#3a3220);border-color:light-dark(#f0d77a,#6b5a2a);color:var(--ink)}
 .banner.exb .b{margin:0;text-decoration:none;min-height:36px;display:inline-flex;align-items:center}
 .svst[data-ex] i{background:var(--tape)}
 .svpop{position:fixed;z-index:60;width:min(320px,calc(100vw - 16px));background:var(--paper);border:1.5px solid var(--ink);border-radius:14px;padding:14px;box-shadow:0 12px 32px #0003;display:flex;flex-direction:column;gap:8px;font-size:14px}
@@ -795,7 +795,7 @@ body.phone[data-ptab=plansheet] main{grid-template-rows:minmax(0,40fr) minmax(0,
 .pgest{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
 .pgest button{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:84px;justify-content:center;border:1.5px solid var(--rule);border-radius:16px;background:var(--paper);font:inherit;font-weight:700;color:var(--ink)}
 .pgest button span{font-size:24px;line-height:1}.pgest button:first-child{border:2px solid var(--ink)}
-.plate{display:flex;width:100%;align-items:center;gap:6px;justify-content:flex-start;text-align:left;padding:12px 14px;border-radius:12px;border:1.5px solid var(--bad)55;background:var(--bad)12;color:var(--ink);font:inherit;margin:4px 0 6px}.plate span{margin-left:auto;font-size:20px}
+.plate{display:flex;width:100%;align-items:center;gap:6px;justify-content:flex-start;text-align:left;padding:12px 14px;border-radius:12px;border:1.5px solid color-mix(in srgb,var(--bad) 35%,transparent);background:color-mix(in srgb,var(--bad) 8%,transparent);color:var(--ink);font:inherit;margin:4px 0 6px}.plate span{margin-left:auto;font-size:20px}
 .ptr{display:flex;align-items:center;gap:10px;border:1.5px solid var(--rule);border-radius:14px;padding:8px 10px;margin:6px 0;background:var(--paper)}
 .pchk{flex:none;width:30px;height:30px;border-radius:8px;border:2px solid var(--ink);background:none;font-weight:900;color:#fff;display:grid;place-items:center;position:relative}
 .pchk::after{content:'';position:absolute;inset:-9px}.pchk[aria-pressed=true]{background:#15803d;border-color:#15803d}
@@ -812,7 +812,7 @@ body.phone[data-ptab=plansheet] main{grid-template-rows:minmax(0,40fr) minmax(0,
 .ppic{aspect-ratio:1;border:0;padding:0;border-radius:10px;overflow:hidden;background:var(--soft)}.ppic img{width:100%;height:100%;object-fit:cover;display:block}
 .ppadd{aspect-ratio:1;border:1.5px dashed var(--mute);border-radius:10px;background:none;font:inherit;font-size:12.5px;font-weight:700;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}.ppadd span{font-size:22px}
 .pdeps>div{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--rule)}.pdeps span{display:flex;flex-direction:column}.pdeps small{color:var(--mute);font-size:12.5px}
-.pdeps.late b{color:#b42318}
+.pdeps.late b{color:var(--bad)}
 .pnotes{white-space:pre-wrap;margin:0;color:var(--mute)}
 /* formulaires */
 .pform{display:flex;flex-direction:column;gap:12px;margin-top:8px}.pform>label{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:14px}
@@ -942,3 +942,9 @@ body.phone .banner.exb .b{flex:none}
  .homeb span{display:none}
  .tz-top{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px;pointer-events:auto;right:12px}.tz-top::-webkit-scrollbar{display:none}.grp{flex-wrap:nowrap;flex:none}
 }
+/* Dossier sur téléphone : la scène est retirée, le panneau prend toute la hauteur (audit passe 2, N1) */
+body.phone .app.dos main{grid-template-rows:minmax(0,1fr)!important}
+body.phone .app.dos .sheet{padding-top:0}
+.kpi.kenv{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}.kenv .kin{color:var(--ink);font-size:inherit;display:flex;align-items:center;gap:6px;margin:6px 0 2px}.kenv .kin input{font-size:20px;font-weight:700;min-height:42px;padding:0 10px}.kenv .kin i{font-style:normal;font-weight:700;font-size:20px}
+/* Barre d'outils serrée (fenêtre étroite) : on resserre avant d'effacer un libellé (audit passe 2, N3) */
+.tz-dock.tight{gap:5px;max-width:calc(100% - 84px)}.tz-dock.tight .grp button{padding:0 8px;font-size:14px;gap:5px}
