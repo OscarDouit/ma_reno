@@ -22,7 +22,7 @@ initPhone();
 renderAll();
 $('#brand').onclick=()=>{if(!S.phone&&canRename())renameInline();else accountMenu()};initHeader();
 $('#homeb').hidden=!accountsEnabled;
-ready.then(m=>{setTimeout(()=>{const b=$('#brand');b.classList.toggle('ren',!S.phone&&canRename());b.title=b.classList.contains('ren')?'Renommer la maison':'Compte et maison'});if(m.kind==='house'){DEFMETA.name=m.name;S.art=m.role==='artisan';S.ro=m.role==='lecteur'||S.art;const w=$('#who');w.textContent=ROLES[m.role].n;w.hidden=m.role==='proprietaire';const h=$('#hsh');if(h&&(m.role==='proprietaire'||m.role==='coproprietaire')&&!S.phone){h.hidden=false;h.onclick=()=>accountMenu()}}
+ready.then(m=>{setTimeout(()=>{const b=$('#brand');b.classList.toggle('ren',!S.phone&&canRename());b.title=b.classList.contains('ren')?'Renommer la maison':'Compte et maison'});if(m.kind==='house'){DEFMETA.name=m.name;S.art=m.role==='artisan';S.ro=m.role==='lecteur'||m.role==='maitre_oeuvre'||S.art;const w=$('#who');w.textContent=ROLES[m.role].n;w.hidden=m.role==='proprietaire';const h=$('#hsh');if(h&&(m.role==='proprietaire'||m.role==='coproprietaire')&&!S.phone){h.hidden=false;h.onclick=()=>accountMenu()}}
  // téléphone sans compte : la maison est écrite dès son ouverture, pour ne pas disparaître au rechargement (audit passe 3, P14)
  connect().then(()=>{if(m.kind==='local'&&S.phone)setTimeout(()=>{if(!C.meta)put('meta',{...meta(),id:'house'})},1500)})});
 caps();

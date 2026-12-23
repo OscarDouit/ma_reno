@@ -6,7 +6,8 @@ import { ROLES, type Role } from '../src/account/session';
 const mail = (role: Role, more = {}) => joinMail({ site: 'https://exemple.fr', house: 'm-1', name: 'Maison des Lilas', from: 'Léa', email: 'lea@exemple.fr', role, isNew: false, ...more });
 const PHRASES: Record<string, string> = {
   coproprietaire: "Votre rôle : Co-propriétaire. Vous pouvez tout modifier et inviter d'autres personnes.",
-  artisan: "Votre rôle : Artisan. Vous voyez toute la maison, vous mettez à jour l'avancement des tâches et vous notez vos dépenses.",
+  maitre_oeuvre: "Votre rôle : Maître d'œuvre. Vous voyez tout et vous modifiez tout le planning : tâches, dates et liens.",
+  artisan: "Votre rôle : Artisan. Vous voyez le plan et le planning, vous mettez à jour l'avancement des tâches et vous notez vos dépenses. Vous ne voyez que les montants des tâches qui vous sont confiées.",
   lecteur: 'Votre rôle : Lecteur. Vous voyez tout, sans rien modifier.',
 };
 /** Texte lu à l'écran : sans balises, entités décodées. */

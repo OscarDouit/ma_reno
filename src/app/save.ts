@@ -9,7 +9,9 @@ import { acted } from './hint';
 import { held, reveal } from './plan';
 import { fusion, same } from './fusion';
 import * as idb from '../platform/idb';
-import { pause } from '../platform/supabase';
+import { pause, storedId } from '../platform/supabase';
+import { epurer } from '../platform/montants';
+import { moe } from './droits';
 
 V.DB=null;export const pend=new Map();V.flushing=false;
 /* ---------- file d'attente ----------
@@ -24,7 +26,10 @@ const seen=path=>{const[c,i]=cut(path);return SEEN[c]&&SEEN[c][i]||null},cut=pat
 const saw=(path,d)=>{const[c,i]=cut(path);SEEN[c]=SEEN[c]||{};if(d)SEEN[c][i]=d;else delete SEEN[c][i]};
 const keep=(path,e)=>{if(online())idb.put('docs',qkey(path),{data:e.data,base:e.base,at:e.at}).catch(()=>{V.noKeep=true})};
 const forget=(path,e)=>{if(online())idb.removeIf('docs',qkey(path),x=>x.at===e.at).catch(()=>{})};
-async function restore(){const pre=qkey('');for(const[k,x]of await idb.entries('docs',pre).catch(()=>[]))pend.set(k.slice(pre.length),{...x,late:true,back:true})}
+async function restore(){const pre=qkey('');for(const[k,x]of await idb.entries('docs',pre).catch(()=>[])){const path=k.slice(pre.length);let e=x;
+ // artisan : une modification gardée avant la migration 0011 peut contenir les montants des autres (audit passe 4, Q42)
+ if(mode.role==='artisan'&&path.startsWith('tasks/')){e=epurer(x,storedId());if(!same(e,x))idb.put('docs',k,e).catch(()=>{})}
+ pend.set(path,{...e,late:true,back:true})}}
 /** Ma version posée sur celle de la base ; un élément supprimé par l'autre mais modifié ici est gardé. */
 const rebase=(path,e,srv)=>!e.data||!srv?e.data:fusion(cut(path)[0],e.base,e.data,srv).data;
 let fly=null;// envoi en cours : { path, d : ce qui part, srv : ce que l'autre a écrit pendant ce temps }
@@ -62,7 +67,7 @@ async function send(path,e){const ref=V.DB.doc(path),out=()=>{if(pend.get(path)=
 const where=()=>mode&&mode.kind==='house'?'en ligne':'sur cet appareil';
 const isEx=()=>mode&&mode.kind==='sample';
 export function svState(st){const b=document.getElementById('svst');if(!b)return;
- if(S.ro&&!S.art){b.hidden=true;return}b.hidden=false;
+ if(S.ro&&!S.art&&!moe()){b.hidden=true;return}b.hidden=false;
  if(S.local&&!V.DB)st='off';b.dataset.st=st;b.toggleAttribute('data-ex',!!isEx());
  if(st==='ok'&&V.stale)st='sync';
  if(st==='ok'&&pend.size)st=V.flushing?'saving':'err';
@@ -90,7 +95,8 @@ export async function flush(){if(V.flushing)return;V.flushing=true;let bad=false
    // sans réseau : on attend son retour, de plus en plus longtemps entre deux essais
    if(c==='unavailable'){V.cut=wait>600||navigator.onLine===false;svState('saving');await pause(wait+Math.random()*wait);wait=Math.min(wait*2,15000);continue}
    if(c==='invalid_argument'){drop();
-    if(mode&&mode.kind==='house'&&mode.role==='artisan')toast('En tant qu\'artisan, vous ne pouvez modifier que le planning',false);
+    if(mode&&mode.kind==='house'&&mode.role==='artisan')toast(/confiée/.test(x.message)?'Paiement non enregistré : cette tâche ne vous est pas confiée. Demandez au propriétaire de vous la confier.':/existe plus/.test(x.message)?'Cette tâche vient d\'être supprimée':'En tant qu\'artisan, vous ne pouvez modifier que l\'avancement et vos paiements',false);
+    else if(moe())toast(/chiffrée/.test(x.message)?'Seul le propriétaire peut supprimer une tâche chiffrée ou confiée':'En tant que maître d\'œuvre, vous ne pouvez modifier que le planning',false);
     else{S.ro=true;toast("Vous n'avez pas les droits pour modifier cette maison",false);safeSheet()}
     continue}
    bad=true;tried.add(e);
@@ -100,8 +106,8 @@ export async function flush(){if(V.flushing)return;V.flushing=true;let bad=false
  V.flushing=false;svState(bad?'err':'ok')}
 V.ops=null;export const hist=[];
 export const clone=o=>o?JSON.parse(JSON.stringify(o)):null;
-// Artisan : seules les tâches s'écrivent (comme les règles Supabase, audit passe 2, N11)
-const canW=col=>!S.ro||S.art&&col==='tasks';
+// Artisan et maître d'œuvre : seules les tâches s'écrivent (comme les règles Supabase, audit passe 2, N11)
+const canW=col=>!S.ro||(S.art||moe())&&col==='tasks';
 export function put(col,o){if(!canW(col))return;const before=col==='meta'?C.meta:C[col][o.id];V.ops&&V.ops.push({col,id:o.id,before:clone(before),after:clone(o)});
  if(col==='meta'){C.meta=o;wq('meta/house',o)}else{C[col][o.id]=o;wq(col+'/'+o.id,o)}}
 export function del(col,id){if(!canW(col))return;const before=C[col][id];if(!before)return;V.ops&&V.ops.push({col,id,before:clone(before),after:null});delete C[col][id];wq(col+'/'+id,null)}
@@ -166,7 +172,7 @@ function after(told){if(S.v.k==='task'&&!C.tasks[S.v.id])S.v={k:'home'};renderAl
 export function undo(){step(hist,redoSt)}
 export function redo(){step(redoSt,hist)}
 /** Boutons Annuler / Rétablir de l'en-tête (appelé à chaque rendu). */
-export function histUi(){const h=document.getElementById('hist');if(!h)return;h.hidden=!!S.ro&&!S.art||!S.ready;const a=document.activeElement;
+export function histUi(){const h=document.getElementById('hist');if(!h)return;h.hidden=!!S.ro&&!S.art&&!moe()||!S.ready;const a=document.activeElement;
  for(const[id,L,n,k]of[['hundo',hist,'Annuler','Ctrl+Z'],['hredo',redoSt,'Rétablir','Ctrl+Y']]){const b=document.getElementById(id),t=L.length?`${n} : ${titleOf(L[L.length-1])}`:n;b.disabled=!L.length;b.title=`${t} (${k})`;b.setAttribute('aria-label',t)}
  if(a&&h.contains(a)&&a.disabled)toHist()}
 /** Le bouton qui avait le focus disparaît ou s'éteint : le focus passe à « Annuler » ou « Rétablir », sinon au plan. */

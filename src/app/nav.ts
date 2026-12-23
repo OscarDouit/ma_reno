@@ -15,6 +15,7 @@ import { drawPlan, fitPlan, held, onPlan, panBy, zoomAt } from './plan';
 import { DC, NET, PK, PL, pPos, pdevs } from './plomb';
 import { GRID, NXT, TODAY, TYPES } from './ref';
 import { clone, commit, del, moved, put, toast, undo, redo, wq } from './save';
+import { moe } from './droits';
 import { build3, selectRoom } from './scene3d';
 import { $, BLOBS, C, CAP, DEFMETA, S, fu, fromU, eur, levels, meta, pd, r3, roomsOf, uid, ymd } from './state';
 import { followOpens, followTxt, putFollow } from './follow';
@@ -200,7 +201,7 @@ document.addEventListener('click',e=>{
  else if(d.calque!==undefined)openCalque();
  else if(d.bghide!==undefined){S.bgHide=!S.bgHide;if(S.bgHide&&S.tool==='bg')S.tool='select';renderAll()}
  else if(d.detstop!==undefined){if(S.det&&S.det.ctl)S.det.ctl.abort()}
- else if(!(S.art&&(d.st||d.cyc!==undefined))&&ro())return;
+ else if(!(S.art&&(d.st||d.cyc!==undefined)||moe()&&(d.st||d.cyc!==undefined||d.new!==undefined||d.rt||d.del!==undefined))&&ro())return;
  else if(d.tool2){S.tool=d.tool2;S.cal=[];if(d.tool2!=='select')S.bgHide=false;if(d.tool2==='draw'){S.v={k:'home'};S.sel=null}renderAll();if(innerWidth<=860&&d.tool2!=='select')$('#app').classList.remove('tall')}
  else if(d.calok!==undefined)applyCal();
  else if(d.bgdel!==undefined){S.confirm={k:'bg'};sheet()}
@@ -275,7 +276,7 @@ document.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.datase
 document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&t.matches&&t.matches('input.f')&&(t.dataset.of||t.dataset.rf||t.dataset.lf||t.dataset.mf||t.dataset.f)){e.preventDefault();t.blur();return}
  if(e.key==='Enter'&&e.target.id==='cal-d'){e.preventDefault();applyCal()}
 });
-document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.ro)return;
+document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.ro&&!(moe()&&S.v.k==='task'&&d.f&&d.f!=='b'&&d.f!=='s'))return;
  if(el.id==='bgfile'){const f=el.files&&el.files[0];el.value='';importBg(f);return}
  if(d.bgop!==undefined){const l=C.levels[S.lvl];if(l&&l.bg)put('levels',{...l,bg:{...l.bg,op:+el.value}});return}
  if(d.f&&S.v.k==='task'&&C.tasks[S.v.id]){const k=d.f;let v=el.value;if(['w','b','s'].includes(k))v=Math.max(k==='w'?1:0,+v||0);if(k==='t')v=v.trim()||'Sans titre';if(k==='d'&&!v){sheet();return}

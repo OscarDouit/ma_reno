@@ -6,6 +6,7 @@ import { C, CAP, S, esc, eur, fd, pd, tasks, uid, ymd } from './state';
 import { V } from './vars';
 import { canPay, prepare, savePay, withPast } from './pay';
 import { toast } from './save';
+import { voit } from './droits';
 
 /** Saisie en cours, gardée ici : le panneau peut se redessiner. at : 'budget' ou la fiche d'une tâche. */
 const D = { at: '', m: '', t: '', n: '', f: null, due: '', msg: '', busy: false };
@@ -15,7 +16,7 @@ const redraw = () => import('./panels').then((p) => p.sheet());
 const amount = (s) => { const x = parseFloat(String(s).replace(/[\s€]/g, '').replace(',', '.')); return isFinite(x) ? Math.round(x * 100) / 100 : NaN; };
 const byStart = (a, b) => pd(a.d) - pd(b.d);
 const RANG = { doing: 0, todo: 1, done: 2 };
-const list = () => tasks().sort((a, b) => (RANG[a.st] ?? 1) - (RANG[b.st] ?? 1) || byStart(a, b));
+const list = () => tasks().filter(voit).sort((a, b) => (RANG[a.st] ?? 1) - (RANG[b.st] ?? 1) || byStart(a, b));
 
 export const depButton = (cls = 'b p s') => (canPay() ? `<button class="${cls}" data-depnew aria-expanded="${D.at === here()}">Noter une dépense</button>` : '');
 
@@ -28,7 +29,7 @@ function msgHtml() {
 export function depForm() {
   if (!canPay() || D.at !== here()) return '';
   const T = list(), fixed = S.v.k === 'task';
-  if (!T.length) return `<section class="wcard depc" aria-label="Noter une dépense"><p class="note">Une dépense se rattache à une tâche. ${S.ro ? 'Le propriétaire n\'en a pas encore créé.' : 'Créez d\'abord la tâche concernée.'}</p>${S.ro ? '' : '<button class="b p s" data-new>Nouvelle tâche</button>'}</section>`;
+  if (!T.length) return `<section class="wcard depc" aria-label="Noter une dépense"><p class="note">Une dépense se rattache à une tâche. ${S.ro ? 'Le propriétaire ne vous en a pas encore confié.' : 'Créez d\'abord la tâche concernée.'}</p>${S.ro ? '' : '<button class="b p s" data-new>Nouvelle tâche</button>'}</section>`;
   if (fixed) D.t = S.v.id; else if (!C.tasks[D.t]) D.t = T[0].id;
   const grp = (st, n) => { const L = T.filter((t) => (t.st || 'todo') === st); return L.length ? `<optgroup label="${n}">${L.map((t) => `<option value="${esc(t.id)}"${t.id === D.t ? ' selected' : ''}>${esc(t.t || 'Tâche')}</option>`).join('')}</optgroup>` : ''; };
   return `<section class="${fixed ? 'depc in' : 'wcard depc'}" aria-labelledby="dep-h"><h3 id="dep-h">Nouvelle dépense</h3><form data-depform novalidate>

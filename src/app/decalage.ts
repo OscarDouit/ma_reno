@@ -6,6 +6,7 @@
 import { C, S, end, esc, fd, pd, tasks, ymd } from './state';
 import { DAY } from './ref';
 import { commit, hist, put } from './save';
+import { roT } from './droits';
 import { sheet } from './panels';
 import { V } from './vars';
 import { same } from './fusion';
@@ -21,12 +22,12 @@ V.suite = null; // { id, av : dates et liens d'avant, ap : ceux d'après, h : en
 const calcul = (id, av, ap) => suite(tasks().map((x) => (x.id === id ? { ...x, ...av } : x)), id, { d: ap.d, w: ap.w, ...(same(av.after, ap.after) ? {} : { after: ap.after }) });
 /** Tâches à décaler, tant que la question attend une réponse. Recalculé à chaque dessin : un changement annulé, ou venu de l'autre personne, compte. */
 export function reports() {
-  const s = V.suite, t = s && C.tasks[s.id]; if (!t || S.ro || !same(champs(t), s.ap)) return [];
+  const s = V.suite, t = s && C.tasks[s.id]; if (!t || roT() || !same(champs(t), s.ap)) return [];
   return calcul(s.id, s.av, s.ap);
 }
 /** Change les dates, la durée ou les liens d'une tâche, puis propose de décaler la suite. */
 export function changer(id, c, msg) {
-  const t = C.tasks[id]; if (!t || S.ro) return;
+  const t = C.tasks[id]; if (!t || roT()) return;
   const s = V.suite, av = s && s.id === id && reports().length ? s.av : champs(t), neuf = { ...t, ...c }, ap = champs(neuf), n = calcul(id, av, ap).length;
   V.suite = n ? { id, av, ap, h: null } : null;
   commit(msg + (n ? ` · ${n > 1 ? n + ' tâches' : 'une tâche'} à décaler ?` : ''), () => put('tasks', neuf));
@@ -62,7 +63,7 @@ export function blocSuite(id = null) {
 export function blocLiens(t) {
   if (t.st === 'done' || !t.d) return '';
   const T = tasks(), P = avantElle(T, t.id), pris = Array.isArray(t.after);
-  if (S.ro) return P.length ? `<h3 class="lienh">Commence après</h3><p class="note">${P.map((p) => esc(C.tasks[p].t)).join(', ')}</p>` : '';
+  if (roT()) return P.length ? `<h3 class="lienh">Commence après</h3><p class="note">${P.map((p) => esc(C.tasks[p].t)).join(', ')}</p>` : '';
   const reste = possibles(T, t.id).filter((p) => !P.includes(p)).sort((x, y) => pd(C.tasks[x].d) - pd(C.tasks[y].d));
   return `<h3 class="lienh">Commence après</h3>
   ${P.length ? `<div class="liens">${P.map((p) => `<span class="lien"><span>${esc(C.tasks[p].t)}</span><button data-liendel="${esc(p)}" aria-label="Ne plus attendre ${esc(nom(p))}" title="Ne plus attendre cette tâche">×</button></span>`).join('')}</div>` : ''}
@@ -107,7 +108,7 @@ function montrer() {
 /** Fin du geste. oui : enregistrer ; sinon la barre reprend sa place. */
 function finir(oui) {
   const g = G; if (!g) return; const t = C.tasks[g.id], bouge = g.d !== g.d0, dure = g.w !== g.w0;
-  if (!oui || !t || S.ro || !bouge && !dure) { if (t) { G.d = t.d; G.w = t.w; montrer(); } G = null; ranger(); if (V.suite) sheet(); return; }
+  if (!oui || !t || roT() || !bouge && !dure) { if (t) { G.d = t.d; G.w = t.w; montrer(); } G = null; ranger(); if (V.suite) sheet(); return; }
   G = null; ranger();
   const tot = bouge ? tropTot(tasks(), g.id, g.d) : [];
   changer(g.id, { ...(bouge ? { d: g.d } : {}), ...(dure ? { w: g.w } : {}) }, (bouge && dure ? 'Dates et durée modifiées' : bouge ? `Tâche déplacée au ${jm(g.d)}` : `Durée : ${nb(g.w, 'semaine')}`) + (tot.length ? ` · commence avant la fin de ${nom(tot[0])}` : ''));
@@ -117,7 +118,7 @@ const saisir = (r, x) => { const t = C.tasks[r.dataset.task]; return t && t.d ? 
 
 document.addEventListener('pointerdown', (e) => {
   const i = e.target.closest?.('.gtr .gb'); if (!e.isPrimary) { if (G && !G.k) { avale = true; finir(false); } return; }
-  avale = false; if (!i || S.ro || e.button) return;
+  avale = false; if (!i || roT() || e.button) return;
   if (G) finir(true);
   G = saisir(i.closest('.gtr'), { bord: !!e.target.closest('.gbe'), x0: e.clientX });
 });
@@ -144,7 +145,7 @@ document.addEventListener('keydown', (e) => {
   const stop = () => { e.preventDefault(); e.stopPropagation(); }, mod = e.ctrlKey || e.metaKey;
   if (G && (e.key === 'Escape' || mod && e.key.toLowerCase() === 'z')) { stop(); if (!G.k) avale = true; finir(false); return; }
   if (e.key === 'Escape' && e.target.closest?.('#suite')) { stop(); repondre(false); return; }
-  if (!e.target.matches?.('.gtr') || S.ro || mod || e.altKey) return;
+  if (!e.target.matches?.('.gtr') || roT() || mod || e.altKey) return;
   const n = { ArrowLeft: -1, ArrowRight: 1 }[e.key], w = { '+': 1, '=': 1, '-': -1 }[e.key]; if (!n && !w) return;
   stop(); if (G && !G.k) return;
   if (G && G.id !== e.target.dataset.task) finir(true);

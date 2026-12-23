@@ -1,1 +1,7 @@
-/* Correctifs de la passe 4, lot 4C : vos règles de style ici, pas dans styles.css. */
+/* Lot 4C : tâche confiée à un membre, montants réservés (audit passe 4, Q42 et Q43). */
+.mbb{margin:14px 0 22px;display:grid;gap:6px}
+.mbb>label{font-size:14px;font-weight:600;color:var(--mute)}
+.mbb .note{margin:0}
+.mbb .b{justify-self:start}
+.mbno{margin:22px 0 0}
+.mbt .lr{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left}

@@ -2,7 +2,7 @@
 // Ils s'affichent par-dessus l'application, qui attend le choix (session.ready) pour charger.
 import './account.css';
 import * as idb from '../platform/idb';
-import { pause, sb, storedEmail } from '../platform/supabase';
+import { pause, purgerCopies, sb, storedEmail, storedId } from '../platform/supabase';
 import { choose, mode, pref, ROLES, type Role } from './session';
 import { TYPES } from '../app/ref';
 import { loaderHtml } from '../app/loader';
@@ -486,7 +486,7 @@ export type Watch = { late_pays?: number; late_amount?: number; late_tasks?: num
 type Summary = House & Watch & {
   created_at: string; updated_at: string; owner_email: string | null; members: number; levels: number;
   rooms: number; area: number; tasks: number; tasks_done: number; tasks_doing: number; budget: number; spent: number;
-  plan: ThumbItem[];
+  plan: ThumbItem[]; own_amounts?: boolean;
 };
 /** Pièce [x, y, w, d, type] ou mur { w: [ax, ay, bx, by], k, t }. */
 type ThumbWall = { w: [number, number, number, number]; k?: string; t?: number };
@@ -594,6 +594,11 @@ async function news(house: string, since: string, max?: number) {
   const { data, error } = await sb!.rpc('house_news', { h: house, since });
   return error ? [] : newsLines((data ?? []) as News[], max);
 }
+/** Artisan : les montants d'une maison ne s'affichent que si la base dit que ce sont les siens (own_amounts, migration 0011 ; audit passe 4, Q42). */
+function sansMontants(h: Summary): Summary {
+  if (h.role !== 'artisan' || h.own_amounts) return h;
+  return { ...h, budget: 0, spent: 0, ...(h.late_pays === undefined ? {} : { late_pays: 0, late_amount: 0 }), next: h.next?.k === 'pay' ? null : h.next };
+}
 const SORT = 'mareno.tri';
 function card(h: Summary, signedIn = true, main = false) {
   const own = h.role === 'proprietaire', dev = isLocalId(h.id);
@@ -606,7 +611,7 @@ function card(h: Summary, signedIn = true, main = false) {
     <div class="htop"><h3>${esc(h.name)}</h3>${!dev && (own || h.role === 'coproprietaire') ? `<button class="hshare" data-share aria-label="Partager ${esc(h.name)}" title="Partager"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2 17c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5M14 5v6M11 8h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>` : ''}<button class="hmore" data-more aria-label="Actions pour ${esc(h.name)}" aria-expanded="false">⋯</button></div>
     <p class="hfacts">${facts}</p>
     ${h.tasks ? `<div class="hprog" role="img" aria-label="${h.tasks_done} tâches terminées sur ${h.tasks}"><span style="width:${done}%"></span><span class="doing" style="width:${doing}%"></span></div>
-    <p class="hfacts">${plural(h.tasks_done, 'tâche')} terminée${h.tasks_done > 1 ? 's' : ''} sur ${h.tasks}${h.budget ? ` · ${eur(h.budget)} prévus` : ''}${h.spent ? `, ${eur(h.spent)} dépensés` : ''}</p>` : '<p class="hfacts">Pas encore de travaux planifiés</p>'}
+    <p class="hfacts">${plural(h.tasks_done, 'tâche')} terminée${h.tasks_done > 1 ? 's' : ''} sur ${h.tasks}${h.budget ? ` · ${eur(h.budget)} prévus${h.role === 'artisan' ? ' pour vous' : ''}` : ''}${h.spent ? `, ${eur(h.spent)} ${h.role === 'artisan' ? 'payés' : 'dépensés'}` : ''}</p>` : '<p class="hfacts">Pas encore de travaux planifiés</p>'}
     ${watchHtml(h)}<p class="hfacts hnews" data-news hidden></p>
     <p class="hgo"><button class="b s${main ? ' p' : ''}" data-open>${!main || h.role !== 'proprietaire' ? 'Ouvrir' : h.rooms ? 'Continuer' : 'Commencer le plan'}</button></p>
     <p class="hfoot">${dev ? `<span class="hrole">Sur cet appareil</span> sans sauvegarde en ligne ni partage${localAt(h.id) ? ' · ouverte ' + ago(localAt(h.id)) : ''}` : `${own ? '' : `<span class="hrole">${ROLES[h.role].n}</span>${h.owner_email ? ` chez ${esc(h.owner_email)} · ` : ' · '}`}${h.members > 1 ? plural(h.members, 'membre') + ' · ' : ''}modifiée ${ago(h.updated_at)}`}</p>
@@ -628,7 +633,7 @@ async function homeScreen(email: string | null, msg = '') {
   let list: Summary[] = [];
   if (email) {
     const { data, error } = await sb!.rpc('house_summaries');
-    if (!error) list = (data ?? []) as Summary[];
+    if (!error) list = ((data ?? []) as Summary[]).map(sansMontants);
     else {
       // Ancienne base (0002 pas encore appliquée) : liste simple.
       try {
@@ -638,6 +643,7 @@ async function homeScreen(email: string | null, msg = '') {
       }
     }
   }
+  for (const h of list) if (h.role === 'artisan') purgerCopies(h.id, storedId()).catch(() => {});
   const mine = list.filter((h) => h.role === 'proprietaire'), shared = list.filter((h) => h.role !== 'proprietaire');
   const devs = await localHouses();
   const n = mine.length + devs.length;
@@ -1073,9 +1079,12 @@ export async function accountMenu() {
 /** Limites et exemples de chaque rôle ; ce qu'il permet est dans ROLES (session.ts). */
 const RDET: Record<string, { no: string; ex: string }> = {
   coproprietaire: { no: 'Ne peut pas supprimer la maison.', ex: 'Votre conjoint, un associé' },
-  artisan: { no: 'Ne modifie ni le plan ni le budget prévu.', ex: 'L\'électricien, le plombier, le maître d\'œuvre' },
+  maitre_oeuvre: { no: 'Ne modifie ni le plan ni les montants, ne note aucun paiement et n\'invite personne.', ex: 'Le maître d\'œuvre, l\'architecte' },
+  artisan: { no: 'Ne modifie ni le plan ni le budget prévu.', ex: 'L\'électricien, le plombier, le peintre' },
   lecteur: { no: 'Ne modifie rien.', ex: 'Un proche, la banque, un futur acheteur' },
 };
+/** La base ne connaît pas encore un rôle : migration 0011 pas exécutée. */
+const MIGRATION = 'Le rôle « Maître d\'œuvre » n\'est pas encore disponible : la base de données doit être mise à jour (migration 0011).';
 /** Partage d'une maison : lien d'invitation et membres. Ouvert depuis l'accueil ou depuis la maison. */
 function shareScreen(m: { house: string; name: string; role: Role; email: string }, onClose: () => void, foot = '') {
   const canInvite = m.role === 'proprietaire' || m.role === 'coproprietaire';
@@ -1095,7 +1104,7 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
   ${canInvite ? `<h2>Inviter quelqu'un</h2>
    <form class="gmail" novalidate><input class="f" type="email" name="email" placeholder="adresse@exemple.fr" autocomplete="off" aria-label="E-mail de la personne">
    <fieldset class="groles"><legend>Ce que cette personne pourra faire</legend>
-    ${(['coproprietaire', 'artisan', 'lecteur'] as Role[]).filter((r) => r !== 'coproprietaire' || m.role === 'proprietaire')
+    ${(['coproprietaire', 'maitre_oeuvre', 'artisan', 'lecteur'] as Role[]).filter((r) => r !== 'coproprietaire' || m.role === 'proprietaire')
       .map((r) => `<label class="grole"><input type="radio" name="g-role" value="${r}" ${r === 'artisan' ? 'checked' : ''}><span><b>${ROLES[r].n}</b><small>${ROLES[r].d}</small><small class="no">${RDET[r].no}</small><em>${RDET[r].ex}</em></span></label>`).join('')}
    </fieldset>
    <button class="b p w" type="submit" data-send>Envoyer l'invitation par e-mail</button></form>
@@ -1143,15 +1152,16 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
       const mail = r.mail === 'sent' ? ' Un e-mail l\'invite à rejoindre la maison.'
         : r.mail === 'off' ? " (E-mail « Rejoindre la maison » non envoyé : l'envoi n'est pas configuré.)"
         : ` (L'e-mail « Rejoindre la maison » n'a pas pu partir${r.mail_error ? ' : ' + r.mail_error : ''}.)`;
-      return tell(base + mail, r.mail === 'sent');
+      const suite = role === 'artisan' ? ' Pour lui montrer ses montants, confiez-lui ses tâches : ouvrez une tâche du planning, puis « Confiée à ».' : '';
+      return tell(base + mail + suite, r.mail === 'sent');
     }
-    tell({ email: 'Adresse e-mail invalide.', self: "C'est votre propre adresse.", member: `${email} fait déjà partie de cette maison${r.role ? ` (${ROLES[r.role as Role]?.n.toLowerCase()})` : ''}.`, role: 'Seul le propriétaire peut nommer un co-propriétaire.', rate: "Trop d'e-mails envoyés : réessayez dans une heure.", forbidden: 'Seuls le propriétaire et les co-propriétaires peuvent partager cette maison.' }[r.code as string]
+    tell({ email: 'Adresse e-mail invalide.', self: "C'est votre propre adresse.", member: `${email} fait déjà partie de cette maison${r.role ? ` (${ROLES[r.role as Role]?.n.toLowerCase()})` : ''}.`, role: 'Seul le propriétaire peut nommer un co-propriétaire.', migration: MIGRATION, rate: "Trop d'e-mails envoyés : réessayez dans une heure.", forbidden: 'Seuls le propriétaire et les co-propriétaires peuvent partager cette maison.' }[r.code as string]
       ?? (st === 0 ? 'Pas de connexion internet.' : (console.warn('partage', r.message), 'Le partage a échoué. Réessayez dans un instant.')));
   };
   root!.querySelector<HTMLElement>('[data-inv]')?.addEventListener('click', async () => {
     const role = (root!.querySelector<HTMLInputElement>('[name=g-role]:checked')?.value || 'artisan');
     const { data, error } = await sb!.from('invites').insert({ house_id: m.house, role }).select('code').single();
-    if (error || !data) return say("Le lien n'a pas pu être créé.");
+    if (error || !data) return say(error?.code === '23514' ? MIGRATION : "Le lien n'a pas pu être créé.");
     const url = `${location.origin}${location.pathname}?invite=${data.code}`;
     $('#g-link').innerHTML = `<p class="note">Lien valable 14 jours. La personne aura le rôle « ${ROLES[role as Role].n} ». Envoyez-le à la personne : elle se connecte, et la maison s'ajoute à son compte. Sans compte, elle peut en demander un depuis ce lien.</p>
      <div class="ginv"><input class="f" readonly value="${esc(url)}" aria-label="Lien d'invitation"><button class="b s" data-copy>${'share' in navigator ? 'Partager' : 'Copier'}</button></div>`;
@@ -1194,11 +1204,12 @@ async function members(house: string, myRole: Role) {
   }));
   ul.querySelectorAll<HTMLSelectElement>('[data-mrole]').forEach((s) => (s.onfocus = () => { s.dataset.was = s.value }, s.onchange = async () => {
     // Retirer des droits se confirme (audit passe 2, N11)
-    const rank: Record<string, number> = { proprietaire: 3, coproprietaire: 2, artisan: 1, lecteur: 0 }, was = s.dataset.was || s.value;
+    const rank: Record<string, number> = { proprietaire: 3, coproprietaire: 2, maitre_oeuvre: 1.5, artisan: 1, lecteur: 0 }, was = s.dataset.was || s.value;
     if (rank[s.value] < rank[was] && !confirm(`Changer son rôle : « ${ROLES[was as Role]?.n} » devient « ${ROLES[s.value as Role]?.n} » ? Cette personne perdra des droits tout de suite.`)) { s.value = was; return; }
     s.dataset.was = s.value;
     const { error } = await sb!.from('members').update({ role: s.value }).eq('house_id', house).eq('user_id', s.dataset.mrole!);
-    say(error ? "Le rôle n'a pas pu être changé." : 'Rôle mis à jour.', !error);
+    say(error ? (error.code === '23514' ? MIGRATION : "Le rôle n'a pas pu être changé.") : 'Rôle mis à jour.', !error);
+    if (error) members(house, myRole); // la liste remontre le rôle gardé par la base
   }));
   // Retirer quelqu'un : confirmation dans la ligne, avec son adresse
   ul.querySelectorAll<HTMLElement>('[data-mdel]').forEach((b) => (b.onclick = () => {
