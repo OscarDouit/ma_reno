@@ -30,3 +30,19 @@
  .dvr.on .ck::after,.pck[aria-pressed="true"]::after{border-color:HighlightText}
  button:disabled{color:GrayText;border-color:GrayText}
 }
+
+/* Q56 : retour commun. Survol : fond doux. Appui : le bouton s'enfonce d'un pixel et fonce, tout de suite. */
+@media(hover:hover){
+ nav button:not([aria-current=true]):hover{color:var(--ink);background:var(--soft)}
+ .grp button:not([aria-pressed=true]):not(:disabled):not(.tip):hover,.lvls [data-lvl]:not([aria-pressed=true]):hover,.lvls .addl:hover{background:var(--soft);color:var(--ink)}
+ .grp button.add:not(:disabled):hover,.lvls .addl:hover{color:var(--acc-t)}
+ .b:not(.p):not(:disabled):hover,.back:hover,.hdrmore:hover,.ic:not(:disabled):hover,.pbtn:not(:disabled):hover,.fchip:not([aria-pressed=true]):hover,
+ .rt button:not([aria-pressed=true]):not(:disabled):hover,.seg3 button:not([aria-pressed=true]):not(:disabled):hover,.wfst button:not([aria-pressed=true]):not(:disabled):hover,.qseg button:not([aria-pressed=true]):not(:disabled):hover,.dispa button:hover{background:var(--soft)}
+ .rt button:not([aria-pressed=true]):not(:disabled):hover,.seg3 button:not([aria-pressed=true]):not(:disabled):hover,.rqp:not(:disabled):hover,.pal button:hover,.pck:not(:disabled):hover,.dvr:not(:disabled):hover .ck{border-color:var(--ink)}
+ .b.p:not(:disabled):hover{background:color-mix(in srgb,var(--acc) 88%,#fff);border-color:color-mix(in srgb,var(--acc) 88%,#fff)}
+ .tkb:hover .tx b,.rooms button:hover b{text-decoration:underline;text-underline-offset:3px}
+ /* plan : l'élément sous la souris ressort (sauf en dessinant : tracer une pièce ou un mur donne un autre curseur) */
+ #plan [data-room][style*=move]:hover>rect:first-of-type,#plan [data-room][style*=move]:hover>polygon:first-of-type{fill-opacity:1}
+}
+button:not(:disabled):active,a.b:active,label.b:active,summary:active{translate:0 1px;filter:brightness(.92)}
+@media(prefers-reduced-motion:no-preference){.b,.grp button,nav button,.rt button,.seg3 button{transition:background-color .12s,border-color .12s,color .12s}}

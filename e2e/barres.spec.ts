@@ -208,3 +208,46 @@ test('contraste élevé de Windows : barres et choix visibles', async ({ browser
   expect(await fond('#tools [data-layer=archi]')).not.toBe(await fond('#tools [data-layer=elec]'));
   await page.close();
 });
+
+test('chaque bouton réagit au survol et à l’appui', async ({ page }) => {
+  await exemple(page);
+  const aspect = (q: string) => page.locator(q).first().evaluate((e) => { const c = getComputedStyle(e); return [c.backgroundColor, c.borderColor, c.color, c.filter, c.translate].join('|'); });
+  const essai = async (q: string) => {
+    await page.locator(q).first().scrollIntoViewIfNeeded();
+    await page.mouse.move(1, 899);
+    await page.waitForTimeout(200);
+    const repos = await aspect(q), b = (await page.locator(q).first().boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.waitForTimeout(200);
+    const survol = await aspect(q);
+    await page.mouse.down();
+    await page.waitForTimeout(100);
+    const appui = await aspect(q);
+    // on relâche ailleurs : rien n'est déclenché
+    await page.mouse.move(1, 899);
+    await page.mouse.up();
+    expect(survol, `survol de ${q}`).not.toBe(repos);
+    expect(appui, `appui sur ${q}`).not.toBe(survol);
+  };
+  await page.click('nav [data-go=plan]');
+  await page.waitForTimeout(500);
+  for (const q of ['nav [data-go=budget]', '#tools [data-tool=draw]', '#tools [data-layer=elec]', '#tools [data-zoom="1"]', '#tools [data-tmenu]:visible', '#hmenu', '#sheet .b.p', '#sheet .act']) await essai(q);
+  await page.click('nav [data-go=planning]');
+  await page.waitForTimeout(500);
+  await essai('#sheet .b:not(.p):visible');
+  await essai('.gtr');
+  await page.locator('.gtr').first().click();
+  await page.waitForTimeout(500);
+  for (const q of ['.seg3 button[aria-pressed=false]', '.rt button[aria-pressed=false]']) await essai(q);
+});
+
+test('la pièce survolée ressort sur le plan', async ({ page }) => {
+  await exemple(page);
+  await page.click('nav [data-go=plan]');
+  await page.waitForTimeout(500);
+  const piece = page.locator('#plan [data-room] > rect').first(), op = () => piece.evaluate((e) => getComputedStyle(e).fillOpacity);
+  const avant = await op();
+  await piece.hover();
+  await page.waitForTimeout(200);
+  expect(await op()).not.toBe(avant);
+});
