@@ -120,7 +120,7 @@ export function vPlanHome(){
   <dt>Maj + molette</dt><dd>Défiler horizontalement</dd><dt>Pavé tactile</dt><dd>Deux doigts pour se déplacer, pincer pour zoomer</dd>
   <dt>+ / − &nbsp;·&nbsp; Ctrl + / Ctrl −</dt><dd>Zoomer / dézoomer</dd><dt>Origine, Maj+1, Ctrl+0</dt><dd>Voir tout le niveau</dd>
   <dt>Flèches</dt><dd>Déplacer la vue, ou la pièce, l'ouverture ou l'équipement choisi de 1 cm (Maj : 10 cm)</dd>
-  <dt>V &nbsp;·&nbsp; R &nbsp;·&nbsp; H</dt><dd>Sélection · Tracer une pièce · Main</dd><dt>M</dt><dd>Tracer un mur : tapez une longueur en cm puis Entrée pour un trait exact ; recliquez le dernier point ou Échap pour finir</dd><dt>D &nbsp;·&nbsp; F</dt><dd>Poser une porte · une fenêtre</dd><dt>G &nbsp;·&nbsp; I</dt><dd>Poser un escalier · une poutre ou un poteau</dd><dt>T &nbsp;·&nbsp; K</dt><dd>Mètre (mesurer) · Poser une cote</dd><dt>R</dt><dd>Avec un élément choisi : le faire pivoter</dd><dt>E &nbsp;·&nbsp; O</dt><dd>Calque électricité · plomberie</dd>
+  <dt>V &nbsp;·&nbsp; R &nbsp;·&nbsp; H</dt><dd>Sélection · Tracer une pièce · Main</dd><dt>M</dt><dd>Tracer un mur : tapez une longueur en cm puis Entrée pour un trait exact ; touchez à nouveau le dernier point ou Échap pour finir</dd><dt>D &nbsp;·&nbsp; F</dt><dd>Poser une porte · une fenêtre</dd><dt>G &nbsp;·&nbsp; I</dt><dd>Poser un escalier · une poutre ou un poteau</dd><dt>T &nbsp;·&nbsp; K</dt><dd>Mètre (mesurer) · Poser une cote</dd><dt>R</dt><dd>Avec un élément choisi : le faire pivoter</dd><dt>E &nbsp;·&nbsp; O</dt><dd>Calque électricité · plomberie</dd>
   <dt>Ctrl+D &nbsp;·&nbsp; Suppr</dt><dd>Dupliquer · Supprimer la pièce</dd><dt>Ctrl+Z &nbsp;·&nbsp; Échap</dt><dd>Annuler · Quitter l'outil</dd></dl></details>`;
 }
 const HI={

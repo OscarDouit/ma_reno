@@ -235,7 +235,7 @@ export function vSite() {
   if (s) {
     const sel = s.data.parcels.filter(x => s.sel.includes(x.id)), tot = sel.reduce((a, x) => a + x.c, 0), E = emprise(), z = altSol(s);
     h += `<h3>${esc(s.label)}</h3>${miniMap(s)}
-    <p class="note">Cliquez sur une parcelle pour l'ajouter au terrain ou la retirer. Faites glisser la maison (en rouge) pour la placer.</p>
+    <p class="note">Touchez une parcelle pour l'ajouter au terrain ou la retirer. Faites glisser la maison (en rouge) pour la placer.</p>
     <h3>Placement précis</h3>
     ${(() => { const D = limitDims(s); return D.length ? `<div class="sdims">${D.map(d => `<label>Limite ${esc(d.dir)}<span class="sdi"><input class="f" type="number" inputmode="decimal" min="0" step="${UNITS[unit()].step}" data-sdist="${d.k}" value="${toU(d.d)}"${ro}><em>${unit()}</em><button class="b" data-spar="${d.k}" title="Rendre la maison parallèle à cette limite"${ro}>∥</button></span></label>`).join('')}</div>
     <p class="note">Tapez la distance voulue entre la maison et chaque limite : la maison se décale perpendiculairement à cette limite. ∥ la rend parallèle à la limite (réglez l'orientation avant les distances).</p>` : '<p class="note">Placez la maison dans le terrain pour afficher ses distances aux limites.</p>' })()}

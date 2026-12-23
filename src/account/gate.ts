@@ -442,7 +442,7 @@ async function loginScreen(_view: 'login' = 'login', msg = '') {
   $('[data-magic]').onclick = async () => {
     const { email } = val();
     if (!email) {
-      say('Indiquez votre e-mail, puis cliquez à nouveau.');
+      say('Indiquez votre e-mail, puis touchez « Mot de passe oublié ? » à nouveau.');
       (form.email as HTMLInputElement).focus();
       return;
     }

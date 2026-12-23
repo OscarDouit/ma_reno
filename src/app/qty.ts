@@ -194,7 +194,7 @@ const lineRow = (x, ro) => {
   const id = 'q-' + x.k.replace(/[^\w-]/g, '_'), moi = x.who === 'moi';
   const detail = moi ? `${pu(x.f)} de matériaux` : `${pu(x.f)} + ${pu(x.mo)} pose`;
   return `<div class="qln${x.on ? '' : ' off'}"><input type="checkbox" id="${esc(id)}" data-qon="${esc(x.k)}"${x.on ? ' checked' : ''}${ro}><label for="${esc(id)}">${esc(x.P.n)}<small>${fq(x.q, x.P.u)} ${x.P.u} × ${detail}</small>${moi && x.P.warn && x.on ? '<small class="qwarn">Dimensionnement par un bureau d\'études, étaiement obligatoire.</small>' : ''}</label>`
-    + (x.P.pro ? '<span class="qwho pro" title="Toujours confié à un professionnel">Pro</span>' : `<button class="qwho${moi ? ' moi' : ''}" data-qwho="${esc(x.k)}" title="Qui fait : cliquez pour changer"${ro}>${moi ? 'Moi' : 'Artisan'}</button>`)
+    + (x.P.pro ? '<span class="qwho pro" title="Toujours confié à un professionnel">Pro</span>' : `<button class="qwho${moi ? ' moi' : ''}" data-qwho="${esc(x.k)}" title="Qui fait ce travail : touchez pour changer"${ro}>${moi ? 'Moi' : 'Artisan'}</button>`)
     + `<b>${x.on ? e0(x.tot) : '—'}</b></div>` };
 const seg = (attr, v, ro) => `<span class="qseg"><button ${attr}="pro" aria-pressed="${v === 'pro'}"${ro}>Artisan</button><button ${attr}="moi" aria-pressed="${v === 'moi'}"${ro}>Moi</button></span>`;
 
