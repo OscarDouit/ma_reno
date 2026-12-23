@@ -44,6 +44,8 @@ test('Q45 : « Photo » ouvre l\'appareil, demande « C\'est où ? », et la pho
   expect(errs).toEqual([]);
 });
 
+const finDuRetour = (page: Page) => page.waitForFunction(() => history.state?.tel?.v?.k !== 'pou');
+
 test('Q45 : photo sans tâche et sans réseau, page rechargée, réseau rétabli : elle est envoyée', async ({ browser }) => {
   const base = await BaseSimulee.creer({ contenu: { ...CONTENU, tasks: [] } });
   try {
@@ -55,6 +57,8 @@ test('Q45 : photo sans tâche et sans réseau, page rechargée, réseau rétabli
     await expect(page.locator('[data-pout]')).toHaveCount(0);
     await page.getByRole('button', { name: 'Plus tard' }).tap();
     await expect(page.locator('.pattn')).toContainText('Une photo est gardée sur ce téléphone');
+    // l'écran de la photo quitte l'historique (retour.ts) : recharger pendant ce retour en arrière annulerait le rechargement
+    await finDuRetour(page);
     await page.reload();
     await expect(page.locator('.ptri')).toContainText('1 photo à ranger');
     await expect(page.locator('.pattn')).toBeVisible();
@@ -67,6 +71,7 @@ test('Q45 : photo sans tâche et sans réseau, page rechargée, réseau rétabli
     await expect.poll(() => envois(base), { timeout: 40_000 }).toEqual([id]);
     await page.getByRole('button', { name: 'Plus tard' }).tap();
     await expect(page.locator('.pattn')).toHaveCount(0);
+    await finDuRetour(page);
     // une fois partie, elle ne repart pas à l'ouverture suivante
     await page.reload();
     await expect(page.locator('.ptri')).toBeVisible();
