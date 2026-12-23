@@ -90,3 +90,44 @@ test.describe('Q12 : les ouvertures suivent leur pièce', () => {
     await expect(page.locator('#hundo')).toBeDisabled();
   });
 });
+
+/** Maison neuve, plan vide, prête à dessiner. */
+async function neuve(page: Page) {
+  await page.goto('/');
+  await page.click('[data-begin]');
+  await page.locator('[data-dimafter]').click();
+  await expect(page.locator('#dimpop [name=w]')).toBeFocused();
+}
+const parCotes = async (page: Page, w: string, d: string) => {
+  await page.locator('#dimpop [name=w]').fill(w); await page.locator('#dimpop [name=d]').fill(d);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#rqpop')).toBeVisible();
+};
+
+test('Q19 : travaux supposés, à confirmer avant le budget', async ({ page }) => {
+  const errs = erreurs(page);
+  await neuve(page);
+  await parCotes(page, '400', '350');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.rplan [aria-pressed=true]')).toHaveCount(0);
+  await expect(page.locator('[data-rplan=renover]')).toContainText('supposé');
+  await page.locator('.rmore > summary').click();
+  await expect(page.locator('[data-goqty]')).toContainText('à confirmer');
+  await page.click('[data-goqty]');
+  await expect(page.locator('#qsup')).toContainText('1 pièce supposée à rénover');
+  await expect(page.locator('.qtot')).toContainText('provisoire');
+  // reporter demande d'abord de confirmer
+  await page.click('[data-qbud]');
+  await expect(msg(page)).toContainText('confirmez-la');
+  await expect(page.locator('[data-supok]')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#qsup')).toHaveCount(0);
+  await expect(page.locator('.qtot')).toContainText('selon vos choix');
+  await page.click('[data-qbud]');
+  await expect(msg(page)).toContainText('au budget');
+  // la réponse est cochée dans la fiche
+  await page.click('nav [data-go=plan]');
+  await choisir(page, 'Pièce 1');
+  await expect(page.locator('[data-rplan=renover]')).toHaveAttribute('aria-pressed', 'true');
+  expect(errs).toEqual([]);
+});

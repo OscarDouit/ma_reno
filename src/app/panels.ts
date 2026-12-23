@@ -47,6 +47,7 @@ import { vAnnot } from './guides';
 import { multiBar, vMulti } from './select';
 import { vItem } from './items';
 import { mergeable } from './rooms';
+import { isSup } from './suppose';
 import { drafts, mark, refocus } from './focus';
 import { depButton, depForm } from './depense';
 import { lateTxt } from './etat';
@@ -158,7 +159,8 @@ export function vRoomPlan(r){const pv=planOf(r);
  ${isPoly(r)?`<p class="note" style="margin:14px 0 0">Pièce de forme libre (${m2(area(r))}). Faites-la glisser pour la déplacer.</p><button class="b s" style="margin-top:8px" data-rrect="${esc(r.id)}">Redevenir un rectangle</button>`:`
  <div class="dimr"><label>Largeur${uin(`min="${toU(.5)}" data-rf="w" aria-label="Largeur"`,toU(r.w))}</label><span class="dimx" aria-hidden="true">×</span><label>Profondeur${uin(`min="${toU(.5)}" data-rf="d" aria-label="Profondeur"`,toU(r.d))}</label><span class="dimeq">= <b>${m2(area(r))}</b></span></div>`}
  <h3 class="rplh">Que prévoyez-vous dans cette pièce ?</h3>
- <div class="rplan" role="group" aria-label="Que prévoyez-vous dans cette pièce ?">${RPLAN.map(([k,t,d])=>`<button data-rplan="${k}" aria-pressed="${pv===k}"${S.ro?' disabled':''}><b>${t}</b><small>${d}</small></button>`).join('')}</div>
+ <div class="rplan" role="group" aria-label="Que prévoyez-vous dans cette pièce ?">${RPLAN.map(([k,t,d])=>`<button data-rplan="${k}" aria-pressed="${pv===k&&!isSup(r)}"${S.ro?' disabled':''}><b>${t}${pv===k&&isSup(r)?' <em class="supt">supposé</em>':''}</b><small>${d}</small></button>`).join('')}</div>
+ ${isSup(r)?`<p class="note supn">Pas encore de réponse. En attendant, l'estimation suppose « ${RPLAN.find(x=>x[0]===pv)[1]} » : touchez votre choix, ou celui-ci pour le confirmer.</p>`:''}
  <p class="note" style="margin:6px 0 0">Sert au budget, au planning et au dossier de mairie. « Créer » et « Démolir » se voient en mode Après travaux.</p>
  <div class="row2" style="margin-top:14px">${S.ro?'':'<button class="b s" data-picktool="door" aria-label="Ajouter une porte ou une fenêtre">+ Porte ou fenêtre</button>'}<button class="b s" data-go="maison">Voir en 3D</button></div>
  ${(r.meas||[]).length?`<h3 style="font-size:16px">Mesures relevées sur le chantier</h3><ul class="mhist">${r.meas.map(m=>`<li>${m.k==='w'?'Largeur':'Profondeur'} : ${(+m.plan).toFixed(2).replace('.',',')} → <b>${(+m.v).toFixed(2).replace('.',',')} m</b> <em>· ${m.st==='ok'?'appliquée':m.st==='ign'?'ignorée':'à revoir'} · ${new Date(m.at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}${m.by?' · '+esc(m.by):''}</em></li>`).join('')}</ul>`:''}
@@ -206,7 +208,7 @@ export function vRoom3(r){const i=roomInfo(r.id),ts=tasks().filter(t=>(t.rooms||
  return`${back('Toute la maison')}<p class="kick">${esc(lvlName(r.lvl))} · ${esc((TYPES[r.type]||TYPES.autre).n)}</p><h2>${esc(r.n)}</h2>
  <p class="lead">${esc(roomState(r))}${i.n?` · ${dn} sur ${pl(i.n,'tâche')} ${dn>1?'terminées':'terminée'}`:''}</p>
  ${i.n?`<div class="prog"><i style="width:${i.p*100}%"></i></div>`:''}
- <div class="facts"><div>Surface${tip('murs')}<b>${m2(area(r))}</b></div><div>Dimensions<b>${isPoly(r)?'Forme libre':inDim(r)?`${inDim(r)}`:`${fmtN(r.w)} × ${mm(r.d)}`}</b>${inDim(r)?`<small>entre murs · tracée ${fmtN(r.w)} × ${mm(r.d)}</small>`:''}</div><div>Hauteur sous plafond<b>${mm(+C.levels[r.lvl]?.h||2.5)}</b></div>${i.n?`<div>Prévu<b>${esc((RPLAN.find(x=>x[0]===planOf(r))||[0,'—'])[1])}</b></div>`:''}${roomOpens(r).length?`<div style="grid-column:1/-1">Portes et fenêtres<b>${esc(opSummary(roomOpens(r)))}</b></div>`:''}${r.floor?`<div>Sol actuel<b>${esc(r.floor)}</b></div>`:''}</div>
+ <div class="facts"><div>Surface${tip('murs')}<b>${m2(area(r))}</b></div><div>Dimensions<b>${isPoly(r)?'Forme libre':inDim(r)?`${inDim(r)}`:`${fmtN(r.w)} × ${mm(r.d)}`}</b>${inDim(r)?`<small>entre murs · tracée ${fmtN(r.w)} × ${mm(r.d)}</small>`:''}</div><div>Hauteur sous plafond<b>${mm(+C.levels[r.lvl]?.h||2.5)}</b></div>${i.n?`<div>Prévu<b>${esc((RPLAN.find(x=>x[0]===planOf(r))||[0,'—'])[1])}${isSup(r)?' (supposé)':''}</b></div>`:''}${roomOpens(r).length?`<div style="grid-column:1/-1">Portes et fenêtres<b>${esc(opSummary(roomOpens(r)))}</b></div>`:''}${r.floor?`<div>Sol actuel<b>${esc(r.floor)}</b></div>`:''}</div>
  ${r.notes?`<p style="margin:12px 0 0">${esc(r.notes)}</p>`:''}
  <h3>Travaux</h3>${ts.map(t=>row(t)).join('')||'<p class="note">Aucune tâche pour cette pièce.</p>'}
  <div class="row2"><button class="b p" data-new="${esc(r.id)}" aria-label="Ajouter une tâche dans cette pièce">Ajouter une tâche</button><button class="b" data-editplan="${esc(r.id)}">Modifier sur le plan</button></div>

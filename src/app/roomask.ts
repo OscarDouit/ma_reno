@@ -7,6 +7,7 @@ import { commit, put, toast } from './save';
 import { steps } from './steps';
 import { RPLAN, planOf, planSet, renderAll } from './panels';
 import { inState } from './phase';
+import { chosen, isSup } from './suppose';
 
 const MAIN = ['sejour', 'cuisine', 'chambre', 'sdb', 'wc', 'entree', 'bureau'];
 let cur = null;
@@ -97,9 +98,9 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest?.('[data-rplan]');
   if (!b || S.ro || S.v.k !== 'room') return;
   const r = C.rooms[S.v.id], k = b.dataset.rplan;
-  if (!r || planOf(r) === k) return;
+  if (!r || planOf(r) === k && !isSup(r)) return;
   const set = planSet(k), lbl = RPLAN.find((x) => x[0] === k)[1];
-  commit('Pièce : ' + lbl.toLowerCase(), () => put('rooms', { ...r, ...set }));
+  commit('Pièce : ' + lbl.toLowerCase(), () => put('rooms', chosen(r, set)));
   if ((r.ph || 'garde') !== set.ph && !inState(set.ph)) {
     S.sel = null; S.v = { k: 'home' };
     toast(set.ph === 'neuf' ? 'Pièce à créer : visible en mode Après travaux' : 'Pièce à démolir : visible en jaune en mode Après travaux', true);

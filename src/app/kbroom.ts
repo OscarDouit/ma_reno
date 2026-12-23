@@ -7,6 +7,7 @@ import { commit, put } from './save';
 import { newPh } from './phase';
 import { overlaps, snapOut } from './overlap';
 import { askRoom } from './roomask';
+import { newCond } from './suppose';
 import { focusPlan, held, onPlan, reveal } from './plan';
 
 const r3 = (n) => Math.round(n * 1000) / 1000;
@@ -58,7 +59,7 @@ export function openDim() {
     let r = { ...placeRect(r3(w), r3(d), f.n?.value, f.s?.value), id: '_new' };
     if (overlaps(r).length) { const s = snapOut(r); if (s && !overlaps({ ...s, id: '_new' }).length) r = { ...s, id: '_new' }; else { msg.textContent = 'À cet endroit, la pièce chevaucherait une autre pièce : choisissez un autre côté ou une autre voisine.'; msg.hidden = false; return; } }
     const id = uid('r'), n = roomsOf(S.lvl).length + 1;
-    const R = { x: r.x, y: r.y, w: r.w, d: r.d, id, lvl: S.lvl, n: 'Pièce ' + n, type: 'autre', cond: 'renover', notes: '', floor: '', ph: newPh() };
+    const R = { x: r.x, y: r.y, w: r.w, d: r.d, id, lvl: S.lvl, n: 'Pièce ' + n, type: 'autre', ...newCond(), notes: '', floor: '', ph: newPh() };
     closeDim();
     S.sel = id; S.v = { k: 'room', id };
     held(() => commit('', () => put('rooms', R)));

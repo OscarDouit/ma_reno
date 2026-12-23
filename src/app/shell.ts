@@ -9,6 +9,7 @@ import { labelPt, polyArea } from './geom';
 import { newPh } from './phase';
 import { put } from './save';
 import { shellOf, wallModel } from './thick';
+import { newCond } from './suppose';
 
 const K = p => Math.round(p[0] * 200) + ',' + Math.round(p[1] * 200);
 const withEx = fn => { const o = S.phase; S.phase = 'existant'; try { return fn() } finally { S.phase = o } };
@@ -43,7 +44,7 @@ export function shellRooms(lid, attic = false) {
     if (polyArea(P) < .8) continue; const [x, y] = labelPt(P);
     if (roomsOf(lid).some(r => inRoom(r, x, y))) continue;
     const k = roomsOf(lid).length + 1;
-    put('rooms', { id: uid('r'), lvl: lid, n: attic ? (k > 1 ? 'Combles ' + k : 'Combles') : 'Pièce ' + k, type: attic ? 'combles' : 'autre', cond: 'renover', ph: newPh(), notes: '', floor: '', ...fromPoly(P) }); n++;
+    put('rooms', { id: uid('r'), lvl: lid, n: attic ? (k > 1 ? 'Combles ' + k : 'Combles') : 'Pièce ' + k, type: attic ? 'combles' : 'autre', ...newCond(), ph: newPh(), notes: '', floor: '', ...fromPoly(P) }); n++;
   }
   return n;
 }

@@ -11,6 +11,7 @@ import { NET } from './plomb';
 import { TYPES } from './ref';
 import { commit, del, put, toast } from './save';
 import { $, BLOBS, C, CAP, S, UNITS, esc, fmtN, fu, mm, r3, roomsOf, uid, unit } from './state';
+import { newCond } from './suppose';
 import { V } from './vars';
 
 export async function caps(){
@@ -96,7 +97,7 @@ Example: {"widthMeters": 14.2, "rooms": [{"name": "Séjour", "type": "sejour", "
    const a=c01(Math.min(q.x0,q.x1)),bb=c01(Math.max(q.x0,q.x1)),c=c01(Math.min(q.y0,q.y1)),d=c01(Math.max(q.y0,q.y1));
    const x=r5(B.x+a*w),y=r5(B.y+c*h),rw=r5((bb-a)*w),rd=r5((d-c)*h);if(rw<.5||rd<.5)continue;
    const type=TYPES[q.type]?q.type:'autre',n=String(q.name||'').trim().slice(0,40)||TYPES[type].n.split(' /')[0];
-   out.push({id:uid('r')+out.length,lvl:lid,n,type,x,y,w:rw,d:rd,cond:'renover',notes:'',floor:''})}
+   out.push({id:uid('r')+out.length,lvl:lid,n,type,x,y,w:rw,d:rd,...newCond(),notes:'',floor:''})}
   if(!out.length){S.det={lvl:lid,msg:"Aucune pièce n'a été reconnue. Essayez une image plus nette, recadrée sur ce seul niveau, ou tracez les pièces à la main sur le calque."};safeSheet();return}
   const old=repl?roomsOf(lid).map(r=>r.id):[],oldO=repl?opens(lid).map(o=>o.id):[];
   const rawO=Array.isArray(res&&res.openings)?res.openings.slice(0,120):[];
@@ -105,7 +106,7 @@ Example: {"widthMeters": 14.2, "rooms": [{"name": "Séjour", "type": "sejour", "
   commit(`${pl(out.length,'pièce')} détectée${out.length>1?'s':''}`,()=>{if(w!==B.w||cal!==B.cal)put('levels',{...L,bg:{...B,w,cal}});old.forEach(id=>del('rooms',id));oldO.forEach(id=>del('openings',id));out.forEach(r=>put('rooms',r));
    let no=0;for(const q of rawO){if(!q||typeof q!=='object'||!OK[q.kind])continue;const ax=B.x+c01(q.x0)*w,ay=B.y+c01(q.y0)*h,bx=B.x+c01(q.x1)*w,by=B.y+c01(q.y1)*h,len=r5(Math.hypot(bx-ax,by-ay));
     if(len<.4||len>6)continue;const K=OK[q.kind],nw=nearWall({x:(ax+bx)/2,y:(ay+by)/2},len,lid,.5);if(!nw)continue;
-    put('openings',{id:uid('o')+no++,lvl:lid,kind:q.kind,dir:nw.dir,x:nw.x,y:nw.y,w:len,h:K.h,sill:K.s,hinge:0,side:nw.side,cond:'renover',notes:''})}
+    put('openings',{id:uid('o')+no++,lvl:lid,kind:q.kind,dir:nw.dir,x:nw.x,y:nw.y,w:len,h:K.h,sill:K.s,hinge:0,side:nw.side,ph:'garde',notes:''})}
    S.det.msg=S.det.msg.replace(' ajoutée',`${no?` et ${pl(no,'ouverture')}`:''} ajoutée`)});
  }catch(e){const c=e&&e.code;
   if(c==='cancelled')S.det=null;
@@ -144,7 +145,7 @@ export function vCalque(){
  return h}
 
 export function newRoom(g){const id=uid('r'),n=roomsOf(S.lvl).length+1;S.sel=id;S.v={k:'room',id};S.tool='select';
- commit('Pièce créée',()=>put('rooms',{id,lvl:S.lvl,n:'Pièce '+n,type:'autre',cond:'renover',notes:'',floor:'',ph:newPh(),...g}));$('#sheet').scrollTop=0;
+ commit('Pièce créée',()=>put('rooms',{id,lvl:S.lvl,n:'Pièce '+n,type:'autre',...newCond(),notes:'',floor:'',ph:newPh(),...g}));$('#sheet').scrollTop=0;
  setTimeout(()=>{const i=$('#r-n');if(i){i.focus();i.select()}},60)}
 
 export function init(){}
