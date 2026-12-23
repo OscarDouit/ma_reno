@@ -1,1 +1,25 @@
-/* Correctifs de la passe 4, lot 2B : vos règles de style ici, pas dans styles.css. */
+/* Correctifs de la passe 4, lot 2B : téléphone confortable (Q16, Q17a, Q23, Q65). */
+
+/* Q16 · petit écran, version complète : le panneau recouvre 18 px du plan. Outils au-dessus, message en haut du plan. */
+@media(max-width:860px){
+ .tz-dock,.tz-zoom{bottom:26px}
+ .tz-okp{bottom:132px}
+ .stage:not(.d3) .hint{bottom:88px}
+ /* sur les réglages d'affichage, dont on se passe un instant : les outils, le niveau et les murs restent visibles */
+ body:not(.phone) #toast{top:calc(env(safe-area-inset-top,0px) + 61px);bottom:auto;left:8px;right:8px;transform:none;width:max-content;max-width:min(560px,calc(100vw - 16px));padding-block:4px;font-size:14px}
+ body:not(.phone) #toast span{padding:4px 0;line-height:1.3}
+ body:not(.phone) #toast button{min-height:44px}
+ /* les options du mur sont dans cette barre du haut : le message passe dessous */
+ body:not(.phone):has(.tz-top .wk) #toast{top:calc(env(safe-area-inset-top,0px) + 124px);left:112px;max-width:calc(100vw - 120px)}
+ /* le message prend la place de l'aide, le temps qu'il dure */
+ body:not(.phone):has(#toast.on) .hint{visibility:hidden}
+ /* pages sans plan (planning, budget, dossier) : en bas */
+ body:not(.phone) .app.dos~#toast{top:auto;bottom:max(20px,env(safe-area-inset-bottom,0px));right:12px}
+}
+
+/* choix du modèle (porte, fenêtre…) : en haut, à droite du niveau, sinon il couvre les murs du bas */
+@media(max-width:760px){
+ .tz-okp{top:70px;bottom:auto;left:112px;right:8px}
+ .tz-lvl{z-index:4}
+ .tools:has(.tz-okp) .pleg{display:none}
+}
