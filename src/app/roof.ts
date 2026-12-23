@@ -257,9 +257,17 @@ export function roofArea(G = roofGeom()) {
 // ------------------------------------------------------------------ combles calculés d'après le toit
 /** roofGeom mémorisé tant que la maquette ne change pas (les hauteurs des combles l'appellent souvent). */
 let GC = null;
+/** Calcul en cours dans roofOnce : le toit y est vérifié une seule fois (audit passe 4, Q21). */
+let ONCE = null;
+/** Lance un calcul qui lit la maquette sans la modifier : la vérification du toit mémorisé, plus coûteuse que le calcul
+    lui-même, n'y est faite qu'une fois au lieu d'une fois par point mesuré. */
+export function roofOnce(fn) { if (ONCE) return fn(); ONCE = { ok: false }; try { return fn() } finally { ONCE = null } }
 export function roofGeomC() {
-  const R = C.rooms || {}, k = JSON.stringify([meta().roof || null, C.levels, C.walls, S.phase, ROOFLIVE.secs]) + Object.values(R).map(r => [r.lvl, r.x, r.y, r.w, r.d, r.pts ? JSON.stringify(r.pts) : '', r.type, r.ph, r.plaf, r.lo].join(',')).join(';');
-  if (GC && GC.k === k) return GC.G; const G = roofGeom(); GC = { k, G }; return G;
+  if (ONCE && ONCE.ok && ONCE.ph === S.phase) return ONCE.G;
+  const R = C.rooms || {}, k = JSON.stringify([meta().roof || null, C.levels, C.walls, S.phase, ROOFLIVE.secs]) + Object.values(R).map(r => [r.lvl, r.x, r.y, r.w, r.d, r.poly ? JSON.stringify(r.poly) : '', r.type, r.ph, r.plaf, r.lo].join(',')).join(';');
+  if (!GC || GC.k !== k) GC = { k, G: roofGeom() };
+  if (ONCE) Object.assign(ONCE, { ok: true, ph: S.phase, G: GC.G });
+  return GC.G;
 }
 /** La pièce est-elle sous la toiture (sur un niveau de combles couvert par le toit) ? Ses hauteurs viennent alors du toit. */
 export function underRoof(r) { const l = r && C.levels[r.lvl]; return !!(l && r.type !== 'exterieur' && atticH(l) != null && roofGeomC()) }

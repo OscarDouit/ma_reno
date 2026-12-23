@@ -10,7 +10,7 @@ import { C, levels, roomsOf, rpts } from './state';
 import { netPts } from './thick';
 import { polyArea } from './geom';
 import { isStair, itemsOf, lvlBelow, stairOf } from './items';
-import { roofCeil, underRoof } from './roof';
+import { roofCeil, roofOnce, underRoof } from './roof';
 
 export const H_MIN = 1.8;
 /** Niveau sous le rez-de-chaussée (sous-sol). */
@@ -20,7 +20,8 @@ export const PLAF = { '': 'Plat', '2y': 'Rampants, 2 pans (bas en haut et en bas
 export const CMB = { non: 'Non aménageables (combles perdus)', able: 'Aménageables, pas encore aménagés', amg: 'Aménagés (pièces à vivre)' };
 
 /** Pièce sous la toiture : hauteurs mesurées sous le toit (plus haute à l'intérieur, plus basse le long des murs). */
-function roofH(r) {
+const roofH = (r) => roofOnce(() => roofH0(r));
+function roofH0(r) {
   const N = netPts(r); if (N.length < 3) return { max: 0, min: 0 }; const B = box(N); let max = 0, min = 1e9;
   for (let i = 0; i <= 14; i++) for (let j = 0; j <= 14; j++) { const x = B.x0 + (B.x1 - B.x0) * i / 14, y = B.y0 + (B.y1 - B.y0) * j / 14; if (inP([x, y], N)) max = Math.max(max, roofCeil(r, x, y)) }
   for (let i = 0; i < N.length; i++) { const a = N[i], b = N[(i + 1) % N.length]; for (let k = 0; k <= 10; k++) { const t = k / 10; min = Math.min(min, roofCeil(r, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)) } }
@@ -28,19 +29,22 @@ function roofH(r) {
 }
 const inP = (pt, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > pt[1]) !== (b[1] > pt[1]) && pt[0] < (b[0] - a[0]) * (pt[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c } return c };
 /** Surface d'un polygone où la hauteur sous toiture dépasse 1,80 m, hors emprises (échantillonnage). */
-function roofTall(r, P, cut = []) {
+const roofTall = (r, P, cut = []) => roofOnce(() => roofTall0(r, P, cut));
+function roofTall0(r, P, cut) {
   const A = area(P); if (A <= 0) return 0; const B = box(P), st = Math.min(.12, Math.max(.04, Math.sqrt(A / 4000)));
   let n = 0; for (let x = B.x0 + st / 2; x < B.x1; x += st) for (let y = B.y0 + st / 2; y < B.y1; y += st) { if (!inP([x, y], P) || cut.some(g => x >= g.x0 && x <= g.x1 && y >= g.y0 && y <= g.y1)) continue; if (roofCeil(r, x, y) > H_MIN) n++ }
   return n * st * st;
 }
 /** Surface réelle du plafond sous la toiture (rampants inclinés, plafond plat compris). */
-export function roofCeilArea(r) {
+export const roofCeilArea = (r) => roofOnce(() => roofCeilArea0(r));
+function roofCeilArea0(r) {
   const P = netPts(r), A = area(P); if (A <= 0) return 0; const B = box(P), st = Math.min(.12, Math.max(.04, Math.sqrt(A / 4000))), e = .01; let s = 0;
   for (let x = B.x0 + st / 2; x < B.x1; x += st) for (let y = B.y0 + st / 2; y < B.y1; y += st) { if (!inP([x, y], P)) continue; const h = roofCeil(r, x, y), gx = (roofCeil(r, x + e, y) - roofCeil(r, x - e, y)) / (2 * e), gy = (roofCeil(r, x, y + e) - roofCeil(r, x, y - e)) / (2 * e); s += h > 0 ? Math.hypot(1, Math.hypot(gx, gy) > 5 ? 0 : Math.hypot(gx, gy)) : 1 }
   return s * st * st;
 }
 /** Part de la pièce hors de la toiture (hauteur nulle) : m². */
-export function roofOut(r) {
+export const roofOut = (r) => roofOnce(() => roofOut0(r));
+function roofOut0(r) {
   const P = netPts(r), A = area(P); if (A <= 0) return 0; const B = box(P), st = Math.min(.12, Math.max(.04, Math.sqrt(A / 4000))); let n = 0;
   for (let x = B.x0 + st / 2; x < B.x1; x += st) for (let y = B.y0 + st / 2; y < B.y1; y += st) if (inP([x, y], P) && roofCeil(r, x, y) <= .01) n++;
   return n * st * st;
@@ -85,7 +89,8 @@ function stairBoxes(lid) {
 }
 
 /** Surfaces d'une pièce : nette, habitable, de plancher, avec la raison d'une exclusion. */
-export function roomSurf(r) {
+export const roomSurf = (r) => roofOnce(() => roomSurf0(r));
+function roomSurf0(r) {
   const t = r.type, N = netPts(r), net = area(N), band = tallBand(r), St = stairBoxes(r.lvl);
   let hab = 0, why = '';
   if (t === 'exterieur') why = 'Terrasse ou véranda : hors surface habitable';
@@ -104,6 +109,8 @@ export function roomSurf(r) {
   else { const T = tall(rpts(r), band); sdp = Math.max(0, area(T) - St.below.reduce((a, g) => a + area(clipRect(T, g)), 0)) }
   return { net, hab, sdp, why, whyP, band, low: band === 'none' ? net : band && band.roof ? Math.max(0, net - roofTall(r, N)) : band ? net - area(tall(N, band)) : 0 };
 }
-export function levelSurf(lid) { let hab = 0, sdp = 0, net = 0; for (const r of roomsOf(lid)) { const s = roomSurf(r); hab += s.hab; sdp += s.sdp; if (r.type !== 'exterieur') net += s.net } return { hab, sdp, net } }
-export function houseSurf() { let hab = 0, sdp = 0, net = 0; const L = levels().map(l => { const s = levelSurf(l.id); hab += s.hab; sdp += s.sdp; net += s.net; return { l, ...s } }); return { hab, sdp, net, L } }
+export const levelSurf = (lid) => roofOnce(() => levelSurf0(lid));
+function levelSurf0(lid) { let hab = 0, sdp = 0, net = 0; for (const r of roomsOf(lid)) { const s = roomSurf(r); hab += s.hab; sdp += s.sdp; if (r.type !== 'exterieur') net += s.net } return { hab, sdp, net } }
+export const houseSurf = () => roofOnce(() => houseSurf0());
+function houseSurf0() { let hab = 0, sdp = 0, net = 0; const L = levels().map(l => { const s = levelSurf(l.id); hab += s.hab; sdp += s.sdp; net += s.net; return { l, ...s } }); return { hab, sdp, net, L } }
 export function init() {}
