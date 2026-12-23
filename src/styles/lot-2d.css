@@ -1,1 +1,9 @@
-/* Correctifs de la passe 4, lot 2D : vos règles de style ici, pas dans styles.css. */
+/* Lot 2D (Q15, Q28, Q56) : barres du plan toujours libres, contrastes, survol et appui. */
+
+/* Q15 : une seule ligne en haut ; ce qui ne tient pas se replie (foldTop), la légende descend sous la barre. */
+@media(min-width:861px){
+ .tz-top{flex-wrap:nowrap}
+ .tz-top .grp{flex-wrap:nowrap;flex:none}
+}
+.pleg.bas{top:72px;max-height:calc(100% - 250px)}
+.tip[hidden]{display:none}
