@@ -1,5 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { blocLiens, blocSuite } from './decalage';
 import { mode } from '../account/session';
 import { facBlock } from './facade';
 import { vRoofEd } from './roofui';
@@ -226,6 +227,7 @@ export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.f
 ${(t.pay||[]).length?'':`  <label>Déjà payé (€)<input class="f" type="number" data-f="s" min="0" step="any" value="${esc(t.s)}"></label>\n`}  <label><span>Lot (corps de métier)${tip('lot')}</span><select class="f" data-f="lot">${opt(LOTS,t.lot)}</select></label>
   <label>Artisan<input class="f" data-f="a" value="${esc(t.a)}"></label>
  </div>
+ ${blocSuite(t.id)}${blocLiens(t)}
  ${(t.pics||[]).length?`<h3 style="font-size:16px">Photos du chantier (${t.pics.length})</h3><div class="ppics">${t.pics.map(p=>`<button class="ppic" data-mphoto="${esc(p.id)}" aria-label="Ouvrir la photo"><img alt="" data-blob="${esc(p.id)}"></button>`).join('')}</div><p class="note">Prises depuis le téléphone, en mode chantier.</p>`:''}
  ${taskBlocks(t)}
  <h3 style="font-size:16px">Pièces concernées</h3>
