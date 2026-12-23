@@ -19,6 +19,7 @@ import { $, C, S, esc, isPoly, levels, m2, mm, r3, rlabel, roomsOf, rpts, rroom,
 /** Forme d'une pièce en SVG (rectangle ou contour libre). */
 export const shapeSvg=(r,at)=>isPoly(r)?`<polygon points="${rpts(r).map(p=>p.join(',')).join(' ')}" ${at}/>`:`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" ${at}/>`;
 import { toolsUI } from './tools';
+import { clearHover, hover } from './survol';
 import { roofEdSvg } from './roofui';
 import { annotAt, coteDown, coteMove, dimsSvg, guideXY, guidesSvg, metreDown, metreMove } from './guides';
 import { alignBox, alignSvg } from './align';
@@ -240,6 +241,7 @@ function jitter(e){const d=V.drag;if(!d||d.go||['new','wall','box'].includes(d.m
  if(Math.hypot(e.clientX-V.down.x,e.clientY-V.down.y)<m)return true;d.go=true;return false}
 export const pUp=e=>{PTR.delete(e.pointerId);if(V.pinch){if(PTR.size<2)V.pinch=null;if(!PTR.size)toolsUI();return}if(V.drag&&V.drag.mode==='pan'&&!V.drag.touch)endDrag();else held(endDrag)};
 
+const TAP=['door','win','stair','dev','struct','metre','cote','cal'];
 /** Appui sur le plan : choisit l'outil ou l'élément visé et prépare le geste (V.drag). */
 function press(e){
  const p=pt(e);
@@ -247,7 +249,8 @@ function press(e){
  if(e.button>1)return;
  if(S.ro||S.phone){const tr=S.phone&&e.target.closest('[data-room]');V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false,tap:tr?tr.dataset.room:null};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}return}
  // au doigt, seul ce qui est déjà sélectionné se glisse : ailleurs, on fait défiler, et un simple appui sélectionne (audit passe 4, Q13)
- if(e.pointerType!=='mouse'&&S.tool==='select'&&!isHeld(e,p)){V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false,touch:true};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}return}
+ // un outil qui pose dès l'appui attend que le doigt se lève : pincer pour zoomer ou faire défiler ne pose rien
+ if(e.pointerType!=='mouse'&&(S.tool==='select'?!isHeld(e,p):TAP.includes(S.tool)||S.tool==='wall'&&V.wc)){V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false,touch:true};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}return}
  const h=e.target.closest('[data-h]'),g=e.target.closest('[data-room]');let go=e.target.closest('[data-open]');
  // une poutre passe au-dessus des ouvertures : un 2e clic sur la poutre déjà sélectionnée prend l'ouverture dessous (et inversement)
  {const gi0=e.target.closest('[data-item]');if(S.tool==='select'&&!go&&gi0&&S.v.k==='item'&&S.v.id===gi0.dataset.item&&!e.target.closest('[data-ih]'))go=document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest&&x.closest('[data-open]')).find(Boolean)||null}
@@ -336,7 +339,7 @@ $('#plan').addEventListener('pointermove',e=>{
  if(!V.drag&&S.tool==='metre'&&!NET()&&S.ready&&C.levels[S.lvl]){metreMove(pt(e),pu(),e.shiftKey);drawPlan();return}
  if(!V.drag&&S.tool==='stair'&&!NET()&&S.ready&&C.levels[S.lvl]){hoverItem(pt(e),pu());drawPlan();return}
  if(!V.drag&&S.tool==='struct'&&!NET()&&S.ready&&C.levels[S.lvl]){structHover(pt(e),pu());drawPlan();return}
- if(!V.drag)return;
+ if(!V.drag){hover(e,pt(e),pu());return}
  if(V.drag.mode==='side'){if(!V.drag.moved&&Math.hypot(e.clientX-V.drag.c.x,e.clientY-V.drag.c.y)<5)return;V.drag.moved=true;if(sideDragMove(V.drag,pt(e)))drawPlan();return}
  if(V.drag.mode==='omove'){const p=pt(e);if(!V.drag.moved&&Math.hypot(p.x-V.drag.p.x,p.y-V.drag.p.y)<.04)return;V.drag.moved=true;const nw=nearWall(p,+V.drag.o.w||.8);
   if(nw){let x=nw.x,y=nw.y;const hw=(+V.drag.o.w||.8)/2;
@@ -361,7 +364,7 @@ $('#plan').addEventListener('pointercancel',e=>{cancelDrag(false);pUp(e)});
 // avant tout autre gestionnaire : pendant un geste, Échap (ou Ctrl+Z) y renonce, sans fermer la fiche ni quitter l'outil
 addEventListener('keydown',e=>{if(!V.drag||!(e.key==='Escape'||(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'))return;e.preventDefault();e.stopImmediatePropagation();cancelDrag()},true);
 $('#plan').addEventListener('pointerenter',()=>V.overPlan=true);
-$('#plan').addEventListener('pointerleave',()=>{V.overPlan=false;if(S.hov){S.hov=null;drawPlan()}if(V.whov&&!V.wc){V.whov=null;drawPlan()}});
+$('#plan').addEventListener('pointerleave',()=>{V.overPlan=false;clearHover();if(S.hov){S.hov=null;drawPlan()}if(V.whov&&!V.wc){V.whov=null;drawPlan()}});
 $('#plan').addEventListener('contextmenu',e=>{if(S.tool==='wall'){e.preventDefault();if(endChain()){toolsUI();drawPlan()}}});
 $('#plan').addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault()});
 $('#plan').addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});

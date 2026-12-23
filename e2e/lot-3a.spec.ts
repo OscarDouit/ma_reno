@@ -388,3 +388,53 @@ test('Q38 : déposer un plan sur une maison vide crée le rez-de-chaussée', asy
   await expect(page.locator('#plan image')).toHaveCount(1);
   await expect(page.locator('#sc')).toContainText('Rez-de-chaussée');
 });
+
+test('Q56 : contour orange de la pièce, du mur et de l\'ouverture survolés', async ({ page }) => {
+  const errs = erreurs(page);
+  await plan(page);
+  const b = await boite(page, 'Bureau'), g = page.locator('#hovg > *');
+  const cadre = async () => (await g.boundingBox())!;
+  await page.mouse.move(...centre(b));
+  await expect(g).toHaveCount(1);
+  expect(await g.getAttribute('stroke')).toBe('var(--acc)');
+  expect(Math.abs((await cadre()).width - b.width)).toBeLessThan(6);
+  // sélectionnée, elle a déjà son cadre
+  await page.mouse.click(...centre(b)); await page.mouse.move(b.x + b.width / 2 + 9, b.y + b.height / 2);
+  await expect(g).toHaveCount(0);
+  // ouverture, puis mur
+  const O = Object.values(await ouvertures(page))[0];
+  await page.mouse.move(O[0], O[1]);
+  await expect(page.locator('#hovg rect')).toHaveCount(1);
+  const s = await boite(page, 'Séjour');
+  let mur = false;
+  for (let y = s.y + 12; y < s.y + s.height && !mur; y += 9) { await page.mouse.move(s.x + 1, y); mur = (await page.locator('#hovg polygon').count()) === 1; }
+  expect(mur).toBe(true);
+  // la souris partie, plus rien
+  await page.mouse.move(5, 5);
+  await expect(g).toHaveCount(0);
+  expect(errs).toEqual([]);
+});
+
+test('au doigt, pincer avec l\'outil Porte zoome sans rien poser ; un simple appui pose', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true }), page = await ctx.newPage(), errs = erreurs(page);
+  await plan(page);
+  const cdp = await ctx.newCDPSession(page), D = page.locator('#plan [data-open]'), n = await D.count(), b = await boite(page, 'Séjour');
+  const doigts = (type: string, p: number[][]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p.map(([x, y], id) => ({ x, y, id })) } as any);
+  await page.locator('#plan').focus(); await page.keyboard.press('d');
+  const x = b.x + 1, y = b.y + b.height * .3, k = async () => (await boite(page, 'Séjour')).width;
+  const w0 = await k();
+  await doigts('touchStart', [[x, y]]);
+  await doigts('touchStart', [[x, y], [x + 120, y]]);
+  for (const d of [150, 190, 240]) await doigts('touchMove', [[x, y], [x + d, y]]);
+  await doigts('touchEnd', []);
+  await expect(D).toHaveCount(n);
+  expect(await k()).toBeGreaterThan(w0 * 1.3);
+  await expect(page.locator('#hundo')).toBeDisabled();
+  // un appui simple pose toujours
+  await page.keyboard.press('0');
+  const c = await boite(page, 'Séjour'); let pose = false;
+  for (const f of [.15, .3, .5, .7, .85]) { await page.touchscreen.tap(c.x + 1, c.y + c.height * f); await page.waitForTimeout(80); if ((await D.count()) === n + 1) { pose = true; break; } }
+  expect(pose).toBe(true);
+  expect(errs).toEqual([]);
+  await ctx.close();
+});
