@@ -251,3 +251,16 @@ test('la pièce survolée ressort sur le plan', async ({ page }) => {
   await page.waitForTimeout(200);
   expect(await op()).not.toBe(avant);
 });
+
+for (const width of [1280, 1440, 1920]) {
+  test(`« Reporter dans le budget » aligné sur la page à ${width} px`, async ({ browser }) => {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    await exemple(page);
+    await page.click('nav [data-go=budget]');
+    await page.locator('[data-goqty]').first().click();
+    const b = (await page.locator('[data-qbud]').boundingBox())!, t = (await page.locator('.qtot').boundingBox())!;
+    expect(Math.abs(b.x - t.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(b.width - t.width)).toBeLessThanOrEqual(1);
+    await page.close();
+  });
+}
