@@ -229,3 +229,41 @@ test('Q8 : « Chantier terminé » seulement quand toutes les tâches le sont', 
   await base.ecrire('proprietaire', 'tasks', 't-peint', { ...(await base.doc('tasks', 't-peint')), st: 'done' });
   await expect(titre).toHaveText('Chantier terminé');
 });
+
+test.describe('Q43a : ce que la base refuse est grisé', () => {
+  const ouvrir = async (base: any, browser: any, compte: 'artisan' | 'lecteur' | 'coproprietaire') => {
+    const page: Page = await (await base.contexte(browser, compte, { viewport: { width: 1440, height: 900 } })).newPage();
+    await page.goto(base.url);
+    await page.click('nav [data-go=planning]');
+    await page.click('.gtr[data-task="t-elec"]');
+    return page;
+  };
+  const CHAMPS = ['#e-t', '[data-f=d]', '[data-f=w]', '[data-f=b]', '[data-f=a]', '[data-f=lot]', '[data-rt=r-sejour]', '[data-del]', '[data-tpf="p-solde|d"]', '[data-tpf="p-solde|m"]'];
+
+  test('artisan : dates et budget inactifs, l\'état se change et part en base', async ({ base, browser }) => {
+    const page = await ouvrir(base, browser, 'artisan');
+    for (const c of CHAMPS) await expect(page.locator(c).first(), c).toBeDisabled();
+    await expect(page.locator('#sc')).toContainText('fixés par le propriétaire');
+    await page.click('[data-st=done]');
+    await expect.poll(async () => (await base.doc('tasks', 't-elec'))?.st).toBe('done');
+    expect(await base.doc('tasks', 't-elec')).toMatchObject({ s: 1500, b: 5000, d: '2026-12-14' });
+    expect(base.requetes.filter((r) => r.statut >= 400)).toEqual([]);
+  });
+
+  test('lecteur : l\'état aussi est inactif ; sur le plan, la pièce ne se modifie pas', async ({ base, browser }) => {
+    const page = await ouvrir(base, browser, 'lecteur');
+    for (const c of [...CHAMPS, '[data-st=done]']) await expect(page.locator(c).first(), c).toBeDisabled();
+    await page.click('nav [data-go=plan]');
+    await page.click('#sc [data-room=r-sejour]');
+    for (const c of ['[data-rf=n]', '[data-rf=w]', '[data-rdel]']) await expect(page.locator(c).first(), c).toBeDisabled();
+  });
+
+  test('co-propriétaire : tout reste modifiable, et la date tapée est en base', async ({ base, browser }) => {
+    const page = await ouvrir(base, browser, 'coproprietaire');
+    for (const c of [...CHAMPS, '[data-st=done]']) await expect(page.locator(c).first(), c).toBeEnabled();
+    await page.locator('[data-f=d]').focus();
+    await page.keyboard.type('02012027', { delay: 40 });
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await base.doc('tasks', 't-elec'))?.d).toBe('2027-02-01');
+  });
+});

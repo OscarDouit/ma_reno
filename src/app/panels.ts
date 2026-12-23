@@ -214,8 +214,9 @@ export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.f
  const byL=levels().map(l=>({l,rs:roomsOf(l.id)})).filter(x=>x.rs.length);
  return`${crumb(esc(lbl),esc(t.t||'Tâche'))}<p class="kick">${(LOTS[t.lot]||LOTS.autre).n}</p>
  <textarea class="tt" id="e-t" data-f="t" rows="1" aria-label="Intitulé de la tâche"${S.ro?' disabled':''}>${esc(t.t)}</textarea>
- <div class="seg3">${['todo','doing','done'].map(s=>`<button class="${s}" data-st="${s}" aria-pressed="${t.st===s}">${s==='done'?'Terminé':STL[s]}</button>`).join('')}</div>
+ <div class="seg3">${['todo','doing','done'].map(s=>`<button class="${s}" data-st="${s}" aria-pressed="${t.st===s}"${S.ro&&!S.art?' disabled':''}>${s==='done'?'Terminé':STL[s]}</button>`).join('')}</div>
  ${restNote(t)}
+ ${S.art?'<p class="note">Vous pouvez changer l\'état de la tâche. Dates, durée, budget, artisan et pièces sont fixés par le propriétaire.</p>':''}
  <div class="fg">
   <label>Début<input class="f" type="date" data-f="d" value="${esc(t.d)}"></label>
   <label>Durée (semaines)<input class="f" type="number" data-f="w" min="1" max="104" value="${esc(t.w)}"></label>

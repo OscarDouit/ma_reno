@@ -1,3 +1,7 @@
 /* Correctifs de la passe 4, lot 1B : vos règles de style ici, pas dans styles.css. */
 .restn{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin:12px 0 0;color:var(--ink)}
 .restn .b{margin:0}
+/* Lecture seule : boutons grisés comme les champs */
+.rt button:disabled,.seg3 button:disabled,.del:disabled{cursor:not-allowed}
+.rt button:disabled:not([aria-pressed=true]),.seg3 button:disabled:not([aria-pressed=true]),.del:disabled{opacity:.5}
+select.f:disabled,textarea.f:disabled,button.sx:disabled{background:var(--soft,#f3f1ec);color:var(--mute,#777);cursor:not-allowed}
