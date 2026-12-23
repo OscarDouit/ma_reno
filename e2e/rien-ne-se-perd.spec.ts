@@ -128,3 +128,51 @@ test('Q2 : les modifications en attente d\'un compte ne partent pas avec un autr
   await p2.waitForTimeout(1500);
   expect(await depense(base, 'Colle')).toBeUndefined();
 });
+
+for (const jeton of ['valable', 'expiré'] as const)
+  test(`Q9 : maison rouverte sans réseau en moins de 2 s, avec la date des données (jeton ${jeton})`, async ({ base, browser }) => {
+    const page = await tel(base, browser, 'artisan');
+    await base.couper();
+    if (jeton === 'expiré') await page.evaluate(() => { const k = 'sb-base-auth-token', s = JSON.parse(localStorage.getItem(k)!); s.expires_at = 1; localStorage.setItem(k, JSON.stringify(s)); });
+    const t0 = Date.now();
+    await page.reload({ waitUntil: 'commit' });
+    await page.locator('#ptabs [data-ptab=taches]').click();
+    await expect(page.locator('main')).toContainText('Électricité du séjour', { timeout: 30_000 });
+    const ms = Date.now() - t0;
+    console.log(`Q9, jeton ${jeton} : ${ms} ms`);
+    expect(ms).toBeLessThan(2000);
+    await expect(page.locator('#who')).toHaveText('Artisan');
+    await expect(etat(page)).toHaveAttribute('data-st', 'offline');
+    await expect(etat(page)).toHaveAttribute('aria-label', /données du \d/);
+    await noterDepense(page, '15', 'Rail');
+    // au retour du réseau : données de l'autre reçues, dépense partie
+    await base.ecrire('proprietaire', 'tasks', 't-peint', { ...CONTENU.tasks[2], t: 'Peinture blanche' });
+    await base.retablir();
+    await expect.poll(() => depense(base, 'Rail'), { timeout: 40_000 }).toBe(15);
+    await expect(etat(page)).toHaveAttribute('data-st', 'ok', { timeout: 40_000 });
+    await page.click('#ptabs [data-ptab=taches]');
+    await expect(page.locator('main')).toContainText('Peinture blanche');
+  });
+
+test('Q9 : droits retirés ou changés depuis la dernière ouverture, la base a le dernier mot', async ({ base, browser }) => {
+  const page = await tel(base, browser, 'artisan');
+  await base.sql("update public.members set role = 'lecteur' where role = 'artisan'");
+  await page.reload();
+  await expect(page.locator('#who')).toHaveText('Lecteur');
+  await base.sql("delete from public.members where role = 'lecteur' and email = 'thierry@exemple.fr'");
+  await page.reload();
+  await expect(page.locator('.gmsg')).toContainText("n'existe plus ou ne vous est plus partagée");
+  expect(await page.evaluate(async (m) => {
+    const db: IDBDatabase = await new Promise((ok) => { const r = indexedDB.open('ma-reno'); r.onsuccess = () => ok(r.result); });
+    return new Promise((ok) => { const r = db.transaction('docs').objectStore('docs').getAllKeys(); r.onsuccess = () => ok(r.result.filter((k) => String(k).includes(m)).length); });
+  }, MAISON.id)).toBe(0);
+});
+
+test('Q9 : sans compte ouvert, la copie de l\'appareil ne se montre pas', async ({ base, browser }) => {
+  const page = await tel(base, browser, 'artisan');
+  await page.evaluate(() => localStorage.removeItem('sb-base-auth-token'));
+  await base.couper();
+  await page.reload();
+  await expect(page.locator('.gate')).toBeVisible();
+  await expect(page.locator('#bname')).not.toHaveText(MAISON.nom);
+});

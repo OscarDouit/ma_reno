@@ -4,3 +4,5 @@
  .svst[data-st=offline]:not([data-ex]),.svst[data-st=err]:not([data-ex]){width:auto;padding:0 10px;min-width:0;flex:0 1 auto}
  .svst[data-st=offline]:not([data-ex]) #svtxt,.svst[data-st=err]:not([data-ex]) #svtxt{display:inline!important;overflow:hidden;text-overflow:ellipsis}
 }
+/* Copie de l’appareil affichée, la base arrive */
+.svst[data-st=sync] i{background:var(--tape)}

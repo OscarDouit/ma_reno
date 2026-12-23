@@ -32,7 +32,7 @@ function overlay(k,docs){SEEN[k]=docs;const out={};for(const i in docs)out[i]=cl
   if(online()&&srv&&!same(srv,e.base)){e.data=rebase(path,e,srv);e.base=srv}
   if(e.data)out[i]=clone(e.data);else delete out[i]}
  return out}
-export function wq(path,data){if(S.local||!V.DB)return;const p=pend.get(path),e={data:clone(data),base:p?p.base:seen(path),late:!!(p&&p.late),at:Date.now().toString(36)+Math.random().toString(36).slice(2,8)};
+export function wq(path,data){if(S.local||!V.DB)return;const p=pend.get(path),e={data:clone(data),base:p?p.base:seen(path),late:!!(V.stale||p&&p.late),at:Date.now().toString(36)+Math.random().toString(36).slice(2,8)};
  pend.delete(path);pend.set(path,e);keep(path,e);svState('saving');flush()}
 /** Montre ce qui vient d'être enregistré, si la fusion y a ajouté le travail de l'autre. */
 function show(path,d){const[c,i]=cut(path);if(V.drag&&c==='rooms')return;
@@ -54,16 +54,22 @@ const isEx=()=>mode&&mode.kind==='sample';
 export function svState(st){const b=document.getElementById('svst');if(!b)return;
  if(S.ro&&!S.art){b.hidden=true;return}b.hidden=false;
  if(S.local&&!V.DB)st='off';b.dataset.st=st;b.toggleAttribute('data-ex',!!isEx());
+ if(st==='ok'&&V.stale)st='sync';
  if(st==='ok'&&pend.size)st=V.flushing?'saving':'err';
- if(online()&&(navigator.onLine===false||V.cut&&pend.size&&st==='saving'))st='offline';b.dataset.st=st;const n=pend.size;
- const t=isEx()?{saving:'Exemple · rien n\'est gardé',ok:'Exemple · rien n\'est gardé',err:'Exemple · rien n\'est gardé',off:'Exemple',offline:'Exemple'}[st]:{saving:'Enregistrement…',ok:'Enregistré '+where(),err:'Non enregistré · réessayer',off:'Non enregistré',offline:'Hors ligne'+(n?' · '+n+(S.phone?'':' modification'+(n>1?'s':''))+' en attente':'')}[st];
+ if(online()&&(navigator.onLine===false||V.cut&&(pend.size||V.stale)&&(st==='saving'||st==='sync')))st='offline';b.dataset.st=st;const n=pend.size;
+ const t=isEx()?{saving:'Exemple · rien n\'est gardé',ok:'Exemple · rien n\'est gardé',err:'Exemple · rien n\'est gardé',off:'Exemple',offline:'Exemple'}[st]:{sync:'Actualisation…',saving:'Enregistrement…',ok:'Enregistré '+where(),err:'Non enregistré · réessayer',off:'Non enregistré',offline:'Hors ligne'+(n?' · '+n+(S.phone?'':' modification'+(n>1?'s':''))+' en attente':V.stale&&day()&&!S.phone?' · données du '+day():'')}[st];
  document.getElementById('svtxt').textContent=t;
  b.title=isEx()?"Maison d'exemple : essayez tout librement. Rien n'est gardé, et l'exemple repart de zéro à chaque visite.":st==='off'?"Aperçu hors ligne : les modifications ne sont pas gardées."
-  :st==='offline'?"Pas de connexion internet. "+(V.noKeep?"Vos modifications partiront en ligne dès le retour de la connexion. Cet appareil n'a pas pu les garder : ne fermez pas cette page d'ici là.":"Vos modifications sont gardées sur cet appareil, même si vous fermez cette page. Elles partiront en ligne au retour de la connexion, ou à la prochaine ouverture de cette maison.")
+  :st==='offline'?"Pas de connexion internet. "+(V.stale&&day()?'Vous voyez les données du '+day()+'. ':'')+(V.noKeep?"Vos modifications partiront en ligne dès le retour de la connexion. Cet appareil n'a pas pu les garder : ne fermez pas cette page d'ici là.":"Vos modifications sont gardées sur cet appareil, même si vous fermez cette page. Elles partiront en ligne au retour de la connexion, ou à la prochaine ouverture de cette maison.")
+  :st==='sync'?"Vous voyez la copie gardée sur cet appareil"+(day()?', données du '+day():'')+". Les dernières modifications arrivent."
   :st==='err'&&online()?"Une modification n'est pas encore en ligne. Elle est gardée sur cet appareil : vous pouvez réessayer maintenant."
   :mode&&mode.kind==='house'?'Votre maison est enregistrée en ligne : vous la retrouvez sur tous vos appareils, et les personnes avec qui vous la partagez la voient.'
   :"Votre maison est enregistrée dans ce navigateur, sur cet appareil seulement. Elle n'est pas en ligne et personne d'autre ne la voit. Effacer les données du navigateur l'effacerait.";
  b.setAttribute('aria-label',t+'. '+b.title)}
+// Copie de l'appareil (maison en ligne) : date de la dernière mise à jour reçue de la base.
+const DK=()=>'mareno-maj-'+mode.house;
+const dated=()=>{if(online()&&S.ready&&!V.stale)try{localStorage.setItem(DK(),new Date().toISOString())}catch(_){}};
+const day=()=>{try{const d=online()&&localStorage.getItem(DK());return d?new Date(d).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}catch(_){return''}};
 const tell=(e,m)=>{if(!e.told)toast(m,false);e.told=true};
 /** Envoie la file d'attente. Une modification n'en sort qu'une fois enregistrée, ou refusée par les droits : après toute
     autre erreur elle y reste, et la pastille propose de réessayer (audit passe 4, Q3). */
@@ -127,21 +133,30 @@ export async function connect(){
  if(!db||db==='timeout'){S.local=true;S.ready=true;renderAll();svState('off');return}
  V.DB=db;if(online())await restore();svState('ok');const got={levels:0,rooms:0,tasks:0,openings:0,elec:0,circuits:0,plomb:0,walls:0,items:0,meta:0};
  const warn=setTimeout(()=>{if(!S.ready){S.ready=true;S.slow=true;renderAll()}},10000);
- const done=k=>{got[k]=1;if(!S.ready&&Object.values(got).every(Boolean)){S.ready=true;clearTimeout(warn);if(mode&&mode.kind==='sample'&&!Object.keys(C.levels).length){import('./nav').then(n=>{n.loadSample();hist.length=0;$('#toast').classList.remove('on');renderAll()})}renderAll();svState('ok')}else if(S.ready)schedule()};
+ const have={},all=o=>Object.keys(got).every(k=>o[k]);
+ // Copie complète sur l'appareil : on l'affiche tout de suite, avec sa date, puis la base l'actualise (audit passe 4, Q9)
+ const copy=k=>{have[k]=1;if(S.ready){schedule();return}if(!all(have))return;
+  S.ready=true;V.stale=true;clearTimeout(warn);renderAll();svState('ok');
+  if(navigator.onLine===false&&day())toast('Hors ligne : vous voyez les données du '+day()+'. Vos modifications partiront au retour du réseau.',false)};
+ // Lecture refusée ou session expirée : la copie reste affichée comme telle
+ const fail=k=>{S.slow=true;if(have[k]&&S.ready)schedule();else done(k)};
+ const done=(k,idem)=>{got[k]=1;if(V.stale&&all(got)){V.stale=false;V.cut=false;dated();svState('ok')}if(!S.ready&&Object.values(got).every(Boolean)){S.ready=true;clearTimeout(warn);if(mode&&mode.kind==='sample'&&!Object.keys(C.levels).length){import('./nav').then(n=>{n.loadSample();hist.length=0;$('#toast').classList.remove('on');renderAll()})}renderAll();dated();svState('ok')}else if(S.ready&&!idem)schedule()};
  for(const k of['levels','rooms','tasks','openings','elec','circuits','plomb','walls','items'])V.DB.collection(k).onSnapshot(s=>{
   const docs={};for(const d of s.docs){const o=d.data();if(o)docs[d.id]={...o,id:d.id}}
   const all=overlay(k,docs);
   if(V.drag&&k==='rooms'){V.pendingSnap={docs:Object.values(all).map(o=>({id:o.id,data:()=>o}))};return}
-  C[k]=all;
-  if(!s.metadata.fromCache){S.slow=false;done(k)}else if(S.ready)schedule()},()=>{S.slow=true;done(k)});
- V.DB.doc('meta/house').onSnapshot(s=>{C.meta=overlay('meta',s.exists?{house:{...s.data()}}:{}).house||null;if(!s.metadata.fromCache)done('meta');else if(S.ready)schedule()},()=>done('meta'));
+  const idem=S.ready&&same(C[k],all);C[k]=all;
+  if(!s.metadata.fromCache){S.slow=false;done(k,idem)}else copy(k)},()=>fail(k));
+ V.DB.doc('meta/house').onSnapshot(s=>{const m=overlay('meta',s.exists?{house:{...s.data()}}:{}).house||null,idem=S.ready&&same(C.meta,m);C.meta=m;if(!s.metadata.fromCache)done('meta',idem);else copy('meta')},()=>fail('meta'));
  if(pend.size)flush();
 }
 
 export function init(){
 $('#undo').onclick=undo;$('#hundo').onclick=undo;$('#hredo').onclick=redo;
 $('#svst').onclick=e=>{e.stopPropagation();svPop()};
-addEventListener('online',()=>{V.cut=false;if(pend.size)flush();svState('ok')});addEventListener('offline',()=>svState('offline'));
+addEventListener('online',()=>{V.cut=false;if(pend.size)flush();svState('ok')});addEventListener('offline',()=>{dated();svState('offline')});addEventListener('mareno-session',()=>{if(pend.size)flush()});
+// date de la copie : dernier moment où la page était à jour
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&navigator.onLine!==false)dated()});
 document.addEventListener('click',e=>{const p=document.getElementById('svpop');if(p&&!e.target.closest('#svpop'))p.remove()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const p=document.getElementById('svpop');if(p){e.preventDefault();e.stopPropagation();p.remove();$('#svst').focus()}}},true);
 }
