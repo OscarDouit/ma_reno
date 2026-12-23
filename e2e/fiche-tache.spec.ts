@@ -81,7 +81,7 @@ test.describe('Q6 : la saisie n\'est jamais interrompue', () => {
     await pose(page); vus.push(await actif(page));
     await page.keyboard.type('6');
     await tab();
-    expect(vus).toEqual(['data-st=todo', 'data-st=doing', 'data-st=done', 'data-f=d', 'data-f=w', 'data-tip=lot']);
+    expect(vus).toEqual(['data-st=todo', 'data-st=doing', 'data-st=done', 'data-f=d', 'data-f=w', 'BUTTON Chauffage']);
     await expect(page.locator('.crumb')).toContainText('Pompe à chaleur');
     await expect(page.locator('[data-f=d]')).toHaveValue('2027-03-04');
     await expect(page.locator('[data-f=w]')).toHaveValue('6');
@@ -228,7 +228,7 @@ test.describe('Q7 : « Terminé » ne déclare rien payé', () => {
     await page.click('#sc [data-room=r-chauff]');
     const etat = page.locator('[data-cyc=t-ex7]');
     await etat.click(); await expect(etat).toHaveText('En cours');
-    await etat.click(); await expect(etat).toHaveText('Fait');
+    await etat.click(); await expect(etat).toHaveText('Terminée');
     await expect(page.locator('#sc .restn')).toContainText(/Reste 12\s500\s€ à régler/);
     await page.click('[data-tpayrest]');
     await expect(page.locator('.tsum div').nth(1)).toContainText(/^0\s€/);

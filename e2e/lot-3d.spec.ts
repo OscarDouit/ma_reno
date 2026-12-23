@@ -216,7 +216,7 @@ for (const compte of ['artisan', 'lecteur'] as const) {
     await expect(page.locator('.prepb')).toHaveCount(0);
     await page.locator('#ptabs [data-ptab=plan]').tap();
     await page.locator('[data-pcalq=elec]').tap();
-    await expect(page.locator('#sheet')).toContainText('Aucun appareil électrique à ce niveau');
+    await expect(page.locator('#sheet')).toContainText('Aucun équipement électrique à ce niveau');
   });
 }
 
@@ -242,7 +242,7 @@ test('Q46 : les calques du téléphone montrent les mêmes appareils que l\'ordi
       await expect(tel.locator(`#tools [data-lvl="${l}"]`)).toHaveAttribute('aria-pressed', 'true');
       const a = await appareils(pc);
       expect(await appareils(tel), `${calque} ${l}`).toEqual(a);
-      if (a.length) await expect(tel.locator('.pleg3 summary b')).toHaveText(new RegExp(`^${a.length} appareil`));
+      if (a.length) await expect(tel.locator('.pleg3 summary b')).toHaveText(new RegExp(`^${a.length} équipement`));
       total += a.length;
     }
   }

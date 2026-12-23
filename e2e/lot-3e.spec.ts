@@ -112,7 +112,7 @@ test('Q44 : retards et prochaine échéance sur chaque carte, et tri « À surve
   await page.goto('/');
   const atelier = page.locator('.hcard', { hasText: 'Atelier' });
   await expect(atelier.locator('[data-late]')).toHaveText(/^1 tâche en retard · 2 paiements en retard \(2\s000\s€\)$/);
-  await expect(atelier.locator('[data-next]')).toHaveText(/^Prochain : début de « Pompe à chaleur »,\sle\s\d/);
+  await expect(atelier.locator('[data-next]')).toHaveText(/^Prochain\u00a0: début de «\u00a0Pompe à chaleur\u00a0»,\sle\s\d/);
   await expect(page.locator('.hcard', { hasText: 'Grange' }).locator('[data-next]')).toHaveText(/^Prochain : Avance, Peinture \(300\s€\),\sle\s\d/);
   await expect(page.locator('.hcard', { hasText: 'Grange' }).locator('[data-late]')).toHaveCount(0);
   await page.getByRole('button', { name: "À surveiller d'abord" }).click();
@@ -140,7 +140,7 @@ test('Q63 : la carte dit ce que les autres ont fait depuis ma dernière visite',
   await base.ecrire('proprietaire', 'tasks', 'n2', { id: 'n2', t: 'Plinthes', st: 'todo' });
   await base.ecrire('coproprietaire', 'tasks', 'n3', { id: 'n3', t: 'La mienne', st: 'todo' });
   await page.reload();
-  await expect(page.locator('[data-news]')).toHaveText(/^Depuis \d+ h \d\d : Léa a ajouté 2 tâches\.$/);
+  await expect(page.locator('[data-news]')).toHaveText(/^Depuis \d+ h \d\d\u00a0: Léa a ajouté 2 tâches\.$/);
   await page.locator('.hcard [data-share]').first().click();
   await expect(page.locator('#g-news')).toContainText('Léa a ajouté');
   await page.keyboard.press('Escape');
@@ -167,7 +167,7 @@ test('sans les migrations 0009 et 0010, tout marche comme avant', async ({ brows
     await expect(page.locator('.hcard', { hasText: 'Atelier' })).toContainText('0 tâche terminée sur 1');
     await expect(page.locator('[data-late], [data-next], [data-hsort]')).toHaveCount(0);
     await partager(page, 'paul@exemple.fr');
-    await expect(page.locator('#g-sent')).toContainText("paul@exemple.fr n'a pas encore de compte, et la demande n'a pas pu partir.");
+    await expect(page.locator('#g-sent')).toContainText("paul@exemple.fr n'a pas encore de compte, et la demande n'est pas partie. Réessayez plus tard.");
     await expect(page.locator('#g-mem li')).toHaveCount(await page.locator('#g-mem b').count());
     await partager(page, COMPTES.artisan.email); // déjà membre d'une maison : le partage direct marche toujours
     await expect(page.locator('#g-sent')).toContainText(/fait déjà partie|a maintenant accès/);

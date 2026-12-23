@@ -215,7 +215,7 @@ test('Q43 : avant la migration, choisir « Maître d\'œuvre » le dit clairemen
   await page.locator('.hcard [data-share]').first().click();
   await page.check('[name=g-role][value=maitre_oeuvre]');
   await page.click('[data-inv]');
-  await expect(page.locator('.gmsg:visible')).toContainText('migration 0011');
+  await expect(page.locator('.gmsg:visible')).toContainText('n\'est pas encore disponible. Choisissez un autre rôle');
 }));
 
 // ------------------------------------------------------------------ Q43 : maître d'œuvre

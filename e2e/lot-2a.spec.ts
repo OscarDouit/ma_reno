@@ -252,7 +252,7 @@ test.describe('Q11 : « Annuler » dit vrai', () => {
     await expect(msg(page)).toContainText('Pièce déplacée de 1');
     await page.click('#undo');
     expect(await place(page, 'Cuisine')).toEqual(avant);
-    await expect(msg(page)).toHaveText(/^Annulé : Pièce déplacée/);
+    await expect(msg(page)).toHaveText(/^Annulé\u00a0: Pièce déplacée/);
     await expect(page.locator('#undo')).toHaveText('Rétablir');
     await expect(page.locator('#undo')).toBeFocused();
     await page.keyboard.press('Enter');

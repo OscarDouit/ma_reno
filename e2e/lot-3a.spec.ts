@@ -254,7 +254,7 @@ test('Q69 : fenêtre « Ajouter une pièce », arrière-plan inerte et erreur re
   await expect(w).toBeFocused();
   await expect(w).toHaveAttribute('aria-invalid', 'true');
   await expect(w).toHaveAttribute('aria-describedby', 'dim-err');
-  await expect(page.locator('#dim-err')).toContainText(/^Largeur : entre 50/);
+  await expect(page.locator('#dim-err')).toContainText(/^Largeur\u00a0: entre 50/);
   await page.locator('[data-dimfix]', { hasText: 'Vouliez-vous dire 400 cm ?' }).click();
   await expect(w).toHaveValue('400');
   await expect(page.locator('#dim-err')).toBeHidden();
@@ -374,7 +374,7 @@ test('Q38, Q59 : plan déposé sur le plan, détection annoncée, remplacement c
   await expect(page.locator('#dropz')).toContainText('Déposez votre plan ici');
   await deposer(page, '#plan', 'rdc.png');
   await expect(page.locator('#dropz')).toHaveCount(0);
-  await expect(page.locator('#sc h2')).toHaveText('Votre plan en fond');
+  await expect(page.locator('#sc h2')).toHaveText('Votre plan de fond');
   await expect(page.locator('#plan image')).toHaveCount(1);
   // un second plan ne remplace pas le premier sans le demander
   await expect(page.locator('#plan image')).toHaveAttribute('href', /^blob:/);

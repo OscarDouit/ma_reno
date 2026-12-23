@@ -37,7 +37,7 @@ test('Q5 : artisan au téléphone, la case cochée est « Terminé » en base et
 test('Q5 : artisan au téléphone, les trois états de la fiche partent en base', async ({ base, browser }) => {
   const page = await taches(base, browser, 'artisan');
   await ligne(page, 't-elec').locator('.ptb').tap();
-  for (const [st, nom] of [['doing', 'En cours'], ['done', 'Terminé'], ['todo', 'À faire']]) {
+  for (const [st, nom] of [['doing', 'En cours'], ['done', 'Terminée'], ['todo', 'À faire']]) {
     await page.getByRole('group', { name: 'État' }).getByRole('button', { name: nom }).tap();
     await expect(page.locator(`[data-pst=${st}]`)).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(() => etat(base, 't-elec')).toBe(st);

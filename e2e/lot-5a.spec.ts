@@ -150,11 +150,11 @@ test('Q25 : Planning et Budget en pleine page à toute largeur, et la barre des 
 test('Q67 : chaque écran a son titre, avec le nom de la maison', async ({ page }) => {
   await exemple(page);
   const M = 'Maison de 1920 (exemple) · Ma Réno';
-  for (const [k, t] of [['plan', 'Plan'], ['maison', 'Maison'], ['planning', 'Planning'], ['budget', 'Budget'], ['dossier', 'Dossier']]) {
+  for (const [k, t] of [['plan', 'Plan'], ['maison', 'Maison 3D'], ['planning', 'Planning'], ['budget', 'Budget'], ['dossier', 'Dossier de mairie']]) {
     await onglet(page, k);
     await expect(page).toHaveTitle(`${t} · ${M}`);
   }
-  await expect(page.locator('h1')).toHaveText('Dossier · Maison de 1920 (exemple)');
+  await expect(page.locator('h1')).toHaveText('Dossier de mairie · Maison de 1920 (exemple)');
   await onglet(page, 'planning');
   await page.locator('.gtr', { hasText: 'Parquet chêne' }).locator('.gtl').click();
   await expect(page).toHaveTitle(`Parquet chêne · ${M}`);

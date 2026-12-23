@@ -113,5 +113,5 @@ test('Q66 : planches agrandies au clavier, étapes nommées, remplissage automat
   await page.setViewportSize({ width: 800, height: 900 });
   await expect(page.getByRole('link', { name: /^Étape \d+ : Aspect extérieur, terminée$/ })).toBeVisible();
   const noms = await page.locator('.dst a').evaluateAll((L) => L.map((a) => a.getAttribute('aria-label')));
-  expect(noms.every((n) => /^Étape \d+ : \S/.test(n || ''))).toBe(true);
+  expect(noms.every((n) => /^Étape \d+\u00a0: \S/.test(n || ''))).toBe(true);
 });

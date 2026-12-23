@@ -113,7 +113,7 @@ test('Q58 : première fourchette dans le Budget vide, une fois les travaux confi
   await expect(page.locator('.est')).toContainText('Dites ce que vous prévoyez'); await expect(page.locator('.est')).not.toContainText('€');
   await page.click('.est [data-goqty]'); await page.click('[data-supok]');
   await page.click('nav [data-go=budget]');
-  await expect(page.locator('.est h3')).toHaveText(/^Première estimation : de [\d\s]+€ à [\d\s]+€$/);
+  await expect(page.locator('.est h3')).toHaveText(/^Première estimation\u00a0: de [\d\s]+€ à [\d\s]+€$/);
   if (process.env.SORTIES) await page.screenshot({ path: process.env.SORTIES + '/apres-budget-vide.png' });
   expect(await page.evaluate(contraste)).toEqual([]);
   await page.click('nav [data-go=plan]'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await expect(page.locator('.estl')).toContainText('Première estimation');

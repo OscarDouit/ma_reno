@@ -74,7 +74,7 @@ test('Q48 : la visite demandée depuis le plan attend la 3D', async ({ page }) =
   await surPlan(page);
   await page.evaluate(() => { const b = document.createElement('button'); b.dataset.walk = ''; document.body.append(b); b.click(); });
   await page.waitForFunction(() => (window as any).__app.state.S.walk && document.getElementById('busy')?.hidden, null, { timeout: 30_000 });
-  await expect(page.locator('#three canvas')).toHaveAttribute('aria-label', /^Visite de la maison en 3D : /);
+  await expect(page.locator('#three canvas')).toHaveAttribute('aria-label', /^Visite de la maison en 3D\u00a0: /);
   expect(errs).toEqual([]);
 });
 
