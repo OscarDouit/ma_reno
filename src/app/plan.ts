@@ -6,8 +6,8 @@ import { newPh, phaseSvg } from './phase';
 import { assetSrc } from '../platform/platform';
 import { area } from './derive';
 import { bodySvg, opBand, wallModel } from './thick';
-import { iDragEnd, iDragMove, iDragStart, itemsSvg, placeItem, hoverItem } from './items';
-import { structClick, structHover } from './struct';
+import { iDragEnd, iDragMove, iDragStart, itemsSvg, placeItem, hoverItem, stairGhost } from './items';
+import { structClick, structGhost, structHover } from './struct';
 import { checkSvg, newClash, openRule, whyNot } from './rules';
 import { placeDev, wiresSvg } from './elec';
 import { OK, nearWall, opGeo, opSvg, opens, placeOpen } from './openings';
@@ -21,7 +21,7 @@ export const shapeSvg=(r,at)=>isPoly(r)?`<polygon points="${rpts(r).map(p=>p.joi
 import { toolsUI } from './tools';
 import { clearHover, hover } from './survol';
 import { roofEdSvg } from './roofui';
-import { annotAt, coteDown, coteMove, dimsSvg, guideXY, guidesSvg, metreDown, metreMove } from './guides';
+import { annotAt, coteDown, coteGhost, coteMove, dimsSvg, guideXY, guidesSvg, metreDown, metreGhost, metreMove } from './guides';
 import { alignBox, alignSvg } from './align';
 import { boxPick, emptyMulti, multiSvg, setMulti, toggleMulti } from './select';
 import { V } from './vars';
@@ -59,7 +59,8 @@ export function planVB(){
 export function zoomAt(f,cx,cy){// cx,cy : point (m) qui reste fixe
  const[x0,y0,w,h]=V.vbP,k=Math.min(ZMAX,Math.max(ZMIN,Z.k*f));if(k===Z.k)return;Z.free=true;V.soft=cx==null;
  if(cx==null){cx=x0+w/2;cy=y0+h/2}const fx=(cx-x0)/w,fy=(cy-y0)/h,s=Z.k/k;
- Z.cx=cx+(.5-fx)*w*s;Z.cy=cy+(.5-fy)*h*s;Z.k=k;drawPlan();toolsUI()}
+ Z.cx=cx+(.5-fx)*w*s;Z.cy=cy+(.5-fy)*h*s;Z.k=k;if(V.soft){drawPlan();toolsUI();return}
+ reframe();/* la molette redessine les outils après une pause ; d'ici là, seul le pourcentage change */const z=$('#tools .zfit');if(z)z.textContent=Math.round(k*100)+'%'}
 // aimantation : bords des autres pièces (niveau courant et dessous), sinon au centimètre
 export function edges(skip){const L=levels(),cur=C.levels[S.lvl],b=L[L.indexOf(cur)-1],xs=[],ys=[];
  for(const r of [...roomsOf(S.lvl),...(b?roomsOf(b.id):[])])if(r.id!==skip){if(isPoly(r))for(const[x,y]of rpts(r)){xs.push(x);ys.push(y)}else{xs.push(r.x,r.x+r.w);ys.push(r.y,r.y+r.d)}}
@@ -89,7 +90,16 @@ function frame(svg,cur){const st=$('#stage'),sz=st.clientWidth+'x'+st.clientHeig
  const had=V.fsz===sz,soft=V.soft;V.fsz=cur&&S.ready&&Object.keys(C.rooms).length?sz:'';V.soft=false;svg.setAttribute('viewBox',V.vbP.join(' '));if(sameVB(was,V.vbP))return;
  V.gl=null;if(had&&!V.drag&&!S.phone&&(soft||!Z.free)&&old.length===4&&!calm())glide(old)}
 export function fitPlan(){Z.free=false;Z.k=1;drawPlan();toolsUI()}
-export function panBy(dx,dy){Z.free=true;Z.cx+=dx;Z.cy+=dy;drawPlan()}
+export function panBy(dx,dy){Z.free=true;Z.cx+=dx;Z.cy+=dy;reframe()}
+/** La vue bouge, le dessin non : seuls le cadre et le quadrillage changent (audit passe 4, Q47).
+    Le plan est redessiné à la fin du geste ou après une courte pause. L'épaisseur des traits dépend de l'échelle :
+    pendant un zoom, un plan vite dessiné l'est à chaque pas, un grand plan seulement quand l'échelle a trop changé. */
+function reframe(){const st=$('#stage');if(!st.clientWidth||!st.clientHeight)return;const D=V.drawn;if(!D){drawPlan();return}
+ const vb=planVB(),q=vb[2]/D.vb[2];
+ if(Math.abs(q-1)>1e-9&&(D.ms<8||q>1.5||q<1/1.5)||Math.hypot(vb[0]+vb[2]/2-D.vb[0]-D.vb[2]/2,vb[1]+vb[3]/2-D.vb[1]-D.vb[3]/2)>vb[2]){drawPlan();return}
+ V.gl=null;V.vbP=vb;V.stale=true;const svg=$('#plan'),g=svg.querySelector('[data-bg]');svg.setAttribute('viewBox',vb.join(' '));
+ if(g)['x','y','width','height'].forEach((k,i)=>g.setAttribute(k,vb[i]));
+ clearTimeout(V.late);V.late=setTimeout(()=>{if(V.stale&&S.mode==='plan'&&!V.pinch&&V.drag?.mode!=='pan')drawPlan()},120)}
 /** Niveaux affichés en calque par-dessus le niveau qu'on modifie (vue Plan). */
 export const pshow=()=>(S.planShow||[]).filter(id=>C.levels[id]&&id!==S.lvl);
 const OVC=['#2f6fd6','#d6402b','#17a589','#a55eea','#e3a400'];
@@ -105,12 +115,21 @@ function overlaySvg(u){let o='';const EL=NET();
   if(EL)o+=`<g opacity=".4">${(PL()?pipesSvg:wiresSvg)(id,u)}${dList(id).map(q=>dSvg(q,u,false)).join('')}</g>`;
   o+='</g>'}
  return o.replace(/data-(room|dev|op|open|circ|pt|seg)="[^"]*"/g,'')}
+/** Aperçu de chaque outil, dans sa propre couche : le survol ne redessine qu'elle (audit passe 4, Q47). */
+const GHOST={
+ stair:u=>stairGhost(u),struct:u=>structGhost(u),wall:u=>wallPreview(u),metre:u=>metreGhost(u,V.vbP),cote:u=>coteGhost(u),
+ dev:u=>S.hov&&S.tool==='dev'&&!V.drag?`<g opacity=".6" pointer-events="none">${dSvg({id:'_g',kind:dKind(),x:S.hov.x,y:S.hov.y,wd:S.hov.wd,st:'neuf'},u,false).replace(/data-dev="[^"]*"/,'')}</g>`:'',
+ open:u=>{if(!(S.hov&&(S.tool==='door'||S.tool==='win')&&!V.drag))return'';const k=S.tool==='door'?S.lastDoor:S.lastWin,K=OK[k],gh={...S.hov,lvl:S.lvl,id:'_g',kind:k,w:K.w,h:K.h,sill:K.s,ph:newPh()};return opSvg(gh,u,Math.max(.1,5*u),whyNot(gh)?'no':'ghost')}};
+const ghost=(k,u)=>`<g data-ghost="${k}">${GHOST[k](u)}</g>`;
+/** Redessine l'aperçu de l'outil, et lui seul. */
+export function drawGhost(){const u=pu();for(const g of $('#plan').querySelectorAll('[data-ghost]')){const h=GHOST[g.dataset.ghost](u);if(h||g.firstChild)g.innerHTML=h}}
 export function drawPlan(){
  // Zone cachée (budget pleine largeur, onglet du téléphone) : rien à dessiner, l'observateur de taille redessinera (audit passe 2, N13).
  {const st=$('#stage');if(!st.clientWidth||!st.clientHeight)return}
+ const t0=performance.now();clearTimeout(V.late);V.stale=false;
  // Nom du plan pour les lecteurs d'écran (audit passe 3, P5/P13)
  {const l=C.levels[S.lvl],n=l?roomsOf(l.id).filter(r=>r.type!=='exterieur').length:0;$('#plan').setAttribute('aria-label',l?`Plan : ${l.n}, ${n} pièce${n>1?'s':''}. ${{door:'Outil Porte. Entrée pour la poser par ses dimensions',win:'Outil Fenêtre. Entrée pour la poser par ses dimensions',wall:'Outil Mur. Entrée pour le tracer par ses dimensions',stair:'Outil Escalier. Entrée pour le poser par ses dimensions'}[S.tool]||'Touche A pour ajouter une pièce par ses dimensions'}`:'Plan')}
- const svg=$('#plan'),L=levels(),cur=C.levels[S.lvl];frame(svg,cur);
+ const svg=$('#plan'),L=levels(),cur=C.levels[S.lvl];frame(svg,cur);V.drawn=null;
  const[x0,y0,w,h]=V.vbP,u=w/Math.max(1,$('#stage').clientWidth);
  // changement de niveau : court fondu
  if(cur&&V.lvlSeen!==cur.id){if(V.lvlSeen&&C.levels[V.lvlSeen]&&!V.drag&&!calm())svg.animate([{opacity:.15},{opacity:1}],{duration:200,easing:'ease-out'});V.lvlSeen=cur.id}
@@ -144,19 +163,19 @@ export function drawPlan(){
  // murs dans leur épaisseur réelle : façades vers l'extérieur, murs intérieurs centrés
  {const wsD=wallsOf(cur.id).map(w=>V.drag&&V.drag.ws&&V.drag.ws[w.id]||w);o+=`<g pointer-events="none"${NET()?' opacity=".55"':''}>${bodySvg(cur.id,u,rs,wsD,undefined,undefined,undefined,V.drag&&V.drag.sh)}</g>`}
  o+=overlaySvg(u);
- const T0=Math.max(.1,5*u),EL=NET();o+=EL?`<g pointer-events="none">${wallsSvg(cur.id,u,true)}</g>`:wallsSvg(cur.id,u,false);if(!EL)o+=sideSvg(cur.id,u);o+=itemsSvg(cur.id,u,EL,'base');
+ const T0=Math.max(.1,5*u),EL=NET();o+=EL?`<g pointer-events="none">${wallsSvg(cur.id,u,true)}</g>`:wallsSvg(cur.id,u,false);if(!EL)o+=sideSvg(cur.id,u);o+=itemsSvg(cur.id,u,EL,'base');if(!EL)o+=ghost('stair',u);
  if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:V.drag&&V.drag.os&&V.drag.os[q.id]||q,wu=wallUnder(oo);const ob=opBand(oo);const md=oo.id!==S.selO?'':V.drag&&V.drag.mode==='omove'&&V.drag.moved&&omoveNo(V.drag)?'no':'on';o+=ob?opSvg(ob.o,u,ob.T,md):opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,md)}if(EL)o+='</g>';
- if(!EL&&show('travaux'))o+=phaseSvg(cur.id,u,q=>{const ob=opBand(q),wu=wallUnder(q);return ob?{c:ob.o,T:ob.T}:{c:q,T:Math.max(T0,(wu?+wu.t||.07:.1)+2*u)}});o+=show('structure')||EL?itemsSvg(cur.id,u,EL,'struct'):'';
+ if(!EL&&show('travaux'))o+=phaseSvg(cur.id,u,q=>{const ob=opBand(q),wu=wallUnder(q);return ob?{c:ob.o,T:ob.T}:{c:q,T:Math.max(T0,(wu?+wu.t||.07:.1)+2*u)}});o+=show('structure')||EL?itemsSvg(cur.id,u,EL,'struct')+(EL?'':ghost('struct',u)):'';
  if(!EL&&show('anomalies'))o+=checkSvg(cur.id,u);
  if(!EL&&show('avancement'))o+=wfSvg(cur.id,u);
  if(EL){o+=(PL()?pipesSvg:wiresSvg)(cur.id,u);for(const q of dList(cur.id)){const dd=V.drag&&V.drag.id===q.id?V.drag.r:q;o+=dSvg(dd,u,dd.id===S.selD)}
-  if(S.hov&&S.tool==='dev'&&!V.drag)o+=`<g opacity=".6" pointer-events="none">${dSvg({id:'_g',kind:dKind(),x:S.hov.x,y:S.hov.y,wd:S.hov.wd,st:'neuf'},u,false).replace(/data-dev="[^"]*"/,'')}</g>`}
+  o+=ghost('dev',u)}
  {const so=S.selO&&C.openings[S.selO];if(!EL&&so&&so.lvl===cur.id&&S.tool==='select'){const oo=V.drag&&V.drag.id===so.id?V.drag.r:so,g=opGeo(oo,S.oview);
   if(g){const h=oo.dir==='h',ln=h?oo.y:oo.x,inn=(h?g.r.y+g.r.d/2:g.r.x+g.r.w/2)>ln?1:-1,off=inn*Math.max(.35,22*u),P=(t,n)=>h?[t,ln+n]:[ln+n,t];
    const seg=(t0,t1,val)=>{if(t1-t0<.01)return'';const a=P(t0,off),b=P(t1,off),m=P((t0+t1)/2,off+inn*0),tk=4*u;const e0=P(t0,off-tk*inn*2),e1=P(t0,off+tk*inn*2),f0=P(t1,off-tk*inn*2),f1=P(t1,off+tk*inn*2);
     return`<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}M${e0[0]} ${e0[1]}L${e1[0]} ${e1[1]}M${f0[0]} ${f0[1]}L${f1[0]} ${f1[1]}" stroke="var(--acc)" stroke-width="${1.3*u}" pointer-events="none"/><text x="${m[0]}" y="${m[1]}" dy="${h?(inn>0?13*u:-5*u):4*u}" dx="${h?0:(inn>0?6*u:-6*u)}" text-anchor="${h?'middle':inn>0?'start':'end'}" font-size="${12*u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${3*u}" paint-order="stroke" pointer-events="none">${mm(val)}</text>`};
    const j0=g.c-g.w/2,j1=g.c+g.w/2;o+=seg(g.a0,j0,j0-g.a0)+seg(j1,g.a1,g.a1-j1)}}}
- if(S.hov&&(S.tool==='door'||S.tool==='win')&&!V.drag){const K=OK[S.tool==='door'?S.lastDoor:S.lastWin];const gh={...S.hov,lvl:S.lvl,id:'_g',kind:S.tool==='door'?S.lastDoor:S.lastWin,w:K.w,h:K.h,sill:K.s,ph:newPh()};o+=opSvg(gh,u,T0,whyNot(gh)?'no':'ghost')}
+ o+=ghost('open',u);
  o+=measPrevSvg(u);
  if(V.drag&&V.drag.mode==='new')o+=overlapSvg({...V.drag.r,ph:newPh()},u);if(V.ovPend&&V.ovPend.lvl===cur.id)o+=overlapSvg(V.ovPend,u);
  const s=rs.find(r=>r.id===S.sel);
@@ -173,10 +192,11 @@ export function drawPlan(){
   if(b){const dx=b.x-a.x,dy=b.y-a.y,ln=Math.hypot(dx,dy);o+=`<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"/>`;
    if(curBg(1)&&curBg(1).cal)o+=`<text x="${(a.x+b.x)/2}" y="${(a.y+b.y)/2-10*u}" text-anchor="middle" font-size="${14*u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4*u}" paint-order="stroke" pointer-events="none">${mm(ln)}</text>`}
   for(const q of S.cal)o+=`<circle cx="${q.x}" cy="${q.y}" r="${r}" fill="var(--paper)" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"/><path d="M${q.x-r*2} ${q.y}h${r*4}M${q.x} ${q.y-r*2}v${r*4}" stroke="var(--acc)" stroke-width="${1.2*u}" pointer-events="none"/>`}
- if(!EL)o+=wallPreview(u);
- if(!EL)o+=(show('reperes')?guidesSvg(cur.id,u,V.vbP):'')+(show('cotes')?dimsSvg(cur.id,u):'')+multiSvg(cur.id,u)+alignSvg(u,V.vbP);
+ if(!EL)o+=ghost('wall',u);
+ if(!EL)o+=(show('reperes')?guidesSvg(cur.id,u,V.vbP)+ghost('metre',u):'')+(show('cotes')?dimsSvg(cur.id,u)+ghost('cote',u):'')+multiSvg(cur.id,u)+alignSvg(u,V.vbP);
  svg.innerHTML=o;
  wallsNote(cur.id);
+ V.drawn={vb:V.vbP,ms:performance.now()-t0};
 }
 /** Murs impossibles à calculer (audit passe 4, Q1) : les pièces restent dessinées, on le dit et on propose d'annuler. */
 function wallsNote(lid){let p=$('#wfail');if(V.drag)return;if(!wallModel(lid).failed){p?.remove();return}
@@ -209,7 +229,7 @@ const omoveNo=d=>{const o=C.openings[d.id],n={...o,dir:d.r.dir,x:d.r.x,y:d.r.y};
 export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=null;
  lateRooms();
  // doigt posé puis levé sans glisser : c'est un clic, au même endroit
- if(d.mode==='pan'&&d.touch){if(!d.moved){press({target:document.elementFromPoint(d.c.x,d.c.y)||$('#plan'),clientX:d.c.x,clientY:d.c.y,button:0,pointerType:'mouse',preventDefault(){}});endDrag()}else toolsUI();return}
+ if(d.mode==='pan'&&d.touch){if(!d.moved){press({target:document.elementFromPoint(d.c.x,d.c.y)||$('#plan'),clientX:d.c.x,clientY:d.c.y,button:0,pointerType:'mouse',preventDefault(){}});endDrag()}else toolsUI();if(V.stale)drawPlan();return}
  if(d.mode==='bg'){const l=C.levels[S.lvl];if(l&&l.bg&&(d.r.x!==d.o.x||d.r.y!==d.o.y)){const x=Math.round(d.r.x*100)/100,y=Math.round(d.r.y*100)/100;commit('Calque déplacé',()=>put('levels',{...l,bg:{...l.bg,x,y}}))}else drawPlan();return}
  if(d.mode==='wall'){if(d.moved&&V.wc&&V.whov){addWall(V.whov);endChain()}toolsUI();drawPlan();return}
  if(d.mode==='wend'||d.mode==='wmove'){wDragEnd(d);return}
@@ -239,7 +259,7 @@ function isHeld(e,p){const t=e.target,on=(sel,k,id)=>{const x=t.closest(sel);ret
 /** Petite dérive avant de vraiment glisser un élément : 10 px au doigt, 3 px à la souris pour une pièce. */
 function jitter(e){const d=V.drag;if(!d||d.go||['new','wall','box'].includes(d.mode))return false;const m=e.pointerType!=='mouse'?10:d.mode==='move'?3:0;
  if(Math.hypot(e.clientX-V.down.x,e.clientY-V.down.y)<m)return true;d.go=true;return false}
-export const pUp=e=>{PTR.delete(e.pointerId);if(V.pinch){if(PTR.size<2)V.pinch=null;if(!PTR.size)toolsUI();return}if(V.drag&&V.drag.mode==='pan'&&!V.drag.touch)endDrag();else held(endDrag)};
+export const pUp=e=>{PTR.delete(e.pointerId);if(V.pinch){if(PTR.size<2){V.pinch=null;if(V.stale)drawPlan()}if(!PTR.size)toolsUI();return}if(V.drag&&V.drag.mode==='pan'&&!V.drag.touch)endDrag();else held(endDrag)};
 
 const TAP=['door','win','stair','dev','struct','metre','cote','cal'];
 /** Appui sur le plan : choisit l'outil ou l'élément visé et prépare le geste (V.drag). */
@@ -324,21 +344,21 @@ $('#plan').addEventListener('pointermove',e=>{
   const k=Math.min(ZMAX,Math.max(ZMIN,V.pinch.k*d/Math.max(1,V.pinch.d)));Z.free=true;
   // le point pincé suit le centre des doigts
   const w=V.pinch.vb[2]*V.pinch.k/k,h=V.pinch.vb[3]*V.pinch.k/k,rc=$('#plan').getBoundingClientRect(),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
-  Z.k=k;Z.cx=V.pinch.c.x-((mx-rc.left)/rc.width-.5)*w;Z.cy=V.pinch.c.y-((my-rc.top)/rc.height-.5)*h;drawPlan();return}
+  Z.k=k;Z.cx=V.pinch.c.x-((mx-rc.left)/rc.width-.5)*w;Z.cy=V.pinch.c.y-((my-rc.top)/rc.height-.5)*h;reframe();return}
  if(jitter(e))return;
- if(!V.drag&&S.tool==='dev'&&NET()&&S.ready&&C.levels[S.lvl]){S.hov=dPos(dKind(),pt(e),S.lvl);drawPlan();return}
+ if(!V.drag&&S.tool==='dev'&&NET()&&S.ready&&C.levels[S.lvl]){S.hov=dPos(dKind(),pt(e),S.lvl);drawGhost();return}
  if(V.drag&&V.drag.mode==='dmove'){const p=pt(e);if(!V.drag.moved&&Math.hypot(p.x-V.drag.p.x,p.y-V.drag.p.y)<.04)return;V.drag.moved=true;const q=dPos(V.drag.o.kind,p,S.lvl);V.drag.r={...V.drag.r,...q};drawPlan();return}
- if(!V.drag&&(S.tool==='door'||S.tool==='win')&&S.ready&&C.levels[S.lvl]){const K=OK[S.tool==='door'?S.lastDoor:S.lastWin];S.hov=nearWall(pt(e),K.w);drawPlan();return}
+ if(!V.drag&&(S.tool==='door'||S.tool==='win')&&S.ready&&C.levels[S.lvl]){const K=OK[S.tool==='door'?S.lastDoor:S.lastWin];S.hov=nearWall(pt(e),K.w);drawGhost();return}
  if(S.tool==='wall'&&S.ready&&C.levels[S.lvl]&&!NET()&&(!V.drag||V.drag.mode==='wall')){const q=wSnap(pt(e),pu(),V.wc&&V.wc.a,e.shiftKey);
   if(V.drag&&!V.drag.moved&&Math.hypot(e.clientX-V.drag.c.x,e.clientY-V.drag.c.y)>8)V.drag.moved=true;
-  if(!V.whov||q.x!==V.whov.x||q.y!==V.whov.y||q.k!==V.whov.k){V.whov=q;drawPlan()}return}
+  if(!V.whov||q.x!==V.whov.x||q.y!==V.whov.y||q.k!==V.whov.k){V.whov=q;drawGhost()}return}
  if(V.drag&&(V.drag.mode==='wend'||V.drag.mode==='wmove')){wDragMove(V.drag,pt(e),pu(),e.shiftKey);drawPlan();return}
  if(V.drag&&V.drag.mode==='imove'){iDragMove(V.drag,pt(e),pu());drawPlan();return}
- if(!V.drag&&S.tool==='cote'&&!NET()&&S.ready&&C.levels[S.lvl]){coteMove(pt(e),pu(),e.shiftKey);drawPlan();return}
+ if(!V.drag&&S.tool==='cote'&&!NET()&&S.ready&&C.levels[S.lvl]){coteMove(pt(e),pu(),e.shiftKey);drawGhost();return}
  if(V.drag&&V.drag.mode==='box'){if(!V.drag.moved&&Math.hypot(e.clientX-V.drag.c.x,e.clientY-V.drag.c.y)<5)return;V.drag.moved=true;V.drag.b=pt(e);drawPlan();return}
- if(!V.drag&&S.tool==='metre'&&!NET()&&S.ready&&C.levels[S.lvl]){metreMove(pt(e),pu(),e.shiftKey);drawPlan();return}
- if(!V.drag&&S.tool==='stair'&&!NET()&&S.ready&&C.levels[S.lvl]){hoverItem(pt(e),pu());drawPlan();return}
- if(!V.drag&&S.tool==='struct'&&!NET()&&S.ready&&C.levels[S.lvl]){structHover(pt(e),pu());drawPlan();return}
+ if(!V.drag&&S.tool==='metre'&&!NET()&&S.ready&&C.levels[S.lvl]){metreMove(pt(e),pu(),e.shiftKey);drawGhost();return}
+ if(!V.drag&&S.tool==='stair'&&!NET()&&S.ready&&C.levels[S.lvl]){hoverItem(pt(e),pu());drawGhost();return}
+ if(!V.drag&&S.tool==='struct'&&!NET()&&S.ready&&C.levels[S.lvl]){structHover(pt(e),pu());drawGhost();return}
  if(!V.drag){hover(e,pt(e),pu());return}
  if(V.drag.mode==='side'){if(!V.drag.moved&&Math.hypot(e.clientX-V.drag.c.x,e.clientY-V.drag.c.y)<5)return;V.drag.moved=true;if(sideDragMove(V.drag,pt(e)))drawPlan();return}
  if(V.drag.mode==='omove'){const p=pt(e);if(!V.drag.moved&&Math.hypot(p.x-V.drag.p.x,p.y-V.drag.p.y)<.04)return;V.drag.moved=true;const nw=nearWall(p,+V.drag.o.w||.8);
@@ -347,7 +367,7 @@ $('#plan').addEventListener('pointermove',e=>{
    if(nw.dir==='h'){const s=alignBox(S.lvl,x-hw,x+hw,y,y,12*pu(),'x');x=Math.round((x+s.dx)*1000)/1000}else{const s=alignBox(S.lvl,x,x,y-hw,y+hw,12*pu(),'y');y=Math.round((y+s.dy)*1000)/1000}
    V.drag.r={...V.drag.r,dir:nw.dir,x,y,side:nw.dir===V.drag.o.dir?V.drag.r.side:nw.side}}drawPlan();return}
  if(V.drag.mode==='pan'){const dx=e.clientX-V.drag.c.x,dy=e.clientY-V.drag.c.y;if(!V.drag.moved&&Math.hypot(dx,dy)<5)return;V.drag.moved=true;
-  Z.free=true;const m=V.vbP[2]/Math.max(1,$('#plan').getBoundingClientRect().width);Z.cx=V.drag.z.cx-dx*m;Z.cy=V.drag.z.cy-dy*m;drawPlan();return}
+  Z.free=true;const m=V.vbP[2]/Math.max(1,$('#plan').getBoundingClientRect().width);Z.cx=V.drag.z.cx-dx*m;Z.cy=V.drag.z.cy-dy*m;reframe();return}
  const p=pt(e),r=V.drag.r;
  if(V.drag.mode==='new'){const x=sx(p.x,V.drag.E),y=sy(p.y,V.drag.E);r.x=Math.min(x,V.drag.sx);r.y=Math.min(y,V.drag.sy);r.w=Math.abs(x-V.drag.sx);r.d=Math.abs(y-V.drag.sy)}
  else if(V.drag.mode==='bg'){r.x=V.drag.o.x+(p.x-V.drag.p.x);r.y=V.drag.o.y+(p.y-V.drag.p.y)}
@@ -364,7 +384,7 @@ $('#plan').addEventListener('pointercancel',e=>{cancelDrag(false);pUp(e)});
 // avant tout autre gestionnaire : pendant un geste, Échap (ou Ctrl+Z) y renonce, sans fermer la fiche ni quitter l'outil
 addEventListener('keydown',e=>{if(!V.drag||!(e.key==='Escape'||(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'))return;e.preventDefault();e.stopImmediatePropagation();cancelDrag()},true);
 $('#plan').addEventListener('pointerenter',()=>V.overPlan=true);
-$('#plan').addEventListener('pointerleave',()=>{V.overPlan=false;clearHover();if(S.hov){S.hov=null;drawPlan()}if(V.whov&&!V.wc){V.whov=null;drawPlan()}});
+$('#plan').addEventListener('pointerleave',()=>{V.overPlan=false;clearHover();if(S.hov){S.hov=null;drawGhost()}if(V.whov&&!V.wc){V.whov=null;drawGhost()}});
 $('#plan').addEventListener('contextmenu',e=>{if(S.tool==='wall'){e.preventDefault();if(endChain()){toolsUI();drawPlan()}}});
 $('#plan').addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault()});
 $('#plan').addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});

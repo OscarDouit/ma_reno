@@ -79,9 +79,16 @@ export function metreGeo(lid) {
   const G = guideSnap(lid); pts.push(...G.pts); segs.push(...G.lines);
   return { segs, pts };
 }
+/** Les mêmes accroches, calculées une fois par dessin du plan : elles ne changent pas pendant un survol (audit passe 4, Q47). */
+let geo = null;
+function geoNow(lid) {
+  if (!V.drawn) return metreGeo(lid);
+  if (!geo || geo.d !== V.drawn || geo.lid !== lid) geo = { d: V.drawn, lid, g: metreGeo(lid) };
+  return geo.g;
+}
 /** Point accroché pour le Mètre : { x, y, k:'pt'|'on'|'grid', u (direction de la ligne visée) }. */
 export function mSnap(p, u, from, free) {
-  const tol = 12 * u, { segs, pts } = metreGeo(S.lvl);
+  const tol = 12 * u, { segs, pts } = geoNow(S.lvl);
   // les points (angles, tableaux) accrochent de moins loin que les lignes : on peut partir d'une face près d'une fenêtre
   let best = null, bd = 7 * u;
   for (const q of pts) { const d = Math.hypot(q[0] - p.x, q[1] - p.y); if (d < bd) { bd = d; best = { x: r3(q[0]), y: r3(q[1]), k: 'pt' } } }
@@ -154,6 +161,12 @@ export function guidesSvg(lid, u, vb) {
     } else o += cross(g.p, u, annSel('g', g.id) ? 'var(--acc)' : col);
     o += pull(g, u, annSel('g', g.id) ? 'var(--acc)' : col);
   }
+  return o + '</g>';
+}
+/** Aperçu du Mètre et de la valeur en cours de saisie. */
+export function metreGhost(u, vb) {
+  const col = '#2f6fd6', R = Math.hypot(vb[2], vb[3]) * 2;
+  let o = '<g pointer-events="none">';
   if (S.tool === 'metre') {
     const m = V.mt, t = m && m.t;
     // survol : un rond sur un point, un trait sur la ligne visée (un repère parallèle partira de là)
@@ -261,7 +274,12 @@ export function dimSvg(d, u, col = '#16171b') {
 export function dimsSvg(lid, u) {
   let o = '<g pointer-events="none">';
   for (const d of dimsOf(lid)) o += dimSvg(d, u, annSel('d', d.id) ? 'var(--acc)' : '#16171b');
+  return o + '</g>';
+}
+/** Aperçu de l'outil Cote. */
+export function coteGhost(u) {
   const c = S.tool === 'cote' && V.ct, col = '#2f6fd6';
+  let o = '<g pointer-events="none">';
   if (S.tool === 'cote' && !c && V.mth) o += `<circle cx="${V.mth.x}" cy="${V.mth.y}" r="${5 * u}" fill="${V.mth.k === 'pt' ? col : 'none'}" stroke="${col}" stroke-width="${2 * u}"/>`;
   if (c) { o += `<circle cx="${c.a[0]}" cy="${c.a[1]}" r="${4 * u}" fill="${col}"/>`; if (c.b) o += dimSvg(c, u, col); else if (c.h) o += dimSvg({ a: c.a, b: c.h, o: 0 }, u, col) }
   return o + '</g>';
