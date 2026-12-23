@@ -15,7 +15,7 @@ function get() {
     if (m.kind === 'local' || !sb) return { db: localDb, assets: localAssets };
     const assets = houseAssets(m.house);
     setRemoteAssets((id) => assets.fetch(id));
-    return { db: houseDb(m.house), assets, sample: serverSample() };
+    return { db: houseDb(m.house, sb, m.role === 'artisan'), assets, sample: serverSample() };
   });
   return services;
 }

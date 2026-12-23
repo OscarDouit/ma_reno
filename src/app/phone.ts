@@ -11,7 +11,9 @@
 import { $, C, S, end, esc, eur, fd, fromU, levels, lvlName, meta, pd, roomIn, tasks, toU, uid, unit, ymd } from './state';
 import { DAY, LOTS, STL, TODAY, TYPES } from './ref';
 import { commit, hideToast, put, toast, downloadCopy } from './save';
-import { prepare, sync, withPast } from './pay';
+import { prepare, savePay, withPast } from './pay';
+import { roT, voit } from './droits';
+import { secret } from './montants-artisan';
 import { area } from './derive';
 import { mode } from '../account/session';
 import { assetLoad } from '../platform/platform';
@@ -56,7 +58,7 @@ const mFmt = (n) => (+n).toLocaleString('fr-FR', { minimumFractionDigits: 2, max
 const lotDot = (t) => `<i class="pdot" style="--c:${(LOTS[t.lot] || LOTS.autre).c}"></i>`;
 const roStr = () => (S.ro ? ' disabled' : '');
 /** Avancement d'une tâche : inactif pour le lecteur seulement, l'artisan le met à jour (audit passe 4, Q5). */
-const stRo = () => (S.ro && !S.art ? ' disabled' : '');
+const stRo = () => (roT() && !S.art ? ' disabled' : '');
 
 // Cocher par erreur se rattrape (audit passe 4, Q18). Tout reste en mémoire : la base refuse à l'artisan
 // un champ de plus dans la tâche (migration 0008).
@@ -110,7 +112,7 @@ function vChantier() {
    <button data-pgo="pexp"${S.ro && !S.art ? ' disabled' : ''}><span aria-hidden="true">€</span>Dépense</button>
    <button data-pact="mesure"${roStr()}><span aria-hidden="true">📏</span>Mesure</button>
   </div>
-  ${S.ro ? '' : '<button class="b w prepb" data-pgo="prep"><span aria-hidden="true">⚠︎</span>Noter un point à reprendre</button>'}
+  ${roT() ? '' : '<button class="b w prepb" data-pgo="prep"><span aria-hidden="true">⚠︎</span>Noter un point à reprendre</button>'}
   ${attenteTxt()}
   ${tri.length ? `<button class="plate ptri" data-pgo="pou" data-id="${esc(tri[0].id)}"><span class="ptrn"><b>${tri.length} photo${tri.length > 1 ? 's' : ''} à ranger</b> · c'est où ?</span><span aria-hidden="true">›</span></button>` : ''}
   ${L.length ? `<button class="plate" data-pgo="pdep"><b>! ${L.length} paiement${L.length > 1 ? 's' : ''} en retard</b> · ${eur(lateSum)}<span aria-hidden="true">›</span></button>` : ''}
@@ -124,7 +126,7 @@ function vTasks() {
   const T = tasks().sort(byStart), rep = aReprendre(T), g = (st) => T.filter((t) => !rep.includes(t) && secOf(t) === st);
   const sec = (st, n) => (g(st).length ? `<h3>${n} (${g(st).length})</h3>${g(st).map((t) => row(t)).join('')}` : '');
   return `<p class="kick">Planning</p><h2>Tâches</h2>${T.length ? (rep.length ? `<h3>À reprendre (${rep.length})</h3>${rep.map((t) => row(t)).join('')}` : '') + sec('doing', 'En cours') + sec('todo', 'À faire') + sec('done', 'Terminées') : '<p class="lead">Aucune tâche pour l\'instant.</p>'}
-  ${S.ro ? '' : '<button class="b w prepb" data-pgo="prep"><span aria-hidden="true">⚠︎</span>Noter un point à reprendre</button>'}
+  ${roT() ? '' : '<button class="b w prepb" data-pgo="prep"><span aria-hidden="true">⚠︎</span>Noter un point à reprendre</button>'}
   <p class="note">Planifier une tâche, changer ses dates ou son budget : sur tablette ou ordinateur.</p>`;
 }
 function vTask(id) {
@@ -137,18 +139,18 @@ function vTask(id) {
   <div class="pseg" role="group" aria-label="État">${['todo', 'doing', 'done'].map((s) => `<button data-pst="${s}" aria-pressed="${t.st === s}"${stRo()}>${s === 'done' ? 'Terminé' : STL[s]}</button>`).join('')}</div>
   <h3>Photos du chantier</h3>
   <div class="ppics">${(t.pics || []).map(vignette).join('')}
-   ${S.ro ? '' : `<button class="ppadd" data-pact="photo" data-id="${esc(t.id)}"><span aria-hidden="true">📷</span>Prendre une photo</button>`}</div>
+   ${roT() ? '' : `<button class="ppadd" data-pact="photo" data-id="${esc(t.id)}"><span aria-hidden="true">📷</span>Prendre une photo</button>`}</div>
   ${(t.pics || []).some((p) => photosBloquees().has(p.id)) ? attenteTxt() : ''}
-  <h3>Dépenses</h3>
-  ${pays.length ? `<div class="pdeps">${pays.slice(0, 8).map((x) => `<div><span>${esc(x.n || 'Dépense')}<small>${x.pd ? fd(pd(x.pd)) : ''}</small></span><b>${eur(+x.m || 0)}</b></div>`).join('')}</div>` : '<p class="note">Aucune dépense notée.</p>'}
-  ${S.ro && !S.art ? '' : `<button class="b w" data-pgo="pexp" data-id="${esc(t.id)}">Noter une dépense</button>`}
+  ${voit(t) ? '<h3>Dépenses</h3>' : secret()}
+  ${!voit(t) ? '' : pays.length ? `<div class="pdeps">${pays.slice(0, 8).map((x) => `<div><span>${esc(x.n || 'Dépense')}<small>${x.pd ? fd(pd(x.pd)) : ''}</small></span><b>${eur(+x.m || 0)}</b></div>`).join('')}</div>` : '<p class="note">Aucune dépense notée.</p>'}
+  ${S.ro && !S.art || !voit(t) ? '' : `<button class="b w" data-pgo="pexp" data-id="${esc(t.id)}">Noter une dépense</button>`}
   ${t.notes ? `<h3>Notes</h3><p class="pnotes">${esc(t.notes)}</p>` : ''}
   <p class="note">Dates, budget, devis et échéancier se modifient sur tablette ou ordinateur.</p>`;
 }
 function vDep() {
   const T = tasks(), paid = T.flatMap((t) => (t.pay || []).filter((x) => x.p).map((x) => ({ t, x }))).sort((a, b) => (b.x.pd || '').localeCompare(a.x.pd || ''));
   const L = late(), tb = T.reduce((a, t) => a + (+t.b || 0), 0), ts = T.reduce((a, t) => a + (+t.s || 0), 0);
-  return `<p class="kick">Budget</p><h2>Dépenses</h2>
+  return `<p class="kick">Budget</p><h2>${S.art ? 'Vos montants' : 'Dépenses'}</h2>${S.art ? `<p class="note">${T.some(voit) ? 'Seulement ceux des tâches qui vous sont confiées.' : 'Aucune tâche ne vous est confiée pour l\'instant. Demandez au propriétaire de vous confier les vôtres, depuis leur fiche.'}</p>` : ''}
   <div class="facts f3"><div>Payé<b>${eur(ts)}</b></div><div>Prévu<b>${eur(tb)}</b></div><div>Reste<b>${eur(Math.max(0, tb - ts))}</b></div></div>
   ${S.ro && !S.art ? '' : '<button class="b p w pbigbtn" data-pgo="pexp">Noter une dépense</button>'}
   ${L.length ? `<h3>En retard</h3><div class="pdeps late">${L.map(({ t, x }) => `<div><span>${esc(x.n || 'Paiement')}<small>${esc(t.t)} · prévu le ${fd(pd(x.d))}</small></span><b>${eur(+x.m || 0)}</b>${S.ro && !S.art ? '' : `<button class="b s ppaid" data-ppaid="${esc(t.id)}|${esc(x.id)}">Marquer payé</button>`}</div>`).join('')}</div>` : ''}
@@ -171,11 +173,12 @@ function ticketBack() {
 }
 const ticketName = (i) => { i.closest('.pfile').querySelector('small').textContent = i.files?.[0] ? '✓ ' + i.files[0].name : 'Facultatif'; };
 function vExp(tid) {
-  const T = tasks().filter((t) => t.st !== 'done').sort((a, b) => (a.st === 'doing' ? -1 : 0) - (b.st === 'doing' ? -1 : 0) || byStart(a, b));
-  const first = T.slice(0, 4), rest = tasks().filter((t) => !first.includes(t)), D = draft(), sel = tid || (C.tasks[D.t] && D.t) || (T[0] && T[0].id) || '';
+  const T = tasks().filter((t) => t.st !== 'done' && voit(t)).sort((a, b) => (a.st === 'doing' ? -1 : 0) - (b.st === 'doing' ? -1 : 0) || byStart(a, b));
+  const first = T.slice(0, 4), rest = tasks().filter((t) => !first.includes(t) && voit(t)), D = draft(), sel = tid || (C.tasks[D.t] && voit(C.tasks[D.t]) && D.t) || (T[0] && T[0].id) || '';
   // annoncé en arrivant, pas quand la page se redessine pendant la saisie
   const repris = (D.m || D.n || ticket) && (!document.querySelector('[data-pexpform]') || document.querySelector('.pdraft'));
   const pill = (t) => `<button type="button" class="rqp" data-pexpt="${esc(t.id)}" aria-pressed="${t.id === sel}" style="--c:${(LOTS[t.lot] || LOTS.autre).c}"><i aria-hidden="true"></i>${esc(t.t)}</button>`;
+  if (S.art && !tasks().some(voit)) return `<h2>Noter une dépense</h2><p class="lead">Une dépense se note sur une tâche qui vous est confiée. Demandez au propriétaire de vous confier les vôtres, depuis leur fiche.</p>`;
   if (!tasks().length) return `<h2>Noter une dépense</h2><p class="lead">Une dépense se rattache à une tâche du planning. Créez d'abord vos tâches sur tablette ou ordinateur.</p>`;
   return `<nav class="crumb"><button data-pgo="pdep">Dépenses</button><span aria-hidden="true">›</span><span aria-current="page">Nouvelle dépense</span></nav><h2>Noter une dépense</h2>${repris ? '<p class="note pdraft">Votre brouillon est repris. <button type="button" class="lnk" data-pdraft>Effacer</button></p>' : ''}
   <form class="pform" data-pexpform data-t="${esc(sel)}">
@@ -222,7 +225,7 @@ function vRep(id) {
   return `<nav class="crumb" aria-label="Fil d'Ariane"><button data-pgo="chantier">Chantier</button><span aria-hidden="true">›</span><span aria-current="page">À reprendre</span></nav>
   <h2>Un point à reprendre</h2>
   <form class="pform" data-prform data-r="${esc(sel)}" data-p="${esc(p?.id || '')}">
-   ${p ? `<div class="pouh"><button type="button" class="ppic" data-ppic="${esc(p.id)}" aria-label="Agrandir la photo"><img alt="" data-blob="${esc(p.id)}"></button><p class="note">La photo est gardée.</p></div>` : '<button type="button" class="b w prepb" data-pact="photo"><span aria-hidden="true">📷</span>Prendre la photo</button>'}
+   ${p ? `<div class="pouh"><button type="button" class="ppic" data-ppic="${esc(p.id)}" aria-label="Agrandir la photo"><img alt="" data-blob="${esc(p.id)}"></button><p class="note">La photo est gardée.</p></div>` : S.ro ? '' : '<button type="button" class="b w prepb" data-pact="photo"><span aria-hidden="true">📷</span>Prendre la photo</button>'}
    <label>Qu'est-ce qui ne va pas ?<input class="f" name="x" maxlength="80" autocomplete="off" enterkeyhint="done" placeholder="Ex. : prise oubliée derrière la porte" value="${esc(D.x || '')}"></label>
    ${R.length ? `<div class="pchoix"><p class="plbl">Dans quelle pièce ?</p>${pastilles(R, (r) => `<button type="button" class="rqp" data-prr="${esc(r.id)}" aria-pressed="${r.id === sel}" ${pointPiece(r)}</button>`, 6, sel)}</div>` : ''}
    <p class="gmsg" role="alert" hidden></p>
@@ -322,11 +325,11 @@ export function phoneSheet(v) {
   if (k === 'ptasks' || k === 'planning') return vTasks();
   if (k === 'ptask') return vTask(v.id);
   if (k === 'pou') { const p = !S.ro && aRanger().find((x) => x.id === v.id); if (p) return vOu(p); S.v = { k: 'chantier' }; return vChantier(); }
-  if (k === 'prep') { if (!S.ro) return vRep(v.id); S.v = { k: 'chantier' }; return vChantier(); }
+  if (k === 'prep') { if (!roT()) return vRep(v.id); S.v = { k: 'chantier' }; return vChantier(); }
   if (k === 'pdep') return vDep();
   if (k === 'pexp') return vExp(v.id);
   if (k === 'pplus') return vPlus();
-  if (k === 'pbud' || k === 'budget') return vBud();
+  if (k === 'pbud' || k === 'budget') return S.art ? vDep() : vBud();
   if (k === 'proom') return vRoom(v.id);
   if (k === 'pmeas') return vMeas(v.id, v.m);
   if (k === 'gloss' || k === 'dossier') return null;
@@ -414,14 +417,14 @@ export function initPhone() {
       go({ k: d.pgo, id: d.id }, 'plan'); return;
     }
     if (d.pchk) {
-      const t = C.tasks[d.pchk]; if (!t || S.ro && !S.art) return;
+      const t = C.tasks[d.pchk]; if (!t || roT() && !S.art) return;
       const st = t.st === 'done' ? before.get(t.id) || 'doing' : 'done';
       hold(t); remember(t, st);
       commit(st === 'done' ? '« ' + t.t + ' » terminée' : '« ' + t.t + ' » rouverte', () => put('tasks', { ...t, st }));
       return;
     }
     if (d.pst) {
-      const t = C.tasks[S.v.id]; if (!t || S.ro && !S.art || t.st === d.pst) return;
+      const t = C.tasks[S.v.id]; if (!t || roT() && !S.art || t.st === d.pst) return;
       remember(t, d.pst);
       commit('Tâche : ' + (d.pst === 'done' ? 'terminée' : STL[d.pst].toLowerCase()), () => put('tasks', { ...t, st: d.pst }));
       return;
@@ -467,7 +470,7 @@ export function initPhone() {
     if (pp) {
       const [tid, pid] = pp.dataset.ppaid.split('|'), t = C.tasks[tid], x = t && (t.pay || []).find((y) => y.id === pid); if (!x) return;
       const today = ymd(Date.now());
-      commit(`« ${x.n || 'Paiement'} » payé · ${eur(+x.m || 0)}`, () => put('tasks', sync({ ...t, pay: t.pay.map((y) => y.id === pid ? { ...y, p: true, pd: today } : y) })));
+      savePay({ ...t, pay: t.pay.map((y) => y.id === pid ? { ...y, p: true, pd: today } : y) }, `« ${x.n || 'Paiement'} » payé · ${eur(+x.m || 0)}`);
       return;
     }
     const b = e.target.closest?.('[data-pmfix],[data-pmok]'); if (!b) return;
@@ -504,14 +507,14 @@ export function initPhone() {
       const cur = C.tasks[t.id], today = ymd(Date.now());
       const sid = f.dataset.solde;
       dropDraft(); formulaireFini();
-      if (sid) commit('Paiement soldé · ' + eur(m), () => put('tasks', sync({ ...cur, pay: (cur.pay || []).map((x) => x.id === sid ? { ...x, m: Math.round(m * 100) / 100, p: true, pd: today, ...(pj ? { f: [...(x.f || []), pj] } : {}) } : x) })));
-      else commit('Dépense notée · ' + eur(m), () => put('tasks', sync({ ...cur, pay: [...withPast(cur), { id: uid('p'), n: f.n.value.trim() || 'Dépense', m: Math.round(m * 100) / 100, d: today, p: true, pd: today, ...(pj ? { f: [pj] } : {}) }] })));
+      if (sid) savePay({ ...cur, pay: (cur.pay || []).map((x) => x.id === sid ? { ...x, m: Math.round(m * 100) / 100, p: true, pd: today, ...(pj ? { f: [...(x.f || []), pj] } : {}) } : x) }, 'Paiement soldé · ' + eur(m));
+      else savePay({ ...cur, pay: [...withPast(cur), { id: uid('p'), n: f.n.value.trim() || 'Dépense', m: Math.round(m * 100) / 100, d: today, p: true, pd: today, ...(pj ? { f: [pj] } : {}) }] }, 'Dépense notée · ' + eur(m));
       go({ k: 'pdep' }, 'plan');
     }
     if (f.matches('[data-prform]')) {
       e.preventDefault();
       const x = f.x.value.trim(), p = aRanger().find((y) => y.id === f.dataset.p), msg = f.querySelector('.gmsg');
-      if (S.ro) return;
+      if (roT()) return;
       if (!x) { msg.textContent = 'Dites en quelques mots ce qui est à reprendre.'; msg.hidden = false; f.x.focus(); return; }
       const t = { id: uid('t'), t: x, lot: 'autre', rooms: C.rooms[f.dataset.r] ? [f.dataset.r] : [], d: ymd(Date.now()), w: 1, b: 0, s: 0, st: 'todo', a: '', rep: true,
         notes: 'À reprendre, noté sur le chantier le ' + fd(Date.now(), { day: 'numeric', month: 'long', year: 'numeric' }) + '.', ...(p ? { pics: [p] } : {}) };
