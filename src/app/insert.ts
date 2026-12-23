@@ -6,7 +6,7 @@
    l'utilisateur ajuste le cap, l'inclinaison, la focale et la hauteur en glissant sur l'image.
    La scène est construite par build3 (scene3d.ts) dans un rendu à part : la vue 3D de l'app n'est pas touchée.
    Réglages gardés dans meta.dp.ins ; le montage final (JPEG) est recalculé pour le PDF. */
-import * as THREE from 'three';
+import { THREE, load3, pret3 } from './trois';
 import { G3, build3 } from './scene3d';
 import { C, S, esc, meta } from './state';
 import { commit, put } from './save';
@@ -33,6 +33,11 @@ export function insOk() {
 
 const withPh = (ph, fn) => { const o = S.phase; S.phase = ph; try { return fn() } finally { S.phase = o } };
 
+/** Focale équivalente et champs vertical et horizontal (degrés) : sans three.js, l'éditeur s'affiche avant lui. */
+function champs(p, I, w, h) {
+  const f35 = +I.f || +p.f35 || 26, dfov = 2 * Math.atan(21.635 / f35), v = 2 * Math.atan(Math.tan(dfov / 2) * h / Math.hypot(w, h));
+  return { f35, vfov: v / RAD, hfov: 2 * Math.atan(Math.tan(v / 2) * w / h) / RAD };
+}
 /** Caméra du photographe dans le repère de la maquette (x = x du plan, z = y du plan, y vers le haut). */
 export function camFor(p, I, w, h) {
   const f = withPh('existant', () => toSite(site())), o = f([0, 0]), ex = f([1, 0]), ey = f([0, 1]);
@@ -40,10 +45,9 @@ export function camFor(p, I, w, h) {
   const lin = (x, y) => [(d * x - b * y) / det, (-c * x + a * y) / det];
   const P = lin(p.p[0] - o[0], p.p[1] - o[1]), hd = ((+p.a || 0) + (+I.yaw || 0)) * RAD;
   let v = lin(Math.sin(hd), -Math.cos(hd)); const n = Math.hypot(v[0], v[1]) || 1; v = [v[0] / n, v[1] / n];
-  const f35 = +I.f || +p.f35 || 26, dfov = 2 * Math.atan(21.635 / f35), vfov = 2 * Math.atan(Math.tan(dfov / 2) * h / Math.hypot(w, h));
-  const cam = new THREE.PerspectiveCamera(vfov / RAD, w / h, .3, 4000), y = (+I.eye || 1.6) - .15, pt = (+I.pitch || 0) * RAD;
+  const F = champs(p, I, w, h), cam = new THREE.PerspectiveCamera(F.vfov, w / h, .3, 4000), y = (+I.eye || 1.6) - .15, pt = (+I.pitch || 0) * RAD;
   cam.position.set(P[0], y, P[1]); cam.lookAt(P[0] + v[0] * Math.cos(pt) * 100, y + Math.sin(pt) * 100, P[1] + v[1] * Math.cos(pt) * 100); cam.updateMatrixWorld();
-  return { cam, f35, vfov: vfov / RAD, hfov: 2 * Math.atan(Math.tan(vfov / 2) * w / h) / RAD };
+  return { cam, ...F };
 }
 
 // ------------------------------------------------------------------ scène 3D à part
@@ -95,6 +99,7 @@ export async function prepareInsert() {
   await preparePhotos(); const src = photoData(p); if (!src) return false;
   const key = JSON.stringify([I, k, p.f.id, p.p, p.a, p.f35, modelStamp()]); if (key === OUT.key) return false;
   try {
+    await load3();
     const im = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = src });
     const sc = Math.min(1, 1800 / Math.max(p.w, p.h)), w = Math.round(p.w * sc), h = Math.round(p.h * sc);
     const ov = document.createElement('canvas'); ov.width = w; ov.height = h; draw(ov, p, I);
@@ -133,7 +138,7 @@ export function vInsert(need) {
   const p = P[k];
   if (!p.p) return head + `<p class="note" style="margin:6px 0 0">Placez le point de prise de vue de la ${PV[k].n.toLowerCase()} sur sa carte (section Photographies) : la maquette sera vue de là.</p></div>`;
   const f0 = +I.f || +p.f35 || 26, val = { ...I, f: f0 };
-  const hc = houseC(), brg = Math.atan2(hc[0] - p.p[0], -(hc[1] - p.p[1])) / RAD, off = ((brg - (+p.a || 0) - (+val.yaw || 0)) % 360 + 540) % 360 - 180, { hfov } = camFor(p, val, p.w, p.h);
+  const hc = houseC(), brg = Math.atan2(hc[0] - p.p[0], -(hc[1] - p.p[1])) / RAD, off = ((brg - (+p.a || 0) - (+val.yaw || 0)) % 360 + 540) % 360 - 180, { hfov } = champs(p, val, p.w, p.h);
   const aim = Math.abs(off) > hfov / 2 ? `<p class="insw">La maison est hors du cadre, à ${Math.round(Math.abs(off))}° sur la ${off > 0 ? 'droite' : 'gauche'} : la direction de prise de vue ne vise pas la maison.${ro ? '' : ' <button class="lnk" data-insaim>Tourner vers la maison</button>'}</p>` : '';
   const both = BASES.filter(b => P[b] && P[b].f && P[b].p);
   return head + `<p class="note" style="margin:6px 0 8px">La maquette du projet est vue depuis le point ${PV[k].pv}. Glissez sur l'image pour la caler sur la maison de la photo ; si elle est décalée de côté, corrigez plutôt le point sur la carte de la photo.</p>
@@ -148,13 +153,14 @@ let RAF = 0;
 function redraw() {
   cancelAnimationFrame(RAF);
   RAF = requestAnimationFrame(() => {
+    if (!pret3()) return;
     const cv = document.querySelector('[data-insc]'); if (!cv) return;
     const k = insBase(), p = k && photos()[k]; if (!p || !p.p) return;
     try { draw(cv, p, ins()); cv.style.opacity = ins().op } catch (e) { console.warn(e) }
   });
 }
 /** Après chaque affichage de l'onglet : dessine la maquette sur la photo. */
-export function mountInsert() { if (document.querySelector('[data-insc]')) redraw() }
+export function mountInsert() { if (!document.querySelector('[data-insc]')) return; if (pret3()) redraw(); else load3().then(redraw, () => {}) }
 
 export function init() {
   const setLive = (s, v) => { LIVE = { ...(LIVE || {}), [s]: v, ok: false }; const fm = SL.find(x => x[0] === s); const l = document.querySelector(`[data-insl="${s}"]`); if (l && fm) l.textContent = fm[5](v); redraw() };
@@ -171,7 +177,7 @@ export function init() {
   let dr = null;
   document.addEventListener('pointerdown', e => {
     const v = e.target.closest && e.target.closest('[data-insv]'); if (!v || S.ro) return; e.preventDefault();
-    const k = insBase(), p = photos()[k], I = ins(), r = v.getBoundingClientRect(), { hfov, vfov } = camFor(p, I, p.w, p.h);
+    const k = insBase(), p = photos()[k], I = ins(), r = v.getBoundingClientRect(), { hfov, vfov } = champs(p, I, p.w, p.h);
     dr = { x: e.clientX, y: e.clientY, yaw: +I.yaw || 0, pitch: +I.pitch || 0, kx: hfov / r.width, ky: vfov / r.height, moved: false };
     try { v.setPointerCapture(e.pointerId) } catch (_) {}
   });
