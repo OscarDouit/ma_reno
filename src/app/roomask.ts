@@ -11,7 +11,8 @@ import { inState } from './phase';
 const MAIN = ['sejour', 'cuisine', 'chambre', 'sdb', 'wc', 'entree', 'bureau'];
 let cur = null;
 
-export function closeAsk() { document.getElementById('rqpop')?.remove(); cur = null; }
+/** Ferme la bulle ; si elle avait le focus, il revient au plan. */
+export function closeAsk() { const p = document.getElementById('rqpop'), had = p?.contains(document.activeElement); p?.remove(); cur = null; if (had) document.getElementById('plan')?.focus({ preventScroll: true }); }
 
 /** Ouvre la bulle pour la pièce qui vient d'être tracée. */
 export function askRoom(id) {

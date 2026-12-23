@@ -6,7 +6,7 @@ import { PMAT, PROF, beamW, beamWall } from './struct';
 import { EK, ccol, cdevs, circs, devs, fr, live, roomAt, tab, ucol } from './elec';
 import { colHex, onWall, opMesh, opens, wallRun } from './openings';
 import { back, pl, sheet } from './panels';
-import { drawPlan } from './plan';
+import { calm, drawPlan } from './plan';
 import { PK, ROT, pBack, pCalc, pNear, pNet, pdevs, plive } from './plomb';
 import { $, C, S, elevs, esc, inRoom, isPoly, levels, lvlName, r3, rlabel, roomsOf, rpts, rroom, rsides } from './state';
 import { segDist } from './geom';
@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import { toolsUI } from './tools';
 import { WT, wallOpens, wallUnder, wallsOf, wlen } from './walls';
 import { V } from './vars';
+import { play3, stop3 } from './move3';
 import * as TX from './tex';
 import { roofOnce, underRoof, roofGeomC, rwColIn, rwColOut, roofDrawn } from './roof';
 import { RMATS, atticH, matCol, roofGeom, roofMat, roofTei, roofWins, winCorners } from './roof';
@@ -47,6 +48,7 @@ export function init3(){
   G3.r.domElement.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
   G3.ctl.addEventListener('change',render3);
   G3.ray=new THREE.Raycaster();let down=null;
+  for(const k of['pointerdown','wheel'])el.addEventListener(k,stop3,{capture:true,passive:true});
   G3.r.domElement.addEventListener('pointerdown',e=>down={x:e.clientX,y:e.clientY});
   G3.r.domElement.addEventListener('dblclick',e=>{const rc=G3.r.domElement.getBoundingClientRect(),v=new THREE.Vector2((e.clientX-rc.left)/rc.width*2-1,-(e.clientY-rc.top)/rc.height*2+1);
    G3.ray.setFromCamera(v,G3.cam);const h=G3.ray.intersectObjects(G3.grp.children,true)[0];if(!h)return;const d=h.point.clone().sub(G3.ctl.target);
@@ -433,6 +435,7 @@ function buildAll(fit){
  // Première 3D sans toiture dessinée : toit masqué, on voit les pièces (audit passe 2, N20) ; le bouton Toit le remet
  if(!roofInit){roofInit=true;if(!roofDrawn()&&S.roof){S.roof=false;queueMicrotask(()=>import('./tools').then(m=>m.toolsUI()))}}
  if(!G3.r||S.mode!=='3d')return;
+ stop3();const was=SEEN3,pos=G3.cam.position.clone(),tgt=G3.ctl.target.clone();
  IB.clear();while(G3.grp.children.length){const c=G3.grp.children.pop();c.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose()})}
  shadows3();
  const E=elevs(),L=levels(),V=visLevels();if(!Object.keys(C.rooms).length&&!Object.keys(C.walls||{}).length){render3();return}
@@ -494,8 +497,12 @@ function buildAll(fit){
   // perspective : la maison (rayon R autour du centre) tient dans le champ ; on recule d'autant
   const Rr=Math.hypot(bb.x1-bb.x0,bb.y1-bb.y0,bb.z1-bb.z0)/2,Dp=G3.s/TAN+Rr*.5,dv=G3.cam.position.clone().sub(G3.ctl.target).normalize();
   G3.cam.position.copy(G3.ctl.target).add(dv.multiplyScalar(Dp));G3.ctl.minDistance=Math.max(2,Dp*.12);G3.ctl.maxDistance=Dp*3;G3.cam.updateProjectionMatrix();G3.ctl.update();G3.fitted=1}
+ // étages écartés ou réunis, autres niveaux affichés : la vue s'y rend en douceur (audit passe 4, Q55)
+ if(!G3.hold&&!S.walk){const ids=V.map(l=>l.id).join();SEEN3={ids,gap,xr,ex:S.explode};
+  if(fit&&was&&!calm()&&(was.ids!==ids||was.gap!==gap||was.ex!==S.explode)){play3(G3,{pos,tgt},V.map(l=>Y[l.id]),was.ids===ids&&!xr&&!was.xr?was.gap-gap:0,render3,shadows3);return}}
  render3();
 }
+let SEEN3=null;// dernière vue d'ensemble affichée
 /** Vue de dessus : caméra à la verticale, nord en haut comme sur le plan (pas de perspective : un carré reste carré). */
 export function render3(){if(!G3.r||S.mode!=='3d'||G3.hold)return;faceMarks();markShadows();G3.r.render(G3.sc,G3.cam);labels3();REST.f?.()}
 /** Prévenu après chaque image : la visite se prépare quand la 3D ne bouge plus (walk.ts). G3.hold : construire sans dessiner. */

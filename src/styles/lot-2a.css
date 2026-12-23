@@ -1,1 +1,4 @@
 /* Correctifs de la passe 4, lot 2A : vos règles de style ici, pas dans styles.css. */
+/* Le plan prend le focus : ses touches n'agissent que là (Q14). Contour visible au clavier seulement. */
+#plan:focus{outline:none}
+#plan:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}

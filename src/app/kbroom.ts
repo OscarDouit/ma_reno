@@ -7,6 +7,7 @@ import { commit, put } from './save';
 import { newPh } from './phase';
 import { overlaps, snapOut } from './overlap';
 import { askRoom } from './roomask';
+import { focusPlan, held, onPlan, reveal } from './plan';
 
 const r3 = (n) => Math.round(n * 1000) / 1000;
 const SIDES = [['droite', 'à droite de'], ['dessous', 'en dessous de'], ['gauche', 'à gauche de'], ['dessus', 'au-dessus de']];
@@ -47,7 +48,7 @@ export function openDim() {
    </form>`;
   document.body.append(p);
   const f = p.querySelector('form'), msg = p.querySelector('.gmsg');
-  const close = () => { closeDim(); back?.focus?.(); };
+  const close = () => { closeDim(); if (back?.isConnected && back !== document.body) back.focus(); else focusPlan(); };
   p.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } });
   p.querySelector('[data-dimno]').onclick = close;
   f.onsubmit = (e) => {
@@ -60,17 +61,18 @@ export function openDim() {
     const R = { x: r.x, y: r.y, w: r.w, d: r.d, id, lvl: S.lvl, n: 'Pièce ' + n, type: 'autre', cond: 'renover', notes: '', floor: '', ph: newPh() };
     closeDim();
     S.sel = id; S.v = { k: 'room', id };
-    commit('', () => put('rooms', R));
+    held(() => commit('', () => put('rooms', R)));
+    reveal([R]);
     askRoom(id);
   };
   setTimeout(() => { if (!p.contains(document.activeElement)) f.w.focus(); }, 30); // sauf si la personne écrit déjà
 }
 
 document.addEventListener('click', (e) => { if (e.target.closest?.('[data-dimroom]')) { e.preventDefault(); openDim(); } });
-// Touche A sur le plan : ajouter une pièce par ses dimensions
+// Touche A, quand le plan a le focus (ou le libellé d'un champ qu'on vient de valider) : ajouter une pièce par ses dimensions
 document.addEventListener('keydown', (e) => {
   if (e.defaultPrevented || e.key.toLowerCase() !== 'a' || e.ctrlKey || e.metaKey || e.altKey || S.mode !== 'plan' || S.phone) return;
   if (e.target.matches?.('input,select,textarea,[contenteditable]') || document.getElementById('dimpop') || document.getElementById('rqpop')) return;
-  if (!C.levels[S.lvl]) return;
+  if (!C.levels[S.lvl] || !(onPlan() || document.activeElement?.matches('label[tabindex="-1"]'))) return;
   e.preventDefault(); openDim();
 }, true);

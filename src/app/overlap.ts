@@ -70,7 +70,7 @@ export function askOverlap(r, create, cancel, { fix = snapOut(r), later = false 
   const st = document.getElementById('stage').getBoundingClientRect();
   p.style.left = st.left + st.width / 2 + 'px'; p.style.top = st.top + 70 + 'px';
   document.body.append(p);
-  const close = () => { p.remove(); removeEventListener('keydown', esc_, true); removeEventListener('pointerdown', out, true); if (closeAsk === close) closeAsk = null; };
+  const close = () => { if (p.contains(document.activeElement)) document.getElementById('plan').focus({ preventScroll: true }); p.remove(); removeEventListener('keydown', esc_, true); removeEventListener('pointerdown', out, true); if (closeAsk === close) closeAsk = null; };
   const esc_ = (e) => {
     if (e.key === 'Escape') { e.preventDefault(); close(); cancel(); }
     else if (later && !['Tab', 'Enter', ' ', 'Shift', 'Control', 'Meta', 'Alt'].includes(e.key)) close();

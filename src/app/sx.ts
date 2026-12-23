@@ -2,7 +2,7 @@
 // Listes déroulantes maison pour tous les <select> : le <select> reste dans la page (caché, il garde la valeur
 // et ses gestionnaires « change ») ; un bouton au même style ouvre la liste, comme les menus compacts.
 const twin = new WeakMap();
-let menu = null, owner = null;
+let menu = null, owner = null, at = null; // at : place du bouton à l'ouverture
 
 const label = s => { const o = s.options[s.selectedIndex]; return o ? o.textContent : '' };
 function sync(s) { const b = twin.get(s); if (!b) return; b.querySelector('span').textContent = label(s) || '\u00a0'; b.disabled = s.disabled; b.title = s.title || '' }
@@ -36,7 +36,7 @@ function open(b) {
   const gs = [...s.children].filter(c => c.tagName === 'OPTGROUP'); menu.querySelectorAll('.pmg').forEach((g, i) => g.textContent = gs[i].label);
   menu.querySelectorAll('.pmo').forEach(x => x.querySelector('span').textContent = all[+x.dataset.sxi].textContent);
   document.body.append(menu); b.setAttribute('aria-expanded', 'true'); b.classList.add('open');
-  const r = b.getBoundingClientRect(), vh = innerHeight, vw = innerWidth; menu.style.minWidth = Math.min(r.width, vw - 16) + 'px';
+  const r = at = b.getBoundingClientRect(), vh = innerHeight, vw = innerWidth; menu.style.minWidth = Math.min(r.width, vw - 16) + 'px';
   const mh = menu.offsetHeight, w = menu.offsetWidth, below = vh - r.bottom - 8, up = mh > below && r.top > below;
   menu.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + 'px';
   if (up) { menu.style.bottom = (vh - r.top + 6) + 'px'; menu.style.maxHeight = (r.top - 14) + 'px' } else { menu.style.top = (r.bottom + 6) + 'px'; menu.style.maxHeight = below + 'px' }
@@ -50,6 +50,9 @@ function choose(i) {
   s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
+/** La page bouge : la liste se ferme et le focus revient à son bouton. */
+function away() { const o = owner, f = menu?.contains(document.activeElement); closeSx(); if (f && o?.isConnected) o.focus({ preventScroll: true }) }
+
 export function init() {
   scan(document.body);
   new MutationObserver(L => { for (const m of L) { for (const n of m.addedNodes) if (n.nodeType === 1) scan(n); if (m.type === 'characterData' || m.target.tagName === 'SELECT' || m.target.tagName === 'OPTION') { const s = m.target.closest?.('select'); if (s) sync(s) } } })
@@ -60,8 +63,11 @@ export function init() {
     const b = e.target.closest('button.sx'); if (b) { b === owner ? closeSx() : open(b) }
   });
   document.addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target) && e.target.closest('button.sx') !== owner) closeSx() }, true);
-  document.addEventListener('scroll', e => { if (menu && !menu.contains(e.target)) closeSx() }, true);
-  addEventListener('resize', () => closeSx());
+  document.addEventListener('scroll', e => { if (!menu || menu.contains(e.target)) return;
+    // événement d'un défilement fini avant l'ouverture (appareil lent) : le bouton n'a pas bougé
+    const r = owner.getBoundingClientRect(); if (Math.abs(r.top - at.top) < 1 && Math.abs(r.left - at.left) < 1) return;
+    away() }, true);
+  addEventListener('resize', away);
   document.addEventListener('keydown', e => {
     const b = e.target.closest && e.target.closest('button.sx');
     if (b && !menu && ['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); open(b); return }

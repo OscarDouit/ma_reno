@@ -16,6 +16,7 @@ import { EK } from './elec';
 import { PK } from './plomb';
 import { commit, put, toast } from './save';
 import { inPoly } from './site';
+import { enchainer } from './enchainement';
 
 const HAB = ['sejour', 'cuisine', 'chambre', 'sdb', 'wc', 'entree', 'escalier', 'bureau', 'buanderie', 'combles', 'autre'];
 const WET = ['sdb', 'wc', 'cuisine', 'buanderie', 'entree'];
@@ -180,7 +181,7 @@ export function lines(c = qcfg()) {
   const M = measureHouse(); for (const P of POSTES_M) { const q = M[P.m] || 0; if (q > 0) out.push(mk(null, P, q, c)) }
   return out;
 }
-export function byLot(L = lines()) { const o = {}; for (const x of L) if (x.on) { const k = x.P.lot; (o[k] = o[k] || { tot: 0, rooms: new Set(), n: 0 }); o[k].tot += x.tot; o[k].n++; if (x.r) o[k].rooms.add(x.r.id) } return o }
+export function byLot(L = lines()) { const o = {}; for (const x of L) if (x.on) { const k = x.P.lot; (o[k] = o[k] || { tot: 0, rooms: new Set(), n: 0, pose: 0 }); o[k].tot += x.tot; o[k].pose += x.q * x.mo; o[k].n++; if (x.r) o[k].rooms.add(x.r.id) } return o }
 
 // ------------------------------------------------------------------ vue
 const openQ = new Set();
@@ -241,18 +242,23 @@ export function qtyBlock(r) {
 // ------------------------------------------------------------------ budget et export
 const MARK = 'qty';
 function toBudget() {
-  const lots = byLot(), today = ymd(Date.now());
+  const L = lines(), lots = byLot(L), all = Object.values(C.tasks).filter(t => t.src === MARK && lots[t.lot]);
+  // les lots se suivent dans l'ordre du chantier ; une tâche déjà reportée garde ses dates (audit passe 4, Q20)
+  const neufs = Object.keys(lots).filter(k => !all.some(t => t.lot === k)).map(k => ({ k, pose: lots[k].pose }));
+  const dates = enchainer(neufs, all.filter(t => t.st !== 'done'), ymd(Date.now()), L.some(x => x.on && x.P.id === 'mpneuf'));
   let n = 0;
   commit('Budget mis à jour d\'après le métré', () => {
     for (const t of Object.values(C.tasks)) if (t.src === MARK && !lots[t.lot] && t.st === 'todo' && !+t.s) put('tasks', { ...t, b: 0 });
     for (const [k, x] of Object.entries(lots)) {
       const b = Math.round(x.tot / 10) * 10, ex = Object.values(C.tasks).find(t => t.src === MARK && t.lot === k);
       if (ex) put('tasks', { ...ex, ...((ex.dv || []).some(d => d.ok) ? {} : { b }), rooms: [...x.rooms] });
-      else put('tasks', { id: uid('t'), t: `${(LOTS[k] || LOTS.autre).n} — d'après le métré`, lot: k, rooms: [...x.rooms], d: today, w: 2, b, s: 0, st: 'todo', a: '', src: MARK });
-      n++;
+      else put('tasks', { id: uid('t'), t: `${(LOTS[k] || LOTS.autre).n} — d'après le métré`, lot: k, rooms: [...x.rooms], ...dates[k], b, s: 0, st: 'todo', a: '', src: MARK });
+      if (ex) n++;
     }
   });
-  if (n) toast(`${n} tâche${n > 1 ? 's' : ''} du budget mise${n > 1 ? 's' : ''} à jour`, true);
+  const a = neufs.length, maj = n ? ` ${n} autre${n > 1 ? 's' : ''} mise${n > 1 ? 's' : ''} à jour.` : '';
+  if (a) toast(a > 1 ? `${a} tâches ajoutées au budget et au planning, l'une après l'autre dans l'ordre du chantier.${maj} Vérifiez les dates.` : `1 tâche ajoutée au budget et au planning.${maj} Vérifiez ses dates.`, true);
+  else if (n) toast(`${n} tâche${n > 1 ? 's' : ''} du budget mise${n > 1 ? 's' : ''} à jour`, true);
 }
 function csv() {
   const L = lines(), q = v => '"' + String(v).replace(/"/g, '""') + '"', n = v => String(Math.round(v * 100) / 100).replace('.', ',');
