@@ -14,3 +14,9 @@
 @media(max-width:1099px){.qag{grid-template-columns:repeat(4,minmax(0,1fr))}.qag .qat{grid-column:1/-1}.qag label:nth-of-type(5){grid-column:span 1}.qag .b{grid-column:1/-1;justify-self:start}}
 /* le message d'ajout passe en haut : il ne couvre pas la ligne */
 body:has(.qa:focus-within) #toast.wtoast,body:not(.phone):has(.qa:focus-within) .app.wide~#toast{bottom:auto;top:72px}
+
+/* Sorties du planning et ajout à l'agenda (Q40) */
+.wpa{flex-wrap:wrap;justify-content:flex-end}
+.wph:has([data-planpdf]){flex-wrap:wrap}
+.agt{padding-top:14px}.agt .b{margin:0}
+.pay.pe .pf{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.pay.pe .pf .lnk{min-height:28px;font-size:13px}
