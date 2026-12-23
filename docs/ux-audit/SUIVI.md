@@ -72,3 +72,26 @@ Deuxième passe d'audit (23 décembre 2026) : `passe-2/rapport.md` (version mise
 ## Tests automatiques
 
 Les parcours vérifiés à la main pendant la 2e passe sont dans `e2e/` (Playwright) et tournent à chaque envoi sur GitHub (`npm run e2e`) : maison d'exemple sans erreur console sur ordinateur et téléphone, contraste en clair et en sombre, pages pleine largeur sur iPad, planning, menu au clavier, centimes des dépenses, premier parcours (écran de départ, première pièce, chevauchement, Mes maisons), accueil sur téléphone.
+
+## Troisième passe (rapport : passe-3/rapport.md)
+
+Troisième passe d'audit (23 décembre 2026) : `passe-3/rapport.md` (version mise en page `passe-3/index.html`, captures dans `passe-3/captures/`). N1 à N21 : 15 corrigés, 6 partiels (N5, N6, N10, N11, N19, N20), 0 régression. 16 nouveaux constats (1 bloquant, 7 importants, 8 de confort), note 8/10.
+
+| P | Constat | Vague | Statut |
+|---|---|---|---|
+| P1 | Une mesure relevée sur le téléphone peut faire disparaître une pièce | A | à faire |
+| P2 | Téléphone : une dépense notée ne solde pas le paiement prévu | A | à faire |
+| P3 | Premier chantier : un budget de 3 250 € est refusé (pas de 100) | A | à faire |
+| P10 | Budget : deux champs pour la même enveloppe | A | à faire |
+| P9 | « Nouvelle tâche » écrit une tâche vide immédiatement | A | à faire |
+| P4 | Échap pour fermer un menu fait quitter Planning, Budget ou Dossier | B | à faire |
+| P5 | Impossible de créer une pièce au clavier | B | à faire |
+| P13 | Noms accessibles : nom de la maison masqué, lien retour sans nom | B | à faire |
+| P6 | Barre du haut du plan sous le panneau entre 861 et 1080 px | C | à faire |
+| P7 | Thème sombre : fenêtres du plan en pavés noirs | C | à faire |
+| P16 | Finitions relevées en passant | C | à faire |
+| P8 | Partage : droits de l'artisan côté serveur, photos, adresse sans compte (non testé en vrai) | D | à faire |
+| P11 | Dossier : affirmations sans données | D | à faire |
+| P12 | Surface d'une pièce qui change quand on dessine la voisine | E | à faire |
+| P14 | Téléphone : maison sans contenu qui disparaît | E | à faire |
+| P15 | Téléphone : retards non signalés tâche par tâche | E | à faire |

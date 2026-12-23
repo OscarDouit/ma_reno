@@ -1,0 +1,25 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Maquette P5 · Ajouter une pièce sans souris</title><style>:root{--acc:#ff5b1f;--acc-t:#c2410c;--ink:#16171b;--bg:#f4f3ef;--mute:#61646d;--rule:#e7e5e0;--y:#ffd23f;--ok:#15803d;--bad:#b42318}*{box-sizing:border-box}body{margin:0;font-family:"Archivo","Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--ink);background:#dcdad4;line-height:1.45}.b{font:inherit;font-weight:700;border-radius:12px;border:2px solid var(--ink);background:#fff;color:var(--ink);padding:11px 16px;cursor:pointer}.b.p{background:var(--acc);border-color:var(--acc)}.b[disabled]{opacity:.45;cursor:not-allowed}.b.w{width:100%}.note{font-size:13px;color:var(--mute)}.kick{color:var(--mute);margin:0 0 4px;font-size:14px}h1,h2,h3{letter-spacing:-.01em;margin:0 0 8px}
+.wrap{display:flex;flex-wrap:wrap;gap:28px;justify-content:center;padding:28px}.lab{font-weight:800;margin:0 0 10px;font-size:15px}.lab small{font-weight:500;color:var(--mute)}
+.phone{width:390px;height:760px;background:#fff;border-radius:34px;border:10px solid var(--ink);overflow:hidden;display:flex;flex-direction:column}.phone .hd{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--rule);font-weight:800}.phone .bd{flex:1;padding:16px;overflow:hidden}.phone .tabs{display:flex;justify-content:space-around;border-top:1px solid var(--rule);padding:8px 0 14px;font-size:12px;font-weight:700;color:var(--mute)}.phone .tabs .on{color:var(--ink)}
+.f{display:block;width:100%;font:inherit;font-size:18px;border:2px solid var(--rule);border-radius:12px;padding:12px 14px;background:#fff}.f:focus,.f.foc{outline:3px solid var(--acc);outline-offset:1px;border-color:var(--ink)}label.l{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
+.warn{background:#fff4d1;border:1.5px solid #b45309;border-radius:14px;padding:12px 14px;margin:12px 0;font-size:14.5px}.warn b{color:#7a3d00}.bad{background:#fdecea;border:1.5px solid var(--bad);border-radius:14px;padding:12px 14px;font-size:14.5px}.okb{background:#eaf6ee;border:1.5px solid var(--ok);border-radius:14px;padding:12px 14px;font-size:14.5px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--rule);background:#fff;font-weight:600;font-size:14px;margin:0 6px 8px 0}.chip.on{border-color:var(--ink);background:#f4f3ef;box-shadow:inset 0 0 0 1px var(--ink)}
+.panel{width:440px;background:#fff;border-radius:18px;border:1px solid var(--rule);padding:22px}.desk{width:1000px;background:#fff;border-radius:18px;border:1px solid var(--rule);overflow:hidden}
+</style></head><body>
+<p style="max-width:1100px;margin:24px auto 0;padding:0 28px;font-size:14px;color:#3b3d44"><b>Maquette P5 · Ajouter une pièce sans souris</b> · Un formulaire « Ajouter une pièce » (type, dimensions, à côté de…) accessible au clavier et au lecteur d'écran, utile aussi à qui part de cotes mesurées. Maquette de recommandation, audit UX passe 3. Données fictives.</p>
+<div class="wrap"><div><p class="lab">1 · Après « Commencer le dessin », le focus va sur l'outil Pièce</p><div class="panel">
+<p class="kick">Plan · Rez-de-chaussée</p><h2>Tracer la première pièce</h2>
+<p>Glissez sur la grille avec la souris ou le doigt,<br><b>ou</b> donnez ses dimensions :</p>
+<button class="b w" style="outline:3px solid var(--acc);outline-offset:2px">Ajouter une pièce par ses dimensions…</button>
+<p class="note">Touche <b>A</b> depuis le plan. Annoncé au lecteur d'écran : « Ajouter une pièce par ses dimensions, bouton ».</p></div></div>
+<div><p class="lab">2 · Le formulaire (fenêtre, focus enfermé, Échap ferme)</p><div class="panel" style="border:2px solid var(--ink)">
+<h2>Ajouter une pièce</h2>
+<label class="l">Quelle pièce ?</label><span class="chip on">Chambre</span><span class="chip">Séjour</span><span class="chip">Cuisine</span><span class="chip">Autre…</span>
+<div style="display:flex;gap:10px"><div style="flex:1"><label class="l">Largeur</label><div class="f">3,20 m</div></div><div style="flex:1"><label class="l">Profondeur</label><div class="f">2,80 m</div></div></div>
+<label class="l">Où ?</label><div class="f">À droite du Séjour ▾</div>
+<p class="note">Elle se colle au mur commun, comme au tracé. Ensuite : flèches pour la déplacer de 1 cm (Maj : 10 cm), déjà en place.</p>
+<button class="b p w" style="margin-top:10px">Ajouter la chambre · 9 m²</button></div></div>
+<div><p class="lab">3 · Le plan annonce ce qu'il contient</p><div class="panel">
+<p class="kick">Lecteur d'écran sur le plan</p>
+<p style="font-family:ui-monospace,monospace;font-size:13px;background:#f4f3ef;border-radius:10px;padding:12px">groupe « Plan du rez-de-chaussée, 3 pièces »<br>• bouton « Séjour, 9,1 m², 3,55 × 2,65 m »<br>• bouton « Cuisine, 5,5 m² »<br>• bouton « Chambre, 5,4 m² »</p>
+<p class="note">Chaque pièce est focalisable (Tab ou flèches), Entrée ouvre sa fiche. Portes et fenêtres se posent depuis la fiche : « Ajouter une porte sur le mur nord ».</p></div></div></div></body></html>
