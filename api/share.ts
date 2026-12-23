@@ -21,7 +21,7 @@ const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const opts = { auth: { persistSession: false, autoRefreshToken: false } };
-const ROLES = ['coproprietaire', 'artisan', 'lecteur'];
+const ROLES = ['coproprietaire', 'maitre_oeuvre', 'artisan', 'lecteur'];
 
 /** E-mail « Votre accès à Ma Réno » (copie de docs/emails/invite.html), envoyé par le site pour partir AVANT « Rejoindre la maison ». */
 function accessMail(o: { site: string; link: string; email: string }) {
@@ -186,6 +186,8 @@ export async function POST(req: Request) {
   if (rErr) return json({ code: 'error', message: 'rôle : ' + rErr.message }, 500);
   if (!mine || !['proprietaire', 'coproprietaire'].includes(mine.role)) return json({ code: 'forbidden', message: mine ? mine.role : 'pas membre' }, 403);
   if (role === 'coproprietaire' && mine.role !== 'proprietaire') return json({ code: 'role' }, 403);
+  // « Maître d'œuvre » existe depuis la migration 0011 : vérifié avant d'ouvrir un compte ou d'envoyer un e-mail.
+  if (role === 'maitre_oeuvre' && (await sb.from('docs_artisan').select('id').limit(1)).error) return json({ code: 'migration' }, 409);
   const { data: h } = await asMe.from('houses').select('name').eq('id', house).single();
 
   // Compte existant ?

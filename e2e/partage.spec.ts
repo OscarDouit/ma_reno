@@ -5,7 +5,7 @@ import { erreurs } from './outils';
 // Lot 0B des correctifs de la passe 4 : la maison partagée, ouverte avec chaque rôle sur la base simulée.
 
 const { defaultBrowserType: _, ...TEL } = devices['Pixel 7'];
-const NOM_ROLE: Record<Compte, string> = { proprietaire: 'Propriétaire', coproprietaire: 'Co-propriétaire', artisan: 'Artisan', lecteur: 'Lecteur' };
+const NOM_ROLE: Record<Compte, string> = { proprietaire: 'Propriétaire', coproprietaire: 'Co-propriétaire', maitre_oeuvre: 'Maître d\'œuvre', artisan: 'Artisan', lecteur: 'Lecteur' };
 const elec = CONTENU.tasks.find((t) => t.id === 't-elec')!;
 
 for (const compte of Object.keys(COMPTES) as Compte[]) {
@@ -27,9 +27,10 @@ for (const compte of Object.keys(COMPTES) as Compte[]) {
 test('les règles de la base s\'appliquent à chaque rôle', async ({ base }) => {
   const fini = { ...elec, st: 'done' }, budget = { ...elec, b: 9000 };
   await expect(base.ecrire('lecteur', 'tasks', elec.id, fini)).rejects.toThrow(/row-level security/);
-  await expect(base.ecrire('artisan', 'tasks', elec.id, budget)).rejects.toThrow(/avancement et les dépenses/);
+  for (const d of [budget, fini]) await expect(base.ecrire('artisan', 'tasks', elec.id, d)).rejects.toThrow(/row-level security/); // il passe par artisan_task
+  await expect(base.ecrire('maitre_oeuvre', 'rooms', 'r-sejour', { n: 'Salon' })).rejects.toThrow(/row-level security/);
   await expect(base.ecrire('artisan', 'rooms', 'r-sejour', { n: 'Salon' })).rejects.toThrow(/row-level security/);
-  await base.ecrire('artisan', 'tasks', elec.id, fini);
+  await base.ecrire('maitre_oeuvre', 'tasks', elec.id, { ...fini, b: 1 });
   expect(await base.doc('tasks', elec.id)).toMatchObject({ st: 'done', b: 5000 });
   await base.ecrire('coproprietaire', 'tasks', elec.id, budget);
   expect(await base.doc('tasks', elec.id)).toMatchObject({ st: 'todo', b: 9000 });

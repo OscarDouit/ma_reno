@@ -60,14 +60,14 @@ test('Q30 : une phrase par rôle, dans le partage et sur le lien d\'invitation',
   const page = await (await base.contexte(browser, 'proprietaire')).newPage();
   await page.goto('/');
   await page.locator('.hcard [data-share]').first().click();
-  await expect(page.locator('.grole', { hasText: 'Artisan' })).toContainText("Voit toute la maison, met à jour l'avancement des tâches et note ses dépenses.");
+  await expect(page.locator('.grole', { hasText: 'Artisan' })).toContainText("Voit le plan et le planning, met à jour l'avancement des tâches et note ses dépenses. Ne voit que les montants des tâches que vous lui confiez.");
   await page.click('[data-inv]');
   await expect(page.locator('#g-link')).toContainText('La personne aura le rôle « Artisan ».');
   const lien = await page.locator('#g-link input').inputValue();
   await base.sql('grant execute on function public.invite_info(text) to anon'); // refusé par les migrations 0001 à 0008 : voir le test suivant
   const invite = await (await base.contexte(browser, null)).newPage();
   await invite.goto(lien);
-  await expect(invite.locator('.banner')).toContainText("Votre rôle : Artisan. Vous voyez toute la maison, vous mettez à jour l'avancement des tâches et vous notez vos dépenses.");
+  await expect(invite.locator('.banner')).toContainText("Votre rôle : Artisan. Vous voyez le plan et le planning, vous mettez à jour l'avancement des tâches et vous notez vos dépenses.");
   await expect(invite.locator('.banner')).not.toContainText('en tant que');
 });
 
