@@ -10,6 +10,7 @@
 // Réservé aux propriétaires et co-propriétaires de la maison (un co-propriétaire ne peut pas nommer de co-propriétaire).
 // Variables Vercel (secrètes, jamais dans le code) : SUPABASE_SERVICE_ROLE_KEY ; pour l'e-mail, SMTP_USER (adresse Gmail)
 // et SMTP_PASS (mot de passe d'application Google) ; facultatives : SMTP_HOST (smtp.gmail.com), SMTP_PORT (587).
+import { fr, frHtml } from '../src/app/typo.js';
 import { createClient } from '@supabase/supabase-js';
 import nodemailer from 'nodemailer';
 import { askMail, esc, joinMail } from './_invitation.js';
@@ -34,7 +35,7 @@ function accessMail(o: { site: string; link: string; email: string }) {
 <title>Votre accès à Ma Réno</title>
 </head>
 <body style="margin:0;padding:0;background:#f4f3ef;">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#f4f3ef;">Votre accès anticipé est prêt : choisissez votre mot de passe et commencez à suivre vos travaux.</div>
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#f4f3ef;">Votre compte Ma Réno est prêt : choisissez votre mot de passe et commencez à suivre vos travaux.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f3ef;">
  <tr><td align="center" style="padding:32px 16px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
@@ -52,7 +53,7 @@ function accessMail(o: { site: string; link: string; email: string }) {
      <tr><td style="padding:34px 36px 8px 36px;font-family:Helvetica,Arial,sans-serif;">
       <span style="display:inline-block;background:#ffd23f;color:#16171b;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;padding:5px 9px;border-radius:6px;">Accès anticipé</span>
       <h1 style="margin:18px 0 10px 0;font-size:26px;line-height:1.2;font-weight:800;color:#16171b;letter-spacing:-.4px;">Bienvenue sur Ma Réno</h1>
-      <p style="margin:0;font-size:16px;line-height:1.55;color:#3d4048;">Votre accès est prêt pour <b style="color:#16171b;">${esc(o.email)}</b>. Il ne vous reste qu'à choisir votre mot de passe.</p>
+      <p style="margin:0;font-size:16px;line-height:1.55;color:#3d4048;">Votre accès est prêt pour <b style="color:#16171b;">${esc(o.email)}</b>. Choisissez votre mot de passe pour commencer.</p>
      </td></tr>
      <!-- bouton -->
      <tr><td style="padding:26px 36px 8px 36px;">
@@ -79,14 +80,14 @@ function accessMail(o: { site: string; link: string; email: string }) {
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-top:1px solid #e7e5e0;padding-top:18px;font-size:13px;line-height:1.5;color:#61646d;">
        Le bouton ne marche pas ? Copiez ce lien dans votre navigateur :<br>
        <a href="${o.link}" style="color:#ff5b1f;word-break:break-all;">${o.link.replace(/&/g, '&amp;')}</a><br><br>
-       Ce lien ne sert qu'une fois et n'est valable que pour une durée limitée.
+       Ce lien sert une seule fois, pendant une durée limitée.
       </td></tr></table>
      </td></tr>
     </table>
    </td></tr>
    <!-- pied -->
    <tr><td style="padding:20px 8px 0 8px;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#8a8d95;text-align:center;">
-    Vous recevez cet e-mail parce qu'un accès à Ma Réno a été ouvert pour vous.<br>Si vous ne vous y attendiez pas, ignorez-le simplement.
+    Vous recevez cet e-mail parce qu'un compte Ma Réno a été créé pour vous.<br>Si vous ne vous y attendiez pas, ignorez-le simplement.
    </td></tr>
   </table>
  </td></tr>
@@ -94,7 +95,7 @@ function accessMail(o: { site: string; link: string; email: string }) {
 </body>
 </html>
 `;
-  return { subject: 'Votre accès à Ma Réno', html, text: `Votre accès à Ma Réno est prêt. Choisissez votre mot de passe : ${o.link}\n` };
+  return { subject: 'Votre accès à Ma Réno', html: frHtml(html), text: fr(`Votre accès à Ma Réno est prêt. Choisissez votre mot de passe : ${o.link}\n`) };
 }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

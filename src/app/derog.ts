@@ -7,6 +7,7 @@
    - poser des protections solaires en saillie des façades.
    La note précise la nature de chaque dérogation et la justifie. Réglages dans meta.dp.dgn (meta.dp.derog : la réponse oui / non) ;
    PDF A4 (jsPDF), joint aussi au PDF du dossier, case P4LC1 du bordereau. */
+import { fr } from './typo';
 import { S, esc, meta } from './state';
 import { commit, put, toast } from './save';
 import { echecPdf } from './outils-pdf';
@@ -86,7 +87,7 @@ export function vDerog(need, prot) {
 }
 
 // ------------------------------------------------------------------ PDF
-const clean = t => String(t ?? '').replace(/[\u202f\u00a0]/g, ' ').replace(/œ/g, 'oe').replace(/Œ/g, 'OE').replace(/[’‘]/g, '\'').replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/[^\x09\x0a\x20-\x7e\u00a0-\u00ff]/g, '');
+const clean = t => fr(String(t ?? '').replace(/[\u202f\u00a0]/g, ' ').replace(/œ/g, 'oe').replace(/Œ/g, 'OE').replace(/[’‘]/g, '\'').replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/[^\x09\x0a\x20-\x7e\u00a0-\u00ff]/g, ''));
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
 /** Écrit la note dans un document jsPDF (nouvelle page A4 portrait sauf si first). */

@@ -4,6 +4,7 @@
    t.pay : échéancier [{ id, n (libellé), m, d (échéance), p (payé), pd (payé le) }]
    Le devis retenu fixe le budget prévu (t.b) et l'artisan (t.a) ; la somme des paiements faits donne t.s.
    b et s restent écrits sur la tâche : l'accueil (côté base) et le reste de l'app les lisent. */
+import { fr } from './typo';
 import { liste } from './liste';
 import { tip } from './gloss';
 import { C, CAP, S, esc, eur, fd, meta, pd, tasks, uid, ymd, end } from './state';
@@ -173,7 +174,7 @@ export function init() {
     if (d.pjopen) { openFile(d.pjopen); return }
     if (S.art && d.tpaytog) {
       const [tid, pid] = d.tpaytog.split('|'), t = C.tasks[tid], x = (t?.pay || []).find(y => y.id === pid); if (!x || x.p) return;
-      if (!confirm(`Marquer « ${x.n || 'Paiement'} » (${eur(+x.m || 0)}) comme payé ? Seul le propriétaire pourra revenir en arrière.`)) return;
+      if (!confirm(fr(`Marquer « ${x.n || 'Paiement'} » (${eur(+x.m || 0)}) comme payé ? Seul le propriétaire pourra revenir en arrière.`))) return;
       savePay({ ...t, pay: t.pay.map(y => y.id === pid ? { ...y, p: 1, pd: today() } : y) }, `Payé : ${eur(+x.m || 0)}`); return;
     }
     if (S.ro) return;
@@ -188,12 +189,12 @@ export function init() {
     } else if (d.tdvok) {
       const on = !(t.dv || []).find(x => x.id === d.tdvok)?.ok, dv = (t.dv || []).map(x => ({ ...x, ok: x.id === d.tdvok && on ? 1 : 0 }));
       save({ ...t, dv }, on ? 'Devis retenu : le budget prévu suit son montant' : 'Devis non retenu');
-    } else if (d.tdvdel) { if (!confirm('Supprimer ce devis ?')) return; const x = (t.dv || []).find(y => y.id === d.tdvdel); save({ ...t, dv: (t.dv || []).filter(y => y.id !== d.tdvdel) }, 'Devis supprimé'); if (x) dropFiles(x.f) }
-    else if (d.tpaydel) { const x = (t.pay || []).find(y => y.id === d.tpaydel); if (x && (x.f || []).length && !confirm('Supprimer ce paiement et sa facture jointe ?')) return; save({ ...t, pay: (t.pay || []).filter(y => y.id !== d.tpaydel) }, 'Paiement supprimé'); if (x) dropFiles(x.f) }
-    else if (d.pjdel) { const [k, id, fid] = d.pjdel.split('|'); if (!confirm('Retirer ce fichier ?')) return; save({ ...t, [k]: (t[k] || []).map(x => x.id === id ? { ...x, f: (x.f || []).filter(f => f.id !== fid) } : x) }, 'Fichier retiré'); CAP.assets && CAP.assets.delete(fid).catch(() => {}) }
+    } else if (d.tdvdel) { if (!confirm(fr('Supprimer ce devis ?'))) return; const x = (t.dv || []).find(y => y.id === d.tdvdel); save({ ...t, dv: (t.dv || []).filter(y => y.id !== d.tdvdel) }, 'Devis supprimé'); if (x) dropFiles(x.f) }
+    else if (d.tpaydel) { const x = (t.pay || []).find(y => y.id === d.tpaydel); if (x && (x.f || []).length && !confirm(fr('Supprimer ce paiement et sa facture jointe ?'))) return; save({ ...t, pay: (t.pay || []).filter(y => y.id !== d.tpaydel) }, 'Paiement supprimé'); if (x) dropFiles(x.f) }
+    else if (d.pjdel) { const [k, id, fid] = d.pjdel.split('|'); if (!confirm(fr('Retirer ce fichier ?'))) return; save({ ...t, [k]: (t[k] || []).map(x => x.id === id ? { ...x, f: (x.f || []).filter(f => f.id !== fid) } : x) }, 'Fichier retiré'); CAP.assets && CAP.assets.delete(fid).catch(() => {}) }
     else if (d.tpaynew !== undefined) { const P = withPast(t), rest = Math.max(0, (retained(t) ? +retained(t).m : +t.b || 0) - planned({ pay: P })); save({ ...t, pay: [...P, { id: uid('p'), n: P.length ? 'Paiement' : 'Acompte', m: rest, d: today(), p: 0 }] }, 'Paiement ajouté') }
     else if (d.tsched !== undefined) {
-      if ((t.pay || []).some(x => x.p) && !confirm('Des paiements sont déjà marqués payés. Remplacer tout l\'échéancier ?')) return;
+      if ((t.pay || []).some(x => x.p) && !confirm(fr('Des paiements sont déjà marqués payés. Remplacer tout l\'échéancier ?'))) return;
       const past = (t.pay || []).length ? [] : withPast(t), pay = schedule(t, paidSum({ pay: past })); if (pay) save({ ...t, pay: [...past, ...pay] }, 'Échéancier créé'); else if (past.length) toast('Tout est déjà payé : rien à répartir', false);
     }
   });

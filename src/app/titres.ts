@@ -1,4 +1,5 @@
 /* Titre de la page par écran et par maison, et lien d'évitement (audit passe 4, Q67). */
+import { fr } from './typo';
 import { $, C, S, meta } from './state';
 import { bas, defileur, hautPanneau } from './zoom';
 
@@ -19,7 +20,7 @@ let compte = ''; // écran de compte ouvert par-dessus la maison (connexion, Mes
 export function titrer(ecranCompte?: string | null): void { compte = (ecranCompte || '').trim().replace(/\s*[.!]$/, ''); maj(); }
 function maj(): void {
   const t = compte ? [compte] : App.ready ? [ecran(), (meta() as any).name || 'Ma maison'] : [];
-  document.title = [...t, 'Ma Réno'].join(' · ');
+  document.title = fr([...t, 'Ma Réno'].join(' · '));
   // un seul titre principal à la fois : un écran de compte a déjà le sien
   const h = $('#h1') as HTMLElement; h.hidden = !!compte || !App.ready; h.textContent = t.join(' · ');
   const plein = ($('#app') as HTMLElement).classList.contains('dos') || App.phone;

@@ -1,5 +1,6 @@
 // Écrans de compte : connexion, choix ou création de la maison, invitations, membres.
 // Ils s'affichent par-dessus l'application, qui attend le choix (session.ready) pour charger.
+import { fr } from '../app/typo';
 import { titrer } from '../app/titres';
 import './account.css';
 import * as idb from '../platform/idb';
@@ -1210,7 +1211,7 @@ async function members(house: string, myRole: Role) {
   ul.querySelectorAll<HTMLSelectElement>('[data-mrole]').forEach((s) => (s.onfocus = () => { s.dataset.was = s.value }, s.onchange = async () => {
     // Retirer des droits se confirme (audit passe 2, N11)
     const rank: Record<string, number> = { proprietaire: 3, coproprietaire: 2, maitre_oeuvre: 1.5, artisan: 1, lecteur: 0 }, was = s.dataset.was || s.value;
-    if (rank[s.value] < rank[was] && !confirm(`Changer son rôle : « ${ROLES[was as Role]?.n} » devient « ${ROLES[s.value as Role]?.n} » ? Cette personne perdra des droits tout de suite.`)) { s.value = was; return; }
+    if (rank[s.value] < rank[was] && !confirm(fr(`Changer son rôle : « ${ROLES[was as Role]?.n} » devient « ${ROLES[s.value as Role]?.n} » ? Cette personne perdra des droits tout de suite.`))) { s.value = was; return; }
     s.dataset.was = s.value;
     const { error } = await sb!.from('members').update({ role: s.value }).eq('house_id', house).eq('user_id', s.dataset.mrole!);
     say(error ? (error.code === '23514' ? MIGRATION : "Le rôle n'a pas changé. Réessayez dans un instant.") : 'Rôle mis à jour.', !error);

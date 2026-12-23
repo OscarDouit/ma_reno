@@ -1,5 +1,6 @@
 // E-mail d'invitation à une maison. Le « _ » du nom : Vercel n'en fait pas une adresse du site.
 // À part de share.ts pour être testé sans envoyer d'e-mail (tests/invitation.test.ts).
+import { fr, frHtml } from '../src/app/typo.js';
 import { ROLES, type Role } from '../src/account/session.js'; // « .js » : exigé par Node une fois compilé
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -34,7 +35,7 @@ export function joinMail(o: { site: string; house: string; name: string; from: s
   const text = `${o.from} vous invite sur « ${o.name} ».\n\nMa Réno sert à suivre les travaux d'une maison. Votre rôle : ${role.n}. ${role.vous}\n\n`
     + (o.isNew ? `Première fois sur Ma Réno ? Commencez par l'e-mail « Votre accès à Ma Réno » pour choisir votre mot de passe.\n\n` : '')
     + `Ouvrir la maison : ${url}\n\n${why}\n`;
-  return { subject: `${o.from} vous invite sur la maison « ${o.name} »`, html, text };
+  return { subject: fr(`${o.from} vous invite sur la maison « ${o.name} »`), html: frHtml(html), text: fr(text) };
 }
 
 /** Demande de compte envoyée aux administrateurs. `kept` : l'invitation est gardée, la maison s'ajoutera toute seule au compte (audit passe 4, Q41). */
@@ -47,7 +48,7 @@ export function askMail(o: { site: string; house: string; from: string; email: s
     : `${b(o.from)} souhaite partager « ${b(o.house)} » avec ${b(o.email)} (rôle : ${role}), qui n'a pas encore de compte.`;
   return {
     subject: 'Ma Réno · demande de compte',
-    text: `${why((s) => s)}\nCréez le compte depuis l'administration : ${admin}\n${next}\n`,
-    html: `<p>${why((s) => `<b>${esc(s)}</b>`)}</p><p>Créez le compte depuis <a href="${esc(admin)}">l'administration</a>. ${next}</p>`,
+    text: fr(`${why((s) => s)}\nCréez le compte depuis l'administration : ${admin}\n${next}\n`),
+    html: frHtml(`<p>${why((s) => `<b>${esc(s)}</b>`)}</p><p>Créez le compte depuis <a href="${esc(admin)}">l'administration</a>. ${next}</p>`),
   };
 }

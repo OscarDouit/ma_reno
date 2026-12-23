@@ -3,6 +3,7 @@
    placement de la maison sur sa parcelle. Coordonnées locales en mètres autour de l'adresse, y vers le sud
    (même sens que le plan). Les données récupérées sont gardées dans la maison (meta.site) : le plan de masse
    s'imprime ensuite sans réseau. Seul le fond de carte du plan de situation est chargé à la demande. */
+import { fr } from './typo';
 import { C, S, esc, levels, roomsOf, rpts, meta, toU, fromU, unit, UNITS } from './state';
 import { wallModel } from './thick';
 import { commit, put, toast } from './save';
@@ -279,7 +280,7 @@ export function init() {
     else if (d.spar !== undefined) { const s = site(), n = s && parallelNorth(s, +d.spar); if (n == null) return; const M = meta(); setSite({ print: { ...(M.print || {}), north: n } }, 'Maison parallèle à la limite') }
     else if (d.srot !== undefined) { const M = meta(); setSite({ print: { ...(M.print || {}), north: Math.round((north() - +d.srot) * 100) / 100 } }) }
     else if (d.salign !== undefined) { const s = site(), al = s && alignOn(s); if (!al) { toast('Aucun bâtiment du cadastre sous la maison', false); return } const M = meta(); setSite({ site: { ...s, dx: al.dx, dy: al.dy }, print: { ...(M.print || {}), north: al.north } }, 'Maison calée sur le bâti') }
-    else if (d.sclear !== undefined) { if (confirm('Retirer le terrain (parcelles et placement) ?')) setSite({ site: null }, 'Terrain retiré') }
+    else if (d.sclear !== undefined) { if (confirm(fr('Retirer le terrain (parcelles et placement) ?'))) setSite({ site: null }, 'Terrain retiré') }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 's-q') find() });
   document.addEventListener('change', e => {
