@@ -366,9 +366,9 @@ async function loginScreen(_view: 'login' = 'login', msg = '') {
     const { data, error } = await sb!.rpc('invite_info', { invite_code: pref.invite });
     const i = Array.isArray(data) ? data[0] : null;
     invite = i
-      ? `<p class="banner">Vous avez une invitation pour <b>« ${esc(i.house_name)} »</b>. Votre rôle : ${esc(ROLES[i.role as Role]?.n)}. ${esc(ROLES[i.role as Role]?.vous)} Connectez-vous pour l'ouvrir. Pas encore de compte ? Demandez à la personne qui vous invite de vous en faire ouvrir un.</p>`
+      ? `<p class="banner">Vous avez une invitation pour <b>« ${esc(i.house_name)} »</b>. Votre rôle : ${esc(ROLES[i.role as Role]?.n)}. ${esc(ROLES[i.role as Role]?.vous)} Connectez-vous pour l'ouvrir.</p>`
       // Sans compte ouvert, la base peut refuser de lire l'invitation : elle n'est pas perdue, la connexion la validera.
-      : error ? `<p class="banner"><b>Connectez-vous pour ouvrir la maison qu'on partage avec vous.</b> Pas encore de compte ? Demandez à la personne qui vous invite de vous en faire ouvrir un.</p>`
+      : error ? `<p class="banner"><b>Connectez-vous pour ouvrir la maison qu'on partage avec vous.</b></p>`
       : `<p class="banner">Ce lien d'invitation n'est plus valable : demandez-en un nouveau.</p>`;
     if (!i && !error) pref.invite = null;
   } else if (onlineParam()) {
@@ -394,6 +394,7 @@ async function loginScreen(_view: 'login' = 'login', msg = '') {
   const val = () => ({ email: (form.email as HTMLInputElement).value.trim(), pw: (form.pw as HTMLInputElement).value });
   $('[data-local]').onclick = () => {
     pref.local = true;
+  ${pref.invite ? `<div class="gask"><b>Pas encore de compte ?</b><p class="note">Indiquez votre e-mail ci-dessus, sans mot de passe, puis demandez votre compte.</p><button class="b w" data-ask>Demander mon compte</button></div>` : ''}
     pref.invite = null;
     homeScreen(null);
   };
@@ -419,6 +420,21 @@ async function loginScreen(_view: 'login' = 'login', msg = '') {
     }
     busy(null, true);
     // lien vers l'écran « Nouveau mot de passe » ; rien n'est créé pour une adresse inconnue
+  root!.querySelector<HTMLButtonElement>('[data-ask]')?.addEventListener('click', async (e) => {
+    const { email } = val();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      say(email ? 'Adresse e-mail invalide.' : 'Indiquez votre e-mail, puis demandez votre compte.');
+      return (form.email as HTMLInputElement).focus();
+    }
+    const btn = e.currentTarget as HTMLButtonElement;
+    busy(btn, true);
+    say('');
+    const { status, data: r } = await apiShare({ invite: pref.invite, email });
+    busy(btn, false);
+    if (r.code === 'asked') return askedScreen(email, r.mail === 'sent', !!r.kept);
+    say(status === 0 ? 'Pas de connexion internet.' : r.code === 'expired' ? "Ce lien d'invitation n'est plus valable : demandez-en un nouveau à la personne qui vous invite."
+      : r.code === 'email' ? 'Adresse e-mail invalide.' : "Votre demande n'a pas pu partir. Réessayez plus tard, ou prévenez la personne qui vous invite.");
+  });
     const { error } = await sb!.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + '?reset=1' });
     busy(null, false);
     if (error) return say(authError(error));
@@ -432,6 +448,17 @@ function mailScreen(email: string, what: string) {
   <p class="lead">Si un compte existe pour <b>${esc(email)}</b>, un lien vient de lui être envoyé. Ouvrez-le sur cet appareil pour ${what}.</p>
   <p class="note">Rien reçu après quelques minutes ? Regardez dans les indésirables.</p>
   <button class="b w" data-back>Retour</button>`);
+  $('[data-back]').onclick = () => loginScreen();
+}
+
+/** Compte demandé depuis un lien d'invitation (audit passe 4, Q41). `kept` : l'invitation s'activera toute seule. */
+function askedScreen(email: string, sent: boolean, kept: boolean) {
+  show(`<div class="glogo">${logo}<span>Ma Réno</span></div>
+  <h1>${sent ? 'Demande envoyée' : kept ? 'Invitation gardée' : 'Demande non envoyée'}</h1>
+  <p class="lead">${sent ? `Dès que votre compte est ouvert, vous recevez un e-mail à <b>${esc(email)}</b> pour choisir votre mot de passe. ${kept ? 'La maison y sera déjà.' : "Ouvrez ensuite à nouveau votre lien d'invitation."}`
+    : `L'administrateur de Ma Réno n'a pas pu être prévenu. Dites à la personne qui vous invite que <b>${esc(email)}</b> attend un compte.${kept ? ' Une fois le compte ouvert, la maison y sera déjà.' : ''}`}</p>
+  <p class="note">Vous avez déjà un compte avec cette adresse ? Connectez-vous : la maison s'ouvrira.</p>
+  <button class="b w" data-back>Retour à la connexion</button>`);
   $('[data-back]').onclick = () => loginScreen();
 }
 
@@ -886,6 +913,15 @@ async function usersList(el: HTMLElement) {
     <div class="uinfo"><b>${esc(u.name || u.email)}</b>${u.name ? `<span class="umail">${esc(u.email)}</span>` : ''}
      <span class="umeta"><i class="ust ${u.status}">${u.admin ? 'Administrateur' : STATUS[u.status]}</i>
       invité le ${dateFr(u.invited_at)} · ${u.last_sign_in_at ? 'connecté ' + ago(u.last_sign_in_at) : 'jamais connecté'} · ${u.houses == null ? `<span title="${esc(data.houses_error ?? '')}">maisons inconnues</span>` : plural(u.houses, 'maison') + (u.shared ? `, ${u.shared} partagée${u.shared > 1 ? 's' : ''}` : '')}</span></div>
+/** Fonction serveur du partage. Statut 0 : pas de réseau. */
+async function apiShare(body: unknown, token?: string) {
+  try {
+    const r = await fetch('/api/share', { method: 'POST', headers: { ...(token ? { authorization: 'Bearer ' + token } : {}), 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    return { status: r.status, data: await r.json().catch(() => ({})) as any };
+  } catch {
+    return { status: 0, data: {} as any };
+  }
+}
     <div class="uact">
      ${u.status === 'invited' ? '<button class="b s" data-u="resend">Renvoyer</button>' : u.status === 'suspended' && !u.admin ? '<button class="b s" data-u="restore">Réactiver</button>' : '<button class="b s" data-u="edit">Modifier</button>'}
      <details class="umore"><summary aria-label="Autres actions pour ${esc(u.email)}">⋯</summary><div class="umenu">
@@ -1028,11 +1064,7 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
     const btn = $<HTMLButtonElement>('[data-send]');
     btn.disabled = true; btn.classList.add('wait'); tell('');
     const token = (await sb!.auth.getSession()).data.session?.access_token;
-    let st = 0, r: any = {};
-    try {
-      const res = await fetch('/api/share', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ house: m.house, email, role }) });
-      st = res.status; r = await res.json().catch(() => ({}));
-    } catch { /* hors ligne */ }
+    const { status: st, data: r } = await apiShare({ house: m.house, email, role, ask: true }, token);
     btn.disabled = false; btn.classList.remove('wait');
     if (st === 200) {
       inp.value = '';
@@ -1045,22 +1077,7 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
         : ` (L'e-mail « Rejoindre la maison » n'a pas pu partir${r.mail_error ? ' : ' + r.mail_error : ''}.)`;
       return tell(base + mail, r.mail === 'sent');
     }
-    if (r.code === 'noaccount') {
-      // Adresse sans compte (audit passe 3, P8) : on peut demander le compte à l'administrateur, en un clic.
-      tell(`${email} n'a pas encore de compte. Ma Réno est en accès anticipé : c'est l'administrateur qui ouvre les comptes.`);
-      const ask = document.createElement('button'); ask.type = 'button'; ask.className = 'b s'; ask.style.marginTop = '8px'; ask.textContent = 'Demander un compte pour cette adresse';
-      out.append(document.createElement('br'), ask);
-      ask.onclick = async () => {
-        ask.disabled = true;
-        let q: any = {};
-        try { q = await (await fetch('/api/share', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ house: m.house, email, role, ask: true }) })).json(); } catch { /* hors ligne */ }
-        tell(q.code === 'asked' && q.mail === 'sent' ? `Demande envoyée à l'administrateur. Dès que le compte de ${email} existe, partagez à nouveau : la maison s'ajoutera à son compte.`
-          : q.code === 'asked' ? "La demande n'a pas pu partir (envoi d'e-mails non configuré). Contactez l'administrateur de Ma Réno directement."
-          : 'La demande a échoué. Réessayez dans un instant.', q.code === 'asked' && q.mail === 'sent');
-      };
-      return;
-    }
-    tell({ email: 'Adresse e-mail invalide.', self: "C'est votre propre adresse.", member: `${email} fait déjà partie de cette maison${r.role ? ` (${ROLES[r.role as Role]?.n.toLowerCase()})` : ''}.`, role: 'Seul le propriétaire peut nommer un co-propriétaire.', rate: "Trop d'e-mails envoyés : réessayez dans une heure.", noaccount: `${email} n'a pas encore de compte. Ma Réno est en accès anticipé : les comptes sont ouverts sur invitation. Demandez-lui un compte pour cette adresse.`, forbidden: 'Seuls le propriétaire et les co-propriétaires peuvent partager cette maison.' }[r.code as string]
+    tell({ email: 'Adresse e-mail invalide.', self: "C'est votre propre adresse.", member: `${email} fait déjà partie de cette maison${r.role ? ` (${ROLES[r.role as Role]?.n.toLowerCase()})` : ''}.`, role: 'Seul le propriétaire peut nommer un co-propriétaire.', rate: "Trop d'e-mails envoyés : réessayez dans une heure.", forbidden: 'Seuls le propriétaire et les co-propriétaires peuvent partager cette maison.' }[r.code as string]
       ?? (st === 0 ? 'Pas de connexion internet.' : (console.warn('partage', r.message), 'Le partage a échoué. Réessayez dans un instant.')));
   };
   root!.querySelector<HTMLElement>('[data-inv]')?.addEventListener('click', async () => {
@@ -1068,7 +1085,7 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
     const { data, error } = await sb!.from('invites').insert({ house_id: m.house, role }).select('code').single();
     if (error || !data) return say("Le lien n'a pas pu être créé.");
     const url = `${location.origin}${location.pathname}?invite=${data.code}`;
-    $('#g-link').innerHTML = `<p class="note">Lien valable 14 jours. La personne aura le rôle « ${ROLES[role as Role].n} ». Envoyez-le à la personne : elle se connecte, et la maison s'ajoute à son compte. Elle doit déjà avoir un compte Ma Réno.</p>
+    $('#g-link').innerHTML = `<p class="note">Lien valable 14 jours. La personne aura le rôle « ${ROLES[role as Role].n} ». Envoyez-le à la personne : elle se connecte, et la maison s'ajoute à son compte. Sans compte, elle peut en demander un depuis ce lien.</p>
      <div class="ginv"><input class="f" readonly value="${esc(url)}" aria-label="Lien d'invitation"><button class="b s" data-copy>${'share' in navigator ? 'Partager' : 'Copier'}</button></div>`;
     $('[data-copy]').onclick = async () => {
       if (typeof navigator.share === 'function') {
@@ -1092,10 +1109,28 @@ async function members(house: string, myRole: Role) {
   const me = (await sb!.auth.getUser()).data.user?.id;
   const owner = myRole === 'proprietaire';
   ul.innerHTML = (data ?? []).map((u: any) => `<li><div><b>${esc(u.email || 'Membre')}${u.user_id === me ? ' (vous)' : ''}</b>
+    if (r.code === 'asked') {
+      // Adresse sans compte : l'invitation est gardée et le compte demandé, sans second partage (audit passe 4, Q41)
+      const sent = r.mail === 'sent';
+      if (r.kept) { inp.value = ''; members(m.house, m.role); }
+      return tell(r.kept
+        ? `Invitation gardée : ${email} n'a pas encore de compte. ${sent ? "L'administrateur de Ma Réno est prévenu. Dès que le compte est ouvert, la maison s'y ajoute toute seule : vous n'avez rien à refaire."
+          : "L'administrateur de Ma Réno n'a pas pu être prévenu : contactez-le directement. Dès que le compte est ouvert, la maison s'y ajoute toute seule."}`
+        : sent ? `Demande envoyée à l'administrateur : ${email} n'a pas encore de compte. Dès que ce compte existe, partagez à nouveau : la maison s'ajoutera à son compte.`
+        : `${email} n'a pas encore de compte, et la demande n'a pas pu partir. Contactez l'administrateur de Ma Réno directement.`, sent);
+    }
    ${owner && u.user_id !== me
      ? `<select class="f" data-mrole="${esc(u.user_id)}" aria-label="Rôle">${(Object.keys(ROLES) as Role[]).map((r) => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${ROLES[r].n}</option>`).join('')}</select>`
      : `<span>${ROLES[u.role as Role]?.n ?? u.role}</span>`}</div>
-   ${owner && u.user_id !== me ? `<button class="glink" data-mdel="${esc(u.user_id)}">Retirer</button>` : ''}</li>`).join('');
+   ${owner && u.user_id !== me ? `<button class="glink" data-mdel="${esc(u.user_id)}">Retirer</button>` : ''}</li>`).join('')
+    + (wait ?? []).map((p: any) => `<li><div><b>${esc(p.email)}</b><span>${ROLES[p.role as Role]?.n} · en attente de son compte</span></div><button class="glink" data-pdel="${esc(p.email)}" aria-label="Annuler l'invitation de ${esc(p.email)}">Annuler</button></li>`).join('');
+  ul.querySelectorAll<HTMLButtonElement>('[data-pdel]').forEach((b) => (b.onclick = async () => {
+    b.disabled = true;
+    const { error } = await sb!.from('pending_members').delete().eq('house_id', house).eq('email', b.dataset.pdel!);
+    if (error) { b.disabled = false; return say("L'invitation n'a pas pu être annulée."); }
+    say(`Invitation de ${b.dataset.pdel} annulée.`, true);
+    members(house, myRole);
+  }));
   ul.querySelectorAll<HTMLSelectElement>('[data-mrole]').forEach((s) => (s.onfocus = () => { s.dataset.was = s.value }, s.onchange = async () => {
     // Retirer des droits se confirme (audit passe 2, N11)
     const rank: Record<string, number> = { proprietaire: 3, coproprietaire: 2, artisan: 1, lecteur: 0 }, was = s.dataset.was || s.value;
@@ -1130,3 +1165,6 @@ export async function renameHouse(id: string, name: string) {
   const { error } = await sb.rpc('rename_house', { h: id, new_name: name });
   return !error;
 }
+  // Invitations en attente d'un compte ; la table manque tant que la migration 0009 n'est pas exécutée.
+  const { data: wait } = myRole === 'proprietaire' || myRole === 'coproprietaire'
+    ? await sb!.from('pending_members').select('email,role').eq('house_id', house).gt('expires_at', new Date().toISOString()).order('created_at') : { data: null };
