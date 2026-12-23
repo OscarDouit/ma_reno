@@ -29,7 +29,7 @@ const lotDe = () => Q.lot || devinerLot(Q.t);
 export function ligneAjout() {
   if (roT()) return '';
   const p = debut(), lot = lotDe(), bad = (k) => (Q.champ === k ? ' aria-invalid="true" aria-describedby="qa-err"' : '');
-  return `<form class="qa" data-qa novalidate aria-labelledby="qa-h"><h3 id="qa-h">Ajouter une tâche</h3><div class="qag">
+  return `<form class="qa" data-qa novalidate aria-labelledby="qa-h"><h3 id="qa-h">Ajouter une tâche</h3><div class="qag${S.ro ? ' qsb' : ''}">
    <label class="qat">Intitulé<input class="f" id="qa-t" maxlength="120" autocomplete="off" placeholder="Ex. : Peinture du séjour" value="${esc(Q.t)}"${bad('t')}></label>
    <label>Durée (semaines)<input class="f" id="qa-w" type="number" min="1" max="104" inputmode="numeric" value="${esc(Q.w)}"${bad('w')}></label>
    ${S.ro ? '' : `<label>Budget (€)<input class="f" id="qa-b" type="number" min="0" step="any" inputmode="decimal" placeholder="Facultatif" value="${esc(Q.b)}"${bad('b')}></label>`}
