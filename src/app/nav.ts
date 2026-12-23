@@ -17,6 +17,7 @@ import { GRID, NXT, TODAY, TYPES } from './ref';
 import { clone, commit, del, moved, put, toast, undo, redo, wq } from './save';
 import { build3, selectRoom } from './scene3d';
 import { $, BLOBS, C, CAP, DEFMETA, S, fu, fromU, eur, levels, meta, pd, r3, roomsOf, uid, ymd } from './state';
+import { followOpens, followTxt, putFollow } from './follow';
 import { addLevel, delLevel, toolsUI } from './tools';
 import { delWall, endChain } from './walls';
 import { delItem, moveItem, rotItem, selItem } from './items';
@@ -175,7 +176,7 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
  if(S.mode==='plan'&&S.sel&&C.rooms[S.sel]&&!S.ro){
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();delRoom(S.sel)}
   const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:.01;
-  if(mv){e.preventDefault();const r=C.rooms[S.sel];held(()=>commit('',()=>put('rooms',{...r,x:r3(r.x+mv[0]*st),y:r3(r.y+mv[1]*st)}),{g:r.id,say:moved('Pièce déplacée')}))}}
+  if(mv){e.preventDefault();const r=C.rooms[S.sel];held(()=>commit('',()=>{const n={...r,x:r3(r.x+mv[0]*st),y:r3(r.y+mv[1]*st)};put('rooms',n);putFollow(r,n)},{g:r.id,say:moved('Pièce déplacée')}))}}
  if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&(e.key==='+'||e.key==='='))zoomAt(1.4);if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&e.key==='-')zoomAt(1/1.4)});
 document.addEventListener('click',e=>{
  const g=e.target.closest('[data-go],[data-task],[data-cyc],[data-new],[data-back],[data-st],[data-rt],[data-dv],[data-del],[data-room],[data-start],[data-startcal],[data-stepshide],[data-sample],[data-addup],[data-adddown],[data-copybelow],[data-picktool],[data-shbelow],[data-shrect],[data-shclear],[data-shroom],[data-shfreeze],[data-lvlgo],[data-lvldel],[data-lvldel2],[data-rdel],[data-dup],[data-editplan],[data-wipe],[data-wipe2],[data-dvadd],[data-aiadd],[data-calque],[data-tool2],[data-calok],[data-bghide],[data-bgdel],[data-bgdel2],[data-detect],[data-detstop],[data-adj],[data-okind],[data-oflip],[data-devk],[data-etab],[data-emat],[data-circ],[data-dst],[data-ddup],[data-ddel],[data-cfocus],[data-cdel],[data-cdel2],[data-csug],[data-idt],[data-eauto],[data-gotoelec],[data-pk],[data-pdev],[data-gotoplomb],[data-pmat],[data-oside],[data-opush],[data-ohinge],[data-oview],[data-ocenter],[data-ocorner],[data-odel],[data-odup],[data-pdev3]');
@@ -278,7 +279,7 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.r
  if(d.f&&S.v.k==='task'&&C.tasks[S.v.id]){const k=d.f;let v=el.value;if(['w','b','s'].includes(k))v=Math.max(k==='w'?1:0,+v||0);if(k==='t')v=v.trim()||'Sans titre';if(k==='d'&&!v){sheet();return}
   commit('Tâche modifiée',()=>put('tasks',{...C.tasks[S.v.id],[k]:v}))}
  else if(d.rf&&S.v.k==='room'&&C.rooms[S.v.id]){const k=d.rf,r=C.rooms[S.v.id];let v=el.value;if(['x','y','w','d'].includes(k)){v=r3(fu(v));if((k==='w'||k==='d')&&v<.5)v=.5}if(k==='hsp'||k==='lo'){const x=fu(v);if(!(x>=0)){sheet();return}v=r3(Math.min(8,x));if(k==='hsp'&&v<1)v=1}if(k==='plafH'){if(String(v).trim()==='')v='';else{const x=fu(v);if(!(x>=1)){sheet();return}v=r3(Math.min(8,x))}}if(k==='n')v=v.trim()||'Pièce';
-  if(k==='type'&&/^Pièce \d+$/.test(r.n))commit('Pièce modifiée',()=>put('rooms',{...r,type:v,n:TYPES[v].n.split(' /')[0]}));else commit('Pièce modifiée',()=>put('rooms',{...r,[k]:v}))}
+  if(k==='type'&&/^Pièce \d+$/.test(r.n))commit('Pièce modifiée',()=>put('rooms',{...r,type:v,n:TYPES[v].n.split(' /')[0]}));else{const n={...r,[k]:v},f=followOpens(r,n);commit('Pièce modifiée'+followTxt(f),()=>{put('rooms',n);f.ops.forEach(o=>put('openings',o))})}}
  else if(d.pf&&PL()&&S.v.k==='dev'&&C.plomb[S.v.id]){const q=C.plomb[S.v.id],k=d.pf;let v=el.type==='checkbox'?(el.checked?1:0):el.value;
   if(k==='slope')v=Math.min(5,Math.max(.5,+v||2));if(k==='vol')v=Math.max(0,Math.round(+v||0));commit('Appareil modifié',()=>put('plomb',{...q,[k]:v}))}
  else if(d.df&&S.layer==='elec'&&S.v.k==='dev'&&C.elec[S.v.id]){const q=C.elec[S.v.id],k=d.df;let v=el.value;

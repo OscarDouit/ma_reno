@@ -26,6 +26,7 @@ import { boxPick, emptyMulti, multiSvg, setMulti, toggleMulti } from './select';
 import { V } from './vars';
 import { askRoom } from './roomask';
 import { measPrevSvg } from './measfx';
+import { followMap, followOpens, followTxt } from './follow';
 import { askOverlap, overlapSvg, overlaps, slideOut, snapOut } from './overlap';
 import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideSvg, sideDragMove, sideDragEnd, wallSide } from './walls';
 
@@ -142,7 +143,7 @@ export function drawPlan(){
  {const wsD=wallsOf(cur.id).map(w=>V.drag&&V.drag.ws&&V.drag.ws[w.id]||w);o+=`<g pointer-events="none"${NET()?' opacity=".55"':''}>${bodySvg(cur.id,u,rs,wsD,undefined,undefined,undefined,V.drag&&V.drag.sh)}</g>`}
  o+=overlaySvg(u);
  const T0=Math.max(.1,5*u),EL=NET();o+=EL?`<g pointer-events="none">${wallsSvg(cur.id,u,true)}</g>`:wallsSvg(cur.id,u,false);if(!EL)o+=sideSvg(cur.id,u);o+=itemsSvg(cur.id,u,EL,'base');
- if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:V.drag&&V.drag.mode==='side'&&V.drag.os&&V.drag.os[q.id]||q,wu=wallUnder(oo);const ob=opBand(oo);o+=ob?opSvg(ob.o,u,ob.T,oo.id===S.selO?'on':''):opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,oo.id===S.selO?'on':'')}if(EL)o+='</g>';
+ if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:V.drag&&V.drag.os&&V.drag.os[q.id]||q,wu=wallUnder(oo);const ob=opBand(oo);o+=ob?opSvg(ob.o,u,ob.T,oo.id===S.selO?'on':''):opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,oo.id===S.selO?'on':'')}if(EL)o+='</g>';
  if(!EL&&show('travaux'))o+=phaseSvg(cur.id,u,q=>{const ob=opBand(q),wu=wallUnder(q);return ob?{c:ob.o,T:ob.T}:{c:q,T:Math.max(T0,(wu?+wu.t||.07:.1)+2*u)}});o+=show('structure')||EL?itemsSvg(cur.id,u,EL,'struct'):'';
  if(!EL&&show('anomalies'))o+=checkSvg(cur.id,u);
  if(!EL&&show('avancement'))o+=wfSvg(cur.id,u);
@@ -183,8 +184,11 @@ function wallsNote(lid){let p=$('#wfail');if(V.drag)return;if(!wallModel(lid).fa
  const st=$('#stage').getBoundingClientRect();p.style.left=st.left+st.width/2+'px';p.style.top=st.top+70+'px';
  p.querySelector('button')?.addEventListener('click',()=>{undo();focusPlan()});$('#stage').append(p)}
 /** Pièce déplacée ou agrandie sur une voisine : le geste est déjà enregistré ; la réponse le complète, dans la même annulation (audit passe 4, Q1). */
-function askMoved(r,mode){const h=hist[hist.length-1];
- askOverlap(r,q=>held(()=>{const c=C.rooms[r.id];if(!c)return;commit('',()=>put('rooms',{...c,x:q.x,y:q.y,w:q.w,d:q.d,...(q.okOver?{okOver:true}:{})}));
+function askMoved(r,mode,f){const h=hist[hist.length-1];
+ askOverlap(r,q=>held(()=>{const c=C.rooms[r.id];if(!c)return;const n={...c,x:q.x,y:q.y,w:q.w,d:q.d,...(q.okOver?{okOver:true}:{})};
+   // les ouvertures repartent de leur place d'avant le geste : sur la voisine chevauchée, elles changeraient de mur
+   const to={...f.all,...Object.fromEntries(followOpens(f.r0,n,f.all).ops.map(o=>[o.id,o]))};
+   commit('',()=>{put('rooms',n);for(const o of Object.values(to)){const z=C.openings[o.id];if(z&&f.all[o.id]&&(z.x!==o.x||z.y!==o.y))put('openings',{...z,x:o.x,y:o.y})}});
    if(hist[hist.length-2]===h)h.push(...hist.pop())}),
   ()=>{if(hist[hist.length-1]===h)undo()},{fix:mode==='move'?slideOut(r):snapOut(r),later:true})}
 /** Mètres par pixel écran. */
@@ -217,7 +221,7 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=nu
     S.sel=id;S.v={k:'room',id};held(()=>commit('',()=>put('rooms',R)));askRoom(id)};
    const r={...d.r,ph:newPh()};delete r.id;
    if(overlaps({...r,id:'_new'}).length){V.ovPend={...r,id:'_new'};askOverlap({...r,id:'_new'},q=>{V.ovPend=null;const z={...q};delete z.id;make(z)},()=>{V.ovPend=null;drawPlan()});drawPlan()}else make(r)}else drawPlan()}
- else{const ch=['x','y','w','d'].some(k=>d.r[k]!==d.o[k]);if(ch&&C.rooms[d.id]){const r={...C.rooms[d.id],x:d.r.x,y:d.r.y,w:d.r.w,d:d.r.d},ask=!r.okOver&&overlaps(r).length>0;{const n=d.mode==='move'?'Pièce déplacée':'Pièce redimensionnée';commit(ask?'':n,()=>put('rooms',r),{label:n})}if(ask)askMoved(r,d.mode)}else renderAll()}}
+ else{const ch=['x','y','w','d'].some(k=>d.r[k]!==d.o[k]);if(ch&&C.rooms[d.id]){const r={...C.rooms[d.id],x:d.r.x,y:d.r.y,w:d.r.w,d:d.r.d},ask=!r.okOver&&overlaps(r).length>0;{const n=d.mode==='move'?'Pièce déplacée':'Pièce redimensionnée',f=followOpens(C.rooms[d.id],r);if(ask)d.f={r0:C.rooms[d.id],all:{...C.openings}};commit(ask?'':n+followTxt(f),()=>{put('rooms',r);f.ops.forEach(o=>put('openings',o))},{label:n})}if(ask)askMoved(r,d.mode,d.f)}else renderAll()}}
 /** Le doigt est-il sur l'élément déjà sélectionné (ou sur une de ses poignées) ? Même ordre de priorité que `press`. */
 function isHeld(e,p){const t=e.target,on=(sel,k,id)=>{const x=t.closest(sel);return x&&x.dataset[k]===id};
  if(S.mpick)return false;if(t.closest('[data-h],[data-ih],[data-wh]'))return true;
@@ -347,6 +351,7 @@ $('#plan').addEventListener('pointermove',e=>{
   if(k.includes('e'))r.w=r3(Math.max(M,x-o.x));
   if(k.includes('n')){const ny=Math.min(y,o.y+o.d-M);r.y=ny;r.d=r3(o.y+o.d-ny)}
   if(k.includes('s'))r.d=r3(Math.max(M,y-o.y))}
+ if(C.rooms[V.drag.id])V.drag.os=followMap(C.rooms[V.drag.id],{...C.rooms[V.drag.id],x:r.x,y:r.y,w:r.w,d:r.d});
  drawPlan()});
 $('#plan').addEventListener('pointerup',pUp);
 $('#plan').addEventListener('pointercancel',e=>{cancelDrag(false);pUp(e)});
