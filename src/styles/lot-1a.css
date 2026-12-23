@@ -1,1 +1,14 @@
-/* Correctifs de la passe 4, lot 1A : vos règles de style ici, pas dans styles.css. */
+/* Lot 1A (Q2, Q3, Q4, Q9) : état d'enregistrement et question avant d'annuler le changement de l'autre. */
+/* Hors ligne ou non enregistré : l'état s'écrit aussi en toutes lettres là où la pastille se réduit à un point. */
+@media(max-width:860px){
+ .svst[data-st=offline]:not([data-ex]),.svst[data-st=err]:not([data-ex]){width:auto;padding:0 10px;flex:none}
+ .svst[data-st=offline]:not([data-ex]) #svtxt,.svst[data-st=err]:not([data-ex]) #svtxt{display:inline!important;overflow:hidden;text-overflow:ellipsis}
+}
+/* Copie de l’appareil affichée, la base arrive */
+.svst[data-st=sync] i{background:var(--tape)}
+/* Question avant d'annuler ce que l'autre a changé */
+.undoask{position:fixed;z-index:60;left:50%;top:max(72px,14vh);transform:translateX(-50%);width:min(480px,calc(100vw - 24px));box-sizing:border-box;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:16px;padding:18px 20px;box-shadow:0 18px 50px rgb(0 0 0/.28)}
+.undoask h3{margin:0 0 8px;font-size:17px}
+.undoask p{margin:0 0 16px;font-size:15px;line-height:1.45}
+.undoask div{display:flex;flex-wrap:wrap;gap:8px}
+.undoask .b{min-height:44px;flex:1 1 180px;width:auto;margin:0;padding:0 12px}
