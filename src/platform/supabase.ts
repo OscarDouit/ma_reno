@@ -11,9 +11,26 @@ const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 export const sb: SupabaseClient | null =
   URL_ && KEY ? createClient(URL_, KEY, { auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: true } }) : null;
 
+/** E-mail du compte gardé sur l'appareil, lu sans réseau ; null si personne n'est connecté. */
+export function storedEmail(): string | null {
+  try {
+    return JSON.parse(localStorage.getItem((sb!.auth as any).storageKey) ?? 'null')?.user?.email ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export const COLLS = ['levels', 'rooms', 'tasks', 'openings', 'elec', 'circuits', 'plomb', 'walls', 'items', 'meta'] as const;
 /** Identifiant de cet onglet : on ignore l'écho de nos propres écritures. */
 const CLIENT = Math.random().toString(36).slice(2, 12);
+
+/** Attend `ms`, ou moins si le réseau revient avant. */
+export const pause = (ms: number) =>
+  new Promise<void>((r) => {
+    const fin = () => { clearTimeout(t); globalThis.removeEventListener?.('online', fin); r(); };
+    const t = setTimeout(fin, ms);
+    globalThis.addEventListener?.('online', fin);
+  });
 
 type Err = Error & { code?: string };
 const err = (code: string, msg: string): Err => Object.assign(new Error(msg), { code });
@@ -38,6 +55,31 @@ export function houseDb(house: string, client: SupabaseClient = sb!): Database &
   const subs = new Map<string, Set<(fromCache: boolean) => void>>();
   const cacheKey = (coll: string) => `cache/${house}/${coll}`;
 
+  // Changements reçus ou enregistrés, dans l'ordre : une lecture commencée avant eux ne doit pas les effacer.
+  let clock = 0;
+  const changes = new Map<string, Map<string, { n: number; data: Json | null }>>(); // coll -> id
+  function change(coll: string, id: string, data: Json | null) {
+    if (!changes.has(coll)) changes.set(coll, new Map());
+    changes.get(coll)!.set(id, { n: ++clock, data });
+    const m = cache.get(coll);
+    if (!m) return; // pas encore lue : appliqué à la fin de la lecture
+    if (data) m.set(id, data);
+    else m.delete(id);
+  }
+  function replay(coll: string, m: Map<string, Json>, since: number) {
+    changes.get(coll)?.forEach(({ n, data }, id) => {
+      if (n <= since) return;
+      if (data) m.set(id, data);
+      else m.delete(id);
+    });
+    return m;
+  }
+  /** Sans session valable, la base répondrait « rien » ou « interdit » au lieu de « reconnectez-vous ». */
+  async function signedIn() {
+    const r = await client.auth?.getSession();
+    if (r && !r.data.session) throw r.error ? err('unavailable', r.error.message) : err('session_expired', 'pas de session');
+  }
+
   const emit = (coll: string, fromCache: boolean) => subs.get(coll)?.forEach((fn) => fn(fromCache));
   const store = (coll: string) => {
     const m = cache.get(coll);
@@ -49,12 +91,15 @@ export function houseDb(house: string, client: SupabaseClient = sb!): Database &
     pendingEmit.add(coll);
     queueMicrotask(() => {
       pendingEmit.delete(coll);
-      emit(coll, false);
+      if (!cache.has(coll)) return;
+      emit(coll, !fresh.has(coll));
       store(coll);
     });
   };
 
   async function fetchColl(coll: string) {
+    await signedIn();
+    const since = clock;
     const m = new Map<string, Json>();
     for (let from = 0; ; from += 1000) {
       const { data, error } = await client
@@ -69,7 +114,7 @@ export function houseDb(house: string, client: SupabaseClient = sb!): Database &
       for (const r of data ?? []) if (r.data) m.set(r.id, r.data as Json);
       if (!data || data.length < 1000) break;
     }
-    cache.set(coll, m);
+    cache.set(coll, replay(coll, m, since));
     fresh.add(coll);
     emit(coll, false);
     store(coll);
@@ -82,7 +127,7 @@ export function houseDb(house: string, client: SupabaseClient = sb!): Database &
         // D'abord la copie de l'appareil (affichage immédiat, hors ligne), puis le serveur.
         const local = await idb.get<Record<string, Json>>('docs', cacheKey(coll)).catch(() => undefined);
         if (local && !fresh.has(coll)) {
-          cache.set(coll, new Map(Object.entries(local)));
+          cache.set(coll, replay(coll, new Map(Object.entries(local)), 0));
           emit(coll, true);
         }
         for (let i = 0; ; i++) {
@@ -90,8 +135,8 @@ export function houseDb(house: string, client: SupabaseClient = sb!): Database &
             await fetchColl(coll);
             return;
           } catch (e) {
-            if ((e as Err).code !== 'unavailable' || i > 50) throw e;
-            await new Promise((r) => setTimeout(r, Math.min(15000, 800 * 2 ** i)));
+            if ((e as Err).code !== 'unavailable') throw e;
+            await pause(Math.min(15000, 800 * 2 ** i));
           }
         }
       })());
@@ -109,10 +154,7 @@ export function houseDb(house: string, client: SupabaseClient = sb!): Database &
       .on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: 'house_id=eq.' + house }, (p: any) => {
         const r = p.new;
         if (!r || !r.coll || r.client === CLIENT) return;
-        const m = cache.get(r.coll) ?? new Map<string, Json>();
-        cache.set(r.coll, m);
-        if (r.deleted || !r.data) m.delete(r.id);
-        else m.set(r.id, r.data);
+        change(r.coll, r.id, r.deleted || !r.data ? null : r.data);
         emitSoon(r.coll);
       })
       .subscribe((status) => {
@@ -133,13 +175,11 @@ export function houseDb(house: string, client: SupabaseClient = sb!): Database &
   }
 
   async function write(coll: string, id: string, data: Json | null) {
-    const m = cache.get(coll) ?? new Map<string, Json>();
-    cache.set(coll, m);
-    if (data) m.set(id, data);
-    else m.delete(id);
-    store(coll);
+    // La copie de l'appareil ne contient que ce que la base a : ce qui attend est gardé à part, dans la file de save.ts.
+    const since = clock;
     let error: any;
     try {
+      await signedIn();
       ({ error } = await client
         .from('docs')
         .upsert({ house_id: house, coll, id, data, deleted: !data, client: CLIENT }, { onConflict: 'house_id,coll,id' }));
@@ -152,8 +192,21 @@ export function houseDb(house: string, client: SupabaseClient = sb!): Database &
       if (e.code === 'invalid_argument') fetchColl(coll).catch(() => {});
       throw e;
     }
+    // Un autre a écrit le même élément pendant l'envoi : seule la base sait qui est passé en dernier.
+    if ((changes.get(coll)?.get(id)?.n ?? 0) > since) fetchColl(coll).catch(() => {});
+    else {
+      change(coll, id, data);
+      if (cache.has(coll)) store(coll);
+    }
     if (coll === 'meta' && id === 'house' && data && typeof data.name === 'string' && data.name.trim())
       client.from('houses').update({ name: data.name.trim().slice(0, 80) }).eq('id', house).then(() => {}, () => {});
+  }
+
+  async function read(coll: string, id: string): Promise<Json | null> {
+    await signedIn();
+    const { data, error } = await client.from('docs').select('data').eq('house_id', house).eq('coll', coll).eq('id', id).eq('deleted', false).limit(1);
+    if (error) throw mapError(error);
+    return (data?.[0]?.data as Json) ?? null;
   }
 
   const split = (path: string) => {
@@ -181,6 +234,7 @@ export function houseDb(house: string, client: SupabaseClient = sb!): Database &
       return {
         set: (data) => write(coll, id, data),
         delete: () => write(coll, id, null),
+        read: () => read(coll, id),
         onSnapshot(next, error) {
           return subscribe(coll, (fromCache) => {
             const v = cache.get(coll)?.get(id);

@@ -20,7 +20,7 @@ import { toolsUI } from './tools';
 import { WT, wallOpens, wallUnder, wallsOf, wlen } from './walls';
 import { V } from './vars';
 import * as TX from './tex';
-import { underRoof, roofGeomC, rwColIn, rwColOut, roofDrawn } from './roof';
+import { roofOnce, underRoof, roofGeomC, rwColIn, rwColOut, roofDrawn } from './roof';
 import { RMATS, atticH, matCol, roofGeom, roofMat, roofTei, roofWins, winCorners } from './roof';
 
 export const G3={ok:true};
@@ -29,6 +29,9 @@ export function init3(){
  try{
   const el=$('#three');G3.r=new THREE.WebGLRenderer({antialias:true,alpha:true});G3.r.setPixelRatio(Math.min(2,devicePixelRatio||1));
   G3.r.shadowMap.enabled=true;G3.r.shadowMap.type=THREE.PCFSoftShadowMap;
+  // ombres figées : recalculées seulement quand la maquette, la lumière ou un repère change (shadows3), pas à chaque image (audit passe 4, Q22)
+  G3.r.shadowMap.autoUpdate=false;G3.r.shadowMap.needsUpdate=true;
+  G3.r.domElement.addEventListener('webglcontextrestored',()=>{shadows3();render3()});
   // rendu identique au prototype (three r128) : couleurs non converties, intensités ×π
   THREE.ColorManagement.enabled=false;G3.r.outputColorSpace=THREE.LinearSRGBColorSpace;el.appendChild(G3.r.domElement);
   G3.sc=new THREE.Scene();G3.cam=new THREE.PerspectiveCamera(FOV,1,.1,3000);
@@ -243,7 +246,7 @@ export const markSvg=(k,w=64,h=80)=>`<svg xmlns="http://www.w3.org/2000/svg" vie
 /* Repères en volume : géométries partagées (gardées entre deux reconstructions), textures SVG pour la face du panneau et le drapeau. */
 const GEO={},MKT={};
 const geo=(k,f)=>{if(!GEO[k]){GEO[k]=f();GEO[k].userData.keep=1}return GEO[k]};
-function svgMat(k,svg,o={}){if(MKT[k])return MKT[k];const t=new THREE.TextureLoader().load('data:image/svg+xml,'+encodeURIComponent(svg),()=>render3());
+function svgMat(k,svg,o={}){if(MKT[k])return MKT[k];const t=new THREE.TextureLoader().load('data:image/svg+xml,'+encodeURIComponent(svg),()=>{shadows3();render3()});
  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return MKT[k]=new THREE.MeshStandardMaterial({map:t,alphaTest:.4,roughness:.6,...o})}
 // pictogramme « travaux » (ouvrier à la pelle) dessiné dans le triangle jaune : boîte 100 × 87 = triangle intérieur
 const SIGN_PICTO='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 87" width="800" height="696"><g fill="#141414" stroke="#141414" stroke-linecap="round" stroke-linejoin="round"><circle cx="41" cy="33" r="6" stroke="none"/><path d="M42 42 47.5 56" stroke-width="8" fill="none"/><path d="M47 56 41.5 65 39 74M47 56 53 65 53.5 74" stroke-width="5.5" fill="none"/><path d="M43.5 45 51 52.5 57.5 57" stroke-width="4.2" fill="none"/><path d="M49 48.5 63 62.5" stroke-width="2.4" fill="none"/><path d="M60.5 60.5 68 63 66 70.5 58.5 67Z" stroke-width="1"/><path d="M60 74Q62 62 71 60.5Q79.5 60 81.5 74Z" stroke="none"/><path d="M19 73.2H81.5V76.8H19Z" stroke="none"/></g></svg>';
@@ -374,7 +377,7 @@ function slab(sd,t,h,y0,yc,m,rid){if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UB
 /** Texture de couverture dessinée (canvas) : rangs d'ardoises ou de tuiles selon la forme, joints du zinc, nervures du bac acier…
    Renvoie { m (matériau), W, H (taille d'un motif en mètres) }. */
 const RTX={};
-function roofTex(k,col){const key=k+col;if(RTX[key])return RTX[key];
+export function roofTex(k,col){const key=k+col;if(RTX[key])return RTX[key];
  const fam=/^ard/.test(k)?'ard':/^tuilep/.test(k)?'plate':k==='tcanal'?'canal':/^t/.test(k)?'meca':k;
  const D={ard:[.25,.16,4,6],plate:[k==='tuilepg'?.22:.17,k==='tuilepg'?.14:.1,5,8],canal:[.2,.38,5,3],meca:[.22,.34,5,3],zinc:[.5,1,2,1],bac:[.25,1,4,1],chaume:[1,1,1,1],vegetal:[1,1,1,1],membrane:[1,1,1,1]}[fam]||[1,1,1,1];
  const [cw,rh,nc,nr]=D,W=cw*nc,H=rh*nr;
@@ -424,11 +427,14 @@ function skinMesh(SK){const F=facNow(),tx=facTex(F.k,F.t),pos=[],uv=[];
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
  const o=new THREE.Mesh(g,tx.m);o.receiveShadow=true;G3.grp.add(o)}
 let roofInit=false;
-export function build3(fit){
+/** Reconstruit la maquette ; le toit y est vérifié une seule fois (roofOnce). */
+export function build3(fit){return roofOnce(()=>buildAll(fit))}
+function buildAll(fit){
  // Première 3D sans toiture dessinée : toit masqué, on voit les pièces (audit passe 2, N20) ; le bouton Toit le remet
  if(!roofInit){roofInit=true;if(!roofDrawn()&&S.roof){S.roof=false;queueMicrotask(()=>import('./tools').then(m=>m.toolsUI()))}}
  if(!G3.r||S.mode!=='3d')return;
  IB.clear();while(G3.grp.children.length){const c=G3.grp.children.pop();c.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose()})}
+ shadows3();
  const E=elevs(),L=levels(),V=visLevels();if(!Object.keys(C.rooms).length&&!Object.keys(C.walls||{}).length){render3();return}
  // vue éclatée : avec tous les niveaux (ou plusieurs), les étages s'écartent ; sur un seul niveau, elle montre les détails
  const top=V[V.length-1],det=S.detail&&!N3()&&v3set().length>0,stack=S.explode&&v3set().length!==1,gap=stack?3.4:0;
@@ -491,7 +497,16 @@ export function build3(fit){
  render3();
 }
 /** Vue de dessus : caméra à la verticale, nord en haut comme sur le plan (pas de perspective : un carré reste carré). */
-export function render3(){if(!G3.r||S.mode!=='3d')return;faceMarks();G3.r.render(G3.sc,G3.cam);labels3()}
+export function render3(){if(!G3.r||S.mode!=='3d'||G3.hold)return;faceMarks();markShadows();G3.r.render(G3.sc,G3.cam);labels3();REST.f?.()}
+/** Prévenu après chaque image : la visite se prépare quand la 3D ne bouge plus (walk.ts). G3.hold : construire sans dessiner. */
+export const REST={f:null};
+/** Les ombres seront recalculées à la prochaine image. */
+export function shadows3(){if(G3.r)G3.r.shadowMap.needsUpdate=true}
+/** Les panneaux et fanions tournent avec la caméra, donc leur ombre aussi : elle est remise à jour une fois, quand la vue s'arrête. */
+let markT=0;
+function markShadows(){clearTimeout(markT);const M=G3.marks||[];
+ if(G3.r.shadowMap.needsUpdate||G3.r.shadowMap.autoUpdate){for(const g of M)g.userData.sh=g.rotation.y;return}
+ if(M.some(g=>Math.abs(g.rotation.y-g.userData.sh)>1e-4))markT=setTimeout(()=>{shadows3();render3()},180)}
 export function labels3(){
  const bx=$('#labels');if(S.mode!=='3d'||!G3.r||S.walk){bx.innerHTML='';return}
  const E=elevs(),V=visLevels(),W=bx.clientWidth,H=bx.clientHeight;let show=[];
