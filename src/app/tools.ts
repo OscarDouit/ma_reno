@@ -11,7 +11,7 @@ import { OK, opIcon, opens } from './openings';
 import { pl, renderAll, sheet } from './panels';
 import { Z, ZMIN, drawPlan, fitPlan, ovCol, pshow, zoomAt } from './plan';
 import { DK, NET, PK, PL, dIcon, dKind, pdevs, plive } from './plomb';
-import { commit, del, put } from './save';
+import { commit, del, placeToast, put } from './save';
 import { CND, MARK, N3, markSvg, PCOL, PNAME, build3, foc3, v3set, visLevels } from './scene3d';
 import { TYPES } from './ref';
 import { roomCat } from './derive';
@@ -138,13 +138,14 @@ export function toolsUI(){
   // la liste dépliée ne doit pas sortir de la vue : on la limite à la place au-dessus de la barre (elle défile au-delà)
   const lp=t.querySelector('.lgp');if(lp){const top=t.getBoundingClientRect().top,b=lp.parentElement.getBoundingClientRect().top;lp.style.maxHeight=Math.max(120,b-top-18)+'px'}
  }
+ placeToast();
 }
 export function addLevel(dir){const L=levels(),id=uid('l');let o,n,h=2.5,ground=false;
  if(!L.length){o=1;n='Rez-de-chaussée';h=2.6;ground=true}
  else if(dir>0){o=L[L.length-1].o+1;const g=L.find(x=>x.ground)||L[0],above=L.filter(l=>l.o>g.o).length;n=above?`Étage ${above+1}`:'Étage'}
  else{o=L[0].o-1;n='Sous-sol';h=2.2}
  S.lvl=id;S.sel=null;S.tool='draw';S.v={k:'home'};
- commit('Niveau ajouté',()=>put('levels',{id,n,h,o,ground}))}
+ commit(L.length?'Niveau ajouté':'',()=>put('levels',{id,n,h,o,ground}))}
 
 /** Ajoute ou retire un niveau affiché en calque dans le plan. */
 function togOverlay(id){const s=pshow();S.planShow=s.includes(id)?s.filter(x=>x!==id):[...s,id];toolsUI();drawPlan()}

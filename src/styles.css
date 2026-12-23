@@ -269,9 +269,9 @@ label.b{display:inline-flex;align-items:center;justify-content:center}
 .mod b{font-size:14px}.mod span{flex:1;overflow:hidden;word-break:break-word;hyphens:auto}.mod em{font-style:normal;color:#61646d}
 .mod.id{width:96px;background:#16171b;color:#fff;box-shadow:none;cursor:pointer}.mod.id em{color:#ffd23f;font-weight:700}
 #toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--paper);border-radius:12px;padding:6px 6px 6px 16px;display:none;align-items:center;gap:10px;z-index:20;font-size:15px;white-space:nowrap;max-width:calc(100vw - 24px)}
-@media(min-width:861px){#toast{left:16px;transform:none;bottom:126px;max-width:min(560px,calc(100% - 472px))}}
+@media(min-width:861px){#toast{left:calc((100% - 440px)/2);transform:translateX(-50%);bottom:126px;max-width:440px}#toast.wtoast{left:auto;right:24px;bottom:24px;transform:none}}
 @media(max-width:860px){#toast{bottom:calc((100dvh - 52px)*.45 + 26px)}.tall #toast{bottom:calc((100dvh - 52px)*.78 + 26px)}}
-#toast.on{display:flex}
+#toast.on{display:grid;grid-template-columns:minmax(0,1fr) auto}
 #toast span{overflow:hidden;padding:8px 0;white-space:normal;line-height:1.35}
 #toast button{background:transparent;border:0;color:light-dark(#ff7a45,#c2410c);font-weight:800;min-height:40px;padding:0 10px}
 #toast button[hidden]{display:none}
@@ -948,3 +948,7 @@ body.phone .app.dos .sheet{padding-top:0}
 .kpi.kenv{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}.kenv .kin{color:var(--ink);font-size:inherit;display:flex;align-items:center;gap:6px;margin:6px 0 2px}.kenv .kin input{font-size:20px;font-weight:700;min-height:42px;padding:0 10px}.kenv .kin i{font-style:normal;font-weight:700;font-size:20px}
 /* Barre d'outils serrée (fenêtre étroite) : on resserre avant d'effacer un libellé (audit passe 2, N3) */
 .tz-dock.tight{gap:5px;max-width:calc(100% - 84px)}.tz-dock.tight .grp button{padding:0 8px;font-size:14px;gap:5px}
+/* Pièces qui se chevauchent (audit passe 2, N4) */
+.ovpop{position:fixed;z-index:60;transform:translateX(-50%);width:min(420px,calc(100vw - 24px));background:var(--paper);border:1.5px solid var(--bad);border-radius:14px;box-shadow:0 12px 32px #0003;padding:14px 16px}
+.ovpop p{margin:0 0 10px;font-size:14.5px;line-height:1.45}.ovb{display:flex;flex-wrap:wrap;gap:8px}.ovb .b{margin:0}
+.banner.ovwarn{background:color-mix(in srgb,var(--bad) 9%,var(--paper));border:1px solid color-mix(in srgb,var(--bad) 40%,transparent);color:var(--ink)}

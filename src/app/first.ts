@@ -41,7 +41,7 @@ document.addEventListener('click', (e) => {
     const k = meta().proj === p.dataset.proj ? '' : p.dataset.proj;
     commit('', () => put('meta', { ...meta(), id: 'house', proj: k }));
     p.parentElement.querySelectorAll('[data-proj]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.proj === k)));
-    if (k) toast(`Projet : ${PROJ[k].n.toLowerCase()}. ${k === 'agrandir' ? 'L\'extension se dessinera dans « Après travaux ».' : 'Les conseils s\'adaptent.'}`, true);
+    if (k) toast(`Projet : ${PROJ[k].n.toLowerCase()}. ${k === 'agrandir' ? 'L\'extension se dessinera dans « Après travaux ».' : 'Les conseils s\'adaptent.'}`, false);
     return;
   }
   const c = e.target.closest?.('[data-flot]');

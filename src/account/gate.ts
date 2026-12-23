@@ -470,7 +470,7 @@ function exampleCard() {
 function card(h: Summary, signedIn = true) {
   const own = h.role === 'proprietaire', dev = isLocalId(h.id);
   const done = h.tasks ? (h.tasks_done / h.tasks) * 100 : 0, doing = h.tasks ? (h.tasks_doing / h.tasks) * 100 : 0;
-  const facts = [h.rooms ? plural(h.rooms, 'pièce') : 'Aucune pièce', h.area ? `${(+h.area).toLocaleString('fr-FR')} m²` : '', h.levels > 1 ? plural(h.levels, 'niveau').replace('niveaus', 'niveaux') : '']
+  const facts = [h.rooms ? plural(h.rooms, 'pièce') : 'Aucune pièce', h.area ? `<span title="Surface tracée, murs compris. Sur le plan, chaque pièce est mesurée murs déduits : le total y est un peu plus petit.">environ ${Math.round(+h.area).toLocaleString('fr-FR')} m²</span>` : '', h.levels > 1 ? plural(h.levels, 'niveau').replace('niveaus', 'niveaux') : '']
     .filter(Boolean).join(' · ');
   return `<article class="hcard" data-id="${esc(h.id)}">
    <button class="hthumb" data-open aria-label="Ouvrir ${esc(h.name)}">${thumb(h.plan ?? [])}</button>

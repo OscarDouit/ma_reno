@@ -37,6 +37,7 @@ import { seen, stepsBlock } from './steps';
 import { afterPhoneSheet, measReview, phoneSheet } from './phone';
 import { vBudgetWide, vPlanningWide, widePage } from './wide';
 import { projPick, vFirst } from './first';
+import { overlaps, snapOut } from './overlap';
 import { tip, vGloss } from './gloss';
 import { V } from './vars';
 import { vWall, vSide } from './walls';
@@ -147,6 +148,7 @@ export const planSet=k=>k==='neuf'||k==='demol'?{ph:k}:{ph:'garde',cond:k==='rie
 export function vRoomPlan(r){const pv=planOf(r);
  return`${back('Plan')}<p class="kick">${esc(lvlName(r.lvl))} · ${m2(area(r))}</p>
  <input class="tt" id="r-n" data-rf="n" value="${esc(r.n)}" aria-label="Nom de la pièce">
+ ${(()=>{if(r.okOver||S.ro)return'';const ov=overlaps(r);if(!ov.length)return'';const n=[...new Set(ov.map(z=>z.o.n))].join(', '),f=snapOut(r);return`<div class="banner ovwarn" role="alert"><b>Chevauche ${esc(n)}</b> : la surface et le dossier comptent deux fois la zone commune.<div class="row2" style="margin-top:8px">${f?`<button class="b s p" data-ovfix="${esc(r.id)}">Coller contre ${esc(ov[0].o.n)}</button>`:''}<button class="b s" data-ovkeep="${esc(r.id)}">C'est voulu (mezzanine…)</button></div></div>`})()}
  <div class="pills">${pillL('Type','fset',Object.entries(TYPES).map(([k,t])=>['rf:type:'+k,esc(t.n),t.c]),'rf:type:'+r.type)}</div>
  ${isPoly(r)?`<p class="note" style="margin:14px 0 0">Pièce de forme libre (${m2(area(r))}). Faites-la glisser pour la déplacer.</p><button class="b s" style="margin-top:8px" data-rrect="${esc(r.id)}">Redevenir un rectangle</button>`:`
  <div class="dimr"><label>Largeur${uin(`min="${toU(.5)}" data-rf="w" aria-label="Largeur"`,toU(r.w))}</label><span class="dimx" aria-hidden="true">×</span><label>Profondeur${uin(`min="${toU(.5)}" data-rf="d" aria-label="Profondeur"`,toU(r.d))}</label><span class="dimeq">= <b>${m2(area(r))}</b></span></div>`}

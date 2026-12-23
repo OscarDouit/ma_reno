@@ -5,9 +5,12 @@
    et les portes et fenêtres posées sur ce mur se déplacent avec lui. */
 import { C, S, esc, isPoly, roomsOf } from './state';
 import { opens } from './openings';
+import { area as net } from './derive';
 
 const EPS = .06;
 const area = (q) => (+q.w) * (+q.d);
+// Surfaces annoncées = celles du plan (murs déduits) ; la mesure ne change que l'écart de surface tracée (audit passe 2, N5).
+const sur = (q, nq) => `${f1(net(q))} → ${f1(net(q) + area(nq) - area(q))}`;
 const f1 = (n) => (+n).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 
 /** Calcule les changements sans rien écrire. */
@@ -35,9 +38,9 @@ export function measEffect(r, m) {
   const side = k === 'w' ? (d > 0 ? 'vers la droite' : 'vers la gauche') : (d > 0 ? 'vers le bas du plan' : 'vers le haut du plan');
   const cm = Math.round(Math.abs(d) * 100);
   const txt = [];
-  txt.push(`${esc(r.n)} : ${f1(area(r))} → ${f1(area(rooms[0]))} m².`);
+  txt.push(`${esc(r.n)} : ${sur(r, rooms[0])} m².`);
   if (cm) txt.push(`Le mur ${near.length ? 'entre ' + esc(r.n) + ' et ' + near.map((x) => esc(x.q.n)).join(', ') : 'de ' + esc(r.n)} se décale de ${cm} cm ${side}.`);
-  for (const { q, nq } of near) txt.push(`${esc(q.n)} : ${f1(area(q))} → ${f1(area(nq))} m².`);
+  for (const { q, nq } of near) txt.push(`${esc(q.n)} : ${sur(q, nq)} m².`);
   txt.push(ops.length ? `${ops.length} ouverture${ops.length > 1 ? 's suivent' : ' suit'} le mur.` : 'Aucune porte ni fenêtre déplacée.');
   return { r, m, d, rooms, ops, txt };
 }

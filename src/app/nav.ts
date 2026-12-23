@@ -30,6 +30,8 @@ import { V } from './vars';
 export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'},dossier:{mode:'plan',v:'dossier'}};
 export function go(name,push=true){
  S.confirm=null;
+ // Le message de l'écran précédent ne suit pas l'utilisateur dans un autre onglet (audit passe 2, N6).
+ if(Date.now()-(V.tAt||0)>400)$('#toast').classList.remove('on');
  if(name==='gloss'){document.getElementById('tippop')?.remove();S.v={k:'gloss',from:S.v.k==='gloss'?S.v.from:{...S.v}};sheet();$('#sheet').scrollTop=0;return}
  if(name==='fiche'){S.mode='plan';S.v={k:'fiche'};renderAll();$('#sheet').scrollTop=0;return}
  const t=VIEWS[name]||VIEWS.plan,was=S.mode;S.sec=VIEWS[name]?name:'plan';S.mode=(name==='planning'||name==='budget')&&isWide()?S.mode:t.mode;S.v={k:t.v};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';

@@ -147,7 +147,7 @@ function vMeas(id, k) {
   const plan = k === 'w' ? r.w : r.d;
   return `<div class="pcard"><p class="kick">${esc(r.n)} · ${k === 'w' ? 'largeur' : 'profondeur'}</p><h2>Noter la mesure réelle</h2>
   <form class="pform" data-pmform data-id="${esc(id)}" data-k="${k}" data-plan="${plan}">
-   <div class="pmes"><div><small>Sur le plan</small><b>${mFmt(plan)}</b></div><span aria-hidden="true">→</span><label><small>Mesuré (${unit()})</small><input class="f" name="v" inputmode="decimal" placeholder="${toU(plan)}" autocomplete="off" required autofocus></label></div>
+   <div class="pmes"><div><small>Sur le plan (${unit()})</small><b>${toU(plan).toLocaleString('fr-FR')}</b></div><span aria-hidden="true">→</span><label><small>Mesuré (${unit()})</small><input class="f" name="v" inputmode="decimal" placeholder="${toU(plan)}" autocomplete="off" required autofocus></label></div>
    <p class="pdiff" aria-live="polite"></p>
    <label class="pfile"><span aria-hidden="true">📷</span><span><b>Photo du mètre</b><small>Facultatif · utile pour vérifier plus tard</small></span><input type="file" name="f" accept="image/*" capture="environment" hidden></label>
    <button class="b p w pbigbtn" type="submit">Enregistrer la mesure</button>

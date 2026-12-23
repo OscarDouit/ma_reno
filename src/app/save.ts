@@ -55,7 +55,14 @@ export function histUi(){const h=document.getElementById('hist');if(!h)return;h.
  document.getElementById('hundo').disabled=!hist.length;document.getElementById('hredo').disabled=!redoSt.length}
 V.tt=undefined;const TOAST_MS=9000;
 /** Message d'action : 9 s, en pause tant que la souris ou le clavier est dessus. */
-export function toast(m,u=true){$('#tmsg').textContent=m;$('#undo').hidden=!u;$('#toast').classList.add('on');armToast()}
+export function toast(m,u=true){$('#tmsg').textContent=m;$('#undo').hidden=!u;$('#toast').classList.add('on');V.tAt=Date.now();placeToast();armToast()}
+/** Place le message au-dessus de la barre d'outils (et de toute sous-barre ouverte), centré sur la zone de travail ;
+    sur les pages pleine largeur, en bas à droite (audit passe 2, N6). Téléphone et tablette en portrait : règles CSS. */
+export function placeToast(){const t=$('#toast');if(!t.classList.contains('on'))return;t.style.left=t.style.bottom=t.style.right=t.style.maxWidth='';t.classList.remove('wtoast');
+ if(S.phone||innerWidth<861)return;const st=$('#stage').getBoundingClientRect();
+ if(!st.width||document.querySelector('.app.wide')){t.classList.add('wtoast');return}
+ let top=st.bottom-14;for(const e of document.querySelectorAll('#tools .tz-dock .grp,#tools .tz-okp,#tools .scrub,#tools .okp,#hint>*')){const r=e.getBoundingClientRect();if(r.width&&r.height&&r.top>st.top+st.height*.4&&getComputedStyle(e).visibility!=='hidden')top=Math.min(top,r.top)}
+ t.style.maxWidth=Math.min(440,st.width-32)+'px';t.style.left=(st.left+st.width/2)+'px';t.style.bottom=Math.round(innerHeight-top+10)+'px'}
 function armToast(){clearTimeout(V.tt);V.tt=setTimeout(()=>{const t=$('#toast');if(t.matches(':hover,:focus-within'))return armToast();t.classList.remove('on')},TOAST_MS)}
 
 V.pendingSnap=null,V.rq=0;

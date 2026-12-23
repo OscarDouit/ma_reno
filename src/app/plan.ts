@@ -26,20 +26,26 @@ import { boxPick, emptyMulti, multiSvg, setMulti, toggleMulti } from './select';
 import { V } from './vars';
 import { askRoom } from './roomask';
 import { measPrevSvg } from './measfx';
+import { askOverlap, overlapSvg, overlaps } from './overlap';
 import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideSvg, sideDragMove, sideDragEnd, wallSide } from './walls';
 
 V.drag=null,V.vbP=[-2,-2,16,12];export const Z={k:1,cx:0,cy:0,free:false},PTR=new Map();V.pinch=null,V.space=false,V.overPlan=false;export const ZMIN=.25,ZMAX=40;
 // calque : image de fond du niveau, positionnée en mètres
 export function curBg(any){const l=C.levels[S.lvl],b=l&&l.bg;if(!b||!b.url||!(b.iw>0)||(S.bgHide&&!any))return null;
  const o={...b};if(V.drag&&V.drag.mode==='bg'){o.x=V.drag.r.x;o.y=V.drag.r.y}o.h=o.w*b.ih/b.iw;return o}
+/** Pièce à cadrer sur téléphone (fiche de la pièce ou mesure en cours), sinon null. */
+export const phoneFocus=()=>S.phone&&['proom','pmeas'].includes(S.v.k)&&C.rooms[S.v.id]&&!isPoly(C.rooms[S.v.id])?C.rooms[S.v.id]:null;
 export function planVB(){
  const all=Object.values(C.rooms);let x0=0,y0=0,x1=12,y1=9;
  const bx=all.map(r=>[r.x,r.y,r.x+r.w,r.y+r.d]),B=curBg();if(B)bx.push([B.x,B.y,B.x+B.w,B.y+B.h]);
  if(bx.length){x0=Math.min(...bx.map(b=>b[0]));y0=Math.min(...bx.map(b=>b[1]));x1=Math.max(...bx.map(b=>b[2]));y1=Math.max(...bx.map(b=>b[3]))}
+ // Téléphone, fiche d'une pièce ouverte : on cadre cette pièce (zoom au plus 3×) au-dessus de la fiche (audit passe 2, N10)
+ {const f=phoneFocus();if(f){const W0=x1-x0,H0=y1-y0,cx=f.x+f.w/2,cy=f.y+f.d/2,hw=Math.max(f.w,W0/3)/2,hh=Math.max(f.d,H0/3)/2;x0=cx-hw;x1=cx+hw;y0=cy-hh;y1=cy+hh}}
  const el=$('#stage'),W=el.clientWidth||1,H=el.clientHeight||1;
  x0-=1.5;x1+=1.5;y0-=1.5;y1+=1.5;let w=Math.max(10,x1-x0),h=Math.max(8,y1-y0);
  // réserver la place des outils (haut) et de l'aide (bas)
- const top=110/H,bot=60/H;h=h/(1-top-bot);y0-=h*top;
+ // (téléphone : seul le bouton du niveau est en haut, rien en bas ; audit passe 2, N10)
+ const top=(S.phone?56:110)/H,bot=(S.phone?8:60)/H;h=h/(1-top-bot);y0-=h*top;
  const A=W/H;if(w/h<A){const n=h*A;x0-=(n-w)/2;w=n}else{const n=w/A;y0-=(n-h)/2;h=n}
  if(!Z.free){Z.k=1;Z.cx=x0+w/2;Z.cy=y0+h/2;return[x0,y0,w,h]}
  const w2=w/Z.k,h2=h/Z.k;return[Z.cx-w2/2,Z.cy-h2/2,w2,h2];
@@ -58,6 +64,12 @@ export const sx=(v,E)=>{const m=mag(v,E.xs);return m!=null?r3(m):cs(v)},sy=(v,E)
 export function snapMove(o,dx,dy,E){let x=o.x+dx,y=o.y+dy;
  const a=mag(x,E.xs),b=mag(x+o.w,E.xs);x=a!=null?a:b!=null?b-o.w:cs(x);
  const c=mag(y,E.ys),d=mag(y+o.d,E.ys);y=c!=null?c:d!=null?d-o.d:cs(y);return{x:r3(x),y:r3(y)}}
+/** Après le tracé d'une pièce : on garde la vue telle quelle si la maison y tient encore,
+    au lieu de la recadrer d'office (audit passe 2, N4 : on traçait sur la pièce qui venait de bouger). */
+export function holdView(R){if(Z.free||!V.vbP)return;const cur=V.vbP.slice(),all=[...Object.values(C.rooms),R];
+ const inside=all.every(r=>r.x>=cur[0]&&r.y>=cur[1]&&r.x+r.w<=cur[0]+cur[2]&&r.y+r.d<=cur[1]+cur[3]);if(!inside)return;
+ C.rooms[R.id]=R;const fit=planVB();delete C.rooms[R.id];
+ Z.free=true;Z.k=fit[2]/cur[2];Z.cx=cur[0]+cur[2]/2;Z.cy=cur[1]+cur[3]/2}
 export function fitPlan(){Z.free=false;Z.k=1;drawPlan();toolsUI()}
 export function panBy(dx,dy){Z.free=true;Z.cx+=dx;Z.cy+=dy;drawPlan()}
 /** Niveaux affichés en calque par-dessus le niveau qu'on modifie (vue Plan). */
@@ -94,13 +106,14 @@ export function drawPlan(){
  const below=L[L.indexOf(cur)-1];
  const rs=roomsOf(cur.id).map(r=>V.drag&&V.drag.id===r.id?V.drag.r:V.drag&&V.drag.mode==='side'&&V.drag.rs&&V.drag.rs[r.id]||r);
  if(V.drag&&V.drag.mode==='new')rs.push(V.drag.r);
+ if(V.ovPend&&V.ovPend.lvl===cur.id)rs.push(V.ovPend);
  const fs=Math.min(16*u,.45);
  for(const r of rs){const t=TYPES[r.type]||TYPES.autre,on=r.id===S.sel;
   o+=NET()?`<g pointer-events="none" opacity=".55">${shapeSvg(r,`fill="${t.c}" fill-opacity="${B?.25:.45}"`)}`:`<g data-room="${esc(r.id)}" style="cursor:${S.tool==='draw'||S.tool==='wall'?'crosshair':'move'}">${shapeSvg(r,`fill="${show('couleurs')||on?t.c:'#ffffff'}" fill-opacity="${B?(on?.6:.32):on?.95:show('couleurs')?.75:.9}"`)}`;
   if(r.type==='exterieur')o+=shapeSvg(r,'fill="url(#hx)"');
   if(r.type==='exterieur')o+=shapeSvg(r,`fill="none" stroke="#16171b" stroke-width="${2*u}" stroke-dasharray="${6*u} ${4*u}"`);
   const[lx,ly]=rlabel(r),lw=isPoly(r)?rroom(r)*2:r.w,ld=isPoly(r)?rroom(r)*2:r.d;
-  if(!show('noms')){}else if(r.n){const f=Math.max(9*u,Math.min(fs,lw/Math.max(4,r.n.length*.62),ld/3.2));
+  if(!show('noms')||(phoneFocus()&&r.id!==S.v.id)){}else if(r.n){const f=Math.max(9*u,Math.min(fs,lw/Math.max(4,r.n.length*.62),ld/3.2));
   o+=`<text x="${lx}" y="${ly-f*.15}" text-anchor="middle" font-size="${f}" font-weight="700" fill="#16171b" pointer-events="none">${esc(r.n)}</text><text x="${lx}" y="${ly+f*1.05}" text-anchor="middle" font-size="${f*.82}" fill="#16171b" fill-opacity=".7" pointer-events="none">${m2(area(r))}${r.plaf?' · rampants':''}</text>`}
   else if(r.w>0)o+=`<text x="${r.x+r.w/2}" y="${r.y+r.d/2+5*u}" text-anchor="middle" font-size="${14*u}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(r.w)} × ${mm(r.d)}</text>`;
   o+='</g>';
@@ -122,6 +135,7 @@ export function drawPlan(){
    const j0=g.c-g.w/2,j1=g.c+g.w/2;o+=seg(g.a0,j0,j0-g.a0)+seg(j1,g.a1,g.a1-j1)}}}
  if(S.hov&&(S.tool==='door'||S.tool==='win')&&!V.drag){const K=OK[S.tool==='door'?S.lastDoor:S.lastWin];o+=opSvg({...S.hov,id:'_g',kind:S.tool==='door'?S.lastDoor:S.lastWin,w:K.w},u,T0,'ghost')}
  o+=measPrevSvg(u);
+ if(V.drag&&V.drag.mode==='new')o+=overlapSvg({...V.drag.r,ph:newPh()},u);if(V.ovPend&&V.ovPend.lvl===cur.id)o+=overlapSvg(V.ovPend,u);
  const s=rs.find(r=>r.id===S.sel);
  if(s&&S.tool==='select'&&S.layer!=='elec'&&isPoly(s))o+=shapeSvg(s,`fill="none" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"`);
  if(s&&S.tool==='select'&&S.layer!=='elec'&&!isPoly(s)){
@@ -153,12 +167,13 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=nu
  if(d.mode==='box'){if(!d.moved&&d.room&&C.rooms[d.room]){S.multi=null;S.selW=null;S.selO=null;S.sel=d.room;S.v={k:'room',id:d.room};sheet();drawPlan();return}if(!d.moved){S.sel=null;S.selW=null;S.selO=null;S.multi=null;if(S.v.k!=='home'&&['room','wall','open','item','side','annot','multi'].includes(S.v.k)){S.v={k:'home'};sheet()}drawPlan();return}
   const M=boxPick(S.lvl,d.a,d.b);if(d.add&&S.multi&&S.v.k==='multi')for(const k of Object.keys(M))M[k]=[...new Set([...S.multi[k],...M[k]])];setMulti(M);sheet();drawPlan();return}
  if(d.mode==='omove'){const o=C.openings[d.id],no=o&&d.moved&&openRule({...o,dir:d.r.dir,x:d.r.x,y:d.r.y});if(no){toast(no,false);drawPlan();return}if(o&&d.moved&&['x','y','dir','side'].some(k=>d.r[k]!==d.o[k]))commit('Ouverture déplacée',()=>put('openings',{...o,dir:d.r.dir,x:d.r.x,y:d.r.y,side:d.r.side}));else drawPlan();return}
- if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(S.phone&&!d.moved){S.sel=d.tap&&C.rooms[d.tap]?d.tap:null;S.v=S.sel?{k:'proom',id:S.sel}:{k:'home'};sheet();drawPlan();return}if(d.keep){drawPlan();toolsUI();return}if(!d.moved&&(S.sel||S.selD||S.selW||S.v.k==='item'||S.v.k==='side')){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
+ if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(S.phone&&!d.moved){Z.free=false;S.sel=d.tap&&C.rooms[d.tap]?d.tap:null;S.v=S.sel?{k:'proom',id:S.sel}:{k:'home'};sheet();drawPlan();return}if(d.keep){drawPlan();toolsUI();return}if(!d.moved&&(S.sel||S.selD||S.selW||S.v.k==='item'||S.v.k==='side')){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
  if(d.mode==='dmove'){const q=C[DC()][d.id];if(q&&d.moved&&(d.r.x!==d.o.x||d.r.y!==d.o.y))commit('Appareil déplacé',()=>put(DC(),{...q,x:d.r.x,y:d.r.y,wd:d.r.wd}));else drawPlan();return}
- if(d.mode==='new'){d.r.w=r3(d.r.w);d.r.d=r3(d.r.d);if(d.r.w>=.5&&d.r.d>=.5){const n=roomsOf(S.lvl).length+1,id=uid('r');
-   S.sel=id;S.v={k:'room',id};
-   commit('',()=>put('rooms',{...d.r,id,n:'Pièce '+n,type:'autre',cond:'renover',notes:'',floor:'',ph:newPh()}));
-   askRoom(id)}else drawPlan()}
+ if(d.mode==='new'){d.r.w=r3(d.r.w);d.r.d=r3(d.r.d);if(d.r.w>=.5&&d.r.d>=.5){
+   const make=r=>{const n=roomsOf(S.lvl).length+1,id=uid('r');const R={...r,id,n:'Pièce '+n,type:'autre',cond:'renover',notes:'',floor:'',ph:newPh()};
+    holdView(R);S.sel=id;S.v={k:'room',id};commit('',()=>put('rooms',R));askRoom(id)};
+   const r={...d.r,ph:newPh()};delete r.id;
+   if(overlaps({...r,id:'_new'}).length){V.ovPend={...r,id:'_new'};askOverlap({...r,id:'_new'},q=>{V.ovPend=null;const z={...q};delete z.id;make(z)},()=>{V.ovPend=null;drawPlan()});drawPlan()}else make(r)}else drawPlan()}
  else{const ch=['x','y','w','d'].some(k=>d.r[k]!==d.o[k]);if(ch&&C.rooms[d.id])commit(d.mode==='move'?'Pièce déplacée':'Pièce redimensionnée',()=>put('rooms',{...C.rooms[d.id],x:d.r.x,y:d.r.y,w:d.r.w,d:d.r.d}));else renderAll()}}
 export const pUp=e=>{PTR.delete(e.pointerId);if(V.pinch){if(PTR.size<2)V.pinch=null;if(!PTR.size)toolsUI();return}endDrag()};
 
