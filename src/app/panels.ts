@@ -48,9 +48,10 @@ import { multiBar, vMulti } from './select';
 import { vItem } from './items';
 import { mergeable } from './rooms';
 import { drafts, mark, refocus } from './focus';
+import { lateTxt } from './etat';
 
 export const roomsTxt=t=>(t.rooms||[]).length?(t.rooms.map(r=>C.rooms[r]?.n).filter(Boolean).join(', ')||'Pièce supprimée'):'Toute la maison';
-export const row=(t,track)=>{const d=pd(t.d),L=LOTS[t.lot]||LOTS.autre;return`<div class="tk"><button class="tkb" data-task="${esc(t.id)}"><span class="dt"><b>${new Date(d).getDate()}</b>${fd(d,{month:'short'})}</span><span class="tx"><b>${esc(t.t)}</b><small><span class="sw" style="--c:${L.c}"></span>${L.n} · ${esc(roomsTxt(t))}</small></span></button><button class="st ${esc(t.st)}" data-cyc="${esc(t.id)}" aria-label="Statut : ${STL[t.st]||''}. Toucher pour changer">${STL[t.st]||''}</button></div>${V.justDone===t.id?restNote(t):''}${track||''}`};
+export const row=(t,track)=>{const d=pd(t.d),L=LOTS[t.lot]||LOTS.autre;return`<div class="tk"><button class="tkb" data-task="${esc(t.id)}"><span class="dt"><b>${new Date(d).getDate()}</b>${fd(d,{month:'short'})}</span><span class="tx"><b>${esc(t.t)}</b><small><span class="sw" style="--c:${L.c}"></span>${L.n} · ${esc(roomsTxt(t))}${lateTxt(t)?` · <span class="gst late">${lateTxt(t)}</span>`:''}</small></span></button><button class="st ${esc(t.st)}" data-cyc="${esc(t.id)}" aria-label="Statut : ${STL[t.st]||''}. Toucher pour changer">${STL[t.st]||''}</button></div>${V.justDone===t.id?restNote(t):''}${track||''}`};
 /** Bloc « Vérification » de la fiche du plan : éléments posés contre les règles (rouge) ou à compléter (orange). */
 function checkBlock(){const A=checkAll();if(!A.length)return`<h3>Vérification</h3><p class="note chk-ok">Aucun élément mal placé : portes, fenêtres et poutres respectent les règles de pose.</p>`;
  const ne=A.filter(c=>c.k==='err').length,nw=A.length-ne,nm=c=>c.ref.k==='open'?(OK[C.openings[c.ref.id]?.kind]?.n||'Ouverture'):structName(C.items[c.ref.id]);

@@ -48,3 +48,17 @@ test('Q20 : les lots reportés du métré se suivent dans l\'ordre du chantier, 
   expect((await tache(base, peint.id)).d).toBe('2028-05-01');
   expect(await lire()).toHaveLength(T.length);
 });
+
+test('Q26 : la frise écrit l\'état et le retard sur chaque ligne', async ({ base, browser }) => {
+  await base.ecrire('proprietaire', 'tasks', 't-elec', { ...(await tache(base, 't-elec')), st: 'doing', d: jour(-30), w: 2 });
+  await base.ecrire('proprietaire', 'tasks', 't-peint', { ...(await tache(base, 't-peint')), d: jour(30) });
+  const page = await ouvrir(base, browser, 'lecteur', 'planning');
+  const ligne = (id: string) => page.locator(`.gtr[data-task=${id}] .gst`);
+  await expect(ligne('t-elec')).toHaveText('En cours · en retard de 16 jours');
+  await expect(ligne('t-peint')).toHaveText('À faire');
+  await expect(ligne('t-demol')).toHaveText('Fait');
+  await expect(ligne('t-elec')).toBeVisible();
+  // le retard se voit aussi sans la couleur
+  expect(await page.locator('.gtr[data-task=t-elec] .gb').evaluate((e) => getComputedStyle(e, '::after').content)).toBe('"!"');
+  expect(await page.evaluate(contraste)).toEqual([]);
+});
