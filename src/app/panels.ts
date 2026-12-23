@@ -299,21 +299,22 @@ const RO_OFF='[data-f],[data-rf],[data-mf],[data-lf],[data-of],[data-df],[data-c
 /* Redessiner le panneau sans gêner la saisie (audit passe 4, Q6) :
    - jamais pendant la frappe, ni entre l'appui et le relâchement (le clic serait perdu) ;
    - après un champ validé, on attend que le focus soit arrivé au champ suivant, puis on le lui rend après le dessin ;
+   - champ simplement occupé, sans frappe : on redessine (un changement de l'autre personne se voit) et on rend le focus ;
    - champ atteint à la souris ou au doigt : on attend qu'il soit quitté, pour ne pas déplacer le curseur ni fermer le clavier. */
 V.sheetDirty=false;V.sheetPress=false;
-V.chg=false;V.own=false;V.force=false;V.typing=null;V.ptr=false;V.added=null;
+V.chg=false;V.force=false;V.typing=null;V.ptr=false;V.added=null;
 let VK='';const vkey=()=>JSON.stringify([S.v,S.mode,S.layer]);
 const isField=a=>!!a&&$('#sheet').contains(a)&&a.matches('input,textarea,select');
-const hold=()=>{const a=document.activeElement;return isField(a)&&(V.typing===a||!V.own||V.ptr||matchMedia('(pointer:coarse)').matches)};
-function settle(){V.chg=false;if(!V.sheetDirty)V.own=false;if(!V.sheetDirty||V.sheetPress||!V.force&&hold())return;sheet()}
+const hold=()=>{const a=document.activeElement;return isField(a)&&(V.typing===a||V.ptr||matchMedia('(pointer:coarse)').matches)};
+function settle(){V.chg=false;if(!V.sheetDirty||V.sheetPress||!V.force&&hold())return;sheet()}
 export function sheet(){
  const same=VK===vkey(),a=document.activeElement;
  if(V.chg||same&&V.typing&&V.typing===a){V.sheetDirty=true;V.force=V.chg;return}
- V.sheetDirty=V.own=V.force=false;
+ V.sheetDirty=V.force=false;
  const sc=$('#sc'),k=mark(sc,a),keep=same&&S.v.k!=='dossier'?drafts(sc,V.added):null;V.added=null;
  drawSheet();VK=vkey();if(keep)keep();refocus(sc,k,same);
 }
-export function safeSheet(){if(V.chg){V.sheetDirty=V.own=true;return}if(V.sheetPress||hold()){V.sheetDirty=true;return}sheet()}
+export function safeSheet(){if(V.chg||V.sheetPress||hold()){V.sheetDirty=true;return}sheet()}
 
 /** Date tapée au clavier : chaque chiffre la change. On ne l'enregistre qu'à la sortie du champ (ou avec Entrée). */
 let DK=null,DP=false; // champ date en cours de frappe, et s'il a changé
@@ -328,13 +329,13 @@ function initTyping(){
  document.addEventListener('change',e=>{if(!inS(e))return;const el=e.target;
   if(el.type==='date'){if(DK===el){DP=true;e.stopImmediatePropagation();return}setTimeout(()=>{el.defaultValue=el.value},0)}
   if(V.typing===el)V.typing=null;// focus en train de partir vers un autre champ : dessiner maintenant le perdrait ; sinon (Entrée, case, liste), rien n'empêche de dessiner
-  if(!document.activeElement||document.activeElement===document.body)V.chg=true;else V.own=true;setTimeout(settle,0)},true);
+  if(!document.activeElement||document.activeElement===document.body)V.chg=true;setTimeout(settle,0)},true);
  document.addEventListener('keydown',e=>{V.ptr=false;if(!inS(e))return;const el=e.target;
   if(e.key==='Enter'&&el.matches('input,textarea.tt')){if(DK===el)sendDate();
    // Entrée valide et quitte le champ : la place dans la page est gardée. Sur le plan, le focus va au libellé, pour que les raccourcis d'une touche marchent encore.
    if(!S.phone){const k=mark($('#sc'),el);setTimeout(()=>{if(document.activeElement&&document.activeElement!==document.body)return;refocus($('#sc'),k);const a=document.activeElement;
     if(S.mode==='plan'&&!widePage()&&isField(a)){const l=a.closest('label')||a.parentElement;l.tabIndex=-1;l.focus({preventScroll:true})}},1)}}
-  else if(el.type==='date'&&!['Tab','Escape','Enter'].includes(e.key)&&!el.disabled)DK=el},true);
+  else if(el.type==='date'&&!['Tab','Escape','Enter'].includes(e.key)&&!el.disabled)DK=V.typing=el},true);
  document.addEventListener('focusout',e=>{if(DK&&e.target===DK)sendDate();if(V.typing===e.target)V.typing=null},true);
  addEventListener('pagehide',sendDate);document.addEventListener('visibilitychange',()=>{if(document.hidden)sendDate()});
 }
