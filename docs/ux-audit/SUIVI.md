@@ -102,7 +102,7 @@ Quatrième passe d'audit (23 décembre 2026, commit audité 13703f5) : `passe-4/
 
 | Q | Constat | Gravité | Effort | Vague | Statut |
 |---|---|---|---|---|---|
-| Q1 | Une pièce décalée sur sa voisine rend la maison impossible à rouvrir | Bloquant | S | 1 | à faire |
+| Q1 | Une pièce décalée sur sa voisine rend la maison impossible à rouvrir | Bloquant | S | 1 | fait (1e3c538) : la maison se rouvre après tout décalage ; « Coller contre / Garder / Annuler » au déplacement ; repli sans murs si leur calcul échoue. Reste : un chevauchement de 5 cm ou moins n'est pas signalé et le mur commun est dessiné comme deux façades (EPS, overlap.ts) |
 | Q2 | Ce qui est noté hors ligne disparaît si la page se recharge | Bloquant | M | 1 | à faire |
 | Q3 | « Réessayer maintenant » affiche « Enregistré » sans rien renvoyer | Bloquant | S | 1 | à faire |
 | Q4 | « Annuler » efface aussi le travail de l'autre personne | Bloquant | M | 1 | à faire |
@@ -127,7 +127,7 @@ Quatrième passe d'audit (23 décembre 2026, commit audité 13703f5) : `passe-4/
 | Q23 | Téléphone : la page saute pendant le chargement | Important | S | 2 | à faire |
 | Q24 | Portes, fenêtres, murs et escaliers impossibles à poser au clavier | Important | M | 3 | à faire |
 | Q25 | À 200 % le plan est illisible, à 400 % les barres se superposent | Important | M | 3 | à faire |
-| Q26 | L'état et le retard ne sont pas écrits tâche par tâche | Important | S | 3 | à faire |
+| Q26 | L'état et le retard ne sont pas écrits tâche par tâche | Important | S | 3 | en partie : fait au téléphone (3855185, voir P15) ; reste la frise sur ordinateur (lot 2E) |
 | Q27 | Des boutons identiques ne disent pas sur quoi ils agissent | Important | S | 3 | à faire |
 | Q28 | Bords des champs, ronds de paiement et barres trop pâles | Important | S | 3 | à faire |
 | Q29 | Les messages emploient des mots absents de l'écran, ou un mot pour deux choses | Important | S | 3 | à faire |
@@ -152,9 +152,9 @@ Quatrième passe d'audit (23 décembre 2026, commit audité 13703f5) : `passe-4/
 | Q48 | L'accueil télécharge toute la 3D et les outils PDF | Important | M | 4 | à faire |
 | Q49 | Pas de relevé guidé de la maison au téléphone | Important | L | 5 | à faire |
 | Q50 | Dossier : des affirmations sans données (« Détecté… », toiture inventée, réponses déjà remplies) | Confort | S | 3 | fait (3855185, voir P11) |
-| Q51 | La surface d'une pièce change quand on dessine la voisine, sans explication | Confort | S | 3 | à faire |
+| Q51 | La surface d'une pièce change quand on dessine la voisine, sans explication | Confort | S | 3 | en partie : explication dans la fiche (3855185, voir P12) ; reste la même surface dans Mes maisons (lot 2C) |
 | Q52 | Finitions restantes : bandeau de l'exemple, état répété en visite, couleurs de statut différentes | Confort | S | 3 | fait (50335d6 et 8c935f6, voir P16) |
-| Q53 | 3D : visite face à un mur nu, 3D du téléphone couverte | Confort | S | 3 | à faire |
+| Q53 | 3D : visite face à un mur nu, 3D du téléphone couverte | Confort | S | 3 | en partie : fait au téléphone et pour les pièces avec porte (8c935f6, voir N20) ; reste la pièce sans porte (lot 1D) |
 | Q54 | Valeurs et poses impossibles acceptées ou corrigées en silence | Confort | S | 2 | à faire |
 | Q55 | La vue saute : recadrage pendant le tracé et au relâchement, aucune transition | Confort | M | 2 | à faire |
 | Q56 | Peu de retour au survol, aucun à l'appui | Confort | S | 3 | à faire |
@@ -185,4 +185,4 @@ Quatrième passe d'audit (23 décembre 2026, commit audité 13703f5) : `passe-4/
 | Q81 | Montrer la présence de l'autre | Excellence | S | 5 | à faire |
 | Q82 | Le point du lundi, prêt à envoyer | Excellence | M | 5 | à faire |
 | Q83 | Décrire la maison en texte | Excellence | M | 5 | à faire |
-| Q84 | Garder ces acquis par des tests | Excellence | S | 2 | à faire |
+| Q84 | Garder ces acquis par des tests | Excellence | S | 2 | en partie : base simulée et mesures dans e2e/ (lot 0B) ; restent axe-core, le focus jamais perdu (après Q6) et le plafond de gestes |
