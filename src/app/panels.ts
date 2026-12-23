@@ -140,7 +140,7 @@ function surfBlock(r){if(r.type==='exterieur')return'';const S0=roomSurf(r),ro=S
  const ur=underRoof(r),out=ur?roofOut(r):0,cmbSel=r.type==='combles'?`<label class="full">Combles<select class="f" data-rf="cmb"${ro}>${Object.entries(CMB).map(([k,v])=>`<option value="${k}"${k===(r.cmb||'non')?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`:'';
  return`<h3>Hauteur et surfaces</h3>
  ${ur?`<div class="facts f2"><div>Sous la toiture<b>${f2(lowH(r))} à ${f2(hsp(r))} m</b></div><div>Plafond plat<b>${+r.plafH>0?'à '+f2(+r.plafH)+' m':'non, rampants'}</b></div></div>
- ${out>.05?`<p class="note warn">${m2(out)} de cette pièce dépassent de la toiture : agrandissez un pan de toit ou réduisez la pièce.</p>`:''}
+ ${out>.05?`<p class="note warn">${m2(out)} de cette pièce dépassent de la toiture : agrandissez un toit ou réduisez la pièce.</p>`:''}
  <div class="fg" style="margin-top:10px"><label>Hauteur du muret${num('lo',C.levels[r.lvl]?atticHt(r):.8,0,3)}</label><label>Plafond plat à${uin(`min="${toU(1)}" max="${toU(8)}" data-rf="plafH" placeholder="aucun"`,+r.plafH>0?toU(+r.plafH):'')}</label><span></span>${cmbSel}</div>
  <p class="note">Hauteurs calculées d'après le plan de toiture : modifiez la pente ou la base du toit pour les changer.</p>`:`<div class="fg"><label>${r.plaf?'Hauteur au faîtage':'Hauteur sous plafond'}${num('hsp',hsp(r),1,8)}</label>
   <label>Plafond<select class="f" data-rf="plaf"${ro}>${Object.entries(PLAF).map(([k,v])=>`<option value="${k}"${k===(r.plaf||'')?' selected':''}>${esc(v)}</option>`).join('')}</select></label>
