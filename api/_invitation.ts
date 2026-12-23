@@ -36,3 +36,18 @@ export function joinMail(o: { site: string; house: string; name: string; from: s
     + `Ouvrir la maison : ${url}\n\n${why}\n`;
   return { subject: `${o.from} vous invite sur la maison « ${o.name} »`, html, text };
 }
+
+/** Demande de compte envoyée aux administrateurs. `kept` : l'invitation est gardée, la maison s'ajoutera toute seule au compte (audit passe 4, Q41). */
+export function askMail(o: { site: string; house: string; from: string; email: string; role: Role; kept: boolean; byLink: boolean }) {
+  const next = o.kept ? "L'invitation est gardée : la maison s'ajoutera toute seule à ce compte."
+    : o.byLink ? "La personne devra ensuite ouvrir à nouveau son lien d'invitation." : 'La personne qui partage devra ensuite partager à nouveau.';
+  const admin = `${o.site}/?admin=1`, role = ROLES[o.role].n;
+  const why = (b: (s: string) => string) => o.byLink
+    ? `${b(o.email)} a ouvert un lien d'invitation pour « ${b(o.house)} » (rôle : ${role}) et n'a pas encore de compte.`
+    : `${b(o.from)} souhaite partager « ${b(o.house)} » avec ${b(o.email)} (rôle : ${role}), qui n'a pas encore de compte.`;
+  return {
+    subject: 'Ma Réno · demande de compte',
+    text: `${why((s) => s)}\nCréez le compte depuis l'administration : ${admin}\n${next}\n`,
+    html: `<p>${why((s) => `<b>${esc(s)}</b>`)}</p><p>Créez le compte depuis <a href="${esc(admin)}">l'administration</a>. ${next}</p>`,
+  };
+}

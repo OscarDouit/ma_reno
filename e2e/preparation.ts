@@ -3,6 +3,8 @@ import { request } from '@playwright/test';
 /** Adresse et clé de la base pendant les tests : elles n'existent pas (voir base-simulee.ts). */
 export const ADRESSE_FICTIVE = 'https://base.exemple.invalid';
 export const CLE_FICTIVE = 'cle-fictive';
+/** Clé secrète des fonctions de api/, pour base.requeteServeur seulement. */
+export const CLE_SECRETE_FICTIVE = 'cle-secrete-fictive';
 
 /** Refuse un serveur déjà ouvert sur le port 4173 dont la construction contient l'adresse de la vraie base. */
 export default async function preparation() {
