@@ -15,7 +15,7 @@ import { toolsUI } from './tools';
 import { V } from './vars';
 import { wallsOf } from './walls';
 import { alignBox } from './align';
-import { isStruct, sDrag, sMove, structGhost, structName, structSvg, vStruct } from './struct';
+import { isStruct, sDrag, sMove, structName, structSvg, vStruct } from './struct';
 
 export const IK = { escalier: { n: 'Escalier' }, poutre: { n: 'Poutre' }, poteau: { n: 'Poteau' } };
 export const isStair = s => (s.kind || 'escalier') === 'escalier';
@@ -68,10 +68,10 @@ export function itemsSvg(lid, u, ghost, part = '') {
     const s = !ghost && V.drag && V.drag.mode === 'imove' && V.drag.id === s0.id ? V.drag.r : !ghost && V.drag && V.drag.mode === 'side' && V.drag.is && V.drag.is[s0.id] || s0, D = isStruct(s) ? structSvg : stairSvg;
     o += ghost ? `<g pointer-events="none" opacity=".5">${D(s, u, 'ghost')}</g>` : D(s, u, s.id === sel ? 'sel' : '');
   }
-  if (!ghost && part !== 'base') o += structGhost(u);
-  if (!ghost && part !== 'struct' && S.tool === 'stair' && S.hov && S.hov.k === 'stair' && !V.drag) o += stairSvg({ ...newStair(S.hov), id: '_g' }, u, 'ghost');
   return o;
 }
+/** Aperçu de l'outil Escalier, sous le curseur. */
+export const stairGhost = (u) => S.tool === 'stair' && S.hov && S.hov.k === 'stair' && !V.drag ? stairSvg({ ...newStair(S.hov), id: '_g' }, u, 'ghost') : '';
 
 /** Bords d'accroche : murs et côtés des pièces du niveau. */
 function lines(lid) {
