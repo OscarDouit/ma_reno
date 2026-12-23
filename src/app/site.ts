@@ -3,10 +3,10 @@
    placement de la maison sur sa parcelle. Coordonnées locales en mètres autour de l'adresse, y vers le sud
    (même sens que le plan). Les données récupérées sont gardées dans la maison (meta.site) : le plan de masse
    s'imprime ensuite sans réseau. Seul le fond de carte du plan de situation est chargé à la demande. */
-import { fr } from './typo';
 import { C, S, esc, levels, roomsOf, rpts, meta, toU, fromU, unit, UNITS } from './state';
 import { wallModel } from './thick';
 import { commit, put, toast } from './save';
+import { fr } from './typo';
 
 const GEO = 'https://data.geopf.fr/geocodage/search', WFS = 'https://data.geopf.fr/wfs/ows', WMTS = 'https://data.geopf.fr/wmts';
 export const ATTRIB = 'Sources : IGN — Plan IGN, BD TOPO®, Parcellaire Express (PCI). Licence Ouverte Etalab 2.0.';

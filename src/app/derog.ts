@@ -7,12 +7,12 @@
    - poser des protections solaires en saillie des façades.
    La note précise la nature de chaque dérogation et la justifie. Réglages dans meta.dp.dgn (meta.dp.derog : la réponse oui / non) ;
    PDF A4 (jsPDF), joint aussi au PDF du dossier, case P4LC1 du bordereau. */
-import { fr } from './typo';
 import { S, esc, meta } from './state';
 import { commit, put, toast } from './save';
 import { echecPdf } from './outils-pdf';
 import { site } from './site';
 import { decl, parcels } from './cerfa';
+import { fr } from './typo';
 
 export const DG = () => ({ ite: {}, toit: {}, sol: {}, just: '', ...((meta().dp || {}).dgn || {}) });
 const saveD = fn => { const M = meta(), dp = M.dp || {}, d = DG(); fn(d); commit('', () => put('meta', { ...M, id: 'house', dp: { ...dp, dgn: d } })) };

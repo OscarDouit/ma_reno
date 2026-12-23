@@ -4,7 +4,6 @@
    rot : 0 = monte vers la droite, 90 = vers le bas du plan, 180 = vers la gauche, 270 = vers le haut.
    L'escalier monte du niveau où il est posé jusqu'au niveau du dessus ; son arrivée (trémie) est dessinée
    en pointillés au plan de ce niveau-là. */
-import { tip } from './gloss';
 import { pillL } from './phase';
 import { inState, isStr, keepAsDemol, sPh } from './phase';
 import { back, renderAll, sheet } from './panels';
@@ -17,6 +16,7 @@ import { V } from './vars';
 import { wallsOf } from './walls';
 import { alignBox } from './align';
 import { isStruct, sDrag, sMove, structName, structSvg, vStruct } from './struct';
+import { tip } from './gloss';
 
 export const IK = { escalier: { n: 'Escalier' }, poutre: { n: 'Poutre' }, poteau: { n: 'Poteau' } };
 export const isStair = s => (s.kind || 'escalier') === 'escalier';

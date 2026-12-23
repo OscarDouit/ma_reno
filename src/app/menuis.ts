@@ -4,7 +4,6 @@
    - après travaux : matériau (o.mat) et teinte (o.col) de l'ouverture, comme dans la notice et la 3D ;
    - existant : o.mat0 et o.col0, demandés ici seulement (rien ne les dit ailleurs dans la maquette).
    Une donnée absente reste « À préciser » : jamais de valeur supposée dans un document pour la mairie. */
-import { tip } from './gloss';
 import { C, S, elevs, esc, lvlName, meta } from './state';
 import { commit, put } from './save';
 import { OCOL, OK, OMAT } from './openings';
@@ -13,6 +12,7 @@ import { V } from './vars';
 import { opAt } from './rules';
 import { SIDES, opSides, sideName } from './elev';
 import { facAfter, facBefore, facChanges } from './facade';
+import { tip } from './gloss';
 
 const inPhase = (ph, fn) => { const o = S.phase; S.phase = ph; try { return fn() } finally { S.phase = o } };
 const CHANGE = ['neuf', 'demol', 'remplace'];

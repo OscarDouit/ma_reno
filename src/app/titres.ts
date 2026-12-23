@@ -1,7 +1,7 @@
 /* Titre de la page par écran et par maison, et lien d'évitement (audit passe 4, Q67). */
-import { fr } from './typo';
 import { $, C, S, meta } from './state';
 import { bas, defileur, hautPanneau } from './zoom';
+import { fr } from './typo';
 
 const App = S as any, Data = C as any;
 const VUES: Record<string, string> = {

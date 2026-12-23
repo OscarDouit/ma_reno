@@ -10,11 +10,11 @@
 // Réservé aux propriétaires et co-propriétaires de la maison (un co-propriétaire ne peut pas nommer de co-propriétaire).
 // Variables Vercel (secrètes, jamais dans le code) : SUPABASE_SERVICE_ROLE_KEY ; pour l'e-mail, SMTP_USER (adresse Gmail)
 // et SMTP_PASS (mot de passe d'application Google) ; facultatives : SMTP_HOST (smtp.gmail.com), SMTP_PORT (587).
-import { fr, frHtml } from '../src/app/typo.js';
 import { createClient } from '@supabase/supabase-js';
 import nodemailer from 'nodemailer';
 import { askMail, esc, joinMail } from './_invitation.js';
 import type { Role } from '../src/account/session.js'; // « .js » : exigé par Node une fois compilé
+import { fr, frHtml } from '../src/app/typo.js';
 // Adresse et clé PUBLIQUE de Supabase (déjà visibles dans le site ; jamais la clé secrète ici).
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://bkvveacjpioyghyvzjlq.supabase.co';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_-4EivxWzJ-WmulNX_8JbwA_KGaNNT8e';

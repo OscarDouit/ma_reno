@@ -2,10 +2,10 @@
 /* En-tête d'une maison (audit, constat 24) :
    - toucher le nom de la maison : le renommer sur place ;
    - menu « ⋯ » : compte et partage, plans en PDF, copie, raccourcis, glossaire, thème, version complète. */
-import { doux } from './liste';
 import { $, C, S, esc, meta } from './state';
 import { commit, put, toast, downloadCopy } from './save';
 import { mode } from '../account/session';
+import { doux } from './liste';
 
 const THEME = 'mareno.theme';
 export function applyTheme(t = localStorage.getItem(THEME) || '') { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }

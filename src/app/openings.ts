@@ -1,6 +1,5 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
-import { champTip, tip } from './gloss';
 import { wfBlock, wfHist } from './wf';
 import { PH_O, Q_O, inState, newPh, opPh, phRow, pill, pillL, wPh } from './phase';
 import { back, pl } from './panels';
@@ -14,6 +13,7 @@ import { WT, wallUnder } from './walls';
 import { onBearing } from './struct';
 import { beamBtns, beamOverOf, issueBox, opAt, openWarn, whyNot } from './rules';
 import { guideCuts } from './guides';
+import { champTip, tip } from './gloss';
 
 // ouverture : {id,lvl,kind,dir:'h'|'v',x,y (milieu, sur la ligne du mur),w,h,sill,hinge:0|1,side:1|-1,cond,notes}
 // Catalogue. t : outil qui la pose (porte / fenêtre) ; sym : dessin sur le plan ; cat : nom dans les résumés ;

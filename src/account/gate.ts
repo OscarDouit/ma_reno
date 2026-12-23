@@ -1,6 +1,5 @@
 // Écrans de compte : connexion, choix ou création de la maison, invitations, membres.
 // Ils s'affichent par-dessus l'application, qui attend le choix (session.ready) pour charger.
-import { fr } from '../app/typo';
 import { titrer } from '../app/titres';
 import './account.css';
 import * as idb from '../platform/idb';
@@ -11,6 +10,7 @@ import { loaderHtml } from '../app/loader';
 import type { HouseDocs, netOf as NetOf } from '../app/netsum';
 import type { watch as WatchOf } from './echeances';
 import { newsLines, sinceTxt, type News } from './nouveautes';
+import { fr } from '../app/typo';
 
 type House = { id: string; name: string; role: Role };
 const esc = (s: unknown) =>

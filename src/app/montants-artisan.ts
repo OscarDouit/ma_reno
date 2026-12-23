@@ -1,12 +1,12 @@
 // @ts-nocheck
 /* Budget de l'artisan (audit passe 4, Q42) : seulement les montants des tâches qui lui sont confiées.
    Ni enveloppe, ni imprévus, ni aides, ni totaux du chantier : la base ne les lui envoie pas. */
-import { liste } from './liste';
 import { C, esc, eur, fd, pd, tasks, ymd } from './state';
 import { paidSum, restDue } from './pay';
 import { depButton, depForm } from './depense';
 import { stateTxt } from './etat';
 import { voit } from './droits';
+import { liste } from './liste';
 
 /** Dans la fiche d'une tâche qui ne lui est pas confiée. */
 export const secret = () => `<p class="note mbno" data-mbno>Les montants de cette tâche ne sont pas affichés : elle ne vous est pas confiée. Si vous faites ce travail, demandez au propriétaire de vous la confier depuis cette fiche.</p>`;

@@ -8,7 +8,6 @@
      la mesure est proposée sur tablette ou ordinateur, à appliquer ou ignorer).
    - Toute fonction de conception affiche « Ceci se prépare sur un grand écran ».
    Téléphone : plus petit côté de l'écran < 600 px et pointeur tactile ; sortie « Afficher la version complète ». */
-import { liste } from './liste';
 import { $, C, S, end, esc, eur, fd, fromU, levels, lvlName, meta, pd, roomIn, tasks, toU, uid, unit, ymd } from './state';
 import { DAY, LOTS, STL, TODAY, TYPES } from './ref';
 import { commit, hideToast, put, toast, downloadCopy } from './save';
@@ -24,6 +23,7 @@ import { garderPhoto, photosBloquees, reprendrePhotos } from './attente-photos';
 import { setLayer } from './calque';
 import { ccol, circs, live } from './elec';
 import { DK, NET, PL, dIcon, dList } from './plomb';
+import { liste } from './liste';
 /** Le code QR se dessine quand on l'ouvre (qr.ts, chargé à ce moment). */
 document.addEventListener('toggle', (e) => { const b = e.target.matches?.('.pqr[open]') && e.target.querySelector('.pqrc'); if (b && !b.innerHTML) import('./qr').then((m) => { b.innerHTML = m.qrSvg(houseLink()); }, () => { b.textContent = 'Le code ne s\'affiche pas. Vérifiez votre connexion, puis réessayez.'; }); }, true);
 

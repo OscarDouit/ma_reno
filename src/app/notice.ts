@@ -8,7 +8,6 @@
    - façades, toiture, zinguerie, clôture, extension : choix rapides + précision libre ;
    - modalités d'exécution : phrases types cochées selon le projet.
    Réglages dans meta.dp.notice ; PDF A4 (jsPDF), joint aussi au PDF du dossier. */
-import { fr } from './typo';
 import { C, S, esc, meta } from './state';
 import { commit, put, toast } from './save';
 import { echecPdf } from './outils-pdf';
@@ -20,6 +19,7 @@ import { decl, parcels, autoDesc } from './cerfa';
 import { urba, PROT } from './urba';
 import { facAfter, facBefore, facChanges } from './facade';
 import { RMATS, matTxt, roofCfg, roofChanges, mainSec, secMatP, secTeiP, winLabel } from './roof';
+import { fr } from './typo';
 
 export const NOTE = () => ({ g: {}, p: {}, m: null, who: 'entreprise', start: '', dur: '', free: '', ...((meta().dp || {}).notice || {}) });
 const saveN = (fn, msg = '') => { const M = meta(), dp = M.dp || {}, n = NOTE(); fn(n); commit(msg, () => put('meta', { ...M, id: 'house', dp: { ...dp, notice: n } })) };

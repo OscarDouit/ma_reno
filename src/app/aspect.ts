@@ -88,18 +88,18 @@ export function aspectSheet(A) {
       body += `<rect x="${x}" y="${y + 5}" width="${iw}" height="${ih}" fill="none" stroke="#000" stroke-width=".3"/>` + T(x, y + 3.2, `${t} · ${dirName(OUT.V[i]).toLowerCase()}`, 'font-size="2.8" font-weight="bold"');
     });
   });
-  body += T(A.X0, A.Y1 - 8, 'REPRÉSENTATION DE L\'ASPECT EXTÉRIEUR', 'font-size="4.2" font-weight="bold"') + T(A.X0, A.Y1 - 3.4, 'Maquette 3D de la maison avant et après travaux, vue sous les mêmes angles', 'font-size="2.6"');
+  body += T(A.X0, A.Y1 - 8, 'REPRÉSENTATION DE L\'ASPECT EXTÉRIEUR', 'font-size="4.2" font-weight="bold"') + T(A.X0, A.Y1 - 3.4, 'La maison en 3D avant et après travaux, vue sous les mêmes angles', 'font-size="2.6"');
   const mid = (yy, px) => { let o = ''; yy += 6; o += T(px, yy, 'VUES', 'font-size="2.2" font-weight="bold"'); for (const t of OUT.V.map((b, i) => `Vue ${i + 1} : ${dirName(b).toLowerCase()}`).concat(['Gauche : existant, droite : projet.'])) { yy += 3.4; o += T(px, yy, t, 'font-size="1.9" fill="#333"') } return o };
-  return { sc: 0, p: { title: 'Aspect extérieur', view: '', body, mid, legend: [], note: 'Perspectives générées depuis la maquette ; volumes et ouvertures à l\'échelle, matériaux schématiques.', north: 0 } };
+  return { sc: 0, p: { title: 'Aspect extérieur', view: '', body, mid, legend: [], note: 'Perspectives tirées de la maison 3D ; volumes et ouvertures à l\'échelle, matériaux schématiques.', north: 0 } };
 }
 
 // ------------------------------------------------------------------ vue (onglet Dossier)
 export function vAspect() {
   const A = asp(), ro = S.ro, V = views(A), st = aspectOk();
   const head = `<h3>Aspect extérieur en 3D</h3><div class="pvc"><div class="pvh"><span class="dpc">DPC5</span><b>Avant / après en 3D</b><em class="dps" data-pst="${A.on ? st : 'soon'}">${A.on ? (st === 'ok' ? 'Prête' : 'En calcul…') : 'Facultative'}</em></div>`;
-  if (!A.on) return head + `<p class="note" style="margin:6px 0 8px">Les façades suffisent souvent. Joignez une perspective avant / après si le projet est difficile à lire à plat (extension, nouveau volume, secteur protégé).</p>${ro ? '' : '<button class="b w" data-aspon>Joindre la vue 3D avant / après</button>'}</div>`;
+  if (!A.on) return head + `<p class="note" style="margin:6px 0 8px">Les façades suffisent souvent. Joignez une perspective avant / après si le projet est difficile à lire à plat (extension, nouveau volume, secteur protégé).</p>${ro ? '' : '<button class="b w" data-aspon>Joindre les images 3D avant / après</button>'}</div>`;
   const im = OUT.img;
-  return head + `<p class="note" style="margin:6px 0 8px">La maquette dans ses deux états, vue sous les mêmes angles. Les vues partent de la façade qui change le plus.</p>
+  return head + `<p class="note" style="margin:6px 0 8px">La maison 3D avant et après travaux, vue sous les mêmes angles. Les images partent de la façade qui change le plus.</p>
   ${V.map((b, i) => `<div class="asr"><div class="asl"><b>Vue ${i + 1}</b>${ro ? `<span>${dirName(b)}</span>` : pill('aspv', DIRS.map(([v, n]) => [i + ':' + v, n]), i + ':' + ((Math.round(b / 45) * 45) % 360))}</div>
   <div class="asi">${im[i] ? `<figure><img src="${im[i][0]}" alt=""><figcaption>Aujourd'hui</figcaption></figure><figure><img src="${im[i][1]}" alt=""><figcaption>Après travaux</figcaption></figure>` : '<div class="pvl">Calcul des vues…</div>'}</div></div>`).join('')}
   ${ro ? '' : '<button class="lnk" data-aspoff>Ne pas joindre cette pièce</button>'}</div>`;

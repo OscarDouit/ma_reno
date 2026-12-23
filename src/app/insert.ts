@@ -117,9 +117,9 @@ export function insertSheet(A) {
   const T = (tx, ty, s, o = '') => `<text x="${tx}" y="${ty}" font-family="Helvetica, Arial, sans-serif" ${o}>${esc(s)}</text>`;
   const dir = `vue depuis ${d.pv}, vers le ${compass(Math.sin((+p.a || 0) * RAD), -Math.cos((+p.a || 0) * RAD)).toLowerCase()}`;
   const body = `<image x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none" href="${OUT.url}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#000" stroke-width=".35"/>`
-    + T(A.X0, A.Y1 - 8, 'INSERTION DU PROJET DANS SON ENVIRONNEMENT', 'font-size="4.2" font-weight="bold"') + T(A.X0, A.Y1 - 3.4, `Photomontage : maquette du projet sur la ${d.n.toLowerCase()} (${d.c}) · ${dir}`, 'font-size="2.6"');
+    + T(A.X0, A.Y1 - 8, 'INSERTION DU PROJET DANS SON ENVIRONNEMENT', 'font-size="4.2" font-weight="bold"') + T(A.X0, A.Y1 - 3.4, `Photomontage : la maison après travaux sur la ${d.n.toLowerCase()} (${d.c}) · ${dir}`, 'font-size="2.6"');
   const mid = (yy, px) => { let o = ''; yy += 6; o += T(px, yy, 'MONTAGE', 'font-size="2.2" font-weight="bold"'); for (const t of [`Fond : ${d.c}, ${d.pv} sur les plans.`, 'Projet rendu en 3D depuis le même', 'point de vue (position, cap, focale).']) { yy += 3.4; o += T(px, yy, t, 'font-size="1.9" fill="#333"') } return o };
-  return { sc: 0, p: { title: 'Insertion paysagère', view: '', body, mid, legend: [[pvMark(5, 2.6, 90, '', .5), 'Point de vue (plans DPC1, DPC2)']], note: 'Photomontage : la maquette du projet est superposée à la photographie.', north: 0 } };
+  return { sc: 0, p: { title: 'Insertion paysagère', view: '', body, mid, legend: [[pvMark(5, 2.6, 90, '', .5), 'Point de vue (plans DPC1, DPC2)']], note: 'Photomontage : la maison après travaux, dessinée en 3D, est superposée à la photographie.', north: 0 } };
 }
 
 // ------------------------------------------------------------------ éditeur (onglet Dossier)
@@ -128,20 +128,20 @@ const SL = [
   ['pitch', 'Inclinaison', -25, 25, .5, v => (v > 0 ? '+' : '') + v + '°'],
   ['f', 'Focale', 12, 200, 1, v => v + ' mm'],
   ['eye', 'Hauteur de prise de vue', 0, 30, .1, v => String(v).replace('.', ',') + ' m'],
-  ['op', 'Opacité de la maquette', .2, 1, .05, v => Math.round(v * 100) + ' %'],
+  ['op', 'Opacité de la maison 3D', .2, 1, .05, v => Math.round(v * 100) + ' %'],
 ];
 export function vInsert(need) {
   if (!need.dpc6) return '';
   const I = ins(), k = insBase(I), P = photos(), ro = S.ro, st = insOk();
   const head = `<h3>Insertion dans l'environnement</h3><div class="pvc"><div class="pvh"><span class="dpc">DPC6</span><b>Insertion du projet</b><em class="dps" data-pst="${st}">${st === 'ok' ? 'Prête' : st === 'part' ? 'Calage à vérifier' : 'À faire'}</em></div>`;
-  if (!k) return head + '<p class="note" style="margin:6px 0 0">Ajoutez d\'abord la photo de loin (DPC8) ou de près (DPC7) : la maquette du projet y sera incrustée.</p></div>';
+  if (!k) return head + '<p class="note" style="margin:6px 0 0">Ajoutez d\'abord la photo de loin (DPC8) ou de près (DPC7) : la maison après travaux y sera incrustée.</p></div>';
   const p = P[k];
-  if (!p.p) return head + `<p class="note" style="margin:6px 0 0">Placez le point de prise de vue de la ${PV[k].n.toLowerCase()} sur sa carte (section Photographies) : la maquette sera vue de là.</p></div>`;
+  if (!p.p) return head + `<p class="note" style="margin:6px 0 0">Placez le point de prise de vue de la ${PV[k].n.toLowerCase()} sur sa carte (section Photographies) : la maison 3D sera vue de là.</p></div>`;
   const f0 = +I.f || +p.f35 || 26, val = { ...I, f: f0 };
   const hc = houseC(), brg = Math.atan2(hc[0] - p.p[0], -(hc[1] - p.p[1])) / RAD, off = ((brg - (+p.a || 0) - (+val.yaw || 0)) % 360 + 540) % 360 - 180, { hfov } = champs(p, val, p.w, p.h);
   const aim = Math.abs(off) > hfov / 2 ? `<p class="insw">La maison est hors du cadre, à ${Math.round(Math.abs(off))}° sur la ${off > 0 ? 'droite' : 'gauche'} : la direction de prise de vue ne vise pas la maison.${ro ? '' : ' <button class="lnk" data-insaim>Tourner vers la maison</button>'}</p>` : '';
   const both = BASES.filter(b => P[b] && P[b].f && P[b].p);
-  return head + `<p class="note" style="margin:6px 0 8px">La maquette du projet est vue depuis le point ${PV[k].pv}. Glissez sur l'image pour la caler sur la maison de la photo ; si elle est décalée de côté, corrigez plutôt le point sur la carte de la photo.</p>
+  return head + `<p class="note" style="margin:6px 0 8px">La maison après travaux est vue depuis le point ${PV[k].pv}. Glissez sur l'image pour la caler sur la maison de la photo ; si elle est décalée de côté, corrigez plutôt le point sur la carte de la photo.</p>
   ${both.length > 1 && !ro ? `<div class="insk">${both.map(b => `<button class="b${b === k ? ' on' : ''}" data-insk="${b}">${PV[b].c} · ${b === 'dpc8' ? 'de loin' : 'de près'}</button>`).join('')}</div>` : ''}
   ${aim}<div class="insv" data-insv style="aspect-ratio:${p.w}/${p.h}"><img src="${assetSrc('/_blob/' + p.f.id)}" alt=""><canvas data-insc width="${Math.min(1000, p.w)}" height="${Math.round(Math.min(1000, p.w) * p.h / p.w)}" style="opacity:${val.op}"></canvas></div>
   ${ro ? '' : `<div class="insr">${SL.map(([s, n, a, b, stp, fm]) => `<label><span>${n}<b data-insl="${s}">${fm(+val[s])}</b></span><input type="range" min="${a}" max="${b}" step="${stp}" value="${val[s]}" data-ins="${s}"></label>`).join('')}</div>

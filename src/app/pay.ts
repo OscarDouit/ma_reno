@@ -4,15 +4,15 @@
    t.pay : échéancier [{ id, n (libellé), m, d (échéance), p (payé), pd (payé le) }]
    Le devis retenu fixe le budget prévu (t.b) et l'artisan (t.a) ; la somme des paiements faits donne t.s.
    b et s restent écrits sur la tâche : l'accueil (côté base) et le reste de l'app les lisent. */
-import { fr } from './typo';
-import { liste } from './liste';
-import { tip } from './gloss';
 import { C, CAP, S, esc, eur, fd, meta, pd, tasks, uid, ymd, end } from './state';
 import { assetLoad } from '../platform/platform';
 import { LOTS } from './ref';
 import { commit, hist, histUi, put, toast } from './save';
 import { init as initDep, depButton, depForm } from './depense';
 import { agendaPaiements, agendaTache } from './planning-export';
+import { fr } from './typo';
+import { liste } from './liste';
+import { tip } from './gloss';
 
 const today = () => ymd(Date.now());
 const num = v => { const x = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return isFinite(x) ? Math.round(x * 100) / 100 : NaN };

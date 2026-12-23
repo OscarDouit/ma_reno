@@ -1,7 +1,7 @@
 // E-mail d'invitation à une maison. Le « _ » du nom : Vercel n'en fait pas une adresse du site.
 // À part de share.ts pour être testé sans envoyer d'e-mail (tests/invitation.test.ts).
-import { fr, frHtml } from '../src/app/typo.js';
 import { ROLES, type Role } from '../src/account/session.js'; // « .js » : exigé par Node une fois compilé
+import { fr, frHtml } from '../src/app/typo.js';
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 

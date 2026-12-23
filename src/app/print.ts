@@ -22,13 +22,13 @@ import { isStair, itemsOf, lvlBelow, stairOf } from './items';
 import { beamLen, beamW, isStruct, structName } from './struct';
 import { commit, put, toast } from './save';
 import { back } from './panels';
-import { pl } from './typo';
 import { hsp, houseSurf, levelSurf, lowH, roomSurf, tallBand } from './surfaces';
 import { ATTRIB, altSol, baseBuilding, centroid, emprise, footprintPlan, houseOnSite, inPoly, loadMap, mapImg, mapKey, polyArea, pts, selEdges, site, limitDims } from './site';
 import { alt, cutDef, cutMarkSvg, elevation, marksSvg, roofModel, section, sideName } from './elev';
 import { menuiseries, repMap, sideTab, tabFits, tabSheets } from './menuis';
 import { dimGeo, dimsOf } from './guides';
 import { bodySvg, netArea, netPts, opBand, wallModel, wallShift } from './thick';
+import { pl } from './typo';
 
 export const FMT = { A3: { w: 420, h: 297, col: 108, cart: 64 }, A4: { w: 297, h: 210, col: 84, cart: 56 } };
 export const PHASES = { projet: 'Projet', existant: 'État existant', travaux: 'Plan de travaux' };
@@ -497,7 +497,7 @@ function masseSheet(opt, F) {
     for (const t of ['Limites d\'après le plan cadastral (PCI), sans valeur', 'de bornage. Distances aux limites mesurées sur ce fond.', 'Altitude d\'après la BD TOPO (précision métrique).']) { y += 2.8; r += T(px, y, t, { fs: 1.6, it: 1, c: '#333' }) }
     return r;
   };
-  const leg = [[Ln(0, 1.7, 10, 1.7, .5, ' stroke-dasharray="3 .8 .5 .8"'), 'Limite du terrain (cadastre)'], [Rc(0, 0, 10, 3.4, .6, '#fff') + hatchRect([0, 1.7], [10, 1.7], 3.4, 1), 'Maison (d\'après la maquette)'], [Rc(0, 0, 10, 3.4, .2, '#d9d9d9'), 'Bâti voisin (BD TOPO)'], [Rc(0, .4, 10, 2.6, .3, '#efefef'), 'Voie'], [Ln(0, 1.7, 10, 1.7, .18) + Ln(-.6, 2.3, .6, 1.1, .35) + Ln(9.4, 2.3, 10.6, 1.1, .35), 'Distance à la limite (m)']];
+  const leg = [[Ln(0, 1.7, 10, 1.7, .5, ' stroke-dasharray="3 .8 .5 .8"'), 'Limite du terrain (cadastre)'], [Rc(0, 0, 10, 3.4, .6, '#fff') + hatchRect([0, 1.7], [10, 1.7], 3.4, 1), 'Maison (d\'après le plan)'], [Rc(0, 0, 10, 3.4, .2, '#d9d9d9'), 'Bâti voisin (BD TOPO)'], [Rc(0, .4, 10, 2.6, .3, '#efefef'), 'Voie'], [Ln(0, 1.7, 10, 1.7, .18) + Ln(-.6, 2.3, .6, 1.1, .35) + Ln(9.4, 2.3, 10.6, 1.1, .35), 'Distance à la limite (m)']];
   return { sc, p: { title: 'Plan de masse', view: '', body, mid, legend: leg, note: ATTRIB, north: 0 } };
 }
 

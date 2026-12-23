@@ -2,8 +2,6 @@
 /* Quantités (métré) et estimation : surfaces de sol, murs, plafonds, plinthes, menuiseries et appareils,
    pièce par pièce, tirées de la maquette ; postes de travaux chiffrés avec des prix unitaires réglables,
    reportés dans le budget (une tâche par corps de métier). */
-import { doux } from './liste';
-import { tip } from './gloss';
 import { C, S, esc, eur, levels, roomsOf, rpts, meta, uid, ymd } from './state';
 import { LOTS, TYPES } from './ref';
 import { netPts, netArea, wallModel } from './thick';
@@ -20,6 +18,8 @@ import { commit, put, toast } from './save';
 import { inPoly } from './site';
 import { enchainer } from './enchainement';
 import { isSup, supBox, supRooms } from './suppose';
+import { doux } from './liste';
+import { tip } from './gloss';
 
 const HAB = ['sejour', 'cuisine', 'chambre', 'sdb', 'wc', 'entree', 'escalier', 'bureau', 'buanderie', 'combles', 'autre'];
 const WET = ['sdb', 'wc', 'cuisine', 'buanderie', 'entree'];

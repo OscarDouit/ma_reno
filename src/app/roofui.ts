@@ -7,7 +7,6 @@
    - Sélection : toucher un pan ; glisser pour le déplacer, poignées pour le redimensionner (aimantées aux murs).
    - « + Pan de toit » : tracer un rectangle. « + Fenêtre de toit » : toucher un pan.
    Tant qu'on n'a rien modifié, les pans sont déduits de la maison (roof.ts, autoSecs). */
-import { champTip, tip } from './gloss';
 import { S, esc, elevs, levels, meta, roomsOf, rpts, uid, toU, fromU, unit, ust } from './state';
 import { commit, put } from './save';
 import { PH_COL, newPh, phase, pillL } from './phase';
@@ -17,6 +16,7 @@ import { OCOL, OGLZ, OMAT } from './openings';
 import { footprintPlan } from './site';
 import { newCond } from './suppose';
 import { show } from './display';
+import { champTip, tip } from './gloss';
 import { pl } from './typo';
 
 const saveR = (v, msg = '') => { const M = meta(); commit(msg, () => put('meta', { ...M, id: 'house', roof: { ...(M.roof || {}), ...v } })) };
