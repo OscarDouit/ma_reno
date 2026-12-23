@@ -62,3 +62,25 @@ test('Q26 : la frise écrit l\'état et le retard sur chaque ligne', async ({ ba
   expect(await page.locator('.gtr[data-task=t-elec] .gb').evaluate((e) => getComputedStyle(e, '::after').content)).toBe('"!"');
   expect(await page.evaluate(contraste)).toEqual([]);
 });
+
+test('Q27 : aucun nom de bouton en double dans Budget, Maison et la fiche d\'une tâche', async ({ page }) => {
+  const errs = erreurs(page);
+  await page.setViewportSize(ECRAN.viewport);
+  await exemple(page);
+  await page.click('nav [data-go=budget]');
+  await page.locator('.pay [data-tpaytog]').first().waitFor();
+  let L = await noms(page);
+  expect(L.filter((n) => n.startsWith('Marquer comme payé : ')).length).toBeGreaterThan(3);
+  expect(L).not.toContain('Marquer comme payé');
+  expect(doubles(L)).toEqual([]);
+  await page.click('nav [data-go=maison]');
+  await page.locator('[data-cyc]').first().waitFor();
+  L = await noms(page);
+  expect(L.filter((n) => /: (en cours|à faire)\. Changer le statut$/.test(n)).length).toBeGreaterThan(1);
+  expect(doubles(L)).toEqual([]);
+  await page.click('nav [data-go=planning]');
+  await page.click('.gtr[data-task="t-ex7"]');
+  await page.locator('[data-tpaydel]').first().waitFor();
+  expect(doubles(await noms(page))).toEqual([]);
+  expect(errs).toEqual([]);
+});
