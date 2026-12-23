@@ -124,11 +124,31 @@ export function cerfaMissing() {
 // caractères hors de la police standard du PDF (WinAnsi) remplacés
 const clean = t => String(t).replace(/[\u202f\u00a0]/g, ' ').replace(/[≈]/g, '~').replace(/[^\x09\x0a\x0d\x20-\x7e\u00a0-\u00ff\u0152\u0153\u0160\u0161\u0178\u017d\u017e\u2013\u2014\u2018\u2019\u201a\u201c\u201d\u201e\u2020\u2021\u2022\u2026\u2030\u2039\u203a\u20ac\u2122]/g, '');
 
+/** Formulaire officiel gardé sur l'appareil dès la première ouverture du Dossier : le cerfa se crée ensuite sans réseau. */
+const BOITE = 'mareno-cerfa';
+let garde = false, enCours = null;
+const boite = () => typeof caches === 'undefined' ? Promise.resolve(null) : caches.open(BOITE).catch(() => null);
+const HORS = 'Le formulaire officiel demande une connexion la première fois.';
+async function formulaire() {
+  const b = await boite(), deja = b && await b.match(CERFA_URL);
+  if (deja) { garde = true; return deja.arrayBuffer() }
+  const res = await fetch(CERFA_URL).catch(() => { throw new Error(HORS) }); if (!res.ok) throw new Error('cerfa ' + res.status);
+  const copie = res.clone(), octets = await res.arrayBuffer();
+  if (String.fromCharCode(...new Uint8Array(octets, 0, 4)) !== '%PDF') throw new Error('cerfa : réponse inattendue');
+  if (b) await b.put(CERFA_URL, copie).then(() => { garde = true }, () => {});
+  return octets;
+}
+/** À l'ouverture du Dossier. Rien n'est téléchargé si l'appareil demande d'économiser les données. */
+function preparerCerfa() {
+  if (garde || enCours || navigator.connection?.saveData) return;
+  enCours = formulaire().catch(() => {}).then(() => { enCours = null; const e = document.getElementById('cfoff'); if (e) e.textContent = offTxt() });
+}
+const offTxt = () => garde ? 'Formulaire officiel gardé sur cet appareil : le cerfa se crée aussi sans connexion.' : HORS;
+
 export async function downloadCerfa(F, A, V, P) {
   toast('Préparation du cerfa…', false);
-  const [{ PDFDocument }, res] = await Promise.all([import('pdf-lib'), fetch(CERFA_URL)]);
-  if (!res.ok) throw new Error('cerfa ' + res.status);
-  const pdf = await PDFDocument.load(await res.arrayBuffer()), form = pdf.getForm(), { tx, ck } = cerfaValues(F, A, V, P);
+  const [{ PDFDocument }, octets] = await Promise.all([import('pdf-lib'), formulaire()]);
+  const pdf = await PDFDocument.load(octets), form = pdf.getForm(), { tx, ck } = cerfaValues(F, A, V, P);
   let n = 0;
   for (const [k, v] of Object.entries(tx)) { try { const f = form.getTextField(k), ml = f.getMaxLength(); if (k === 'C2ZD1_description') { try { f.setFontSize(10) } catch (_) { f.acroField.setDefaultAppearance('/Helv 10 Tf 0 g') } } f.setText(clean(ml ? String(v).slice(0, ml) : v)); n++ } catch (e) { console.warn('cerfa', k, e.message) } }
   for (const k of Object.keys(ck)) { try { form.getCheckBox(k).check(); n++ } catch (e) { console.warn('cerfa', k, e.message) } }
@@ -155,6 +175,7 @@ function live() {
 }
 const inp = (k, v, lab, o = '') => `<label>${lab}<input class="f" data-dpd="${k}" value="${esc(v)}"${o}${S.ro ? ' disabled' : ''}></label>`;
 export function vCerfa(F, A, V, P) {
+  setTimeout(preparerCerfa, 0);
   const D = decl(), s = site(), miss = cerfaMissing(), T = s ? splitAddr(s.label) : null, Pc = parcels();
   const { tx, ck } = cerfaValues(F, A, V, P), auto = Object.keys(tx).length + Object.keys(ck).length;
   return `<h3>Formulaire cerfa 16702*03</h3>
@@ -187,6 +208,7 @@ export function vCerfa(F, A, V, P) {
   </details>
   <p class="note" id="cfmiss" style="color:var(--ink)"${miss.length ? '' : ' hidden'}>${missTxt(miss)}</p>
   <button class="b p w" data-dpcerfa style="margin-top:12px">Télécharger le cerfa prérempli</button>
+  <p class="note" id="cfoff">${offTxt()}</p>
   <p class="note">Rubriques laissées vides : logements créés (aucun), participation voirie et réseaux. La rubrique 5 est cochée « Non » partout, comme pour la plupart des maisons : vérifiez-la. Datez et signez avant le dépôt.</p>`;
 }
 const T3Q = [['lot', 'Le terrain est-il dans un lotissement ?', ''], ['cu', 'Avez-vous un certificat d\'urbanisme pour ce terrain ?', 'Souvent demandé par le notaire avant la vente.'], ['zac', 'Est-il dans une ZAC ?', 'Zone d\'aménagement concerté'], ['afu', 'Fait-il partie d\'une AFU ?', 'Association foncière urbaine'], ['pup', 'Est-il concerné par un PUP ?', 'Projet urbain partenarial']];

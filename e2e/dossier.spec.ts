@@ -78,3 +78,22 @@ test('Q34 : « Non pour le reste » garde les réponses déjà données, section
   await expect(sec).toHaveAttribute('open', '');
   await expect(sec.locator('[data-cfnon]')).toBeHidden();
 });
+
+test('Q35 : le cerfa se crée sans réseau après une première ouverture du Dossier', async ({ page, context }) => {
+  await dossier(page);
+  await expect(page.locator('#cfoff')).toContainText('sans connexion');
+  // hors ligne pour de bon : application rouverte depuis le cache
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(async () => { for (const k of await caches.keys()) if (k.includes('precache') && (await (await caches.open(k)).keys()).length > 10) return true; return false; }), { timeout: 30_000 }).toBe(true);
+  await context.setOffline(true);
+  await dossier(page);
+  const [pdf] = await Promise.all([page.waitForEvent('download'), page.click('[data-dpcerfa]')]);
+  const { statSync } = await import('node:fs');
+  expect(statSync(await pdf.path()).size).toBeGreaterThan(1_000_000);
+});
+
+test('Q35 : sans réseau ni formulaire gardé, le message dit quoi faire', async ({ page }) => {
+  await page.route('**/cerfa/*.pdf', (r) => r.abort());
+  await dossier(page);
+  await expect(page.locator('#cfoff')).toContainText('demande une connexion la première fois');
+});
