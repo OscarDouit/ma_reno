@@ -24,7 +24,8 @@ import { vCalque } from './calque';
 import { area, roomInfo, roomState, span } from './derive';
 import { vCirc, vDev, vElec, vMat, vTab } from './elec';
 import { scrub } from './frise';
-import { OK, opSummary, roomOpens, vOpen } from './openings';
+import { OK, opSummary, roomOpens, vOpen, wallSide as wallOf } from './openings';
+import { wallChoices } from './kbroom';
 import { structName } from './struct';
 import { drawPlan } from './plan';
 import { DC, NET, PL, vPMat, vPdev, vPlomb } from './plomb';
@@ -151,6 +152,10 @@ function surfHome(){const H=houseSurf();if(!H.net)return'';
 export const RPLAN=[['rien','Rien','Elle reste telle quelle'],['rafraichir','Rafraîchir','Peinture, sols'],['renover','Rénover','Gros travaux'],['neuf','Créer','Extension, nouvelle pièce'],['demol','Démolir','Elle disparaît']];
 export const planOf=r=>r.ph==='neuf'?'neuf':r.ph==='demol'?'demol':r.cond==='bon'?'rien':r.cond==='rafraichir'?'rafraichir':'renover';
 export const planSet=k=>k==='neuf'||k==='demol'?{ph:k}:{ph:'garde',cond:k==='rien'?'bon':k};
+/** Portes et fenêtres de la pièce : à choisir sans souris, ou à ajouter par leurs cotes (audit passe 4, Q24). */
+function roomOpenList(r){if(r.type==='exterieur')return'';const L=roomOpens(r),W=wallChoices(r);
+ const mur=o=>{const s=wallOf(o,r);return s?(W.find(w=>w.dir===s.dir&&w.line===s.line&&w.a0===s.a0)?.n||'').split(' (')[0]:''};
+ return`<h3 class="roph">Portes et fenêtres</h3>${L.length?`<div class="rops">${L.map(o=>`<button data-chk="open:${esc(o.id)}"><b>${esc((OK[o.kind]||OK.porte).n)}</b> <small>${[mur(o),mm(+o.w||.8)].filter(Boolean).join(' · ')}</small></button>`).join('')}</div>`:'<p class="note" style="margin:4px 0 0">Aucune pour l\'instant.</p>'}${S.ro||S.phone?'':'<div class="row2" style="margin-top:8px"><button class="b s" data-kbpose="door">Porte par dimensions</button><button class="b s" data-kbpose="win">Fenêtre par dimensions</button></div>'}`}
 export function vRoomPlan(r){const pv=planOf(r);
  return`${back('Plan')}<p class="kick">${esc(lvlName(r.lvl))} · ${m2(area(r))}${tip('murs')}${inDim(r)?` · ${inDim(r)} entre murs`:''}</p>
  <input class="tt" id="r-n" data-rf="n" value="${esc(r.n)}" aria-label="Nom de la pièce">
@@ -163,6 +168,7 @@ export function vRoomPlan(r){const pv=planOf(r);
  ${isSup(r)?`<p class="note supn">Pas encore de réponse. En attendant, l'estimation suppose « ${RPLAN.find(x=>x[0]===pv)[1]} » : touchez votre choix, ou celui-ci pour le confirmer.</p>`:''}
  <p class="note" style="margin:6px 0 0">Sert au budget, au planning et au dossier de mairie. « Créer » et « Démolir » se voient en mode Après travaux.</p>
  <div class="row2" style="margin-top:14px">${S.ro?'':'<button class="b s" data-picktool="door" aria-label="Ajouter une porte ou une fenêtre">+ Porte ou fenêtre</button>'}<button class="b s" data-go="maison">Voir en 3D</button></div>
+ ${roomOpenList(r)}
  ${(r.meas||[]).length?`<h3 style="font-size:16px">Mesures relevées sur le chantier</h3><ul class="mhist">${r.meas.map(m=>`<li>${m.k==='w'?'Largeur':'Profondeur'} : ${(+m.plan).toFixed(2).replace('.',',')} → <b>${(+m.v).toFixed(2).replace('.',',')} m</b> <em>· ${m.st==='ok'?'appliquée':m.st==='ign'?'ignorée':'à revoir'} · ${new Date(m.at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}${m.by?' · '+esc(m.by):''}</em></li>`).join('')}</ul>`:''}
  <details class="add rmore"${S.rmore?' open':''}><summary>Plus de détails (position, hauteur, surfaces, quantités…)</summary>
  <details class="dpos"><summary>Position précise sur le plan</summary><p class="note" style="margin:6px 0 0">Distance du coin haut-gauche de la pièce à l'origine du plan. Le plus simple reste de la faire glisser sur le plan.</p>
@@ -172,7 +178,6 @@ export function vRoomPlan(r){const pv=planOf(r);
  ${r.type!=='exterieur'?finBlock(r):''}
  <div class="fg"><label class="full">Sol actuel<input class="f" data-rf="floor" value="${esc(r.floor||'')}" placeholder="Parquet, carrelage, moquette…"></label>
  <label class="full">Notes<textarea class="f" data-rf="notes" placeholder="Fissures, humidité, ce qu'il faut garder…">${esc(r.notes||'')}</textarea></label></div>
- <p class="note" style="margin:14px 0 0">${roomOpens(r).length?'Ouvertures : '+esc(opSummary(roomOpens(r))):'Aucune porte ni fenêtre : utilisez les outils Porte et Fenêtre.'}</p>
  ${S.ro?'':(()=>{const M=mergeable(r);return M.length?`<p class="note" style="margin:16px 0 0;font-weight:600;color:var(--ink)">Fusionner avec une pièce voisine</p><p class="note" style="margin:2px 0 0">Les deux ne font plus qu'une, quelle que soit la forme ; « ${esc(r.n)} » garde son nom.</p><div class="mrg">${M.map(o=>`<button class="b s" data-rmerge="${esc(o.id)}">${esc(o.n||'Pièce')}</button>`).join('')}</div>`:''})()}
  <p class="note" style="margin:16px 0 0;font-weight:600;color:var(--ink)">Accoler une nouvelle pièce</p>
  <div class="adj"><button class="b s" data-adj="w" aria-label="Accoler à gauche">←</button><button class="b s" data-adj="n" aria-label="Accoler au-dessus">↑</button><button class="b s" data-adj="s" aria-label="Accoler en dessous">↓</button><button class="b s" data-adj="e" aria-label="Accoler à droite">→</button></div>

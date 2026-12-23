@@ -5,3 +5,18 @@
 .supn{margin:8px 0 0}
 .supb{margin:14px 0}.supb p{margin:0 0 8px}
 .supl{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 12px}.supl .lnk{min-height:32px}
+
+/* Q24 : liste des ouvertures d'une pièce, pose par dimensions */
+.roph{font-size:16px;margin-bottom:6px}
+.rops{display:grid;gap:6px}
+.rops button{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border:1.5px solid var(--field);border-radius:10px;background:var(--paper);color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.rops button:hover{border-color:var(--ink);background:var(--soft)}
+.rops small{color:var(--mute);font-size:13px;text-align:right}
+.hintx [data-kbpose]{color:inherit}
+.hintx.open [data-kbpose]{pointer-events:auto}
+.hintx:not(.open) [data-kbpose]{visibility:hidden}
+
+/* Q69 : le champ fautif se voit */
+.dimpop{max-height:calc(100dvh - 24px);overflow:auto}
+.dimpop [aria-invalid=true]{border-color:var(--bad);outline:2px solid var(--bad);outline-offset:0}
+.dimpop .gmsg .lnk{min-height:32px}

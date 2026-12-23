@@ -101,7 +101,7 @@ async function neuve(page: Page) {
 const parCotes = async (page: Page, w: string, d: string) => {
   await page.locator('#dimpop [name=w]').fill(w); await page.locator('#dimpop [name=d]').fill(d);
   await page.keyboard.press('Enter');
-  await expect(page.locator('#rqpop')).toBeVisible();
+  await expect(page.locator('#rqpop [data-rq]').first()).toBeFocused();
 };
 
 test('Q19 : travaux supposés, à confirmer avant le budget', async ({ page }) => {
@@ -130,4 +130,127 @@ test('Q19 : travaux supposés, à confirmer avant le budget', async ({ page }) =
   await choisir(page, 'Pièce 1');
   await expect(page.locator('[data-rplan=renover]')).toHaveAttribute('aria-pressed', 'true');
   expect(errs).toEqual([]);
+});
+
+/** Va jusqu'à un champ avec Tab, comme au clavier. */
+async function tab(page: Page, sel: string) {
+  for (let i = 0; i < 30; i++) { if (await page.locator(sel).first().evaluate((e) => e === document.activeElement)) return; await page.keyboard.press('Tab'); }
+  throw new Error('Champ non atteint au clavier : ' + sel);
+}
+
+/** Liste de la fenêtre de saisie, au clavier : ouvrir, descendre jusqu'à l'option, valider. */
+async function liste(page: Page, nom: string, texte: RegExp) {
+  await tab(page, `#dimpop [name=${nom}] + .sx`);
+  await page.keyboard.press('ArrowDown');
+  const L = page.locator('.pmenu .pmo[data-sxi]');
+  await expect(L.first()).toBeVisible(); await page.keyboard.press('Home');
+  for (let i = await L.evaluateAll((O, t) => O.findIndex((o) => new RegExp(t).test(o.textContent!)), texte.source); i > 0; i--) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.locator(`#dimpop [name=${nom}] + .sx`)).toHaveText(texte);
+}
+
+test('Q24 : maison de trois pièces avec portes, fenêtre, mur et escalier, au clavier seul', async ({ page }) => {
+  const errs = erreurs(page), k = page.keyboard;
+  await page.goto('/');
+  await page.locator('[data-begin]').focus(); await k.press('Enter');
+  await page.locator('[data-dimafter]').focus(); await k.press('Enter');
+  for (const [i, [w, d, type]] of [['500', '400', 'sejour'], ['300', '400', 'cuisine'], ['350', '400', 'chambre']].entries()) {
+    if (i) await k.press('a');
+    await expect(page.locator('#dimpop [name=w]')).toBeFocused();
+    await k.type(w); await k.press('Tab'); await k.type(d); await k.press('Enter');
+    await expect(page.locator('#rqpop [data-rq]').first()).toBeFocused();
+    await tab(page, `[data-rq=${type}]`); await k.press('Enter');
+    if (await page.locator('[data-rqok]').isVisible().catch(() => false)) { await tab(page, '[data-rqok]'); await k.press('Enter'); }
+    await expect(page.locator('#rqpop')).toHaveCount(0);
+    await expect(page.locator('#plan')).toBeFocused();
+  }
+  // deux portes : séjour vers cuisine, puis cuisine vers chambre, à 40 cm du coin
+  const D = page.locator('#plan [data-open]');
+  await k.press('d');
+  await expect(page.locator('#plan')).toHaveAttribute('aria-label', /Outil Porte/);
+  for (const [n, piece, c] of [[1, 'Séjour', ''], [2, 'Chambre', '40']] as const) {
+    await k.press('Enter');
+    await expect(page.locator('#dimpop').getByRole('button', { name: /^Pièce / })).toBeFocused();
+    await liste(page, 'r', new RegExp(piece));
+    await expect(page.locator('#dimpop [name=m] option:checked')).toContainText('vers Cuisine');
+    if (c) { await tab(page, '#dimpop [name=c]'); await k.type(c); }
+    await tab(page, '#dimpop [type=submit]'); await k.press('Enter');
+    await expect(D).toHaveCount(n);
+    await expect(page.locator('#sc h2').first()).toHaveText('Porte');
+    await expect(page.locator('#plan')).toBeFocused();
+  }
+  await expect(page.locator('[data-of=dl],[data-of=dr]').filter({ visible: true }).first()).toBeVisible();
+  const G = await page.locator('[data-of=dl]').inputValue(), R = await page.locator('[data-of=dr]').inputValue();
+  expect([G, R]).toContain('40');
+  // la même place est refusée, et le message est relié au champ
+  await k.press('Enter'); await liste(page, 'r', /Chambre/); await liste(page, 'm', /vers Cuisine/);
+  await tab(page, '#dimpop [name=c]'); await k.type('60'); await k.press('Enter');
+  await expect(page.locator('#dim-err')).toContainText('Déjà une porte');
+  await expect(page.locator('#dimpop [name=c]')).toBeFocused();
+  await k.press('Escape');
+  await expect(page.locator('#plan')).toBeFocused();
+  // fenêtre en façade
+  await k.press('f'); await k.press('Enter');
+  await expect(page.locator('#dimpop [name=m] option:checked')).toContainText('façade');
+  await tab(page, '#dimpop [type=submit]'); await k.press('Enter');
+  await expect(D).toHaveCount(3);
+  // cloison d'un mètre dans le séjour, puis escalier
+  await k.press('m'); await k.press('Enter');
+  await expect(page.locator('#dimpop').getByRole('button', { name: /^Pièce / })).toBeFocused();
+  await liste(page, 'r', /Séjour/); await tab(page, '#dimpop [name=c]'); await k.type('120'); await k.press('Tab'); await k.type('100'); await k.press('Enter');
+  await expect(page.locator('#plan [data-wall]')).toHaveCount(1);
+  await k.press('g'); await k.press('Enter');
+  await expect(page.locator('#dimpop').getByRole('button', { name: /^Pièce / })).toBeFocused();
+  await liste(page, 'r', /Séjour/); await tab(page, '#dimpop [type=submit]'); await k.press('Enter');
+  await expect(page.locator('#plan [data-item]')).toHaveCount(1);
+  await expect(page.locator('#sc h2').first()).toHaveText('Escalier');
+  // les ouvertures figurent dans la fiche de la pièce
+  await k.press('v');
+  await page.locator('#sc [data-back]').first().focus(); await k.press('Enter');
+  await page.locator('#sc .rooms [data-room]', { hasText: 'Cuisine' }).focus(); await k.press('Enter');
+  await expect(page.locator('.rops button')).toHaveCount(2);
+  await page.locator('.rops button').first().focus(); await k.press('Enter');
+  await expect(page.locator('#sc h2').first()).toHaveText('Porte');
+  // tout s'annule, une action à la fois
+  await expect(page.locator('#hundo')).toBeEnabled();
+  expect(errs).toEqual([]);
+});
+
+test('Q24 : un mur qui traverse la pièce la coupe en deux, un escalier trop long est refusé', async ({ page }) => {
+  await neuve(page);
+  await parCotes(page, '500', '200');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('g'); await page.keyboard.press('Enter');
+  await liste(page, 't', /bas du plan/);
+  await page.locator('#dimpop [type=submit]').click();
+  await expect(page.locator('#dim-err')).toContainText('n\'y tient pas');
+  await expect(page.locator('#dimpop [name=l]')).toHaveAttribute('aria-invalid', 'true');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('m');
+  await page.locator('#hint [data-kbpose]').click();
+  await page.locator('#dimpop [type=submit]').click();
+  await expect(page.locator('#plan [data-room]')).toHaveCount(2);
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('#plan [data-room]')).toHaveCount(1);
+});
+
+test('Q69 : fenêtre « Ajouter une pièce », arrière-plan inerte et erreur reliée au champ', async ({ page }) => {
+  await neuve(page);
+  expect(await page.locator('#app').evaluate((e) => !!e.closest('[inert]'))).toBe(true);
+  for (let i = 0; i < 12; i++) { await page.keyboard.press('Tab'); expect(await page.evaluate(() => { const a = document.activeElement!; return a === document.body || !!a.closest('#dimpop'); })).toBe(true); }
+  const w = page.locator('#dimpop [name=w]'), d = page.locator('#dimpop [name=d]');
+  await w.fill('4,00'); await d.fill('350'); await page.keyboard.press('Enter');
+  await expect(w).toBeFocused();
+  await expect(w).toHaveAttribute('aria-invalid', 'true');
+  await expect(w).toHaveAttribute('aria-describedby', 'dim-err');
+  await expect(page.locator('#dim-err')).toContainText(/^Largeur : entre 50/);
+  await page.locator('[data-dimfix]', { hasText: 'Vouliez-vous dire 400 cm ?' }).click();
+  await expect(w).toHaveValue('400');
+  await expect(page.locator('#dim-err')).toBeHidden();
+  await d.fill(''); await page.keyboard.press('Enter');
+  await expect(d).toBeFocused();
+  await expect(page.locator('#dim-err')).toContainText('Profondeur : indiquez une valeur');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#dimpop')).toHaveCount(0);
+  expect(await page.locator('#app').evaluate((e) => !!e.closest('[inert]'))).toBe(false);
 });
