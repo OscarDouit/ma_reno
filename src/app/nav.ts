@@ -130,6 +130,7 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!inF){e.preventDefault();undo();return}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&S.mode==='plan'&&S.ready){e.preventDefault();S.v={k:'print'};sheet();return}
  if(inF)return;
+ if(V.drag&&e.key!=='Shift'&&e.code!=='Space')return;// geste en cours : il se termine d'abord (Échap y renonce, voir plan.ts)
  if(S.mode==='plan'&&S.ready&&C.levels[S.lvl]&&!e.altKey){const k=e.key,mod=e.ctrlKey||e.metaKey;
   if(e.code==='Space'&&!e.repeat&&(V.overPlan||!e.target.closest('button,a,label,summary'))){e.preventDefault();V.space=true;if(!V.drag)$('#plan').style.cursor='grab';return}
   if(e.code==='Space'&&V.space){e.preventDefault();return}

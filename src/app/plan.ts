@@ -172,8 +172,16 @@ function askMoved(r,mode){const h=hist[hist.length-1];
 /** Mètres par pixel écran. */
 export const pu=()=>V.vbP[2]/Math.max(1,$('#stage').clientWidth);
 export function pt(e){const svg=$('#plan'),p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return{x:q.x,y:q.y}}
+/** Pièces reçues de la base pendant un geste : appliquées quand il finit. */
+function lateRooms(){if(!V.pendingSnap)return false;const s=V.pendingSnap;V.pendingSnap=null;C.rooms={};for(const x of s.docs){const o=x.data();if(o)C.rooms[x.id]={...o,id:x.id}}return true}
+/** Abandonne le geste en cours : rien n'est enregistré, la sélection et l'outil restent (audit passe 4, Q10 et Q13).
+    `back` : une vue en cours de déplacement revient aussi à son départ. */
+export function cancelDrag(back=true){const d=V.drag;if(!d)return false;V.drag=null;V.algn=null;
+ if(d.mode==='pan'){if(back){Z.cx=d.z.cx;Z.cy=d.z.cy}$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':''}
+ if(d.mode==='wall'){endChain();V.whov=null;toolsUI()}
+ lateRooms()?renderAll():drawPlan();return true}
 export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=null;
- if(V.pendingSnap){const s=V.pendingSnap;V.pendingSnap=null;C.rooms={};for(const x of s.docs){const o=x.data();if(o)C.rooms[x.id]={...o,id:x.id}}}
+ lateRooms();
  if(d.mode==='bg'){const l=C.levels[S.lvl];if(l&&l.bg&&(d.r.x!==d.o.x||d.r.y!==d.o.y)){const x=Math.round(d.r.x*100)/100,y=Math.round(d.r.y*100)/100;commit('Calque déplacé',()=>put('levels',{...l,bg:{...l.bg,x,y}}))}else drawPlan();return}
  if(d.mode==='wall'){if(d.moved&&V.wc&&V.whov){addWall(V.whov);endChain()}toolsUI();drawPlan();return}
  if(d.mode==='wend'||d.mode==='wmove'){wDragEnd(d);return}
@@ -197,7 +205,7 @@ $('#plan').addEventListener('pointerdown',e=>{
  if(!S.ready||!C.levels[S.lvl])return;
  PTR.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(PTR.size===2){// pincer pour zoomer : on abandonne le geste en cours
-  V.drag=null;const[a,b]=[...PTR.values()];V.pinch={d:Math.hypot(a.x-b.x,a.y-b.y),k:Z.k,c:pt({clientX:(a.x+b.x)/2,clientY:(a.y+b.y)/2}),vb:V.vbP.slice(),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};
+  cancelDrag(false);const[a,b]=[...PTR.values()];V.pinch={d:Math.hypot(a.x-b.x,a.y-b.y),k:Z.k,c:pt({clientX:(a.x+b.x)/2,clientY:(a.y+b.y)/2}),vb:V.vbP.slice(),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};
   try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}
  if(PTR.size>2)return;
  const p=pt(e);
@@ -293,7 +301,9 @@ $('#plan').addEventListener('pointermove',e=>{
   if(k.includes('s'))r.d=r3(Math.max(M,y-o.y))}
  drawPlan()});
 $('#plan').addEventListener('pointerup',pUp);
-$('#plan').addEventListener('pointercancel',pUp);
+$('#plan').addEventListener('pointercancel',e=>{cancelDrag(false);pUp(e)});
+// avant tout autre gestionnaire : pendant un geste, Échap (ou Ctrl+Z) y renonce, sans fermer la fiche ni quitter l'outil
+addEventListener('keydown',e=>{if(!V.drag||!(e.key==='Escape'||(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'))return;e.preventDefault();e.stopImmediatePropagation();cancelDrag()},true);
 $('#plan').addEventListener('pointerenter',()=>V.overPlan=true);
 $('#plan').addEventListener('pointerleave',()=>{V.overPlan=false;if(S.hov){S.hov=null;drawPlan()}if(V.whov&&!V.wc){V.whov=null;drawPlan()}});
 $('#plan').addEventListener('contextmenu',e=>{if(S.tool==='wall'){e.preventDefault();if(endChain()){toolsUI();drawPlan()}}});

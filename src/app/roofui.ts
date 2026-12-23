@@ -405,6 +405,10 @@ export function init() {
     if (d.moved && ROOFLIVE.secs) saveSecs(ROOFLIVE.secs, d.k === 'mv' ? 'Pan de toit déplacé' : 'Pan de toit redimensionné');
     ROOFLIVE.secs = null; both();
   });
+  // geste interrompu par le système, ou Échap : le toit reprend sa place (audit passe 4, Q10)
+  const drop = () => { if (!dr) return false; dr = null; ROOFLIVE.secs = null; both(); return true };
+  document.addEventListener('pointercancel', drop);
+  addEventListener('keydown', e => { if (e.key === 'Escape' && drop()) { e.preventDefault(); e.stopImmediatePropagation() } }, true);
   // clics : boutons du panneau et de la barre
   document.addEventListener('click', e => {
     if (e.target.closest('[data-roofed]')) { if (S.roofEd) { exitRoof(); import('./panels').then(m => m.renderAll()) } else enterRoof(); return }
