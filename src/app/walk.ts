@@ -6,12 +6,11 @@
      les portes laissent passer) ; Échap ou « Quitter » : retour à la vue d'ensemble, caméra comme avant ;
    - pendant la visite : toute la maison, toit compris, sans repères de travaux ni étiquettes, lumière intérieure,
      plafond blanc par défaut dans les pièces sans plafond choisi. */
-import * as THREE from 'three';
+import { THREE, load3 } from './trois';
 import { C, S, esc, elevs, levels, roomsOf, rlabel, inRoom, rpts } from './state';
 import { G3, N3, REST, build3, render3, roofTex, roomOf, mat, rwBasis } from './scene3d';
 import { facNow, facTex } from './facade';
 import { finMat, finNow } from './finish';
-import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import { pill } from './phase';
 import { OK, opens, wallSide } from './openings';
 import { roofGeomC, roofWins } from './roof';
@@ -190,7 +189,7 @@ const glassM = () => mat('#9cc3d5', { transparent: true, opacity: .38, roughness
 function clearWins() { for (const l of wins) { G3.sc.remove(l); if (l.geometry) l.geometry.dispose() } wins = []; winRid = null }
 function daylight() {
   const r = S.walk && C.rooms[S.walk.rid]; if (!r || r.id === winRid) return; clearWins(); winRid = r.id;
-  if (!rectInit) { RectAreaLightUniformsLib.init(); rectInit = true }
+  if (!rectInit) { THREE.RectAreaLightUniformsLib.init(); rectInit = true }
   const y0 = floorY(r);
   for (const o of opens(r.lvl)) {
     const K = OK[o.kind] || {}; if (!K.glass || !K.ext || !wallSide(o, r)) continue;
@@ -202,7 +201,8 @@ function daylight() {
   roofDay(r, y0);
 }
 /** Fenêtres de toit au-dessus de la pièce (dessinées par la 3D) : lumière douce qui tombe de la vitre, tache de soleil au sol. */
-const sunM = new THREE.MeshBasicMaterial({ color: 0xffe2b0, transparent: true, opacity: .42, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+let SUNM = null;
+const sunM = () => SUNM ||= new THREE.MeshBasicMaterial({ color: 0xffe2b0, transparent: true, opacity: .42, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
 function quad(pts, m) { const pos = []; for (let i = 1; i < pts.length - 1; i++) for (const q of [pts[0], pts[i], pts[i + 1]]) pos.push(q.x, q.y, q.z); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); const o = new THREE.Mesh(g, m); o.renderOrder = 2; G3.sc.add(o); wins.push(o); return o }
 function roofDay(r, y0) {
   const G = roofGeomC(); if (!G) return;
@@ -219,7 +219,7 @@ function roofDay(r, y0) {
       for (let i = 0; i < P.length && Q.length > 2; i++) { const a = P[i], b = P[(i + 1) % P.length], ins = q => ((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])) * sg, o = [];
         for (let j = 0; j < Q.length; j++) { const p0 = Q[j], p1 = Q[(j + 1) % Q.length], f0 = ins(p0), f1 = ins(p1); if (f0 >= 0) o.push(p0); if ((f0 >= 0) !== (f1 >= 0)) { const t = f0 / (f0 - f1); o.push([p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t]) } }
         Q = o }
-      if (Q.length > 2) quad(Q.map(q => new THREE.Vector3(q[0], y0 + .01, q[1])), sunM);
+      if (Q.length > 2) quad(Q.map(q => new THREE.Vector3(q[0], y0 + .01, q[1])), sunM());
     }
   }
 }
@@ -293,7 +293,7 @@ export function init() {
   document.addEventListener('keyup', e => { const k = KM[e.code]; if (k) keys.delete(k) });
   addEventListener('blur', () => keys.clear());
   document.addEventListener('click', e => {
-    const w = e.target.closest('[data-walk]'); if (w) { const rid = w.dataset.walk || (S.sel && C.rooms[S.sel] ? S.sel : bigRoom()); if (!rid) return; if (S.mode !== '3d') { navCur('maison'); import('./panels').then(m => busy('Préparation de la visite…', () => { S.mode = '3d'; m.renderAll('skip'); enterWalk(rid) })) } else busy('Préparation de la visite…', () => enterWalk(rid)); return }
+    const w = e.target.closest('[data-walk]'); if (w) { const rid = w.dataset.walk || (S.sel && C.rooms[S.sel] ? S.sel : bigRoom()); if (!rid) return; if (S.mode !== '3d') { navCur('maison'); import('./panels').then(m => busy('Préparation de la visite…', async () => { await load3().catch(() => {}); S.mode = '3d'; m.renderAll('skip'); enterWalk(rid) })) } else busy('Préparation de la visite…', () => enterWalk(rid)); return }
     const o = e.target.closest('[data-walkr]'); if (o && S.walk) { walkTo(o.dataset.walkr); return }
     if (e.target.closest('[data-walkx]')) { busy('Retour à la vue d\'ensemble…', () => { exitWalk(false); import('./tools').then(m => m.toolsUI()); build3() }); return }
     const z = e.target.closest('[data-wfov]'); if (z && S.walk) { setFov(fovW - 12 * +z.dataset.wfov); return }

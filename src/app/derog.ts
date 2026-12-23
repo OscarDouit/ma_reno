@@ -9,6 +9,7 @@
    PDF A4 (jsPDF), joint aussi au PDF du dossier, case P4LC1 du bordereau. */
 import { S, esc, meta } from './state';
 import { commit, put, toast } from './save';
+import { echecPdf } from './outils-pdf';
 import { site } from './site';
 import { decl, parcels } from './cerfa';
 
@@ -117,7 +118,7 @@ export async function downloadDerog() {
     writeDerog(doc, true);
     const name = meta().name || 'Ma maison';
     doc.setProperties({ title: `${name} — note de dérogation DPC8-1`, creator: 'Ma Réno' }); doc.save(`${name} - DPC8-1 note de derogation.pdf`.replace(/[\\/:*?"<>|]+/g, '-'));
-  } catch (e) { console.error(e); toast('La note n\'a pas pu être créée.', false) }
+  } catch (e) { console.error(e); toast(navigator.onLine ? 'La note n\'a pas pu être créée.' : echecPdf(), false) }
 }
 
 export function init() {

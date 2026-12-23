@@ -2,6 +2,7 @@
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { hintBox } from './hint';
 import { walkBar } from './walk';
+import { precharger3 } from './trois';
 import { roofBtn, roofDock, roofHint, roofOkp } from './roofui';
 import { dispUI, show } from './display';
 import { phase } from './phase';
@@ -125,6 +126,7 @@ function drawTools(){
  const early=!S.ro&&levels().length<=1&&Object.values(C.rooms).filter(r=>r.type!=='exterieur').length<3;
  const L=levels(),t=$('#tools');
  if(!L.length||!S.ready){t.innerHTML='';$('#hint').innerHTML='';return}
+ if(!S.phone)precharger3();
  if(S.mode==='plan'){
   const EL=NET(),lay=`<div class="grp" role="group" aria-label="Calque affiché"><button data-layer="archi" aria-pressed="${!EL}">Pièces</button><button data-layer="elec" aria-label="Électricité" aria-pressed="${S.layer==='elec'}">${IC.bolt}<span class="lbl">Électricité</span></button><button data-layer="plomb" aria-label="Plomberie" aria-pressed="${PL()}">${IC.drop}<span class="lbl">Plomberie</span></button></div><div class="grp phg" role="group" aria-label="État de la maison" title="Deux versions du même plan. Aujourd'hui (l'existant) : la maison telle qu'elle est. Après travaux (le projet) : ce que vous allez créer (rouge) ou démolir (jaune). Le dossier de mairie compare les deux."><button data-phase="existant" aria-pressed="${phase()==='existant'}">Aujourd'hui</button><button data-phase="projet" aria-pressed="${phase()==='projet'}">Après travaux</button><button class="tip" data-tip="phase" aria-label="Aujourd'hui et Après travaux : qu'est-ce que c'est ?">?</button></div>`;
   const wk=S.tool==='wall'&&!S.ro&&!EL?`<div class="tz-okp"><div class="grp okp wk" role="group" aria-label="Type de mur">${Object.entries(WT).map(([k,w])=>`<button data-wkind="${k}" aria-pressed="${(S.wallKind||'cloison')===k}" title="Tracer : ${w.n.toLowerCase()}"><i class="wsw ${k}"></i>${w.n}</button>`).join('')}<button class="tip" data-tip="porteur" aria-label="Mur porteur ou cloison : quelle différence ?">?</button>${V.wc?`<label class="wlen" title="Tapez la longueur du prochain trait puis Entrée"><input data-wlen type="text" inputmode="decimal" enterkeyhint="done" placeholder="${fmtN(2.5)}" aria-label="Longueur du trait en ${UNITS[unit()].n.toLowerCase()}" autocomplete="off"><span>${unit()}</span></label>`:''}</div></div>`:'';

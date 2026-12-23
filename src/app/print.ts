@@ -10,6 +10,7 @@
      phase, échelle, format, date, indice, numéro de planche). */
 import { PV, photoSheet, preparePhotos, pvSvg } from './photos';
 import { insertSheet, prepareInsert } from './insert';
+import { echecPdf } from './outils-pdf';
 import { aspectSheet, prepareAspect } from './aspect';
 import { RMATS, RTYPES, matTxt, roofChanges, roofGeom, roofIso, roofMat, roofTei, roofWins, underRoof } from './roof';
 import { roofTop as roofTopSvg } from './roofui';
@@ -619,7 +620,7 @@ export function init() {
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-pdf],[data-plv],[data-pzoom],[data-pvx],[data-gopdf]'); if (!b) return; const d = b.dataset;
     if (d.gopdf !== undefined) { S.v = { k: 'print' }; import('./panels').then(m => m.sheet()); return }
-    if (d.pdf !== undefined) { downloadPdf().catch(err => { console.error(err); toast('Le PDF n\'a pas pu être créé.', false) }); return }
+    if (d.pdf !== undefined) { downloadPdf().catch(err => { console.error(err); toast(echecPdf(), false) }); return }
     if (d.pvx !== undefined) { document.querySelector('.pvo')?.remove(); return }
     if (d.pzoom !== undefined) { const { svgs } = pages(); const v = document.createElement('div'); v.className = 'pvo'; v.innerHTML = `<button class="b pvx" data-pvx>Fermer</button>${svgs.map(s => `<div class="pvp">${s}</div>`).join('')}`; document.body.append(v); return }
     if (d.plv && !S.ro) { const all = printLevels({ lv: null }).map(l => l.id), cur = popt().lv || all; let n = cur.includes(d.plv) ? cur.filter(x => x !== d.plv) : [...cur, d.plv]; if (!n.length) return; setOpt({ lv: n.length === all.length ? null : n }) }

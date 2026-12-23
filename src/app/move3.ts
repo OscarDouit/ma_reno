@@ -1,7 +1,7 @@
 // @ts-nocheck
 /* Changements de vue de la 3D en douceur (audit passe 4, Q55) : étages qui s'écartent ou se rejoignent, caméra qui
    rejoint son cadrage. La maquette est déjà construite dans son état final ; on la fait partir de l'ancien. */
-import * as THREE from 'three';
+import { THREE } from './trois';
 
 const MS = 240;
 let mv = null;

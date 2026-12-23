@@ -23,6 +23,7 @@ import './styles/lot-5a.css';
 import './styles/lot-5b.css';
 import { setAssetListener } from './platform/platform';
 import { start } from './account/gate';
+import { garderOutils } from './app/outils-pdf';
 
 // Modules de l'application, dans l'ordre où ils s'initialisent.
 import * as ref from './app/ref';
@@ -78,6 +79,7 @@ start();
 
 // Application installable et utilisable hors ligne (service worker généré au build).
 if (import.meta.env.PROD) {
+  navigator.serviceWorker?.addEventListener('controllerchange', () => { void garderOutils(); });
   import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true }));
 }
 
