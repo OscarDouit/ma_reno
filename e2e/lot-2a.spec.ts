@@ -385,7 +385,8 @@ test.describe('Q55 : la vue ne saute plus', () => {
     await page.click('nav [data-go=maison]');
     await expect(page.locator('#three canvas')).toBeVisible();
     await page.waitForTimeout(1500);
-    const image = () => page.locator('#three').screenshot();
+    // souris hors des boutons : leur couleur au survol (Q56) ne compte pas dans la comparaison
+    const image = async () => { await page.mouse.move(1, 1); await page.waitForTimeout(200); return page.locator('#three').screenshot(); };
     /** Nombre de pixels nettement différents entre deux images. */
     const ecart = (x: Buffer, y: Buffer) => page.evaluate(async (L) => {
       const [p, q] = await Promise.all(L.map(async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d')!; g.drawImage(i, 0, 0); return g.getImageData(0, 0, c.width, c.height).data; }));
