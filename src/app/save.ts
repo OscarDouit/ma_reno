@@ -2,7 +2,7 @@
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { platform } from '../platform/platform';
 import { renderAll, safeSheet } from './panels';
-import { $, C, S } from './state';
+import { $, C, S, esc, eur } from './state';
 import { V } from './vars';
 import { mode } from '../account/session';
 import { acted } from './hint';
@@ -92,20 +92,48 @@ V.ops=null;export const hist=[];
 export const clone=o=>o?JSON.parse(JSON.stringify(o)):null;
 // Artisan : seules les tâches s'écrivent (comme les règles Supabase, audit passe 2, N11)
 const canW=col=>!S.ro||S.art&&col==='tasks';
-export function put(col,o){if(!canW(col))return;const before=col==='meta'?C.meta:C[col][o.id];V.ops&&V.ops.push({col,id:o.id,before:clone(before)});
+export function put(col,o){if(!canW(col))return;const before=col==='meta'?C.meta:C[col][o.id];V.ops&&V.ops.push({col,id:o.id,before:clone(before),after:clone(o)});
  if(col==='meta'){C.meta=o;wq('meta/house',o)}else{C[col][o.id]=o;wq(col+'/'+o.id,o)}}
-export function del(col,id){if(!canW(col))return;const before=C[col][id];if(!before)return;V.ops&&V.ops.push({col,id,before:clone(before)});delete C[col][id];wq(col+'/'+id,null)}
+export function del(col,id){if(!canW(col))return;const before=C[col][id];if(!before)return;V.ops&&V.ops.push({col,id,before:clone(before),after:null});delete C[col][id];wq(col+'/'+id,null)}
 export const redoSt=[];
 export function commit(msg,fn){V.ops=[];fn();const did=V.ops.length;if(did){hist.push(V.ops);if(hist.length>80)hist.shift();redoSt.length=0}V.ops=null;renderAll();if(msg)toast(msg+(did&&online()&&(navigator.onLine===false||V.cut)?' · gardé sur cet appareil, envoi au retour du réseau':''));if(did)acted()}
-/** Rejoue une liste d'opérations à l'envers et rend l'opération inverse (pour Rétablir / Annuler). */
-function revert(o){const inv=[];for(const op of o.slice().reverse()){
- const cur=op.col==='meta'?C.meta:C[op.col][op.id];inv.push({col:op.col,id:op.id,before:clone(cur)});
- if(op.col==='meta'){C.meta=op.before;wq('meta/house',op.before)}
- else if(op.before){C[op.col][op.id]=op.before;wq(op.col+'/'+op.id,op.before)}else{delete C[op.col][op.id];wq(op.col+'/'+op.id,null)}}
- return inv.reverse()}
+/** Prépare l'annulation d'une liste d'opérations, sans rien écrire : seuls les champs que cette action a changés
+    reprennent leur valeur d'avant, et le travail de l'autre reste (audit passe 4, Q4).
+    conf : ce que l'autre a changé au même endroit depuis · gone : éléments que l'autre a supprimés. */
+function plan(o,choix){const now=new Map(),inv=[],conf=[],gone=[],multi=online();
+ for(const op of o.slice().reverse()){const path=op.col+'/'+op.id;
+  const cur=now.has(path)?now.get(path):clone(op.col==='meta'?C.meta:C[op.col][op.id]),was=op.before||null,mine=op.after||null;let to=was;
+  if(multi&&!same(cur,mine)){
+   if(was&&mine&&!cur){gone.push(mine);continue}
+   if(was&&mine){const f=fusion(op.col,mine,was,cur,choix);to=f.data;for(const c of f.conflits)conf.push({...c,col:op.col,doc:cur})}
+   else if(!same(cur,was)){conf.push({col:op.col,doc:cur||mine});if(choix==='autre')to=cur}}
+  if(same(cur,to))continue;
+  inv.push({col:op.col,id:op.id,before:cur,after:to});now.set(path,to)}
+ return{now,inv:inv.reverse(),conf,gone}}
+function step(from,to,choix){const o=from[from.length-1];if(!o)return;const p=plan(o,choix||'mien');
+ if(p.conf.length&&!choix)return askUndo(p.conf,from===hist,c=>{if(from[from.length-1]===o)step(from,to,c)});
+ from.pop();for(const[path,d]of p.now){const[c,i]=cut(path);if(c==='meta')C.meta=clone(d);else if(d)C[c][i]=clone(d);else delete C[c][i];wq(path,d)}
+ if(p.inv.length)to.push(p.inv);after();
+ if(p.gone.length)toast(`« ${nameOf(p.gone[0])} » a été supprimé entre-temps par une autre personne : rien à annuler ici`,false)}
+const nameOf=d=>d&&(d.t||d.n||d.name)||'Cet élément';
+const FIELD={tasks:{t:'le nom',b:'le budget prévu',s:'le montant payé',a:"l'artisan",d:'la date de début',w:'la durée',st:"l'état",pay:'les paiements',dv:'les devis',rooms:'les pièces',lot:'le lot',notes:'les notes'},
+ rooms:{x:'la forme ou la position',n:'le nom',type:'le type',notes:'les notes',cond:"l'état actuel"},openings:{x:'la position',w:'la largeur',h:'la hauteur',notes:'les notes'},meta:{name:'le nom',env:"l'enveloppe",marge:'la marge'}};
+const say=(c,k,v)=>v==null||v===''?'vide':c==='tasks'&&(k==='b'||k==='s')||k==='env'?eur(v):typeof v==='number'&&c==='tasks'&&k==='w'?v+' semaine'+(v>1?'s':''):typeof v==='string'&&['t','n','a','name'].includes(k)?`« ${v} »`:null;
+/** L'autre a changé la même chose depuis : on demande avant de défaire son changement. */
+function askUndo(conf,und,go){document.getElementById('undoask')?.remove();const back=document.activeElement,k=conf[0],what=k.champ&&(FIELD[k.col]||{})[k.champ],a=k.champ&&say(k.col,k.champ,k.autre),b=k.champ&&say(k.col,k.champ,k.mien),n=conf.length-1;
+ const p=document.createElement('div');p.id='undoask';p.className='undoask';p.setAttribute('role','dialog');p.setAttribute('aria-labelledby','ua-t');p.setAttribute('aria-describedby','ua-d');
+ p.innerHTML=`<h3 id="ua-t">${und?'Annuler':'Rétablir'} malgré un changement plus récent ?</h3>
+ <p id="ua-d">Quelqu’un a modifié ${what?`${esc(what)} de `:''}<b>« ${esc(nameOf(k.doc))} »</b> après vous.${a&&b?` Valeur actuelle : <b>${esc(a)}</b>. La vôtre remettrait : <b>${esc(b)}</b>.`:''}${n?` ${n} autre${n>1?'s':''} changement${n>1?'s':''} de sa part ${n>1?'sont aussi concernés':'est aussi concerné'}.`:''}</p>
+ <div><button type="button" class="b p" data-undokeep>Garder son changement</button><button type="button" class="b" data-undoforce>${und?'Annuler':'Rétablir'} quand même</button></div>`;
+ const close=()=>{p.remove();removeEventListener('keydown',key,true);back?.isConnected&&back.focus?.()};
+ const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}
+  else if((e.ctrlKey||e.metaKey)&&/^[yz]$/i.test(e.key)){e.preventDefault();e.stopPropagation()}};
+ addEventListener('keydown',key,true);
+ p.querySelector('[data-undokeep]').onclick=()=>{close();go('autre')};p.querySelector('[data-undoforce]').onclick=()=>{close();go('mien')};
+ document.body.append(p);p.querySelector('[data-undokeep]').focus()}
 function after(){if(S.v.k==='task'&&!C.tasks[S.v.id])S.v={k:'home'};renderAll();$('#toast').classList.remove('on')}
-export function undo(){const o=hist.pop();if(!o)return;redoSt.push(revert(o));after()}
-export function redo(){const o=redoSt.pop();if(!o)return;hist.push(revert(o));after()}
+export function undo(){step(hist,redoSt)}
+export function redo(){step(redoSt,hist)}
 /** Boutons Annuler / Rétablir de l'en-tête (appelé à chaque rendu). */
 export function histUi(){const h=document.getElementById('hist');if(!h)return;h.hidden=!!S.ro&&!S.art||!S.ready;
  document.getElementById('hundo').disabled=!hist.length;document.getElementById('hredo').disabled=!redoSt.length}

@@ -176,3 +176,83 @@ test('Q9 : sans compte ouvert, la copie de l\'appareil ne se montre pas', async 
   await expect(page.locator('.gate')).toBeVisible();
   await expect(page.locator('#bname')).not.toHaveText(MAISON.nom);
 });
+
+const PEINT = CONTENU.tasks.find((t) => t.id === 't-peint')!;
+const champ = (page: Page, c: string) => page.locator(`[data-f=${c}]`);
+
+test('Q4 : « Annuler » ne défait que son propre changement', async ({ base, browser }) => {
+  const karim = await ordi(base, browser, 'coproprietaire'), lea = await ordi(base, browser, 'proprietaire');
+  await ouvrirTache(karim, 't-peint');
+  await saisir(karim, 'b', '1450');
+  await expect.poll(async () => (await base.doc('tasks', 't-peint'))!.b).toBe(1450);
+  await ouvrirTache(lea, 't-peint');
+  await expect(champ(lea, 'b')).toHaveValue('1450');
+  await saisir(lea, 'a', 'Peintre Lambert');
+  await expect(champ(karim, 'a')).toHaveValue('Peintre Lambert');
+  await karim.click('#hundo');
+  await expect(champ(karim, 'b')).toHaveValue('1200');
+  await expect.poll(async () => (await base.doc('tasks', 't-peint'))!.b).toBe(1200);
+  expect((await base.doc('tasks', 't-peint'))!.a).toBe('Peintre Lambert');
+  await expect(karim.locator('#undoask')).toHaveCount(0);
+  // « Rétablir » suit la même règle
+  await base.ecrire('proprietaire', 'tasks', 't-peint', { ...PEINT, a: 'Peintre Lambert', w: 3 });
+  await expect(champ(karim, 'w')).toHaveValue('3');
+  await karim.click('#hredo');
+  await expect.poll(async () => await base.doc('tasks', 't-peint')).toMatchObject({ b: 1450, a: 'Peintre Lambert', w: 3 });
+});
+
+test('Q4 : si l\'autre a changé le même champ, « Annuler » demande', async ({ base, browser }) => {
+  const page = await ordi(base, browser, 'coproprietaire');
+  await ouvrirTache(page, 't-peint');
+  const preparer = async () => {
+    await saisir(page, 'b', '1450');
+    await expect.poll(async () => (await base.doc('tasks', 't-peint'))!.b).toBe(1450);
+    await base.ecrire('proprietaire', 'tasks', 't-peint', { ...PEINT, b: 1600 });
+    await expect(champ(page, 'b')).toHaveValue('1600');
+    await page.click('#hundo');
+    await expect(page.locator('#undoask')).toContainText('1 600');
+    await expect(page.locator('#undoask')).toContainText('1 200');
+  };
+  await preparer();
+  await page.screenshot({ path: 'test-results/q4-question.png' });
+  await page.keyboard.press('Escape'); // rien ne change, l'annulation reste possible
+  await expect(page.locator('#undoask')).toHaveCount(0);
+  await expect(champ(page, 'b')).toHaveValue('1600');
+  await page.click('#hundo');
+  await page.click('[data-undokeep]');
+  await expect(champ(page, 'b')).toHaveValue('1600');
+  await expect(page.locator('#hundo')).toBeDisabled();
+  await base.ecrire('proprietaire', 'tasks', 't-peint', PEINT);
+  await expect(champ(page, 'b')).toHaveValue('1200');
+  await preparer();
+  await page.click('[data-undoforce]');
+  await expect.poll(async () => (await base.doc('tasks', 't-peint'))!.b).toBe(1200);
+});
+
+test('Q4 : une tâche supprimée par l\'autre ne revient pas quand on annule', async ({ base, browser }) => {
+  const page = await ordi(base, browser, 'coproprietaire');
+  await ouvrirTache(page, 't-peint');
+  await saisir(page, 'b', '1450');
+  await expect.poll(async () => (await base.doc('tasks', 't-peint'))!.b).toBe(1450);
+  await base.ecrire('proprietaire', 'tasks', 't-peint', null);
+  await page.click('nav [data-go=planning]');
+  await expect(page.locator('.gtr[data-task]')).toHaveCount(2);
+  await page.click('#hundo');
+  await expect(page.locator('#tmsg')).toContainText('supprimé');
+  await page.waitForTimeout(800);
+  expect(await base.doc('tasks', 't-peint')).toBeNull();
+});
+
+test('Q4 : pièce déplacée par l\'un, renommée par l\'autre', async ({ base, browser }) => {
+  const page = await ordi(base, browser, 'coproprietaire');
+  await page.click('nav [data-go=plan]');
+  await page.locator('#plan [data-room]', { hasText: 'Chambre' }).click();
+  await expect(page.locator('#r-n')).toHaveValue('Chambre');
+  await page.locator('#r-n').evaluate((e: HTMLElement) => e.blur());
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(async () => (await base.doc('rooms', 'r-chambre'))!.y).not.toBe(4);
+  await base.ecrire('proprietaire', 'rooms', 'r-chambre', { ...(await base.doc('rooms', 'r-chambre')), n: 'Chambre de Zoé' });
+  await expect(page.locator('#plan')).toContainText('Chambre de Zoé');
+  await page.click('#hundo');
+  await expect.poll(async () => await base.doc('rooms', 'r-chambre')).toMatchObject({ y: 4, n: 'Chambre de Zoé' });
+});
