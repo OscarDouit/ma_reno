@@ -8,14 +8,14 @@ import { area } from './derive';
 import { bodySvg, opBand, wallModel } from './thick';
 import { iDragEnd, iDragMove, iDragStart, itemsSvg, placeItem, hoverItem } from './items';
 import { structClick, structHover } from './struct';
-import { checkSvg, openRule } from './rules';
+import { checkSvg, newClash, openRule, whyNot } from './rules';
 import { placeDev, wiresSvg } from './elec';
 import { OK, nearWall, opGeo, opSvg, opens, placeOpen } from './openings';
 import { renderAll, sheet } from './panels';
 import { DC, NET, PL, dKind, dList, dPos, dSvg, pipesSvg, placeP } from './plomb';
 import { TYPES } from './ref';
 import { commit, hist, put, toast, undo } from './save';
-import { $, C, S, esc, isPoly, levels, m2, mm, r3, rlabel, roomsOf, rpts, rroom, snap, uid } from './state';
+import { $, C, S, esc, isPoly, levels, m2, mm, r3, rlabel, roomsOf, rpts, rroom, snap, toU, uid, unit } from './state';
 /** Forme d'une pièce en SVG (rectangle ou contour libre). */
 export const shapeSvg=(r,at)=>isPoly(r)?`<polygon points="${rpts(r).map(p=>p.join(',')).join(' ')}" ${at}/>`:`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" ${at}/>`;
 import { toolsUI } from './tools';
@@ -144,7 +144,7 @@ export function drawPlan(){
  {const wsD=wallsOf(cur.id).map(w=>V.drag&&V.drag.ws&&V.drag.ws[w.id]||w);o+=`<g pointer-events="none"${NET()?' opacity=".55"':''}>${bodySvg(cur.id,u,rs,wsD,undefined,undefined,undefined,V.drag&&V.drag.sh)}</g>`}
  o+=overlaySvg(u);
  const T0=Math.max(.1,5*u),EL=NET();o+=EL?`<g pointer-events="none">${wallsSvg(cur.id,u,true)}</g>`:wallsSvg(cur.id,u,false);if(!EL)o+=sideSvg(cur.id,u);o+=itemsSvg(cur.id,u,EL,'base');
- if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:V.drag&&V.drag.os&&V.drag.os[q.id]||q,wu=wallUnder(oo);const ob=opBand(oo);o+=ob?opSvg(ob.o,u,ob.T,oo.id===S.selO?'on':''):opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,oo.id===S.selO?'on':'')}if(EL)o+='</g>';
+ if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:V.drag&&V.drag.os&&V.drag.os[q.id]||q,wu=wallUnder(oo);const ob=opBand(oo);const md=oo.id!==S.selO?'':V.drag&&V.drag.mode==='omove'&&V.drag.moved&&omoveNo(V.drag)?'no':'on';o+=ob?opSvg(ob.o,u,ob.T,md):opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,md)}if(EL)o+='</g>';
  if(!EL&&show('travaux'))o+=phaseSvg(cur.id,u,q=>{const ob=opBand(q),wu=wallUnder(q);return ob?{c:ob.o,T:ob.T}:{c:q,T:Math.max(T0,(wu?+wu.t||.07:.1)+2*u)}});o+=show('structure')||EL?itemsSvg(cur.id,u,EL,'struct'):'';
  if(!EL&&show('anomalies'))o+=checkSvg(cur.id,u);
  if(!EL&&show('avancement'))o+=wfSvg(cur.id,u);
@@ -155,7 +155,7 @@ export function drawPlan(){
    const seg=(t0,t1,val)=>{if(t1-t0<.01)return'';const a=P(t0,off),b=P(t1,off),m=P((t0+t1)/2,off+inn*0),tk=4*u;const e0=P(t0,off-tk*inn*2),e1=P(t0,off+tk*inn*2),f0=P(t1,off-tk*inn*2),f1=P(t1,off+tk*inn*2);
     return`<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}M${e0[0]} ${e0[1]}L${e1[0]} ${e1[1]}M${f0[0]} ${f0[1]}L${f1[0]} ${f1[1]}" stroke="var(--acc)" stroke-width="${1.3*u}" pointer-events="none"/><text x="${m[0]}" y="${m[1]}" dy="${h?(inn>0?13*u:-5*u):4*u}" dx="${h?0:(inn>0?6*u:-6*u)}" text-anchor="${h?'middle':inn>0?'start':'end'}" font-size="${12*u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${3*u}" paint-order="stroke" pointer-events="none">${mm(val)}</text>`};
    const j0=g.c-g.w/2,j1=g.c+g.w/2;o+=seg(g.a0,j0,j0-g.a0)+seg(j1,g.a1,g.a1-j1)}}}
- if(S.hov&&(S.tool==='door'||S.tool==='win')&&!V.drag){const K=OK[S.tool==='door'?S.lastDoor:S.lastWin];o+=opSvg({...S.hov,id:'_g',kind:S.tool==='door'?S.lastDoor:S.lastWin,w:K.w},u,T0,'ghost')}
+ if(S.hov&&(S.tool==='door'||S.tool==='win')&&!V.drag){const K=OK[S.tool==='door'?S.lastDoor:S.lastWin];const gh={...S.hov,lvl:S.lvl,id:'_g',kind:S.tool==='door'?S.lastDoor:S.lastWin,w:K.w,h:K.h,sill:K.s,ph:newPh()};o+=opSvg(gh,u,T0,whyNot(gh)?'no':'ghost')}
  o+=measPrevSvg(u);
  if(V.drag&&V.drag.mode==='new')o+=overlapSvg({...V.drag.r,ph:newPh()},u);if(V.ovPend&&V.ovPend.lvl===cur.id)o+=overlapSvg(V.ovPend,u);
  const s=rs.find(r=>r.id===S.sel);
@@ -203,6 +203,8 @@ export function cancelDrag(back=true){const d=V.drag;if(!d)return false;V.drag=n
  if(d.mode==='pan'){if(back){Z.cx=d.z.cx;Z.cy=d.z.cy}$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':''}
  if(d.mode==='wall'){endChain();V.whov=null;toolsUI()}
  lateRooms()?renderAll():drawPlan();return true}
+/** Pourquoi l'ouverture glissée ne peut pas rester là, ou null. */
+const omoveNo=d=>{const o=C.openings[d.id],n={...o,dir:d.r.dir,x:d.r.x,y:d.r.y};return openRule(n)||newClash(o,n)};
 export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=null;
  lateRooms();
  // doigt posé puis levé sans glisser : c'est un clic, au même endroit
@@ -214,14 +216,14 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=nu
  if(d.mode==='side'){sideDragEnd(d);return}
  if(d.mode==='box'){if(!d.moved&&d.room&&C.rooms[d.room]){S.multi=null;S.selW=null;S.selO=null;S.sel=d.room;S.v={k:'room',id:d.room};sheet();drawPlan();return}if(!d.moved){S.sel=null;S.selW=null;S.selO=null;S.multi=null;if(S.v.k!=='home'&&['room','wall','open','item','side','annot','multi'].includes(S.v.k)){S.v={k:'home'};sheet()}drawPlan();return}
   const M=boxPick(S.lvl,d.a,d.b);if(d.add&&S.multi&&S.v.k==='multi')for(const k of Object.keys(M))M[k]=[...new Set([...S.multi[k],...M[k]])];setMulti(M);sheet();drawPlan();return}
- if(d.mode==='omove'){const o=C.openings[d.id],no=o&&d.moved&&openRule({...o,dir:d.r.dir,x:d.r.x,y:d.r.y});if(no){toast(no,false);drawPlan();return}if(o&&d.moved&&['x','y','dir','side'].some(k=>d.r[k]!==d.o[k]))commit('Ouverture déplacée',()=>put('openings',{...o,dir:d.r.dir,x:d.r.x,y:d.r.y,side:d.r.side}));else drawPlan();return}
+ if(d.mode==='omove'){const o=C.openings[d.id],no=o&&d.moved&&omoveNo(d);if(no){toast(no,false);drawPlan();return}if(o&&d.moved&&['x','y','dir','side'].some(k=>d.r[k]!==d.o[k]))commit('Ouverture déplacée',()=>put('openings',{...o,dir:d.r.dir,x:d.r.x,y:d.r.y,side:d.r.side}));else drawPlan();return}
  if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(S.phone&&!d.moved){Z.free=false;S.sel=d.tap&&C.rooms[d.tap]?d.tap:null;S.v=S.sel?{k:'proom',id:S.sel}:{k:'home'};sheet();drawPlan();return}if(d.keep){drawPlan();toolsUI();return}if(!d.moved&&(S.sel||S.selD||S.selW||S.v.k==='item'||S.v.k==='side')){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
  if(d.mode==='dmove'){const q=C[DC()][d.id];if(q&&d.moved&&(d.r.x!==d.o.x||d.r.y!==d.o.y))commit('Appareil déplacé',()=>put(DC(),{...q,x:d.r.x,y:d.r.y,wd:d.r.wd}));else drawPlan();return}
  if(d.mode==='new'){d.r.w=r3(d.r.w);d.r.d=r3(d.r.d);if(d.r.w>=.5&&d.r.d>=.5){
    const make=r=>{const n=roomsOf(S.lvl).length+1,id=uid('r');const R={...r,id,n:'Pièce '+n,type:'autre',...newCond(),notes:'',floor:'',ph:newPh()};
     S.sel=id;S.v={k:'room',id};held(()=>commit('',()=>put('rooms',R)));askRoom(id)};
    const r={...d.r,ph:newPh()};delete r.id;
-   if(overlaps({...r,id:'_new'}).length){V.ovPend={...r,id:'_new'};askOverlap({...r,id:'_new'},q=>{V.ovPend=null;const z={...q};delete z.id;make(z)},()=>{V.ovPend=null;drawPlan()});drawPlan()}else make(r)}else drawPlan()}
+   if(overlaps({...r,id:'_new'}).length){V.ovPend={...r,id:'_new'};askOverlap({...r,id:'_new'},q=>{V.ovPend=null;const z={...q};delete z.id;make(z)},()=>{V.ovPend=null;drawPlan()});drawPlan()}else make(r)}else{drawPlan();if(d.r.w||d.r.d)toast(`Trop petit pour une pièce : glissez sur au moins ${toU(.5)} ${unit()} de chaque côté`,false)}}
  else{const ch=['x','y','w','d'].some(k=>d.r[k]!==d.o[k]);if(ch&&C.rooms[d.id]){const r={...C.rooms[d.id],x:d.r.x,y:d.r.y,w:d.r.w,d:d.r.d},ask=!r.okOver&&overlaps(r).length>0;{const n=d.mode==='move'?'Pièce déplacée':'Pièce redimensionnée',f=followOpens(C.rooms[d.id],r);if(ask)d.f={r0:C.rooms[d.id],all:{...C.openings}};commit(ask?'':n+followTxt(f),()=>{put('rooms',r);f.ops.forEach(o=>put('openings',o))},{label:n})}if(ask)askMoved(r,d.mode,d.f)}else renderAll()}}
 /** Le doigt est-il sur l'élément déjà sélectionné (ou sur une de ses poignées) ? Même ordre de priorité que `press`. */
 function isHeld(e,p){const t=e.target,on=(sel,k,id)=>{const x=t.closest(sel);return x&&x.dataset[k]===id};

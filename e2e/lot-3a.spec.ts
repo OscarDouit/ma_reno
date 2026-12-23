@@ -254,3 +254,64 @@ test('Q69 : fenêtre « Ajouter une pièce », arrière-plan inerte et erreur re
   await expect(page.locator('#dimpop')).toHaveCount(0);
   expect(await page.locator('#app').evaluate((e) => !!e.closest('[inert]'))).toBe(false);
 });
+
+test('Q54 : valeurs impossibles refusées sous le champ, l\'ancienne revient', async ({ page }) => {
+  const errs = erreurs(page);
+  await plan(page);
+  await choisir(page, 'Bureau');
+  const w = page.locator('[data-rf=w]'), avant = await w.inputValue(), err = page.locator('#ferr');
+  for (const v of ['0', '-300', '', '99999']) {
+    await w.fill(v); await page.keyboard.press('Enter');
+    await expect(err, v).toContainText('L\'ancienne valeur est gardée');
+    await expect(w).toHaveValue(avant);
+    await expect(w).toBeFocused();
+    await expect(w).toHaveAttribute('aria-describedby', 'ferr');
+  }
+  await expect(page.locator('#hundo')).toBeDisabled();
+  // valeur tapée dans une autre unité : proposée, puis prise en un clic
+  await w.fill('4'); await page.keyboard.press('Enter');
+  await page.locator('[data-valfix]', { hasText: '400 cm' }).click();
+  await expect(w).toHaveValue('400');
+  await expect(err).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  // ouverture : plus large que son mur
+  await page.locator('.rops button').first().click();
+  const l = page.locator('[data-of=w]'), l0 = await l.inputValue();
+  await l.fill('4000'); await page.keyboard.press('Enter');
+  await expect(err).toContainText('Largeur : entre');
+  await expect(l).toHaveValue(l0);
+  expect(errs).toEqual([]);
+});
+
+test('Q54 : une ouverture sur une autre est refusée, à la pose et en la glissant', async ({ page }) => {
+  await neuve(page);
+  await parCotes(page, '600', '400');
+  await page.keyboard.press('Escape');
+  const b = await boite(page, 'Pièce 1'), y = b.y + 2, D = page.locator('#plan [data-open]');
+  await page.keyboard.press('f');
+  await page.mouse.move(b.x + b.width * .3, y); await page.mouse.click(b.x + b.width * .3, y);
+  await expect(D).toHaveCount(1);
+  await page.keyboard.press('f');
+  await page.mouse.move(b.x + b.width * .32, y);
+  await expect(page.locator('#plan g[pointer-events=none] [stroke="var(--bad)"]').first()).toBeAttached();
+  await page.mouse.click(b.x + b.width * .32, y);
+  await expect(msg(page)).toContainText('Déjà une porte ou une fenêtre');
+  await expect(D).toHaveCount(1);
+  await page.mouse.click(b.x + b.width * .8, y);
+  await expect(D).toHaveCount(2);
+  await page.keyboard.press('v');
+  const O = await ouvertures(page);
+  await tirer(page, b.x + b.width * .8, y, b.x + b.width * .33, y);
+  await expect(msg(page)).toContainText('recouvrirait');
+  expect(await ouvertures(page)).toEqual(O);
+});
+
+test('Q54 : un tracé trop petit est expliqué', async ({ page }) => {
+  await neuve(page);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('p');
+  const s = (await page.locator('#stage').boundingBox())!, x = s.x + s.width / 2, y = s.y + s.height / 2;
+  await tirer(page, x, y, x + 200, y + 3);
+  await expect(msg(page)).toContainText('Trop petit pour une pièce');
+  await expect(page.locator('#plan [data-room]')).toHaveCount(0);
+});

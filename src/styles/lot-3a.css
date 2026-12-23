@@ -20,3 +20,6 @@
 .dimpop{max-height:calc(100dvh - 24px);overflow:auto}
 .dimpop [aria-invalid=true]{border-color:var(--bad);outline:2px solid var(--bad);outline-offset:0}
 .dimpop .gmsg .lnk{min-height:32px}
+
+/* Q54 : valeur refusée, dite sous le champ */
+.ferr{margin:8px 0 0}.ferr .lnk{min-height:32px}

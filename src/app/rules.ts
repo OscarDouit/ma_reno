@@ -42,6 +42,9 @@ export function openClash(o) {
 /** Pourquoi une ouverture ne peut pas être posée là (règle de pose ou place prise), ou null. */
 export const whyNot = o => openRule(o) || (openClash(o) ? 'Déjà une porte ou une fenêtre à cet endroit : posez celle-ci à côté.' : null);
 
+/** Une ouverture changée (place, taille, modèle) en recouvre-t-elle une autre ? Un recouvrement déjà enregistré ne bloque rien. */
+export const newClash = (o, n) => (openClash(n) && !openClash(o) ? 'Elle recouvrirait une autre porte ou fenêtre du même mur.' : null);
+
 /** Avertissement (sans refus) : ce qui est possible mais demande des travaux de structure. */
 export function openWarn(o) {
   if (o.kind === 'galandage' && opAt(o).porteur === true) return 'Galandage dans un mur porteur : il faut ouvrir le mur sur la porte et sa poche (environ 2 fois sa largeur) avec un IPN ou un linteau dimensionné par un bureau d\'études, ou loger le châssis dans un doublage.';

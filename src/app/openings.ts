@@ -73,9 +73,9 @@ const PLU={'porte de garage':'portes de garage','porte-fenêtre':'portes-fenêtr
 export function opSummary(list){const n={};for(const o of list){const k=(OK[o.kind]||OK.porte).cat;n[k]=(n[k]||0)+1}
  const t=Object.entries(n).map(([k,v])=>plu(v,k)).join(', ');const rv=list.filter(o=>o.cond==='renover').length;return t?t+(rv?` · ${rv} à remplacer`:''):''}
 export function opWhere(o){const rs=roomsOf(o.lvl).filter(r=>r.type!=='exterieur'&&onWall(o,r)).map(r=>r.n);const w=!rs.length&&wallUnder(o);return rs.length>1?'Entre '+rs.join(' et '):rs.length?'Mur extérieur · '+rs[0]:w?(WT[w.k]||WT.cloison).n:'Hors des murs'}
-export function opSvg(o,u,T,mode){// mode : '', 'on', 'ghost'
+export function opSvg(o,u,T,mode){// mode : '', 'on', 'ghost', 'no' (place refusée)
  const h=o.dir==='h',P=(t,n)=>h?[o.x+t,o.y+n]:[o.x+n,o.y+t],w=+o.w||.8,s=o.side||1,k=OK[o.kind]||OK.porte;
- const col=mode==='icon'?'currentColor':mode==='print'?'#000':mode==='on'?'var(--acc)':mode==='ghost'?'var(--acc)':'var(--ink)',PAP=mode==='icon'?'none':mode==='print'?'#fff':'var(--paper)',sw=1.4*u,op=mode==='ghost'?' opacity=".7"':'';
+ const col=mode==='icon'?'currentColor':mode==='print'?'#000':mode==='on'?'var(--acc)':mode==='ghost'?'var(--acc)':mode==='no'?'var(--bad)':'var(--ink)',PAP=mode==='icon'?'none':mode==='print'?'#fff':'var(--paper)',sw=1.4*u,gh=mode==='ghost'||o.id==='_g',op=gh?' opacity=".7"':'';
  const R=(t0,t1,n0,n1,f,st,extra='')=>{const a=P(t0,n0),b=P(t1,n1);return`<rect x="${Math.min(a[0],b[0])}" y="${Math.min(a[1],b[1])}" width="${Math.abs(b[0]-a[0])}" height="${Math.abs(b[1]-a[1])}" fill="${f}" stroke="${st}" stroke-width="${sw}"${extra}/>`};
  const Lp=(t0,n0,t1,n1,wd=sw,da='')=>{const a=P(t0,n0),b=P(t1,n1);return`<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="${col}" stroke-width="${wd}"${da?` stroke-dasharray="${da}"`:''} fill="none"/>`};
  const leaf=(th,len,dirT,wd)=>{// charnière en th, ouverture vers +dirT le long du mur
@@ -103,7 +103,7 @@ export function opSvg(o,u,T,mode){// mode : '', 'on', 'ghost'
   default:g+=frame()+Lp(-w/2,0,w/2,0,sw)}
  if(mode==='icon'||mode==='print')return g;
  const hit=R(-w/2-4*u,w/2+4*u,-Math.max(T,14*u),Math.max(T,14*u),'transparent','none');
- return`<g${mode==='ghost'?' pointer-events="none"':` data-open="${esc(o.id)}" style="cursor:${S.tool==='select'?'move':'inherit'}"`}${op}>${hit}${g}</g>`}
+ return`<g${gh?' pointer-events="none"':` data-open="${esc(o.id)}" style="cursor:${S.tool==='select'?'move':'inherit'}"`}${op}>${hit}${g}</g>`}
 /** Petit dessin du type d'ouverture (boutons de choix). */
 export function opIcon(k){const K=OK[k]||OK.porte,w=K.sym==='garage'||K.sym==='slidewin'||K.sym==='glass'?1.15:.9,u=.06,T=.26,X=.8;
  const wall=(a,b)=>`<path d="M${a} 0H${b}" stroke="currentColor" stroke-width="${T}" opacity=".35"/>`;

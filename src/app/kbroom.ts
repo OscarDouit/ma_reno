@@ -3,7 +3,7 @@
    Pièce (audit passe 3, P5), sans glisser sur la grille.
    Utile aussi quand on a déjà les cotes (plan de notaire, métré). La pièce se colle au côté choisi d'une
    pièce existante, comme au tracé, puis on lui donne son type (« Quelle pièce est-ce ? »). */
-import { C, S, UNITS, axSides, esc, fromU, inRoom, roomsOf, toU, uid, unit } from './state';
+import { C, S, axSides, esc, inRoom, roomsOf, toU, uid, unit } from './state';
 import { commit, put, toast } from './save';
 import { newPh } from './phase';
 import { overlaps, snapOut } from './overlap';
@@ -12,6 +12,7 @@ import { newCond } from './suppose';
 import { drawPlan, focusPlan, held, onPlan, reveal } from './plan';
 import { OK, addOpen, onWall, opens } from './openings';
 import { whyNot } from './rules';
+import { lenCheck } from './saisie';
 import { WT, addWall, endChain, wallsOf } from './walls';
 import { newStair } from './items';
 import { segDist } from './geom';
@@ -84,14 +85,12 @@ export function dimDialog({ title, fields, ok, init, submit }) {
     if (!p.contains(document.activeElement)) ctl(first).focus(); // sauf si la personne écrit déjà
   }, 30);
 }
-/** Longueur saisie, en mètres ; sinon l'erreur est dite sur le champ, avec la valeur probable si l'unité a été confondue (« 4,00 » pour 4 m). */
+/** Longueur saisie, en mètres ; sinon l'erreur est dite sur le champ. */
 export function readLen(el, what, lo, hi, bad, dflt) {
-  const raw = String(el.value).trim();
-  if (!raw && dflt !== undefined) return dflt;
-  const v = fromU(raw), n = (x) => `${toU(x).toLocaleString('fr-FR')} ${unit()}`;
-  if (v >= lo - .0005 && v <= hi + .0005) return r3(v);
-  const x = parseFloat(raw.replace(/\s/g, '').replace(',', '.')), other = Object.keys(UNITS).filter((k) => k !== unit()).map((k) => x / UNITS[k].k).find((m) => m >= lo && m <= hi);
-  bad(el, `${what} : ${raw ? '' : 'indiquez une valeur '}entre ${n(lo)} et ${n(hi)}.`, other !== undefined ? toU(other) : null);
+  if (!String(el.value).trim() && dflt !== undefined) return dflt;
+  const r = lenCheck(el.value, what, lo, hi);
+  if (!r.txt) return r.v;
+  bad(el, r.txt, r.fix);
   return null;
 }
 const lenField = (name, label, ph, attrs = '') => `<label>${label} (${unit()})<input class="f" name="${name}" inputmode="decimal" autocomplete="off" placeholder="${ph}" ${attrs}></label>`;
