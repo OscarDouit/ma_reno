@@ -1,1 +1,28 @@
 /* Correctifs de la passe 4, lot 1E : vos règles de style ici, pas dans styles.css. */
+/* Q33 : menuiseries changées, matériau et couleur avant / après */
+.mzt{width:100%;border-collapse:collapse;font-size:14px}
+.mzt thead th{font-size:12px;font-weight:700;color:var(--mute);text-align:left;padding:0 8px 6px 0}
+.mzt tbody th,.mzt td{border-top:1px solid var(--rule);padding:10px 8px 10px 0;vertical-align:top;text-align:left;font-weight:400}
+.mzt tbody th>div{display:flex;gap:10px;align-items:flex-start}
+.mzt td{width:33%}
+.mzt th b{display:block;font-size:14px;font-weight:700}
+.mzt small{display:block;font-size:12.5px;color:var(--mute);line-height:1.35;margin-top:2px}
+.mzt .mza>*{background:var(--soft)}
+.mzt .mza>th{padding-left:10px}
+.mzn{flex:none;min-width:24px;height:24px;border-radius:12px;display:grid;place-items:center;background:var(--ink);color:var(--paper);font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.mzp{display:grid;gap:6px;justify-items:start}
+.mzp .pk{max-width:100%}
+.mzp .pill{max-width:230px;overflow:hidden;text-overflow:ellipsis}
+.mzp .pill[data-vide]{border-style:dashed;border-color:var(--mute)}
+.mzp .f{width:100%;max-width:200px}
+@media(max-width:700px){
+ .mzt thead{display:none}
+ .mzt tr{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--rule);padding:10px 0}
+ .mzt tbody th{grid-column:1/-1}
+ .mzt tbody th,.mzt td{border:0;padding:4px 0;width:auto;min-width:0}
+ .mzt td::before{content:attr(data-c);display:block;font-size:12px;font-weight:700;color:var(--mute);margin-bottom:4px}
+ .mzt .mza{background:var(--soft);padding:10px}
+ .mzt .mza>*{background:none}
+ .mzt .mza>th{padding-left:0}
+ .mzp .pill{max-width:100%}
+}

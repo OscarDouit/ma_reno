@@ -11,7 +11,7 @@ import { commit, put } from './save';
 import { houseSurf, roomSurf } from './surfaces';
 import { footprintPlan, site, unionArea } from './site';
 import { opPh } from './phase';
-import { opAt } from './rules';
+import { extChanges, menuManque, vMenuis } from './menuis';
 import { OK } from './openings';
 import { wallsOf } from './walls';
 import { dossierPages, downloadDossier, popt, prepareMaps, situMap, withPhase } from './print';
@@ -48,9 +48,7 @@ export function dpFacts() {
   const sdpE = withPhase('existant', () => houseSurf().sdp), sdpP = withPhase('projet', () => houseSurf().sdp);
   const emp = ph => withPhase(ph, () => unionArea(footprintPlan().P));
   const empE = emp('existant'), empP = emp('projet');
-  // ouvertures en façade qui changent : regardées dans l'état où elles existent
-  const ext = o => { const ph = opPh(o); return withPhase(ph === 'neuf' ? 'projet' : 'existant', () => !!opAt(o).ext) };
-  const O = Object.values(C.openings || {}).filter(o => ['neuf', 'demol', 'remplace'].includes(opPh(o)) && ext(o));
+  const O = extChanges();
   const ouv = { neuf: O.filter(o => opPh(o) === 'neuf'), demol: O.filter(o => opPh(o) === 'demol'), remplace: O.filter(o => opPh(o) === 'remplace') };
   const extWalls = Object.values(C.walls || {}).filter(w => ['neuf', 'demol'].includes(w.ph) && w.k === 'porteur').length;
   return { sdpE, sdpP, sdpCree, sdpSupp, empE, empP, empCree: Math.max(0, empP - empE), empSupp: Math.max(0, empE - empP), ouv, extWalls, has: levels().some(l => roomsOf(l.id).length) };
@@ -83,11 +81,13 @@ export function dpVerdict(F = dpFacts(), A = dpAns()) {
 /** Pièces du bordereau de la déclaration préalable. */
 export function dpPieces(F = dpFacts(), A = dpAns(), V = dpVerdict(F, A)) {
   const S0 = !!site(), vue = A.vue !== 'non' || V.prot, vol = F.sdpCree + F.sdpSupp + F.empCree + F.empSupp > .5;
+  // DPC4 : les façades ne disent rien d'une menuiserie sans matériau ni couleur, ni d'une toiture modifiée mais pas dessinée
+  const mz = menuManque(), rt = A.toit === 'oui' && !roofChanges().any;
   const P = [
     { c: 'DPC1', n: 'Plan de situation', req: true, why: 'Obligatoire dans tous les cas.', st: S0 ? 'ok' : 'todo', todo: 'Situez la maison sur le cadastre.', act: S0 ? '' : 'gosite' },
     { c: 'DPC2', n: 'Plan de masse coté (avant / après)', req: vol, why: vol ? 'Le volume de la maison change.' : 'Seulement si le volume change (extension, démolition).', st: S0 ? 'ok' : 'todo', todo: 'Situez la maison sur le cadastre.', act: S0 ? '' : 'gosite' },
     { c: 'DPC3', n: 'Plan en coupe du terrain', req: A.terrain === 'oui', why: A.terrain === 'oui' ? 'Le profil du terrain change.' : 'Seulement si le profil du terrain change (terrassement, piscine…).', st: F.has ? 'part' : 'todo', todo: 'Coupe du bâtiment générée ; le terrain y est approché.' },
-    { c: 'DPC4', n: 'Façades et toitures (avant / après)', req: V.facade || V.toit || vol, why: V.facade || V.toit || vol ? 'Les façades ou la toiture changent.' : 'Seulement si les façades ou la toiture changent.', st: F.has ? 'ok' : 'todo', todo: 'Tracez les pièces et les ouvertures.' },
+    { c: 'DPC4', n: 'Façades et toitures (avant / après)', req: V.facade || V.toit || vol, why: V.facade || V.toit || vol ? 'Les façades ou la toiture changent.' : 'Seulement si les façades ou la toiture changent.', st: !F.has ? 'todo' : mz || rt ? 'part' : 'ok', todo: !F.has ? 'Tracez les pièces et les ouvertures.' : [mz ? `Précisez le matériau et la couleur de ${pl(mz, 'menuiserie')} (section Menuiseries).` : '', rt ? 'Dessinez ce qui change en toiture.' : ''].filter(Boolean).join(' ') },
     { c: 'DPC5', n: 'Représentation de l\'aspect extérieur', req: asp().on, why: asp().on ? 'Perspective 3D avant / après jointe.' : 'Facultative : si les façades ne suffisent pas à comprendre le projet.', st: asp().on ? aspectOk() : 'soon', todo: 'Vue 3D avant / après : à activer dans la section Aspect extérieur.' },
     { c: 'DPC6', n: 'Insertion du projet dans son environnement', req: vue && (V.facade || vol), why: 'Si le projet se voit depuis la rue ou en secteur protégé.', st: insOk(), todo: insOk() === 'todo' ? 'Ajoutez la photo de loin ou de près : la maquette y sera incrustée.' : 'Calez la maquette sur la photo (section Insertion).' },
     { c: 'DPC7', n: 'Photographie de près', req: vue, why: 'Situe le terrain dans son environnement proche.', st: photoOk('dpc7'), todo: photoOk('dpc7') === 'part' ? 'Placez le point de prise de vue.' : 'Ajoutez la photo (section Photographies).' },
@@ -137,7 +137,7 @@ export function vDossier() {
   let svgs = []; try { svgs = V.k === 'dp' ? dossierPages(popt(), need) : [] } catch (e) { console.error(e) }
   const req = P.filter(p => p.req), opt = P.filter(p => !p.req), ready = req.filter(p => p.st === 'ok').length;
   const sitOk = Q.every(([k]) => A[k] && A[k] !== 'nsp') && (!F.ouv.remplace.length || (A.aspect && A.aspect !== 'nsp'));
-  DONE = { Situation: sitOk, Toiture: !!meta().roof, 'Démarche': sitOk, 'Pièces': req.length > 0 && ready === req.length, Planches: svgs.length > 0, Cerfa: !!site() && !cerfaMissing().length };
+  DONE = { Situation: sitOk, Toiture: !!meta().roof, 'Démarche': sitOk, 'Pièces': req.length > 0 && ready === req.length, Planches: svgs.length > 0 && !req.some(p => p.c === 'DPC4' && p.st !== 'ok'), Cerfa: !!site() && !cerfaMissing().length };
   const row = p => `<li class="dpp" data-pst="${p.st}"><span class="dpc" title="Numéro de la pièce sur le formulaire cerfa">${p.c}</span><div><b>${esc(p.n)}</b><small>${esc(p.why)}</small>${p.st !== 'ok' ? `<small class="dpt">${esc(p.todo)}</small>` : ''}${p.act === 'gosite' && !ro ? '<button class="lnk" data-gosite>Situer la maison →</button>' : ''}</div><em class="dps" data-pst="${p.st}">${ST[p.st][0]}</em></li>`;
   return `<div class="dosw"><aside class="dtoc" aria-label="Sommaire du dossier"></aside><div class="dosc"><p class="kick">Urbanisme</p><h2>Dossier d'autorisation</h2>
   <p class="lead">D'après votre plan, « Aujourd'hui » et « Après travaux » : ce qu'il faut demander à la mairie, et les pièces à joindre.</p>
@@ -153,6 +153,7 @@ export function vDossier() {
   ${V.k === 'dp' ? `<h3>Pièces à joindre <span class="dpn">${ready}/${req.length} prêtes</span></h3>
   <p class="note">Les codes (DPC1, DPC2…) sont les numéros des pièces sur le formulaire cerfa : la mairie les attend dans cet ordre. Chaque ligne dit ce que contient la pièce et ce qu'il reste à faire.</p>
   <ul class="dpl">${req.map(row).join('')}</ul>
+  ${vMenuis(need)}
   ${vPhotos(need, situMap())}
   ${vAspect()}
   ${vInsert(need)}
@@ -189,7 +190,8 @@ function group() {
 function secs() { return [...document.querySelectorAll('.dosc > .dsec')] }
 function mountToc() {
   const t = document.querySelector('.dtoc'); if (!t) return;
-  group();
+  // ranger une étape dans sa carte la déplace dans la page : le champ actif perdrait le clavier
+  const act = document.activeElement; group(); if (act && act !== document.activeElement && act.closest('.dosc')) act.focus({ preventScroll: true });
   const H = secs();
   const L = H.map(sec => { const lab = TOCL(sec.querySelector(':scope > :is(' + HEAD + ')')); return { lab, ok: isDone(sec, lab) } }), nd = L.filter(x => x.ok).length;
   H.forEach((sec, i) => {

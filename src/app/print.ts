@@ -24,6 +24,7 @@ import { back } from './panels';
 import { hsp, houseSurf, levelSurf, lowH, roomSurf, tallBand } from './surfaces';
 import { ATTRIB, altSol, baseBuilding, centroid, emprise, footprintPlan, houseOnSite, inPoly, loadMap, mapImg, mapKey, polyArea, pts, selEdges, site, limitDims } from './site';
 import { alt, cutDef, cutMarkSvg, elevation, marksSvg, roofModel, section, sideName } from './elev';
+import { menuiseries, repMap, sideTab, tabFits, tabSheets } from './menuis';
 import { dimGeo, dimsOf } from './guides';
 import { bodySvg, netArea, netPts, opBand, wallModel, wallShift } from './thick';
 
@@ -299,7 +300,7 @@ export function pageSvg(l, i, N, sc, opt) {
 
 // ------------------------------------------------------------------ façades et coupe
 /** Tableau des niveaux : altitude du plancher et hauteur. */
-const levelsMid = extra => (y, px, X1) => {
+const levelsMid = (extra, next) => (y, px, X1) => {
   let o = ''; const E = elevs(), c1 = X1 - 25, c2 = X1 - 5;
   y += 6; o += T(px, y, 'NIVEAUX', { fs: 2.2, b: 1 }) + T(c1, y, 'plancher', { fs: 1.8, a: 'end' }) + T(c2, y, 'hauteur', { fs: 1.8, a: 'end' });
   y += 1.5; o += Ln(px, y, X1 - 5, y, .25);
@@ -307,8 +308,10 @@ const levelsMid = extra => (y, px, X1) => {
   for (const l of levels().slice().reverse()) { y += 4.1; o += T(px, y - 1, l.n, { fs: 2.1 }) + T(c1, y - 1, alt(E[l.id]), { fs: 2.1, a: 'end' }) + T(c2, y - 1, n2(+l.h || 2.5), { fs: 2.1, a: 'end' }) }
   y += 1.5; o += Ln(px, y, X1 - 5, y, .25);
   for (const t of ['Altitudes relatives au plancher du rez-de-chaussée (±0,00),', 'non rattachées au NGF. Toiture schématique à deux pans,', 'pente et débords à relever sur place.', ...(extra || [])]) { y += 2.8; o += T(px, y, t, { fs: 1.6, it: 1, c: '#333' }) }
-  return o;
+  return next ? o + next(y + 3, px, X1) : o;
 };
+/** Hauteur libre (mm) sous le tableau des niveaux, dans la colonne d'une planche de façades. */
+const sideFree = F => (F.h - 10 - F.cart - (10 + 6 * 5.6) - 4) - (10 + 6 + 28) - (6 + 1.5 + 4.1 * (levels().length + (roofModel() ? 1 : 0)) + 1.5 + 3 * 2.8 + 3);
 /** Place un dessin en mètres (box h0..h1, z0..z1) centré dans un cadre de page (mm), repères d'altitude à droite. */
 const MK = 26; // largeur des repères d'altitude (mm)
 const fits = (d, k, W, H) => (d.box.h1 - d.box.h0) * k + MK <= W && (d.box.z1 - d.box.z0) * k <= H;
@@ -317,7 +320,8 @@ const place = (d, k, x0, y0, x1, y1) => { const w = (d.box.h1 - d.box.h0) * k + 
 /** lay : index imposé dans la liste des mises en page (planches avant / après à la même échelle). */
 const LAYS = g => [[50, g.g4], [100, g.g4], [50, g.g2], [100, g.g2], [200, g.g4]];
 export function elevLay(opt, F) { return elevSheets(opt, F, null, true) }
-function elevSheets(opt, F, force = null, probe = false) {
+/** mz : menuiseries changées à repérer ({ L, ph }), avec leur tableau dans la colonne s'il y tient. */
+function elevSheets(opt, F, force = null, probe = false, mz = null) {
   const sides = ['s', 'n', 'e', 'w'], X0 = 26, Y0 = 16, X1 = F.w - 10 - F.col - 6, Y1 = F.h - 16;
   const ds0 = sides.map(sd => ({ sd, d: elevation(sd, .01) })).filter(x => x.d);
   if (!ds0.length) return [];
@@ -326,8 +330,9 @@ function elevSheets(opt, F, force = null, probe = false) {
   const L5 = LAYS({ g4, g2 }), li0 = L5.findIndex(([sc, g]) => ok(sc, g)), li = force != null ? force : li0 < 0 ? 4 : li0;
   if (probe) return L5.map(([sc, g]) => ok(sc, g));
   const lay = L5[li], [sc, g] = lay, k = 1000 / sc, q = 1 / k, { W, H } = cell(g), per = g.c * g.r;
-  const ds = sides.map(sd => ({ sd, d: elevation(sd, q) })).filter(x => x.d), out = [];
+  const rep = mz ? repMap(mz.L, mz.ph) : {}, ds = sides.map(sd => ({ sd, d: elevation(sd, q, rep) })).filter(x => x.d), out = [];
   const leg = [[Rc(0, 0, 10, 3.4, .5, '#fff'), 'Mur vu'], [Rc(1, 0, 8, 3.4, .5, '#fff') + Rc(1.6, .5, 6.8, 2.4, .25, 'none'), 'Menuiserie (fenêtre, porte)'], [Rc(0, 0, 10, 3.4, .5, '#e9e9e9'), 'Toiture'], [Rc(0, 0, 10, 3.4, .25, 'none', ' stroke-dasharray="2 1.2"'), 'Partie enterrée'], [Ln(0, 1.7, 10, 1.7, .7), 'Terrain (approché)']];
+  if (mz && mz.L.length) leg.push([`<circle cx="5" cy="1.7" r="1.7" fill="${mz.ph === 'existant' ? '#fff' : '#000'}" stroke="#000" stroke-width=".3"/>` + T(5, 2.5, '1', { fs: 2.2, b: 1, a: 'middle', c: mz.ph === 'existant' ? '#000' : '#fff' }), 'Menuiserie changée (voir le tableau)']);
   for (let p0 = 0; p0 < ds.length; p0 += per) {
     let body = '';
     ds.slice(p0, p0 + per).forEach(({ sd, d }, j) => {
@@ -335,7 +340,7 @@ function elevSheets(opt, F, force = null, probe = false) {
       body += place(d, k, cx0 + 1, cy0, cx0 + W - 1, cy0 + H);
       body += T(cx0 + W / 2, cy0 + H + 6, up('Façade ' + sideName(sd, opt.north)), { fs: 3.2, b: 1, a: 'middle' }) + T(cx0 + W / 2, cy0 + H + 9.6, `Échelle 1:${sc}`, { fs: 2, a: 'middle' });
     });
-    out.push({ sc, p: { title: 'Façades', view: '', body, mid: levelsMid(), legend: leg, note: 'Altitudes en mètres. Façades nommées d\'après la flèche du Nord.' } });
+    out.push({ sc, p: { title: 'Façades', view: '', body, mid: levelsMid([], mz && tabFits(mz.L, sideFree(F)) ? sideTab(mz.L) : null), legend: leg, note: 'Altitudes en mètres. Façades nommées d\'après la flèche du Nord.' } });
   }
   return out;
 }
@@ -517,7 +522,8 @@ export function dossierSpecs(opt = popt(), D = {}) {
   if (site() && D.dpc2) { add('existant', 'DPC2', () => masseSheet(opt, F), 0); add('projet', 'DPC2', () => masseSheet(opt, F), 0) }
   if (has && D.dpc3) add('projet', 'DPC3', () => sectSheet(opt, F));
   if (has && D.dpc4) { const fit = ['existant', 'projet'].map(ph => withPhase(ph, () => elevLay(opt, F))).filter(Array.isArray), i0 = [0, 1, 2, 3, 4].find(i => fit.every(f => f[i])), li = i0 == null ? 4 : i0;
-    add('existant', 'DPC4', () => elevSheets(opt, F, li)); add('projet', 'DPC4', () => elevSheets(opt, F, li));
+    const L = menuiseries(); for (const ph of ['existant', 'projet']) add(ph, 'DPC4', () => elevSheets(opt, F, li, false, { L, ph }));
+    if (!tabFits(L, sideFree(F))) add('projet', 'DPC4', () => tabSheets(L, DA(F)), 0);
     if (D.toit || roofChanges().any) { add('existant', 'DPC4', () => roofPlanSheet(opt, F)); add('projet', 'DPC4', () => roofPlanSheet(opt, F)) } }
   if (D.dpc5) { const x = aspectSheet(DA(F)); if (x) out.push({ ...x, ph: 'projet', code: 'DPC5', north: 0 }) }
   if (D.dpc6) { const x = insertSheet(DA(F)); if (x) out.push({ ...x, ph: 'projet', code: 'DPC6', north: 0 }) }
@@ -526,7 +532,7 @@ export function dossierSpecs(opt = popt(), D = {}) {
 }
 export function dossierPages(opt = popt(), D = {}) {
   const sp = dossierSpecs(opt, D), N = sp.length;
-  return sp.map((x, i) => withPhase(x.ph, () => sheet(x.north === 0 ? { ...opt, north: 0 } : opt, x.sc, i, N, { ...x.p, code: x.code, ph: ['DPC1', 'DPC5', 'DPC6', 'DPC7', 'DPC8'].includes(x.code) ? '' : PH_LBL[x.ph] })));
+  return sp.map((x, i) => withPhase(x.ph, () => sheet(x.north === 0 ? { ...opt, north: 0 } : opt, x.sc, i, N, { ...x.p, code: x.code, ph: ['DPC1', 'DPC5', 'DPC6', 'DPC7', 'DPC8'].includes(x.code) ? '' : x.lbl || PH_LBL[x.ph] })));
 }
 async function savePdf(svgs, fmt, title, file, after = null) {
   const F = FMT[fmt] || FMT.A3;
