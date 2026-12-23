@@ -14,6 +14,7 @@ import { area } from './derive';
 import { mode } from '../account/session';
 import { assetLoad } from '../platform/platform';
 import { measEffect } from './measfx';
+import { formulaireFini, retour } from './retour';
 import qrcode from 'qrcode-generator';
 /** Code QR en SVG (niveau de correction M). */
 function qrSvg(txt) { const q = qrcode(0, 'M'); q.addData(txt); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); }
@@ -130,17 +131,35 @@ function vDep() {
   ${L.length ? `<h3>En retard</h3><div class="pdeps late">${L.map(({ t, x }) => `<div><span>${esc(x.n || 'Paiement')}<small>${esc(t.t)} · prévu le ${fd(pd(x.d))}</small></span><b>${eur(+x.m || 0)}</b>${S.ro && !S.art ? '' : `<button class="b s ppaid" data-ppaid="${esc(t.id)}|${esc(x.id)}">Marquer payé</button>`}</div>`).join('')}</div>` : ''}
   <h3>Dernières dépenses</h3>${paid.length ? `<div class="pdeps">${paid.slice(0, 30).map(({ t, x }) => `<div><span>${esc(x.n || 'Dépense')}<small>${esc(t.t)}${x.pd ? ' · ' + fd(pd(x.pd)) : ''}</small></span><b>${eur(+x.m || 0)}</b></div>`).join('')}</div>` : '<p class="note">Aucune dépense pour l\'instant.</p>'}`;
 }
+// Brouillon de la dépense (audit passe 4, Q17) : gardé quand on change d'onglet, et si le téléphone recharge la page
+// (l'appareil photo peut l'y pousser). La photo, elle, n'est gardée qu'en mémoire.
+const DKEY = 'mareno.depense.' + (new URLSearchParams(location.search).get('m') || '');
+let ticket = null;
+function draft() { try { return JSON.parse(sessionStorage.getItem(DKEY)) || {}; } catch (_) { return {}; } }
+function saveDraft(f) {
+  const d = { m: f.m.value, n: f.n.value, t: f.dataset.t };
+  try { if (d.m || d.n || ticket) sessionStorage.setItem(DKEY, JSON.stringify(d)); else sessionStorage.removeItem(DKEY); } catch (_) { /* stockage refusé */ }
+}
+function dropDraft() { ticket = null; try { sessionStorage.removeItem(DKEY); } catch (_) { /* stockage refusé */ } }
+/** Remet la photo du ticket dans le formulaire redessiné. */
+function ticketBack() {
+  const i = ticket && document.querySelector('[data-pexpform] input[type=file]');
+  if (i && !i.files.length) { i.files = ticket; ticketName(i); }
+}
+const ticketName = (i) => { i.closest('.pfile').querySelector('small').textContent = i.files?.[0] ? '✓ ' + i.files[0].name : 'Facultatif'; };
 function vExp(tid) {
   const T = tasks().filter((t) => t.st !== 'done').sort((a, b) => (a.st === 'doing' ? -1 : 0) - (b.st === 'doing' ? -1 : 0) || byStart(a, b));
-  const first = T.slice(0, 4), rest = tasks().filter((t) => !first.includes(t)), sel = tid || (T[0] && T[0].id) || '';
+  const first = T.slice(0, 4), rest = tasks().filter((t) => !first.includes(t)), D = draft(), sel = tid || (C.tasks[D.t] && D.t) || (T[0] && T[0].id) || '';
+  // annoncé en arrivant, pas quand la page se redessine pendant la saisie
+  const repris = (D.m || D.n || ticket) && (!document.querySelector('[data-pexpform]') || document.querySelector('.pdraft'));
   const pill = (t) => `<button type="button" class="rqp" data-pexpt="${esc(t.id)}" aria-pressed="${t.id === sel}" style="--c:${(LOTS[t.lot] || LOTS.autre).c}"><i aria-hidden="true"></i>${esc(t.t)}</button>`;
   if (!tasks().length) return `<h2>Noter une dépense</h2><p class="lead">Une dépense se rattache à une tâche du planning. Créez d'abord vos tâches sur tablette ou ordinateur.</p>`;
-  return `<nav class="crumb"><button data-pgo="pdep">Dépenses</button><span aria-hidden="true">›</span><span aria-current="page">Nouvelle dépense</span></nav><h2>Noter une dépense</h2>
+  return `<nav class="crumb"><button data-pgo="pdep">Dépenses</button><span aria-hidden="true">›</span><span aria-current="page">Nouvelle dépense</span></nav><h2>Noter une dépense</h2>${repris ? '<p class="note pdraft">Votre brouillon est repris. <button type="button" class="lnk" data-pdraft>Effacer</button></p>' : ''}
   <form class="pform" data-pexpform data-t="${esc(sel)}">
-   <label>Montant<input class="f pamount" name="m" inputmode="decimal" placeholder="0,00 €" autocomplete="off" required></label>
+   <label>Montant<input class="f pamount" name="m" inputmode="decimal" placeholder="0,00 €" autocomplete="off" required value="${esc(D.m || '')}"></label>
    <p class="plbl">Pour quel chantier ?</p><div class="rqps">${first.map(pill).join('')}${rest.length ? `<button type="button" class="rqp" data-pmore>Autre…</button>` : ''}</div>
-   <div class="rqps rqmore" hidden>${rest.map(pill).join('')}</div>
-   <label>Note<input class="f" name="n" maxlength="80" placeholder="Ex. : raccords PER, Brico Dépôt"></label>
+   <div class="rqps rqmore"${rest.some((t) => t.id === sel) ? '' : ' hidden'}>${rest.map(pill).join('')}</div>
+   <label>Note<input class="f" name="n" maxlength="80" placeholder="Ex. : raccords PER, Brico Dépôt" value="${esc(D.n || '')}"></label>
    ${S.art ? '<p class="note">Les photos de tickets sont réservées au propriétaire de la maison : gardez le ticket, il pourra le joindre.</p>' : '<label class="pfile"><span aria-hidden="true">📷</span><span><b>Photo du ticket</b><small>Facultatif</small></span><input type="file" name="f" accept="image/*,application/pdf" capture="environment" hidden></label>'}
    <p class="gmsg" role="alert" hidden></p>
    <button class="b p w pbigbtn" type="submit">Enregistrer la dépense</button>
@@ -271,7 +290,7 @@ function loadThumbs() {
     assetLoad('/_blob/' + im.dataset.blob).then((u) => (im.src = u)).catch(() => {});
   });
 }
-export function afterPhoneSheet() { loadThumbs(); syncMeasBar(); if (S.phone) phoneLayout(); }
+export function afterPhoneSheet() { loadThumbs(); syncMeasBar(); if (S.phone) { ticketBack(); phoneLayout(); retour(); } }
 
 export function initPhone() {
   S.phone = isPhone();
@@ -289,7 +308,7 @@ export function initPhone() {
     go(t === 'chantier' ? { k: 'chantier' } : t === 'plan' ? { k: 'home' } : t === 'taches' ? { k: 'ptasks' } : t === 'depenses' ? { k: 'pdep' } : { k: 'pplus' }, 'plan');
   });
   document.addEventListener('click', (e) => {
-    const b = e.target.closest?.('[data-pgo],[data-pchk],[data-pst],[data-pact],[data-pmeas],[data-pfull],[data-pshare],[data-pacc],[data-pdl],[data-pexpt],[data-pmore],[data-ppic]');
+    const b = e.target.closest?.('[data-pgo],[data-pchk],[data-pst],[data-pact],[data-pmeas],[data-pfull],[data-pshare],[data-pacc],[data-pdl],[data-pexpt],[data-pmore],[data-ppic],[data-pdraft]');
     if (!b || !$('#app').contains(b)) return;
     const d = b.dataset;
     if (d.pgo) {
@@ -316,13 +335,16 @@ export function initPhone() {
     if (d.pshare !== undefined) { navigator.share?.({ title: 'Ma Réno · ' + (meta().name || 'Ma maison'), url: houseLink() }).catch(() => {}); return; }
     if (d.pacc !== undefined) { import('../account/gate').then((g) => g.accountMenu()); return; }
     if (d.pdl !== undefined) { downloadCopy(); return; }
-    if (d.pexpt) { const f = b.closest('form'); f.dataset.t = d.pexpt; delete f.dataset.solde; f.querySelector('.gmsg').hidden = true; f.querySelectorAll('[data-pexpt]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); return; }
+    if (d.pexpt) { const f = b.closest('form'); f.dataset.t = d.pexpt; delete f.dataset.solde; f.querySelector('.gmsg').hidden = true; f.querySelectorAll('[data-pexpt]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); saveDraft(f); return; }
+    if (d.pdraft !== undefined) { dropDraft(); import('./panels').then((p) => p.sheet()); return; }
     if (d.pmore !== undefined) { const m = b.closest('form').querySelector('.rqmore'); m.hidden = !m.hidden; return; }
     if (d.ppic) { const t = C.tasks[S.v.id], p = t && (t.pics || []).find((x) => x.id === d.ppic); if (p) assetLoad('/_blob/' + p.id).then((u) => window.open(u, '_blank')).catch(() => toast('Photo indisponible', false)); }
   });
   document.addEventListener('change', (e) => {
     const f = e.target.closest?.('.pfile input');
-    if (f) { const l = f.closest('.pfile').querySelector('small'); l.textContent = f.files?.[0] ? '✓ ' + f.files[0].name : 'Facultatif'; }
+    if (!f) return;
+    ticketName(f);
+    if (f.form?.matches('[data-pexpform]')) { ticket = f.files?.length ? f.files : null; saveDraft(f.form); }
   });
   document.addEventListener('click', (e) => {
     const s = e.target.closest?.('[data-psolde]');
@@ -340,7 +362,7 @@ export function initPhone() {
     f.dataset.ok = '1'; f.requestSubmit();
   });
   document.addEventListener('input', (e) => {
-    const xf = e.target.closest?.('[data-pexpform]'); if (xf) { delete xf.dataset.solde; xf.querySelector('.gmsg').hidden = true; }
+    const xf = e.target.closest?.('[data-pexpform]'); if (xf) { delete xf.dataset.solde; xf.querySelector('.gmsg').hidden = true; saveDraft(xf); }
     const i = e.target.closest?.('[data-pmform] input[name=v]');
     if (!i) return;
     const f = i.form, v = fromU(i.value), plan = +f.dataset.plan, o = f.querySelector('.pdiff');
@@ -366,6 +388,7 @@ export function initPhone() {
       try { pj = f.f?.files?.[0] ? await upload(f.f.files[0]) : null; } catch (_) { toast('Le ticket n\'a pas pu être envoyé : dépense notée sans photo', false); }
       const cur = C.tasks[t.id], today = ymd(Date.now());
       const sid = f.dataset.solde;
+      dropDraft(); formulaireFini();
       if (sid) commit('Paiement soldé · ' + eur(m), () => put('tasks', sync({ ...cur, pay: (cur.pay || []).map((x) => x.id === sid ? { ...x, m: Math.round(m * 100) / 100, p: true, pd: today, ...(pj ? { f: [...(x.f || []), pj] } : {}) } : x) })));
       else commit('Dépense notée · ' + eur(m), () => put('tasks', sync({ ...cur, pay: [...(cur.pay || []), { id: uid('p'), n: f.n.value.trim() || 'Dépense', m: Math.round(m * 100) / 100, d: today, p: true, pd: today, ...(pj ? { f: [pj] } : {}) }] })));
       go({ k: 'pdep' }, 'plan');
@@ -389,6 +412,7 @@ export function initPhone() {
       let ph = null;
       try { ph = f.f.files?.[0] ? await upload(f.f.files[0]) : null; } catch (_) {}
       const cur = C.rooms[r.id], who = mode?.kind === 'house' ? mode.email : '';
+      formulaireFini();
       commit('Mesure notée : elle sera proposée sur grand écran', () => put('rooms', { ...cur, meas: [...(cur.meas || []), { id: uid('m'), k: f.dataset.k, plan: +f.dataset.plan, v: Math.round(v * 1000) / 1000, at: new Date().toISOString(), by: who, st: 'new', ...(ph ? { f: ph } : {}) }] }));
       go({ k: 'proom', id: r.id }, 'plan');
     }

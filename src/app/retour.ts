@@ -1,0 +1,92 @@
+/* Téléphone : le geste retour (audit passe 4, Q17).
+   Chaque onglet et chaque fiche a son entrée dans l'historique du navigateur : le geste retour d'Android ou d'iPhone
+   ferme la fiche ou revient à l'onglet précédent, à la même hauteur de page, au lieu de quitter l'application.
+   Tout passe par `retour()`, appelé après chaque dessin du panneau : peu importe qui a changé la vue. */
+import { $, C, S } from './state';
+import { busy } from './loader';
+
+const App = S as any, Data = C as any;
+type Vue = { k: string; id?: string; m?: string };
+/** Ce que retient une entrée. n : son rang · trail : les dernières vues, la sienne comprise. */
+type Entree = { n: number; trail: string[]; v: Vue; mode: string; sel: string | null; lvl: string };
+
+const ONGLETS = ['chantier', 'ptasks', 'planning', 'pdep', 'pplus', 'home'];
+let cur: { n: number; trail: string[] } | null = null;
+let ended = false; // formulaire enregistré : le geste retour ne doit pas le rouvrir vide
+let restoring = false;
+let top: number | null = null; // hauteur à rendre une fois l'historique revenu en arrière
+const tops = new Map<number, number>();
+
+const cle = () => JSON.stringify([App.mode, App.v.k, App.v.id ?? '', App.v.m ?? '']);
+const vueDe = (key: string) => JSON.parse(key)[1] as string;
+const etat = () => history.state?.tel as Entree | undefined;
+/** Le plan et la 3D se rouvrent au rechargement ; les autres vues ramènent au chantier (voir initPhone). */
+const hash = () => (App.v.k === 'dossier' ? '#dossier' : App.mode === '3d' ? '#maison' : ['home', 'proom', 'pmeas'].includes(App.v.k) ? '#plan' : '');
+function ecrire(how: 'pushState' | 'replaceState') {
+  const { from: _, ...v } = App.v;
+  const tel: Entree = { ...cur!, v, mode: App.mode, sel: App.sel ?? null, lvl: App.lvl };
+  try { history[how]({ tel }, '', location.pathname + location.search + hash()); } catch { /* trop d'entrées d'un coup : sans gravité */ }
+}
+
+/** À appeler quand un formulaire vient d'être enregistré, avant de changer de vue. */
+export function formulaireFini() { ended = true; }
+
+/** Met l'historique d'accord avec la vue affichée. */
+export function retour() {
+  if (!App.phone || !App.ready) return;
+  const key = cle(), st = etat();
+  // premier dessin, ou page rechargée : on garde le rang des entrées précédentes
+  if (!cur) { cur = { n: st?.n ?? 0, trail: [...(st?.trail.slice(0, -1) ?? []), key] }; ecrire('replaceState'); return; }
+  const was = cur.trail[cur.trail.length - 1], prev = cur.trail[cur.trail.length - 2], back = restoring, end = ended;
+  restoring = false;
+  if (key === was && st) return;
+  ended = false;
+  const here = [...cur.trail.slice(0, -1), key];
+  if (back) { cur.trail = here; ecrire('replaceState'); return; }
+  const fiche = !ONGLETS.includes(vueDe(was));
+  if (st && fiche && key === prev) { // « Fermer », fil d'Ariane, « Annuler » : la fiche quitte l'historique
+    cur = { n: cur.n - 1, trail: cur.trail.slice(0, -1) };
+    top = tops.get(cur.n) ?? 0;
+    history.back(); return;
+  }
+  if (st && (end || (fiche && vueDe(was) === vueDe(key)))) { cur.trail = here; tops.delete(cur.n); ecrire('replaceState'); return; }
+  cur = { n: cur.n + 1, trail: [...cur.trail, key].slice(-30) };
+  tops.delete(cur.n);
+  ecrire(st ? 'pushState' : 'replaceState'); // sans état : l'entrée vient d'être créée par go() (nav.ts)
+}
+
+function garderHauteur() { if (cur) tops.set(cur.n, ($('#sheet') as HTMLElement).scrollTop); }
+/** Ferme ce qui couvre la vue (compte, question, visite), s'il y a lieu. */
+function fermerDessus() {
+  // question avant d'annuler (save.ts) : Échap la ferme sans rien choisir
+  if (document.getElementById('undoask')) { dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })); return true; }
+  const x = document.querySelector<HTMLElement>('.gate [data-close]');
+  if (x) { x.click(); return true; }
+  if (App.walk) { import('./walk').then((w) => w.exitWalk()); return true; }
+  return false;
+}
+
+// Enregistré au chargement du module, donc avant l'écouteur général de nav.ts, qui ne connaît que les adresses.
+addEventListener('popstate', (e) => {
+  const st = e.state?.tel as Entree | undefined;
+  if (!App.phone || !st) return;
+  e.stopImmediatePropagation();
+  if (!cur) return;
+  const sheet = $('#sheet') as HTMLElement;
+  if (st.n === cur.n) { if (top != null) sheet.scrollTop = top; top = null; return; }
+  if (fermerDessus()) { history.go(cur.n - st.n); return; }
+  garderHauteur();
+  const was = App.mode, y = tops.get(st.n) ?? 0;
+  cur = { n: st.n, trail: st.trail }; restoring = true; ended = false;
+  (document.activeElement as HTMLElement | null)?.blur?.();
+  App.confirm = null; App.mode = st.mode;
+  App.v = ['proom', 'pmeas', 'room'].includes(st.v.k) && !Data.rooms[st.v.id!] ? { k: 'home' } : { ...st.v };
+  App.sel = st.sel && Data.rooms[st.sel] ? st.sel : null;
+  if (Data.levels[st.lvl]) App.lvl = st.lvl;
+  const dessiner = () => import('./panels').then((p) => { p.renderAll(was !== App.mode); sheet.scrollTop = y; });
+  // après le champ quitté : tant qu'il s'enregistre, le panneau ne se redessine pas (panels.ts)
+  if (was !== App.mode && App.mode === '3d') busy('Construction de la maison en 3D…', dessiner);
+  else setTimeout(dessiner, 0);
+});
+// hauteur de la page au moment où l'on va la quitter
+addEventListener('click', garderHauteur, true);
