@@ -828,7 +828,7 @@ async function importLocal(house: string, local: [string, Record<string, unknown
   });
   if (!rows.some((r) => r.coll === 'meta')) rows.push({ house_id: house, coll: 'meta', id: 'house', data: { name }, deleted: false });
   const blobs = new Set<string>();
-  for (const r of rows) for (const m of JSON.stringify(r.data).matchAll(/\/_blob\/([\w-]+)/g)) blobs.add(m[1]);
+  for (const r of rows) for (const m of JSON.stringify(r.data).matchAll(/\/_blob\/([\w-]+)|"([\w-]{6,80})"/g)) blobs.add(m[1] ?? m[2]);
   for (const id of blobs) {
     const b = await idb.get<Blob>('blobs', id);
     if (!b) continue;
@@ -878,6 +878,8 @@ async function adminInvite() {
   const box = root?.querySelector<HTMLElement>('[data-adm]');
   if (!box) return;
   box.innerHTML = `<section class="hadm"><h2>Inviter quelqu'un</h2>
+  // Fichiers cités par une adresse (« /_blob/… », plan importé) ou par leur seul identifiant (photos, devis, factures) :
+  // tout texte qui a la forme d'un identifiant est cherché parmi les fichiers de l'appareil.
    <p class="note">Saisissez l'e-mail de la personne : elle reçoit un lien pour choisir son mot de passe et ouvrir son compte.</p>
    <form class="hinv" novalidate><input class="f" type="email" name="email" placeholder="adresse@exemple.fr" autocomplete="off" required><button class="b p" type="submit">Inviter</button></form>
    <p class="imsg" role="status" hidden></p>
