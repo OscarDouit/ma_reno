@@ -14,18 +14,21 @@ function noms(e: Element): void {
   for (const a of NOMS) { const t = e.getAttribute(a); if (t) { const u = fr(t); if (u !== t) e.setAttribute(a, u); } }
 }
 function bloc(e: Element): void {
-  if (e.closest('svg')) return;
-  noms(e);
-  const w = document.createTreeWalker(e, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, (n) => (n.nodeName === 'svg' ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
+  if (e.parentElement?.closest('svg')) return;
+  noms(e); if (e.nodeName === 'svg') return; // le nom annoncé du plan, pas son dessin
+  const w = document.createTreeWalker(e, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, (n) => {
+    if (n.nodeName !== 'svg') return NodeFilter.FILTER_ACCEPT;
+    noms(n as Element); return NodeFilter.FILTER_REJECT;
+  });
   while (w.nextNode()) { const n = w.currentNode; n.nodeType === Node.TEXT_NODE ? texte(n as Text) : noms(n as Element); }
 }
 
 bloc(document.body);
 new MutationObserver((L) => {
   for (const m of L) {
-    if (m.target instanceof SVGElement) continue;
+    if (m.target instanceof SVGElement && m.target.nodeName !== 'svg') continue;
     if (m.type === 'attributes') noms(m.target as Element);
     else if (m.type === 'characterData') texte(m.target as Text);
-    else for (const n of m.addedNodes) { if (n.nodeType === Node.TEXT_NODE) texte(n as Text); else if (n.nodeType === Node.ELEMENT_NODE) bloc(n as Element); }
+    else if (m.target.nodeName !== 'svg') for (const n of m.addedNodes) { if (n.nodeType === Node.TEXT_NODE) texte(n as Text); else if (n.nodeType === Node.ELEMENT_NODE) bloc(n as Element); }
   }
 }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: NOMS });

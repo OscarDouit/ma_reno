@@ -24,14 +24,14 @@ async function relire(page: Page, ou: string) {
 }
 
 test('Q29, Q72 : ordinateur, textes relus sur tous les écrans', async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(120_000); page.setDefaultTimeout(10_000);
   const errs = erreurs(page); await exemple(page);
   for (const k of ['plan', 'maison', 'planning', 'budget', 'dossier']) {
     await page.click(`header nav [data-go=${k}]`); await page.waitForTimeout(k === 'maison' ? 2000 : 600);
     await relire(page, k);
   }
   await page.click('header nav [data-go=plan]');
-  for (const [quoi, sel] of [['pièce', '#sc .rooms [data-room]'], ['fiche', '#sc [data-go=fiche]'], ['plan de fond', '#sc .acts [data-calque]']]) {
+  for (const [quoi, sel] of [['fiche', '#sc [data-go=fiche]'], ['plan de fond', '#sc .acts [data-calque]'], ['pièce', '#sc .rooms [data-room]']]) {
     await page.locator(sel).first().click(); await page.waitForTimeout(400); await relire(page, quoi);
     await page.click('header nav [data-go=plan]'); await page.waitForTimeout(200);
   }
@@ -69,16 +69,12 @@ test('Q72 : le texte saisi garde ses espaces, à l\'écran comme en mémoire', a
 test('Q74 : les mots du bâtiment ont leur bulle, sans prendre le nom du champ', async ({ page }) => {
   await exemple(page);
   await page.click('header nav [data-go=plan]');
-  await page.locator('#plan [data-open]').first().waitFor({ state: 'attached' });
-  const id = await page.evaluate(() => { const e = [...document.querySelectorAll('#plan [data-open]')].find((x) => x.querySelector('*')); return (e as HTMLElement | undefined)?.dataset.open; });
-  expect(id).toBeTruthy();
   // la fiche d'une fenêtre : allège, vantail, menuiserie, petits bois
-  for (const o of await page.locator('#plan [data-open]').all()) {
-    await o.dispatchEvent('pointerdown', { button: 0, pointerId: 1, isPrimary: true }); await o.dispatchEvent('pointerup', { button: 0, pointerId: 1, isPrimary: true });
-    if (await page.locator('#sc [data-tip=allege]').count()) break;
-  }
+  await page.locator('#plan [data-open=o-ex0]').waitFor({ state: 'attached' });
+  const o = (await page.locator('#plan [data-open=o-ex0]').boundingBox())!;
+  await page.mouse.click(o.x + o.width / 2, o.y + o.height / 2);
   for (const k of ['allege', 'vantail', 'menuiserie', 'petitsbois']) await expect(page.locator(`#sc [data-tip=${k}]`)).toBeVisible();
-  await expect(page.getByLabel('Allège', { exact: true })).toHaveAttribute('data-of', 'sill');
+  await expect(page.getByLabel(/^Allège/)).toHaveAttribute('data-of', 'sill');
   await page.locator('#sc [data-tip=allege]').click();
   await expect(page.locator('#tippop')).toContainText('entre le sol et le bas d\'une fenêtre');
   await page.locator('#tippop [data-go=gloss]').click();
