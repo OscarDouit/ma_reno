@@ -31,6 +31,7 @@ import { V } from './vars';
 import { restDue } from './pay';
 import { changer } from './decalage';
 import { devinerLot } from './devine';
+import { replacer, reprendre } from './retour-bureau';
 
 export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'},dossier:{mode:'plan',v:'dossier'}};
 export function go(name,push=true){
@@ -56,7 +57,9 @@ export function backTo(){const v=S.v;S.confirm=null;
  if(v.k==='wall'||v.k==='item'||v.k==='side'){S.v={k:'home'};S.selW=null;drawPlan();sheet();$('#sheet').scrollTop=0;return}
  if(v.k==='open'){S.v={k:'home'};S.selO=null;drawPlan();sheet();$('#sheet').scrollTop=0;return}
  if(v.k==='calque'){S.v={k:'home'};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';renderAll();$('#sheet').scrollTop=0;return}
- if(v.k==='task'&&v.from&&v.from.k!=='task'&&(v.from.k!=='room'||C.rooms[v.from.id]))S.v=v.from;
+ if(v.k==='task'&&v.from&&v.from.k!=='task'&&(v.from.k!=='room'||C.rooms[v.from.id])){S.v=v.from;
+  // retour à l'écran d'origine : même hauteur, et le focus sur la tâche quittée (audit passe 4, Q17)
+  if(!S.phone){reprendre(S.v);sheet();document.querySelector(`#sc [data-task="${CSS.escape(v.id)}"]`)?.focus({preventScroll:true});return}}
  else{S.v={k:'home'};if(v.k==='room'){S.sel=null;S.mode==='3d'?build3():drawPlan()}}
  sheet();$('#sheet').scrollTop=0}
 
@@ -125,7 +128,7 @@ export function loadSample(){
 }
 
 export function init(){
-window.addEventListener('popstate',()=>go(location.hash.slice(1)||'plan',false));
+window.addEventListener('popstate',()=>{go(location.hash.slice(1)||'plan',false);if(!S.phone)replacer()});
 $('#grip').onclick=()=>$('#app').classList.toggle('tall');
 addEventListener('keyup',e=>{if(e.code==='Space'&&V.space){V.space=false;if(!V.drag||V.drag.mode!=='pan')$('#plan').style.cursor=''}});
 addEventListener('blur',()=>{V.space=false;$('#plan').style.cursor=''});
