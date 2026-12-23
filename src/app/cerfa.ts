@@ -7,6 +7,7 @@
    bordereau des pièces jointes. Le déclarant (identité, adresse) est saisi une fois dans l'onglet Dossier. */
 import { C, S, esc, levels, meta, roomsOf } from './state';
 import { commit, put, toast } from './save';
+import { V } from './vars';
 import { site } from './site';
 import { RMATS, RTYPES, matTxt, roofCfg, roofChanges, secMatP, secTeiP, winLabel } from './roof';
 import { opPh } from './phase';
@@ -106,6 +107,9 @@ export function cerfaValues(F, A, V, P) {
   return { tx, ck };
 }
 
+const SITU = 'situation juridique du terrain';
+/** Nombre de réponses données sur la situation juridique du terrain. */
+const sitN = D => T3Q.filter(([k]) => D[k]).length;
 /** Ce qui manque encore pour un cerfa complet. */
 export function cerfaMissing() {
   const D = decl(), s = site(), m = [];
@@ -113,7 +117,7 @@ export function cerfaMissing() {
   if (!D.naiss || !D.ncom) m.push('date et lieu de naissance');
   if (!(D.same && s) && (!D.voie || !D.cp || !D.loc)) m.push('votre adresse');
   if (!s) m.push('adresse et parcelle du terrain (Situer la maison)');
-  if (!D.lot || !D.cu) m.push('situation juridique du terrain');
+  if (sitN(D) < T3Q.length) m.push(SITU);
   return m;
 }
 
@@ -135,6 +139,20 @@ export async function downloadCerfa(F, A, V, P) {
 }
 
 // ------------------------------------------------------------------ vue (section de l'onglet Dossier)
+/** Sections ouvertes ou fermées par la personne : gardé quand le panneau est redessiné, jamais replié pendant la saisie. */
+const OPEN = {};
+const isOpen = (k, d) => (OPEN[k] ?? (OPEN[k] = d)) ? ' open' : '';
+const decTxt = miss => miss.some(x => /^(nom|date|votre)/.test(x)) ? ' · à compléter' : ' · complet';
+const sitTxt = D => sitN(D) < T3Q.length ? ` · ${pl(sitN(D), 'réponse')} sur ${T3Q.length}` : ' · complet';
+const nonTxt = D => sitN(D) ? 'Non pour le reste' : 'Non à tout';
+const missTxt = miss => miss.length ? `À compléter : ${esc(miss.join(', '))}. Vous pouvez aussi le faire dans le PDF.` : '';
+/** Met à jour les mentions « complet » sur place : redessiner la page ferait perdre le clavier au milieu des réponses. */
+function live() {
+  const D = decl(), miss = cerfaMissing(), $ = id => document.getElementById(id), full = sitN(D) >= T3Q.length; if (!$('cfsit')) return;
+  $('cfdec').textContent = decTxt(miss); $('cfsit').textContent = sitTxt(D); $('cfcu').hidden = D.cu !== 'oui';
+  $('cfmiss').hidden = !miss.length; $('cfmiss').innerHTML = missTxt(miss);
+  const a = $('cfall'); if (a) { a.hidden = full; a.querySelector('button').textContent = nonTxt(D) }
+}
 const inp = (k, v, lab, o = '') => `<label>${lab}<input class="f" data-dpd="${k}" value="${esc(v)}"${o}${S.ro ? ' disabled' : ''}></label>`;
 export function vCerfa(F, A, V, P) {
   const D = decl(), s = site(), miss = cerfaMissing(), T = s ? splitAddr(s.label) : null, Pc = parcels();
@@ -145,7 +163,7 @@ export function vCerfa(F, A, V, P) {
    <div class="cfr"><span>Terrain</span><b>${s ? esc(T.num + ' ' + T.voie + ', ' + T.cp + ' ' + T.loc) : 'À situer'}</b>${Pc.length ? `<small>Parcelle${Pc.length > 1 ? 's' : ''} ${Pc.map(p => `${p.sec.replace(/^0/, '')} ${+p.num}`).join(', ')} · ${Pc.reduce((a, p) => a + p.c, 0).toLocaleString('fr-FR')} m²</small>` : ''}</div>
    <div class="cfr"><span>Surfaces</span><b>${n1(F.sdpE)} → ${n1(F.sdpE + F.sdpCree - F.sdpSupp)} m² de plancher</b><small>Emprise au sol ${n1(F.empE)} → ${n1(F.empP)} m²</small></div>
   </div>
-  <details class="dpo" open><summary>Déclarant${miss.length ? ' · à compléter' : ' · complet'}</summary>
+  <details class="dpo" data-cfo="dec"${isOpen('dec', true)}><summary>Déclarant<span id="cfdec">${decTxt(miss)}</span></summary>
   <p class="note" style="margin-top:6px">Gardé avec la maison : visible par les personnes avec qui vous la partagez.</p>
   <div class="fg">${inp('nom', D.nom, 'Nom')}${inp('prenom', D.prenom, 'Prénom')}
    <label>Date de naissance<input class="f" type="date" data-dpd="naiss" value="${esc(D.naiss)}"${S.ro ? ' disabled' : ''}></label>${inp('ncom', D.ncom, 'Commune de naissance')}
@@ -155,32 +173,38 @@ export function vCerfa(F, A, V, P) {
   <label class="chkl"><input type="checkbox" data-dpd="same"${D.same ? ' checked' : ''}${S.ro ? ' disabled' : ''}> J'habite à l'adresse du terrain</label>
   ${D.same && s ? '' : `<div class="fg">${inp('num', D.num, 'Numéro')}${inp('voie', D.voie, 'Voie')}${inp('cp', D.cp, 'Code postal', ' inputmode="numeric" maxlength="5"')}${inp('loc', D.loc, 'Localité')}</div>`}
   </details>
-  <details class="dpo"${!D.lot || !D.cu ? ' open' : ''}><summary>Situation juridique du terrain${!D.lot || !D.cu ? ' · à compléter' : ' · complet'}</summary>
+  <details class="dpo" data-cfo="sit"${isOpen('sit', sitN(D) < T3Q.length)}><summary>Situation juridique du terrain<span id="cfsit">${sitTxt(D)}</span></summary>
   <p class="note" style="margin-top:6px">Indiqué dans l'acte de vente ou par le notaire. En cas de doute, « Je ne sais pas » est accepté.</p>
-  <div class="cft">${T3Q.map(([k, q, h]) => `<label><span><b>${q}</b>${h ? `<small>${h}</small>` : ''}</span>${sel(k, D[k])}</label>`).join('')}
-  ${D.cu === 'oui' ? `<label><span><b>Date du certificat d'urbanisme</b></span><input class="f" type="date" data-dpd="cuDate" value="${esc(D.cuDate)}"${S.ro ? ' disabled' : ''}></label>` : ''}</div>
+  ${S.ro ? '' : `<div class="cfall" id="cfall"${sitN(D) < T3Q.length ? '' : ' hidden'}><button class="b s" data-cfnon>${nonTxt(D)}</button><small>Le cas le plus courant. Relisez ensuite les cinq réponses.</small></div>`}
+  <div class="cft">${T3Q.map(([k, q, h]) => `<fieldset class="cfq"><legend><b>${q}</b>${h ? `<small>${h}</small>` : ''}</legend><div class="cfyn">${YNN.map(([v, n]) => `<label><input type="radio" name="cf-${k}" data-dpd="${k}" value="${v}"${D[k] === v ? ' checked' : ''}${S.ro ? ' disabled' : ''}><span>${n}</span></label>`).join('')}</div></fieldset>${k === 'cu' ? `<label id="cfcu"${D.cu === 'oui' ? '' : ' hidden'}><span><b>Date du certificat d'urbanisme</b></span><input class="f" type="date" data-dpd="cuDate" value="${esc(D.cuDate)}"${S.ro ? ' disabled' : ''}></label>` : ''}`).join('')}</div>
   </details>
-  <details class="dpo"><summary>Projet</summary>
+  <details class="dpo" data-cfo="proj"${isOpen('proj', false)}><summary>Projet</summary>
   <label class="chkl"><input type="checkbox" data-dpd="clot"${D.clot ? ' checked' : ''}${S.ro ? ' disabled' : ''}> Les travaux comprennent aussi une clôture (création ou modification)</label>
   <label class="full" style="display:grid;gap:4px;margin-top:10px;font-size:14px;color:var(--mute);font-weight:600">Courte description des travaux<textarea class="f" data-dpd="desc" rows="5"${S.ro ? ' disabled' : ''}>${esc(D.desc || autoDesc(F, V))}</textarea></label>
   ${D.desc ? `<button class="lnk" data-dpdesc>Revenir au texte généré</button>` : '<p class="note" style="margin-top:4px">Texte généré d\'après la maquette : modifiez-le librement.</p>'}
   <div class="fg">${inp('parkA', D.parkA, 'Places de stationnement avant', ' inputmode="numeric"')}${inp('parkB', D.parkB, 'Après travaux', ' inputmode="numeric" placeholder="idem"')}
    <div class="pl"><span>Usage</span>${pillUsage(D.usage)}</div>${inp('lieu', D.lieu, 'Fait à', ` placeholder="${esc((D.same && T ? T.loc : D.loc) || 'Commune')}"`)}</div>
   </details>
-  ${miss.length ? `<p class="note" style="color:var(--ink)">À compléter : ${esc(miss.join(', '))}. Vous pouvez aussi le faire dans le PDF.</p>` : ''}
+  <p class="note" id="cfmiss" style="color:var(--ink)"${miss.length ? '' : ' hidden'}>${missTxt(miss)}</p>
   <button class="b p w" data-dpcerfa style="margin-top:12px">Télécharger le cerfa prérempli</button>
   <p class="note">Rubriques laissées vides : logements créés (aucun), participation voirie et réseaux. La rubrique 5 est cochée « Non » partout, comme pour la plupart des maisons : vérifiez-la. Datez et signez avant le dépôt.</p>`;
 }
 const T3Q = [['lot', 'Le terrain est-il dans un lotissement ?', ''], ['cu', 'Avez-vous un certificat d\'urbanisme pour ce terrain ?', 'Souvent demandé par le notaire avant la vente.'], ['zac', 'Est-il dans une ZAC ?', 'Zone d\'aménagement concerté'], ['afu', 'Fait-il partie d\'une AFU ?', 'Association foncière urbaine'], ['pup', 'Est-il concerné par un PUP ?', 'Projet urbain partenarial']];
-const sel = (k, v) => `<select class="f" data-dpd="${k}"${S.ro ? ' disabled' : ''}><option value=""${!v ? ' selected' : ''}>À choisir</option>${[['oui', 'Oui'], ['non', 'Non'], ['nsp', 'Je ne sais pas']].map(([o, n]) => `<option value="${o}"${v === o ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
+const YNN = [['oui', 'Oui'], ['non', 'Non'], ['nsp', 'Je ne sais pas']];
 let pillUsage = u => `<select class="f" data-dpd="usage"${S.ro ? ' disabled' : ''}><option value="principale"${u !== 'secondaire' ? ' selected' : ''}>Résidence principale</option><option value="secondaire"${u === 'secondaire' ? ' selected' : ''}>Résidence secondaire</option></select>`;
 
 export function init() {
-  const save = (k, v) => { const M = meta(), dp = M.dp || {}; commit('', () => put('meta', { ...M, id: 'house', dp: { ...dp, decl: { ...decl(), [k]: v } } })) };
+  const saveAll = o => { const M = meta(), dp = M.dp || {}; commit('', () => put('meta', { ...M, id: 'house', dp: { ...dp, decl: { ...decl(), ...o } } })) }, save = (k, v) => saveAll({ [k]: v });
+  document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.cfo; if (k && e.target.isConnected) OPEN[k] = e.target.open }, true);
   document.addEventListener('change', e => {
     const el = e.target, k = el.dataset && el.dataset.dpd; if (!k || S.ro) return;
     save(k, el.type === 'checkbox' ? el.checked : el.value.trim());
-    if (el.type === 'checkbox' || el.tagName === 'SELECT') import('./panels').then(m => m.sheet());
+    if (el.type === 'checkbox' || el.tagName === 'SELECT') import('./panels').then(m => m.sheet()); else live();
+  });
+  document.addEventListener('click', e => {
+    if (!e.target.closest('[data-cfnon]') || S.ro) return; const D = decl();
+    saveAll(Object.fromEntries(T3Q.filter(([k]) => !D[k]).map(([k]) => [k, 'non'])));
+    import('./panels').then(m => { V.sheetDirty = false; m.sheet(); document.querySelector('[data-dpd=lot]:checked')?.focus({ preventScroll: true }) });
   });
   document.addEventListener('click', e => { if (e.target.closest('[data-dpdesc]') && !S.ro) { save('desc', ''); import('./panels').then(m => m.sheet()) } });
 }

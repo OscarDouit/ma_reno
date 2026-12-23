@@ -214,7 +214,7 @@ function spy() {
 }
 
 export function init() {
-  document.addEventListener('change', e => { if (e.target.closest('.dosc')) setTimeout(mountToc, 50) });
+  document.addEventListener('change', e => { if (e.target.closest('.dosc')) setTimeout(() => { if ('Cerfa' in DONE) DONE.Cerfa = !!site() && !cerfaMissing().length; mountToc() }, 50) });
   document.getElementById('sheet')?.addEventListener('scroll', () => { if (S.v.k === 'dossier') requestAnimationFrame(spy) }, { passive: true });
   document.addEventListener('click', e => { const a = e.target.closest('[data-dtoc]'); if (!a) return; e.preventDefault(); const h = document.getElementById('dsec' + a.dataset.dtoc); if (h) { const r = h.querySelector(':scope > .rfd'); if (r) r.open = true; h.scrollIntoView({ behavior: 'smooth', block: 'start' }) } });
   document.addEventListener('click', e => {

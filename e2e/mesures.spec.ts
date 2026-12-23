@@ -448,11 +448,9 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
     for (const [k, v] of [['nom', 'Exemple'], ['prenom', 'Camille']]) await a.champ(`[data-dpd=${k}]`, v);
     await a.date('[data-dpd=naiss]', '1985-04-12');
     for (const [k, v] of [['ncom', 'Rennes'], ['ndep', '35'], ['email', 'camille@exemple.fr']]) await a.champ(`[data-dpd=${k}]`, v);
-    for (const k of ['lot', 'cu', 'zac', 'afu', 'pup']) {
-      // la section se replie dès que deux réponses sur cinq sont données : il faut la rouvrir
-      if (!(await page.locator(`[data-dpd=${k}] + button.sx`).isVisible())) await a.cliquer(page.locator('details.dpo:has([data-dpd=lot]) > summary'));
-      await a.liste(`[data-dpd=${k}]`, 'non');
-    }
+    // les cinq questions sur le terrain : une seule réponse, à relire
+    await a.cliquer('[data-cfnon]');
+    for (const k of ['lot', 'cu', 'zac', 'afu', 'pup']) await expect(page.locator(`[data-dpd=${k}][value=non]`)).toBeChecked();
     const [cerfa] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), a.cliquer('[data-dpcerfa]').then(() => { t0 = Date.now(); })]); a.pdf = Date.now() - t0;
     expect(cerfa.suggestedFilename()).toContain('cerfa');
     a.fin({ tache: 6, nom: 'Dossier de mairie jusqu\'au PDF', appareil: 'ordinateur', variante: 'cerfa' });

@@ -43,3 +43,38 @@ test('Q33 : façades avant et après repérées, « Prête » seulement une fois
   await expect(planches.nth(1)).toContainText('RAL 7039');
   expect(errs).toEqual([]);
 });
+
+test('Q34 : la situation du terrain reste ouverte et n\'est complète qu\'à la cinquième réponse', async ({ page }) => {
+  const errs = erreurs(page);
+  await dossier(page);
+  const sec = page.locator('details[data-cfo=sit]'), titre = sec.locator('summary');
+  const rep = (k: string, v: string) => sec.locator(`[data-dpd=${k}][value=${v}]`);
+  // au clavier : Espace répond, Tab passe à la question suivante sans que la page se redessine
+  await rep('lot', 'oui').focus();
+  for (const [i, k] of ['lot', 'cu', 'zac', 'afu'].entries()) {
+    await expect(rep(k, 'oui')).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(titre).toContainText(`${i + 1} réponse`);
+    await expect(sec).toHaveAttribute('open', '');
+    await page.keyboard.press('Tab');
+    if (k === 'cu') { await expect(sec.locator('[data-dpd=cuDate]')).toBeVisible(); await rep('zac', 'oui').focus(); }
+  }
+  await expect(titre).not.toContainText('complet');
+  await rep('pup', 'non').check({ force: true });
+  await expect(titre).toContainText('complet');
+  await expect(sec).toHaveAttribute('open', '');
+  expect(errs).toEqual([]);
+});
+
+test('Q34 : « Non pour le reste » garde les réponses déjà données, section toujours ouverte', async ({ page }) => {
+  await dossier(page);
+  const sec = page.locator('details[data-cfo=sit]');
+  await expect(sec.locator('[data-cfnon]')).toHaveText('Non à tout');
+  await sec.locator('[data-dpd=cu][value=nsp]').check({ force: true });
+  await sec.locator('[data-cfnon]').click();
+  await expect(sec.locator('[data-dpd=cu][value=nsp]')).toBeChecked();
+  for (const k of ['lot', 'zac', 'afu', 'pup']) await expect(sec.locator(`[data-dpd=${k}][value=non]`)).toBeChecked();
+  await expect(sec.locator('summary')).toContainText('complet');
+  await expect(sec).toHaveAttribute('open', '');
+  await expect(sec.locator('[data-cfnon]')).toBeHidden();
+});

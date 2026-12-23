@@ -26,3 +26,20 @@
  .mzt .mza>th{padding-left:0}
  .mzp .pill{max-width:100%}
 }
+/* Q34 : questions du cerfa en Oui / Non / Je ne sais pas */
+.cfall{display:flex;align-items:center;gap:12px;margin-top:10px}
+.cfall[hidden],.cft label[hidden]{display:none}
+.cfall .b{margin:0;flex:none}
+.cfall small{color:var(--mute);font-size:12.5px}
+.cfq{display:flex;align-items:center;justify-content:space-between;gap:14px;border:0;border-bottom:1px solid var(--rule);margin:0;padding:10px 0;min-width:0}
+.cfq legend{float:left;flex:1;padding:0;min-width:0}
+.cfq legend b{display:block;font-size:14px}
+.cfq legend small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
+.cfq .cfyn{display:flex;gap:4px;flex:none;padding:3px;border-radius:999px;background:var(--soft)}
+.cft .cfyn label{position:relative;display:block;padding:0;border:0}
+.cfyn input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.cft .cfyn span{display:grid;place-items:center;min-height:36px;padding:0 13px;border-radius:999px;font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap}
+.cfyn input:checked+span{background:var(--ink);color:var(--paper)}
+.cfyn input:focus-visible+span{outline:3px solid var(--acc);outline-offset:1px}
+.cfyn input:disabled{cursor:default}
+@media(max-width:700px){.cfq{display:block}.cfq legend{float:none;margin-bottom:8px}.cfq .cfyn{display:inline-flex}.cft .cfyn span{min-height:44px}.cfall{flex-wrap:wrap}}
