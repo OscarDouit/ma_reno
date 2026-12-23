@@ -9,7 +9,7 @@
 import { $, C, CAP, S, end, esc, eur, fd, fromU, levels, lvlName, meta, pd, tasks, toU, uid, unit, ymd } from './state';
 import { DAY, LOTS, STL, TODAY, TYPES } from './ref';
 import { commit, put, toast, downloadCopy } from './save';
-import { prepare, sync } from './pay';
+import { prepare, sync, withPast } from './pay';
 import { area } from './derive';
 import { mode } from '../account/session';
 import { assetLoad } from '../platform/platform';
@@ -390,7 +390,7 @@ export function initPhone() {
       const sid = f.dataset.solde;
       dropDraft(); formulaireFini();
       if (sid) commit('Paiement soldé · ' + eur(m), () => put('tasks', sync({ ...cur, pay: (cur.pay || []).map((x) => x.id === sid ? { ...x, m: Math.round(m * 100) / 100, p: true, pd: today, ...(pj ? { f: [...(x.f || []), pj] } : {}) } : x) })));
-      else commit('Dépense notée · ' + eur(m), () => put('tasks', sync({ ...cur, pay: [...(cur.pay || []), { id: uid('p'), n: f.n.value.trim() || 'Dépense', m: Math.round(m * 100) / 100, d: today, p: true, pd: today, ...(pj ? { f: [pj] } : {}) }] })));
+      else commit('Dépense notée · ' + eur(m), () => put('tasks', sync({ ...cur, pay: [...withPast(cur), { id: uid('p'), n: f.n.value.trim() || 'Dépense', m: Math.round(m * 100) / 100, d: today, p: true, pd: today, ...(pj ? { f: [pj] } : {}) }] })));
       go({ k: 'pdep' }, 'plan');
     }
     if (f.matches('[data-pmform]')) {
