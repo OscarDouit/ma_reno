@@ -28,3 +28,7 @@
 .rqb .b[hidden]{display:none}.rqb .b[hidden]+.b{grid-column:1/-1}
 .rqn{font-weight:600}
 .rqp:active{border-color:var(--ink);background:color-mix(in srgb,var(--c) 45%,var(--paper))}
+
+/* Q38 : plan déposé à la souris */
+#dropz{position:absolute;inset:12px;z-index:30;display:grid;place-items:center;pointer-events:none;border:3px dashed var(--acc);border-radius:18px;background:color-mix(in srgb,var(--paper) 86%,transparent);text-align:center;font-size:15px}
+#dropz b{font-size:20px}

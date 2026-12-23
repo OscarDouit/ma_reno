@@ -341,3 +341,50 @@ test('Q61 : un clic sur le type valide la pièce, un nom saisi est gardé', asyn
   await expect(page.locator('#r-n')).toHaveValue('Atelier');
   expect(errs).toEqual([]);
 });
+
+/** Lâche un fichier sur la page, comme depuis le bureau. */
+async function deposer(page: Page, cible: string, nom = 'plan.png', lacher = true) {
+  const dt = await page.evaluateHandle(async (n) => {
+    const c = document.createElement('canvas'); c.width = 400; c.height = 300; const x = c.getContext('2d')!; x.fillStyle = '#fff'; x.fillRect(0, 0, 400, 300); x.strokeRect(40, 40, 320, 220);
+    const b = await new Promise<Blob>((r) => c.toBlob((z) => r(z!), 'image/png')), d = new DataTransfer(); d.items.add(new File([b], n, { type: 'image/png' })); return d;
+  }, nom);
+  await page.dispatchEvent(cible, 'dragover', { dataTransfer: dt });
+  if (lacher) await page.dispatchEvent(cible, 'drop', { dataTransfer: dt });
+}
+
+test('Q38, Q59 : plan déposé sur le plan, détection annoncée, remplacement confirmé', async ({ page }) => {
+  const errs = erreurs(page);
+  await neuve(page);
+  await parCotes(page, '400', '350'); await page.click('[data-rq=sejour]');
+  await page.locator('#sc [data-back]').first().click(); await page.click('#sc .acts [data-calque]');
+  await expect(page.locator('#det-acc')).toHaveText('Avec un compte, les pièces peuvent être repérées automatiquement.');
+  await deposer(page, '#plan', 'rdc.png', false);
+  await expect(page.locator('#dropz')).toContainText('Déposez votre plan ici');
+  await deposer(page, '#plan', 'rdc.png');
+  await expect(page.locator('#dropz')).toHaveCount(0);
+  await expect(page.locator('#sc h2')).toHaveText('Votre plan en fond');
+  await expect(page.locator('#plan image')).toHaveCount(1);
+  // un second plan ne remplace pas le premier sans le demander
+  await expect(page.locator('#plan image')).toHaveAttribute('href', /^blob:/);
+  const src = await page.locator('#plan image').getAttribute('href');
+  await deposer(page, '#plan', 'autre.png');
+  await expect(page.locator('#sc [role=alert]')).toContainText('« autre.png »');
+  await expect(page.locator('[data-depot="1"]')).toBeFocused();
+  await page.click('[data-depot="0"]');
+  await expect(page.locator('[data-depot]')).toHaveCount(0);
+  expect(await page.locator('#plan image').getAttribute('href')).toBe(src);
+  await deposer(page, '#plan', 'autre.png'); await page.click('[data-depot="1"]');
+  await expect.poll(() => page.locator('#plan image').getAttribute('href')).not.toBe(src);
+  // à côté du plan : rien ne se passe, la page reste
+  await deposer(page, '#sheet');
+  await expect(page.locator('[data-depot]')).toHaveCount(0);
+  expect(errs).toEqual([]);
+});
+
+test('Q38 : déposer un plan sur une maison vide crée le rez-de-chaussée', async ({ page }) => {
+  await page.goto('/?m=local');
+  await page.locator('[data-startcal]').first().waitFor();
+  await deposer(page, '#stage');
+  await expect(page.locator('#plan image')).toHaveCount(1);
+  await expect(page.locator('#sc')).toContainText('Rez-de-chaussée');
+});

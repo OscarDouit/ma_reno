@@ -12,6 +12,8 @@ import { TYPES } from './ref';
 import { commit, del, put, toast } from './save';
 import { $, BLOBS, C, CAP, S, UNITS, esc, fmtN, fu, mm, r3, roomsOf, uid, unit } from './state';
 import { newCond } from './suppose';
+import { addLevel } from './tools';
+import { mode } from '../account/session';
 import { V } from './vars';
 
 export async function caps(){
@@ -119,14 +121,17 @@ export function vCalque(){
  const file=lbl=>`<label class="b${b?' s':' p w'}"${b?'':' style="margin-top:20px"'}>${lbl}<input type="file" id="bgfile" accept="image/*,application/pdf" hidden></label>`;
  let h=`${back('Plan')}<p class="kick">Calque · ${esc(l.n)}</p><h2>${b?'Votre plan en fond':'Partir d\'un plan existant'}</h2>`;
  if(!b){h+=`<p class="lead">Importez le plan de ce niveau (plan de l'agence, du notaire, du métré Carrez, ou une simple photo bien droite). Il s'affiche sous la grille : vous le mettez à l'échelle, puis vous retracez les pièces dessus${CAP.sample?', ou vous laissez l\'IA les repérer':''}.</p>`;
+  // la détection demande un compte : le dire ici, sans la promettre à un compte où elle n'est pas active (audit passe 4, Q59)
+  if(!S.ro&&!CAP.sample&&mode?.kind!=='house')h+='<p class="note" id="det-acc">Avec un compte, les pièces peuvent être repérées automatiquement.</p>';
   if(busy)h+=`<p class="ai"><span class="msg run">${esc(busy)}</span></p>`;
-  else if(canUp)h+=file('Importer une image ou un PDF')+`<p class="note">JPG, PNG ou PDF (première page). ${S.local?'En aperçu hors ligne, le plan n\'est pas enregistré.':'Le fichier est enregistré avec la maison.'}</p>`;
+  else if(canUp)h+=file('Importer une image ou un PDF')+`<p class="note">JPG, PNG ou PDF (première page)${innerWidth>860?', à déposer aussi sur le plan avec la souris':''}. ${S.local?'En aperçu hors ligne, le plan n\'est pas enregistré.':'Le fichier est enregistré avec la maison.'}</p>`;
   else if(wait)h+='<p class="note">Préparation de l\'import…</p>';
   else h+='<p class="banner" style="margin-top:16px">L\'import de plan est réservé aux personnes qui peuvent modifier cette maison.</p>';
   return h}
  const bh=b.w*b.ih/b.iw,two=S.tool==='cal'&&S.cal.length===2;
  h+=`<div class="calq"><span class="th" style="background-image:url('${esc(assetSrc(b.url))}')"></span><div><b>${b.cal?'À l\'échelle':'Échelle à régler'}</b><p class="note" style="margin:2px 0 0">${b.cal?`Le plan couvre ${mm(b.w)} × ${mm(bh)}.`:'Les dimensions ne sont pas encore justes.'}</p></div></div>`;
  if(busy)h+=`<p class="ai"><span class="msg run">${esc(busy)}</span></p>`;
+ if(depot&&depot.lvl===S.lvl&&!S.ro)h+=`<div class="banner" role="alert" style="margin-top:14px"><p style="margin:0 0 8px">Remplacer le plan de ce niveau par « ${esc(depot.f.name)} » ? L'ancien fichier sera supprimé ; vos pièces restent.</p><button class="b s" data-depot="1">Remplacer</button> <button class="b s" data-depot="0">Garder l'actuel</button></div>`;
  if(!S.ro){
   h+=`<div class="step"><i class="${b.cal?'ok':''}">1</i><b>Mettre à l'échelle</b><p>${S.tool==='cal'?(two?'Quelle est la vraie distance entre les deux points ?':S.cal.length?'Touchez maintenant l\'autre extrémité.':'Touchez sur le plan les deux extrémités d\'une cote ou d\'un mur dont vous connaissez la longueur. Plus elle est longue, plus c\'est précis.'):'Deux points sur une longueur connue suffisent.'}</p>
    ${two?`<div class="calin"><input class="f" id="cal-d" inputmode="decimal" placeholder="Distance en ${unit()}, ex. ${fmtN(4.2)}" aria-label="Distance réelle en ${UNITS[unit()].n.toLowerCase()}"><button class="b p" data-calok>Valider</button></div>`:S.tool==='cal'?`<div><button class="b s" data-tool2="select">Annuler</button></div>`:`<div><button class="b s" data-tool2="cal">${b.cal?'Refaire la mise à l\'échelle':'Choisir deux points'}</button></div>`}</div>
@@ -148,4 +153,21 @@ export function newRoom(g){const id=uid('r'),n=roomsOf(S.lvl).length+1;S.sel=id;
  commit('Pièce créée',()=>put('rooms',{id,lvl:S.lvl,n:'Pièce '+n,type:'autre',...newCond(),notes:'',floor:'',ph:newPh(),...g}));$('#sheet').scrollTop=0;
  setTimeout(()=>{const i=$('#r-n');if(i){i.focus();i.select()}},60)}
 
-export function init(){}
+/* ---------- Plan déposé sur la page (audit passe 4, Q38) ---------- */
+let depot=null;// fichier déposé sur un niveau qui a déjà un plan : on demande avant de remplacer
+const canDrop=()=>S.mode==='plan'&&S.ready&&!S.ro&&!S.phone&&!S.bgBusy&&(S.local||!!CAP.assets);
+const hasFile=e=>[...(e.dataTransfer?.types||[])].includes('Files');
+function dropZone(on){let z=$('#dropz');if(on&&!z){z=document.createElement('div');z.id='dropz';z.innerHTML='<p><b>Déposez votre plan ici</b><br>Image ou PDF</p>';$('#stage').append(z)}else if(!on&&z)z.remove()}
+function dropPlan(f){
+ if(!C.levels[S.lvl])addLevel(1);
+ if(C.levels[S.lvl]?.bg){depot={f,lvl:S.lvl};openCalque();$('[data-depot="1"]')?.focus();return}
+ openCalque();importBg(f)}
+export function init(){
+ document.addEventListener('dragover',e=>{if(e.defaultPrevented||!hasFile(e)||e.target.matches?.('input[type=file]'))return;
+  const on=canDrop()&&!!e.target.closest?.('#stage');e.preventDefault();e.dataTransfer.dropEffect=on?'copy':'none';dropZone(on)});
+ document.addEventListener('dragleave',e=>{if(!e.relatedTarget)dropZone(false)});
+ // un fichier lâché à côté n'ouvre pas une autre page à la place de la maison
+ document.addEventListener('drop',e=>{dropZone(false);if(e.defaultPrevented||!hasFile(e)||e.target.matches?.('input[type=file]'))return;e.preventDefault();
+  const f=e.dataTransfer.files[0];if(f&&canDrop()&&e.target.closest?.('#stage'))dropPlan(f)});
+ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-depot]');if(!b||!depot)return;const f=depot.f;depot=null;if(b.dataset.depot==='1')importBg(f);else sheet()});
+}
