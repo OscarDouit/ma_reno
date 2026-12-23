@@ -30,6 +30,7 @@ test('créer deux pièces au clavier seul, par leurs dimensions', async ({ page 
   await page.keyboard.type('350');
   await page.keyboard.press('Enter');
   await expect(page.locator('#rqpop')).toBeVisible();
+  await expect(page.locator('#rqpop [data-rq]').first()).toBeFocused(); // la bulle prend le focus 30 ms après son ouverture
   await page.locator('[data-rq=sejour]').focus();
   await page.keyboard.press('Enter');
   await page.locator('[data-rqok]').focus();
@@ -43,6 +44,7 @@ test('créer deux pièces au clavier seul, par leurs dimensions', async ({ page 
   await page.keyboard.type('350');
   await page.keyboard.press('Enter');
   await expect(page.locator('#rqpop')).toBeVisible();
+  await expect(page.locator('#rqpop [data-rq]').first()).toBeFocused(); // la bulle prend le focus 30 ms après son ouverture
   await page.keyboard.press('Escape');
   await expect(page.locator('#plan')).toHaveAttribute('aria-label', /2 pièces/);
   expect(errs).toEqual([]);
