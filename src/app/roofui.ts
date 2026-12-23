@@ -7,6 +7,7 @@
    - Sélection : toucher un pan ; glisser pour le déplacer, poignées pour le redimensionner (aimantées aux murs).
    - « + Pan de toit » : tracer un rectangle. « + Fenêtre de toit » : toucher un pan.
    Tant qu'on n'a rien modifié, les pans sont déduits de la maison (roof.ts, autoSecs). */
+import { champTip, tip } from './gloss';
 import { S, esc, elevs, levels, meta, roomsOf, rpts, uid, toU, fromU, unit, ust } from './state';
 import { commit, put } from './save';
 import { PH_COL, newPh, phase, pillL } from './phase';
@@ -259,8 +260,8 @@ function winEd(w) {
   <div class="pills">${pillL('Teinte intérieure', 'rfw', [['col:', 'Selon le matériau (' + ((OCOL.find(c => c[0] === rwColIn({ ...w, col: '' })) || [])[1] || '') + ')'], ...OCOL.map(c => ['col:' + c[0], c[1], c[2]])], 'col:' + (w.col || ''))}${pillL('Habillage extérieur', 'rfw', [['colE:', 'Gris terre d\'ombre (standard)'], ...OCOL.map(c => ['colE:' + c[0], c[1], c[2]])], 'colE:' + (w.colE || ''))}</div>
   <div class="pills">${pillL('Occultation', 'rfw', Object.entries(RSHUT).map(([k, n]) => ['shut:' + k, n]), 'shut:' + (w.shut || ''))}${w.shut && w.shut !== 'aucun' ? pillL('Teinte', 'rfw', [['colV:', 'Comme l\'habillage'], ...OCOL.map(c => ['colV:' + c[0], c[1], c[2]])], 'colV:' + (w.colV || '')) : ''}</div>
   ${P ? `<p class="ntl" style="margin-top:10px">Position sur le pan <small>(vraie grandeur, le long du toit)</small></p>
-  <div class="fg"><label>Depuis l'égout${lin('data-rfwp="eave"', P.eave)}</label><label>Jusqu'au faîtage${lin('data-rfwp="ridge"', P.ridge)}</label>
-  <label>Depuis la rive gauche${lin('data-rfwp="left"', P.left)}</label><label>Depuis la rive droite${lin('data-rfwp="right"', P.right)}</label></div>
+  <div class="fg">${champTip('egout', `<label>Depuis l'égout${lin('data-rfwp="eave"', P.eave)}</label>`)}${champTip('faitage', `<label>Jusqu'au faîtage${lin('data-rfwp="ridge"', P.ridge)}</label>`)}
+  ${champTip('rive', `<label>Depuis la rive gauche${lin('data-rfwp="left"', P.left)}</label>`)}<label>Depuis la rive droite${lin('data-rfwp="right"', P.right)}</label></div>
   <p class="note" style="margin:4px 0 8px">Gauche et droite vues de face, depuis le bas de la pente. L'égout est le bord bas du toit, débord compris. Les cotes s'affichent sur le plan.</p>` : ''}
   <div class="pills">${pillL('État', 'rfw', Object.entries(WPH).map(([k, n]) => ['ph:' + k, n, PH_COL[k]]), 'ph:' + (w.ph || 'garde'))}</div><button class="lnk dz" data-rfwdel>Supprimer cette fenêtre de toit</button></div>`;
 }
@@ -287,7 +288,7 @@ export function vRoofEd() {
     const f = (k, v) => `${k}:${v}`;
     ed = `<div class="rse"><div class="rseh"><input class="f" data-rsn value="${esc(s.n || '')}" placeholder="Nom du toit (ex. : aile nord)" aria-label="Nom du toit"${ro ? ' disabled' : ''}><button class="lnk" data-rsel="">Fermer</button></div>
     <div class="pills">${pillL('Forme', 'rsf', TY().map(([k, n]) => [f('type', k), n]), f('type', s.type))}
-    ${s.type === '2p' ? pillL('Faîtage', 'rsf', [['dir:auto', 'Dans la longueur'], ['dir:x', 'Gauche – droite'], ['dir:y', 'Haut – bas']], f('dir', s.dir || 'auto')) : ''}
+    ${s.type === '2p' ? pillL('Faîtage' + tip('faitage'), 'rsf', [['dir:auto', 'Dans la longueur'], ['dir:x', 'Gauche – droite'], ['dir:y', 'Haut – bas']], f('dir', s.dir || 'auto')) : ''}
     ${s.type === '1p' ? pillL('Bas de la pente', 'rsf', Object.entries(LOW).map(([k, [n]]) => [f('low', k), n]), f('low', lowOf(s))) : ''}
     ${pillL('État', 'rsf', Object.entries(SPH).map(([k, n]) => [f('ph', k), n, PH_COL[k]]), f('ph', s.ph || 'garde'))}</div>
     ${s.type === '2p' ? (() => { const d = dirOf(s), W = d === 'x' ? s.y1 - s.y0 : s.x1 - s.x0, f = s.rid != null && s.rid !== '' ? +s.rid : .5; return `<label class="rfr"><span>Position du faîtage <b data-rfl="rid">${ridTxt(f, W, d)}</b></span><input type="range" min=".15" max=".85" step=".01" value="${f}" data-rss="rid" data-w="${W}" data-d="${d}"${ro ? ' disabled' : ''}></label>` })() : ''}

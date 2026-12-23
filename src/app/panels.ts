@@ -47,7 +47,7 @@ import { afterPhoneSheet, measReview, phoneSheet } from './phone';
 import { vBudgetWide, vPlanningWide, widePage, planTitle } from './wide';
 import { projLine, vFirst } from './first';
 import { overlaps, snapOut } from './overlap';
-import { tip, vGloss } from './gloss';
+import { champTip, tip, vGloss } from './gloss';
 import { V } from './vars';
 import { vWall, vSide } from './walls';
 import { vAnnot } from './guides';
@@ -139,12 +139,12 @@ export const COND_C={bon:'#15803d',rafraichir:'#b45309',renover:'#d8322a'};
 function surfBlock(r){if(r.type==='exterieur')return'';const S0=roomSurf(r),ro=S.ro?' disabled':'',num=(k,v,mn,mx)=>uin(`min="${toU(mn)}" max="${toU(mx)}" data-rf="${k}"`,toU(v)),f2=x=>x.toFixed(2).replace('.',',');
  const ur=underRoof(r),out=ur?roofOut(r):0,cmbSel=r.type==='combles'?`<label class="full">Combles<select class="f" data-rf="cmb"${ro}>${Object.entries(CMB).map(([k,v])=>`<option value="${k}"${k===(r.cmb||'non')?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`:'';
  return`<h3>Hauteur et surfaces</h3>
- ${ur?`<div class="facts f2"><div>Sous la toiture<b>${f2(lowH(r))} à ${f2(hsp(r))} m</b></div><div>Plafond plat<b>${+r.plafH>0?'à '+f2(+r.plafH)+' m':'non, rampants'}</b></div></div>
+ ${ur?`<div class="facts f2"><div>Sous la toiture<b>${f2(lowH(r))} à ${f2(hsp(r))} m</b></div><div>Plafond plat${+r.plafH>0?'':tip('rampant')}<b>${+r.plafH>0?'à '+f2(+r.plafH)+' m':'non, rampants'}</b></div></div>
  ${out>.05?`<p class="note warn">${m2(out)} de cette pièce dépassent de la toiture : agrandissez un toit ou réduisez la pièce.</p>`:''}
  <div class="fg" style="margin-top:10px"><label>Hauteur du muret${num('lo',C.levels[r.lvl]?atticHt(r):.8,0,3)}</label><label>Plafond plat à${uin(`min="${toU(1)}" max="${toU(8)}" data-rf="plafH" placeholder="aucun"`,+r.plafH>0?toU(+r.plafH):'')}</label><span></span>${cmbSel}</div>
- <p class="note">Hauteurs calculées d'après le plan de toiture : modifiez la pente ou la base du toit pour les changer.</p>`:`<div class="fg"><label>${r.plaf?'Hauteur au faîtage':'Hauteur sous plafond'}${num('hsp',hsp(r),1,8)}</label>
+ <p class="note">Hauteurs calculées d'après le plan de toiture : modifiez la pente ou la base du toit pour les changer.</p>`:`<div class="fg">${r.plaf?champTip('faitage',`<label>Hauteur au faîtage${num('hsp',hsp(r),1,8)}</label>`):`<label>Hauteur sous plafond${num('hsp',hsp(r),1,8)}</label>`}
   <label>Plafond<select class="f" data-rf="plaf"${ro}>${Object.entries(PLAF).map(([k,v])=>`<option value="${k}"${k===(r.plaf||'')?' selected':''}>${esc(v)}</option>`).join('')}</select></label>
-  ${r.plaf?`<label>Hauteur au pied du rampant${num('lo',lowH(r),0,8)}</label><span></span>`:''}
+  ${r.plaf?champTip('rampant',`<label>Hauteur au pied du rampant${num('lo',lowH(r),0,8)}</label>`)+'<span></span>':''}
   ${r.plaf&&roomAbove(r)?`<p class="note" style="grid-column:1/-1;color:#b3261e">« ${esc(roomAbove(r).n)} » est juste au-dessus : des rampants ici sont inhabituels. Choisissez « Plat » si c'est une erreur.</p>`:''}
   ${cmbSel}</div>`}
  <div class="facts f3" style="margin-top:12px"><div>Surface nette<b>${m2(S0.net)}</b></div><div>Habitable<b>${m2(S0.hab)}</b></div><div>De plancher<b>${m2(S0.sdp)}</b></div></div>
@@ -234,7 +234,7 @@ export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.f
  <div class="fg">
   <label>Début<input class="f" type="date" data-f="d" value="${esc(t.d)}"></label>
   <label>Durée (semaines)<input class="f" type="number" data-f="w" min="1" max="104" value="${esc(t.w)}"></label>
-${voit(t)?`  <label>Budget prévu (€)<input class="f" type="number" data-f="b" min="0" step="any" value="${esc(t.b)}"${retained(t)?' disabled title="Fixé par le devis retenu"':''}></label>\n`:''}${(t.pay||[]).length||!voit(t)?'':`  <label>Déjà payé (€)<input class="f" type="number" data-f="s" min="0" step="any" value="${esc(t.s)}"></label>\n`}  <label><span>Corps de métier${tip('lot')}</span><select class="f" data-f="lot">${opt(LOTS,t.lot)}</select></label>
+${voit(t)?`  <label>Budget prévu (€)<input class="f" type="number" data-f="b" min="0" step="any" value="${esc(t.b)}"${retained(t)?' disabled title="Fixé par le devis retenu"':''}></label>\n`:''}${(t.pay||[]).length||!voit(t)?'':`  <label>Déjà payé (€)<input class="f" type="number" data-f="s" min="0" step="any" value="${esc(t.s)}"></label>\n`}  ${champTip('lot',`<label>Corps de métier<select class="f" data-f="lot">${opt(LOTS,t.lot)}</select></label>`)}
   <label>Artisan<input class="f" data-f="a" value="${esc(t.a)}"></label>
  </div>
  ${blocConfier(t)}

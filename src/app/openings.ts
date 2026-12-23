@@ -1,5 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { champTip, tip } from './gloss';
 import { wfBlock, wfHist } from './wf';
 import { PH_O, Q_O, inState, newPh, opPh, phRow, pill, pillL, wPh } from './phase';
 import { back, pl } from './panels';
@@ -132,11 +133,11 @@ export const pushLeft=o=>{const s=o.side||1,hg=o.hinge?1:-1;return o.dir==='h'?h
 export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.sym==='glass'||+o.sill>0,G=opGeo(o,S.oview);
  return`${back('Plan')}<p class="kick">${esc(lvlName(o.lvl))} · ${esc(opWhere(o))}</p><h2>${esc(K.n)}</h2>${issueBox('open',o.id)}
  ${phBlock(o)}
- <div class="pills okp"><span class="oki" aria-hidden="true">${opIcon(o.kind)}</span>${pillL('Type','okind',['door','win'].flatMap(t=>[{g:t==='door'?'Portes':'Fenêtres et vitrages'},...Object.entries(OK).filter(([,x])=>x.t===t).map(([k,x])=>[k,esc(x.n)])]),o.kind)}</div>
+ <div class="pills okp"><span class="oki" aria-hidden="true">${opIcon(o.kind)}</span>${pillL('Type'+(o.kind==='galandage'?tip('galandage'):K.t==='win'?tip('vantail'):''),'okind',['door','win'].flatMap(t=>[{g:t==='door'?'Portes':'Fenêtres et vitrages'},...Object.entries(OK).filter(([,x])=>x.t===t).map(([k,x])=>[k,esc(x.n)])]),o.kind)}</div>
  <div class="fg f4">
   <label>Largeur<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.3)}" inputmode="decimal" data-of="w" value="${toU(o.w)}"><i>${unit()}</i></span></label>
   <label>Hauteur<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.3)}" inputmode="decimal" data-of="h" value="${toU(o.h)}"><i>${unit()}</i></span></label>
-  ${win?`<label>Allège<span class="uin"><input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-of="sill" value="${toU(o.sill||0)}"><i>${unit()}</i></span></label>`:''}
+  ${win?champTip('allege',`<label>Allège<span class="uin"><input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-of="sill" value="${toU(o.sill||0)}"><i>${unit()}</i></span></label>`):''}
   ${G?'':`<label>Position<span class="uin"><input class="f" type="number" step="${ust()}" inputmode="decimal" data-of="pos" value="${toU(o.dir==='h'?o.x:o.y)}"><i>${unit()}</i></span></label>`}
  </div>
  ${G?`<p class="note" style="margin:18px 0 0;font-weight:600;color:var(--ink)">Position sur le mur <span style="font-weight:400;color:var(--mute)">· vue depuis ${esc(G.r.n)}, face au mur</span></p>
@@ -148,9 +149,9 @@ export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.
    return`<div class="pills">${K.swing?pillL(sl?'Coulisse côté':'S\'ouvre vers','oside',[1,-1].map(s=>[String(s),esc(to(s))]),String(o.side||1)):''}
    ${sl?pillL('Se range','ohinge',[['0','D\'un côté'],['1','De l\'autre']],o.hinge?'1':'0'):''}
    ${K.door&&K.hinge?`<div class="pl" title="Poussant gauche : en poussant la porte, ses gonds sont à votre gauche."><span>Gonds</span>${pill('opush',[['l','Poussant gauche'],['r','Poussant droit']],pushLeft(o)?'l':'r')}</div>`:''}</div>`})():''}
- <div class="pills">${pillL('Menuiserie','fset',Object.entries(OMAT).map(([k,v])=>['of:mat:'+k,v]),'of:mat:'+(o.mat||''))}
+ <div class="pills">${pillL('Menuiserie'+tip('menuiserie'),'fset',Object.entries(OMAT).map(([k,v])=>['of:mat:'+k,v]),'of:mat:'+(o.mat||''))}
  ${K.glass?pillL('Vitrage','fset',Object.entries(OGLZ).map(([k,v])=>['of:glz:'+k,v]),'of:glz:'+(o.glz||'')):''}
- ${K.glass&&!['verriere','baie','oeil'].includes(o.kind)?pillL('Petits bois','fset',[['of:pb:0','Aucun'],['of:pb:1','1 traverse'],['of:pb:2','2 traverses'],['of:pb:3','3 traverses']],'of:pb:'+(+o.pb||0)):''}
+ ${K.glass&&!['verriere','baie','oeil'].includes(o.kind)?pillL('Petits bois'+tip('petitsbois'),'fset',[['of:pb:0','Aucun'],['of:pb:1','1 traverse'],['of:pb:2','2 traverses'],['of:pb:3','3 traverses']],'of:pb:'+(+o.pb||0)):''}
  ${K.ext?pillL('Volets','fset',Object.entries(OSHUT).map(([k,v])=>['of:shut:'+k,v]),'of:shut:'+(o.shut||'')):''}
  ${o.kind==='passage'?'':colPill('Teinte','col',o.col,'Selon le matériau ('+(OCOL.find(x=>x[0]===defCol(o))||[])[1]+')')}
  ${K.ext&&['battants','persiennes','roulants'].includes(o.shut)?colPill('Teinte des volets','colV',o.colV,'Comme la menuiserie'):''}</div>

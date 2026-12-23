@@ -1,1 +1,8 @@
 /* Correctifs de la passe 4, lot 5B : vos règles de style ici, pas dans styles.css. */
+
+/* Q74 : bulle du lexique à côté d'un champ, hors du libellé. */
+.ftip{position:relative;display:grid}
+.ftip>label{padding-right:26px}
+.ftip>label>.f,.ftip>label>.uin{margin-right:-26px}
+.ftip>.tip{position:absolute;top:-2px;right:0;margin:0}
+.note .tip,h3 .tip{vertical-align:middle}

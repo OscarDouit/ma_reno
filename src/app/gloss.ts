@@ -18,9 +18,25 @@ export const GLOSS = {
   emprise: ['Emprise au sol', 'L\'ombre de la maison vue du ciel, murs compris. Elle compte pour savoir si une extension demande un permis.'],
   plu: ['PLU', 'Plan local d\'urbanisme : les règles de construction de votre commune (hauteur, aspect, distances). Consultable en mairie ou sur le Géoportail de l\'urbanisme.'],
   dp: ['Déclaration préalable', 'Autorisation d\'urbanisme simple, pour les petits travaux qui changent l\'aspect de la maison ou créent jusqu\'à 20 m² (40 m² en zone urbaine).'],
+  allege: ['Allège', 'Le bout de mur entre le sol et le bas d\'une fenêtre.'],
+  vantail: ['Vantail', 'La partie d\'une porte ou d\'une fenêtre qui s\'ouvre. Une fenêtre classique en a deux.'],
+  petitsbois: ['Petits bois', 'Les fines barres qui divisent une vitre en carreaux.'],
+  galandage: ['Porte à galandage', 'Une porte coulissante qui disparaît dans le mur.'],
+  rampant: ['Rampant', 'Un plafond en pente, sous le toit.'],
+  faitage: ['Faîtage', 'La ligne la plus haute du toit.'],
+  egout: ['Égout', 'Le bord bas du toit, là où se trouve la gouttière.'],
+  rive: ['Rive', 'Le bord du toit sur le côté.'],
+  giron: ['Giron', 'La profondeur d\'une marche, là où l\'on pose le pied.'],
+  menuiserie: ['Menuiserie', 'Le cadre et les parties mobiles des portes et des fenêtres.'],
+  situation: ['Situation de travaux', 'Une facture intermédiaire, selon l\'avancement.'],
+  reserves: ['Réserves', 'Les défauts notés à la fin des travaux, que l\'artisan doit corriger.'],
+  rge: ['RGE', 'La qualification demandée à l\'artisan pour ouvrir droit à certaines aides (« Reconnu garant de l\'environnement »).'],
 };
 /** Petit bouton « ? » qui explique un terme. */
 export const tip = (k) => GLOSS[k] ? `<button type="button" class="tip" data-tip="${k}" aria-label="Qu'est-ce que « ${esc(GLOSS[k][0])} » ?">?</button>` : '';
+
+/** Champ avec sa bulle. Le bouton reste hors du <label> : dedans, c'est lui que le libellé désignerait, pas le champ. */
+export const champTip = (k, label) => `<div class="ftip">${label}${tip(k)}</div>`;
 
 export function vGloss() {
   return `<p class="kick">Aide</p><h2>Les mots du bâtiment</h2><p class="lead">Les termes techniques que vous croiserez dans Ma Réno, en langage courant.</p>

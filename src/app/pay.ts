@@ -4,6 +4,7 @@
    t.pay : échéancier [{ id, n (libellé), m, d (échéance), p (payé), pd (payé le) }]
    Le devis retenu fixe le budget prévu (t.b) et l'artisan (t.a) ; la somme des paiements faits donne t.s.
    b et s restent écrits sur la tâche : l'accueil (côté base) et le reste de l'app les lisent. */
+import { tip } from './gloss';
 import { C, CAP, S, esc, eur, fd, meta, pd, tasks, uid, ymd, end } from './state';
 import { assetLoad } from '../platform/platform';
 import { LOTS } from './ref';
@@ -115,7 +116,7 @@ export function taskBlocks(t) {
   if (S.art) h += depForm() || `<div class="row2">${depButton('b')}</div>`;
   if (!S.ro) {
     h += `<div class="row2">${tot ? `<button class="b" data-tsched>${pay.length ? 'Refaire l\'échéancier' : 'Échéancier type'}</button>` : ''}<button class="b" data-tpaynew>+ Paiement</button></div>`;
-    if (tot) h += `<p class="note">Échéancier type : acompte de 30 % à la signature, 40 % à mi-chantier, solde de 30 % à la fin. Modifiez libellés, dates et montants à votre guise ; pour garder 5 % jusqu'à la levée des réserves, ajoutez une ligne « Retenue de garantie ».</p>`;
+    if (tot) h += `<p class="note">Échéancier type : acompte de 30 % à la signature, 40 % à mi-chantier, solde de 30 % à la fin. Modifiez libellés, dates et montants à votre guise ; pour garder 5 % jusqu'à la levée des réserves${tip('reserves')}, ajoutez une ligne « Retenue de garantie ».</p>`;
   }
   return h;
 }

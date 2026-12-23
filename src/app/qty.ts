@@ -2,6 +2,7 @@
 /* Quantités (métré) et estimation : surfaces de sol, murs, plafonds, plinthes, menuiseries et appareils,
    pièce par pièce, tirées de la maquette ; postes de travaux chiffrés avec des prix unitaires réglables,
    reportés dans le budget (une tâche par corps de métier). */
+import { tip } from './gloss';
 import { C, S, esc, eur, levels, roomsOf, rpts, meta, uid, ymd } from './state';
 import { LOTS, TYPES } from './ref';
 import { netPts, netArea, wallModel } from './thick';
@@ -212,7 +213,7 @@ export function vQty() {
   <h3>Qui fait les travaux ?</h3>
   <div class="qwhol"><div><span><b>Par défaut</b></span>${seg('data-qwdef', c.who.def || 'pro', ro)}</div>
   ${usedLots.map(k => `<div><span><i style="background:${(LOTS[k] || LOTS.autre).c}"></i>${esc((LOTS[k] || LOTS.autre).n)}</span>${seg('data-qwlot="' + k + '" data-qw', c.who.lot[k] || c.who.def || 'pro', ro)}</div>`).join('')}</div>
-  <p class="note">Chaque ligne peut aussi être changée à part (bouton Artisan / Moi), par exemple : vous ouvrez la cloison, le maçon pose l'IPN. Les travaux d'isolation faits soi-même n'ouvrent pas droit aux aides (MaPrimeRénov', CEE), réservées aux artisans RGE.</p>`;
+  <p class="note">Chaque ligne peut aussi être changée à part (bouton Artisan / Moi), par exemple : vous ouvrez la cloison, le maçon pose l'IPN. Les travaux d'isolation faits soi-même n'ouvrent pas droit aux aides (MaPrimeRénov', CEE), réservées aux artisans RGE${tip('rge')}.</p>`;
   for (const l of levels()) {
     const rs = rooms().filter(r => r.lvl === l.id); if (!rs.length) continue;
     h += `<h3>${esc(l.n)}</h3>`;
