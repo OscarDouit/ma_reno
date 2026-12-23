@@ -8,7 +8,7 @@ import { vBoard, vWfCfg, tickets, isDone, stepOf, steps, typeOf } from './wf';
 import { vPrint } from './print';
 import { vSite } from './site';
 import { qtyBlock, vQty } from './qty';
-import { budgetBlocks, retained, taskBlocks } from './pay';
+import { budgetBlocks, restNote, retained, taskBlocks } from './pay';
 import { netPts, shellOf, thick } from './thick';
 /** Dimensions entre murs d'une pièce rectangulaire (murs communs déduits), ou '' si elles égalent les cotes tracées. */
 const inDim=r=>{if(isPoly(r)||r.type==='exterieur')return'';const P=netPts(r),X=P.map(p=>p[0]),Y=P.map(p=>p[1]),w=Math.max(...X)-Math.min(...X),d=Math.max(...Y)-Math.min(...Y);return Math.abs(w-r.w)<.005&&Math.abs(d-r.d)<.005?'':`${fmtN(w)} × ${mm(d)}`};
@@ -50,7 +50,7 @@ import { mergeable } from './rooms';
 import { drafts, mark, refocus } from './focus';
 
 export const roomsTxt=t=>(t.rooms||[]).length?(t.rooms.map(r=>C.rooms[r]?.n).filter(Boolean).join(', ')||'Pièce supprimée'):'Toute la maison';
-export const row=(t,track)=>{const d=pd(t.d),L=LOTS[t.lot]||LOTS.autre;return`<div class="tk"><button class="tkb" data-task="${esc(t.id)}"><span class="dt"><b>${new Date(d).getDate()}</b>${fd(d,{month:'short'})}</span><span class="tx"><b>${esc(t.t)}</b><small><span class="sw" style="--c:${L.c}"></span>${L.n} · ${esc(roomsTxt(t))}</small></span></button><button class="st ${esc(t.st)}" data-cyc="${esc(t.id)}" aria-label="Statut : ${STL[t.st]||''}. Toucher pour changer">${STL[t.st]||''}</button></div>${track||''}`};
+export const row=(t,track)=>{const d=pd(t.d),L=LOTS[t.lot]||LOTS.autre;return`<div class="tk"><button class="tkb" data-task="${esc(t.id)}"><span class="dt"><b>${new Date(d).getDate()}</b>${fd(d,{month:'short'})}</span><span class="tx"><b>${esc(t.t)}</b><small><span class="sw" style="--c:${L.c}"></span>${L.n} · ${esc(roomsTxt(t))}</small></span></button><button class="st ${esc(t.st)}" data-cyc="${esc(t.id)}" aria-label="Statut : ${STL[t.st]||''}. Toucher pour changer">${STL[t.st]||''}</button></div>${V.justDone===t.id?restNote(t):''}${track||''}`};
 /** Bloc « Vérification » de la fiche du plan : éléments posés contre les règles (rouge) ou à compléter (orange). */
 function checkBlock(){const A=checkAll();if(!A.length)return`<h3>Vérification</h3><p class="note chk-ok">Aucun élément mal placé : portes, fenêtres et poutres respectent les règles de pose.</p>`;
  const ne=A.filter(c=>c.k==='err').length,nw=A.length-ne,nm=c=>c.ref.k==='open'?(OK[C.openings[c.ref.id]?.kind]?.n||'Ouverture'):structName(C.items[c.ref.id]);
@@ -215,6 +215,7 @@ export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.f
  return`${crumb(esc(lbl),esc(t.t||'Tâche'))}<p class="kick">${(LOTS[t.lot]||LOTS.autre).n}</p>
  <textarea class="tt" id="e-t" data-f="t" rows="1" aria-label="Intitulé de la tâche"${S.ro?' disabled':''}>${esc(t.t)}</textarea>
  <div class="seg3">${['todo','doing','done'].map(s=>`<button class="${s}" data-st="${s}" aria-pressed="${t.st===s}">${s==='done'?'Terminé':STL[s]}</button>`).join('')}</div>
+ ${restNote(t)}
  <div class="fg">
   <label>Début<input class="f" type="date" data-f="d" value="${esc(t.d)}"></label>
   <label>Durée (semaines)<input class="f" type="number" data-f="w" min="1" max="104" value="${esc(t.w)}"></label>

@@ -172,3 +172,46 @@ test.describe('Q6 : la saisie n\'est jamais interrompue', () => {
     await expect(page.locator('#tools [data-tool=door]')).toHaveAttribute('aria-pressed', 'true');
   });
 });
+
+test.describe('Q7 : « Terminé » ne déclare rien payé', () => {
+  test('le payé reste intact, puis « Noter le paiement » mène aux paiements prévus', async ({ page }) => {
+    await tache(page, 't-ex7');
+    const paye = page.locator('.tsum div').nth(1);
+    await expect(paye).toContainText(/^0\s€/);
+    await page.click('[data-st=done]');
+    await expect(page.locator('#tmsg')).toHaveText(/Tâche terminée · reste 12\s500\s€ à régler/);
+    await expect(paye).toContainText(/^0\s€/);
+    await expect(page.locator('.restn')).toContainText(/Reste 12\s500\s€ à régler/);
+    await page.click('[data-tpayrest]');
+    await expect(page.locator('[data-tpaytog="t-ex7|p-ex7-0"]')).toBeFocused(); // trois paiements : à cocher un par un
+    await expect(paye).toContainText(/^0\s€/);
+    await page.click('[data-st=todo]');
+    await expect(page.locator('.restn')).toHaveCount(0);
+    await expect(paye).toContainText(/^0\s€/);
+  });
+
+  test('sans échéancier : le reste est noté en un clic, le déjà payé est conservé', async ({ page }) => {
+    await tache(page, 't-ex15'); // peinture, 3 500 €, aucun paiement
+    await page.locator('[data-f=s]').fill('500');
+    await page.click('[data-st=done]');
+    await expect(page.locator('.restn')).toContainText(/Reste 3\s000\s€ à régler/);
+    await expect(page.locator('[data-f=s]')).toHaveValue('500');
+    await page.click('[data-tpayrest]');
+    await expect(page.locator('.tsum')).toContainText(/3\s500\s€\s*Payé/);
+    await expect(page.locator('.pays .pay')).toHaveCount(2);
+    await expect(page.locator('.restn')).toHaveCount(0);
+  });
+
+  test('statut changé depuis la liste d\'une pièce : même règle', async ({ page }) => {
+    await exemple(page);
+    await page.click('nav [data-go=maison]');
+    await page.waitForTimeout(1500);
+    await page.click('#sc [data-room=r-chauff]');
+    const etat = page.locator('[data-cyc=t-ex7]');
+    await etat.click(); await expect(etat).toHaveText('En cours');
+    await etat.click(); await expect(etat).toHaveText('Fait');
+    await expect(page.locator('#sc .restn')).toContainText(/Reste 12\s500\s€ à régler/);
+    await page.click('[data-tpayrest]');
+    await expect(page.locator('.tsum div').nth(1)).toContainText(/^0\s€/);
+  });
+});

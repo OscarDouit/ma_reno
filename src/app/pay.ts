@@ -14,6 +14,26 @@ const num = v => { const x = parseFloat(String(v ?? '').replace(/\s/g, '').repla
 export const retained = t => (t.dv || []).find(x => x.ok) || null;
 export const paidSum = t => (t.pay || []).filter(x => x.p).reduce((a, x) => a + (+x.m || 0), 0);
 export const planned = t => (t.pay || []).reduce((a, x) => a + (+x.m || 0), 0);
+/** Ce qui reste à régler sur une tâche (devis retenu ou budget prévu, moins le payé). */
+export const restDue = t => { const r = retained(t); return Math.max(0, Math.round(((r ? +r.m || 0 : +t.b || 0) - ((t.pay || []).length ? paidSum(t) : +t.s || 0)) * 100) / 100) };
+/** Tâche terminée mais pas réglée : on le dit et on propose de noter le paiement, sans jamais le faire seul (audit passe 4, Q7). */
+export function restNote(t) {
+  const r = t.st === 'done' && !S.ro ? restDue(t) : 0; if (!r) return '';
+  return `<p class="banner restn"><span>Travail terminé. Reste <b>${eur(r)}</b> à régler.</span><button class="b s" data-tpayrest="${esc(t.id)}">Noter le paiement</button></p>`;
+}
+/** « Noter le paiement » : s'il reste plusieurs paiements prévus, on y mène ; sinon le reste est noté payé aujourd'hui. */
+function payRest(t) {
+  const r = restDue(t), due = (t.pay || []).filter(x => !x.p); if (!r) return;
+  if (due.length > 1 || due.length && Math.abs(due[0].m - r) > .01) {
+    if (S.v.k !== 'task' || S.v.id !== t.id) { S.v = { k: 'task', id: t.id, from: { ...S.v } }; import('./panels').then(m => { m.sheet(); first() }) } else first();
+    return;
+  }
+  // payé noté sans détail : gardé comme un premier paiement, sinon le total repartirait de zéro
+  const had = !(t.pay || []).length && +t.s > 0 ? [{ id: uid('p'), n: 'Déjà payé', m: +t.s, d: '', p: 1, pd: '' }] : [];
+  const pay = due.length ? t.pay.map(x => x.p ? x : { ...x, p: 1, pd: today() }) : [...(t.pay || []), ...had, { id: uid('p'), n: 'Paiement', m: r, d: today(), p: 1, pd: today() }];
+  save({ ...t, pay }, `Payé : ${eur(r)}`);
+  function first() { const b = document.querySelector('.pays .pck[aria-pressed=false]'); if (!b) return; b.closest('.pay').scrollIntoView({ block: 'center' }); b.focus({ preventScroll: true }); toast('Cochez les paiements réglés', false) }
+}
 /** Recalcule budget prévu, payé et artisan d'après devis et paiements. */
 export function sync(t) {
   const n = { ...t }, r = retained(n);
@@ -131,9 +151,10 @@ function cur() { return S.v.k === 'task' ? C.tasks[S.v.id] : null }
 
 export function init() {
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-tdvadd],[data-tdvok],[data-tdvdel],[data-tpaytog],[data-tpaydel],[data-tpaynew],[data-tsched],[data-pjopen],[data-pjdel]'); if (!b) return; const d = b.dataset;
+    const b = e.target.closest('[data-tdvadd],[data-tdvok],[data-tdvdel],[data-tpayrest],[data-tpaytog],[data-tpaydel],[data-tpaynew],[data-tsched],[data-pjopen],[data-pjdel]'); if (!b) return; const d = b.dataset;
     if (d.pjopen) { openFile(d.pjopen); return }
     if (S.ro) return;
+    if (d.tpayrest) { const t = C.tasks[d.tpayrest]; if (t) payRest(t); return }
     if (d.tpaytog) { const [tid, pid] = d.tpaytog.split('|'), t = C.tasks[tid]; if (!t) return; const pay = (t.pay || []).map(x => x.id === pid ? { ...x, p: x.p ? 0 : 1, pd: x.p ? '' : today() } : x); const was = (t.pay || []).find(x => x.id === pid); save({ ...t, pay }, was && !was.p ? `Payé : ${eur(was.m)}` : 'Paiement remis à payer'); return }
     const t = cur(); if (!t) return;
     if (d.tdvadd !== undefined) {
