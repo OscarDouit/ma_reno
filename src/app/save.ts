@@ -8,14 +8,15 @@ import { mode } from '../account/session';
 import { acted } from './hint';
 
 V.DB=null;export const pend=new Map();V.flushing=false;
-export function wq(path,data){if(S.local||!V.DB)return;pend.delete(path);pend.set(path,data);svState(navigator.onLine===false&&mode&&mode.kind==='house'?'offline':'saving');if(!V.flushing)flush()}
+export function wq(path,data){if(S.local||!V.DB)return;pend.delete(path);pend.set(path,{data});svState(navigator.onLine===false&&mode&&mode.kind==='house'?'offline':'saving');if(!V.flushing)flush()}
 /** Pastille d'enregistrement à côté du nom de la maison : où sont les données, et si tout est bien enregistré. */
 const where=()=>mode&&mode.kind==='house'?'en ligne':'sur cet appareil';
 const isEx=()=>mode&&mode.kind==='sample';
 export function svState(st){const b=document.getElementById('svst');if(!b)return;
  if(S.ro){b.hidden=true;return}b.hidden=false;
  if(S.local&&!V.DB)st='off';b.dataset.st=st;b.toggleAttribute('data-ex',!!isEx());
- if(st==='ok'&&navigator.onLine===false&&mode&&mode.kind==='house')st='offline';b.dataset.st=st;const n=pend.size;
+ if(st==='ok'&&pend.size)st=V.flushing?'saving':'err';
+ if((st==='ok'||pend.size)&&navigator.onLine===false&&mode&&mode.kind==='house')st='offline';b.dataset.st=st;const n=pend.size;
  const t=isEx()?{saving:'Exemple · rien n\'est gardé',ok:'Exemple · rien n\'est gardé',err:'Exemple · rien n\'est gardé',off:'Exemple',offline:'Exemple'}[st]:{saving:'Enregistrement…',ok:'Enregistré '+where(),err:'Non enregistré · réessayer',off:'Non enregistré',offline:'Hors ligne'+(n?' · '+n+' modification'+(n>1?'s':'')+' en attente':'')}[st];
  document.getElementById('svtxt').textContent=t;
  b.title=isEx()?"Maison d'exemple : essayez tout librement. Rien n'est gardé, et l'exemple repart de zéro à chaque visite.":st==='off'?"Aperçu hors ligne : les modifications ne sont pas gardées."
@@ -23,17 +24,23 @@ export function svState(st){const b=document.getElementById('svst');if(!b)return
   :mode&&mode.kind==='house'?'Votre maison est enregistrée en ligne : vous la retrouvez sur tous vos appareils, et les personnes avec qui vous la partagez la voient.'
   :"Votre maison est enregistrée dans ce navigateur, sur cet appareil seulement. Elle n'est pas en ligne et personne d'autre ne la voit. Effacer les données du navigateur l'effacerait.";
  b.setAttribute('aria-label',t+'. '+b.title)}
-export async function flush(){V.flushing=true;
- while(pend.size){const[path,data]=pend.entries().next().value;pend.delete(path);
-  try{data===null?await V.DB.doc(path).delete():await V.DB.doc(path).set(data)}
-  catch(e){const c=e&&e.code;if(c==='unavailable'){if(navigator.onLine===false)svState('offline');await new Promise(r=>setTimeout(r,600+Math.random()*600));if(!pend.has(path))pend.set(path,data)}
-   else if(c==='invalid_argument'&&mode&&mode.kind==='house'&&mode.role==='artisan'){toast('En tant qu\'artisan, vous ne pouvez modifier que le planning',false);pend.delete(path)}
-   else if(c==='session_expired'){toast('Votre session a expiré : reconnectez-vous',false);pend.clear()}
-   else if(c==='invalid_argument'){S.ro=true;toast("Vous n'avez pas les droits pour modifier cette maison",false);pend.clear();safeSheet()}
-   else if(c==='walls_missing'){toast(path.startsWith('items/')?'Mise à jour de la base nécessaire pour les escaliers (migration 0005)':'Mise à jour de la base nécessaire pour les murs (migration 0003)',false);pend.delete(path)}
-   else if(c==='quota_exceeded')toast('Espace de stockage plein : supprimez des éléments',false);
-   else{V.saveErr=true;toast("Une modification n'a pas pu être enregistrée",false)}}}
- V.flushing=false;svState(V.saveErr?'err':'ok');V.saveErr=false}
+const tell=(e,m)=>{if(!e.told)toast(m,false);e.told=true};
+/** Envoie la file d'attente. Une modification n'en sort qu'une fois enregistrée, ou refusée par les droits : après toute
+    autre erreur elle y reste, et la pastille propose de réessayer (audit passe 4, Q3). */
+export async function flush(){if(V.flushing)return;V.flushing=true;let bad=false;const tried=new Set();
+ for(;;){const it=[...pend].find(([,e])=>!tried.has(e));if(!it)break;const[path,e]=it,drop=()=>{if(pend.get(path)===e)pend.delete(path)};
+  try{e.data===null?await V.DB.doc(path).delete():await V.DB.doc(path).set(e.data);drop()}
+  catch(x){const c=x&&x.code;
+   if(c==='unavailable'){if(navigator.onLine===false)svState('offline');await new Promise(r=>setTimeout(r,600+Math.random()*600));continue}
+   if(c==='invalid_argument'){drop();
+    if(mode&&mode.kind==='house'&&mode.role==='artisan')toast('En tant qu\'artisan, vous ne pouvez modifier que le planning',false);
+    else{S.ro=true;toast("Vous n'avez pas les droits pour modifier cette maison",false);safeSheet()}
+    continue}
+   bad=true;tried.add(e);
+   if(c==='session_expired'){tell(e,'Votre session a expiré : reconnectez-vous');break}
+   tell(e,c==='walls_missing'?(path.startsWith('items/')?'Mise à jour de la base nécessaire pour les escaliers (migration 0005)':'Mise à jour de la base nécessaire pour les murs (migration 0003)')
+    :c==='quota_exceeded'?'Espace de stockage plein : supprimez des éléments':"Une modification n'a pas pu être enregistrée")}}
+ V.flushing=false;svState(bad?'err':'ok')}
 V.ops=null;export const hist=[];
 export const clone=o=>o?JSON.parse(JSON.stringify(o)):null;
 // Artisan : seules les tâches s'écrivent (comme les règles Supabase, audit passe 2, N11)
@@ -90,7 +97,7 @@ export async function connect(){
 export function init(){
 $('#undo').onclick=undo;$('#hundo').onclick=undo;$('#hredo').onclick=redo;
 $('#svst').onclick=e=>{e.stopPropagation();svPop()};
-addEventListener('online',()=>{if(pend.size&&!V.flushing)flush();svState('ok')});addEventListener('offline',()=>svState('offline'));
+addEventListener('online',()=>{if(pend.size)flush();svState('ok')});addEventListener('offline',()=>svState('offline'));
 document.addEventListener('click',e=>{const p=document.getElementById('svpop');if(p&&!e.target.closest('#svpop'))p.remove()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const p=document.getElementById('svpop');if(p){e.preventDefault();e.stopPropagation();p.remove();$('#svst').focus()}}},true);
 }
@@ -106,7 +113,7 @@ function svPop(){let p=document.getElementById('svpop');if(p){p.remove();return}
  ${isEx()?'<a class="b s p w" href="/">Créer ma maison</a>':`<button class="b s w" data-svdl>Télécharger une copie</button><p class="note">Un fichier avec le plan, les travaux et le budget (sans les photos), à garder en lieu sûr.${loc?' Il se rouvre depuis « Mes maisons › Nouvelle maison ».':''}</p>`}
  ${loc?'<button class="b s w" data-svacc>J\'ai un compte</button>':''}`;
  document.body.append(p);const r=b.getBoundingClientRect();p.style.top=(r.bottom+8)+'px';p.style.left=Math.max(8,Math.min(r.left,innerWidth-p.offsetWidth-8))+'px';
- p.querySelector('[data-svretry]')?.addEventListener('click',()=>{V.saveErr=false;if(!V.flushing)flush();p.remove()});
+ p.querySelector('[data-svretry]')?.addEventListener('click',()=>{for(const e of pend.values())e.told=false;svState('saving');flush();p.remove()});
  p.querySelector('[data-svdl]')?.addEventListener('click',downloadCopy);
  p.querySelector('[data-svacc]')?.addEventListener('click',()=>{localStorage.removeItem('mareno.local');location.assign('/')});
  p.querySelector('button,a')?.focus()}
