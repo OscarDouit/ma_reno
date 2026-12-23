@@ -11,7 +11,7 @@ _Mis à jour après les rapports des auditeurs : P5, P6, P8 et N4 ont été nuan
 - Construction avec une adresse Supabase fictive (`VITE_SUPABASE_URL=https://base.exemple.invalid`) : aucune connexion possible à la production. Toute requête hors de `localhost` est bloquée.
 - Parcours Playwright (Chromium, 3D par SwiftShader) : ordinateur 1440 × 900 en clair et en sombre, sept largeurs de 861 à 1280 px, iPad (gen 7) portrait, iPhone 13. Maison d'exemple et maison dessinée de zéro.
 - Pour P1, la maison a été dessinée sur ordinateur, mesurée sur iPhone, puis rouverte sur ordinateur (même stockage recopié).
-- Tests du dépôt : 102 tests unitaires sur 102 réussis ; 19 parcours e2e sur 20 au premier passage. L'échec (« créer deux pièces au clavier seul ») ne s'est pas reproduit en 4 relances isolées (voir V2).
+- Tests du dépôt : 102 tests unitaires sur 102 réussis ; 19 parcours e2e sur 20 au premier passage. L'échec (« créer deux pièces au clavier seul ») ne s'est pas reproduit en 4 relances isolées (voir C2).
 - Aucune erreur console sur ces parcours.
 
 ## Constats P (3e passe)
@@ -23,7 +23,7 @@ _Mis à jour après les rapports des auditeurs : P5, P6, P8 et N4 ont été nuan
 | P3 | Budget de 3 250 € refusé | **corrigé** | vu en vrai | Le premier chantier à 3 250 € est accepté et arrive au planning. |
 | P4 | Échap quitte Planning, Budget ou Dossier | **corrigé** | vu en vrai | Menu ⋯ et pastille d'enregistrement fermés par Échap sur les trois pages, sans changer d'onglet. Le focus entre bien dans les deux fenêtres. |
 | P5 | Impossible de créer une pièce au clavier | **corrigé** | vu en vrai (test e2e) | « Pièce par dimensions », touche A ; plan nommé « Rez-de-chaussée, 6 pièces ». Limite : les pièces dessinées sur le plan ne sont pas atteignables au clavier (aucun élément focalisable dans le dessin), il faut passer par la liste du panneau ; portes, fenêtres et murs ne se posent pas au clavier (A3). |
-| P6 | Barre du haut sous le panneau, 861 à 1080 px | **partiel** | mesuré | Aucun bouton coupé de 861 à 1180 px, en plan et en 3D ([capture](captures/verification/v4-31-1000-plan.png)). Mais le défaut s'est déplacé : « Affichage » passe sous la légende à 1194 px, « Cloison » et « Mur porteur » sous la liste des niveaux à 1194, 1280 et 1440 px (maison d'exemple, voir I9). La barre du bas touche le zoom à 1000 px (V1). |
+| P6 | Barre du haut sous le panneau, 861 à 1080 px | **partiel** | mesuré | Aucun bouton coupé de 861 à 1180 px, en plan et en 3D ([capture](captures/verification/v4-31-1000-plan.png)). Mais le défaut s'est déplacé : « Affichage » passe sous la légende à 1194 px, « Cloison » et « Mur porteur » sous la liste des niveaux à 1194, 1280 et 1440 px (maison d'exemple, voir I9). La barre du bas touche le zoom à 1000 px (C1). |
 | P7 | Fenêtres du plan en pavés noirs en sombre | **corrigé** | vu en vrai | Traits clairs, vitrages lisibles ([capture](captures/verification/v4-30-sombre-plan.png)). |
 | P8 | Partage avec l'artisan | **partiel** | lu dans le code, puis rejoué par les personas avec une base simulée | Sur téléphone, l'artisan ne peut changer le statut d'aucune tâche (T1, bloquant).  Règle serveur écrite (`0008_artisan.sql`) et testée hors ligne, demande de compte en un clic, bouton Photo masqué pour l'artisan. Restent : la migration s'exécute à la main et rien ne dit qu'elle l'a été en production ; l'artisan ne peut toujours pas envoyer de photo ; pas d'invitation « en attente » : il faut partager à nouveau. |
 | P9 | « Nouvelle tâche » écrit une tâche vide | **corrigé** | vu en vrai | Tâche abandonnée retirée, message « Tâche vide retirée · Annuler », 16 tâches avant et après ([capture](captures/verification/v4-20-planning.png)). |
@@ -46,7 +46,7 @@ Les autres partiels de la 2e passe sont suivis par des constats P : N5 → P12, 
 
 ## Relevé en passant
 
-| V | Gravité | Effort | Constat | Recommandation | Fichiers |
+| C | Gravité | Effort | Constat | Recommandation | Fichiers |
 |---|---|---|---|---|---|
-| V1 | Confort | S | À 1000 px, le bord du bouton « Plus » de la barre du bas passe sous le bloc de zoom ([capture](captures/verification/v4-31-1000-plan.png)). Vu en vrai. | Compter la largeur du zoom dans le repli de la barre du bas. | src/app/tools.ts, src/styles.css |
-| V2 | Confort | S | Le test « créer deux pièces au clavier seul » échoue parfois quand la machine est chargée. Cause probable, déduite du code : la bulle « Quelle pièce est-ce ? » prend le focus 30 ms après son ouverture et l'enlève au bouton visé. | Donner le focus dès l'ouverture, ou attendre ce focus dans le test. | src/app/roomask.ts, e2e/clavier.spec.ts |
+| C1 | Confort | S | À 1000 px, le bord du bouton « Plus » de la barre du bas passe sous le bloc de zoom ([capture](captures/verification/v4-31-1000-plan.png)). Vu en vrai. | Compter la largeur du zoom dans le repli de la barre du bas. | src/app/tools.ts, src/styles.css |
+| C2 | Confort | S | Le test « créer deux pièces au clavier seul » échoue parfois quand la machine est chargée. Cause probable, déduite du code : la bulle « Quelle pièce est-ce ? » prend le focus 30 ms après son ouverture et l'enlève au bouton visé. | Donner le focus dès l'ouverture, ou attendre ce focus dans le test. | src/app/roomask.ts, e2e/clavier.spec.ts |
