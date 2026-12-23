@@ -28,7 +28,7 @@ const EYE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
 /** Bouton et menu « Affichage » de la barre du plan. */
 export function dispUI() {
   const n = hiddenCount(), op = !!S.dispOpen, o = load();
-  return `<div class="grp dispg"><button data-disp aria-expanded="${op}" title="Choisir les détails affichés sur le plan">${EYE}<span class="lbl">Affichage</span>${n ? `<small class="dispn">${n} masqué${n > 1 ? 's' : ''}</small>` : ''}</button>
+  return `<div class="grp dispg"><button data-disp aria-expanded="${op}" aria-label="Affichage${n ? ` (${n} masqué${n > 1 ? 's' : ''})` : ''}" title="Choisir les détails affichés sur le plan">${EYE}<span class="lbl">Affichage</span>${n ? `<small class="dispn">${n} masqué${n > 1 ? 's' : ''}</small>` : ''}</button>
   ${op ? `<div class="dispm" role="menu"><b>Afficher sur le plan</b>${Object.entries(SHOW).map(([k, t]) => `<label><input type="checkbox" data-show="${k}"${o[k] !== false ? ' checked' : ''}> ${t}</label>`).join('')}
   <div class="dispa"><button data-showall="1">Tout afficher</button><button data-showall="0">Plan épuré</button></div></div>` : ''}</div>`;
 }

@@ -98,13 +98,20 @@ function planDock(){const ro=S.ro,p=k=>`aria-pressed="${S.tool===k}"`,mes=S.tool
  ${ro?'':`<div class="grp" role="group" aria-label="Mesurer"><span class="gcap">Mesurer</span>${tmenu('mes',S.tool==='cote'?'Cote':S.tool==='metre'?'Mètre':'Mesurer',S.tool==='cote'?IC.dim:IC.tape,{html:mesItems,pressed:mes})}</div>`}
  <div class="grp" role="group" aria-label="Plan de fond"><button data-calque aria-pressed="${S.v.k==='calque'}" title="Importer une photo ou un PDF de plan pour le décalquer">${IC.calq}<span class="lbl">Décalquer un plan</span></button></div>
  <div class="grp" role="group" aria-label="Plus d'outils" hidden>${tmenu('plus','Plus','<span aria-hidden="true">⋯</span>',{})}</div>`}
+/* Barre du haut trop large (plan ou 3D, 861–1180 px) : elle se replie par étapes, sans jamais défiler en cachette
+   (audit passe 3, P6) : Affichage en icône, calques en icônes, « Après travaux » → « Après », libellés 3D raccourcis. */
+function foldTop(t){const tp=t.querySelector('.tz-top');if(!tp||!tp.clientWidth)return;const over=()=>tp.scrollWidth>tp.clientWidth+2;if(!over())return;
+ const steps=[()=>tp.classList.add('tight'),()=>tp.querySelector('[data-disp]')?.classList.add('nolbl'),()=>tp.querySelectorAll('[data-layer=elec],[data-layer=plomb],[data-n3]').forEach(b=>b.classList.add('nolbl')),
+  ()=>{const b=tp.querySelector('[data-phase=projet]');if(b){b.textContent='Après';b.setAttribute('aria-label','Après travaux')}},()=>tp.querySelector('.phg .tip')?.setAttribute('hidden',''),
+  ()=>{for(const[q,n]of[['[data-ex]','Éclatée'],['[data-col]','Repères']]){const b=tp.querySelector(q);if(b&&!b.querySelector('*'))b.textContent=n}}];
+ for(const f of steps){f();if(!over())break}}
 export function toolsUI(){
  // Débutant (un seul niveau, moins de 3 pièces) : Toit, + Étage et + Sous-sol attendent la 3e pièce (audit passe 2, N14)
  const early=!S.ro&&levels().length<=1&&Object.values(C.rooms).filter(r=>r.type!=='exterieur').length<3;
  const L=levels(),t=$('#tools');
  if(!L.length||!S.ready){t.innerHTML='';$('#hint').innerHTML='';return}
  if(S.mode==='plan'){
-  const EL=NET(),lay=`<div class="grp" role="group" aria-label="Calque affiché"><button data-layer="archi" aria-pressed="${!EL}">Pièces</button><button data-layer="elec" aria-pressed="${S.layer==='elec'}">${IC.bolt}<span class="lbl">Électricité</span></button><button data-layer="plomb" aria-pressed="${PL()}">${IC.drop}<span class="lbl">Plomberie</span></button></div><div class="grp phg" role="group" aria-label="État de la maison" title="Deux versions du même plan. Aujourd'hui (l'existant) : la maison telle qu'elle est. Après travaux (le projet) : ce que vous allez créer (rouge) ou démolir (jaune). Le dossier de mairie compare les deux."><button data-phase="existant" aria-pressed="${phase()==='existant'}">Aujourd'hui</button><button data-phase="projet" aria-pressed="${phase()==='projet'}">Après travaux</button><button class="tip" data-tip="phase" aria-label="Aujourd'hui et Après travaux : qu'est-ce que c'est ?">?</button></div>`;
+  const EL=NET(),lay=`<div class="grp" role="group" aria-label="Calque affiché"><button data-layer="archi" aria-pressed="${!EL}">Pièces</button><button data-layer="elec" aria-label="Électricité" aria-pressed="${S.layer==='elec'}">${IC.bolt}<span class="lbl">Électricité</span></button><button data-layer="plomb" aria-label="Plomberie" aria-pressed="${PL()}">${IC.drop}<span class="lbl">Plomberie</span></button></div><div class="grp phg" role="group" aria-label="État de la maison" title="Deux versions du même plan. Aujourd'hui (l'existant) : la maison telle qu'elle est. Après travaux (le projet) : ce que vous allez créer (rouge) ou démolir (jaune). Le dossier de mairie compare les deux."><button data-phase="existant" aria-pressed="${phase()==='existant'}">Aujourd'hui</button><button data-phase="projet" aria-pressed="${phase()==='projet'}">Après travaux</button><button class="tip" data-tip="phase" aria-label="Aujourd'hui et Après travaux : qu'est-ce que c'est ?">?</button></div>`;
   const wk=S.tool==='wall'&&!S.ro&&!EL?`<div class="grp wk" role="group" aria-label="Type de mur">${Object.entries(WT).map(([k,w])=>`<button data-wkind="${k}" aria-pressed="${(S.wallKind||'cloison')===k}" title="Tracer : ${w.n.toLowerCase()}"><i class="wsw ${k}"></i>${w.n}</button>`).join('')}<button class="tip" data-tip="porteur" aria-label="Mur porteur ou cloison : quelle différence ?">?</button>${V.wc?`<label class="wlen" title="Tapez la longueur du prochain trait puis Entrée"><input data-wlen type="text" inputmode="decimal" enterkeyhint="done" placeholder="${fmtN(2.5)}" aria-label="Longueur du trait en ${UNITS[unit()].n.toLowerCase()}" autocomplete="off"><span>${unit()}</span></label>`:''}</div>`:'';
   const ok=(S.tool==='door'||S.tool==='win')&&!S.ro&&!EL?`<div class="tz-okp"><div class="grp okp" role="group" aria-label="Modèle à poser">${Object.entries(OK).filter(([,x])=>x.t===S.tool).map(([k,x])=>`<button data-okpick="${k}" aria-pressed="${(S.tool==='door'?S.lastDoor:S.lastWin)===k}" title="Poser : ${esc(x.n.toLowerCase())}">${opIcon(k)}<span>${esc(x.n)}</span></button>`).join('')}</div></div>`:'';
   const sk=S.tool==='struct'&&!S.ro&&!EL?`<div class="tz-okp"><div class="grp okp" role="group" aria-label="Élément à poser">${Object.entries(SK).map(([k,x])=>`<button data-skind="${k}" aria-pressed="${(S.structKind||'ipn')===k}"><span>${esc(x.n)}</span></button>`).join('')}<button class="tip" data-tip="ipn" aria-label="Qu'est-ce qu'un IPN ?">?</button></div></div>`:'';
@@ -142,6 +149,7 @@ export function toolsUI(){
   // la liste dépliée ne doit pas sortir de la vue : on la limite à la place au-dessus de la barre (elle défile au-delà)
   const lp=t.querySelector('.lgp');if(lp){const top=t.getBoundingClientRect().top,b=lp.parentElement.getBoundingClientRect().top;lp.style.maxHeight=Math.max(120,b-top-18)+'px'}
  }
+ foldTop(t);
  placeToast();
 }
 export function addLevel(dir){const L=levels(),id=uid('l');let o,n,h=2.5,ground=false;
@@ -157,7 +165,7 @@ export function init(){
 const T=$('#tools');
 // la liste d'un usage se referme quand on touche ailleurs
 document.addEventListener('pointerdown',e=>{if(S.tmenu&&!e.target.closest('.tmw')){S.tmenu=null;toolsUI()}if(S.ugOpen&&!e.target.closest('.lgw')){S.ugOpen=null;toolsUI()}if(S.mode==='3d'&&S.lvlOpen&&!e.target.closest('.tz-lvl')){S.lvlOpen=false;toolsUI()}},true);
-T.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.tmenu){S.tmenu=null;toolsUI();return}const i=e.target.closest('.lvin');if(!i)return;e.stopPropagation();if(e.key==='Enter'){e.preventDefault();lvlSave(i,true)}else if(e.key==='Escape'){e.preventDefault();lvlSave(i,false)}});
+T.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.tmenu){e.preventDefault();S.tmenu=null;toolsUI();return}const i=e.target.closest('.lvin');if(!i)return;e.stopPropagation();if(e.key==='Enter'){e.preventDefault();lvlSave(i,true)}else if(e.key==='Escape'){e.preventDefault();lvlSave(i,false)}});
 T.addEventListener('focusout',e=>{const i=e.target.closest&&e.target.closest('.lvin');if(i)lvlSave(i,true)});
 $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.tmenu){S.tmenu=S.tmenu===d.tmenu?null:d.tmenu;toolsUI();const m=$('#tools').querySelector('.tmenu:not([hidden]) button');if(m)m.focus();return}

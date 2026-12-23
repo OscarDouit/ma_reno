@@ -177,7 +177,18 @@ export async function POST(req: Request) {
   }
   // Accès anticipé : seuls les administrateurs (ADMIN_EMAILS) peuvent faire entrer une personne sans compte.
   const admins = (process.env.ADMIN_EMAILS ?? '').split(/[,;\s]+/).map((x) => x.trim().replace(/^["']|["']$/g, '').toLowerCase()).filter(Boolean);
-  if (!user && !admins.includes((me.email ?? '').toLowerCase())) return json({ code: 'noaccount' }, 403);
+  if (!user && !admins.includes((me.email ?? '').toLowerCase())) {
+    // Demande de compte transmise aux administrateurs (audit passe 3, P8) : ils ouvrent le compte depuis l'administration.
+    if (body?.ask !== true) return json({ code: 'noaccount' }, 403);
+    if (!admins.length) return json({ code: 'asked', mail: 'off' });
+    const site = req.headers.get('origin') || new URL(req.url).origin, hn = h?.name ?? 'sa maison';
+    const mail = await send(admins.join(','), {
+      subject: 'Ma Réno · demande de compte',
+      text: `${me.email} souhaite partager « ${hn} » avec ${email} (rôle : ${role}), qui n'a pas encore de compte.\nCréez le compte depuis l'administration : ${site}/?admin=1\nLa personne qui partage devra ensuite partager à nouveau.`,
+      html: `<p><b>${esc(me.email ?? '')}</b> souhaite partager « ${esc(hn)} » avec <b>${esc(email)}</b> (rôle : ${esc(role)}), qui n'a pas encore de compte.</p><p>Créez le compte depuis <a href="${esc(site)}/?admin=1">l'administration</a>. La personne qui partage devra ensuite partager à nouveau.</p>`,
+    });
+    return json({ code: 'asked', mail });
+  }
   let invited = false, access: string | null = null; // lien de création du mot de passe, envoyé par le site
   const site = req.headers.get('origin') || new URL(req.url).origin;
   const smtp = !!(process.env.SMTP_USER && process.env.SMTP_PASS);

@@ -42,6 +42,6 @@ document.addEventListener('click', (e) => {
   p.style.left = Math.max(8, Math.min(r.left - 12, innerWidth - w - 8)) + 'px';
   p.style.top = (r.bottom + 8 + h > innerHeight ? r.top - h - 8 : r.bottom + 8) + 'px';
 }, true);
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.getElementById('tippop')) { e.preventDefault(); close(); } }, true);
 addEventListener('resize', close);
 document.addEventListener('scroll', close, true);

@@ -90,7 +90,7 @@ export function vPlanHome(){
  ${fs}
  ${start}
  ${rs.length?`<div class="rooms">${rs.map(r=>`<button data-room="${esc(r.id)}" style="--c:${(TYPES[r.type]||TYPES.autre).c}"><b>${esc(r.n)}</b><small>${esc((TYPES[r.type]||TYPES.autre).n)} · ${m2(area(r))}</small></button>`).join('')}</div>
- ${!ro?`<div class="acts acts2" style="margin-top:10px">${act('data-picktool="draw"',HI.room,'#15803d','Tracer une pièce','')}${act('data-picktool="wall"',HI.wall,'#7b52d6','Tracer une cloison','')}</div>`:''}`:''}
+ ${!ro?`<div class="acts acts2" style="margin-top:10px">${act('data-picktool="draw"',HI.room,'#15803d','Tracer une pièce','')}${act('data-dimroom',HI.rect,'#0f766e','Pièce par dimensions','Au clavier · touche A')}${act('data-picktool="wall"',HI.wall,'#7b52d6','Tracer une cloison','')}</div>`:''}`:''}
  ${cl&&!ro&&sh.length?`<div class="facn"><span>${HI.fac}</span><div><b>Façades fixes</b> : supprimer ou redessiner les pièces ne les déplace pas.${rs.length?'<br><button class="lnk" data-shclear>Les faire suivre aux pièces</button>':''}</div></div>`:''}
  <h3>La maison</h3>
  <div class="acts">${act('data-go="fiche"',HI.home,'#3b6fd8','Fiche de la maison',pl(L.length,'niveau')+', '+pl(Object.keys(C.rooms).length,'pièce'))}${act('data-calque',HI.img,'#0e8f8f',cl&&cl.bg?'Plan en fond':'Importer un plan','Une photo ou un PDF à décalquer')}${act('data-gopdf',HI.pdf,'#d8322a','Plans en PDF','Cotés, à l\'échelle, prêts à imprimer',' wide')}</div>
@@ -104,11 +104,11 @@ export function vPlanHome(){
  <div class="row2" style="margin-top:8px"><button class="b s" data-addup>Ajouter un étage</button><button class="b s" data-adddown>Ajouter un sous-sol</button></div>
  <button class="lnk" data-go="gloss" style="margin-top:14px">Les mots du bâtiment expliqués</button>
  <details class="add keys"><summary>Raccourcis clavier et souris</summary><dl>
-  <dt>Molette</dt><dd>Zoomer sous le curseur</dd><dt>Clic molette, Espace + glisser, H</dt><dd>Se déplacer (main)</dd>
+  <dt>A</dt><dd>Ajouter une pièce par ses dimensions</dd><dt>Molette</dt><dd>Zoomer sous le curseur</dd><dt>Clic molette, Espace + glisser, H</dt><dd>Se déplacer (main)</dd>
   <dt>Maj + molette</dt><dd>Défiler horizontalement</dd><dt>Pavé tactile</dt><dd>Deux doigts pour se déplacer, pincer pour zoomer</dd>
   <dt>+ / − &nbsp;·&nbsp; Ctrl + / Ctrl −</dt><dd>Zoomer / dézoomer</dd><dt>Origine, Maj+1, Ctrl+0</dt><dd>Voir tout le niveau</dd>
   <dt>Flèches</dt><dd>Déplacer la vue, ou la pièce, l'ouverture ou l'appareil choisi de 1 cm (Maj : 10 cm)</dd>
-  <dt>V &nbsp;·&nbsp; R &nbsp;·&nbsp; H</dt><dd>Sélection · Tracer une pièce · Main</dd><dt>M</dt><dd>Tracer un mur : tapez une longueur en cm puis Entrée pour un trait exact ; recliquez le dernier point ou Échap pour finir</dd><dt>D &nbsp;·&nbsp; F</dt><dd>Poser une porte · une fenêtre</dd><dt>E &nbsp;·&nbsp; O</dt><dd>Calque électricité · plomberie</dd>
+  <dt>V &nbsp;·&nbsp; R &nbsp;·&nbsp; H</dt><dd>Sélection · Tracer une pièce · Main</dd><dt>M</dt><dd>Tracer un mur : tapez une longueur en cm puis Entrée pour un trait exact ; recliquez le dernier point ou Échap pour finir</dd><dt>D &nbsp;·&nbsp; F</dt><dd>Poser une porte · une fenêtre</dd><dt>G &nbsp;·&nbsp; I</dt><dd>Poser un escalier · une poutre ou un poteau</dd><dt>T &nbsp;·&nbsp; K</dt><dd>Mètre (mesurer) · Poser une cote</dd><dt>R</dt><dd>Avec un élément choisi : le faire pivoter</dd><dt>E &nbsp;·&nbsp; O</dt><dd>Calque électricité · plomberie</dd>
   <dt>Ctrl+D &nbsp;·&nbsp; Suppr</dt><dd>Dupliquer · Supprimer la pièce</dd><dt>Ctrl+Z &nbsp;·&nbsp; Échap</dt><dd>Annuler · Quitter l'outil</dd></dl></details>`;
 }
 const HI={
@@ -201,7 +201,7 @@ export function vRoom3(r){const i=roomInfo(r.id),ts=tasks().filter(t=>(t.rooms||
  return`${back('Toute la maison')}<p class="kick">${esc(lvlName(r.lvl))} · ${esc((TYPES[r.type]||TYPES.autre).n)}</p><h2>${esc(r.n)}</h2>
  <p class="lead">${esc(roomState(r))}${i.n?` · ${dn} sur ${pl(i.n,'tâche')} ${dn>1?'terminées':'terminée'}`:''}</p>
  ${i.n?`<div class="prog"><i style="width:${i.p*100}%"></i></div>`:''}
- <div class="facts"><div>Surface<b>${m2(area(r))}</b></div><div>Dimensions<b>${isPoly(r)?'Forme libre':`${fmtN(r.w)} × ${mm(r.d)}`}</b></div><div>Hauteur sous plafond<b>${mm(+C.levels[r.lvl]?.h||2.5)}</b></div><div>Prévu<b>${esc((RPLAN.find(x=>x[0]===planOf(r))||[0,'—'])[1])}${ts.length?'':' · aucune tâche encore'}</b></div>${roomOpens(r).length?`<div style="grid-column:1/-1">Portes et fenêtres<b>${esc(opSummary(roomOpens(r)))}</b></div>`:''}${r.floor?`<div>Sol actuel<b>${esc(r.floor)}</b></div>`:''}</div>
+ <div class="facts"><div>Surface<b>${m2(area(r))}</b></div><div>Dimensions<b>${isPoly(r)?'Forme libre':`${fmtN(r.w)} × ${mm(r.d)}`}</b></div><div>Hauteur sous plafond<b>${mm(+C.levels[r.lvl]?.h||2.5)}</b></div><div>Prévu<b>${esc((RPLAN.find(x=>x[0]===planOf(r))||[0,'—'])[1])}</b></div>${roomOpens(r).length?`<div style="grid-column:1/-1">Portes et fenêtres<b>${esc(opSummary(roomOpens(r)))}</b></div>`:''}${r.floor?`<div>Sol actuel<b>${esc(r.floor)}</b></div>`:''}</div>
  ${r.notes?`<p style="margin:12px 0 0">${esc(r.notes)}</p>`:''}
  <h3>Travaux</h3>${ts.map(t=>row(t)).join('')||'<p class="note">Aucune tâche pour cette pièce.</p>'}
  <div class="row2"><button class="b p" data-new="${esc(r.id)}">Ajouter une tâche ici</button><button class="b" data-editplan="${esc(r.id)}">Modifier sur le plan</button></div>
@@ -215,8 +215,8 @@ export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.f
  <div class="fg">
   <label>Début<input class="f" type="date" data-f="d" value="${esc(t.d)}"></label>
   <label>Durée (semaines)<input class="f" type="number" data-f="w" min="1" max="104" value="${esc(t.w)}"></label>
-  <label>Budget prévu (€)<input class="f" type="number" data-f="b" min="0" step="100" value="${esc(t.b)}"${retained(t)?' disabled title="Fixé par le devis retenu"':''}></label>
-${(t.pay||[]).length?'':`  <label>Déjà payé (€)<input class="f" type="number" data-f="s" min="0" step="100" value="${esc(t.s)}"></label>\n`}  <label><span>Lot (corps de métier)${tip('lot')}</span><select class="f" data-f="lot">${opt(LOTS,t.lot)}</select></label>
+  <label>Budget prévu (€)<input class="f" type="number" data-f="b" min="0" step="any" value="${esc(t.b)}"${retained(t)?' disabled title="Fixé par le devis retenu"':''}></label>
+${(t.pay||[]).length?'':`  <label>Déjà payé (€)<input class="f" type="number" data-f="s" min="0" step="any" value="${esc(t.s)}"></label>\n`}  <label><span>Lot (corps de métier)${tip('lot')}</span><select class="f" data-f="lot">${opt(LOTS,t.lot)}</select></label>
   <label>Artisan<input class="f" data-f="a" value="${esc(t.a)}"></label>
  </div>
  ${(t.pics||[]).length?`<h3 style="font-size:16px">Photos du chantier (${t.pics.length})</h3><div class="ppics">${t.pics.map(p=>`<button class="ppic" data-mphoto="${esc(p.id)}" aria-label="Ouvrir la photo"><img alt="" data-blob="${esc(p.id)}"></button>`).join('')}</div><p class="note">Prises depuis le téléphone, en mode chantier.</p>`:''}
@@ -244,11 +244,11 @@ export function vBudget(){const M=meta(),{tb,ts}=totals(),mg=Math.round(tb*(+M.m
  ${Object.keys(C.rooms).length?'<button class="b w" data-goqty>Estimer d\'après les quantités de la maquette</button>':''}
  <div class="stack"><i style="width:${w(ts)}%;background:var(--ink)"></i><i style="width:${w(tb-ts)}%;background:color-mix(in srgb,var(--ink) 30%,transparent)"></i><i style="width:${w(mg)}%;background:repeating-linear-gradient(-45deg,var(--tape) 0 6px,#ffe9a0 6px 12px)"></i></div>
  <div class="leg"><span style="--c:var(--ink)">Payé</span><span style="--c:color-mix(in srgb,var(--ink) 30%,transparent)">Reste à payer</span><span style="--c:var(--tape)">Imprévus</span><span style="--c:var(--rule)">Libre</span></div>
- <div class="fg"><label>Enveloppe totale (€)<input class="f" type="number" step="1000" min="0" data-mf="env" value="${esc(M.env)}"></label><label>Imprévus (%)<input class="f" type="number" min="0" max="50" data-mf="marge" value="${esc(M.marge)}"></label></div>
+ <div class="fg"><label>Enveloppe totale (€)<input class="f" type="number" step="any" min="0" data-mf="env" value="${esc(M.env)}"></label><label>Imprévus (%)<input class="f" type="number" min="0" max="50" data-mf="marge" value="${esc(M.marge)}"></label></div>
  ${lots.length?`<h3>Par lot</h3>${lots.map(l=>`<div class="lr" style="--c:${LOTS[l.k].c}"><span>${LOTS[l.k].n}</span><span class="v">${eur(l.b)} <small>· ${eur(l.s)} payés</small></span><div class="bar" style="width:${l.b/mx*100}%"><i style="width:${l.b?Math.min(100,l.s/l.b*100):0}%"></i></div></div>`).join('')}`:''}
  ${budgetBlocks()}
  <h3>Aides attendues</h3>${(M.aides||[]).map(a=>`<div class="lr"><span>${esc(a.n)}<br><small>${esc(a.s)}</small></span><span class="v">${eur(a.m)}</span></div>`).join('')||'<p class="note">Aucune aide saisie.</p>'}
- <details class="add"><summary>Ajouter une aide</summary><div class="fg"><label class="full">Nom<input class="f" id="ai-n" placeholder="MaPrimeRénov'"></label><label>Montant (€)<input class="f" id="ai-m" type="number" min="0" step="100"></label><label>Où en est-elle<input class="f" id="ai-s" placeholder="À demander"></label></div><button class="b s" data-aiadd style="margin-top:10px">Ajouter</button></details>
+ <details class="add"><summary>Ajouter une aide</summary><div class="fg"><label class="full">Nom<input class="f" id="ai-n" placeholder="MaPrimeRénov'"></label><label>Montant (€)<input class="f" id="ai-m" type="number" min="0" step="any"></label><label>Où en est-elle<input class="f" id="ai-s" placeholder="À demander"></label></div><button class="b s" data-aiadd style="margin-top:10px">Ajouter</button></details>
  <p class="note">Montants d'aides indicatifs : vos droits dépendent de vos revenus et des travaux, à vérifier sur france-renov.gouv.fr.</p>`}
 
 export function sheet(){
@@ -296,7 +296,7 @@ export function emptyUI(){const e=$('#empty');
  if(!S.ready){e.hidden=false;e.innerHTML=loaderHtml('Chargement de votre maison…');return}
  if(!levels().length){e.hidden=false;e.innerHTML=S.phone?'<div><h2>Pas encore de plan</h2><p>Le plan se dessine sur tablette ou ordinateur : c\'est plus précis. Ici, vous suivez le chantier.</p><a class="b" href="?m=exemple">Visiter la maison d\'exemple</a></div>':S.ro?'<div><h2>Maison vide</h2><p>Rien n\'a encore été dessiné.</p></div>':`<div class="how"><h2>Comment voulez-vous commencer ?</h2><p>Vous pourrez changer d'avis à tout moment.</p>${projLine()}
   <div class="howc">
-   <div class="rec"><span class="tag">Recommandé</span><span aria-hidden="true">${HI.room}</span><h3>Dessiner pièce par pièce</h3><p>Glissez sur la grille pour chaque pièce. Les murs se créent tout seuls.</p><button class="b p" data-start>Commencer le dessin</button></div>
+   <div class="rec"><span class="tag">Recommandé</span><span aria-hidden="true">${HI.room}</span><h3>Dessiner pièce par pièce</h3><p>Glissez sur la grille pour chaque pièce. Les murs se créent tout seuls.</p><button class="b p" data-start>Commencer le dessin</button><button class="lnk howk" data-start data-dimafter>ou entrer les dimensions au clavier</button></div>
    <div><span aria-hidden="true">${HI.img}</span><h3>Partir d'un plan existant</h3><p>Photo ou PDF du plan (notaire, agence, architecte) à décalquer.</p><button class="b" data-startcal>Importer un plan</button></div>
    <div><span aria-hidden="true">${HI.home}</span><h3>Voir d'abord un exemple</h3><p>Une maison de 1920 en rénovation, à explorer sans risque.</p><button class="b" data-sample>Ouvrir l'exemple</button></div>
   </div></div>`;return}
@@ -308,6 +308,7 @@ export function emptyUI(){const e=$('#empty');
 /** Vues d'un élément du plan ou de la maison : elles allument Plan ou Maison, pas la section d'origine. */
 const PLAN_EL=new Set(['home','room','wall','open','dev','circ','item','annot','multi','side','calque','mat','tab','net3','elev','roof','fac']);
 export function renderAll(b3?){
+ if(V.freshT&&!(S.v.k==='task'&&S.v.id===V.freshT.id)){const f=V.freshT,t=C.tasks[f.id];V.freshT=null;if(t&&JSON.stringify(t)===f.snap){import('./save').then(m=>m.commit('Tâche vide retirée',()=>m.del('tasks',f.id))).catch(()=>{})}}
  histUi();if(S.mode==='3d'&&Object.keys(C.rooms).length)seen('d3');
  if(S.ready&&levels().length&&!C.levels[S.lvl]){const L=levels();S.lvl=(L.find(l=>l.ground)||L[0]).id}
  if(S.sel&&!C.rooms[S.sel]){S.sel=null;if(S.v.k==='room')S.v={k:'home'}}

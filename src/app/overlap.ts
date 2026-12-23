@@ -58,9 +58,9 @@ export function askOverlap(r, create, cancel) {
   const st = document.getElementById('stage').getBoundingClientRect();
   p.style.left = st.left + st.width / 2 + 'px'; p.style.top = st.top + 70 + 'px';
   document.body.append(p);
-  const close = () => { p.remove(); removeEventListener('keydown', esc_); };
-  const esc_ = (e) => { if (e.key === 'Escape') { close(); cancel(); } };
-  addEventListener('keydown', esc_);
+  const close = () => { p.remove(); removeEventListener('keydown', esc_, true); };
+  const esc_ = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); cancel(); } };
+  addEventListener('keydown', esc_, true);
   p.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ov]'); if (!b) return;
     close();

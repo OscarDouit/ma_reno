@@ -993,3 +993,12 @@ body.phone .brand{white-space:normal}
 .progl,.big small.progl{display:flex;flex-wrap:wrap;gap:4px 14px}.progl span{display:inline-flex;align-items:center;gap:6px}.progl i{width:10px;height:10px;border-radius:3px;display:inline-block}.progl i.d{background:var(--acc)}.progl i.c{background:var(--tape)}
 /* Visite : une seule consigne à la fois (audit passe 2, N20) */
 body.wkh .hintx.walkh{visibility:hidden}
+.pwarn{display:block;color:var(--ink);margin-bottom:8px}.pwarn b{color:var(--bad)}
+.pdeps .ppaid{margin-left:10px;flex:none;min-height:36px}
+/* Pièce par ses dimensions (audit passe 3, P5) */
+.rqpop.dimpop{position:fixed;left:50%;top:max(80px,18vh);transform:translateX(-50%);width:min(440px,calc(100% - 32px));z-index:60}
+.dimpop .fg{margin-top:10px}.dimpop .full{grid-column:1/-1}.dimpop .rqb{display:flex;gap:8px;margin-top:4px}
+.howk{display:block;margin:10px auto 0;font-size:14px}
+.tz-top.tight{gap:5px}.tz-top.tight .grp button{padding-left:9px;padding-right:9px}
+.tz-top .nolbl .lbl{display:none}
+@media(pointer:coarse){.pck{position:relative}.pck::after{content:"";position:absolute;inset:-9px}}

@@ -16,6 +16,8 @@ export function closeAsk() { document.getElementById('rqpop')?.remove(); cur = n
 /** Ouvre la bulle pour la pièce qui vient d'être tracée. */
 export function askRoom(id) {
   closeAsk();
+  // la bulle remplace le message en cours (choix de projet…) au lieu de passer dessus (audit passe 3, P16)
+  document.getElementById('toast')?.classList.remove('on');
   const r = C.rooms[id];
   if (!r || S.ro) return;
   cur = id;

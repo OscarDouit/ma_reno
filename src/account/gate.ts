@@ -971,8 +971,23 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
         : ` (L'e-mail « Rejoindre la maison » n'a pas pu partir${r.mail_error ? ' : ' + r.mail_error : ''}.)`;
       return tell(base + mail, r.mail === 'sent');
     }
-    tell({ email: 'Adresse e-mail invalide.', self: "C'est votre propre adresse.", member: `${email} fait déjà partie de cette maison${r.role ? ` (${ROLES[r.role as Role]?.n.toLowerCase()})` : ''}.`, role: 'Seul le propriétaire peut nommer un co-propriétaire.', rate: "Trop d'e-mails envoyés : réessayez dans une heure.", noaccount: `${email} n'a pas encore de compte. Ma Réno est en accès anticipé : les comptes sont ouverts sur invitation. Demandez à l'administrateur de Ma Réno d'ouvrir un compte à cette adresse ; dès qu'il est créé, partagez à nouveau.`, forbidden: "Vous ne pouvez pas inviter dans cette maison." + (r.message ? ` (${r.message})` : '') }[r.code as string]
-      ?? (st === 0 ? 'Pas de connexion internet.' : 'Le partage a échoué' + (r.message ? ' : ' + r.message : '.')));
+    if (r.code === 'noaccount') {
+      // Adresse sans compte (audit passe 3, P8) : on peut demander le compte à l'administrateur, en un clic.
+      tell(`${email} n'a pas encore de compte. Ma Réno est en accès anticipé : c'est l'administrateur qui ouvre les comptes.`);
+      const ask = document.createElement('button'); ask.type = 'button'; ask.className = 'b s'; ask.style.marginTop = '8px'; ask.textContent = 'Demander un compte pour cette adresse';
+      out.append(document.createElement('br'), ask);
+      ask.onclick = async () => {
+        ask.disabled = true;
+        let q: any = {};
+        try { q = await (await fetch('/api/share', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ house: m.house, email, role, ask: true }) })).json(); } catch { /* hors ligne */ }
+        tell(q.code === 'asked' && q.mail === 'sent' ? `Demande envoyée à l'administrateur. Dès que le compte de ${email} existe, partagez à nouveau : la maison s'ajoutera à son compte.`
+          : q.code === 'asked' ? "La demande n'a pas pu partir (envoi d'e-mails non configuré). Contactez l'administrateur de Ma Réno directement."
+          : 'La demande a échoué. Réessayez dans un instant.', q.code === 'asked' && q.mail === 'sent');
+      };
+      return;
+    }
+    tell({ email: 'Adresse e-mail invalide.', self: "C'est votre propre adresse.", member: `${email} fait déjà partie de cette maison${r.role ? ` (${ROLES[r.role as Role]?.n.toLowerCase()})` : ''}.`, role: 'Seul le propriétaire peut nommer un co-propriétaire.', rate: "Trop d'e-mails envoyés : réessayez dans une heure.", noaccount: `${email} n'a pas encore de compte. Ma Réno est en accès anticipé : les comptes sont ouverts sur invitation. Demandez-lui un compte pour cette adresse.`, forbidden: 'Seuls le propriétaire et les co-propriétaires peuvent partager cette maison.' }[r.code as string]
+      ?? (st === 0 ? 'Pas de connexion internet.' : (console.warn('partage', r.message), 'Le partage a échoué. Réessayez dans un instant.')));
   };
   root!.querySelector<HTMLElement>('[data-inv]')?.addEventListener('click', async () => {
     const role = (root!.querySelector<HTMLInputElement>('[name=g-role]:checked')?.value || 'artisan');

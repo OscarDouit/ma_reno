@@ -90,6 +90,8 @@ function overlaySvg(u){let o='';const EL=NET();
 export function drawPlan(){
  // Zone cachée (budget pleine largeur, onglet du téléphone) : rien à dessiner, l'observateur de taille redessinera (audit passe 2, N13).
  {const st=$('#stage');if(!st.clientWidth||!st.clientHeight)return}
+ // Nom du plan pour les lecteurs d'écran (audit passe 3, P5/P13)
+ {const l=C.levels[S.lvl],n=l?roomsOf(l.id).filter(r=>r.type!=='exterieur').length:0;$('#plan').setAttribute('aria-label',l?`Plan : ${l.n}, ${n} pièce${n>1?'s':''}. Touche A pour ajouter une pièce par ses dimensions`:'Plan')}
  const svg=$('#plan');if(!V.drag||V.drag.mode==='pan')V.vbP=planVB();svg.setAttribute('viewBox',V.vbP.join(' '));
  const[x0,y0,w,h]=V.vbP,u=w/Math.max(1,$('#stage').clientWidth);
  const L=levels(),cur=C.levels[S.lvl];

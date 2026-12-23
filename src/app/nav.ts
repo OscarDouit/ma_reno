@@ -122,7 +122,7 @@ window.addEventListener('popstate',()=>go(location.hash.slice(1)||'plan',false))
 $('#grip').onclick=()=>$('#app').classList.toggle('tall');
 addEventListener('keyup',e=>{if(e.code==='Space'&&V.space){V.space=false;if(!V.drag||V.drag.mode!=='pan')$('#plan').style.cursor=''}});
 addEventListener('blur',()=>{V.space=false;$('#plan').style.cursor=''});
-document.addEventListener('keydown',e=>{const inF=e.target.matches('input,select,textarea');
+document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e.target.matches('input,select,textarea');
  if((e.ctrlKey||e.metaKey)&&!inF&&(e.key.toLowerCase()==='y'||(e.key.toLowerCase()==='z'&&e.shiftKey))){e.preventDefault();redo();return}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!inF){e.preventDefault();undo();return}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&S.mode==='plan'&&S.ready){e.preventDefault();S.v={k:'print'};sheet();return}
@@ -149,7 +149,8 @@ document.addEventListener('keydown',e=>{const inF=e.target.matches('input,select
  if(S.mode==='plan'&&!S.ro&&(e.key==='Delete'||e.key==='Backspace')&&S.v.k==='annot'){e.preventDefault();const v=S.v;S.v={k:'home'};delAnnots(v.lvl,v.g==='g'?[v.id]:[],v.g==='d'?[v.id]:[]);return}
  if(e.key==='Escape'&&(S.tool==='wall'||S.tool==='cal'||S.tool==='bg'||S.tool==='pan'||S.tool==='draw'||S.tool==='door'||S.tool==='win'||S.tool==='stair'||S.tool==='struct'||S.tool==='metre'||S.tool==='cote'||S.tool==='dev')){V.mth=null;V.ct=null;S.hov=null;V.sc=null;V.shov=null;V.whov=null;$('#plan').style.cursor='';S.tool='select';S.cal=[];renderAll();return}
  if(e.key==='Escape'&&(S.mpick||S.mback)){S.mpick=false;S.mback=null}
- if(e.key==='Escape'&&S.v.k!=='home'){backTo();return}
+ // Échap remonte d'une sous-page, jamais d'une page de premier niveau (audit passe 3, P4)
+ if(e.key==='Escape'&&S.v.k!=='home'&&!['planning','budget','dossier'].includes(S.v.k)){backTo();return}
  if(S.mode==='plan'&&NET()&&S.selD&&C[DC()][S.selD]&&!S.ro){const q=C[DC()][S.selD],col=DC();
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();S.selD=null;S.v={k:'home'};commit('Appareil supprimé',()=>del(col,q.id));return}
   const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:GRID;if(mv){e.preventDefault();commit('',()=>put(col,{...q,x:r3(q.x+mv[0]*st),y:r3(q.y+mv[1]*st)}));return}}
@@ -220,7 +221,10 @@ document.addEventListener('click',e=>{
   for(const k in n)n[k]=r3(n[k]);newRoom(n)}
  else if(d.cyc!==undefined)commit('Statut mis à jour',()=>{const t=C.tasks[d.cyc];const st=NXT[t.st]||'todo';put('tasks',{...t,st,s:st==='done'&&!+t.s?+t.b||0:t.s})});
  else if(d.new!==undefined){const id=uid('t'),room=d.new||(S.v.k==='room'?S.v.id:''),from={...S.v};
-  S.v={k:'task',id,from};commit('Tâche créée',()=>put('tasks',{id,t:'Nouvelle tâche',lot:'autre',rooms:room?[room]:[],d:ymd(TODAY),w:2,b:0,s:0,st:'todo',a:''}));
+  const t0={id,t:'Nouvelle tâche',lot:'autre',rooms:room?[room]:[],d:ymd(TODAY),w:2,b:0,s:0,st:'todo',a:''};
+  // Tâche quittée sans aucune saisie : retirée (audit passe 3, P9)
+  V.freshT={id,snap:JSON.stringify(t0)};
+  S.v={k:'task',id,from};commit('Tâche créée',()=>put('tasks',t0));
   $('#sheet').scrollTop=0;setTimeout(()=>{const i=$('#e-t');if(i){i.focus();i.select()}},50)}
  else if(d.st)commit('Statut mis à jour',()=>{const t=C.tasks[S.v.id];put('tasks',{...t,st:d.st,s:d.st==='done'&&!+t.s?+t.b||0:t.s})});
  else if(d.rt)commit('Pièces mises à jour',()=>{const t=C.tasks[S.v.id],rs=t.rooms||[];put('tasks',{...t,rooms:rs.includes(d.rt)?rs.filter(r=>r!==d.rt):[...rs,d.rt]})});
@@ -228,7 +232,9 @@ document.addEventListener('click',e=>{
  else if(d.dvadd!==undefined){const G=$('#dv-g').value.trim(),A=$('#dv-a').value.trim(),Mo=+$('#dv-m').value||0;if(!G||!A){toast("Indiquez les travaux et l'artisan",false);return}const M=meta();commit('Devis ajouté',()=>put('meta',{...M,id:'house',devis:[...(M.devis||[]),{g:G,a:A,m:Mo,ok:0}]}))}
  else if(d.aiadd!==undefined){const N=$('#ai-n').value.trim();if(!N){toast("Indiquez le nom de l'aide",false);return}const M=meta();commit('Aide ajoutée',()=>put('meta',{...M,id:'house',aides:[...(M.aides||[]),{n:N,m:+$('#ai-m').value||0,s:$('#ai-s').value.trim()||'À demander'}]}))}
  else if(d.del!==undefined){const id=d.del;backTo();commit('Tâche supprimée',()=>del('tasks',id))}
- else if(d.start!==undefined){S.mode='plan';try{history.pushState(null,'','#plan')}catch(_){}addLevel(1)}
+ else if(d.start!==undefined){S.mode='plan';try{history.pushState(null,'','#plan')}catch(_){}addLevel(1);
+  // Clavier (audit passe 3, P5) : focus sur l'outil Pièce, ou fenêtre « par dimensions »
+  setTimeout(()=>{if(g.hasAttribute('data-dimafter'))import('./kbroom').then(m=>m.openDim());else document.querySelector('#tools [data-tool=draw]')?.focus()},80)}
  else if(d.startcal!==undefined){S.mode='plan';try{history.pushState(null,'','#plan')}catch(_){}addLevel(1);setTimeout(openCalque,80)}
  else if(d.stepshide!==undefined){hideSteps();renderAll()}
  else if(d.sample!==undefined){if(mode&&mode.kind==='sample')loadSample();else location.assign(location.pathname+'?m=exemple')} // l'exemple s'ouvre à part : la maison de l'utilisateur reste intacte

@@ -72,7 +72,7 @@ function vChantier() {
   const L = late(), lateSum = L.reduce((a, { x }) => a + (+x.m || 0), 0), lateT = T.filter((t) => t.st !== 'done' && end(t) < TODAY);
   return `<p class="kick">${fd(TODAY, { weekday: 'long', day: 'numeric', month: 'long' })}</p><h2>Sur le chantier aujourd'hui</h2>
   <div class="pgest">
-   <button data-pact="photo"${roStr()}><span aria-hidden="true">📷</span>Photo</button>
+   ${S.art ? '' : `<button data-pact="photo"${roStr()}><span aria-hidden="true">📷</span>Photo</button>`}
    <button data-pgo="pexp"${S.ro && !S.art ? ' disabled' : ''}><span aria-hidden="true">€</span>Dépense</button>
    <button data-pact="mesure"${roStr()}><span aria-hidden="true">📏</span>Mesure</button>
   </div>
@@ -111,7 +111,7 @@ function vDep() {
   return `<p class="kick">Budget</p><h2>Dépenses</h2>
   <div class="facts f3"><div>Payé<b>${eur(ts)}</b></div><div>Prévu<b>${eur(tb)}</b></div><div>Reste<b>${eur(Math.max(0, tb - ts))}</b></div></div>
   ${S.ro && !S.art ? '' : '<button class="b p w pbigbtn" data-pgo="pexp">Noter une dépense</button>'}
-  ${L.length ? `<h3>En retard</h3><div class="pdeps late">${L.map(({ t, x }) => `<div><span>${esc(x.n || 'Paiement')}<small>${esc(t.t)} · prévu le ${fd(pd(x.d))}</small></span><b>${eur(+x.m || 0)}</b></div>`).join('')}</div>` : ''}
+  ${L.length ? `<h3>En retard</h3><div class="pdeps late">${L.map(({ t, x }) => `<div><span>${esc(x.n || 'Paiement')}<small>${esc(t.t)} · prévu le ${fd(pd(x.d))}</small></span><b>${eur(+x.m || 0)}</b>${S.ro && !S.art ? '' : `<button class="b s ppaid" data-ppaid="${esc(t.id)}|${esc(x.id)}">Marquer payé</button>`}</div>`).join('')}</div>` : ''}
   <h3>Dernières dépenses</h3>${paid.length ? `<div class="pdeps">${paid.slice(0, 30).map(({ t, x }) => `<div><span>${esc(x.n || 'Dépense')}<small>${esc(t.t)}${x.pd ? ' · ' + fd(pd(x.pd)) : ''}</small></span><b>${eur(+x.m || 0)}</b></div>`).join('')}</div>` : '<p class="note">Aucune dépense pour l\'instant.</p>'}`;
 }
 function vExp(tid) {
@@ -125,7 +125,7 @@ function vExp(tid) {
    <p class="plbl">Pour quel chantier ?</p><div class="rqps">${first.map(pill).join('')}${rest.length ? `<button type="button" class="rqp" data-pmore>Autre…</button>` : ''}</div>
    <div class="rqps rqmore" hidden>${rest.map(pill).join('')}</div>
    <label>Note<input class="f" name="n" maxlength="80" placeholder="Ex. : raccords PER, Brico Dépôt"></label>
-   <label class="pfile"><span aria-hidden="true">📷</span><span><b>Photo du ticket</b><small>Facultatif</small></span><input type="file" name="f" accept="image/*,application/pdf" capture="environment" hidden></label>
+   ${S.art ? '<p class="note">Les photos de tickets sont réservées au propriétaire de la maison : gardez le ticket, il pourra le joindre.</p>' : '<label class="pfile"><span aria-hidden="true">📷</span><span><b>Photo du ticket</b><small>Facultatif</small></span><input type="file" name="f" accept="image/*,application/pdf" capture="environment" hidden></label>'}
    <p class="gmsg" role="alert" hidden></p>
    <button class="b p w pbigbtn" type="submit">Enregistrer la dépense</button>
    <p class="note" style="text-align:center">Ajoutée aux paiements de la tâche et au budget.</p>
@@ -298,7 +298,7 @@ export function initPhone() {
     if (d.pshare !== undefined) { navigator.share?.({ title: 'Ma Réno · ' + (meta().name || 'Ma maison'), url: houseLink() }).catch(() => {}); return; }
     if (d.pacc !== undefined) { import('../account/gate').then((g) => g.accountMenu()); return; }
     if (d.pdl !== undefined) { downloadCopy(); return; }
-    if (d.pexpt) { const f = b.closest('form'); f.dataset.t = d.pexpt; f.querySelectorAll('[data-pexpt]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); return; }
+    if (d.pexpt) { const f = b.closest('form'); f.dataset.t = d.pexpt; delete f.dataset.solde; f.querySelector('.gmsg').hidden = true; f.querySelectorAll('[data-pexpt]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); return; }
     if (d.pmore !== undefined) { const m = b.closest('form').querySelector('.rqmore'); m.hidden = !m.hidden; return; }
     if (d.ppic) { const t = C.tasks[S.v.id], p = t && (t.pics || []).find((x) => x.id === d.ppic); if (p) assetLoad('/_blob/' + p.id).then((u) => window.open(u, '_blank')).catch(() => toast('Photo indisponible', false)); }
   });
@@ -306,11 +306,28 @@ export function initPhone() {
     const f = e.target.closest?.('.pfile input');
     if (f) { const l = f.closest('.pfile').querySelector('small'); l.textContent = f.files?.[0] ? '✓ ' + f.files[0].name : 'Facultatif'; }
   });
+  document.addEventListener('click', (e) => {
+    const s = e.target.closest?.('[data-psolde]');
+    if (s) { const f = s.closest('form'); f.dataset.solde = s.dataset.psolde; f.requestSubmit(); return; }
+    const pp = e.target.closest?.('[data-ppaid]');
+    if (pp) {
+      const [tid, pid] = pp.dataset.ppaid.split('|'), t = C.tasks[tid], x = t && (t.pay || []).find((y) => y.id === pid); if (!x) return;
+      const today = ymd(Date.now());
+      commit(`« ${x.n || 'Paiement'} » payé · ${eur(+x.m || 0)}`, () => put('tasks', sync({ ...t, pay: t.pay.map((y) => y.id === pid ? { ...y, p: true, pd: today } : y) })));
+      return;
+    }
+    const b = e.target.closest?.('[data-pmfix],[data-pmok]'); if (!b) return;
+    const f = b.closest('form');
+    if (b.dataset.pmfix !== undefined) f.v.value = String(b.dataset.pmfix).replace('.', ',');
+    f.dataset.ok = '1'; f.requestSubmit();
+  });
   document.addEventListener('input', (e) => {
+    const xf = e.target.closest?.('[data-pexpform]'); if (xf) { delete xf.dataset.solde; xf.querySelector('.gmsg').hidden = true; }
     const i = e.target.closest?.('[data-pmform] input[name=v]');
     if (!i) return;
     const f = i.form, v = fromU(i.value), plan = +f.dataset.plan, o = f.querySelector('.pdiff');
-    o.textContent = isFinite(v) && v > 0 ? `Écart : ${v - plan >= 0 ? '+' : '−'}${Math.round(Math.abs(v - plan) * 100)} cm` : '';
+    delete f.dataset.ok;
+    o.textContent = isFinite(v) && v > 0 ? `soit ${mFmt(v)} · écart : ${v - plan >= 0 ? '+' : '−'}${Math.round(Math.abs(v - plan) * 100)} cm` : '';
   });
   document.addEventListener('submit', async (e) => {
     const f = e.target;
@@ -320,17 +337,36 @@ export function initPhone() {
       const say = (x) => { msg.textContent = x; msg.hidden = !x; };
       if (!isFinite(m) || m <= 0) return say('Indiquez le montant.');
       if (!t) return say('Choisissez le chantier.');
+      // Un paiement prévu de ce montant attend d'être réglé : on propose de le solder (audit passe 3, P2)
+      const due = (t.pay || []).filter((x) => !x.p && Math.abs((+x.m || 0) - m) <= Math.max(1, (+x.m || 0) * .02)).sort((a, b) => (a.d || '').localeCompare(b.d || ''))[0];
+      if (due && f.dataset.solde === undefined) {
+        msg.innerHTML = `<span class="pwarn"><b>C'est « ${esc(due.n || 'Paiement')} » ?</b> ${eur(+due.m || 0)} prévus${due.d ? ' le ' + fd(pd(due.d)) : ''} pour ce chantier.</span><span class="row2"><button type="button" class="b p" data-psolde="${esc(due.id)}">Oui, le solder</button><button type="button" class="b" data-psolde="">Non, autre dépense</button></span>`;
+        msg.hidden = false; return;
+      }
       const btn = f.querySelector('[type=submit]'); btn.disabled = true;
       let pj = null;
-      try { pj = f.f.files?.[0] ? await upload(f.f.files[0]) : null; } catch (_) { toast('Le ticket n\'a pas pu être envoyé : dépense notée sans photo', false); }
+      try { pj = f.f?.files?.[0] ? await upload(f.f.files[0]) : null; } catch (_) { toast('Le ticket n\'a pas pu être envoyé : dépense notée sans photo', false); }
       const cur = C.tasks[t.id], today = ymd(Date.now());
-      commit('Dépense notée · ' + eur(m), () => put('tasks', sync({ ...cur, pay: [...(cur.pay || []), { id: uid('p'), n: f.n.value.trim() || 'Dépense', m: Math.round(m * 100) / 100, d: today, p: true, pd: today, ...(pj ? { f: [pj] } : {}) }] })));
+      const sid = f.dataset.solde;
+      if (sid) commit('Paiement soldé · ' + eur(m), () => put('tasks', sync({ ...cur, pay: (cur.pay || []).map((x) => x.id === sid ? { ...x, m: Math.round(m * 100) / 100, p: true, pd: today, ...(pj ? { f: [...(x.f || []), pj] } : {}) } : x) })));
+      else commit('Dépense notée · ' + eur(m), () => put('tasks', sync({ ...cur, pay: [...(cur.pay || []), { id: uid('p'), n: f.n.value.trim() || 'Dépense', m: Math.round(m * 100) / 100, d: today, p: true, pd: today, ...(pj ? { f: [pj] } : {}) }] })));
       go({ k: 'pdep' }, 'plan');
     }
     if (f.matches('[data-pmform]')) {
       e.preventDefault();
       const r = C.rooms[f.dataset.id], v = fromU(f.v.value);
       if (!r || !isFinite(v) || v <= 0) { f.v.focus(); return; }
+      // Vraisemblance (audit passe 3, P1) : plus de 30 % d'écart avec le plan, on demande confirmation,
+      // en proposant l'unité probable (3,40 tapé dans un champ en cm → 3,40 m).
+      const plan = +f.dataset.plan, off = (x) => Math.abs(x - plan) / plan;
+      if (off(v) > .3 && !f.dataset.ok) {
+        const raw = parseFloat(String(f.v.value).replace(/\s/g, '').replace(',', '.'));
+        const alt = [raw, raw / 100, raw / 1000].filter((x) => Math.abs(x - v) > 1e-6 && off(x) <= .3).sort((a, b) => off(a) - off(b))[0];
+        const o = f.querySelector('.pdiff');
+        o.innerHTML = `<span class="pwarn"><b>${esc(f.v.value)} ${unit()}, vraiment ?</b> Soit ${mFmt(v)}, très loin des ${mFmt(plan)} du plan.${alt ? ` Vous vouliez sans doute ${mFmt(alt)}.` : ''}</span>
+          <span class="row2">${alt ? `<button type="button" class="b p" data-pmfix="${toU(alt)}">Corriger en ${mFmt(alt)}</button>` : ''}<button type="button" class="b" data-pmok>Garder ${mFmt(v)}</button></span>`;
+        return;
+      }
       const btn = f.querySelector('[type=submit]'); btn.disabled = true;
       let ph = null;
       try { ph = f.f.files?.[0] ? await upload(f.f.files[0]) : null; } catch (_) {}

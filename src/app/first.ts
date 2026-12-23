@@ -44,7 +44,7 @@ export function vFirst() {
    <details class="add"${sug.includes(lot) || !lot ? '' : ' open'}><summary>Autres corps de métier</summary><div class="fchips">${rest.map(chip).join('')}</div></details>
    ${rs.length ? `<p class="plbl">Dans quelles pièces ? <small>(aucune = toute la maison)</small></p><div class="frooms">${rs.map(({ r, l }) => `<label><input type="checkbox" name="r" value="${esc(r.id)}"> ${esc(r.n)}${levels().length > 1 ? ` <small>${esc(l.n)}</small>` : ''}</label>`).join('')}</div>` : ''}
    <div class="fg"><label>À partir du<input class="f" type="date" name="d" value="${ymd(TODAY + 14 * 864e5)}"></label><label>Durée (semaines)<input class="f" type="number" name="w" min="1" max="52" value="2"></label>
-   <label class="full">Budget approximatif (€) <small>facultatif</small><input class="f" type="number" name="b" min="0" step="100" inputmode="numeric" placeholder="Ex. : 3000"></label></div>
+   <label class="full">Budget approximatif (€) <small>facultatif</small><input class="f" type="number" name="b" min="0" step="any" inputmode="numeric" placeholder="Ex. : 3000"></label></div>
    <button class="b p w" type="submit">Ajouter ce chantier</button>
   </form>`;
 }

@@ -144,7 +144,7 @@ export function init() {
     const b = e.target.closest('[data-phase]'); if (!b) return; const p = b.dataset.phase; if (p === phase()) return;
     setPhase(p); S.selO = null; S.selW = null; S.multi = null;
     if (['open', 'wall', 'multi', 'annot', 'side'].includes(S.v.k)) S.v = { k: 'home' };
-    import('./save').then(m => m.toast(p === 'projet' ? 'Projet : ce que vous ajoutez est « à créer », ce que vous supprimez passe « à supprimer »' : 'Existant : dessinez la maison telle qu\'elle est aujourd\'hui', true));
+    import('./save').then(m => m.toast(p === 'projet' ? 'Projet : ce que vous ajoutez est « à créer », ce que vous supprimez passe « à supprimer »' : 'Existant : dessinez la maison telle qu\'elle est aujourd\'hui', false));
     import('./panels').then(m => m.renderAll());
   });
 }

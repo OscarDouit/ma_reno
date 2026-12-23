@@ -70,7 +70,7 @@ const closeMenu = () => { document.getElementById('hmpop')?.remove(); $('#hmenu'
 
 export function initHeader() {
   const h = $('#hmenu'); if (h) h.onclick = (e) => { e.stopPropagation(); document.getElementById('hmpop') ? closeMenu() : menu(); };
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.getElementById('hmpop')) { closeMenu(); $('#hmenu').focus(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.getElementById('hmpop')) { e.preventDefault(); e.stopPropagation(); closeMenu(); $('#hmenu').focus(); } }, true);
   document.addEventListener('click', async (e) => {
     const pop = document.getElementById('hmpop'); if (!pop) return;
     const b = e.target.closest('[data-hm],[data-hmt]');

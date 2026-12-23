@@ -25,6 +25,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@playwright/test": "1.63.0",
     "@types/node": "^22.20.8",
     "@types/nodemailer": "^8.0.2",

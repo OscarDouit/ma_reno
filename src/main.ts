@@ -18,6 +18,7 @@ import * as tools from './app/tools';
 import * as calque from './app/calque';
 import * as frise from './app/frise';
 import * as panels from './app/panels';
+import './app/kbroom';
 import * as nav from './app/nav';
 import * as boot from './app/boot';
 import * as walls from './app/walls';

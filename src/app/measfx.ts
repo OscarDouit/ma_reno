@@ -18,6 +18,8 @@ export function measEffect(r, m) {
   if (!r || isPoly(r)) return null;
   const k = m.k, d = (+m.v) - (+r[k]);
   const edge = k === 'w' ? r.x + r.w : r.y + r.d;
+  // La pièce mesurée elle-même ne peut pas devenir minuscule (audit passe 3, P1)
+  if (!(+m.v > .3)) return { r, m, d, bad: `${r.n} deviendrait trop petite : vérifiez l'unité de la mesure` };
   const rooms = [{ ...r, [k]: +m.v }], ops = [];
   const near = [];
   for (const q of roomsOf(r.lvl)) {
