@@ -59,11 +59,13 @@ const late = () => tasks().flatMap((t) => (t.pay || []).filter((x) => !x.p && x.
 const mFmt = (n) => (+n).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' m';
 const lotDot = (t) => `<i class="pdot" style="--c:${(LOTS[t.lot] || LOTS.autre).c}"></i>`;
 const roStr = () => (S.ro ? ' disabled' : '');
+/** Avancement d'une tâche : inactif pour le lecteur seulement, l'artisan le met à jour (audit passe 4, Q5). */
+const stRo = () => (S.ro && !S.art ? ' disabled' : '');
 
 // ------------------------------------------------------------------ vues
 function row(t, opts = {}) {
   const ph = (t.pics || []).length, done = t.st === 'done', lj = done ? 0 : Math.round((TODAY - end(t)) / 864e5);
-  return `<div class="ptr${done ? ' done' : ''}"><button class="pchk" data-pchk="${esc(t.id)}" aria-pressed="${done}" aria-label="${done ? 'Rouvrir' : 'Marquer terminée'} : ${esc(t.t)}"${roStr()}>${done ? '✓' : ''}</button>
+  return `<div class="ptr${done ? ' done' : ''}"><button class="pchk" data-pchk="${esc(t.id)}" aria-pressed="${done}" aria-label="${done ? 'Rouvrir' : 'Marquer terminée'} : ${esc(t.t)}"${stRo()}>${done ? '✓' : ''}</button>
    <button class="ptb" data-pgo="ptask" data-id="${esc(t.id)}"><b>${esc(t.t || 'Tâche')}</b><small>${lotDot(t)}${esc((LOTS[t.lot] || LOTS.autre).n)}${t.a ? ' · ' + esc(t.a) : ''}${ph ? ` · ${ph} photo${ph > 1 ? 's' : ''}` : ''}${opts.when ? ' · ' + opts.when(t) : ''}</small></button>
    ${lj > 0 ? `<span class="pst late">En retard de ${lj} jour${lj > 1 ? 's' : ''}</span>` : t.st === 'doing' ? '<span class="pst doing">En cours</span>' : ''}</div>`;
 }
@@ -95,7 +97,7 @@ function vTask(id) {
   return `<nav class="crumb" aria-label="Fil d'Ariane"><button data-pgo="ptasks">Tâches</button><span aria-hidden="true">›</span><span aria-current="page">${esc(t.t)}</span></nav>
   <p class="kick">${lotDot(t)}${esc((LOTS[t.lot] || LOTS.autre).n)}</p><h2>${esc(t.t || 'Tâche')}</h2>
   <p class="note" style="margin-top:0">${t.d ? `Du ${fd(pd(t.d))} au ${fd(end(t))}` : 'Pas de date'}${t.a ? ' · ' + esc(t.a) : ''}${rs.length ? ' · ' + esc(rs.join(', ')) : ''}</p>
-  <div class="pseg" role="group" aria-label="État">${['todo', 'doing', 'done'].map((s) => `<button data-pst="${s}" aria-pressed="${t.st === s}"${roStr()}>${s === 'done' ? 'Terminé' : STL[s]}</button>`).join('')}</div>
+  <div class="pseg" role="group" aria-label="État">${['todo', 'doing', 'done'].map((s) => `<button data-pst="${s}" aria-pressed="${t.st === s}"${stRo()}>${s === 'done' ? 'Terminé' : STL[s]}</button>`).join('')}</div>
   <h3>Photos du chantier</h3>
   <div class="ppics">${(t.pics || []).map((p) => `<button class="ppic" data-ppic="${esc(p.id)}" aria-label="Ouvrir la photo du ${fd(pd(p.d || ymd(TODAY)))}"><img alt="" data-blob="${esc(p.id)}"></button>`).join('')}
    ${S.ro ? '' : `<button class="ppadd" data-pact="photo" data-id="${esc(t.id)}"><span aria-hidden="true">📷</span>Prendre une photo</button>`}</div>
