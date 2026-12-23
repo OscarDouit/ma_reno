@@ -3,11 +3,10 @@
    - en 3D : une peau texturée sur la face extérieure des façades (enduit, pierre, moellons, brique, bardage) ;
    - dans le dossier : la notice DPC11 (ligne Façades), la description du cerfa et la démarche
      (changer l'aspect des façades demande une déclaration préalable). */
-import * as THREE from 'three';
+import { THREE, TX as MT } from './trois';
 import { S, esc, meta } from './state';
 import { commit, put } from './save';
 import { pillL } from './phase';
-import { bardage, brique, clin, enduit, texMat } from './tex';
 
 /** Finitions : [libellé, couleur par défaut]. */
 export const FMATS = {
@@ -109,8 +108,8 @@ export function facTex(k, t) {
   const col = facColor(k, t), key = k + col; if (TX[key]) return TX[key];
   const fam = FAM[k] || 'e', W = fam === 'b' ? 1.32 : fam === 'w' ? 1.2 : fam === 'p' ? 2.4 : 2, H = fam === 'b' ? .78 : fam === 'w' ? (k === 'clin' ? 1.2 : 2) : fam === 'p' ? 2.4 : 2;
   // tout est calculé pixel par pixel, avec une carte de relief : pierre, brique, bois, enduits
-  const P = fam === 'p' ? masonry(k, col, W, H, 220) : fam === 'b' ? brique(col, W, H) : k === 'clin' ? clin(col, W, H) : fam === 'w' ? bardage(col, W, H) : enduit(col, k, W, H);
-  const m = texMat(P, fam === 'e' ? (k === 'ite' ? .6 : 1.2) : 2.5, { roughness: fam === 'w' ? .8 : .95, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -1 });
+  const P = fam === 'p' ? masonry(k, col, W, H, 220) : fam === 'b' ? MT.brique(col, W, H) : k === 'clin' ? MT.clin(col, W, H) : fam === 'w' ? MT.bardage(col, W, H) : MT.enduit(col, k, W, H);
+  const m = MT.texMat(P, fam === 'e' ? (k === 'ite' ? .6 : 1.2) : 2.5, { roughness: fam === 'w' ? .8 : .95, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -1 });
   return TX[key] = { m, W, H };
 }
 

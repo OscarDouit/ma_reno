@@ -81,15 +81,16 @@ export function loaderHtml(msg: string): string {
 }
 
 /** Travail lourd (construction 3D) : affiche d'abord le chargement sur la scène, le laisse se peindre,
-    puis lance fn et retire le chargement. L'animation (CSS, sur le compositeur) continue pendant le calcul. */
+    puis lance fn et retire le chargement (à la fin de la promesse, si fn en renvoie une). L'animation (CSS, sur le compositeur) continue pendant le calcul. */
 let busyN = 0;
-export function busy(msg: string, fn: () => void): void {
+export function busy(msg: string, fn: () => unknown): void {
   const st = document.getElementById('stage'); if (!st) { fn(); return }
   let el = document.getElementById('busy');
   if (!el) { el = document.createElement('div'); el.id = 'busy'; el.className = 'empty busy'; el.setAttribute('role', 'status'); st.appendChild(el) }
   el.innerHTML = loaderHtml(msg); el.hidden = false; const n = ++busyN;
+  const fini = () => { if (n === busyN) requestAnimationFrame(() => { if (n === busyN) el!.hidden = true }) };
   requestAnimationFrame(() => setTimeout(() => {
-    try { fn() } finally { if (n === busyN) requestAnimationFrame(() => { if (n === busyN) el!.hidden = true }) }
+    let r: unknown; try { r = fn() } finally { if (r instanceof Promise) r.finally(fini); else fini() }
   }, 0));
 }
 /** Onglet du haut mis à jour tout de suite, avant le chargement. */

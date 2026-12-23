@@ -10,6 +10,7 @@
    Réglages dans meta.dp.notice ; PDF A4 (jsPDF), joint aussi au PDF du dossier. */
 import { C, S, esc, meta } from './state';
 import { commit, put, toast } from './save';
+import { echecPdf } from './outils-pdf';
 import { OK, OMAT, OGLZ, OSHUT, OCOL } from './openings';
 import { opPh, pill, pillL } from './phase';
 import { opSides, sideName } from './elev';
@@ -147,7 +148,7 @@ export async function downloadNotice(F, V) {
     writeNotice(doc, F, V, true);
     const name = meta().name || 'Ma maison';
     doc.setProperties({ title: `${name} — notice DPC11`, creator: 'Ma Réno' }); doc.save(`${name} - DPC11 notice materiaux.pdf`.replace(/[\\/:*?"<>|]+/g, '-'));
-  } catch (e) { console.error(e); toast('La notice n\'a pas pu être créée.', false) }
+  } catch (e) { console.error(e); toast(navigator.onLine ? 'La notice n\'a pas pu être créée.' : echecPdf(), false) }
 }
 
 /** Écrit la notice dans un document jsPDF (nouvelle page A4 portrait sauf si first). */

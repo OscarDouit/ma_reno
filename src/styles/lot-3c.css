@@ -1,1 +1,4 @@
 /* Correctifs de la passe 4, lot 3C : vos règles de style ici, pas dans styles.css. */
+/* Q68 : rotation et zoom de la 3D, au-dessus de la frise et de la légende (hauteur réglée dans tools.ts) ; contour du focus à l'intérieur, sinon il est coupé. */
+.tz-v3{bottom:86px}
+#three canvas:focus-visible{outline:3px solid var(--foc);outline-offset:-3px}

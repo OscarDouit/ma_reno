@@ -23,9 +23,8 @@ import { garderPhoto, photosBloquees, reprendrePhotos } from './attente-photos';
 import { setLayer } from './calque';
 import { ccol, circs, live } from './elec';
 import { DK, NET, PL, dIcon, dList } from './plomb';
-import qrcode from 'qrcode-generator';
-/** Code QR en SVG (niveau de correction M). */
-function qrSvg(txt) { const q = qrcode(0, 'M'); q.addData(txt); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); }
+/** Le code QR se dessine quand on l'ouvre (qr.ts, chargé à ce moment). */
+document.addEventListener('toggle', (e) => { const b = e.target.matches?.('.pqr[open]') && e.target.querySelector('.pqrc'); if (b && !b.innerHTML) import('./qr').then((m) => { b.innerHTML = m.qrSvg(houseLink()); }, () => { b.textContent = 'Le code n\'a pas pu s\'afficher. Vérifiez votre connexion, puis réessayez.'; }); }, true);
 
 const FULL = 'mareno.full';
 /** Téléphone : décidé une seule fois, par le court script en tête de index.html, avant le premier affichage
@@ -286,7 +285,7 @@ function bigLinks() {
   return `<div class="pbiga">
    <a class="b p w" href="mailto:?subject=${encodeURIComponent('Ma Réno · ' + (meta().name || 'Ma maison'))}&body=${encodeURIComponent('À ouvrir sur tablette ou ordinateur : ' + houseLink())}">M'envoyer le lien par e-mail</a>
    ${navigator.share ? '<button class="b w" data-pshare>Partager le lien…</button>' : ''}
-   ${loc && mode?.kind !== 'sample' ? '' : `<details class="pqr"><summary>Afficher un code QR à scanner</summary><div class="pqrc">${qrSvg(houseLink())}</div><p class="note">Visez ce code avec l'appareil photo de la tablette ou de l'ordinateur portable.</p></details>`}
+   ${loc && mode?.kind !== 'sample' ? '' : `<details class="pqr"><summary>Afficher un code QR à scanner</summary><div class="pqrc"></div><p class="note">Visez ce code avec l'appareil photo de la tablette ou de l'ordinateur portable.</p></details>`}
    ${loc ? '<p class="note">Sans compte, la maison reste sur ce téléphone. Pour la reprendre ailleurs : Plus › Télécharger une copie, puis sur l\'ordinateur « Nouvelle maison › Rouvrir une copie ».</p>' : ''}
   </div>`;
 }

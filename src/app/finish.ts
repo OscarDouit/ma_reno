@@ -6,7 +6,7 @@
      (pas en vue « couleur par type », qui garde la couleur du type de pièce). */
 import { S, esc } from './state';
 import { pillL } from './phase';
-import * as TX from './tex';
+import { TX } from './trois';
 import { masonry } from './facade';
 
 /** Teintes par famille : [clé, libellé, couleur]. */

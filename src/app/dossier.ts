@@ -9,6 +9,7 @@ import { cerfaMissing, downloadCerfa, vCerfa } from './cerfa';
 import { C, S, esc, levels, meta, roomsOf } from './state';
 import { commit, put } from './save';
 import { houseSurf, roomSurf } from './surfaces';
+import { echecPdf } from './outils-pdf';
 import { footprintPlan, site, unionArea } from './site';
 import { opPh } from './phase';
 import { extChanges, menuManque, vMenuis } from './menuis';
@@ -222,7 +223,7 @@ export function init() {
     const au = e.target.closest('[data-dpauto]'); if (au && !S.ro) { const M = meta(), dp = { ...(M.dp || {}) }; delete dp[au.dataset.dpauto]; commit('', () => put('meta', { ...M, id: 'house', dp })); import('./panels').then(m => m.sheet()); return }
     if (e.target.closest('[data-dpurba]')) { fetchUrba(true).then(() => import('./panels').then(m => m.sheet())); return }
     if (e.target.closest('[data-dpcerfa]')) { const F = dpFacts(), A = dpAns(), V = dpVerdict(F, A); downloadCerfa(F, A, V, dpPieces(F, A, V)).catch(err => { console.error(err); import('./save').then(m => m.toast(navigator.onLine ? 'Le cerfa n\'a pas pu être créé. Vos réponses sont gardées : réessayez.' : 'Le formulaire officiel demande une connexion la première fois. Vos réponses sont gardées : réessayez une fois connecté.', false)) }); return }
-    if (e.target.closest('[data-dpdf]')) { (() => { const F = dpFacts(), V = dpVerdict(F), N = dpNeed(); const nt = N.dpc11 && noticeOk(F) !== 'todo', dg = N.dpc81 && derogOk() !== 'todo'; return downloadDossier(N, nt || dg ? doc => { if (dg) writeDerog(doc); if (nt) writeNotice(doc, F, V) } : null) })().catch(err => { console.error(err); import('./save').then(m => m.toast('Le PDF n\'a pas pu être créé.', false)) }); return }
+    if (e.target.closest('[data-dpdf]')) { (() => { const F = dpFacts(), V = dpVerdict(F), N = dpNeed(); const nt = N.dpc11 && noticeOk(F) !== 'todo', dg = N.dpc81 && derogOk() !== 'todo'; return downloadDossier(N, nt || dg ? doc => { if (dg) writeDerog(doc); if (nt) writeNotice(doc, F, V) } : null) })().catch(err => { console.error(err); import('./save').then(m => m.toast(echecPdf(), false)) }); return }
     const z = e.target.closest('[data-dpz]'); if (z) { const big = z.classList.toggle('big'); z.setAttribute('aria-expanded', big); z.title = big ? 'Réduire' : 'Agrandir' }
   });
 }

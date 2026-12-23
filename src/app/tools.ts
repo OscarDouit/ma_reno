@@ -3,6 +3,7 @@
 import { hintBox } from './hint';
 import { kbHint } from './kbroom';
 import { walkBar } from './walk';
+import { precharger3 } from './trois';
 import { roofBtn, roofDock, roofHint, roofOkp } from './roofui';
 import { dispUI, show } from './display';
 import { phase } from './phase';
@@ -13,7 +14,7 @@ import { pl, renderAll, sheet } from './panels';
 import { Z, ZMIN, drawPlan, fitPlan, ovCol, pshow, zoomAt } from './plan';
 import { DK, NET, PK, PL, dIcon, dKind, pdevs, plive } from './plomb';
 import { commit, del, placeToast, put } from './save';
-import { CND, MARK, N3, markSvg, PCOL, PNAME, build3, foc3, v3set, visLevels } from './scene3d';
+import { CND, MARK, N3, markSvg, PCOL, PNAME, build3, foc3, v3set, view3, visLevels } from './scene3d';
 import { TYPES } from './ref';
 import { roomCat } from './derive';
 import { WT, endChain, wallsOf } from './walls';
@@ -36,6 +37,7 @@ const lvlC=()=>matchMedia('(max-width:1180px)').matches;
 const plegOpen=()=>{const v=localStorage.getItem('mareno-pleg');return v?v==='1':!lvlC()};
 function planLeg(){const R=roomsOf(S.lvl);if(!R.length||!show('couleurs')&&!(phase()==='projet'&&show('travaux')))return'';const op=plegOpen();
  return`<div class="pleg lgb${op?'':' shut'}"><button class="plegt" data-pleg aria-expanded="${op}" title="${op?'Replier':'Afficher'} la légende des couleurs">${op?'Légende':'<i class="plegi"></i>Légende'}<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 4.5 6 8.5 10 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>${op?(show('couleurs')?roomLeg(R,'type'):'')+(phase()==='projet'&&show('travaux')?`<div class="phlg"><span><i style="background:#e0b100"></i>À supprimer / démolir</span><span><i style="background:#d8322a"></i>À créer / construire</span></div>`:''):''}</div>`}
+const ROT=s=>`<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10a6.5 6.5 0 1 0 2.4-5M6.8 1.6 6.2 5.2l3.6.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"${s<0?' transform="matrix(-1 0 0 1 20 0)"':''}/></svg>`;
 function legend(){const F=foc3(),fc=F&&F.k==='circ'?F.id:null,cur=fc&&C.circuits[fc],o=[];
  if(S.n3.e){const CL=circs().filter(c=>c.type!=='com'&&cdevs(c).length);
   if(cur)o.push(`<button class="lgx" data-c3="" title="Revoir tous les circuits" style="--c:${ucol(cur)}"><i></i><span>${esc(cur.n||'Circuit')}</span>${XI}</button>`);
@@ -126,6 +128,7 @@ function drawTools(){
  const early=!S.ro&&levels().length<=1&&Object.values(C.rooms).filter(r=>r.type!=='exterieur').length<3;
  const L=levels(),t=$('#tools');
  if(!L.length||!S.ready){t.innerHTML='';$('#hint').innerHTML='';return}
+ if(!S.phone)precharger3();
  if(S.mode==='plan'){
   const EL=NET(),lay=`<div class="grp" role="group" aria-label="Calque affiché"><button data-layer="archi" aria-pressed="${!EL}">Pièces</button><button data-layer="elec" aria-label="Électricité" aria-pressed="${S.layer==='elec'}">${IC.bolt}<span class="lbl">Électricité</span></button><button data-layer="plomb" aria-label="Plomberie" aria-pressed="${PL()}">${IC.drop}<span class="lbl">Plomberie</span></button></div><div class="grp phg" role="group" aria-label="État de la maison" title="Deux versions du même plan. Aujourd'hui (l'existant) : la maison telle qu'elle est. Après travaux (le projet) : ce que vous allez créer (rouge) ou démolir (jaune). Le dossier de mairie compare les deux."><button data-phase="existant" aria-pressed="${phase()==='existant'}">Aujourd'hui</button><button data-phase="projet" aria-pressed="${phase()==='projet'}">Après travaux</button><button class="tip" data-tip="phase" aria-label="Aujourd'hui et Après travaux : qu'est-ce que c'est ?">?</button></div>`;
   const wk=S.tool==='wall'&&!S.ro&&!EL?`<div class="tz-okp"><div class="grp okp wk" role="group" aria-label="Type de mur">${Object.entries(WT).map(([k,w])=>`<button data-wkind="${k}" aria-pressed="${(S.wallKind||'cloison')===k}" title="Tracer : ${w.n.toLowerCase()}"><i class="wsw ${k}"></i>${w.n}</button>`).join('')}<button class="tip" data-tip="porteur" aria-label="Mur porteur ou cloison : quelle différence ?">?</button>${V.wc?`<label class="wlen" title="Tapez la longueur du prochain trait puis Entrée"><input data-wlen type="text" inputmode="decimal" enterkeyhint="done" placeholder="${fmtN(2.5)}" aria-label="Longueur du trait en ${UNITS[unit()].n.toLowerCase()}" autocomplete="off"><span>${unit()}</span></label>`:''}</div></div>`:'';
@@ -160,6 +163,10 @@ function drawTools(){
   t.innerHTML=`${lvlStack(`<button data-v3="all" aria-pressed="${!v3set().length}" title="Afficher tous les niveaux" class="all"><span class="ln">Toute la maison</span><span class="ls">Tout</span></button>${L.slice().reverse().map(l=>`<button data-v3="${esc(l.id)}" aria-pressed="${v3set().includes(l.id)}"${l.ground?' class="gnd"':''} title="${esc(l.n)}">${lname(l.n)}</button>`).join('')}`,false)}
   ${legend()}<div class="tz-top">${(()=>{const b=`${v3set().length!==1?`<button data-ex aria-pressed="${S.explode}" title="Écarte les étages pour voir chaque niveau">Vue éclatée</button>`:''}${v3set().length&&!N3()?`<button data-det aria-pressed="${!!S.detail}" title="Murs en transparence, portes, fenêtres et structure (IPN, poteaux). Désactivé : vue simple, sans détails.">Détails</button>`:''}${N3()?'':`<button data-col aria-pressed="${S.color!=='type'}" title="Afficher sur chaque pièce le repère de ses travaux : plot (à venir), panneau (en travaux), drapeau (terminée)">Repères travaux</button>`}${S.view3==='all'&&!S.explode&&!N3()?`<button data-roof aria-pressed="${S.roof}">Toit</button>`:''}${N3()?'':`<button data-walk="" title="Se promener dans la maison à hauteur d'yeux (pièce sélectionnée, sinon la plus grande du rez-de-chaussée)">Visite</button>`}`;return b?`<div class="grp" role="group" aria-label="Affichage">${b}</div>`:''})()}
   <div class="grp" role="group" aria-label="Réseaux"><button data-n3="e" title="Afficher le réseau électrique" aria-label="Électricité" aria-pressed="${S.n3.e}">${IC.bolt}<span class="lbl">Électricité</span></button><button data-n3="p" title="Afficher la plomberie" aria-label="Plomberie" aria-pressed="${S.n3.p}">${IC.drop}<span class="lbl">Plomberie</span></button>${S.n3.e?`<button data-pnt title="Montrer phase, neutre et terre dans tous les câbles" aria-pressed="${!!S.pnt}"><span class="pnt"><i style="background:#b03a2e"></i><i style="background:#1f6fd1"></i><i style="background:repeating-linear-gradient(90deg,#2e9d3a 0 3px,#f2d024 3px 6px)"></i></span><span class="lbl">Conducteurs</span></button>`:''}</div></div>`;
+  // rotation et zoom sans souris ni doigt (audit passe 4, Q68) ; au téléphone, le doigt suffit et la place manque
+  if(!S.phone&&Object.keys(C.rooms).length)t.insertAdjacentHTML('beforeend',`<div class="tz-zoom tz-v3"><div class="grp vert" role="group" aria-label="Tourner et zoomer la vue 3D"><button data-v3d="left" aria-label="Tourner la vue vers la gauche" title="Tourner vers la gauche (←)">${ROT(1)}</button><button data-v3d="right" aria-label="Tourner la vue vers la droite" title="Tourner vers la droite (→)">${ROT(-1)}</button><button data-v3d="in" aria-label="Zoomer" title="Zoomer (+)">+</button><button data-v3d="fit" aria-label="Voir toute la maison" title="Voir toute la maison (Origine)" class="zfit">Tout</button><button data-v3d="out" aria-label="Dézoomer" title="Dézoomer (−)">−</button></div></div>`);
+  // les boutons de la vue restent au-dessus de la légende, même sur deux lignes
+  {const z=t.querySelector('.tz-v3'),lg=t.querySelector('.lgb');if(z&&lg)z.style.bottom=t.getBoundingClientRect().bottom-lg.getBoundingClientRect().top+10+'px'}
   if(S.walk)t.innerHTML=walkBar();
   $('#hint').innerHTML='';
   // la liste dépliée ne doit pas sortir de la vue : on la limite à la place au-dessus de la barre (elle défile au-delà)
@@ -223,6 +230,7 @@ $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!
  else if(d.v3){// un clic sur un niveau n'affiche que lui ; les clics suivants en ajoutent ou en retirent
   let s=v3set();if(d.v3==='all')s=[];else if(!s.length)s=[d.v3];else if(s.includes(d.v3)){if(s.length>1)s=s.filter(x=>x!==d.v3)}else s=[...s,d.v3];
   S.view3=s.length?s:'all';toolsUI();build3(true)}
+ else if(d.v3d)view3(d.v3d);
  else if(d.ex!==undefined){S.explode=!S.explode;toolsUI();build3(true)}
  else if(d.det!==undefined){S.detail=!S.detail;toolsUI();build3()}
  else if(d.col!==undefined){S.color=S.color==='type'?'state':'type';toolsUI();build3()}
