@@ -5,3 +5,5 @@
 .rt button:disabled,.seg3 button:disabled,.del:disabled{cursor:not-allowed}
 .rt button:disabled:not([aria-pressed=true]),.seg3 button:disabled:not([aria-pressed=true]),.del:disabled{opacity:.5}
 select.f:disabled,textarea.f:disabled,button.sx:disabled{background:var(--soft,#f3f1ec);color:var(--mute,#777);cursor:not-allowed}
+.pay .px:disabled,.pdv .px:disabled{opacity:.4;cursor:not-allowed}
+button.sx:disabled{opacity:1}

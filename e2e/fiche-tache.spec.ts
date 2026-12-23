@@ -160,6 +160,25 @@ test.describe('Q6 : la saisie n\'est jamais interrompue', () => {
     expect(pertes).toEqual([]);
   });
 
+  test('Dossier : Tab de champ en champ dans le formulaire du cerfa', async ({ page }) => {
+    await exemple(page);
+    await page.click('nav [data-go=dossier]');
+    await page.locator('details:has([data-dpd=nom])').first().evaluate((d: HTMLDetailsElement) => { d.open = true; });
+    await page.locator('[data-dpd=nom]').focus();
+    await page.keyboard.type('Martin');
+    await page.keyboard.press('Tab'); await page.waitForTimeout(300);
+    await expect(page.locator('[data-dpd=prenom]')).toBeFocused();
+    await page.keyboard.type('Zoé');
+    await page.keyboard.press('Tab'); await page.waitForTimeout(300);
+    await expect(page.locator('[data-dpd=naiss]')).toBeFocused();
+    await page.keyboard.type('05171985', { delay: 40 });
+    await page.locator('[data-dpd=ncom]').focus(); await page.waitForTimeout(300);
+    await expect(page.locator('[data-dpd=ncom]')).toBeFocused();
+    await expect(page.locator('[data-dpd=nom]')).toHaveValue('Martin');
+    await expect(page.locator('[data-dpd=prenom]')).toHaveValue('Zoé');
+    await expect(page.locator('[data-dpd=naiss]')).toHaveValue('1985-05-17');
+  });
+
   test('sur le plan, les raccourcis marchent encore après Entrée dans un champ', async ({ page }) => {
     await exemple(page);
     await page.click('nav [data-go=plan]');

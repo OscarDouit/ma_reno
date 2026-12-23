@@ -312,6 +312,8 @@ export function sheet(){
  V.sheetDirty=V.own=V.force=false;
  const sc=$('#sc'),k=mark(sc,a),keep=same&&S.v.k!=='dossier'?drafts(sc,V.added):null;V.added=null;
  drawSheet();VK=vkey();if(keep)keep();refocus(sc,k,same);
+ // le Dossier range ses sections juste après le dessin (mountToc), ce qui ferait perdre le focus
+ if(k&&S.v.k==='dossier')setTimeout(()=>{const b=document.activeElement;if(!b||b===document.body)refocus(sc,k,same)},0);
 }
 export function safeSheet(){if(V.chg){V.sheetDirty=V.own=true;return}if(V.sheetPress||hold()){V.sheetDirty=true;return}sheet()}
 
