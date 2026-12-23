@@ -7,7 +7,7 @@
 import { pillL } from './phase';
 import { inState, isStr, keepAsDemol, sPh } from './phase';
 import { back, renderAll, sheet } from './panels';
-import { commit, del, put, toast } from './save';
+import { commit, del, moved, put, toast } from './save';
 import { beamRule } from './rules';
 import { $, C, S, axSides, elevs, esc, fromU, levels, lvlName, mm, r3, roomsOf, toU, uid, unit, ust } from './state';
 import { drawPlan } from './plan';
@@ -106,7 +106,7 @@ export function placeItem(p, u) {
 const nm = s => isStruct(s) ? structName(s) : 'Escalier';
 export function delItem(id) { const s = C.items[id]; if (!s) return; if (S.v.k === 'item') S.v = { k: 'home' }; if (isStr(s) && keepAsDemol(s)) { commit(`${nm(s)} : à déposer (en jaune)`, () => put('items', { ...s, ph: 'demol' })); return } commit(`${nm(s)} supprimé${s.kind === 'poutre' && !/^IP|^HE/.test(nm(s)) ? 'e' : ''}`, () => del('items', id)) }
 export function rotItem(id, to) { const s = C.items[id]; if (!s || !isStair(s)) return; const r = to === undefined ? (normRot(s.rot) + 90) % 360 : normRot(to); if (r !== normRot(s.rot)) commit('Escalier tourné', () => put('items', { ...s, rot: r })) }
-export function moveItem(id, dx, dy) { const s = C.items[id]; if (s) commit('', () => put('items', isStruct(s) ? sMove(s, dx, dy) : { ...s, x: r3(s.x + dx), y: r3(s.y + dy) })) }
+export function moveItem(id, dx, dy) { const s = C.items[id]; if (s) commit('', () => put('items', isStruct(s) ? sMove(s, dx, dy) : { ...s, x: r3(s.x + dx), y: r3(s.y + dy) }), { g: id, say: moved(`${nm(s)} déplacé${s.kind === 'poutre' && !/^IP|^HE/.test(nm(s)) ? 'e' : ''}`) }) }
 
 export function iDragStart(id, p, end) { const s = C.items[id]; return s ? { mode: 'imove', id, o: { ...s }, r: { ...s }, p, end, moved: false } : null }
 export function iDragMove(d, p, u) {

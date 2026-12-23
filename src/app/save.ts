@@ -2,7 +2,7 @@
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { platform } from '../platform/platform';
 import { renderAll, safeSheet } from './panels';
-import { $, C, S, esc, eur } from './state';
+import { $, C, S, esc, eur, mm } from './state';
 import { V } from './vars';
 import { mode } from '../account/session';
 import { acted } from './hint';
@@ -105,7 +105,26 @@ export function put(col,o){if(!canW(col))return;const before=col==='meta'?C.meta
  if(col==='meta'){C.meta=o;wq('meta/house',o)}else{C[col][o.id]=o;wq(col+'/'+o.id,o)}}
 export function del(col,id){if(!canW(col))return;const before=C[col][id];if(!before)return;V.ops&&V.ops.push({col,id,before:clone(before),after:null});delete C[col][id];wq(col+'/'+id,null)}
 export const redoSt=[];
-export function commit(msg,fn){V.ops=[];fn();const did=V.ops.length;if(did){hist.push(V.ops);if(hist.length>80)hist.shift();redoSt.length=0}V.ops=null;renderAll();if(msg)toast(msg+(did&&online()&&(navigator.onLine===false||V.cut)?' · gardé sur cet appareil, envoi au retour du réseau':''));if(did)acted()}
+/** Enregistre une action, annulable d'un bloc. Chaque entrée d'historique garde son nom (audit passe 4, Q11).
+    g : appuis rapprochés du même geste (flèches), réunis en une seule entrée · label : nom si l'action n'a pas de message
+    say(avant, après) : message calculé sur l'ensemble du groupe. */
+export function commit(msg,fn,{g=null,label='',say=null}={}){V.ops=[];fn();const o=V.ops,did=o.length;V.ops=null;
+ if(did){let h=hist[hist.length-1];const now=Date.now();
+  // (si l'autre a écrit entre deux appuis, on ouvre une autre entrée : annuler ne doit pas défaire son travail)
+  if(g&&h&&h.g===g&&now-h.at<800&&o.every(x=>h.every(z=>z.col!==x.col||z.id!==x.id||same(z.after,x.before)))){for(const x of o){const y=h.find(z=>z.col===x.col&&z.id===x.id);if(y)y.after=x.after;else h.push(x)}}
+  else{hist.push(h=o);if(hist.length>80)hist.shift();redoSt.length=0}
+  h.g=g;h.at=now;if(say)msg=say(h[0].before,h[0].after);h.msg=msg||label;
+  // revenu au point de départ : rien à annuler
+  if(g&&h.every(x=>same(x.before,x.after))){hist.pop();msg=''}
+  else if(!msg){V.unnamed=h;queueMicrotask(()=>V.unnamed=null)}
+  // un ancien message ne propose plus d'annuler autre chose que ce qu'il dit
+  if(!msg&&!$('#undo').hidden)hideToast()}
+ renderAll();if(msg)toast(msg+(did&&online()&&(navigator.onLine===false||V.cut)?' · gardé sur cet appareil, envoi au retour du réseau':''),did>0);if(did)acted()}
+/** Message d'un déplacement aux flèches : « Pièce déplacée de 30 cm ». */
+export const moved=n=>(a,b)=>{const P=o=>o.a||[o.x,o.y],[x,y]=P(a),[u,v]=P(b);return`${n} de ${mm(Math.hypot(u-x,v-y))}`};
+const KIND={rooms:['Pièce','e'],tasks:['Tâche','e'],openings:['Ouverture','e'],elec:['Appareil',''],plomb:['Appareil',''],circuits:['Circuit',''],walls:['Mur',''],items:['Élément',''],levels:['Niveau','']};
+/** Nom d'une entrée d'historique : son message sans les précisions, sinon ce qu'elle a changé. */
+const titleOf=h=>{if(h.msg)return h.msg.split(' · ')[0];const o=h[0],k=KIND[o.col];return k?`${k[0]} ${o.before?o.after?'modifié':'supprimé':'ajouté'}${k[1]}`:'Réglage modifié'};
 /** Prépare l'annulation d'une liste d'opérations, sans rien écrire : seuls les champs que cette action a changés
     reprennent leur valeur d'avant, et le travail de l'autre reste (audit passe 4, Q4).
     conf : ce que l'autre a changé au même endroit depuis · gone : éléments que l'autre a supprimés. */
@@ -122,7 +141,9 @@ function plan(o,choix){const now=new Map(),inv=[],conf=[],gone=[],multi=online()
 function step(from,to,choix){const o=from[from.length-1];if(!o)return;const p=plan(o,choix||'mien');
  if(p.conf.length&&!choix)return askUndo(p.conf,from===hist,c=>{if(from[from.length-1]===o)step(from,to,c)});
  from.pop();for(const[path,d]of p.now){const[c,i]=cut(path);if(c==='meta')C.meta=clone(d);else if(d)C[c][i]=clone(d);else delete C[c][i];wq(path,d)}
- if(p.inv.length)to.push(p.inv);after();
+ for(const L of[hist,redoSt])if(L.length)L[L.length-1].at=0;// la suite ne se regroupe pas avec ce qui précède
+ const told=p.inv.length&&!p.gone.length;if(p.inv.length){p.inv.msg=titleOf(o);to.push(p.inv)}after(told);
+ if(told)toast(`${from===hist?'Annulé':'Rétabli'} : ${p.inv.msg}`,from===hist?'redo':true);
  if(p.gone.length)toast(`« ${nameOf(p.gone[0])} » a été supprimé entre-temps par une autre personne : rien à annuler ici`,false)}
 const nameOf=d=>d&&(d.t||d.n||d.name)||'Cet élément';
 const FIELD={tasks:{t:'le nom',b:'le budget prévu',s:'le montant payé',a:"l'artisan",d:'la date de début',w:'la durée',st:"l'état",pay:'les paiements',dv:'les devis',rooms:'les pièces',lot:'le lot',notes:'les notes'},
@@ -140,15 +161,21 @@ function askUndo(conf,und,go){document.getElementById('undoask')?.remove();const
  addEventListener('keydown',key,true);
  p.querySelector('[data-undokeep]').onclick=()=>{close();go('autre')};p.querySelector('[data-undoforce]').onclick=()=>{close();go('mien')};
  document.body.append(p);p.querySelector('[data-undokeep]').focus()}
-function after(){if(S.v.k==='task'&&!C.tasks[S.v.id])S.v={k:'home'};renderAll();$('#toast').classList.remove('on')}
+function after(told){if(S.v.k==='task'&&!C.tasks[S.v.id])S.v={k:'home'};renderAll();if(!told)hideToast()}
 export function undo(){step(hist,redoSt)}
 export function redo(){step(redoSt,hist)}
 /** Boutons Annuler / Rétablir de l'en-tête (appelé à chaque rendu). */
-export function histUi(){const h=document.getElementById('hist');if(!h)return;h.hidden=!!S.ro&&!S.art||!S.ready;
- document.getElementById('hundo').disabled=!hist.length;document.getElementById('hredo').disabled=!redoSt.length}
+export function histUi(){const h=document.getElementById('hist');if(!h)return;h.hidden=!!S.ro&&!S.art||!S.ready;const a=document.activeElement;
+ for(const[id,L,n,k]of[['hundo',hist,'Annuler','Ctrl+Z'],['hredo',redoSt,'Rétablir','Ctrl+Y']]){const b=document.getElementById(id),t=L.length?`${n} : ${titleOf(L[L.length-1])}`:n;b.disabled=!L.length;b.title=`${t} (${k})`;b.setAttribute('aria-label',t)}
+ if(a&&h.contains(a)&&a.disabled)toHist()}
+/** Le bouton qui avait le focus disparaît ou s'éteint : le focus passe à « Annuler » ou « Rétablir », sinon au plan. */
+function toHist(){(h=>h||$('#plan'))(document.querySelector('#hist:not([hidden]) button:enabled')).focus({preventScroll:true})}
+function hideToast(){const had=$('#toast').contains(document.activeElement);$('#toast').classList.remove('on');if(had)toHist()}
 V.tt=undefined;const TOAST_MS=9000;
-/** Message d'action : 9 s, en pause tant que la souris ou le clavier est dessus. */
-export function toast(m,u=true){$('#tmsg').textContent=m;$('#undo').hidden=!u;$('#toast').classList.add('on');V.tAt=Date.now();placeToast();armToast()}
+/** Message d'action : 9 s, en pause tant que la souris ou le clavier est dessus.
+    u : true = bouton « Annuler », 'redo' = bouton « Rétablir », false = aucun. Le bouton est lié à l'entrée d'historique du moment. */
+export function toast(m,u:any=true){const b=$('#undo'),had=document.activeElement===b;if(u===true&&V.unnamed)V.unnamed.msg=m;
+ V.tFor=u?(u==='redo'?redoSt:hist).at(-1):null;V.tRedo=u==='redo';$('#tmsg').textContent=m;b.textContent=V.tRedo?'Rétablir':'Annuler';b.hidden=!V.tFor;if(had&&b.hidden)toHist();$('#toast').classList.add('on');V.tAt=Date.now();placeToast();armToast()}
 /** Place le message au-dessus de la barre d'outils (et de toute sous-barre ouverte), centré sur la zone de travail ;
     sur les pages pleine largeur, en bas à droite (audit passe 2, N6). Téléphone et tablette en portrait : règles CSS. */
 export function placeToast(){const t=$('#toast');if(!t.classList.contains('on'))return;t.style.left=t.style.bottom=t.style.right=t.style.top=t.style.maxWidth='';t.classList.remove('wtoast');
@@ -189,7 +216,7 @@ export async function connect(){
 }
 
 export function init(){
-$('#undo').onclick=undo;$('#hundo').onclick=undo;$('#hredo').onclick=redo;
+$('#undo').onclick=()=>{const o=V.tFor;if(o&&V.tRedo&&redoSt.at(-1)===o)redo();else if(o&&!V.tRedo&&hist.at(-1)===o)undo();else hideToast()};$('#hundo').onclick=undo;$('#hredo').onclick=redo;
 $('#svst').onclick=e=>{e.stopPropagation();svPop()};
 addEventListener('online',()=>{V.cut=false;if(pend.size)flush();svState('ok')});addEventListener('offline',()=>{dated();svState('offline')});addEventListener('mareno-session',()=>{if(pend.size)flush()});
 // date de la copie : dernier moment où la page était à jour

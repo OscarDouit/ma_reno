@@ -14,7 +14,7 @@ import { busy, navCur } from './loader';
 import { drawPlan, fitPlan, onPlan, panBy, zoomAt } from './plan';
 import { DC, NET, PK, PL, pPos, pdevs } from './plomb';
 import { GRID, NXT, TODAY, TYPES } from './ref';
-import { clone, commit, del, put, toast, undo, redo, wq } from './save';
+import { clone, commit, del, moved, put, toast, undo, redo, wq } from './save';
 import { build3, selectRoom } from './scene3d';
 import { $, BLOBS, C, CAP, DEFMETA, S, fu, fromU, eur, levels, meta, pd, r3, roomsOf, uid, ymd } from './state';
 import { addLevel, delLevel, toolsUI } from './tools';
@@ -163,7 +163,7 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
  if(e.key==='Escape'&&S.v.k!=='home'&&!['planning','budget','dossier'].includes(S.v.k)){backTo();return}
  if(S.mode==='plan'&&NET()&&S.selD&&C[DC()][S.selD]&&!S.ro){const q=C[DC()][S.selD],col=DC();
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();S.selD=null;S.v={k:'home'};commit('Appareil supprimé',()=>del(col,q.id));return}
-  const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:GRID;if(mv){e.preventDefault();commit('',()=>put(col,{...q,x:r3(q.x+mv[0]*st),y:r3(q.y+mv[1]*st)}));return}}
+  const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:GRID;if(mv){e.preventDefault();commit('',()=>put(col,{...q,x:r3(q.x+mv[0]*st),y:r3(q.y+mv[1]*st)}),{g:col+q.id,say:moved('Appareil déplacé')});return}}
  if(S.mode==='plan'&&!NET()&&S.selW&&C.walls[S.selW]&&!S.ro&&(e.key==='Delete'||e.key==='Backspace')){e.preventDefault();delWall(S.selW);return}
  if(S.mode==='plan'&&!NET()&&selItem()&&!S.ro){const id=selItem();
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();delItem(id);return}
@@ -171,11 +171,11 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
  if(S.mode==='plan'&&S.selO&&C.openings[S.selO]&&!S.ro){const o=C.openings[S.selO];
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();S.selO=null;S.v={k:'home'};commit(...delOp(o));return}
   const mv={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key],ok=o.dir==='h'?/Left|Right/.test(e.key):/Up|Down/.test(e.key);
-  if(mv&&ok){e.preventDefault();const st=(e.shiftKey?.1:.01)*mv;commit('',()=>put('openings',o.dir==='h'?{...o,x:r3(o.x+st)}:{...o,y:r3(o.y+st)}));return}}
+  if(mv&&ok){e.preventDefault();const st=(e.shiftKey?.1:.01)*mv;commit('',()=>put('openings',o.dir==='h'?{...o,x:r3(o.x+st)}:{...o,y:r3(o.y+st)}),{g:o.id,say:moved('Ouverture déplacée')});return}}
  if(S.mode==='plan'&&S.sel&&C.rooms[S.sel]&&!S.ro){
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();delRoom(S.sel)}
   const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:.01;
-  if(mv){e.preventDefault();const r=C.rooms[S.sel];commit('',()=>put('rooms',{...r,x:r3(r.x+mv[0]*st),y:r3(r.y+mv[1]*st)}))}}
+  if(mv){e.preventDefault();const r=C.rooms[S.sel];commit('',()=>put('rooms',{...r,x:r3(r.x+mv[0]*st),y:r3(r.y+mv[1]*st)}),{g:r.id,say:moved('Pièce déplacée')})}}
  if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&(e.key==='+'||e.key==='='))zoomAt(1.4);if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&e.key==='-')zoomAt(1/1.4)});
 document.addEventListener('click',e=>{
  const g=e.target.closest('[data-go],[data-task],[data-cyc],[data-new],[data-back],[data-st],[data-rt],[data-dv],[data-del],[data-room],[data-start],[data-startcal],[data-stepshide],[data-sample],[data-addup],[data-adddown],[data-copybelow],[data-picktool],[data-shbelow],[data-shrect],[data-shclear],[data-shroom],[data-shfreeze],[data-lvlgo],[data-lvldel],[data-lvldel2],[data-rdel],[data-dup],[data-editplan],[data-wipe],[data-wipe2],[data-dvadd],[data-aiadd],[data-calque],[data-tool2],[data-calok],[data-bghide],[data-bgdel],[data-bgdel2],[data-detect],[data-detstop],[data-adj],[data-okind],[data-oflip],[data-devk],[data-etab],[data-emat],[data-circ],[data-dst],[data-ddup],[data-ddel],[data-cfocus],[data-cdel],[data-cdel2],[data-csug],[data-idt],[data-eauto],[data-gotoelec],[data-pk],[data-pdev],[data-gotoplomb],[data-pmat],[data-oside],[data-opush],[data-ohinge],[data-oview],[data-ocenter],[data-ocorner],[data-odel],[data-odup],[data-pdev3]');

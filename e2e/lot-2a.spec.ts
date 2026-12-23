@@ -1,4 +1,5 @@
-import { test, expect, type Browser, type Page } from '@playwright/test';
+import type { Browser, Page } from '@playwright/test';
+import { test, expect } from './base-simulee';
 import { erreurs, exemple } from './outils';
 
 // Lot 2A (audit passe 4) : gestes sûrs sur le plan. Q10 Échap, Q13 doigt, Q14 focus, Q11 annuler, Q55 vue stable.
@@ -235,5 +236,94 @@ test.describe('Q14 : les touches du plan', () => {
     await tirer(page, x, y, x + 70, y + 50);
     await page.keyboard.press('Escape'); await page.mouse.up();
     await expect(page.locator('#hundo')).toBeDisabled();
+  });
+});
+
+test.describe('Q11 : « Annuler » dit vrai', () => {
+  test('supprimer une pièce, en décaler une autre : le message suit', async ({ page }) => {
+    await plan(page);
+    const n = await pieces(page);
+    await choisir(page, 'Terrasse');
+    await page.keyboard.press('Delete');
+    await expect(msg(page)).toHaveText('Pièce supprimée');
+    await choisir(page, 'Cuisine');
+    const avant = await place(page, 'Cuisine');
+    await page.keyboard.press('ArrowRight');
+    await expect(msg(page)).toContainText('Pièce déplacée de 1');
+    await page.click('#undo');
+    expect(await place(page, 'Cuisine')).toEqual(avant);
+    await expect(msg(page)).toHaveText(/^Annulé : Pièce déplacée/);
+    await expect(page.locator('#undo')).toHaveText('Rétablir');
+    await expect(page.locator('#undo')).toBeFocused();
+    await page.keyboard.press('Enter');
+    expect(await place(page, 'Cuisine')).not.toEqual(avant);
+    await expect(msg(page)).toHaveText(/^Rétabli : Pièce déplacée/);
+    await expect(page.locator('#undo')).toHaveText('Annuler');
+    // la suppression est toujours là, à son tour
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#hundo')).toHaveAttribute('title', /Annuler : Pièce supprimée/);
+    await page.click('#hundo');
+    await expect(page.locator('#plan [data-room]')).toHaveCount(n);
+    // plus rien à annuler : le focus ne se perd pas
+    await expect(page.locator('#hredo')).toBeFocused();
+  });
+
+  test('un message ne survit pas à une action sans message', async ({ page }) => {
+    await plan(page);
+    await choisir(page, 'Terrasse');
+    await page.keyboard.press('Delete');
+    await expect(msg(page)).toHaveText('Pièce supprimée');
+    await page.keyboard.press('a');
+    await page.locator('#dimpop [name=w]').fill('200'); await page.locator('#dimpop [name=d]').fill('200');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#rqpop')).toBeVisible();
+    await expect(page.locator('#toast')).not.toHaveClass(/on/);
+    await page.locator('[data-rqno]').click();
+    await expect(page.locator('#plan')).toBeFocused();
+    await page.keyboard.press('Control+z');
+    await expect(msg(page)).toHaveText('Annulé : Pièce ajoutée');
+  });
+
+  test('des flèches rapprochées font une seule annulation, une pause en ouvre une autre', async ({ page }) => {
+    await plan(page);
+    await choisir(page, 'Terrasse');
+    const avant = await place(page, 'Terrasse');
+    for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+ArrowDown');
+    await expect(msg(page)).toHaveText(/Pièce déplacée de 50\scm/);
+    const milieu = await place(page, 'Terrasse');
+    await page.waitForTimeout(900);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Control+z');
+    expect(await place(page, 'Terrasse')).toEqual(milieu);
+    await page.keyboard.press('Control+z');
+    expect(await place(page, 'Terrasse')).toEqual(avant);
+    await expect(page.locator('#hundo')).toBeDisabled();
+    await page.keyboard.press('Control+y');
+    expect(await place(page, 'Terrasse')).toEqual(milieu);
+    // ouverture et escalier : même règle
+    for (const sel of ['[data-open=o-ex0]', '[data-item=i-ex0]']) {
+      await page.mouse.click(...centre((await page.locator('#plan ' + sel).boundingBox())!));
+      for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+      await expect(msg(page)).toHaveText(/déplacée? de 4\scm/);
+      await page.keyboard.press('Control+z');
+      await expect(page.locator('#hundo')).toHaveAttribute('title', /Pièce déplacée/);
+    }
+  });
+});
+
+test.describe('Q11 : à deux', () => {
+  test('l\'autre renomme la pièce entre deux flèches : annuler ne défait que mes déplacements', async ({ base, browser }) => {
+    const page = await (await base.contexte(browser, 'coproprietaire', { viewport: { width: 1440, height: 900 } })).newPage();
+    await page.goto(base.url);
+    await page.click('nav [data-go=plan]');
+    await page.locator('#plan [data-room]', { hasText: 'Chambre' }).click();
+    await expect(page.locator('#r-n')).toHaveValue('Chambre');
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(async () => (await base.doc('rooms', 'r-chambre'))!.y).not.toBe(4);
+    await base.ecrire('proprietaire', 'rooms', 'r-chambre', { ...(await base.doc('rooms', 'r-chambre')), n: 'Chambre de Zoé' });
+    await expect(page.locator('#plan')).toContainText('Chambre de Zoé');
+    await page.keyboard.press('ArrowDown');
+    while (await page.locator('#hundo').isEnabled()) await page.keyboard.press('Control+z');
+    await expect.poll(async () => base.doc('rooms', 'r-chambre')).toMatchObject({ y: 4, n: 'Chambre de Zoé' });
   });
 });
