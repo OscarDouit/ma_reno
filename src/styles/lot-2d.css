@@ -7,6 +7,8 @@
 }
 .pleg.bas{top:72px;max-height:calc(100% - 250px)}
 .tip[hidden]{display:none}
+/* l'aide laisse passer les gestes vers le plan : seul son « i » se touche */
+.hintx{pointer-events:none}.hintx .hi{pointer-events:auto}
 
 /* Q28 : contraste élevé de Windows. Le système retire les fonds et les ombres : traits et couleurs du système à la place. */
 @media(forced-colors:active){
@@ -24,6 +26,7 @@
  .grp,.lvls,.lgb,.hintx,.scrub,.dispm,.tmenu{border:1px solid CanvasText}
  button[aria-pressed=true],[aria-checked=true],[role=tab][aria-selected=true]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}
  button[aria-pressed=true] :is(b,small,span){color:HighlightText}
+ nav button{border-color:Canvas}
  nav button[aria-current=true]{border-bottom-color:Highlight}
  .ptabs button[aria-current=true]{outline:2px solid Highlight;outline-offset:-2px}
  .dvr.on .ck{forced-color-adjust:none;background:Highlight;border-color:Highlight}
