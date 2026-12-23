@@ -19,7 +19,7 @@ import { ADRESSE_FICTIVE, CLE_FICTIVE, CLE_SECRETE_FICTIVE } from './preparation
 // Imités et non réels : mots de passe, jetons, stockage des fichiers. Pas servis : e-mails et fonctions de api/ ;
 // base.requeteServeur(…) répond à une fonction de api/ exécutée dans le test (exemple : e2e/lot-3e.spec.ts).
 
-export type Compte = 'proprietaire' | 'coproprietaire' | 'artisan' | 'lecteur';
+export type Compte = 'proprietaire' | 'coproprietaire' | 'maitre_oeuvre' | 'artisan' | 'lecteur';
 export type Json = Record<string, any>;
 export const MOT_DE_PASSE = 'mot-de-passe-fictif';
 export const COMPTES: Record<Compte, { id: string; email: string }> = {
@@ -27,6 +27,7 @@ export const COMPTES: Record<Compte, { id: string; email: string }> = {
   coproprietaire: { id: '10000000-0000-4000-8000-000000000002', email: 'karim@exemple.fr' },
   artisan: { id: '10000000-0000-4000-8000-000000000003', email: 'thierry@exemple.fr' },
   lecteur: { id: '10000000-0000-4000-8000-000000000004', email: 'sophie@exemple.fr' },
+  maitre_oeuvre: { id: '10000000-0000-4000-8000-000000000005', email: 'nadia@exemple.fr' },
 };
 export const MAISON = { id: '20000000-0000-4000-8000-000000000001', nom: 'Maison des Lilas' };
 
@@ -45,7 +46,7 @@ export const CONTENU: Record<string, Json[]> = {
   ],
   tasks: [
     { id: 't-demol', t: 'Démolition des cloisons', lot: 'demol', rooms: ['r-sejour'], d: '2026-09-07', w: 2, b: 2000, s: 2000, st: 'done', a: 'Nous-mêmes' },
-    { id: 't-elec', t: 'Électricité du séjour', lot: 'elec', rooms: ['r-sejour', 'r-cuisine'], d: '2026-12-14', w: 4, b: 5000, s: 1500, st: 'todo', a: 'Élec Exemple',
+    { id: 't-elec', t: 'Électricité du séjour', lot: 'elec', rooms: ['r-sejour', 'r-cuisine'], d: '2026-12-14', w: 4, b: 5000, s: 1500, st: 'todo', a: 'Élec Exemple', mb: '10000000-0000-4000-8000-000000000003', // confiée à l'artisan
       pay: [{ id: 'p-acompte', n: 'Acompte', m: 1500, d: '2026-12-01', p: true, pd: '2026-12-01' }, { id: 'p-solde', n: 'Solde', m: 3500, d: '2027-02-01', p: false }] },
     { id: 't-peint', t: 'Peinture', lot: 'peint', rooms: ['r-chambre'], d: '2027-03-01', w: 2, b: 1200, s: 0, st: 'todo', a: '' },
   ],
@@ -136,7 +137,7 @@ export class BaseSimulee {
     for (const r of cols.rows) b.colonnes.set(r.t + '.' + r.c, r.ty);
     for (const c of Object.values(COMPTES)) await b.creerCompte(c.email, c.id);
     await db.query('insert into public.houses (id, name, created_by) values ($1, $2, $3)', [MAISON.id, MAISON.nom, COMPTES.proprietaire.id]);
-    for (const role of ['coproprietaire', 'artisan', 'lecteur'] as const)
+    for (const role of ['coproprietaire', 'artisan', 'lecteur', ...(jusqua >= '0011' ? ['maitre_oeuvre' as const] : [])] as const)
       await db.query('insert into public.members (house_id, user_id, role, email) values ($1, $2, $3, $4)', [MAISON.id, COMPTES[role].id, role, COMPTES[role].email]);
     for (const [coll, docs] of Object.entries(contenu))
       for (const { id, ...d } of docs)
