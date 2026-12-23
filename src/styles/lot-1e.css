@@ -42,4 +42,10 @@
 .cfyn input:checked+span{background:var(--ink);color:var(--paper)}
 .cfyn input:focus-visible+span{outline:3px solid var(--acc);outline-offset:1px}
 .cfyn input:disabled{cursor:default}
-@media(max-width:700px){.cfq{display:block}.cfq legend{float:none;margin-bottom:8px}.cfq .cfyn{display:inline-flex}.cft .cfyn span{min-height:44px}.cfall{flex-wrap:wrap}}
+@media(max-width:700px){.cfq{display:block}.cfq legend{float:none;padding:12px 0 8px}.cfq .cfyn{display:inline-flex}.cft .cfyn span{min-height:44px}.cfall{flex-wrap:wrap}}
+/* Q66 : planches en vrais boutons, déclarant par groupes */
+button.dpm{display:block;width:100%;padding:0;font:inherit;color:inherit;text-align:left}
+button.dpm:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.cfg{border:0;margin:14px 0 0;padding:0;min-width:0}
+.cfg legend{padding:0;font-size:14px;font-weight:700}
+.cfg .fg{margin-top:8px}

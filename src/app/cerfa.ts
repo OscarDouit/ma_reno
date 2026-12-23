@@ -186,13 +186,14 @@ export function vCerfa(F, A, V, P) {
   </div>
   <details class="dpo" data-cfo="dec"${isOpen('dec', true)}><summary>Déclarant<span id="cfdec">${decTxt(miss)}</span></summary>
   <p class="note" style="margin-top:6px">Gardé avec la maison : visible par les personnes avec qui vous la partagez.</p>
-  <div class="fg">${inp('nom', D.nom, 'Nom')}${inp('prenom', D.prenom, 'Prénom')}
-   <label>Date de naissance<input class="f" type="date" data-dpd="naiss" value="${esc(D.naiss)}"${S.ro ? ' disabled' : ''}></label>${inp('ncom', D.ncom, 'Commune de naissance')}
-   ${inp('ndep', D.ndep, 'Département de naissance', ' inputmode="numeric" maxlength="3" placeholder="35"')}${inp('npays', D.npays, 'Pays de naissance')}
-   ${inp('tel', D.tel, 'Téléphone', ' inputmode="tel"')}${inp('email', D.email, 'Adresse électronique', ' type="email" inputmode="email"')}</div>
-  <label class="chkl"><input type="checkbox" data-dpd="mailok"${D.mailok ? ' checked' : ''}${S.ro ? ' disabled' : ''}> Recevoir les réponses de la mairie par voie électronique</label>
+  <fieldset class="cfg"><legend>Identité</legend><div class="fg">${inp('nom', D.nom, 'Nom', ' autocomplete="family-name"')}${inp('prenom', D.prenom, 'Prénom', ' autocomplete="given-name"')}
+   <label>Date de naissance<input class="f" type="date" autocomplete="bday" data-dpd="naiss" value="${esc(D.naiss)}"${S.ro ? ' disabled' : ''}></label>${inp('ncom', D.ncom, 'Commune de naissance')}
+   ${inp('ndep', D.ndep, 'Département de naissance', ' inputmode="numeric" maxlength="3" placeholder="35"')}${inp('npays', D.npays, 'Pays de naissance')}</div></fieldset>
+  <fieldset class="cfg"><legend>Contact</legend><div class="fg">${inp('tel', D.tel, 'Téléphone', ' type="tel" inputmode="tel" autocomplete="tel"')}${inp('email', D.email, 'Adresse électronique', ' type="email" inputmode="email" autocomplete="email"')}</div>
+  <label class="chkl"><input type="checkbox" data-dpd="mailok"${D.mailok ? ' checked' : ''}${S.ro ? ' disabled' : ''}> Recevoir les réponses de la mairie par voie électronique</label></fieldset>
+  <fieldset class="cfg"><legend>Adresse</legend>
   <label class="chkl"><input type="checkbox" data-dpd="same"${D.same ? ' checked' : ''}${S.ro ? ' disabled' : ''}> J'habite à l'adresse du terrain</label>
-  ${D.same && s ? '' : `<div class="fg">${inp('num', D.num, 'Numéro')}${inp('voie', D.voie, 'Voie')}${inp('cp', D.cp, 'Code postal', ' inputmode="numeric" maxlength="5"')}${inp('loc', D.loc, 'Localité')}</div>`}
+  ${D.same && s ? '' : `<div class="fg">${inp('num', D.num, 'Numéro')}${inp('voie', D.voie, 'Voie')}${inp('cp', D.cp, 'Code postal', ' inputmode="numeric" maxlength="5" autocomplete="postal-code"')}${inp('loc', D.loc, 'Localité', ' autocomplete="address-level2"')}</div>`}</fieldset>
   </details>
   <details class="dpo" data-cfo="sit"${isOpen('sit', sitN(D) < T3Q.length)}><summary>Situation juridique du terrain<span id="cfsit">${sitTxt(D)}</span></summary>
   <p class="note" style="margin-top:6px">Indiqué dans l'acte de vente ou par le notaire. En cas de doute, « Je ne sais pas » est accepté.</p>

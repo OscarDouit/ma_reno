@@ -530,9 +530,11 @@ export function dossierSpecs(opt = popt(), D = {}) {
   for (const k of ['dpc7', 'dpc8']) if (D[k]) { const x = photoSheet(k, DA(F)); if (x) out.push({ ...x, ph: 'projet', code: PV[k].c, north: 0 }) }
   return out;
 }
-export function dossierPages(opt = popt(), D = {}) {
+export const dossierPages = (opt = popt(), D = {}) => dossierSheets(opt, D).map(x => x.svg);
+/** Planches du dossier avec leur nom : [{ svg, name }]. */
+export function dossierSheets(opt = popt(), D = {}) {
   const sp = dossierSpecs(opt, D), N = sp.length;
-  return sp.map((x, i) => withPhase(x.ph, () => sheet(x.north === 0 ? { ...opt, north: 0 } : opt, x.sc, i, N, { ...x.p, code: x.code, ph: ['DPC1', 'DPC5', 'DPC6', 'DPC7', 'DPC8'].includes(x.code) ? '' : x.lbl || PH_LBL[x.ph] })));
+  return sp.map((x, i) => { const ph = ['DPC1', 'DPC5', 'DPC6', 'DPC7', 'DPC8'].includes(x.code) ? '' : x.lbl || PH_LBL[x.ph]; return { name: [x.code + ', ' + x.p.title, ph].filter(Boolean).join(', '), svg: withPhase(x.ph, () => sheet(x.north === 0 ? { ...opt, north: 0 } : opt, x.sc, i, N, { ...x.p, code: x.code, ph })) } });
 }
 async function savePdf(svgs, fmt, title, file, after = null) {
   const F = FMT[fmt] || FMT.A3;

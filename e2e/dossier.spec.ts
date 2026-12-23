@@ -97,3 +97,21 @@ test('Q35 : sans réseau ni formulaire gardé, le message dit quoi faire', async
   await dossier(page);
   await expect(page.locator('#cfoff')).toContainText('demande une connexion la première fois');
 });
+
+test('Q66 : planches agrandies au clavier, étapes nommées, remplissage automatique', async ({ page }) => {
+  await dossier(page);
+  const p1 = page.getByRole('button', { name: 'Agrandir la planche 1 : DPC4, Façades, État existant' });
+  await p1.focus();
+  await page.keyboard.press('Enter');
+  await expect(p1).toHaveAttribute('aria-expanded', 'true');
+  await expect(p1).toHaveClass(/big/);
+  await page.keyboard.press('Enter');
+  await expect(p1).toHaveAttribute('aria-expanded', 'false');
+  for (const [k, v] of [['nom', 'family-name'], ['prenom', 'given-name'], ['naiss', 'bday'], ['tel', 'tel'], ['email', 'email']])
+    await expect(page.locator(`[data-dpd=${k}]`)).toHaveAttribute('autocomplete', v);
+  // fenêtre étroite : le nom de l'étape n'est plus écrit, mais reste annoncé
+  await page.setViewportSize({ width: 800, height: 900 });
+  await expect(page.getByRole('link', { name: /^Étape \d+ : Aspect extérieur, terminée$/ })).toBeVisible();
+  const noms = await page.locator('.dst a').evaluateAll((L) => L.map((a) => a.getAttribute('aria-label')));
+  expect(noms.every((n) => /^Étape \d+ : \S/.test(n || ''))).toBe(true);
+});
