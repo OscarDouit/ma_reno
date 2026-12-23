@@ -5,11 +5,15 @@ export type Mode =
   | { kind: 'sample' } // maison d'exemple : bac à sable, régénérée à chaque ouverture
   | { kind: 'house'; house: string; name: string; role: Role; email: string };
 
-export const ROLES: Record<Role, { n: string; d: string }> = {
-  proprietaire: { n: 'Propriétaire', d: 'Modifie tout, gère les membres' },
-  coproprietaire: { n: 'Co-propriétaire', d: 'Modifie tout, peut inviter' },
-  artisan: { n: 'Artisan', d: 'Consulte tout, met à jour le planning' },
-  lecteur: { n: 'Lecteur', d: 'Consulte seulement' },
+/** Chaque rôle, décrit une seule fois (audit passe 4, Q30) : `n` son nom, `d` ce qu'il permet, dit à la personne qui partage,
+    `vous` la même chose dite à la personne concernée (e-mail d'invitation, connexion, partage).
+    Phrases complètes : ne pas coller un nom de rôle derrière « que », « de » ou « pour » (« en tant que artisan »).
+    Lu aussi par la fonction serveur api/share.ts : rien du navigateur ne doit s'exécuter au chargement de ce fichier. */
+export const ROLES: Record<Role, { n: string; d: string; vous: string }> = {
+  proprietaire: { n: 'Propriétaire', d: 'Modifie tout et gère les membres.', vous: 'Vous pouvez tout modifier et gérer les membres.' },
+  coproprietaire: { n: 'Co-propriétaire', d: "Modifie tout et invite d'autres personnes.", vous: "Vous pouvez tout modifier et inviter d'autres personnes." },
+  artisan: { n: 'Artisan', d: "Voit toute la maison, met à jour l'avancement des tâches et note ses dépenses.", vous: "Vous voyez toute la maison, vous mettez à jour l'avancement des tâches et vous notez vos dépenses." },
+  lecteur: { n: 'Lecteur', d: 'Voit tout : plan, 3D, planning et budget.', vous: 'Vous voyez tout, sans rien modifier.' },
 };
 
 let resolve!: (m: Mode) => void;
