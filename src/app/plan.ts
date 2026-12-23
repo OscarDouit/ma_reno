@@ -47,11 +47,14 @@ export function planVB(){
  // (téléphone : seul le bouton du niveau est en haut, rien en bas ; audit passe 2, N10)
  const top=(S.phone?56:110)/H,bot=(S.phone?8:60)/H;h=h/(1-top-bot);y0-=h*top;
  const A=W/H;if(w/h<A){const n=h*A;x0-=(n-w)/2;w=n}else{const n=w/A;y0-=(n-h)/2;h=n}
+ // vue libre : elle garde son échelle quand la maison change d'emprise (Z.k se compte par rapport au cadrage d'ensemble)
+ {const sz=W+'x'+H;if(Z.free&&!S.phone&&Z.fs===sz&&w!==Z.fw)Z.k*=w/Z.fw;Z.fs=sz;Z.fw=w}
+ if(!Z.free&&V.hold&&!sameVB(V.hold,[x0,y0,w,h])){const c=V.hold;Z.free=true;Z.k=w/c[2];Z.cx=c[0]+c[2]/2;Z.cy=c[1]+c[3]/2}
  if(!Z.free){Z.k=1;Z.cx=x0+w/2;Z.cy=y0+h/2;return[x0,y0,w,h]}
  const w2=w/Z.k,h2=h/Z.k;return[Z.cx-w2/2,Z.cy-h2/2,w2,h2];
 }
 export function zoomAt(f,cx,cy){// cx,cy : point (m) qui reste fixe
- const[x0,y0,w,h]=V.vbP,k=Math.min(ZMAX,Math.max(ZMIN,Z.k*f));if(k===Z.k)return;Z.free=true;
+ const[x0,y0,w,h]=V.vbP,k=Math.min(ZMAX,Math.max(ZMIN,Z.k*f));if(k===Z.k)return;Z.free=true;V.soft=cx==null;
  if(cx==null){cx=x0+w/2;cy=y0+h/2}const fx=(cx-x0)/w,fy=(cy-y0)/h,s=Z.k/k;
  Z.cx=cx+(.5-fx)*w*s;Z.cy=cy+(.5-fy)*h*s;Z.k=k;drawPlan();toolsUI()}
 // aimantation : bords des autres pièces (niveau courant et dessous), sinon au centimètre
@@ -64,12 +67,24 @@ export const sx=(v,E)=>{const m=mag(v,E.xs);return m!=null?r3(m):cs(v)},sy=(v,E)
 export function snapMove(o,dx,dy,E){let x=o.x+dx,y=o.y+dy;
  const a=mag(x,E.xs),b=mag(x+o.w,E.xs);x=a!=null?a:b!=null?b-o.w:cs(x);
  const c=mag(y,E.ys),d=mag(y+o.d,E.ys);y=c!=null?c:d!=null?d-o.d:cs(y);return{x:r3(x),y:r3(y)}}
-/** Après le tracé d'une pièce : on garde la vue telle quelle si la maison y tient encore,
-    au lieu de la recadrer d'office (audit passe 2, N4 : on traçait sur la pièce qui venait de bouger). */
-export function holdView(R){if(Z.free||!V.vbP)return;const cur=V.vbP.slice(),all=[...Object.values(C.rooms),R];
- const inside=all.every(r=>r.x>=cur[0]&&r.y>=cur[1]&&r.x+r.w<=cur[0]+cur[2]&&r.y+r.d<=cur[1]+cur[3]);if(!inside)return;
- C.rooms[R.id]=R;const fit=planVB();delete C.rooms[R.id];
- Z.free=true;Z.k=fit[2]/cur[2];Z.cx=cur[0]+cur[2]/2;Z.cy=cur[1]+cur[3]/2}
+/** Un geste ne recadre jamais : pendant fn, la vue reste telle quelle, même si la maison change d'emprise
+    (audit passe 2, N4, et passe 4, Q55). « Voir tout » revient au cadrage d'ensemble. */
+export function held(fn){const p=V.hold,z=Z.free;V.hold=p||V.vbP.slice();try{return fn()}finally{V.hold=p;if(Z.free!==z&&S.mode==='plan')toolsUI()/* « Tout » devient le pourcentage */}}
+/** Recadre si une de ces pièces a son centre hors de l'écran : rien ne change sans qu'on le voie. */
+export function reveal(rs){const[x,y,w,h]=V.vbP;if(S.mode==='plan'&&!S.phone&&rs.some(r=>r&&r.lvl===S.lvl&&(r.x+r.w/2<x||r.x+r.w/2>x+w||r.y+r.d/2<y||r.y+r.d/2>y+h)))fitPlan()}
+/** La personne a demandé moins d'animations : tout changement de vue est immédiat. */
+export const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+const sameVB=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<1e-6);
+/** Passe en douceur d'un cadrage à l'autre. Le dessin est déjà le dessin final : seul le cadre bouge, image par image. */
+function glide(a){const b=V.vbP.slice(),G=V.gl={a,b,t:0},svg=$('#plan');
+ const step=t=>{if(V.gl!==G)return;G.t=G.t||t;const k=Math.min(1,(t-G.t)/220),e=1-(1-k)**3;if(k===1){V.gl=null;svg.setAttribute('viewBox',b.join(' '));return}
+  svg.setAttribute('viewBox',a.map((v,i)=>v+(b[i]-v)*e).join(' '));requestAnimationFrame(step)};requestAnimationFrame(step)}
+function endGlide(){if(!V.gl)return;$('#plan').setAttribute('viewBox',V.gl.b.join(' '));V.gl=null}
+/** Cadre du dessin. Un nouveau cadrage d'ensemble, un zoom au bouton glissent ; un geste, la molette et un redimensionnement, non. */
+function frame(svg,cur){const st=$('#stage'),sz=st.clientWidth+'x'+st.clientHeight,was=V.vbP,old=(svg.getAttribute('viewBox')||'').split(' ').map(Number);
+ if(!V.drag||V.drag.mode==='pan')V.vbP=planVB();
+ const had=V.fsz===sz,soft=V.soft;V.fsz=cur&&S.ready&&Object.keys(C.rooms).length?sz:'';V.soft=false;svg.setAttribute('viewBox',V.vbP.join(' '));if(sameVB(was,V.vbP))return;
+ V.gl=null;if(had&&!V.drag&&!S.phone&&(soft||!Z.free)&&old.length===4&&!calm())glide(old)}
 export function fitPlan(){Z.free=false;Z.k=1;drawPlan();toolsUI()}
 export function panBy(dx,dy){Z.free=true;Z.cx+=dx;Z.cy+=dy;drawPlan()}
 /** Niveaux affichés en calque par-dessus le niveau qu'on modifie (vue Plan). */
@@ -92,14 +107,17 @@ export function drawPlan(){
  {const st=$('#stage');if(!st.clientWidth||!st.clientHeight)return}
  // Nom du plan pour les lecteurs d'écran (audit passe 3, P5/P13)
  {const l=C.levels[S.lvl],n=l?roomsOf(l.id).filter(r=>r.type!=='exterieur').length:0;$('#plan').setAttribute('aria-label',l?`Plan : ${l.n}, ${n} pièce${n>1?'s':''}. Touche A pour ajouter une pièce par ses dimensions`:'Plan')}
- const svg=$('#plan');if(!V.drag||V.drag.mode==='pan')V.vbP=planVB();svg.setAttribute('viewBox',V.vbP.join(' '));
+ const svg=$('#plan'),L=levels(),cur=C.levels[S.lvl];frame(svg,cur);
  const[x0,y0,w,h]=V.vbP,u=w/Math.max(1,$('#stage').clientWidth);
- const L=levels(),cur=C.levels[S.lvl];
+ // changement de niveau : court fondu
+ if(cur&&V.lvlSeen!==cur.id){if(V.lvlSeen&&C.levels[V.lvlSeen]&&!V.drag&&!calm())svg.animate([{opacity:.15},{opacity:1}],{duration:200,easing:'ease-out'});V.lvlSeen=cur.id}
+ // pendant une transition, le quadrillage couvre aussi le cadre de départ
+ const G=V.gl?V.gl.a:V.vbP,gx=Math.min(x0,G[0]),gy=Math.min(y0,G[1]),gw=Math.max(x0+w,G[0]+G[2])-gx,gh=Math.max(y0+h,G[1]+G[3])-gy;
  const ms=[.05,.1,.25,.5,1].find(m=>m/u>=10)||1,MJ=[1,5].find(m=>m/u>=30)||5,mn=ms<MJ?ms:MJ/5;
  let o=`<defs><pattern id="g1" x="0" y="0" width="${mn}" height="${mn}" patternUnits="userSpaceOnUse"><path d="M${mn} 0H0V${mn}" fill="none" stroke="var(--gl)" stroke-width="${u}"/></pattern>
  <pattern id="g2" x="0" y="0" width="${MJ}" height="${MJ}" patternUnits="userSpaceOnUse"><rect width="${MJ}" height="${MJ}" fill="url(#g1)"/><path d="M${MJ} 0H0V${MJ}" fill="none" stroke="var(--gl2)" stroke-width="${u*1.3}"/></pattern>
  <pattern id="hx" width="${12*u}" height="${12*u}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V${12*u}" stroke="#16171b" stroke-opacity=".14" stroke-width="${3*u}"/></pattern>${wallDefs(u)}</defs>
- <rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="url(#g2)" data-bg="1"/>`;
+ <rect x="${gx}" y="${gy}" width="${gw}" height="${gh}" fill="url(#g2)" data-bg="1"/>`;
  if(!cur){svg.innerHTML=o;return}
  if(S.roofEd&&!NET()){svg.innerHTML=o+roofEdSvg(u);return}
  const B=curBg();
@@ -166,8 +184,8 @@ function wallsNote(lid){let p=$('#wfail');if(V.drag)return;if(!wallModel(lid).fa
  p.querySelector('button')?.addEventListener('click',()=>{undo();focusPlan()});$('#stage').append(p)}
 /** Pièce déplacée ou agrandie sur une voisine : le geste est déjà enregistré ; la réponse le complète, dans la même annulation (audit passe 4, Q1). */
 function askMoved(r,mode){const h=hist[hist.length-1];
- askOverlap(r,q=>{const c=C.rooms[r.id];if(!c)return;commit('',()=>put('rooms',{...c,x:q.x,y:q.y,w:q.w,d:q.d,...(q.okOver?{okOver:true}:{})}));
-   if(hist[hist.length-2]===h)h.push(...hist.pop())},
+ askOverlap(r,q=>held(()=>{const c=C.rooms[r.id];if(!c)return;commit('',()=>put('rooms',{...c,x:q.x,y:q.y,w:q.w,d:q.d,...(q.okOver?{okOver:true}:{})}));
+   if(hist[hist.length-2]===h)h.push(...hist.pop())}),
   ()=>{if(hist[hist.length-1]===h)undo()},{fix:mode==='move'?slideOut(r):snapOut(r),later:true})}
 /** Mètres par pixel écran. */
 export const pu=()=>V.vbP[2]/Math.max(1,$('#stage').clientWidth);
@@ -196,7 +214,7 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=nu
  if(d.mode==='dmove'){const q=C[DC()][d.id];if(q&&d.moved&&(d.r.x!==d.o.x||d.r.y!==d.o.y))commit('Appareil déplacé',()=>put(DC(),{...q,x:d.r.x,y:d.r.y,wd:d.r.wd}));else drawPlan();return}
  if(d.mode==='new'){d.r.w=r3(d.r.w);d.r.d=r3(d.r.d);if(d.r.w>=.5&&d.r.d>=.5){
    const make=r=>{const n=roomsOf(S.lvl).length+1,id=uid('r');const R={...r,id,n:'Pièce '+n,type:'autre',cond:'renover',notes:'',floor:'',ph:newPh()};
-    holdView(R);S.sel=id;S.v={k:'room',id};commit('',()=>put('rooms',R));askRoom(id)};
+    S.sel=id;S.v={k:'room',id};held(()=>commit('',()=>put('rooms',R)));askRoom(id)};
    const r={...d.r,ph:newPh()};delete r.id;
    if(overlaps({...r,id:'_new'}).length){V.ovPend={...r,id:'_new'};askOverlap({...r,id:'_new'},q=>{V.ovPend=null;const z={...q};delete z.id;make(z)},()=>{V.ovPend=null;drawPlan()});drawPlan()}else make(r)}else drawPlan()}
  else{const ch=['x','y','w','d'].some(k=>d.r[k]!==d.o[k]);if(ch&&C.rooms[d.id]){const r={...C.rooms[d.id],x:d.r.x,y:d.r.y,w:d.r.w,d:d.r.d},ask=!r.okOver&&overlaps(r).length>0;{const n=d.mode==='move'?'Pièce déplacée':'Pièce redimensionnée';commit(ask?'':n,()=>put('rooms',r),{label:n})}if(ask)askMoved(r,d.mode)}else renderAll()}}
@@ -213,7 +231,7 @@ function isHeld(e,p){const t=e.target,on=(sel,k,id)=>{const x=t.closest(sel);ret
 /** Petite dérive avant de vraiment glisser un élément : 10 px au doigt, 3 px à la souris pour une pièce. */
 function jitter(e){const d=V.drag;if(!d||d.go||['new','wall','box'].includes(d.mode))return false;const m=e.pointerType!=='mouse'?10:d.mode==='move'?3:0;
  if(Math.hypot(e.clientX-V.down.x,e.clientY-V.down.y)<m)return true;d.go=true;return false}
-export const pUp=e=>{PTR.delete(e.pointerId);if(V.pinch){if(PTR.size<2)V.pinch=null;if(!PTR.size)toolsUI();return}endDrag()};
+export const pUp=e=>{PTR.delete(e.pointerId);if(V.pinch){if(PTR.size<2)V.pinch=null;if(!PTR.size)toolsUI();return}if(V.drag&&V.drag.mode==='pan'&&!V.drag.touch)endDrag();else held(endDrag)};
 
 /** Appui sur le plan : choisit l'outil ou l'élément visé et prépare le geste (V.drag). */
 function press(e){
@@ -279,6 +297,7 @@ export const focusPlan=()=>$('#plan').focus({preventScroll:true});
 
 export function init(){
 $('#plan').setAttribute('tabindex','0');
+for(const k of['pointerdown','wheel'])addEventListener(k,endGlide,{capture:true,passive:true});
 // un outil choisi à la souris ou au doigt rend la main au plan ; au clavier, le focus reste sur le bouton
 document.addEventListener('click',e=>{if(e.detail&&S.mode==='plan'&&e.target.closest?.('#tools :is([data-tool],[data-zoom],[data-layer],[data-lvl],[data-okpick],[data-wkind],[data-skind])'))focusPlan()},true);
 $('#plan').addEventListener('pointerdown',e=>{

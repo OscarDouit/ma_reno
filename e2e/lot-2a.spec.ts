@@ -10,7 +10,7 @@ const boite = async (page: Page, n: string) => (await forme(page, n).boundingBox
 const centre = (b: Boite) => [b.x + b.width / 2, b.y + b.height / 2] as const;
 /** Position de la pièce en mètres : ne dépend pas du cadrage. */
 const place = (page: Page, n: string) => forme(page, n).evaluate((e) => ['x', 'y', 'width', 'height'].map((k) => +e.getAttribute(k)!));
-const vue = (page: Page) => page.locator('#plan').getAttribute('viewBox');
+const vue = async (page: Page) => (await page.locator('#plan').getAttribute('viewBox'))!.split(' ').map((v) => (+v).toFixed(4)).join(' ');
 const pieces = (page: Page) => page.locator('#plan [data-room]').count();
 const msg = (page: Page) => page.locator('#toast.on #tmsg');
 const surLePlan = (page: Page) => page.locator('#plan').focus();
@@ -325,5 +325,84 @@ test.describe('Q11 : à deux', () => {
     await page.keyboard.press('ArrowDown');
     while (await page.locator('#hundo').isEnabled()) await page.keyboard.press('Control+z');
     await expect.poll(async () => base.doc('rooms', 'r-chambre')).toMatchObject({ y: 4, n: 'Chambre de Zoé' });
+  });
+});
+
+test.describe('Q55 : la vue ne saute plus', () => {
+  test('une pièce sortie du cadre ne recadre pas ; « Voir tout » glisse', async ({ page }) => {
+    await plan(page);
+    await choisir(page, 'Terrasse');
+    const v = await vue(page), [x, y] = centre(await boite(page, 'Terrasse'));
+    await tirer(page, x, y, x - 260, y + 60); await page.mouse.up();
+    await repos(page);
+    expect(await vue(page)).toBe(v);
+    const [x1, y1] = centre(await boite(page, 'Terrasse'));
+    expect(Math.hypot(x1 - (x - 260), y1 - (y + 60))).toBeLessThan(15); // toujours sous la souris
+    await page.keyboard.press('Control+z'); await repos(page);
+    expect(await vue(page)).toBe(v);
+    await page.keyboard.press('Control+y');
+    // transition mesurée image par image
+    const pas = await page.evaluate(async () => {
+      const p = document.querySelector('#plan')!, L = new Set<string>(), t0 = performance.now();
+      (document.querySelector('#tools [data-zoom="0"]') as HTMLElement).click();
+      while (performance.now() - t0 < 400) { await new Promise(requestAnimationFrame); L.add(p.getAttribute('viewBox')!); }
+      return L.size;
+    });
+    expect(pas).toBeGreaterThan(3);
+    expect(await vue(page)).not.toBe(v);
+  });
+
+  test('tracer trois pièces ne change pas l\'échelle', async ({ page }) => {
+    await page.goto('/');
+    await page.click('[data-begin]');
+    await page.locator('.how [data-picktool=draw], .how .b.p').first().click();
+    const v = await vue(page);
+    for (const [x, y, k] of [[200, 240, 'sejour'], [420, 240, 'cuisine'], [200, 420, 'chambre']] as const) {
+      await page.keyboard.press('r');
+      await tirer(page, x, y, x + 200, y + 160); await page.mouse.up();
+      await page.click(`[data-rq=${k}]`); await page.click('[data-rqok]');
+      await repos(page);
+      expect(await vue(page), k).toBe(v);
+    }
+  });
+
+  test('animations réduites : aucun glissement, au plan comme en 3D', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await plan(page);
+    const n = await page.evaluate(async () => {
+      const p = document.querySelector('#plan')!, L = new Set<string>();
+      (document.querySelector('#tools [data-zoom="1"]') as HTMLElement).click();
+      for (let i = 0; i < 15; i++) { await new Promise(requestAnimationFrame); L.add(p.getAttribute('viewBox')!); }
+      return [L.size, p.getAnimations().length];
+    });
+    expect(n).toEqual([1, 0]);
+  });
+
+  test('changer de niveau fond en douceur, la vue éclatée s\'écarte puis se repose', async ({ page }) => {
+    const errs = erreurs(page);
+    await plan(page);
+    expect(await page.evaluate(() => { (document.querySelector('#tools [data-lvl=l2]') as HTMLElement).click(); return document.querySelector('#plan')!.getAnimations().length; })).toBe(1);
+    await page.click('nav [data-go=maison]');
+    await expect(page.locator('#three canvas')).toBeVisible();
+    await page.waitForTimeout(1500);
+    const image = () => page.locator('#three').screenshot();
+    /** Nombre de pixels nettement différents entre deux images. */
+    const ecart = (x: Buffer, y: Buffer) => page.evaluate(async (L) => {
+      const [p, q] = await Promise.all(L.map(async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d')!; g.drawImage(i, 0, 0); return g.getImageData(0, 0, c.width, c.height).data; }));
+      let n = 0; for (let i = 0; i < p.length; i += 4) if (Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) + Math.abs(p[i + 2] - q[i + 2]) > 30) n++;
+      return n;
+    }, [x.toString('base64'), y.toString('base64')]);
+    const reunie = await image();
+    await page.click('#tools [data-ex]'); await page.waitForTimeout(1500);
+    const a = await image(); await page.waitForTimeout(400);
+    expect((await image()).equals(a)).toBe(true); // au repos
+    expect(await ecart(reunie, a)).toBeGreaterThan(5000);
+    // retour, puis la même vue sans animation : l'arrivée est la même, ombres comprises
+    await page.click('#tools [data-ex]'); await page.waitForTimeout(1500);
+    expect(await ecart(await image(), reunie)).toBeLessThan(50);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.click('#tools [data-ex]'); await page.waitForTimeout(1500);
+    expect(await ecart(await image(), a)).toBeLessThan(50);
+    expect(errs).toEqual([]);
   });
 });

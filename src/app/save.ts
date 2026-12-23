@@ -6,6 +6,7 @@ import { $, C, S, esc, eur, mm } from './state';
 import { V } from './vars';
 import { mode } from '../account/session';
 import { acted } from './hint';
+import { held, reveal } from './plan';
 import { fusion, same } from './fusion';
 import * as idb from '../platform/idb';
 import { pause } from '../platform/supabase';
@@ -142,7 +143,7 @@ function step(from,to,choix){const o=from[from.length-1];if(!o)return;const p=pl
  if(p.conf.length&&!choix)return askUndo(p.conf,from===hist,c=>{if(from[from.length-1]===o)step(from,to,c)});
  from.pop();for(const[path,d]of p.now){const[c,i]=cut(path);if(c==='meta')C.meta=clone(d);else if(d)C[c][i]=clone(d);else delete C[c][i];wq(path,d)}
  for(const L of[hist,redoSt])if(L.length)L[L.length-1].at=0;// la suite ne se regroupe pas avec ce qui précède
- const told=p.inv.length&&!p.gone.length;if(p.inv.length){p.inv.msg=titleOf(o);to.push(p.inv)}after(told);
+ const told=p.inv.length&&!p.gone.length;if(p.inv.length){p.inv.msg=titleOf(o);to.push(p.inv)}held(()=>after(told));reveal(p.inv.filter(x=>x.col==='rooms').map(x=>x.after));
  if(told)toast(`${from===hist?'Annulé':'Rétabli'} : ${p.inv.msg}`,from===hist?'redo':true);
  if(p.gone.length)toast(`« ${nameOf(p.gone[0])} » a été supprimé entre-temps par une autre personne : rien à annuler ici`,false)}
 const nameOf=d=>d&&(d.t||d.n||d.name)||'Cet élément';

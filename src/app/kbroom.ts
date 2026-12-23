@@ -7,7 +7,7 @@ import { commit, put } from './save';
 import { newPh } from './phase';
 import { overlaps, snapOut } from './overlap';
 import { askRoom } from './roomask';
-import { focusPlan, onPlan } from './plan';
+import { focusPlan, held, onPlan, reveal } from './plan';
 
 const r3 = (n) => Math.round(n * 1000) / 1000;
 const SIDES = [['droite', 'à droite de'], ['dessous', 'en dessous de'], ['gauche', 'à gauche de'], ['dessus', 'au-dessus de']];
@@ -61,7 +61,8 @@ export function openDim() {
     const R = { x: r.x, y: r.y, w: r.w, d: r.d, id, lvl: S.lvl, n: 'Pièce ' + n, type: 'autre', cond: 'renover', notes: '', floor: '', ph: newPh() };
     closeDim();
     S.sel = id; S.v = { k: 'room', id };
-    commit('', () => put('rooms', R));
+    held(() => commit('', () => put('rooms', R)));
+    reveal([R]);
     askRoom(id);
   };
   setTimeout(() => { if (!p.contains(document.activeElement)) f.w.focus(); }, 30); // sauf si la personne écrit déjà
