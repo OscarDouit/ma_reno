@@ -59,9 +59,14 @@ function bestYaw(r, x, z) {
 }
 /** Profondeur dégagée dans la pièce depuis (x, z) dans la direction a. */
 function depth(r, x, z, a) { const sx = Math.sin(a), sz = -Math.cos(a); let d = 0; while (d < 20 && inRoom(r, x + sx * (d + .1), z + sz * (d + .1))) d += .1; return d }
+/** Ouverture sur le pourtour de la pièce (à 30 cm près). */
+const inRoomNear = (r, o) => [[.3, 0], [-.3, 0], [0, .3], [0, -.3]].some(([dx, dz]) => inRoom(r, o.x + dx, o.y + dz));
 /** Point de vue sur le seuil d'une porte de la pièce, tourné vers l'intérieur : celui qui embrasse le mieux la pièce. */
 function doorView(r) {
   const [cx, cz] = rlabel(r); let best = null;
+  // fenêtres de la pièce : on préfère un point de vue qui en a une devant soi (audit passe 2, N20)
+  const wins = opens(r.lvl).filter(o => (OK[o.kind] || OK.porte).t !== 'door' && Math.abs(Math.hypot(o.x - cx, o.y - cz)) < 12);
+  const facing = (x, z, a) => wins.some(o => { const d = Math.atan2(o.x - x, -(o.y - z)) - a, n = Math.atan2(Math.sin(d), Math.cos(d)); return Math.abs(n) < .6 && Math.hypot(o.x - x, o.y - z) > .8 && inRoomNear(r, o) });
   for (const o of opens(r.lvl)) {
     const K = OK[o.kind] || OK.porte; if (K.t !== 'door' && o.kind !== 'pf' && o.kind !== 'baie') continue;
     const h = o.dir === 'h';
@@ -69,7 +74,7 @@ function doorView(r) {
       const x = h ? o.x : o.x + sg * .3, z = h ? o.y + sg * .3 : o.y; if (!inRoom(r, x, z)) continue;
       // on regarde vers le centre de la pièce, sinon droit devant
       let a = Math.atan2(cx - x, -(cz - z)); if (Math.hypot(cx - x, cz - z) < .3) a = h ? (sg > 0 ? Math.PI : 0) : (sg > 0 ? Math.PI / 2 : -Math.PI / 2);
-      const sc = depth(r, x, z, a) + (K.t === 'door' && !K.glass ? .5 : 0);
+      const sc = depth(r, x, z, a) + (K.t === 'door' && !K.glass ? .5 : 0) + (facing(x, z, a) ? 3 : 0);
       if (!best || sc > best.sc) best = { x, z, a, sc };
     }
   }
@@ -165,8 +170,8 @@ function help() {
   const touch = matchMedia('(pointer:coarse)').matches;
   const d = document.createElement('div'); d.id = 'wkhelp'; d.className = 'wkhelp'; d.setAttribute('role', 'status');
   d.innerHTML = `<b>Vous êtes dans la maison</b><ul><li><i>👆</i>Glissez pour regarder autour</li><li><i>👣</i>${touch ? 'Touchez le sol pour y aller' : 'Flèches ou Z Q S D pour avancer, ou cliquez sur le sol'}</li><li><i>🚪</i>Passez une porte, ou touchez une pièce sur le mini-plan</li></ul><small>Touchez l'écran pour commencer</small>`;
-  st.append(d);
-  const off = () => { d.classList.add('out'); setTimeout(() => d.remove(), 400); st.removeEventListener('pointerdown', off, true); removeEventListener('keydown', off, true) };
+  st.append(d); document.body.classList.add('wkh');
+  const off = () => { d.classList.add('out'); document.body.classList.remove('wkh'); setTimeout(() => d.remove(), 400); st.removeEventListener('pointerdown', off, true); removeEventListener('keydown', off, true) };
   st.addEventListener('pointerdown', off, true); addEventListener('keydown', off, true); setTimeout(off, 5000);
 }
 /** Mini-plan cliquable du niveau visité, pièce courante en couleur. */

@@ -5,11 +5,13 @@ import { bbox, inPoly, labelPt, orient, polyArea, rectPoly, roomFor, segDist, si
 
 export const C={levels:{},rooms:{},tasks:{},openings:{},elec:{},circuits:{},plomb:{},walls:{},items:{},meta:null};
 export const DEFMETA={name:'Ma maison',year:'',dpe:'',dpeGoal:'',heat:'',sewer:'',notes:'',env:0,marge:10,devis:[],aides:[]};
-export const S={mode:'plan',v:{k:'home'},lvl:null,sel:null,tool:'select',at:TODAY,view3:'all',explode:false,detail:false,color:'state',roof:true,ready:false,local:false,ro:false,bgHide:false,cal:[],det:null,bgBusy:'',selO:null,selW:null,wallKind:'cloison',hov:null,lastDoor:'porte',structKind:'ipn',lastWin:'fenetre',layer:'archi',devKind:'prise',selD:null,wires:true,circFocus:null,pKind:'lavabo',n3:{e:false,p:false}};
+export const S={mode:'plan',v:{k:'home'},lvl:null,sel:null,tool:'select',at:TODAY,view3:'all',explode:false,detail:false,color:'state',roof:true,ready:false,local:false,ro:false,art:false,bgHide:false,cal:[],det:null,bgBusy:'',selO:null,selW:null,wallKind:'cloison',hov:null,lastDoor:'porte',structKind:'ipn',lastWin:'fenetre',layer:'archi',devKind:'prise',selD:null,wires:true,circFocus:null,pKind:'lavabo',n3:{e:false,p:false}};
 export const CAP={assets:null,sample:null,done:false};export const BLOBS={};
 export const $=s=>document.querySelector(s);
 export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export const eur=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(+n||0);
+// Centimes affichés quand il y en a, sous 1 000 € (ticket de magasin) ; au-delà, arrondi à l'euro (audit passe 2, N18)
+const EUR0=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0}),EUR2=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:2});
+export const eur=n=>{const v=+n||0;return Math.abs(v)<1000&&Math.round(v*100)%100!==0?EUR2.format(v):EUR0.format(v)};
 export const m2=n=>(Math.round(n*10)/10).toLocaleString('fr-FR')+' m²';
 /** Unité des longueurs du plan, choisie par chacun sur son appareil (pas partagée avec la maison). */
 export const UNITS={m:{k:1,dec:2,step:'0.01',n:'Mètres'},cm:{k:100,dec:1,step:'1',n:'Centimètres'},mm:{k:1000,dec:0,step:'1',n:'Millimètres'}};

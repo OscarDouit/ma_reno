@@ -989,3 +989,7 @@ body.phone .brand{white-space:normal}
  .hist button::after,#homeb::after{content:'';position:absolute;inset:-6px}
 }
 .projw{margin:10px auto 18px;text-align:center}.projw .projp{margin:0 auto}.projr{margin:0;font-size:14px;color:var(--mute)}.projr b{color:var(--ink)}.projr .lnk{font-size:14px;margin-left:4px}
+/* Légende de la barre d'avancement (audit passe 2, N17) */
+.progl,.big small.progl{display:flex;flex-wrap:wrap;gap:4px 14px}.progl span{display:inline-flex;align-items:center;gap:6px}.progl i{width:10px;height:10px;border-radius:3px;display:inline-block}.progl i.d{background:var(--acc)}.progl i.c{background:var(--tape)}
+/* Visite : une seule consigne à la fois (audit passe 2, N20) */
+body.wkh .hintx.walkh{visibility:hidden}

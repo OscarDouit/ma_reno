@@ -20,7 +20,7 @@ import { toolsUI } from './tools';
 import { WT, wallOpens, wallUnder, wallsOf, wlen } from './walls';
 import { V } from './vars';
 import * as TX from './tex';
-import { underRoof, roofGeomC, rwColIn, rwColOut } from './roof';
+import { underRoof, roofGeomC, rwColIn, rwColOut, roofDrawn } from './roof';
 import { RMATS, atticH, matCol, roofGeom, roofMat, roofTei, roofWins, winCorners } from './roof';
 
 export const G3={ok:true};
@@ -423,7 +423,10 @@ function skinMesh(SK){const F=facNow(),tx=facTex(F.k,F.t),pos=[],uv=[];
   for(const i of[0,1,2,0,2,3]){pos.push(...P[i]);uv.push(U[i][0]/tx.W,U[i][1]/tx.H)}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
  const o=new THREE.Mesh(g,tx.m);o.receiveShadow=true;G3.grp.add(o)}
+let roofInit=false;
 export function build3(fit){
+ // Première 3D sans toiture dessinée : toit masqué, on voit les pièces (audit passe 2, N20) ; le bouton Toit le remet
+ if(!roofInit){roofInit=true;if(!roofDrawn()&&S.roof){S.roof=false;queueMicrotask(()=>import('./tools').then(m=>m.toolsUI()))}}
  if(!G3.r||S.mode!=='3d')return;
  IB.clear();while(G3.grp.children.length){const c=G3.grp.children.pop();c.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose()})}
  const E=elevs(),L=levels(),V=visLevels();if(!Object.keys(C.rooms).length&&!Object.keys(C.walls||{}).length){render3();return}

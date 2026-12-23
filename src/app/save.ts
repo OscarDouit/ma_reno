@@ -36,9 +36,11 @@ export async function flush(){V.flushing=true;
  V.flushing=false;svState(V.saveErr?'err':'ok');V.saveErr=false}
 V.ops=null;export const hist=[];
 export const clone=o=>o?JSON.parse(JSON.stringify(o)):null;
-export function put(col,o){if(S.ro)return;const before=col==='meta'?C.meta:C[col][o.id];V.ops&&V.ops.push({col,id:o.id,before:clone(before)});
+// Artisan : seules les tâches s'écrivent (comme les règles Supabase, audit passe 2, N11)
+const canW=col=>!S.ro||S.art&&col==='tasks';
+export function put(col,o){if(!canW(col))return;const before=col==='meta'?C.meta:C[col][o.id];V.ops&&V.ops.push({col,id:o.id,before:clone(before)});
  if(col==='meta'){C.meta=o;wq('meta/house',o)}else{C[col][o.id]=o;wq(col+'/'+o.id,o)}}
-export function del(col,id){if(S.ro)return;const before=C[col][id];if(!before)return;V.ops&&V.ops.push({col,id,before:clone(before)});delete C[col][id];wq(col+'/'+id,null)}
+export function del(col,id){if(!canW(col))return;const before=C[col][id];if(!before)return;V.ops&&V.ops.push({col,id,before:clone(before)});delete C[col][id];wq(col+'/'+id,null)}
 export const redoSt=[];
 export function commit(msg,fn){V.ops=[];fn();const did=V.ops.length;if(did){hist.push(V.ops);if(hist.length>80)hist.shift();redoSt.length=0}V.ops=null;renderAll();if(msg)toast(msg);if(did)acted()}
 /** Rejoue une liste d'opérations à l'envers et rend l'opération inverse (pour Rétablir / Annuler). */
@@ -51,7 +53,7 @@ function after(){if(S.v.k==='task'&&!C.tasks[S.v.id])S.v={k:'home'};renderAll();
 export function undo(){const o=hist.pop();if(!o)return;redoSt.push(revert(o));after()}
 export function redo(){const o=redoSt.pop();if(!o)return;hist.push(revert(o));after()}
 /** Boutons Annuler / Rétablir de l'en-tête (appelé à chaque rendu). */
-export function histUi(){const h=document.getElementById('hist');if(!h)return;h.hidden=!!S.ro||!S.ready;
+export function histUi(){const h=document.getElementById('hist');if(!h)return;h.hidden=!!S.ro&&!S.art||!S.ready;
  document.getElementById('hundo').disabled=!hist.length;document.getElementById('hredo').disabled=!redoSt.length}
 V.tt=undefined;const TOAST_MS=9000;
 /** Message d'action : 9 s, en pause tant que la souris ou le clavier est dessus. */
@@ -94,6 +96,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){const p=document.ge
 function svPop(){let p=document.getElementById('svpop');if(p){p.remove();return}
  const b=$('#svst'),st=b.dataset.st,loc=mode&&mode.kind==='local';
  p=document.createElement('div');p.id='svpop';p.className='svpop';p.setAttribute('role','dialog');p.setAttribute('aria-label','Enregistrement');
+ // Le focus quitte la fenêtre : elle se ferme (audit passe 2, N19)
+ p.addEventListener('focusout',e=>{const t=e.relatedTarget;if(t&&!p.contains(t)&&t.id!=='svst')p.remove()});
  p.innerHTML=`<p><b>${b.querySelector('#svtxt').textContent}</b></p><p>${b.title}</p>
  ${st==='err'?'<button class="b s p w" data-svretry>Réessayer maintenant</button>':''}
  ${isEx()?'<a class="b s p w" href="/">Créer ma maison</a>':`<button class="b s w" data-svdl>Télécharger une copie</button><p class="note">Un fichier avec le plan, les travaux et le budget (sans les photos), à garder en lieu sûr.${loc?' Il se rouvre depuis « Mes maisons › Nouvelle maison ».':''}</p>`}

@@ -4,7 +4,7 @@ import { mode } from '../account/session';
 import { facBlock } from './facade';
 import { vRoofEd } from './roofui';
 import { vDossier } from './dossier';
-import { vBoard, vWfCfg, tickets, isDone } from './wf';
+import { vBoard, vWfCfg, tickets, isDone, stepOf, steps, typeOf } from './wf';
 import { vPrint } from './print';
 import { vSite } from './site';
 import { qtyBlock, vQty } from './qty';
@@ -35,7 +35,7 @@ import { toast, histUi } from './save';
 import { loaderHtml } from './loader';
 import { seen, stepsBlock } from './steps';
 import { afterPhoneSheet, measReview, phoneSheet } from './phone';
-import { vBudgetWide, vPlanningWide, widePage } from './wide';
+import { vBudgetWide, vPlanningWide, widePage, planTitle } from './wide';
 import { projLine, vFirst } from './first';
 import { overlaps, snapOut } from './overlap';
 import { tip, vGloss } from './gloss';
@@ -59,7 +59,7 @@ export const back=lbl=>`<button class="back" data-back><svg width="16" height="1
 export const pl=(n,w)=>n+' '+w+(n>1?(/eau$/.test(w)?'x':'s'):'');
 export const totals=()=>({tb:tasks().reduce((a,t)=>a+(+t.b||0),0),ts:tasks().reduce((a,t)=>a+(+t.s||0),0)});
 export const opt=(o,v)=>Object.entries(o).map(([k,x])=>`<option value="${k}"${k===v?' selected':''}>${esc(x.n||x)}</option>`).join('');
-export const banner=()=>mode&&mode.kind==='sample'?'<p class="banner exb"><span><b>Maison d\'exemple</b> · essayez tout : rien n\'est gardé.</span><a class="b s p" href="/">Créer ma maison</a></p>':S.ro?'<p class="banner">Lecture seule : vous pouvez consulter la maison mais pas la modifier.</p>':S.local?'<p class="banner">Aperçu hors ligne : les modifications ne sont pas enregistrées ici.</p>':S.slow?'<p class="banner">Connexion lente : les données affichées ne sont peut-être pas à jour.</p>':'';
+export const banner=()=>mode&&mode.kind==='sample'?'<p class="banner exb"><span><b>Maison d\'exemple</b> · essayez tout : rien n\'est gardé.</span><a class="b s p" href="/">Créer ma maison</a></p>':S.art?'<p class="banner">Accès artisan : vous mettez à jour l\'avancement des tâches et notez les dépenses ; le plan et le budget restent en lecture.</p>':S.ro?'<p class="banner">Lecture seule : vous pouvez consulter la maison mais pas la modifier.</p>':S.local?'<p class="banner">Aperçu hors ligne : les modifications ne sont pas enregistrées ici.</p>':S.slow?'<p class="banner">Connexion lente : les données affichées ne sont peut-être pas à jour.</p>':'';
 
 export function vStart(){return`<p class="kick">Bienvenue</p><h2>Vos premiers pas</h2>
  <p class="lead">Dessinez la maison pièce par pièce, voyez-la en 3D, puis notez vos chantiers : planning et budget se remplissent tout seuls.</p>
@@ -205,7 +205,7 @@ export function vRoom3(r){const i=roomInfo(r.id),ts=tasks().filter(t=>(t.rooms||
  ${r.notes?`<p style="margin:12px 0 0">${esc(r.notes)}</p>`:''}
  <h3>Travaux</h3>${ts.map(t=>row(t)).join('')||'<p class="note">Aucune tâche pour cette pièce.</p>'}
  <div class="row2"><button class="b p" data-new="${esc(r.id)}">Ajouter une tâche ici</button><button class="b" data-editplan="${esc(r.id)}">Modifier sur le plan</button></div>
- ${r.type!=='exterieur'?`<button class="b" style="margin-top:8px;width:100%" data-walk="${esc(r.id)}">Visiter cette pièce à hauteur d'yeux</button>`:''}`}
+ ${r.type!=='exterieur'&&!(S.walk&&S.walk.rid===r.id)?`<button class="b" style="margin-top:8px;width:100%" data-walk="${esc(r.id)}">Visiter cette pièce à hauteur d'yeux</button>`:''}`}
 export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.from,
  lbl=f?.k==='room'?C.rooms[f.id]?.n||'Retour':f?.k==='planning'?'Planning':f?.k==='budget'?'Budget':'Maison';
  const byL=levels().map(l=>({l,rs:roomsOf(l.id)})).filter(x=>x.rs.length);
@@ -226,12 +226,12 @@ ${(t.pay||[]).length?'':`  <label>Déjà payé (€)<input class="f" type="numbe
  <p class="note">Fin prévue le ${fd(end(t),{day:'numeric',month:'long',year:'numeric'})}. Chaque changement est enregistré tout de suite.</p>
  <button class="del" data-del="${esc(t.id)}">Supprimer cette tâche</button>`}
 const boardBtn=()=>{const T=tickets(),d=T.filter(isDone).length,b=T.filter(x=>x.blk).length,K=tasks(),kd=K.filter(x=>x.st==='done').length,kc=K.filter(x=>x.st==='doing').length;
- return`${K.length?`<div class="big" role="group" aria-label="Avancement des tâches"><span>Avancement des travaux</span><b>${kd} tâche${kd>1?'s':''} terminée${kd>1?'s':''} sur ${K.length}</b><div class="prog two" aria-hidden="true"><i style="width:${kd/K.length*100}%"></i><i class="c" style="width:${kc/K.length*100}%"></i></div><small>${kc} en cours · ${K.length-kd-kc} à venir</small></div>`:''}
- <button class="lnkrow" data-goboard><span><b>Suivi des ouvrages posés</b><small>portes, fenêtres, murs, poutres${b?` · <em class="bad">${b} bloqué${b>1?'s':''}</em>`:''}</small></span><b>${T.length?`${d} / ${T.length} posés`:'—'}</b><i aria-hidden="true">›</i></button>`};
+ return`${K.length?`<div class="big" role="group" aria-label="Avancement des tâches"><span>Avancement des travaux</span><b>${kd} tâche${kd>1?'s':''} terminée${kd>1?'s':''} sur ${K.length}</b><div class="prog two" aria-hidden="true"><i style="width:${kd/K.length*100}%"></i><i class="c" style="width:${kc/K.length*100}%"></i></div><small class="progl"><span><i class="d"></i>${kd} terminée${kd>1?'s':''}</span><span><i class="c"></i>${kc} en cours</span><span>${K.length-kd-kc} à venir</span></small></div>`:''}
+ <button class="lnkrow" data-goboard><span><b>Suivi des ouvrages posés</b><small>portes, fenêtres, murs, poutres${b?` · <em class="bad">${b} bloqué${b>1?'s':''}</em>`:''}</small></span><b>${!T.length?'—':d||T.some(x=>stepOf(x).id!==steps(typeOf(x))[0].id)?`${d} / ${T.length} posés`:`${T.length} à suivre`}</b><i aria-hidden="true">›</i></button>`};
 export function vPlanning(){const T=tasks().sort((x,y)=>pd(x.d)-pd(y.d));
  if(!T.length)return`<p class="kick">Planning</p><h2>Aucune tâche pour l'instant</h2><p class="lead">Ajoutez les travaux prévus : ils se placent sur la frise et dans les pièces.</p><button class="b p w" data-new>Nouvelle tâche</button>${boardBtn()}`;
  const[a,b]=span(),pc=t=>(t-a)/(b-a)*100,last=Math.max(...T.map(end)),wk=Math.max(0,Math.ceil((last-TODAY)/(7*DAY)));
- let o=`<p class="kick">Du ${fd(Math.min(...T.map(t=>pd(t.d))),{day:'numeric',month:'long'})} au ${fd(last,{day:'numeric',month:'long',year:'numeric'})}</p><h2>${wk?`Encore ${pl(wk,'semaine')} de chantier`:'Chantier terminé'}</h2>
+ let o=`<p class="kick">Du ${fd(Math.min(...T.map(t=>pd(t.d))),{day:'numeric',month:'long'})} au ${fd(last,{day:'numeric',month:'long',year:'numeric'})}</p><h2>${planTitle(T)}</h2>
  <p class="lead">Faites glisser la frise sous la maison pour la voir à une date donnée.</p>${boardBtn()}`;let m='';
  for(const t of T){const k=fd(pd(t.d),{month:'long',year:'numeric'});if(k!==m){m=k;o+=`<h3>${k[0].toUpperCase()+k.slice(1)}</h3>`}
   o+=row(t,`<div class="trk" aria-hidden="true"><i style="--c:${(LOTS[t.lot]||LOTS.autre).c};left:${pc(pd(t.d))}%;width:${Math.max(1.5,pc(end(t))-pc(pd(t.d)))}%"></i><em style="left:${pc(TODAY)}%"></em></div>`)}

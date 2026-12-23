@@ -186,7 +186,7 @@ document.addEventListener('click',e=>{
  else if(d.calque!==undefined)openCalque();
  else if(d.bghide!==undefined){S.bgHide=!S.bgHide;if(S.bgHide&&S.tool==='bg')S.tool='select';renderAll()}
  else if(d.detstop!==undefined){if(S.det&&S.det.ctl)S.det.ctl.abort()}
- else if(ro())return;
+ else if(!(S.art&&(d.st||d.cyc!==undefined))&&ro())return;
  else if(d.tool2){S.tool=d.tool2;S.cal=[];if(d.tool2!=='select')S.bgHide=false;if(d.tool2==='draw'){S.v={k:'home'};S.sel=null}renderAll();if(innerWidth<=860&&d.tool2!=='select')$('#app').classList.remove('tall')}
  else if(d.calok!==undefined)applyCal();
  else if(d.bgdel!==undefined){S.confirm={k:'bg'};sheet()}

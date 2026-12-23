@@ -177,3 +177,9 @@
 .welph{display:flex;flex-direction:column}.welph .welgo{order:-1}.welph .welplan{display:none}
 .welph-n{font-size:15px;background:var(--soft);border-radius:12px;padding:10px 12px}
 .welgo .glink{display:block;margin:6px auto 0}
+/* Mes maisons (audit passe 2, N16) : titre focalisé sans cadre à la souris, fond plein derrière les fenêtres ouvertes depuis une maison */
+.gate h1:focus:not(:focus-visible),.gate h2:focus:not(:focus-visible){outline:none}
+.gate:not(.page){background:var(--paper)}
+/* Accueil sur téléphone (audit passe 2, N21) : logo et promesse avant « Bienvenue » */
+.welmini{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:15px;line-height:1.3;color:var(--mute)}.welmini svg{width:30px;height:30px;flex:none}.welmini b{color:var(--ink)}
+.gate [tabindex="-1"]:focus{outline:none}

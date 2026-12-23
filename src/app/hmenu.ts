@@ -48,13 +48,23 @@ function menu() {
     loc ? it('data-hm="copy"', 'Télécharger une copie', 'Fichier à garder ou à rouvrir ailleurs') : '',
     Object.keys(C.rooms).length ? it('data-hm="keys"', 'Raccourcis clavier et souris') : '',
     it('data-hm="gloss"', 'Les mots du bâtiment'),
-    `<div class="hmth" role="group" aria-label="Thème"><span>Thème</span>${[['', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([k, n]) => `<button data-hmt="${k}" aria-pressed="${t === k}">${n}</button>`).join('')}</div>`,
+    `<div class="hmth" role="group" aria-label="Thème"><span>Thème</span>${[['', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([k, n]) => `<button role="menuitemradio" data-hmt="${k}" aria-checked="${t === k}" aria-pressed="${t === k}" aria-label="Thème ${n.toLowerCase()}">${n}</button>`).join('')}</div>`,
   ].join('');
   document.body.append(p);
   const r = $('#hmenu').getBoundingClientRect();
   p.style.top = r.bottom + 6 + 'px'; p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, r.right - p.offsetWidth)) + 'px';
   $('#hmenu').setAttribute('aria-expanded', 'true');
   p.querySelector('button')?.focus();
+  // Clavier d'un vrai menu (audit passe 2, N19) : flèches, Début / Fin, lettre initiale ; Tab referme
+  p.onkeydown = (e) => {
+    const B = [...p.querySelectorAll('button')], i = B.indexOf(document.activeElement);
+    let j = -1;
+    if (e.key === 'ArrowDown') j = (i + 1) % B.length; else if (e.key === 'ArrowUp') j = (i - 1 + B.length) % B.length;
+    else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = B.length - 1;
+    else if (e.key === 'Tab') { closeMenu(); return; }
+    else if (e.key.length === 1 && /\S/.test(e.key)) { const k = e.key.toLowerCase(), o = [...B.slice(i + 1), ...B.slice(0, i + 1)].find((b) => b.textContent.trim().toLowerCase().startsWith(k)); if (o) j = B.indexOf(o); }
+    if (j >= 0) { e.preventDefault(); B[j].focus(); }
+  };
 }
 const closeMenu = () => { document.getElementById('hmpop')?.remove(); $('#hmenu')?.setAttribute('aria-expanded', 'false'); };
 
@@ -65,7 +75,7 @@ export function initHeader() {
     const pop = document.getElementById('hmpop'); if (!pop) return;
     const b = e.target.closest('[data-hm],[data-hmt]');
     if (!b) { if (!pop.contains(e.target)) closeMenu(); return; }
-    if (b.dataset.hmt !== undefined) { const v = b.dataset.hmt; v ? localStorage.setItem(THEME, v) : localStorage.removeItem(THEME); applyTheme(v); pop.querySelectorAll('[data-hmt]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); return; }
+    if (b.dataset.hmt !== undefined) { const v = b.dataset.hmt; v ? localStorage.setItem(THEME, v) : localStorage.removeItem(THEME); applyTheme(v); pop.querySelectorAll('[data-hmt]').forEach((x) => { x.setAttribute('aria-pressed', String(x === b)); x.setAttribute('aria-checked', String(x === b)); }); return; }
     closeMenu();
     const k = b.dataset.hm, nav = await import('./nav');
     if (k === 'ren') renameInline();

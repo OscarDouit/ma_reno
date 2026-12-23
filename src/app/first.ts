@@ -21,11 +21,15 @@ export function projPick(cur = meta().proj || '') {
 const projWhy = (k) => `nous proposerons d'abord : ${PROJ[k].lots.map((l) => LOTS[l].n.toLowerCase()).join(', ')}`;
 /** Écran de départ : rappel discret du projet choisi à la création, ou choix s'il n'a pas été fait (audit passe 2, N14). */
 export function projLine() {
+  const nm = (!meta().name || meta().name === 'Ma maison') && !S.ro ? '<p class="projr">Votre maison s\'appelle « Ma maison ». <button class="lnk" data-namehouse>Lui donner un nom</button></p>' : '';
+  return (nm ? `<div class="projw" style="margin-bottom:0">${nm}</div>` : "") + projLine0();
+}
+function projLine0() {
   const k = meta().proj;
   if (!k || !PROJ[k]) return `<div class="projw">${projPick()}</div>`;
   return `<div class="projw"><p class="projr">Projet : <b>${PROJ[k].n}</b> · ${projWhy(k)}. ${S.ro ? '' : '<button class="lnk" data-projchg>Changer</button>'}</p></div>`;
 }
-document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-projchg]'); if (b) b.closest('.projw').innerHTML = projPick(); });
+document.addEventListener('click', (e) => { if (e.target.closest?.('[data-namehouse]')) { import('./hmenu').then((m) => m.renameInline()); return; } const b = e.target.closest?.('[data-projchg]'); if (b) b.closest('.projw').innerHTML = projPick(); });
 
 /** « Que voulez-vous faire en premier ? » */
 export function vFirst() {

@@ -56,6 +56,15 @@ document.addEventListener('mouseover', (e) => { const tr = e.target.closest?.('.
 document.addEventListener('focusin', (e) => { const tr = e.target.closest?.('.wtab tr[data-lot]'); hot(tr ? tr.dataset.lot : null); });
 
 // ------------------------------------------------------------------ planning (Gantt)
+/** Titre du planning (audit passe 2, N17) : tant que rien n'a commencé, on dit quand ça commence et combien de temps ça dure. */
+export function planTitle(T) {
+  const first = Math.min(...T.map(t => pd(t.d))), last = Math.max(...T.map(end)), w = (x) => Math.max(1, Math.ceil(x / (7 * DAY)));
+  const pw = (n) => `${n} semaine${n > 1 ? 's' : ''}`;
+  if (T.every(t => t.st === 'todo') && first > TODAY) return `Début dans ${pw(w(first - TODAY))} · ${pw(w(last - first))} de chantier`;
+  return last > TODAY ? `Encore ${pw(w(last - TODAY))} de chantier` : 'Chantier terminé';
+}
+/** Mois de la frise : toujours avec une majuscule (« Avr. », pas « avr. »). */
+const capM = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export function vPlanningWide(boardBtn) {
   const T = tasks().sort((x, y) => pd(x.d) - pd(y.d));
   if (!T.length) return `<div class="wpage">${head('Planning', 'Aucune tâche pour l\'instant', 'Ajoutez les travaux prévus : ils se placent sur la frise et dans les pièces.', S.ro ? '' : '<button class="b p s" data-new>Nouvelle tâche</button>')}${boardBtn()}</div>`;
@@ -65,10 +74,10 @@ export function vPlanningWide(boardBtn) {
   const groups = Object.keys(LOTS).map(k => ({ k, t: T.filter(x => (x.lot || 'autre') === k) })).filter(g => g.t.length).sort((x, y) => pd(x.t[0].d) - pd(y.t[0].d));
   const bar = t => { const L = LOTS[t.lot] || LOTS.autre, x = pc(pd(t.d)), w = Math.max(.8, pc(end(t)) - x), late = t.st !== 'done' && end(t) < TODAY;
     return `<button class="gtr" data-task="${esc(t.id)}"><span class="gtl"><b>${esc(t.t)}</b><small>${esc(t.a || '')}${t.a ? ' · ' : ''}${fd(pd(t.d), { day: 'numeric', month: 'short' })} → ${fd(end(t), { day: 'numeric', month: 'short' })}</small></span><span class="gtk"><i class="gb ${esc(t.st)}${late ? ' late' : ''}" style="left:${x}%;width:${w}%;--c:${L.c}" title="${esc(t.t)} · ${STL[t.st] || ''}${late ? ' · en retard' : ''}"></i></span></button>` };
-  return `<div class="wpage">${head(`Du ${fd(Math.min(...T.map(t => pd(t.d))), { day: 'numeric', month: 'long' })} au ${fd(last, { day: 'numeric', month: 'long', year: 'numeric' })}`, wk ? `Encore ${wk} semaine${wk > 1 ? 's' : ''} de chantier` : 'Chantier terminé', '', S.ro ? '' : '<button class="b p s" data-new>Nouvelle tâche</button>')}
+  return `<div class="wpage">${head(`Du ${fd(Math.min(...T.map(t => pd(t.d))), { day: 'numeric', month: 'long' })} au ${fd(last, { day: 'numeric', month: 'long', year: 'numeric' })}`, planTitle(T), '', S.ro ? '' : '<button class="b p s" data-new>Nouvelle tâche</button>')}
   <div class="wcols w2">${boardBtn()}</div>
   <section class="wcard gantt" aria-label="Frise des travaux">
-   <div class="gth"><span class="gtl">Tâche</span><span class="gtk">${months.map((m, i) => `<i style="left:${pc(m)}%;width:${pc(months[i + 1] || b) - pc(m)}%">${fd(m, { month: 'short' })}${new Date(m).getMonth() === 0 || i === 0 ? ' ' + new Date(m).getFullYear() : ''}</i>`).join('')}</span></div>
+   <div class="gth"><span class="gtl">Tâche</span><span class="gtk">${months.map((m, i) => `<i style="left:${pc(m)}%;width:${pc(months[i + 1] || b) - pc(m)}%">${capM(fd(m, { month: 'short' }))}${new Date(m).getMonth() === 0 || i === 0 ? ' ' + new Date(m).getFullYear() : ''}</i>`).join('')}</span></div>
    <div class="gbody" style="--today:${pc(TODAY).toFixed(2)}">${groups.map(g => `<div class="gg"><p class="ggh"><span class="sw" style="--c:${LOTS[g.k].c}"></span>${LOTS[g.k].n}</p>${g.t.map(bar).join('')}</div>`).join('')}</div>
    <div class="gleg"><span><i class="gb todo" style="--c:#888"></i>À faire</span><span><i class="gb doing" style="--c:#888"></i>En cours</span><span><i class="gb done" style="--c:#888"></i>Fait</span><span><i class="gb late todo" style="--c:#888"></i>En retard</span><span><i class="gtd"></i>Aujourd'hui</span></div>
   </section></div>`;

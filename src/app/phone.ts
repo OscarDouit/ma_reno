@@ -73,7 +73,7 @@ function vChantier() {
   return `<p class="kick">${fd(TODAY, { weekday: 'long', day: 'numeric', month: 'long' })}</p><h2>Sur le chantier aujourd'hui</h2>
   <div class="pgest">
    <button data-pact="photo"${roStr()}><span aria-hidden="true">📷</span>Photo</button>
-   <button data-pgo="pexp"${roStr()}><span aria-hidden="true">€</span>Dépense</button>
+   <button data-pgo="pexp"${S.ro && !S.art ? ' disabled' : ''}><span aria-hidden="true">€</span>Dépense</button>
    <button data-pact="mesure"${roStr()}><span aria-hidden="true">📏</span>Mesure</button>
   </div>
   ${L.length ? `<button class="plate" data-pgo="pdep"><b>! ${L.length} paiement${L.length > 1 ? 's' : ''} en retard</b> · ${eur(lateSum)}<span aria-hidden="true">›</span></button>` : ''}
@@ -101,7 +101,7 @@ function vTask(id) {
    ${S.ro ? '' : `<button class="ppadd" data-pact="photo" data-id="${esc(t.id)}"><span aria-hidden="true">📷</span>Prendre une photo</button>`}</div>
   <h3>Dépenses</h3>
   ${pays.length ? `<div class="pdeps">${pays.slice(0, 8).map((x) => `<div><span>${esc(x.n || 'Dépense')}<small>${x.pd ? fd(pd(x.pd)) : ''}</small></span><b>${eur(+x.m || 0)}</b></div>`).join('')}</div>` : '<p class="note">Aucune dépense notée.</p>'}
-  ${S.ro ? '' : `<button class="b w" data-pgo="pexp" data-id="${esc(t.id)}">Noter une dépense</button>`}
+  ${S.ro && !S.art ? '' : `<button class="b w" data-pgo="pexp" data-id="${esc(t.id)}">Noter une dépense</button>`}
   ${t.notes ? `<h3>Notes</h3><p class="pnotes">${esc(t.notes)}</p>` : ''}
   <p class="note">Dates, budget, devis et échéancier se modifient sur tablette ou ordinateur.</p>`;
 }
@@ -110,7 +110,7 @@ function vDep() {
   const L = late(), tb = T.reduce((a, t) => a + (+t.b || 0), 0), ts = T.reduce((a, t) => a + (+t.s || 0), 0);
   return `<p class="kick">Budget</p><h2>Dépenses</h2>
   <div class="facts f3"><div>Payé<b>${eur(ts)}</b></div><div>Prévu<b>${eur(tb)}</b></div><div>Reste<b>${eur(Math.max(0, tb - ts))}</b></div></div>
-  ${S.ro ? '' : '<button class="b p w pbigbtn" data-pgo="pexp">Noter une dépense</button>'}
+  ${S.ro && !S.art ? '' : '<button class="b p w pbigbtn" data-pgo="pexp">Noter une dépense</button>'}
   ${L.length ? `<h3>En retard</h3><div class="pdeps late">${L.map(({ t, x }) => `<div><span>${esc(x.n || 'Paiement')}<small>${esc(t.t)} · prévu le ${fd(pd(x.d))}</small></span><b>${eur(+x.m || 0)}</b></div>`).join('')}</div>` : ''}
   <h3>Dernières dépenses</h3>${paid.length ? `<div class="pdeps">${paid.slice(0, 30).map(({ t, x }) => `<div><span>${esc(x.n || 'Dépense')}<small>${esc(t.t)}${x.pd ? ' · ' + fd(pd(x.pd)) : ''}</small></span><b>${eur(+x.m || 0)}</b></div>`).join('')}</div>` : '<p class="note">Aucune dépense pour l\'instant.</p>'}`;
 }
@@ -281,13 +281,13 @@ export function initPhone() {
       go({ k: d.pgo, id: d.id }, 'plan'); return;
     }
     if (d.pchk) {
-      const t = C.tasks[d.pchk]; if (!t || S.ro) return;
+      const t = C.tasks[d.pchk]; if (!t || S.ro && !S.art) return;
       const st = t.st === 'done' ? 'doing' : 'done';
       commit(st === 'done' ? '« ' + t.t + ' » terminée' : '« ' + t.t + ' » rouverte', () => put('tasks', { ...t, st }));
       return;
     }
     if (d.pst) {
-      const t = C.tasks[S.v.id]; if (!t || S.ro || t.st === d.pst) return;
+      const t = C.tasks[S.v.id]; if (!t || S.ro && !S.art || t.st === d.pst) return;
       commit('Tâche : ' + (d.pst === 'done' ? 'terminée' : STL[d.pst].toLowerCase()), () => put('tasks', { ...t, st: d.pst }));
       return;
     }
