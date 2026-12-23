@@ -9,6 +9,7 @@ import { assetLoad } from '../platform/platform';
 import { LOTS } from './ref';
 import { commit, hist, histUi, put, toast } from './save';
 import { init as initDep, depButton, depForm } from './depense';
+import { agendaPaiements, agendaTache } from './planning-export';
 
 const today = () => ymd(Date.now());
 const num = v => { const x = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return isFinite(x) ? Math.round(x * 100) / 100 : NaN };
@@ -95,7 +96,7 @@ export function taskBlocks(t) {
   const ro = S.ro ? ' disabled' : '', dv = t.dv || [], pay = (t.pay || []).slice().sort((a, b) => (a.d || '').localeCompare(b.d || '')), r = retained(t);
   const lo = dv.length ? Math.min(...dv.map(x => +x.m || 0)) : 0, td = today();
   const T0 = r ? +r.m || 0 : +t.b || 0, P0 = (t.pay || []).length ? paidSum(t) : +t.s || 0;
-  let h = T0 || P0 ? `<div class="facts f3 tsum"><div><b>${eur(T0)}</b><span>Prévu</span></div><div><b>${eur(P0)}</b><span>Payé</span></div><div><b>${eur(Math.max(0, T0 - P0))}</b><span>Reste</span></div></div>` : '';
+  let h = agendaTache(t) + (T0 || P0 ? `<div class="facts f3 tsum"><div><b>${eur(T0)}</b><span>Prévu</span></div><div><b>${eur(P0)}</b><span>Payé</span></div><div><b>${eur(Math.max(0, T0 - P0))}</b><span>Reste</span></div></div>` : '');
   h += `<h3 style="font-size:16px">Devis</h3>`;
   if (dv.length) h += `<div class="dvg">${dv.map(x => {
     const exp = x.v && x.v < td && !x.ok;
@@ -107,7 +108,7 @@ export function taskBlocks(t) {
   const tot = r ? +r.m || 0 : +t.b || 0, ps = paidSum(t), pl = planned(t);
   h += `<h3 style="font-size:16px">Paiements</h3>`;
   if (pay.length) {
-    h += `<div class="pays">${pay.map((x, i) => { const late = !x.p && x.d && x.d < td; return `<div class="pay pe${x.p ? ' ok' : ''}${late ? ' late' : ''}"><button class="pck" data-tpaytog="${esc(t.id + '|' + x.id)}" aria-pressed="${!!x.p}" title="${x.p ? 'Payé' : 'Marquer comme payé'}" aria-label="${x.p ? 'Payé' : 'Marquer comme payé'} : ${esc(payName(x))}"${S.art && !x.p ? '' : ro}></button><input class="f pn" data-tpf="${esc(x.id)}|n" value="${esc(x.n || '')}" aria-label="Libellé du paiement ${i + 1}"${ro}><button class="px" data-tpaydel="${esc(x.id)}" title="Supprimer ce paiement" aria-label="Supprimer : ${esc(payName(x))}"${ro}>×</button><small class="ps">${x.p ? 'Payé le ' + fdl(x.pd || x.d) + ' · échéance' : late ? 'En retard · échéance' : 'Échéance'}</small><input class="f pd" type="date" data-tpf="${esc(x.id)}|d" value="${esc(x.d || '')}" aria-label="Échéance : ${esc(x.n || 'Paiement')}"${ro}><span class="pm"><input class="f" type="number" min="0" step="any" inputmode="decimal" data-tpf="${esc(x.id)}|m" value="${+x.m || 0}" aria-label="Montant en euros : ${esc(x.n || 'Paiement')}"${ro}><em>€</em></span><div class="pf">${files(t, 'pay', x, 'Joindre la facture')}</div></div>` }).join('')}</div>`;
+    h += `<div class="pays">${pay.map((x, i) => { const late = !x.p && x.d && x.d < td; return `<div class="pay pe${x.p ? ' ok' : ''}${late ? ' late' : ''}"><button class="pck" data-tpaytog="${esc(t.id + '|' + x.id)}" aria-pressed="${!!x.p}" title="${x.p ? 'Payé' : 'Marquer comme payé'}" aria-label="${x.p ? 'Payé' : 'Marquer comme payé'} : ${esc(payName(x))}"${S.art && !x.p ? '' : ro}></button><input class="f pn" data-tpf="${esc(x.id)}|n" value="${esc(x.n || '')}" aria-label="Libellé du paiement ${i + 1}"${ro}><button class="px" data-tpaydel="${esc(x.id)}" title="Supprimer ce paiement" aria-label="Supprimer : ${esc(payName(x))}"${ro}>×</button><small class="ps">${x.p ? 'Payé le ' + fdl(x.pd || x.d) + ' · échéance' : late ? 'En retard · échéance' : 'Échéance'}</small><input class="f pd" type="date" data-tpf="${esc(x.id)}|d" value="${esc(x.d || '')}" aria-label="Échéance : ${esc(x.n || 'Paiement')}"${ro}><span class="pm"><input class="f" type="number" min="0" step="any" inputmode="decimal" data-tpf="${esc(x.id)}|m" value="${+x.m || 0}" aria-label="Montant en euros : ${esc(x.n || 'Paiement')}"${ro}><em>€</em></span><div class="pf">${files(t, 'pay', x, 'Joindre la facture')}${x.p || !x.d ? '' : `<button class="lnk" data-agendap="${esc(x.id)}" aria-label="Ajouter à mon agenda : ${esc(payName(x))}">Ajouter à mon agenda</button>`}</div></div>` }).join('')}</div>`;
     h += `<div class="facts f3"><div><b>${eur(ps)}</b><span>Payé</span></div><div><b>${eur(Math.max(0, (tot || pl) - ps))}</b><span>Reste à payer</span></div><div><b>${eur(pl)}</b><span>Échéancier</span></div></div>`;
     if (tot && Math.abs(pl - tot) > 1) h += `<p class="note warn">L'échéancier fait ${eur(pl)} pour ${r ? 'un devis retenu' : 'un budget'} de ${eur(tot)} : ${pl > tot ? 'supplément ou avenant à vérifier' : 'il manque ' + eur(tot - pl)}.</p>`;
   } else h += `<p class="note">Aucun paiement prévu.${tot ? '' : ' Retenez un devis ou fixez un budget pour créer un échéancier type.'}</p>`;
@@ -131,6 +132,7 @@ export function budgetBlocks() {
     h += `<p class="note">${up.length} paiement${up.length > 1 ? 's' : ''} à venir pour ${eur(sum)}${late.length ? `, dont <b>${late.length} en retard</b>` : ''}.</p>`;
     h += up.slice(0, 8).map(({ t, x }) => { const lt = x.d && x.d < td; return `<div class="pay${lt ? ' late' : ''}"><button class="pck" data-tpaytog="${esc(t.id + '|' + x.id)}" aria-pressed="false" title="Marquer comme payé" aria-label="Marquer comme payé : ${esc([t.t, t.a, payName(x)].filter(Boolean).join(', '))}"${ro}></button><button class="pgo" data-task="${esc(t.id)}"><b>${esc(x.n || 'Paiement')} — ${esc(t.a || 'artisan')}</b><small>${esc(t.t)} · ${lt ? 'en retard, prévu le ' : ''}${fdl(x.d)}</small></button><span class="v">${eur(x.m)}</span></div>` }).join('');
     if (up.length > 8) h += `<p class="note">… et ${up.length - 8} autre${up.length > 9 ? 's' : ''} plus tard.</p>`;
+    h += agendaPaiements();
   } else h += `<p class="note">Aucun paiement prévu. Créez l'échéancier depuis la fiche de chaque tâche (après avoir retenu un devis).</p>`;
   // par artisan
   const A = {};

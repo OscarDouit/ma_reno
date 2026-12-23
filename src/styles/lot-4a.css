@@ -1,1 +1,27 @@
 /* Correctifs de la passe 4, lot 4A : vos règles de style ici, pas dans styles.css. */
+
+/* « Ajouter une tâche » en bas de la frise (Q39) */
+.qa{padding:14px 16px 12px;border-top:1px solid var(--rule)}
+.qa0{padding:0;margin-bottom:16px}.qa0 .qa{border-top:0}
+.qa h3{margin:0 0 8px;font-size:16px}
+.qag{display:grid;grid-template-columns:minmax(200px,2fr) 118px 120px 150px minmax(150px,1fr) auto;gap:10px;align-items:end}
+.qag label{display:grid;gap:4px;min-width:0;font-size:13px;font-weight:600;color:var(--mute);white-space:nowrap}
+.qag .f{box-sizing:border-box;width:100%;height:44px;min-height:44px}.qag label{align-content:end}.qag .sx{margin:0}.qag .b{margin:0;min-height:44px}
+.qag [aria-invalid=true]{border-color:var(--bad)}
+.qag button.sx.f{min-height:44px}
+.qa .bad{margin:8px 0 0;color:var(--bad);font-size:14px;font-weight:600}.qa .bad:empty{display:none}
+.qa .note{margin:8px 0 0}
+@media(max-width:1099px){.qag{grid-template-columns:repeat(4,minmax(0,1fr))}.qag .qat{grid-column:1/-1}.qag label:nth-of-type(5){grid-column:span 1}.qag .b{grid-column:1/-1;justify-self:start}}
+/* le message d'ajout passe en haut : il ne couvre pas la ligne */
+body:has(.qa:focus-within) #toast.wtoast,body:not(.phone):has(.qa:focus-within) .app.wide~#toast{bottom:auto;top:72px}
+
+/* Sorties du planning et ajout à l'agenda (Q40) */
+.wpa{flex-wrap:wrap;justify-content:flex-end}
+.wph:has([data-planpdf]){flex-wrap:wrap}
+.agt{padding-top:14px}.agt .b{margin:0}
+.pay.pe .pf{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.pay.pe .pf .lnk{min-height:28px;font-size:13px}
+
+/* Première fourchette dans le Budget vide (Q58) */
+.est{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;margin-bottom:16px;padding:14px 20px}
+.est h3{margin:0;font-size:20px}.est p{margin:4px 0 0;color:var(--mute);font-size:14.5px}.est .b{margin:0;flex:none}
+.estl{margin:10px 0 0}

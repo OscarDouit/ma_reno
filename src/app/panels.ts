@@ -11,6 +11,7 @@ import { qtyBlock, vQty } from './qty';
 import { budgetBlocks, restNote, retained, taskBlocks } from './pay';
 import { chiffree, moe, roT, voit } from './droits';
 import { secret, vMontants } from './montants-artisan';
+import { agendaTache } from './planning-export';
 import { blocConfier } from './confier';
 import { netPts, shellOf, thick } from './thick';
 /** Dimensions entre murs d'une pièce rectangulaire (murs communs déduits), ou '' si elles égalent les cotes tracées. */
@@ -238,7 +239,7 @@ ${voit(t)?`  <label>Budget prévu (€)<input class="f" type="number" data-f="b"
  ${blocConfier(t)}
  ${blocSuite(t.id)}${blocLiens(t)}
  ${(t.pics||[]).length?`<h3 style="font-size:16px">Photos du chantier (${t.pics.length})</h3><div class="ppics">${t.pics.map(p=>`<button class="ppic" data-mphoto="${esc(p.id)}" aria-label="Ouvrir la photo"><img alt="" data-blob="${esc(p.id)}"></button>`).join('')}</div><p class="note">Prises depuis le téléphone, en mode chantier.</p>`:''}
- ${voit(t)?taskBlocks(t):secret()}
+ ${voit(t)?taskBlocks(t):agendaTache(t)+secret()}
  <h3 style="font-size:16px">Pièces concernées</h3>
  ${byL.map(({l,rs})=>`<p class="note" style="margin:10px 0 6px">${esc(l.n)}</p><div class="rt">${rs.map(r=>`<button data-rt="${esc(r.id)}" aria-pressed="${(t.rooms||[]).includes(r.id)}" aria-label="${esc(r.n)}, ${esc(l.n)}">${esc(r.n)}</button>`).join('')}</div>`).join('')||'<p class="note">Tracez des pièces sur le plan pour les rattacher.</p>'}
  <p class="note">Fin prévue le ${fd(end(t),{day:'numeric',month:'long',year:'numeric'})}. Chaque changement est enregistré tout de suite.</p>

@@ -13,7 +13,7 @@ import { pl, renderAll, sheet } from './panels';
 import { busy, navCur } from './loader';
 import { drawPlan, fitPlan, held, onPlan, panBy, zoomAt } from './plan';
 import { DC, NET, PK, PL, pPos, pdevs } from './plomb';
-import { GRID, NXT, TODAY, TYPES } from './ref';
+import { GRID, LOTS, NXT, TODAY, TYPES } from './ref';
 import { clone, commit, del, moved, put, toast, undo, redo, wq } from './save';
 import { moe } from './droits';
 import { build3, selectRoom } from './scene3d';
@@ -31,6 +31,8 @@ import { ROOM_LEN, askLen, refuse } from './saisie';
 import { V } from './vars';
 import { restDue } from './pay';
 import { changer } from './decalage';
+import { devinerLot } from './devine';
+import { replacer, reprendre } from './retour-bureau';
 
 export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'},dossier:{mode:'plan',v:'dossier'}};
 export function go(name,push=true){
@@ -56,7 +58,9 @@ export function backTo(){const v=S.v;S.confirm=null;
  if(v.k==='wall'||v.k==='item'||v.k==='side'){S.v={k:'home'};S.selW=null;drawPlan();sheet();$('#sheet').scrollTop=0;return}
  if(v.k==='open'){S.v={k:'home'};S.selO=null;drawPlan();sheet();$('#sheet').scrollTop=0;return}
  if(v.k==='calque'){S.v={k:'home'};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';renderAll();$('#sheet').scrollTop=0;return}
- if(v.k==='task'&&v.from&&v.from.k!=='task'&&(v.from.k!=='room'||C.rooms[v.from.id]))S.v=v.from;
+ if(v.k==='task'&&v.from&&v.from.k!=='task'&&(v.from.k!=='room'||C.rooms[v.from.id])){S.v=v.from;
+  // retour à l'écran d'origine : même hauteur, et le focus sur la tâche quittée (audit passe 4, Q17)
+  if(!S.phone){reprendre(S.v);sheet();document.querySelector(`#sc [data-task="${CSS.escape(v.id)}"]`)?.focus({preventScroll:true});return}}
  else{S.v={k:'home'};if(v.k==='room'){S.sel=null;S.mode==='3d'?build3():drawPlan()}}
  sheet();$('#sheet').scrollTop=0}
 
@@ -125,7 +129,7 @@ export function loadSample(){
 }
 
 export function init(){
-window.addEventListener('popstate',()=>go(location.hash.slice(1)||'plan',false));
+window.addEventListener('popstate',()=>{go(location.hash.slice(1)||'plan',false);if(!S.phone)replacer()});
 $('#grip').onclick=()=>$('#app').classList.toggle('tall');
 addEventListener('keyup',e=>{if(e.code==='Space'&&V.space){V.space=false;if(!V.drag||V.drag.mode!=='pan')$('#plan').style.cursor=''}});
 addEventListener('blur',()=>{V.space=false;$('#plan').style.cursor=''});
@@ -281,7 +285,9 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.r
  if(d.bgop!==undefined){const l=C.levels[S.lvl];if(l&&l.bg)put('levels',{...l,bg:{...l.bg,op:+el.value}});return}
  if(d.f&&S.v.k==='task'&&C.tasks[S.v.id]){const k=d.f;let v=el.value;if(['w','b','s'].includes(k))v=Math.max(k==='w'?1:0,+v||0);if(k==='t')v=v.trim()||'Sans titre';if(k==='d'&&!v){sheet();return}
   if(k==='d'||k==='w'){changer(S.v.id,{[k]:v},'Tâche modifiée');return}// propose de décaler la suite (audit passe 4, Q37)
-  commit('Tâche modifiée',()=>put('tasks',{...C.tasks[S.v.id],[k]:v}))}
+  // tâche qu'on vient de créer : le lot suit l'intitulé tant qu'il n'est pas choisi (audit passe 4, Q39)
+  const t=C.tasks[S.v.id],lot=k==='t'&&t.lot==='autre'&&V.freshT?.id===t.id?devinerLot(v):t.lot;
+  commit('Tâche modifiée'+(lot!==t.lot?' · lot : '+LOTS[lot].n:''),()=>put('tasks',{...t,[k]:v,...(lot!==t.lot?{lot}:{})}))}
  else if(d.rf&&S.v.k==='room'&&C.rooms[S.v.id]){const k=d.rf,r=C.rooms[S.v.id];let v=el.value;if(ROOM_LEN[k]&&!(k==='plafH'&&!v.trim()&&!el.validity.badInput)){v=askLen(el,...ROOM_LEN[k]);if(v===null)return}if(k==='n')v=v.trim()||'Pièce';
   if(k==='type'&&/^Pièce \d+$/.test(r.n))commit('Pièce modifiée',()=>put('rooms',{...r,type:v,n:TYPES[v].n.split(' /')[0]}));else{const n={...r,[k]:v},f=followOpens(r,n);commit('Pièce modifiée'+followTxt(f),()=>{put('rooms',n);f.ops.forEach(o=>put('openings',o))})}}
  else if(d.pf&&PL()&&S.v.k==='dev'&&C.plomb[S.v.id]){const q=C.plomb[S.v.id],k=d.pf;let v=el.type==='checkbox'?(el.checked?1:0):el.value;
