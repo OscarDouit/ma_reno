@@ -950,10 +950,11 @@ export async function accountMenu() {
   shareScreen(mode, hide, 'Pour renommer, supprimer ou quitter cette maison : page « Mes maisons ».');
 }
 
-const RDET: Record<string, { can: string; no: string; ex: string }> = {
-  coproprietaire: { can: 'Modifie tout : plan, travaux, budget. Peut inviter.', no: 'Ne peut pas supprimer la maison.', ex: 'Votre conjoint, un associé' },
-  artisan: { can: 'Voit tout, met à jour l\'avancement des tâches et note ses dépenses.', no: 'Ne modifie ni le plan ni le budget prévu.', ex: 'L\'électricien, le plombier, le maître d\'œuvre' },
-  lecteur: { can: 'Voit tout : plan, 3D, planning et budget.', no: 'Ne modifie rien.', ex: 'Un proche, la banque, un futur acheteur' },
+/** Limites et exemples de chaque rôle ; ce qu'il permet est dans ROLES (session.ts). */
+const RDET: Record<string, { no: string; ex: string }> = {
+  coproprietaire: { no: 'Ne peut pas supprimer la maison.', ex: 'Votre conjoint, un associé' },
+  artisan: { no: 'Ne modifie ni le plan ni le budget prévu.', ex: 'L\'électricien, le plombier, le maître d\'œuvre' },
+  lecteur: { no: 'Ne modifie rien.', ex: 'Un proche, la banque, un futur acheteur' },
 };
 /** Partage d'une maison : lien d'invitation et membres. Ouvert depuis l'accueil ou depuis la maison. */
 function shareScreen(m: { house: string; name: string; role: Role; email: string }, onClose: () => void, foot = '') {
@@ -970,12 +971,12 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
     };
   }
   show(`<p class="kick">${canInvite ? 'Partager' : 'Membres'}</p><h1>${esc(m.name)}</h1>
-  <p class="lead">Vous êtes <b>${ROLES[m.role].n.toLowerCase()}</b> : ${ROLES[m.role].d.toLowerCase()}.</p>
+  <p class="lead">Votre rôle : <b>${ROLES[m.role].n}</b>. ${ROLES[m.role].vous}</p>
   ${canInvite ? `<h2>Inviter quelqu'un</h2>
    <form class="gmail" novalidate><input class="f" type="email" name="email" placeholder="adresse@exemple.fr" autocomplete="off" aria-label="E-mail de la personne">
    <fieldset class="groles"><legend>Ce que cette personne pourra faire</legend>
     ${(['coproprietaire', 'artisan', 'lecteur'] as Role[]).filter((r) => r !== 'coproprietaire' || m.role === 'proprietaire')
-      .map((r) => `<label class="grole"><input type="radio" name="g-role" value="${r}" ${r === 'artisan' ? 'checked' : ''}><span><b>${ROLES[r].n}</b><small>${RDET[r].can}</small><small class="no">${RDET[r].no}</small><em>${RDET[r].ex}</em></span></label>`).join('')}
+      .map((r) => `<label class="grole"><input type="radio" name="g-role" value="${r}" ${r === 'artisan' ? 'checked' : ''}><span><b>${ROLES[r].n}</b><small>${ROLES[r].d}</small><small class="no">${RDET[r].no}</small><em>${RDET[r].ex}</em></span></label>`).join('')}
    </fieldset>
    <button class="b p w" type="submit" data-send>Envoyer l'invitation par e-mail</button></form>
    <p class="imsg" id="g-sent" role="status" hidden></p>
@@ -1036,7 +1037,7 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
     const { data, error } = await sb!.from('invites').insert({ house_id: m.house, role }).select('code').single();
     if (error || !data) return say("Le lien n'a pas pu être créé.");
     const url = `${location.origin}${location.pathname}?invite=${data.code}`;
-    $('#g-link').innerHTML = `<p class="note">Lien valable 14 jours, pour ${ROLES[role as Role].n.toLowerCase()}. Envoyez-le à la personne : elle se connecte, et la maison s'ajoute à son compte. Elle doit déjà avoir un compte Ma Réno.</p>
+    $('#g-link').innerHTML = `<p class="note">Lien valable 14 jours. La personne aura le rôle « ${ROLES[role as Role].n} ». Envoyez-le à la personne : elle se connecte, et la maison s'ajoute à son compte. Elle doit déjà avoir un compte Ma Réno.</p>
      <div class="ginv"><input class="f" readonly value="${esc(url)}" aria-label="Lien d'invitation"><button class="b s" data-copy>${'share' in navigator ? 'Partager' : 'Copier'}</button></div>`;
     $('[data-copy]').onclick = async () => {
       if (typeof navigator.share === 'function') {
@@ -1067,7 +1068,7 @@ async function members(house: string, myRole: Role) {
   ul.querySelectorAll<HTMLSelectElement>('[data-mrole]').forEach((s) => (s.onfocus = () => { s.dataset.was = s.value }, s.onchange = async () => {
     // Retirer des droits se confirme (audit passe 2, N11)
     const rank: Record<string, number> = { proprietaire: 3, coproprietaire: 2, artisan: 1, lecteur: 0 }, was = s.dataset.was || s.value;
-    if (rank[s.value] < rank[was] && !confirm(`Passer cette personne de ${ROLES[was as Role]?.n.toLowerCase()} à ${ROLES[s.value as Role]?.n.toLowerCase()} ? Elle perdra des droits tout de suite.`)) { s.value = was; return; }
+    if (rank[s.value] < rank[was] && !confirm(`Changer son rôle : « ${ROLES[was as Role]?.n} » devient « ${ROLES[s.value as Role]?.n} » ? Cette personne perdra des droits tout de suite.`)) { s.value = was; return; }
     s.dataset.was = s.value;
     const { error } = await sb!.from('members').update({ role: s.value }).eq('house_id', house).eq('user_id', s.dataset.mrole!);
     say(error ? "Le rôle n'a pas pu être changé." : 'Rôle mis à jour.', !error);
