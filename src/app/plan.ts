@@ -182,6 +182,8 @@ export function cancelDrag(back=true){const d=V.drag;if(!d)return false;V.drag=n
  lateRooms()?renderAll():drawPlan();return true}
 export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=null;
  lateRooms();
+ // doigt posé puis levé sans glisser : c'est un clic, au même endroit
+ if(d.mode==='pan'&&d.touch){if(!d.moved){press({target:document.elementFromPoint(d.c.x,d.c.y)||$('#plan'),clientX:d.c.x,clientY:d.c.y,button:0,pointerType:'mouse',preventDefault(){}});endDrag()}else toolsUI();return}
  if(d.mode==='bg'){const l=C.levels[S.lvl];if(l&&l.bg&&(d.r.x!==d.o.x||d.r.y!==d.o.y)){const x=Math.round(d.r.x*100)/100,y=Math.round(d.r.y*100)/100;commit('Calque déplacé',()=>put('levels',{...l,bg:{...l.bg,x,y}}))}else drawPlan();return}
  if(d.mode==='wall'){if(d.moved&&V.wc&&V.whov){addWall(V.whov);endChain()}toolsUI();drawPlan();return}
  if(d.mode==='wend'||d.mode==='wmove'){wDragEnd(d);return}
@@ -198,20 +200,29 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=nu
    const r={...d.r,ph:newPh()};delete r.id;
    if(overlaps({...r,id:'_new'}).length){V.ovPend={...r,id:'_new'};askOverlap({...r,id:'_new'},q=>{V.ovPend=null;const z={...q};delete z.id;make(z)},()=>{V.ovPend=null;drawPlan()});drawPlan()}else make(r)}else drawPlan()}
  else{const ch=['x','y','w','d'].some(k=>d.r[k]!==d.o[k]);if(ch&&C.rooms[d.id]){const r={...C.rooms[d.id],x:d.r.x,y:d.r.y,w:d.r.w,d:d.r.d},ask=!r.okOver&&overlaps(r).length>0;commit(ask?'':d.mode==='move'?'Pièce déplacée':'Pièce redimensionnée',()=>put('rooms',r));if(ask)askMoved(r,d.mode)}else renderAll()}}
+/** Le doigt est-il sur l'élément déjà sélectionné (ou sur une de ses poignées) ? Même ordre de priorité que `press`. */
+function isHeld(e,p){const t=e.target,on=(sel,k,id)=>{const x=t.closest(sel);return x&&x.dataset[k]===id};
+ if(S.mpick)return false;if(t.closest('[data-h],[data-ih],[data-wh]'))return true;
+ if(t.closest('[data-open]'))return S.v.k==='open'&&on('[data-open]','open',S.selO);
+ if(NET())return S.v.k==='dev'&&on('[data-dev]','dev',S.selD);
+ if(t.closest('[data-item]'))return S.v.k==='item'&&on('[data-item]','item',S.v.id);
+ if(t.closest('[data-wall]'))return S.v.k==='wall'&&on('[data-wall]','wall',S.selW);
+ if(annotAt(S.lvl,p,pu()))return false;
+ const sd=sideAt(S.lvl,p,pu());if(sd)return S.v.k==='side'&&S.v.a+''===sd.a+''&&S.v.b+''===sd.b+'';
+ return S.v.k==='room'&&on('[data-room]','room',S.sel)}
+/** Petite dérive avant de vraiment glisser un élément : 10 px au doigt, 3 px à la souris pour une pièce. */
+function jitter(e){const d=V.drag;if(!d||d.go||['new','wall','box'].includes(d.mode))return false;const m=e.pointerType!=='mouse'?10:d.mode==='move'?3:0;
+ if(Math.hypot(e.clientX-V.down.x,e.clientY-V.down.y)<m)return true;d.go=true;return false}
 export const pUp=e=>{PTR.delete(e.pointerId);if(V.pinch){if(PTR.size<2)V.pinch=null;if(!PTR.size)toolsUI();return}endDrag()};
 
-export function init(){
-$('#plan').addEventListener('pointerdown',e=>{
- if(!S.ready||!C.levels[S.lvl])return;
- PTR.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(PTR.size===2){// pincer pour zoomer : on abandonne le geste en cours
-  cancelDrag(false);const[a,b]=[...PTR.values()];V.pinch={d:Math.hypot(a.x-b.x,a.y-b.y),k:Z.k,c:pt({clientX:(a.x+b.x)/2,clientY:(a.y+b.y)/2}),vb:V.vbP.slice(),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};
-  try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}
- if(PTR.size>2)return;
+/** Appui sur le plan : choisit l'outil ou l'élément visé et prépare le geste (V.drag). */
+function press(e){
  const p=pt(e);
  if(e.button===1||V.space||S.tool==='pan'){e.preventDefault();V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false,keep:true};$('#plan').style.cursor='grabbing';try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}return}
  if(e.button>1)return;
  if(S.ro||S.phone){const tr=S.phone&&e.target.closest('[data-room]');V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false,tap:tr?tr.dataset.room:null};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}return}
+ // au doigt, seul ce qui est déjà sélectionné se glisse : ailleurs, on fait défiler, et un simple appui sélectionne (audit passe 4, Q13)
+ if(e.pointerType!=='mouse'&&S.tool==='select'&&!isHeld(e,p)){V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false,touch:true};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}return}
  const h=e.target.closest('[data-h]'),g=e.target.closest('[data-room]');let go=e.target.closest('[data-open]');
  // une poutre passe au-dessus des ouvertures : un 2e clic sur la poutre déjà sélectionnée prend l'ouverture dessous (et inversement)
  {const gi0=e.target.closest('[data-item]');if(S.tool==='select'&&!go&&gi0&&S.v.k==='item'&&S.v.id===gi0.dataset.item&&!e.target.closest('[data-ih]'))go=document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest&&x.closest('[data-open]')).find(Boolean)||null}
@@ -260,7 +271,17 @@ $('#plan').addEventListener('pointerdown',e=>{
  else{V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false}}
  if(V.drag&&V.drag.mode!=='pan'&&V.drag.mode!=='bg')V.drag.E=edges(V.drag.id);
  try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();
-});
+}
+
+export function init(){
+$('#plan').addEventListener('pointerdown',e=>{
+ if(!S.ready||!C.levels[S.lvl])return;
+ PTR.set(e.pointerId,{x:e.clientX,y:e.clientY});V.down={x:e.clientX,y:e.clientY};
+ if(PTR.size===2){// pincer pour zoomer : on abandonne le geste en cours
+  cancelDrag(false);const[a,b]=[...PTR.values()];V.pinch={d:Math.hypot(a.x-b.x,a.y-b.y),k:Z.k,c:pt({clientX:(a.x+b.x)/2,clientY:(a.y+b.y)/2}),vb:V.vbP.slice(),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};
+  try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}
+ if(PTR.size>2)return;
+ press(e)});
 $('#plan').addEventListener('pointermove',e=>{
  if(PTR.has(e.pointerId))PTR.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(V.pinch&&PTR.size===2){const[a,b]=[...PTR.values()],d=Math.hypot(a.x-b.x,a.y-b.y),W=$('#stage').clientWidth||1;
@@ -268,6 +289,7 @@ $('#plan').addEventListener('pointermove',e=>{
   // le point pincé suit le centre des doigts
   const w=V.pinch.vb[2]*V.pinch.k/k,h=V.pinch.vb[3]*V.pinch.k/k,rc=$('#plan').getBoundingClientRect(),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
   Z.k=k;Z.cx=V.pinch.c.x-((mx-rc.left)/rc.width-.5)*w;Z.cy=V.pinch.c.y-((my-rc.top)/rc.height-.5)*h;drawPlan();return}
+ if(jitter(e))return;
  if(!V.drag&&S.tool==='dev'&&NET()&&S.ready&&C.levels[S.lvl]){S.hov=dPos(dKind(),pt(e),S.lvl);drawPlan();return}
  if(V.drag&&V.drag.mode==='dmove'){const p=pt(e);if(!V.drag.moved&&Math.hypot(p.x-V.drag.p.x,p.y-V.drag.p.y)<.04)return;V.drag.moved=true;const q=dPos(V.drag.o.kind,p,S.lvl);V.drag.r={...V.drag.r,...q};drawPlan();return}
  if(!V.drag&&(S.tool==='door'||S.tool==='win')&&S.ready&&C.levels[S.lvl]){const K=OK[S.tool==='door'?S.lastDoor:S.lastWin];S.hov=nearWall(pt(e),K.w);drawPlan();return}

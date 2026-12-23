@@ -112,3 +112,68 @@ test.describe('Q10 : Échap abandonne le geste', () => {
     expect(errs).toEqual([]);
   });
 });
+
+test.describe('Q13 : au doigt', () => {
+  test('un doigt fait défiler, un appui sélectionne, la pièce sélectionnée se glisse', async ({ browser }) => {
+    const { page, glisse, toucher } = await tablette(browser), errs = erreurs(page);
+    const avant = await place(page, 'Terrasse'), v = await vue(page), [x, y] = centre(await boite(page, 'Terrasse'));
+    await glisse(x, y, x + 60, y - 40);
+    expect(await place(page, 'Terrasse')).toEqual(avant);
+    expect(await vue(page)).not.toBe(v);
+    await expect(page.locator('#r-n')).toHaveCount(0);
+    // un appui sélectionne
+    await toucher('Terrasse');
+    await expect(page.locator('#r-n')).toHaveValue('Terrasse');
+    expect(await place(page, 'Terrasse')).toEqual(avant);
+    // dérive de 8 px : rien ne bouge
+    const [a, b] = centre(await boite(page, 'Terrasse'));
+    await glisse(a, b, a + 8, b);
+    expect(await place(page, 'Terrasse')).toEqual(avant);
+    // sélectionnée : elle se glisse
+    await glisse(a, b, a, b + 60);
+    expect(await place(page, 'Terrasse')).not.toEqual(avant);
+    await expect(msg(page)).toContainText('Pièce déplacée');
+    expect(errs).toEqual([]);
+    await page.context().close();
+  });
+
+  test('un geste interrompu par le système, ou un second doigt, ne change rien', async ({ browser }) => {
+    const { page, glisse, doigts, toucher } = await tablette(browser);
+    await toucher('Terrasse');
+    await expect(page.locator('#r-n')).toHaveValue('Terrasse');
+    const avant = await place(page, 'Terrasse'), [x, y] = centre(await boite(page, 'Terrasse'));
+    await glisse(x, y, x, y + 60, 'touchCancel');
+    expect(await place(page, 'Terrasse')).toEqual(avant);
+    await glisse(x, y, x, y + 60, '');
+    expect(await place(page, 'Terrasse')).not.toEqual(avant);
+    await doigts('touchStart', [[x, y + 60], [x + 90, y]]);
+    await doigts('touchEnd', []);
+    expect(await place(page, 'Terrasse')).toEqual(avant);
+    await expect(page.locator('#hundo')).toBeDisabled();
+    await page.context().close();
+  });
+
+  test('murs, ouvertures et escalier : même règle', async ({ browser }) => {
+    const { page, glisse } = await tablette(browser);
+    const s = await boite(page, 'Séjour');
+    const cibles: [string, () => Promise<readonly [number, number]>, RegExp][] = [
+      ['mur', async () => { const b = await boite(page, 'Séjour'); return [b.x + b.width * .2, b.y + b.height]; }, /Entre/],
+      ['fenêtre', async () => centre((await page.locator('#plan [data-open=o-ex0]').boundingBox())!), /./],
+      ['escalier', async () => centre((await page.locator('#plan [data-item=i-ex0]').boundingBox())!), /Escalier/],
+    ];
+    expect(s.width).toBeGreaterThan(100);
+    for (const [nom, ou, titre] of cibles) {
+      let [x, y] = await ou();
+      await glisse(x, y, x + 50, y + 50);
+      await expect(page.locator('#hundo'), nom).toBeDisabled();
+      [x, y] = await ou();
+      await page.touchscreen.tap(x, y);
+      await expect(page.locator('#sc h2').first(), nom).toHaveText(titre);
+      await expect(page.locator('#sc [data-back]').first(), nom).toBeVisible();
+      await glisse(x, y, x + 50, y + 50);
+      await expect(page.locator('#hundo'), nom).toBeEnabled();
+      while (await page.locator('#hundo').isEnabled()) await page.click('#hundo');
+    }
+    await page.context().close();
+  });
+});

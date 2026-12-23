@@ -338,7 +338,7 @@ export function init() {
     const wEl = e.target.closest('[data-rwin]');
     if (wEl) { stop(); dr = { k: 'win', id: wEl.dataset.rwin, x0: x, y0: y, el: wEl, moved: false }; return }
     const sEl = e.target.closest('[data-rsec]');
-    if (sEl) { stop(); const id = sEl.dataset.rsec; if (SELS !== id || SEL) { SELS = id; SEL = null; S.v = { k: 'roof' }; sheet() } dr = { k: 'mv', id, a: [x, y], o: editable().find(x => x.id === id), L: snapLists(id), t: tolU(), moved: false }; plan(); return }
+    if (sEl) { stop(); const id = sEl.dataset.rsec, was = SELS === id && !SEL; /* au doigt, un pan se sélectionne avant de se glisser (Q13) */ if (SELS !== id || SEL) { SELS = id; SEL = null; S.v = { k: 'roof' }; sheet() } dr = { k: 'mv', id, a: [x, y], o: editable().find(x => x.id === id), L: snapLists(id), t: tolU(), moved: false }; if (e.pointerType !== 'mouse' && !was) dr = null; plan(); return }
     if (SELS || SEL) { SELS = null; SEL = null; sheet(); plan() }
   }, true);
   document.addEventListener('pointermove', e => {
