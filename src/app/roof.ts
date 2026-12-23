@@ -274,7 +274,7 @@ export function underRoof(r) { const l = r && C.levels[r.lvl]; return !!(l && r.
 /** Hauteur libre sous la toiture en un point de la pièce (plafond plat éventuel : r.plafH). 0 hors du toit. */
 export function roofCeil(r, x, y) {
   const G = roofGeomC(); if (!G) return 0; const z = roofZ(G, x, y); if (z == null) return 0;
-  let h = z - G.th - (elevs()[r.lvl] ?? 0); if (+r.plafH > 0) h = Math.min(h, +r.plafH); return Math.max(0, h);
+  const E = ONCE ? ONCE.E || (ONCE.E = elevs()) : elevs(); let h = z - G.th - (E[r.lvl] ?? 0); if (+r.plafH > 0) h = Math.min(h, +r.plafH); return Math.max(0, h);
 }
 /** Lignes du plan où la hauteur sous toiture vaut h (limite des 1,80 m), dans le polygone P. */
 export function roofIso(r, P, h = 1.8) {
