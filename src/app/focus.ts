@@ -20,6 +20,7 @@ export function mark(root, e) {
   if (!e || e === root || !root.contains(e)) return null;
   const sx = e.matches('button.sx') && e._sel, el = sx || e, k = { tag: el.tagName, sign: sign(el), sx: !!sx };
   k.n = same(root, k).indexOf(el);
+  k.val = [...el.attributes].find(a => a.name.startsWith('data-') && a.value.length > 3)?.value;
   k.i = [...root.querySelectorAll(GO)].filter(seen).findIndex(x => x === e || e.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
   if (e.matches('input,textarea')) { try { k.sel = [e.selectionStart, e.selectionEnd] } catch (_) { k.sel = null } }
   return k;
@@ -44,7 +45,12 @@ export function refocus(root, k, stay = true) {
   next(root, k, stay);
 }
 function next(root, k, stay) {
-  if (stay) { const G = [...root.querySelectorAll(GO)].filter(seen); if (G.length && grab(G[k.i < 0 ? G.length - 1 : Math.min(k.i, G.length - 1)])) return }
+  if (stay) {
+    const G = [...root.querySelectorAll(GO)].filter(seen);
+    // même objet sous une autre forme : champ libre redevenu pastille, « Supprimer » devenu « Confirmer »
+    if (k.val && grab(G.find(e => [...e.attributes].some(a => a.name.startsWith('data-') && a.value === k.val)))) return;
+    if (G.length && grab(G[k.i < 0 ? G.length - 1 : Math.min(k.i, G.length - 1)])) return;
+  }
   const h = root.querySelector('h2') || root.querySelector('[data-back]'); if (!h) return;
   if (h.tagName === 'H2') h.tabIndex = -1; grab(h);
 }

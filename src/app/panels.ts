@@ -305,15 +305,13 @@ V.chg=false;V.own=false;V.force=false;V.typing=null;V.ptr=false;V.added=null;
 let VK='';const vkey=()=>JSON.stringify([S.v,S.mode,S.layer]);
 const isField=a=>!!a&&$('#sheet').contains(a)&&a.matches('input,textarea,select');
 const hold=()=>{const a=document.activeElement;return isField(a)&&(V.typing===a||!V.own||V.ptr||matchMedia('(pointer:coarse)').matches)};
-function settle(){V.chg=false;if(!V.sheetDirty||V.sheetPress||!V.force&&hold())return;sheet()}
+function settle(){V.chg=false;if(!V.sheetDirty)V.own=false;if(!V.sheetDirty||V.sheetPress||!V.force&&hold())return;sheet()}
 export function sheet(){
  const same=VK===vkey(),a=document.activeElement;
  if(V.chg||same&&V.typing&&V.typing===a){V.sheetDirty=true;V.force=V.chg;return}
  V.sheetDirty=V.own=V.force=false;
  const sc=$('#sc'),k=mark(sc,a),keep=same&&S.v.k!=='dossier'?drafts(sc,V.added):null;V.added=null;
  drawSheet();VK=vkey();if(keep)keep();refocus(sc,k,same);
- // le Dossier range ses sections juste après le dessin (mountToc), ce qui ferait perdre le focus
- if(k&&S.v.k==='dossier')setTimeout(()=>{const b=document.activeElement;if(!b||b===document.body)refocus(sc,k,same)},0);
 }
 export function safeSheet(){if(V.chg){V.sheetDirty=V.own=true;return}if(V.sheetPress||hold()){V.sheetDirty=true;return}sheet()}
 
@@ -329,7 +327,8 @@ function initTyping(){
  document.addEventListener('click',e=>{const b=inS(e)&&e.target.closest('[data-tdvadd],[data-aiadd],[data-dvadd]');if(b)V.added=b},true);
  document.addEventListener('change',e=>{if(!inS(e))return;const el=e.target;
   if(el.type==='date'){if(DK===el){DP=true;e.stopImmediatePropagation();return}setTimeout(()=>{el.defaultValue=el.value},0)}
-  if(V.typing===el)V.typing=null;V.chg=true;setTimeout(settle,0)},true);
+  if(V.typing===el)V.typing=null;// focus en train de partir vers un autre champ : dessiner maintenant le perdrait ; sinon (Entrée, case, liste), rien n'empêche de dessiner
+  if(!document.activeElement||document.activeElement===document.body)V.chg=true;else V.own=true;setTimeout(settle,0)},true);
  document.addEventListener('keydown',e=>{V.ptr=false;if(!inS(e))return;const el=e.target;
   if(e.key==='Enter'&&el.matches('input,textarea.tt')){if(DK===el)sendDate();
    // Entrée valide et quitte le champ : la place dans la page est gardée. Sur le plan, le focus va au libellé, pour que les raccourcis d'une touche marchent encore.
