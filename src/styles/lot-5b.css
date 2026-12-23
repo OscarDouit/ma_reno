@@ -9,3 +9,9 @@
 
 /* Q70 : chaque pièce est un élément de liste, son bouton en remplit la case. */
 .rooms>[role=listitem]{display:grid;min-width:0}
+
+/* Q29 : « Maison 3D » est plus long que « Maison » : l'onglet reste sur une ligne, le nom de la maison cède la place. */
+header nav button{white-space:nowrap;flex:none}
+@media(max-width:860px){header nav button,body.bas header nav button{padding:0 7px}}
+@media(min-width:561px) and (max-width:860px){header nav{flex:none}header .brand{min-width:0;flex:0 1 auto}}
+@media(min-width:561px) and (max-width:700px){header{gap:6px}header nav button,body.bas header nav button{padding:0 5px}.hist{gap:0}}

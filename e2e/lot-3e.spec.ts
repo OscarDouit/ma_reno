@@ -113,7 +113,7 @@ test('Q44 : retards et prochaine échéance sur chaque carte, et tri « À surve
   const atelier = page.locator('.hcard', { hasText: 'Atelier' });
   await expect(atelier.locator('[data-late]')).toHaveText(/^1 tâche en retard · 2 paiements en retard \(2\s000\s€\)$/);
   await expect(atelier.locator('[data-next]')).toHaveText(/^Prochain\u00a0: début de «\u00a0Pompe à chaleur\u00a0»,\sle\s\d/);
-  await expect(page.locator('.hcard', { hasText: 'Grange' }).locator('[data-next]')).toHaveText(/^Prochain : Avance, Peinture \(300\s€\),\sle\s\d/);
+  await expect(page.locator('.hcard', { hasText: 'Grange' }).locator('[data-next]')).toHaveText(/^Prochain\u00a0: Avance, Peinture \(300\s€\),\sle\s\d/);
   await expect(page.locator('.hcard', { hasText: 'Grange' }).locator('[data-late]')).toHaveCount(0);
   await page.getByRole('button', { name: "À surveiller d'abord" }).click();
   expect(await noms()).toEqual(['Atelier', 'Grange', MAISON.nom]);
