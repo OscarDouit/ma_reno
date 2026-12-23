@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, devices, type Page } from '@playwright/test';
 import { erreurs, exemple } from './outils';
 
 // Lot 2D de la passe 4 (Q15) : aucun bouton des barres du plan et de la 3D ne passe sous un autre panneau.
@@ -84,3 +84,127 @@ for (const [width, height] of TAILLES) {
     await page.close();
   });
 }
+
+/** Outils de mesure injectés dans la page : contraste d'une couleur CSS avec le fond réel d'un élément. */
+const mesure = () => {
+  const cx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  const rgb = (c: string, fond = '#000') => { cx.fillStyle = fond; cx.fillRect(0, 0, 1, 1); cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const lum = (v: number[]) => { const f = v.map((c) => (c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+  const fond = (e: Element | null): string => {
+    if (!e) return '#fff';
+    const c = getComputedStyle(e).backgroundColor;
+    if (/^rgba\(.*, 0\)$/.test(c)) return fond(e.parentElement);
+    return `rgb(${rgb(c, fond(e.parentElement)).join(',')})`;
+  };
+  const contraste = (c: string, f: string) => { const a = lum(rgb(c, f)), b = lum(rgb(f)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+  Object.assign(window, { __m: { contraste, fond } });
+};
+/** Bords des champs, des choix et des ronds visibles : contraste avec le fond autour, sous 3:1. */
+const bordsPales = () => {
+  const { contraste, fond } = (window as any).__m, out = new Set<string>();
+  const Q = 'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select, textarea, button.sx, .pck, .dvr .ck, .rt button, .seg3 button, .pseg button, .rqp';
+  for (const e of document.querySelectorAll<HTMLElement>(Q)) {
+    const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+    if (!r.width || !r.height || cs.visibility === 'hidden' || (e as any).disabled || e.getAttribute('aria-pressed') === 'true') continue;
+    // champ sans bord : le cadre est porté par son parent
+    const b = parseFloat(cs.borderBottomWidth) ? e : e.parentElement!, bs = getComputedStyle(b);
+    if (!parseFloat(bs.borderBottomWidth)) { out.add(`${e.tagName}.${e.className} : sans bord`); continue; }
+    const k = contraste(bs.borderBottomColor, fond(b.parentElement));
+    if (k < 3) out.add(`${e.tagName}.${e.className} ${k.toFixed(2)}`);
+  }
+  return [...out];
+};
+/** Barres de couleur : la couleur ou son contour ressort à 3:1 sur le fond de la page. */
+const barresPales = () => {
+  const { contraste, fond } = (window as any).__m, out = new Set<string>();
+  for (const e of document.querySelectorAll<HTMLElement>('.gb, .wbar i, .trk i, .lr .bar i, .qlots i')) {
+    const cs = getComputedStyle(e), f = fond(e.closest('.wcard, #sc') || document.body), trait = cs.boxShadow.match(/(rgba?|color)\([^)]+\)/)?.[0];
+    if (!e.getBoundingClientRect().width) continue;
+    // hachures : la teinte est dans --c
+    const teinte = cs.backgroundImage === 'none' ? cs.backgroundColor : cs.getPropertyValue('--c');
+    const k = Math.max(contraste(teinte, f), trait ? contraste(trait, f) : 1);
+    if (k < 3) out.add(`${e.parentElement!.className}>${e.className} ${k.toFixed(2)}`);
+  }
+  return [...out];
+};
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`bords des champs, barres et focus à 3:1 au moins (${scheme})`, async ({ browser }) => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: scheme });
+    await page.addInitScript(mesure);
+    const errs = erreurs(page), faute: string[] = [];
+    const voir = async (ou: string) => { for (const c of [...await page.evaluate(bordsPales), ...await page.evaluate(barresPales)]) faute.push(`${ou} · ${c}`); };
+    await exemple(page);
+    for (const v of ['maison', 'plan', 'planning', 'budget', 'dossier']) {
+      await page.click(`nav [data-go=${v}]`);
+      await page.waitForTimeout(700);
+      await voir(v);
+    }
+    await page.click('nav [data-go=planning]');
+    await page.locator('.gtr').first().click();
+    await page.waitForTimeout(500);
+    await voir('fiche de tâche');
+    await page.click('nav [data-go=budget]');
+    await page.locator('[data-goqty]').first().click();
+    await page.waitForTimeout(700);
+    await voir('quantités');
+    // contour du focus : 3:1 sur la page, sur un fond doux et sur la grille du plan
+    const foc = await page.evaluate(() => {
+      const { contraste } = (window as any).__m, b = document.createElement('button'), d = document.createElement('i');
+      document.body.append(b, d); b.focus({ focusVisible: true } as any);
+      const o = getComputedStyle(b).outlineColor;
+      return ['--paper', '--soft', '--grid'].map((v) => { d.style.background = `var(${v})`; return contraste(o, getComputedStyle(d).backgroundColor); });
+    });
+    for (const k of foc) expect(k, 'contour du focus').toBeGreaterThanOrEqual(3);
+    expect(faute).toEqual([]);
+    expect(errs).toEqual([]);
+    await page.close();
+  });
+
+  test(`téléphone : bords des champs à 3:1 au moins (${scheme})`, async ({ browser }) => {
+    const ctx = await browser.newContext({ ...devices['iPhone 13'], colorScheme: scheme });
+    const page = await ctx.newPage();
+    await page.addInitScript(mesure);
+    const faute: string[] = [];
+    await exemple(page);
+    await page.click('#ptabs [data-ptab=taches]');
+    await page.waitForTimeout(500);
+    await page.locator('.ptb').first().click();
+    await page.waitForTimeout(500);
+    for (const c of await page.evaluate(bordsPales)) faute.push(`tâche · ${c}`);
+    await page.click('#ptabs [data-ptab=depenses]');
+    await page.click('[data-pgo=pexp]');
+    await page.waitForTimeout(500);
+    for (const c of await page.evaluate(bordsPales)) faute.push(`dépense · ${c}`);
+    expect(faute).toEqual([]);
+    await ctx.close();
+  });
+}
+
+test('« Première pièce tracée » reste lisible en sombre', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
+  await page.addInitScript(mesure);
+  await page.goto('/');
+  const k = await page.evaluate(() => ['rqok', 'okb'].map((c) => {
+    const { contraste } = (window as any).__m, d = document.createElement('p'); d.className = c; document.body.append(d);
+    return contraste(getComputedStyle(d).color, getComputedStyle(document.body).backgroundColor);
+  }));
+  for (const x of k) expect(x).toBeGreaterThanOrEqual(4.5);
+  await page.close();
+});
+
+test('contraste élevé de Windows : barres et choix visibles', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, forcedColors: 'active' });
+  await exemple(page);
+  await page.click('nav [data-go=planning]');
+  await page.waitForTimeout(500);
+  const bords = await page.locator('.gb').evaluateAll((l) => l.map((e) => getComputedStyle(e)).map((s) => s.borderTopStyle !== 'none' && s.borderTopColor !== s.backgroundColor || s.backgroundImage !== 'none' || s.backgroundColor !== getComputedStyle(document.body).backgroundColor));
+  expect(bords.length).toBeGreaterThan(5);
+  expect(bords.every(Boolean)).toBe(true);
+  await page.click('nav [data-go=plan]');
+  await page.waitForTimeout(500);
+  const fond = (q: string) => page.locator(q).evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(await fond('#tools [data-tool=select]')).not.toBe(await fond('#tools [data-tool=draw]'));
+  expect(await fond('#tools [data-layer=archi]')).not.toBe(await fond('#tools [data-layer=elec]'));
+  await page.close();
+});

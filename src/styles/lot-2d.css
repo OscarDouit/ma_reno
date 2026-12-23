@@ -7,3 +7,26 @@
 }
 .pleg.bas{top:72px;max-height:calc(100% - 250px)}
 .tip[hidden]{display:none}
+
+/* Q28 : contraste élevé de Windows. Le système retire les fonds et les ombres : traits et couleurs du système à la place. */
+@media(forced-colors:active){
+ .gb,.wbar i,.trk i,.lr .bar i,.qlots i,.pbuds i,.prog i,.fsbar span{forced-color-adjust:none;background:CanvasText;box-shadow:none}
+ .gb{border:1.5px solid CanvasText}
+ .gb.todo{background:Canvas}
+ .gb.doing{background:repeating-linear-gradient(-45deg,CanvasText 0 4px,Canvas 4px 8px)}
+ .gb.late{outline:2px solid Mark;outline-offset:1px}
+ .pbuds i{background:linear-gradient(90deg,CanvasText var(--p),Canvas var(--p))}
+ .wbar,.trk,.lr .bar,.prog,.fsbar,.pbuds i{border:1px solid CanvasText}
+ .big .prog.two i.d,.progl i.d{forced-color-adjust:none;background:CanvasText}
+ .big .prog.two i.c,.progl i.c{forced-color-adjust:none;background:repeating-linear-gradient(-45deg,CanvasText 0 4px,Canvas 4px 8px)}
+ .progl i{border:1px solid CanvasText}
+ .gbody::after{forced-color-adjust:none;background:Highlight}
+ .grp,.lvls,.lgb,.hintx,.scrub,.dispm,.tmenu{border:1px solid CanvasText}
+ button[aria-pressed=true],[aria-checked=true],[role=tab][aria-selected=true]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}
+ button[aria-pressed=true] :is(b,small,span){color:HighlightText}
+ nav button[aria-current=true]{border-bottom-color:Highlight}
+ .ptabs button[aria-current=true]{outline:2px solid Highlight;outline-offset:-2px}
+ .dvr.on .ck{forced-color-adjust:none;background:Highlight;border-color:Highlight}
+ .dvr.on .ck::after,.pck[aria-pressed="true"]::after{border-color:HighlightText}
+ button:disabled{color:GrayText;border-color:GrayText}
+}
