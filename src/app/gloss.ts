@@ -13,6 +13,7 @@ export const GLOSS = {
   ipn: ['IPN (poutre)', 'Poutre métallique en forme de I, posée quand on ouvre un mur porteur pour reprendre la charge.'],
   habitable: ['Surface habitable', 'Surface des pièces de vie, sans les murs, les escaliers, ni les parties de moins de 1,80 m de hauteur. Les caves et garages n\'en font pas partie.'],
   plancher: ['Surface de plancher', 'Surface retenue par la mairie pour les permis : depuis l\'intérieur des façades, cloisons comprises, sans trémies, garages ni combles non aménageables.'],
+  murs: ['Surface murs déduits', 'La surface est mesurée entre les murs. Quand vous tracez une pièce voisine, le mur commun est partagé : sa moitié est retirée de chaque pièce, d\'où quelques dixièmes de m² en moins.'],
   nette: ['Surface nette au sol', 'Tout ce qui est au sol entre les murs, quelle que soit la hauteur. Sert aux quantités (revêtements de sol).'],
   emprise: ['Emprise au sol', 'L\'ombre de la maison vue du ciel, murs compris. Elle compte pour savoir si une extension demande un permis.'],
   plu: ['PLU', 'Plan local d\'urbanisme : les règles de construction de votre commune (hauteur, aspect, distances). Consultable en mairie ou sur le Géoportail de l\'urbanisme.'],

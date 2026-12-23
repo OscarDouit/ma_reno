@@ -9,7 +9,9 @@ import { vPrint } from './print';
 import { vSite } from './site';
 import { qtyBlock, vQty } from './qty';
 import { budgetBlocks, retained, taskBlocks } from './pay';
-import { shellOf, thick } from './thick';
+import { netPts, shellOf, thick } from './thick';
+/** Dimensions entre murs d'une pièce rectangulaire (murs communs déduits), ou '' si elles égalent les cotes tracées. */
+const inDim=r=>{if(isPoly(r)||r.type==='exterieur')return'';const P=netPts(r),X=P.map(p=>p[0]),Y=P.map(p=>p[1]),w=Math.max(...X)-Math.min(...X),d=Math.max(...Y)-Math.min(...Y);return Math.abs(w-r.w)<.005&&Math.abs(d-r.d)<.005?'':`${fmtN(w)} × ${mm(d)}`};
 import { shellBelow } from './shell';
 import { CMB, PLAF, houseSurf, hsp, lowH, roofOut, roomSurf } from './surfaces';
 import { atticH, isAttic, underRoof } from './roof';
@@ -146,7 +148,7 @@ export const RPLAN=[['rien','Rien','Elle reste telle quelle'],['rafraichir','Raf
 export const planOf=r=>r.ph==='neuf'?'neuf':r.ph==='demol'?'demol':r.cond==='bon'?'rien':r.cond==='rafraichir'?'rafraichir':'renover';
 export const planSet=k=>k==='neuf'||k==='demol'?{ph:k}:{ph:'garde',cond:k==='rien'?'bon':k};
 export function vRoomPlan(r){const pv=planOf(r);
- return`${back('Plan')}<p class="kick">${esc(lvlName(r.lvl))} · ${m2(area(r))}</p>
+ return`${back('Plan')}<p class="kick">${esc(lvlName(r.lvl))} · ${m2(area(r))}${tip('murs')}${inDim(r)?` · ${inDim(r)} entre murs`:''}</p>
  <input class="tt" id="r-n" data-rf="n" value="${esc(r.n)}" aria-label="Nom de la pièce">
  ${(()=>{if(r.okOver||S.ro)return'';const ov=overlaps(r);if(!ov.length)return'';const n=[...new Set(ov.map(z=>z.o.n))].join(', '),f=snapOut(r);return`<div class="banner ovwarn" role="alert"><b>Chevauche ${esc(n)}</b> : la surface et le dossier comptent deux fois la zone commune.<div class="row2" style="margin-top:8px">${f?`<button class="b s p" data-ovfix="${esc(r.id)}">Coller contre ${esc(ov[0].o.n)}</button>`:''}<button class="b s" data-ovkeep="${esc(r.id)}">C'est voulu (mezzanine…)</button></div></div>`})()}
  <div class="pills">${pillL('Type','fset',Object.entries(TYPES).map(([k,t])=>['rf:type:'+k,esc(t.n),t.c]),'rf:type:'+r.type)}</div>
@@ -201,7 +203,7 @@ export function vRoom3(r){const i=roomInfo(r.id),ts=tasks().filter(t=>(t.rooms||
  return`${back('Toute la maison')}<p class="kick">${esc(lvlName(r.lvl))} · ${esc((TYPES[r.type]||TYPES.autre).n)}</p><h2>${esc(r.n)}</h2>
  <p class="lead">${esc(roomState(r))}${i.n?` · ${dn} sur ${pl(i.n,'tâche')} ${dn>1?'terminées':'terminée'}`:''}</p>
  ${i.n?`<div class="prog"><i style="width:${i.p*100}%"></i></div>`:''}
- <div class="facts"><div>Surface<b>${m2(area(r))}</b></div><div>Dimensions<b>${isPoly(r)?'Forme libre':`${fmtN(r.w)} × ${mm(r.d)}`}</b></div><div>Hauteur sous plafond<b>${mm(+C.levels[r.lvl]?.h||2.5)}</b></div><div>Prévu<b>${esc((RPLAN.find(x=>x[0]===planOf(r))||[0,'—'])[1])}</b></div>${roomOpens(r).length?`<div style="grid-column:1/-1">Portes et fenêtres<b>${esc(opSummary(roomOpens(r)))}</b></div>`:''}${r.floor?`<div>Sol actuel<b>${esc(r.floor)}</b></div>`:''}</div>
+ <div class="facts"><div>Surface${tip('murs')}<b>${m2(area(r))}</b></div><div>Dimensions<b>${isPoly(r)?'Forme libre':inDim(r)?`${inDim(r)}`:`${fmtN(r.w)} × ${mm(r.d)}`}</b>${inDim(r)?`<small>entre murs · tracée ${fmtN(r.w)} × ${mm(r.d)}</small>`:''}</div><div>Hauteur sous plafond<b>${mm(+C.levels[r.lvl]?.h||2.5)}</b></div><div>Prévu<b>${esc((RPLAN.find(x=>x[0]===planOf(r))||[0,'—'])[1])}</b></div>${roomOpens(r).length?`<div style="grid-column:1/-1">Portes et fenêtres<b>${esc(opSummary(roomOpens(r)))}</b></div>`:''}${r.floor?`<div>Sol actuel<b>${esc(r.floor)}</b></div>`:''}</div>
  ${r.notes?`<p style="margin:12px 0 0">${esc(r.notes)}</p>`:''}
  <h3>Travaux</h3>${ts.map(t=>row(t)).join('')||'<p class="note">Aucune tâche pour cette pièce.</p>'}
  <div class="row2"><button class="b p" data-new="${esc(r.id)}">Ajouter une tâche ici</button><button class="b" data-editplan="${esc(r.id)}">Modifier sur le plan</button></div>

@@ -62,10 +62,10 @@ const roStr = () => (S.ro ? ' disabled' : '');
 
 // ------------------------------------------------------------------ vues
 function row(t, opts = {}) {
-  const ph = (t.pics || []).length, done = t.st === 'done';
+  const ph = (t.pics || []).length, done = t.st === 'done', lj = done ? 0 : Math.round((TODAY - end(t)) / 864e5);
   return `<div class="ptr${done ? ' done' : ''}"><button class="pchk" data-pchk="${esc(t.id)}" aria-pressed="${done}" aria-label="${done ? 'Rouvrir' : 'Marquer terminée'} : ${esc(t.t)}"${roStr()}>${done ? '✓' : ''}</button>
    <button class="ptb" data-pgo="ptask" data-id="${esc(t.id)}"><b>${esc(t.t || 'Tâche')}</b><small>${lotDot(t)}${esc((LOTS[t.lot] || LOTS.autre).n)}${t.a ? ' · ' + esc(t.a) : ''}${ph ? ` · ${ph} photo${ph > 1 ? 's' : ''}` : ''}${opts.when ? ' · ' + opts.when(t) : ''}</small></button>
-   ${t.st === 'doing' ? '<span class="pst doing">En cours</span>' : done ? '' : ''}</div>`;
+   ${lj > 0 ? `<span class="pst late">En retard de ${lj} jour${lj > 1 ? 's' : ''}</span>` : t.st === 'doing' ? '<span class="pst doing">En cours</span>' : ''}</div>`;
 }
 function vChantier() {
   const T = tasks(), doing = T.filter((t) => t.st === 'doing').sort(byStart), next = T.filter((t) => t.st === 'todo').sort(byStart).slice(0, 3);
@@ -78,7 +78,7 @@ function vChantier() {
   </div>
   ${L.length ? `<button class="plate" data-pgo="pdep"><b>! ${L.length} paiement${L.length > 1 ? 's' : ''} en retard</b> · ${eur(lateSum)}<span aria-hidden="true">›</span></button>` : ''}
   <h3>En cours (${doing.length})</h3>${doing.length ? doing.map((t) => row(t, { when: (x) => 'fin prévue ' + fd(end(x)) })).join('') : '<p class="note">Aucun chantier en cours.</p>'}
-  ${lateT.length ? `<p class="note pwarn">${lateT.length} tâche${lateT.length > 1 ? 's' : ''} en retard sur le planning.</p>` : ''}
+  ${(() => { const hid = lateT.filter((t) => !doing.includes(t) && !next.includes(t)); return hid.length ? `<p class="note pwarn">Aussi en retard : ${hid.map((t) => esc(t.t)).join(', ')}.</p>` : ''; })()}
   ${next.length ? `<h3>À venir</h3>${next.map((t) => row(t, { when: (x) => 'à partir du ' + fd(pd(x.d)) })).join('')}` : ''}
   ${!T.length ? `<p class="lead">Pas encore de tâches. Elles se planifient sur tablette ou ordinateur ; ici, vous les cochez, les photographiez et notez les dépenses.</p>${bigLinks()}` : ''}`;
 }

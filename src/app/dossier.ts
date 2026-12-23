@@ -19,7 +19,7 @@ import { photoOk, preparePhotos, vPhotos } from './photos';
 import { noticeOk, vNotice, writeNotice } from './notice';
 import { derogOk, vDerog, writeDerog } from './derog';
 import { facAfter, facChanges } from './facade';
-import { roofChanges } from './roof';
+import { roofChanges, roofDrawn } from './roof';
 import { roofSummary } from './roofui';
 import { aspectOk, asp, prepareAspect, vAspect } from './aspect';
 import { insOk, mountInsert, prepareInsert, vInsert } from './insert';
@@ -31,10 +31,13 @@ const m2 = v => (Math.round(v * 10) / 10).toLocaleString('fr-FR') + ' m²';
 const pl = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`;
 /** Réponses aux questions : celles données à la main, sinon la détection du Géoportail de l'urbanisme, sinon « je ne sais pas ». */
 export function dpAns() {
-  const dp = meta().dp || {}, au = urbaAns(), A = { zoneU: 'nsp', prot: 'nsp', vue: 'oui', aspect: 'oui', toit: 'non', terrain: 'non', derog: 'non', ...dp }, auto = {};
+  const dp = meta().dp || {}, au = urbaAns(), A = { zoneU: 'nsp', prot: 'nsp', vue: 'oui', aspect: 'oui', toit: 'non', terrain: 'non', derog: 'non', ...dp }, auto = {}, guess = {};
+  // réponse non donnée par l'utilisateur : supposée, à confirmer (audit passe 3, P11)
+  for (const k of ['vue', 'toit', 'terrain', 'derog']) if (dp[k] == null) guess[k] = true;
   if (roofChanges().any) au.toit = 'oui';
   for (const k in au) if (dp[k] == null || dp[k] === 'nsp') { A[k] = au[k]; auto[k] = true }
-  A.auto = auto; A.prots = auto.prot ? urbaProts() : [A.prot === 'oui' ? 'mh' : A.prot];
+  for (const k in auto) delete guess[k];
+  A.auto = auto; A.guess = guess; A.prots = auto.prot ? urbaProts() : [A.prot === 'oui' ? 'mh' : A.prot];
   return A;
 }
 
@@ -98,7 +101,7 @@ export const dpNeed = (P = dpPieces()) => { const r = c => P.find(p => p.c === c
 
 // ------------------------------------------------------------------ vue
 const Q = [
-  ['zoneU', 'Le terrain est-il en zone urbaine (U) du PLU ?', 'En zone U, la déclaration suffit jusqu\'à 40 m² créés (20 m² ailleurs). Détecté d\'après l\'emplacement de la maison.'],
+  ['zoneU', 'Le terrain est-il en zone urbaine (U) du PLU ?', 'En zone U, la déclaration suffit jusqu\'à 40 m² créés (20 m² ailleurs).'],
   ['prot', 'Est-il en secteur protégé ?', 'Abords d\'un monument historique (500 m environ), site patrimonial remarquable ou site classé.', [['non', 'Non'], ['mh', 'Abords d\'un monument historique'], ['spr', 'Site patrimonial remarquable'], ['classe', 'Site classé ou inscrit'], ['nsp', 'Je ne sais pas']]],
   ['vue', 'Les travaux se voient-ils depuis la rue ?', 'Ajoute les photos et l\'insertion paysagère au dossier.'],
   ['toit', 'Touchez-vous à la toiture ?', 'Fenêtre de toit, changement de tuiles, de couleur, panneaux solaires…'],
@@ -112,7 +115,10 @@ const ST = { ok: ['Prête', 'ok'], part: ['À compléter', 'part'], todo: ['À p
 let V_MAPS = false;
 /** Ligne « Géoportail » sous les questions zone U et secteur protégé. */
 function geo(k, A) {
-  if (k === 'toit') return dpFacts().has ? `<small class="dpu dprf"><i>Toiture</i> ${esc(roofSummary())}${S.ro ? '' : ' <button class="lnk" data-roofgo>Dessiner la toiture →</button>'}</small>` : '';
+  const g = A.guess && A.guess[k] ? '<small class="dpu dpg">Supposé, à confirmer : choisissez la bonne réponse.</small>' : '';
+  if (k === 'toit') return g + (dpFacts().has ? `<small class="dpu dprf"><i>Toiture</i> ${roofDrawn() ? esc(roofSummary()) : 'pas encore dessinée'}${S.ro ? '' : ' <button class="lnk" data-roofgo>Dessiner la toiture →</button>'}</small>` : '');
+  if (g) return g;
+  if (k === 'zoneU' && !site() && A.zoneU === 'nsp') return '<small class="dpu dpg">Situez la maison (adresse) pour le détecter.</small>';
   if (!['zoneU', 'prot'].includes(k) || !site()) return '';
   const u = urba(), t = urbaNote(k, u), au = urbaAns(u), ro = S.ro;
   if (!t) return '';

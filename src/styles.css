@@ -1002,3 +1002,7 @@ body.wkh .hintx.walkh{visibility:hidden}
 .tz-top.tight{gap:5px}.tz-top.tight .grp button{padding-left:9px;padding-right:9px}
 .tz-top .nolbl .lbl{display:none}
 @media(pointer:coarse){.pck{position:relative}.pck::after{content:"";position:absolute;inset:-9px}}
+/* Dossier : réponse supposée, à confirmer ; étiquette Toiture neutre (audit passe 3, P11) */
+.dpqr small.dpg{margin-top:6px;color:light-dark(#8a5a00,#f0c36a);font-size:12.5px}
+.dprf i{background:var(--rule)!important;color:var(--ink)!important;border-color:transparent!important}
+.pst.late{background:color-mix(in srgb,var(--bad) 14%,var(--paper));color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 40%,transparent)}

@@ -71,7 +71,7 @@ Deuxième passe d'audit (23 décembre 2026) : `passe-2/rapport.md` (version mise
 
 ## Tests automatiques
 
-Les parcours vérifiés à la main pendant la 2e passe sont dans `e2e/` (Playwright) et tournent à chaque envoi sur GitHub (`npm run e2e`) : maison d'exemple sans erreur console sur ordinateur et téléphone, contraste en clair et en sombre, pages pleine largeur sur iPad, planning, menu au clavier, centimes des dépenses, premier parcours (écran de départ, première pièce, chevauchement, Mes maisons), accueil sur téléphone.
+Les parcours vérifiés à la main pendant la 2e passe sont dans `e2e/` (Playwright) et tournent à chaque envoi sur GitHub (`npm run e2e`) : maison d'exemple sans erreur console sur ordinateur et téléphone, contraste en clair et en sombre, pages pleine largeur sur iPad, planning, menu au clavier, centimes des dépenses, corrections de la 3e passe (e2e/donnees, clavier, ecrans, finitions : mesure confirmée, paiement soldé, Échap, pièce au clavier, barre repliée, retards, maison du téléphone gardée, dossier), premier parcours (écran de départ, première pièce, chevauchement, Mes maisons), accueil sur téléphone.
 
 ## Troisième passe (rapport : passe-3/rapport.md)
 
@@ -79,19 +79,19 @@ Troisième passe d'audit (23 décembre 2026) : `passe-3/rapport.md` (version mis
 
 | P | Constat | Vague | Statut |
 |---|---|---|---|
-| P1 | Une mesure relevée sur le téléphone peut faire disparaître une pièce | A | à faire |
-| P2 | Téléphone : une dépense notée ne solde pas le paiement prévu | A | à faire |
-| P3 | Premier chantier : un budget de 3 250 € est refusé (pas de 100) | A | à faire |
-| P10 | Budget : deux champs pour la même enveloppe | A | à faire |
-| P9 | « Nouvelle tâche » écrit une tâche vide immédiatement | A | à faire |
-| P4 | Échap pour fermer un menu fait quitter Planning, Budget ou Dossier | B | à faire |
-| P5 | Impossible de créer une pièce au clavier | B | à faire |
-| P13 | Noms accessibles : nom de la maison masqué, lien retour sans nom | B | à faire |
-| P6 | Barre du haut du plan sous le panneau entre 861 et 1080 px | C | à faire |
-| P7 | Thème sombre : fenêtres du plan en pavés noirs | C | à faire |
-| P16 | Finitions relevées en passant | C | à faire |
-| P8 | Partage : droits de l'artisan côté serveur, photos, adresse sans compte (non testé en vrai) | D | à faire |
-| P11 | Dossier : affirmations sans données | D | à faire |
-| P12 | Surface d'une pièce qui change quand on dessine la voisine | E | à faire |
-| P14 | Téléphone : maison sans contenu qui disparaît | E | à faire |
-| P15 | Téléphone : retards non signalés tâche par tâche | E | à faire |
+| P1 | Une mesure relevée sur le téléphone peut faire disparaître une pièce | A | fait : sur téléphone, une mesure qui s'écarte de plus de 30 % du plan demande confirmation et propose la valeur corrigée (m, cm, mm) ; une mesure nulle n'est jamais appliquée |
+| P2 | Téléphone : une dépense notée ne solde pas le paiement prévu | A | fait : une dépense du montant d'un paiement prévu (à 2 % près) propose « Oui, le solder » ; bouton « Marquer payé » sur chaque paiement en retard |
+| P3 | Premier chantier : un budget de 3 250 € est refusé (pas de 100) | A | fait : montants libres (step any) dans tous les champs d'argent |
+| P10 | Budget : deux champs pour la même enveloppe | A | fait : le second champ « Enveloppe totale » n'apparaît que si une enveloppe est fixée |
+| P9 | « Nouvelle tâche » écrit une tâche vide immédiatement | A | fait : une « Nouvelle tâche » quittée sans changement est retirée |
+| P4 | Échap pour fermer un menu fait quitter Planning, Budget ou Dossier | B | fait : Échap ferme d'abord le menu, la bulle ou la fenêtre ouverte ; il ne quitte plus Planning, Budget ni Dossier |
+| P5 | Impossible de créer une pièce au clavier | B | fait : « Pièce par dimensions » (touche A, bouton du plan, lien de l'écran de départ) : largeur, profondeur, à côté de quelle pièce |
+| P13 | Noms accessibles : nom de la maison masqué, lien retour sans nom | B | fait : « Mes maisons » nommé, plan annoncé (niveau, nombre de pièces, touche A), étapes nommées |
+| P6 | Barre du haut du plan sous le panneau entre 861 et 1080 px | C | fait : la barre du haut se replie (étiquettes en icônes) au lieu d'être coupée ; testé à 1000, 1080 et 1180 px |
+| P7 | Thème sombre : fenêtres du plan en pavés noirs | C | fait : trait des ouvertures aux couleurs du thème |
+| P16 | Finitions relevées en passant | C | fait en partie : bulle de pièce qui remplace le message en cours, messages en haut quand le plan est étroit, pas d'« Annuler » sur le choix Existant/Projet, « Touchez ou survolez », cible des coches agrandie au doigt, raccourcis G, I, T, K, R listés, une seule ligne « Prévu » dans la fiche de visite. Restent : largeur unique des bandeaux, mêmes couleurs de statut entre carte et frise du planning |
+| P8 | Partage : droits de l'artisan côté serveur, photos, adresse sans compte (non testé en vrai) | D | fait, à appliquer : migration 0008_artisan.sql (à exécuter dans Supabase) qui limite l'artisan au statut et aux dépenses, testée sur PostgreSQL embarqué (tests/artisan-sql.test.ts) ; bouton « Demander un compte pour cette adresse » qui écrit aux administrateurs ; erreurs du serveur traduites ; photo masquée pour l'artisan, avec une phrase. Non testé avec un vrai compte artisan |
+| P11 | Dossier : affirmations sans données | D | fait : « Situez la maison pour le détecter » sans adresse, « Toiture pas encore dessinée », réponses non données marquées « Supposé, à confirmer » jusqu'à ce qu'on les choisisse, étiquette Toiture neutre |
+| P12 | Surface d'une pièce qui change quand on dessine la voisine | E | fait : bulle « ? » (murs communs déduits) à côté de la surface ; dimensions entre murs affichées dans la fiche et en tête de la pièce |
+| P14 | Téléphone : maison sans contenu qui disparaît | E | fait : sur téléphone sans compte, la maison est écrite dès son ouverture |
+| P15 | Téléphone : retards non signalés tâche par tâche | E | fait : « En retard de N jours » en rouge sur la ligne de chaque tâche ; la note du bas ne nomme que les retards non affichés |
