@@ -253,12 +253,16 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
       }
     }
     if (!(await page.locator('nav [data-go=planning][aria-current=true]').count())) await a.cliquer('nav [data-go=planning]');
-    for (const [i, t] of reste.entries()) {
-      if (i) await a.cliquer(expert ? 'nav [data-go=planning]' : '.crumb button, #sc [data-back]');
-      await a.cliquer('#sc [data-new]'); await fiche(a, t);
-      if (i === 1) await capture(page, `t3-fiche-${expert ? 'habitue' : 'debutant'}`);
+    // la ligne « Ajouter une tâche » de la frise (passe 4, Q39) : lot deviné, début à la suite de la tâche précédente
+    await a.cliquer('#qa-t');
+    for (const [i, [t, lot, d, w, b]] of reste.entries()) {
+      await expect(page.locator('#qa-t')).toBeFocused();
+      if (await page.locator('#qa-d').inputValue() !== d) { await a.date('#qa-d', d); await a.cliquer('#qa-t'); }
+      await a.taper(t); await expect(page.locator('#qa-l')).toHaveValue(lot);
+      await a.touche('Tab'); await a.taper(w); await a.touche('Tab'); await a.taper(b);
+      if (i === 1) await capture(page, `t3-ligne-${expert ? 'habitue' : 'debutant'}`);
+      await a.touche('Enter'); await expect(page.locator('#qa-t')).toHaveValue('');
     }
-    await a.cliquer('nav [data-go=planning]');
     await expect(page.locator('.gtr[data-task]')).toHaveCount(5);
     a.fin({ tache: 3, nom: 'Créer 5 tâches avec budget et dates', appareil: 'ordinateur' });
     await capture(page, `t3-planning-${expert ? 'habitue' : 'debutant'}`);

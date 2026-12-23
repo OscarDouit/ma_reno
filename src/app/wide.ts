@@ -11,6 +11,7 @@ import { budgetBlocks } from './pay';
 import { depButton, depForm } from './depense';
 import { lateDays, stateTxt } from './etat';
 import { blocSuite, fantome, montree, reports } from './decalage';
+import { ligneAjout } from './saisie-rapide';
 
 export const WIDE_V = ['planning', 'budget'];
 // Une seule mise en page de Budget et Planning dès 768 px : ordinateur, fenêtre étroite et iPad, portrait compris (audit passe 2, N7).
@@ -82,7 +83,7 @@ export function planTitle(T) {
 const capM = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export function vPlanningWide(boardBtn) {
   const T = tasks().sort((x, y) => pd(x.d) - pd(y.d));
-  if (!T.length) return `<div class="wpage">${head('Planning', 'Aucune tâche pour l\'instant', 'Ajoutez les travaux prévus : ils se placent sur la frise et dans les pièces.', S.ro ? '' : '<button class="b p s" data-new>Nouvelle tâche</button>')}${boardBtn()}</div>`;
+  if (!T.length) return `<div class="wpage">${head('Planning', 'Aucune tâche pour l\'instant', 'Ajoutez les travaux prévus : ils se placent sur la frise et dans les pièces.', S.ro ? '' : '<button class="b p s" data-new>Nouvelle tâche</button>')}${S.ro ? '' : `<section class="wcard qa0">${ligneAjout()}</section>`}${boardBtn()}</div>`;
   const R = reports(); // décalages proposés : montrés en pointillé avant d'être acceptés
   let [a, b] = span(); b = Math.max(b, ...R.map(x => end({ ...tasks().find(t => t.id === x.id), d: x.d }))); const d0 = new Date(a); d0.setDate(1); a = +d0; const d1 = new Date(b); d1.setMonth(d1.getMonth() + 1, 1); b = +d1;
   const pc = t => (t - a) / (b - a) * 100, last = Math.max(...T.map(end)), wk = Math.max(0, Math.ceil((last - TODAY) / (7 * DAY)));
@@ -95,6 +96,7 @@ export function vPlanningWide(boardBtn) {
   <section class="wcard gantt${S.ro ? '' : ' gmv'}" aria-label="Frise des travaux" data-a="${a}" data-b="${b}">
    <div class="gth"><span class="gtl">Tâche</span><span class="gtk">${months.map((m, i) => `<i style="left:${pc(m)}%;width:${pc(months[i + 1] || b) - pc(m)}%">${capM(fd(m, { month: 'short' }))}${new Date(m).getMonth() === 0 || i === 0 ? ' ' + new Date(m).getFullYear() : ''}</i>`).join('')}</span></div>
    <div class="gbody" style="--today:${pc(TODAY).toFixed(2)}">${groups.map(g => `<div class="gg"><p class="ggh"><span class="sw" style="--c:${LOTS[g.k].c}"></span>${LOTS[g.k].n}</p>${g.t.map(bar).join('')}</div>`).join('')}</div>
+   ${ligneAjout()}
    <div class="gleg"><span><i class="gb todo" style="--c:#888"></i>À faire</span><span><i class="gb doing" style="--c:#888"></i>En cours</span><span><i class="gb done" style="--c:#888"></i>Fait</span><span><i class="gb late todo" style="--c:#888"></i>En retard</span><span><i class="gtd"></i>Aujourd'hui</span>${R.length ? '<span><i class="gfut"></i>Décalage proposé</span>' : ''}</div>
    ${S.ro ? '' : '<p class="note gaide" id="gaide">Glissez une barre pour changer ses dates, ou son bord droit pour sa durée. Au clavier : flèches gauche et droite pour un jour, avec Maj pour une semaine, + et − pour la durée.</p>'}
   </section>${blocSuite()}</div>`;
