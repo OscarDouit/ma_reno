@@ -6,6 +6,7 @@ import { pause, sb, storedEmail } from '../platform/supabase';
 import { choose, mode, pref, ROLES, type Role } from './session';
 import { TYPES } from '../app/ref';
 import { loaderHtml } from '../app/loader';
+import type { HouseDocs, netOf as NetOf } from '../app/netsum';
 
 type House = { id: string; name: string; role: Role };
 const esc = (s: unknown) =>
@@ -455,8 +456,8 @@ type ThumbItem = ThumbRoom | ThumbWall;
 // Contour absolu d'une pièce : son polygone (relatif à x, y) s'il en a un, sinon son rectangle.
 const roomPts = ([x, y, w, d, , p]: ThumbRoom): [number, number][] =>
   Array.isArray(p) && p.length > 2 ? p.map(([u, v]) => [x + +u, y + +v]) : [[x, y], [x + w, y], [x + w, y + d], [x, y + d]];
-const shoelace = (P: [number, number][]) => Math.abs(P.reduce((a, [x, y], i) => { const [u, v] = P[(i + 1) % P.length]; return a + x * v - u * y; }, 0)) / 2;
 const eur = (n: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(+n || 0);
+const m2 = (n: number) => (Math.round(n * 10) / 10).toLocaleString('fr-FR') + ' m²'; // comme state.ts
 const plural = (n: number, w: string) => `${n.toLocaleString('fr-FR')} ${w}${n > 1 ? 's' : ''}`;
 const localAt = (id: string) => { try { return localStorage.getItem('mareno-at-' + id) || ''; } catch { return ''; } };
 function ago(iso: string) {
@@ -487,14 +488,15 @@ function thumb(plan: Summary['plan']) {
 }
 
 /** Résumé de la maison dessinée sans compte, lu sur l'appareil. */
-function localSummary(id: string, local: [string, Record<string, any>][]): Summary | null {
+function localSummary(id: string, local: [string, Record<string, any>][], netOf: typeof NetOf): Summary | null {
   if (!local.length) return null;
   const get = (c: string) => local.filter(([k]) => k.startsWith(`house/${id}/${c}/`)).map(([, v]) => v);
+  const byId = (c: string) => Object.fromEntries(local.filter(([k]) => k.startsWith(`house/${id}/${c}/`)).map(([k, v]) => { const d = k.split('/')[3]; return [d, { ...v, id: d }]; }));
   const lv = get('levels').sort((a, b) => (+a.o || 0) - (+b.o || 0)), rooms = get('rooms'), tasks = get('tasks');
   const g = lv.find((l) => l.ground) ?? lv[0], real = rooms.filter((r) => r.type !== 'exterieur');
   return {
     id, name: get('meta')[0]?.name || 'Ma maison', role: 'proprietaire', created_at: '', updated_at: '', owner_email: null,
-    members: 1, levels: lv.length, rooms: real.length, area: Math.round(real.reduce((a, r) => a + shoelace(roomPts([+r.x || 0, +r.y || 0, +r.w || 0, +r.d || 0, r.type, r.poly])), 0) * 10) / 10,
+    members: 1, levels: lv.length, rooms: real.length, area: netOf({ levels: byId('levels'), rooms: byId('rooms'), walls: byId('walls') }),
     tasks: tasks.length, tasks_done: tasks.filter((t) => t.st === 'done').length, tasks_doing: tasks.filter((t) => t.st === 'doing').length,
     budget: tasks.reduce((a, t) => a + (+t.b || 0), 0), spent: tasks.reduce((a, t) => a + (+t.s || 0), 0),
     plan: [
@@ -518,10 +520,27 @@ function exampleCard() {
    </div>
   </article>`;
 }
+/** Surface de la maison : nette comme sur le plan (audit passe 4, Q51), ou approchée tant que les murs ne sont pas lus. */
+const areaHtml = (a: number, net: boolean) => net
+  ? `<span data-area title="Surface nette au sol, murs déduits : la même que sur le plan.">${m2(+a)}</span>`
+  : `<span data-area title="Surface tracée, murs compris. Sur le plan, chaque pièce est mesurée murs déduits : le total y est un peu plus petit.">environ ${Math.round(+a).toLocaleString('fr-FR')} m²</span>`;
+/** Surface nette de maisons en ligne : la base ne connaît que les dimensions tracées, les murs se calculent ici. */
+async function netAreas(ids: string[]) {
+  const by = new Map<string, HouseDocs>(ids.map((id) => [id, { levels: {}, rooms: {}, walls: {} }]));
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb!.from('docs').select('house_id,coll,id,data').in('house_id', ids).in('coll', ['levels', 'rooms', 'walls'])
+      .eq('deleted', false).order('house_id').order('coll').order('id').range(from, from + 999);
+    if (error) throw error;
+    for (const r of data ?? []) if (r.data) by.get(r.house_id)![r.coll as keyof HouseDocs][r.id] = { ...r.data, id: r.id };
+    if (!data || data.length < 1000) break;
+  }
+  const { netOf } = await import('../app/netsum');
+  return new Map([...by].map(([id, d]) => [id, netOf(d)]));
+}
 function card(h: Summary, signedIn = true, main = false) {
   const own = h.role === 'proprietaire', dev = isLocalId(h.id);
   const done = h.tasks ? (h.tasks_done / h.tasks) * 100 : 0, doing = h.tasks ? (h.tasks_doing / h.tasks) * 100 : 0;
-  const facts = [h.rooms ? plural(h.rooms, 'pièce') : 'Aucune pièce', h.area ? `<span title="Surface tracée, murs compris. Sur le plan, chaque pièce est mesurée murs déduits : le total y est un peu plus petit.">environ ${Math.round(+h.area).toLocaleString('fr-FR')} m²</span>` : '', h.levels > 1 ? plural(h.levels, 'niveau').replace('niveaus', 'niveaux') : '']
+  const facts = [h.rooms ? plural(h.rooms, 'pièce') : 'Aucune pièce', h.area ? areaHtml(h.area, dev) : '', h.levels > 1 ? plural(h.levels, 'niveau').replace('niveaus', 'niveaux') : '']
     .filter(Boolean).join(' · ');
   return `<article class="hcard" data-id="${esc(h.id)}">
    <button class="hthumb" data-open aria-label="Ouvrir ${esc(h.name)}">${thumb(h.plan ?? [])}</button>
@@ -588,6 +607,10 @@ async function homeScreen(email: string | null, msg = '') {
     b.hidden = false;
     b.onclick = () => adminScreen(email);
   });
+  if (list.length) netAreas(list.map((h) => h.id)).then((A) => root?.querySelectorAll<HTMLElement>('.hcard[data-id] [data-area]').forEach((el) => {
+    const a = A.get(el.closest<HTMLElement>('.hcard')!.dataset.id!);
+    if (a) el.outerHTML = areaHtml(a, true);
+  })).catch(() => {}); // sans réseau : la surface approchée reste
   list = [...list, ...devs];
 
   root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', signOut);
@@ -675,7 +698,9 @@ async function localHouses(): Promise<Summary[]> {
     if (!by.has(id)) by.set(id, []);
     by.get(id)!.push(e);
   }
-  return [...by].map(([id, rows]) => localSummary(id, rows)!).filter(Boolean)
+  if (!by.size) return [];
+  const { netOf } = await import('../app/netsum');
+  return [...by].map(([id, rows]) => localSummary(id, rows, netOf)!).filter(Boolean)
     .sort((a, b) => (a.id === 'local' ? -1 : b.id === 'local' ? 1 : a.name.localeCompare(b.name, 'fr')));
 }
 
