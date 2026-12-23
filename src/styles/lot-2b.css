@@ -36,3 +36,32 @@ body.phone[data-ptab^=plan] .skel,body.phone[data-ptab='3d'] .skel{display:none}
 
 /* Q17 · brouillon de dépense repris */
 .pdraft{margin:0}
+
+/* Q65 · cibles de 48 px, textes secondaires plus grands, montants détachés du bouton */
+.pchk{width:40px;height:40px;border-radius:10px;font-size:20px}
+.pchk::after{inset:-6px}
+.ptb{min-height:48px}
+body.phone .ptb small,body.phone .pdeps small,body.phone .pli small,body.phone .pfile small,body.phone .pbuds small{font-size:14px}
+body.phone .pst{font-size:13px}
+/* l'état passe sous le nom, qui garde toute la largeur */
+body.phone .ptr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px}
+body.phone .ptr .pst{grid-column:2;justify-self:start}
+body.phone .ptr:has(.pst) .pchk{grid-row:1/3}
+body.phone .rqps{gap:8px}
+body.phone .rqp{min-height:48px;padding:0 16px;font-size:15px}
+body.phone .b.s,body.phone .banner.exb .b{min-height:48px}
+body.phone .crumb{min-height:48px}
+body.phone .crumb button{min-height:48px}
+body.phone .brand{min-height:48px}
+/* en-tête : le dessin reste léger, la zone de toucher déborde */
+body.phone .svst{position:relative;min-width:36px;min-height:36px}
+body.phone .svst::after,body.phone .hist button::after,body.phone #homeb::after{content:'';position:absolute;inset:-7px -8px}
+body.phone .lvls button,body.phone .tz-zoom button{min-height:48px;min-width:48px}
+body.phone .lnk,body.phone .glink{min-height:48px}
+body.phone p .lnk{min-height:0;position:relative}
+body.phone p .lnk::after{content:'';position:absolute;inset:-15px -8px}
+.pdeps.late>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:12px 0}
+.pdeps.late>div>span{grid-row:1/3}
+.pdeps.late>div>b{text-align:right;font-size:17px}
+.pdeps.late>div>b:last-child{grid-row:1/3}
+.pdeps.late .ppaid{margin:0;grid-column:2}

@@ -177,3 +177,22 @@ for (const adresse of ['/?m=exemple', '/', '/?m=exemple#plan', 'maison partagée
     expect(await page.evaluate(() => (window as any).__cls)).toBeLessThan(0.1);
   });
 }
+
+test('Q65 : au téléphone, chaque cible fait au moins 48 px', async ({ browser }) => {
+  const { page } = await ouvrir(browser);
+  await exemple(page);
+  const petites = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('header button, header a, #sheet button, #sheet a, #tools button, #ptabs button')].filter((b) => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden').map((b) => {
+    const r = b.getBoundingClientRect(), a = getComputedStyle(b, '::after');
+    const plus = a.content !== 'none' && a.position === 'absolute' ? { h: parseFloat(a.height), w: parseFloat(a.width) } : { h: 0, w: 0 };
+    return { nom: (b.textContent!.trim() || b.getAttribute('aria-label') || b.className).slice(0, 40), h: Math.round(Math.max(r.height, plus.h)), w: Math.round(Math.max(r.width, plus.w)) };
+  }).filter((x) => x.h < 48 || x.w < 48));
+  expect(await petites(), 'chantier').toEqual([]);
+  for (const t of ['taches', 'depenses', 'plus', 'plan']) { await onglet(page, t); await page.waitForTimeout(250); expect(await petites(), t).toEqual([]); }
+  await onglet(page, 'chantier'); await page.locator('.pgest [data-pgo=pexp]').tap();
+  await expect(page.locator('[data-pexpform]')).toBeVisible();
+  expect(await petites(), 'dépense').toEqual([]);
+  // un montant en retard ne touche plus son bouton
+  await onglet(page, 'depenses');
+  const l = page.locator('.pdeps.late > div').first(), b = (await l.locator('b').boundingBox())!, p = (await l.locator('.ppaid').boundingBox())!;
+  expect(p.y >= b.y + b.height + 3 || p.x >= b.x + b.width + 12).toBe(true);
+});
