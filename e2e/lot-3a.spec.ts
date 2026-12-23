@@ -149,6 +149,18 @@ async function liste(page: Page, nom: string, texte: RegExp) {
   await expect(page.locator(`#dimpop [name=${nom}] + .sx`)).toHaveText(texte);
 }
 
+test('Q69 : une liste ouverte dès l\'arrivée de la fenêtre de saisie garde le focus', async ({ page }) => {
+  await neuve(page); await parCotes(page, '400', '350'); await page.keyboard.press('Escape');
+  const dans = await page.evaluate(async () => {
+    document.querySelector<HTMLElement>('[data-kbpose=door]')!.click();
+    await Promise.resolve(); // les listes de la fenêtre sont prêtes
+    const b = document.querySelector<HTMLElement>('#dimpop [name=k] + .sx')!; b.focus(); b.click();
+    await new Promise((ok) => setTimeout(ok, 120));
+    return !!document.activeElement?.closest('.pmenu');
+  });
+  expect(dans).toBe(true);
+});
+
 test('Q24 : maison de trois pièces avec portes, fenêtre, mur et escalier, au clavier seul', async ({ page }) => {
   const errs = erreurs(page), k = page.keyboard;
   await page.goto('/');

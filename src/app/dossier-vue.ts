@@ -1,9 +1,10 @@
 /** Porte d'entrée du Dossier et des planches PDF (audit passe 4, Q48) : leur code (dossier-lib.ts) n'est chargé
     qu'à l'ouverture, ou discrètement une fois la maison affichée. Hors ligne, il vient du cache de départ. */
+import { recharger } from './recharge';
 import { S } from './state';
 
 let D: typeof import('./dossier-lib') | null = null, enCours: Promise<void> | null = null, rate = false;
-const charger = (): Promise<void> => enCours ??= import('./dossier-lib').then((m) => { D = m; rate = false; }, (e) => { enCours = null; rate = true; throw e; });
+const charger = (): Promise<void> => enCours ??= recharger('dossier-lib', () => import('./dossier-lib')).then((m) => { D = m; rate = false; }, (e) => { enCours = null; rate = true; throw e; });
 const redessiner = () => { if (S.v.k === 'dossier' || S.v.k === 'print') import('./panels').then((m) => m.sheet()); };
 
 function vue(titre: string, dessin: 'vDossier' | 'vPrint'): string {

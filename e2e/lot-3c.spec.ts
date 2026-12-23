@@ -78,17 +78,6 @@ test('Q48 : la visite demandée depuis le plan attend la 3D', async ({ page }) =
   expect(errs).toEqual([]);
 });
 
-test('Q48 : 3D impossible à charger, on réessaie sans perdre la page', async ({ page }) => {
-  await page.route('**/assets/trois-lib-*.js', (r) => r.abort());
-  await surPlan(page);
-  await page.click('nav [data-go=maison]');
-  await expect(page.locator('#empty')).toContainText('La 3D n\'a pas pu se charger');
-  await page.unroute('**/assets/trois-lib-*.js');
-  await page.click('[data-re3]');
-  await prete3d(page);
-  await expect(page.locator('#empty')).toBeHidden();
-});
-
 test('Q48 : après une première visite, la 3D s’ouvre hors ligne ; les outils PDF ne sont pas gardés d’avance', async ({ page, context }) => {
   await surPlan(page);
   await horsLignePret(page);
@@ -128,19 +117,34 @@ test('Q48 : le code QR se dessine quand on l’ouvre', async ({ page }) => {
   await expect(page.locator('.pqrc svg')).toBeVisible();
 });
 
-test('Q48 : le Dossier et les plans en PDF se chargent à l’ouverture ; un échec se réessaie', async ({ page }) => {
-  const L = demandes(page);
-  await page.route('**/dossier-lib-*.js', (r) => r.abort());
-  await surPlan(page);
-  await page.evaluate(() => { const a = (window as any).__app; a.state.S.v = { k: 'print' }; a.panels.sheet(); });
-  const re = page.locator('#sheet').getByRole('button', { name: 'Réessayer' });
-  await expect(re).toBeVisible();
-  await page.unroute('**/dossier-lib-*.js');
-  await re.click();
-  await expect(page.locator('#sheet [data-pdf]')).toBeVisible();
-  await page.click('nav [data-go=dossier]');
-  await expect(page.locator('.dosc').first()).toBeVisible();
-  expect(L.filter((u) => /dossier-lib/.test(u)).length).toBeGreaterThan(1);
+// sans service worker : il servirait le fichier depuis son cache, et la coupure simulée n'aurait pas lieu
+test.describe('coupure pendant un chargement', () => {
+  test.use({ serviceWorkers: 'block' });
+  test('Q48 : 3D impossible à charger, on réessaie sans perdre la page', async ({ page }) => {
+    await page.route('**/assets/trois-lib-*.js*', (r) => r.abort());
+    await surPlan(page);
+    await page.click('nav [data-go=maison]');
+    await expect(page.locator('#empty')).toContainText('La 3D n\'a pas pu se charger');
+    await page.unroute('**/assets/trois-lib-*.js*');
+    await page.click('[data-re3]');
+    await prete3d(page);
+    await expect(page.locator('#empty')).toBeHidden();
+  });
+
+  test('Q48 : le Dossier et les plans en PDF se chargent à l’ouverture ; un échec se réessaie', async ({ page }) => {
+    const L = demandes(page);
+    await page.route('**/dossier-lib-*.js*', (r) => r.abort());
+    await surPlan(page);
+    await page.evaluate(() => { const a = (window as any).__app; a.state.S.v = { k: 'print' }; a.panels.sheet(); });
+    const re = page.locator('#sheet').getByRole('button', { name: 'Réessayer' });
+    await expect(re).toBeVisible();
+    await page.unroute('**/dossier-lib-*.js*');
+    await re.click();
+    await expect(page.locator('#sheet [data-pdf]')).toBeVisible();
+    await page.click('nav [data-go=dossier]');
+    await expect(page.locator('.dosc').first()).toBeVisible();
+    expect(L.filter((u) => /dossier-lib/.test(u)).length).toBeGreaterThan(1);
+  });
 });
 
 test('Q68 : la vue 3D a un nom, se tourne et se zoome aux boutons et au clavier', async ({ page }) => {

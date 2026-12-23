@@ -82,7 +82,7 @@ export function dimDialog({ title, fields, ok, init, submit }) {
       const b = ctl(s), t = [...s.parentElement.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()); if (b === s || !t) return;
       const n = document.createElement('span'); n.id = 'dim-l' + i; t.replaceWith(n); n.append(t); b.id = 'dim-s' + i; b.setAttribute('aria-labelledby', `${n.id} ${b.id}`);
     });
-    if (!p.contains(document.activeElement)) ctl(first).focus(); // sauf si la personne écrit déjà
+    if (!p.contains(document.activeElement) && !p.querySelector('.sx.open')) ctl(first).focus(); // sauf si la personne écrit déjà, ou a déjà ouvert une liste (affichée hors de la fenêtre)
   }, 30);
 }
 /** Longueur saisie, en mètres ; sinon l'erreur est dite sur le champ. */
