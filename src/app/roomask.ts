@@ -52,7 +52,7 @@ export function askRoom(id) {
     if (e.key === 'Escape') { e.preventDefault(); closeAsk(); }
     if (e.key === 'Enter' && e.target === inp) { e.preventDefault(); done(typ, inp.value.trim()); }
   });
-  setTimeout(() => p.querySelector('[data-rq]')?.focus(), 30);
+  setTimeout(() => { if (!p.contains(document.activeElement)) p.querySelector('[data-rq]')?.focus(); }, 30);
 }
 
 /** « Chambre », puis « Chambre 2 » s'il y en a déjà une. */

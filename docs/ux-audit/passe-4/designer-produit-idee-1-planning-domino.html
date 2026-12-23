@@ -1,0 +1,28 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Idée 1 · Le planning domino</title><style>*{box-sizing:border-box}body{margin:0;background:#f4f3ef;color:#16171b;font:16px/1.5 "Archivo Variable",Archivo,system-ui,sans-serif}
+.mq{background:#16171b;color:#fff;font-size:14px;padding:8px 24px}.mq b{color:#ffd23f}
+.pg{max-width:1160px;margin:0 auto;padding:28px 24px 48px}h1{font-size:36px;line-height:1.15;margin:0 0 6px;font-weight:800;letter-spacing:-.01em;text-wrap:balance}h2{font-size:20px;margin:0 0 10px}p{margin:0 0 10px}
+.k{color:#61646d;margin:0 0 2px}.mu{color:#61646d;font-size:14px}.c{background:#fff;border:1px solid #e7e5e0;border-radius:14px;padding:18px 20px;margin-top:16px}
+.b{font:inherit;font-weight:700;border:2px solid #16171b;background:#fff;color:#16171b;border-radius:12px;min-height:46px;padding:0 18px;cursor:pointer}.b.p{background:#ff5b1f;border-color:#ff5b1f}
+.b:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid #ff5b1f;outline-offset:2px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.bad{color:#b91c1c}.ok{color:#15803d}.wa{color:#8a4b0c}.num{font-variant-numeric:tabular-nums}
+@media(max-width:700px){h1{font-size:28px}.pg{padding:20px 16px 32px}}
+
+.g{display:grid;grid-template-columns:250px 1fr;align-items:center;min-height:50px;border-top:1px solid #f0eee9}.g:first-child{border:0}.g small{display:block;color:#61646d}
+.t{position:relative;height:50px;background:linear-gradient(90deg,#e7e5e0 1px,transparent 1px) 0 0/calc(100%/6) 100%}.t i{position:absolute;height:20px;top:15px;border-radius:6px;background:var(--c);transition:left .3s,width .3s}.t i.o{background:none;border:2px dashed #a5a7ad}.t em{position:absolute;top:13px;font-style:normal;font-size:13px;font-weight:700;color:#b91c1c;padding-left:8px;transition:left .3s;white-space:nowrap}
+.hd{display:grid;grid-template-columns:250px 1fr;font-size:13px;color:#61646d}.hd div:last-child{display:grid;grid-template-columns:repeat(6,1fr)}
+.im{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.im div{background:#f4f3ef;border-radius:10px;padding:12px 14px}.im b{display:block;font-size:24px}
+input[type=range]{accent-color:#ff5b1f;width:260px;height:32px}@media(max-width:700px){.g,.hd{grid-template-columns:120px 1fr}.g b{font-size:13px}.im{grid-template-columns:1fr}.t em{display:none}}@media(prefers-reduced-motion:reduce){.t i,.t em{transition:none}}</style></head><body><div class="mq"><b>Maquette · idée 1</b> · Le planning domino · données de la maison d'exemple, noms fictifs</div>
+
+<div class="pg"><p class="k">Planning › Électricité étage</p><h1 id="ti"></h1><p>Voici ce que ce retard change. Rien n'est modifié tant que vous n'avez pas choisi.</p>
+<div class="c row"><label for="r"><b>L'électricien a besoin de</b></label><input id="r" type="range" min="0" max="6" value="3"><b class="num" id="rv"></b></div>
+<div class="c"><div class="hd"><div></div><div><span>Janv.</span><span>Févr.</span><span>Mars</span><span>Avr.</span><span>Mai</span><span>Juin</span></div></div><div id="g"></div><p class="mu" style="margin-top:10px">Pointillés : dates d'avant. L'ordre vient des corps de métier : on ferme les murs après les réseaux, on peint après les sols.</p></div>
+<div class="c"><div class="im"><div>Fin du chantier<b id="f"></b><span class="mu" id="f2"></span></div><div>Artisans à prévenir<b id="a"></b><span class="mu" id="a2"></span></div><div>Paiements qui bougent<b id="p"></b><span class="mu">suivent la date de chaque tâche</span></div></div>
+<div class="row" style="margin-top:16px"><button class="b p" id="go"></button><button class="b">Garder les dates, accepter le chevauchement</button></div></div></div><script>
+const T=[['Électricité étage','Élec Moreau','2027-01-11',3,null,'#f2b705',1],['Isolation des rampants',"Isol'Habitat",'2027-02-01',2,0,'#ee86ba',3],['Placo et bandes',"Isol'Habitat",'2027-02-15',4,1,'#ee86ba',3],['Parquet chêne','à choisir','2027-03-15',3,2,'#7ccb5e',0],['Carrelage','à choisir','2027-03-22',2,2,'#7ccb5e',0],['Peinture','Nous-mêmes','2027-04-05',5,3,'#b57ce6',0]];
+const D=864e5,W=7*D,o=Date.UTC(2027,0,1),e=Date.UTC(2027,6,1),d=x=>Date.parse(x+'T00:00Z'),fm=x=>new Date(x).toLocaleDateString('fr-FR',{day:'numeric',month:'short',timeZone:'UTC'}),pc=x=>(x-o)/(e-o)*100,$=i=>document.getElementById(i);
+function go(){const n=+$('r').value,N=[];$('rv').textContent=n?n+' semaine'+(n>1?'s':'')+' de plus':'aucun délai de plus';
+T.forEach((t,i)=>{let s=d(t[2]);if(t[4]!=null)s=Math.max(s,N[t[4]].e);N.push({s,e:s+(t[3]+(i?0:n))*W})});
+$('g').innerHTML=T.map((t,i)=>{const a=d(t[2]),b=a+t[3]*W,m=Math.round((N[i].s-a)/W);return`<div class="g"><div><b>${t[0]}</b><small>${t[1]}</small></div><div class="t" style="--c:${t[5]}"><i class="o" style="left:${pc(a)}%;width:${pc(b)-pc(a)}%"></i><i style="left:${pc(N[i].s)}%;width:${pc(N[i].e)-pc(N[i].s)}%"></i>${m?`<em style="left:${pc(N[i].e)}%">+${m} sem.</em>`:''}</div></div>`}).join('');
+const mv=T.map((t,i)=>N[i].s>d(t[2])||(!i&&n)),who=[...new Set(T.filter((t,i)=>mv[i]&&!['Nous-mêmes','à choisir'].includes(t[1])).map(t=>t[1]))],end=Math.max(...N.map(x=>x.e)),was=d('2027-05-10');
+$('ti').textContent=n?`${n} semaine${n>1?'s':''} de retard : la fin passe au ${fm(end)}`:'Tout tient dans les dates prévues';$('f').textContent=fm(end);$('f2').textContent=end>was?'au lieu du '+fm(was):'inchangée';$('a').textContent=who.length;$('a2').textContent=who.join(', ')||'personne';$('p').textContent=T.reduce((s,t,i)=>s+(mv[i]?t[6]:0),0);$('go').textContent=n?`Décaler et préparer ${who.length} message${who.length>1?'s':''}`:'Rien à décaler';$('go').disabled=!n}
+$('r').oninput=go;go()</script></body></html>

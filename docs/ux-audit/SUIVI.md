@@ -95,3 +95,94 @@ Troisième passe d'audit (23 décembre 2026) : `passe-3/rapport.md` (version mis
 | P12 | Surface d'une pièce qui change quand on dessine la voisine | E | fait : bulle « ? » (murs communs déduits) à côté de la surface ; dimensions entre murs affichées dans la fiche et en tête de la pièce |
 | P14 | Téléphone : maison sans contenu qui disparaît | E | fait : sur téléphone sans compte, la maison est écrite dès son ouverture |
 | P15 | Téléphone : retards non signalés tâche par tâche | E | fait : « En retard de N jours » en rouge sur la ligne de chaque tâche ; la note du bas ne nomme que les retards non affichés |
+
+## Quatrième passe (rapport : passe-4/rapport.md)
+
+Quatrième passe d'audit (23 décembre 2026, commit audité 13703f5) : `passe-4/rapport.md` (version mise en page `passe-4/index.html`), sept auditeurs. Note 7/10 sur un périmètre élargi. 6 bloquants, 43 importants, 27 de confort, 8 pistes d'excellence.
+
+| Q | Constat | Gravité | Effort | Vague | Statut |
+|---|---|---|---|---|---|
+| Q1 | Une pièce décalée sur sa voisine rend la maison impossible à rouvrir | Bloquant | S | 1 | fait (1e3c538) : la maison se rouvre après tout décalage ; « Coller contre / Garder / Annuler » au déplacement ; repli sans murs si leur calcul échoue. Reste : un chevauchement de 5 cm ou moins n'est pas signalé et le mur commun est dessiné comme deux façades (EPS, overlap.ts) |
+| Q2 | Ce qui est noté hors ligne disparaît si la page se recharge | Bloquant | M | 1 | fait (c25c8ca, 18d6ed4). Limites : la file repart à l'ouverture de la maison concernée, pas depuis « Mes maisons » ; si deux personnes ont changé le même champ, la valeur notée hors ligne l'emporte sans question |
+| Q3 | « Réessayer maintenant » affiche « Enregistré » sans rien renvoyer | Bloquant | S | 1 | fait (ef3758a) |
+| Q4 | « Annuler » efface aussi le travail de l'autre personne | Bloquant | M | 1 | fait (1329615, 18d6ed4 : une écriture de l'autre pendant l'envoi n'est plus écrasée) |
+| Q5 | Sur téléphone, l'artisan ne peut pas dire qu'il a fini | Bloquant | S | 1 | fait (f70045e) |
+| Q6 | Une fiche se redessine à chaque champ : focus perdu, date fausse, clic avalé | Bloquant | M | 1 | fait (f199360, 8fbb305, b147245). Reste : le focus se perd sans doute encore après un clic sur « Annuler » (à vérifier, lot 2A) |
+| Q7 | « Terminé » déclare la tâche payée | Important | S | 1 | fait (58b8325) |
+| Q8 | « Chantier terminé » alors qu'aucune tâche n'est faite | Important | S | 1 | fait (7765df1) |
+| Q9 | Maison en ligne : 17 secondes d'attente sans réseau | Important | M | 1 | fait (6094dfd) |
+| Q10 | Échap n'interrompt ni un glisser ni un tracé | Important | S | 2 | à faire |
+| Q11 | Le bouton « Annuler » n'annule pas toujours ce qu'il annonce | Important | S | 2 | à faire |
+| Q12 | Portes et fenêtres ne suivent pas leur pièce | Important | M | 2 | à faire |
+| Q13 | Tablette : un doigt posé sur une pièce la déplace | Important | S | 2 | à faire |
+| Q14 | Au clavier, les touches du plan agissent même quand le focus est ailleurs | Important | S | 2 | à faire |
+| Q15 | Des boutons du plan passent sous d'autres panneaux | Important | S | 2 | à faire |
+| Q16 | Téléphone : le message couvre les outils pendant 9 secondes | Important | S | 2 | à faire |
+| Q17 | On perd sa place à chaque aller-retour | Important | M | 2 | à faire |
+| Q18 | Téléphone : décocher une tâche la passe « En cours » | Important | S | 2 | fait (cb0850e). Limite : l'état d'origine est perdu si la page est rechargée |
+| Q19 | « Rénover » est coché sans question posée, et chiffre le budget | Important | S | 2 | à faire |
+| Q20 | Le métré reporté crée toutes les tâches le même jour | Important | S | 2 | à faire |
+| Q21 | Le Dossier met jusqu'à 3,4 secondes à s'ouvrir | Important | S | 2 | fait (359a0c0, 0291a18) |
+| Q22 | La 3D recalcule toutes les ombres à chaque image | Important | S | 2 | fait (afc365b) |
+| Q23 | Téléphone : la page saute pendant le chargement | Important | S | 2 | à faire |
+| Q24 | Portes, fenêtres, murs et escaliers impossibles à poser au clavier | Important | M | 3 | à faire |
+| Q25 | À 200 % le plan est illisible, à 400 % les barres se superposent | Important | M | 3 | à faire |
+| Q26 | L'état et le retard ne sont pas écrits tâche par tâche | Important | S | 3 | en partie : fait au téléphone (3855185, voir P15) ; reste la frise sur ordinateur (lot 2E) |
+| Q27 | Des boutons identiques ne disent pas sur quoi ils agissent | Important | S | 3 | à faire |
+| Q28 | Bords des champs, ronds de paiement et barres trop pâles | Important | S | 3 | à faire |
+| Q29 | Les messages emploient des mots absents de l'écran, ou un mot pour deux choses | Important | S | 3 | à faire |
+| Q30 | L'e-mail d'invitation de l'artisan contient une faute | Important | S | 3 | à faire |
+| Q31 | Les messages d'échec ne disent pas quoi faire, ou parlent technique | Important | S | 3 | à faire |
+| Q32 | Téléphone : la maison commencée disparaît | Important | S | 3 | fait (3855185, voir P14) |
+| Q33 | Dossier : façades « avant » et « après » identiques, notées « Prête » | Important | M | 3 | fait (ff89205, 6d2c6a9) |
+| Q34 | Cerfa : la section se replie après deux réponses sur cinq | Important | S | 3 | fait (e41f59d) |
+| Q35 | Le cerfa ne peut pas être produit hors ligne | Important | S | 3 | fait (a294f0e) : formulaire gardé à la première ouverture du Dossier |
+| Q36 | L'artisan ouvre le lien de l'e-mail et arrive sur l'accueil général | Important | S | 3 | à faire |
+| Q37 | Un retard ne décale rien et n'alerte pas | Important | M | 4 | à faire |
+| Q38 | Les barres du planning ne se glissent pas | Important | M | 4 | à faire |
+| Q39 | Créer cinq tâches demande environ 50 clics | Important | M | 4 | à faire |
+| Q40 | Le planning ne s'exporte pas | Important | M | 4 | à faire |
+| Q41 | Un artisan sans compte reste bloqué | Important | M | 4 | à faire |
+| Q42 | L'artisan voit et peut solder les paiements des autres artisans | Important | M | 4 | à faire |
+| Q43 | Un maître d'œuvre croit replanifier, rien n'est enregistré | Important | M | 4 | en partie : champs grisés quand la base les refuse (92ca82f) ; reste le rôle « Maître d'œuvre » (lot 4C, à trancher par Oscar) |
+| Q44 | Aucune vue d'ensemble des retards sur plusieurs maisons | Important | M | 4 | à faire |
+| Q45 | Téléphone : une photo exige une tâche, et aucune tâche ne se crée | Important | M | 4 | à faire |
+| Q46 | Pas de plan électrique ni de plomberie sur téléphone | Important | M | 4 | à faire |
+| Q47 | Déplacer la vue ou survoler avec un outil redessine tout le plan | Important | M | 4 | à faire |
+| Q48 | L'accueil télécharge toute la 3D et les outils PDF | Important | M | 4 | à faire |
+| Q49 | Pas de relevé guidé de la maison au téléphone | Important | L | 5 | à faire |
+| Q50 | Dossier : des affirmations sans données (« Détecté… », toiture inventée, réponses déjà remplies) | Confort | S | 3 | fait (3855185, voir P11) |
+| Q51 | La surface d'une pièce change quand on dessine la voisine, sans explication | Confort | S | 3 | en partie : explication dans la fiche (3855185, voir P12) ; reste la même surface dans Mes maisons (lot 2C) |
+| Q52 | Finitions restantes : bandeau de l'exemple, état répété en visite, couleurs de statut différentes | Confort | S | 3 | fait (50335d6 et 8c935f6, voir P16) |
+| Q53 | 3D : visite face à un mur nu, 3D du téléphone couverte | Confort | S | 3 | fait (8c935f6, voir N20 ; b4bb680 pour la pièce sans porte) |
+| Q54 | Valeurs et poses impossibles acceptées ou corrigées en silence | Confort | S | 2 | à faire |
+| Q55 | La vue saute : recadrage pendant le tracé et au relâchement, aucune transition | Confort | M | 2 | à faire |
+| Q56 | Peu de retour au survol, aucun à l'appui | Confort | S | 3 | à faire |
+| Q57 | Bouton « Reporter dans le budget » décalé de 308 px | Confort | S | 3 | à faire |
+| Q58 | Le métré, meilleur atout, est caché | Confort | S | 4 | à faire |
+| Q59 | L'import de plan ne dit pas que la détection automatique existe | Confort | S | 3 | à faire |
+| Q60 | Aucun meuble pour vérifier qu'une pièce fonctionne | Confort | M | 5 | à faire |
+| Q61 | Type de pièce : deux clics au lieu d'un | Confort | S | 2 | à faire |
+| Q62 | Ordinateur : pas de « Noter une dépense » direct | Confort | S | 4 | à faire |
+| Q63 | On ne sait pas qui a changé quoi | Confort | M | 4 | à faire |
+| Q64 | La maison partagée arrive en bas de « Mes maisons » | Confort | S | 3 | à faire |
+| Q65 | Téléphone : petites cibles et montants collés au bouton | Confort | S | 3 | à faire |
+| Q66 | Dossier : planches non agrandissables au clavier, étapes sans nom, pas de remplissage automatique | Confort | S | 3 | fait (ec48fb3) |
+| Q67 | Même titre de page partout, pas de lien d'évitement | Confort | S | 3 | à faire |
+| Q68 | 3D sans nom, rotation et zoom impossibles au clavier | Confort | M | 4 | à faire |
+| Q69 | « Ajouter une pièce » : le focus sort de la fenêtre, l'erreur n'est pas reliée au champ | Confort | S | 3 | à faire |
+| Q70 | Petits écarts ARIA, tableaux et listes | Confort | S | 3 | à faire |
+| Q71 | Un toit à deux pans s'appelle « Pan de toit » | Confort | S | 3 | à faire |
+| Q72 | Aucune espace insécable : la ponctuation tombe seule à la ligne | Confort | S | 3 | à faire |
+| Q73 | Formulations brutes et formes administratives (« Pièce : démolir », « circuit(s) ») | Confort | S | 3 | à faire |
+| Q74 | Des termes de métier sans bulle « ? » | Confort | M | 3 | à faire |
+| Q75 | « Touchez » et « Cliquez » se mélangent | Confort | S | 3 | à faire |
+| Q76 | Entrer dans la visite prend 2 s | Confort | M | 4 | fait (46ae381). Limite : l'entrée prend encore environ 2 s si la préparation n'est pas finie |
+| Q77 | Montrer le magnétisme et les distances pendant la pose | Excellence | M | 5 | à faire |
+| Q78 | Recherche et menu de commandes (Ctrl+K) | Excellence | M | 5 | à faire |
+| Q79 | Garder la mémoire des murs ouverts | Excellence | L | 5 | à faire |
+| Q80 | Saisie en série : coller un tableur, « Tout télécharger » pour le dossier | Excellence | M | 5 | à faire |
+| Q81 | Montrer la présence de l'autre | Excellence | S | 5 | à faire |
+| Q82 | Le point du lundi, prêt à envoyer | Excellence | M | 5 | à faire |
+| Q83 | Décrire la maison en texte | Excellence | M | 5 | à faire |
+| Q84 | Garder ces acquis par des tests | Excellence | S | 2 | en partie : base simulée et mesures dans e2e/ (lot 0B) ; restent axe-core, le focus jamais perdu (après Q6) et le plafond de gestes |

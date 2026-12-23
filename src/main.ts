@@ -1,5 +1,26 @@
 import '@fontsource-variable/archivo/wdth.css';
 import './styles.css';
+// Correctifs de la passe 4 : un fichier de style par lot, après styles.css pour pouvoir le compléter.
+import './styles/lot-1a.css';
+import './styles/lot-1b.css';
+import './styles/lot-1c.css';
+import './styles/lot-1d.css';
+import './styles/lot-1e.css';
+import './styles/lot-2a.css';
+import './styles/lot-2b.css';
+import './styles/lot-2c.css';
+import './styles/lot-2d.css';
+import './styles/lot-2e.css';
+import './styles/lot-3a.css';
+import './styles/lot-3b.css';
+import './styles/lot-3c.css';
+import './styles/lot-3d.css';
+import './styles/lot-3e.css';
+import './styles/lot-4a.css';
+import './styles/lot-4b.css';
+import './styles/lot-4c.css';
+import './styles/lot-5a.css';
+import './styles/lot-5b.css';
 import { setAssetListener } from './platform/platform';
 import { start } from './account/gate';
 
@@ -37,6 +58,7 @@ import * as display from './app/display';
 import * as wf from './app/wf';
 import * as sx from './app/sx';
 import * as dossier from './app/dossier';
+import * as menuis from './app/menuis';
 import * as cerfa from './app/cerfa';
 import * as photos from './app/photos';
 import * as insert from './app/insert';
@@ -51,7 +73,7 @@ import * as walk from './app/walk';
 import * as diag from './app/diag';
 
 setAssetListener(() => save.schedule());
-for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, print, site, qty, pay, guides, select, phase, display, wf, sx, dossier, cerfa, photos, insert, notice, derog, facade, finish, walk, hint, diag, aspect, roofui, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
+for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, print, site, qty, pay, guides, select, phase, display, wf, sx, dossier, menuis, cerfa, photos, insert, notice, derog, facade, finish, walk, hint, diag, aspect, roofui, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
 start();
 
 // Application installable et utilisable hors ligne (service worker généré au build).

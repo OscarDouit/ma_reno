@@ -1,0 +1,6 @@
+/* Correctifs de la passe 4, lot 1C : vos règles de style ici, pas dans styles.css. */
+
+/* Commandes de chantier inactives : pointillés et fond gris, l'état choisi reste lisible (Q5). */
+.pchk:disabled,.pseg button:disabled,.pgest button:disabled{border-style:dashed;border-color:var(--mute);background:var(--soft);color:var(--mute);cursor:not-allowed}
+.pseg button[aria-pressed=true]:disabled{border-style:solid;background:var(--mute);color:var(--paper)}
+.pgest button:disabled span{opacity:.45;filter:grayscale(1)}

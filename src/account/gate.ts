@@ -2,7 +2,7 @@
 // Ils s'affichent par-dessus l'application, qui attend le choix (session.ready) pour charger.
 import './account.css';
 import * as idb from '../platform/idb';
-import { sb } from '../platform/supabase';
+import { pause, sb, storedEmail } from '../platform/supabase';
 import { choose, mode, pref, ROLES, type Role } from './session';
 import { TYPES } from '../app/ref';
 import { loaderHtml } from '../app/loader';
@@ -132,6 +132,13 @@ export async function start() {
   if (!sb) return choose({ kind: 'local', id: isLocalId(houseParam()) ? houseParam()! : 'local' });
 
   const link = await authLink();
+  // Maison déjà ouverte ici par ce compte : la copie de l'appareil s'affiche tout de suite, la base confirme ensuite (audit passe 4, Q9)
+  const known = link || pref.invite ? null : opened()[houseParam() ?? ''];
+  if (known && known.email === storedEmail()) {
+    pref.local = false;
+    open(known, known.email);
+    return confirmHouse(known);
+  }
   const { data } = await sb.auth.getSession();
   const session = data.session;
   if (link === 'expired') return loginScreen('login', "Ce lien n'est plus valable (il a déjà servi ou il est trop ancien). Demandez-en un nouveau." + (linkError ? ` (${linkError})` : ''));
@@ -248,12 +255,45 @@ async function afterLogin(email: string) {
   }
   const h = houses.find((x) => x.id === m);
   if (h) return open(h, email);
+  remember(m, null);
+  await idb.clearPrefix('docs', `cache/${m}/`).catch(() => {}); // plus d'accès : la copie de l'appareil s'efface
   history.replaceState(null, '', homeUrl());
   homeScreen(email, "Cette maison n'existe plus ou ne vous est plus partagée.");
 }
 
+/** Maisons en ligne déjà ouvertes sur cet appareil, avec le compte et le rôle du moment. */
+type Opened = House & { email: string };
+const OPENED = 'mareno.ouvertes';
+function opened(): Record<string, Opened> {
+  try { return JSON.parse(localStorage.getItem(OPENED) || '{}'); } catch { return {}; }
+}
+function remember(id: string, h: Opened | null) {
+  const all = opened();
+  if (h) all[id] = { id: h.id, name: h.name, role: h.role, email: h.email };
+  else delete all[id];
+  localStorage.setItem(OPENED, JSON.stringify(all));
+}
+/** Maison ouverte depuis la copie de l'appareil : droits vérifiés dès que le réseau le permet. */
+async function confirmHouse(k: Opened) {
+  for (let i = 0; ; i++) {
+    try {
+      const { data, error } = await sb!.auth.getSession();
+      if (error) throw error;
+      if (!data.session) return goHome();
+      const h = (await myHouses()).find((x) => x.id === k.id);
+      if (h && h.role === k.role) return h.name === k.name ? undefined : remember(k.id, { ...h, email: k.email });
+      // rôle changé, ou maison plus partagée : on repart de ce que dit la base
+      remember(k.id, h ? { ...h, email: k.email } : null);
+      return location.reload();
+    } catch {
+      await pause(Math.min(30000, 1000 * 2 ** i));
+    }
+  }
+}
+
 function open(h: House, email: string) {
   pref.house = h.id;
+  remember(h.id, { ...h, email });
   localStorage.setItem('mareno.last', JSON.stringify(h));
   hide();
   choose({ kind: 'house', house: h.id, name: h.name, role: h.role, email });
@@ -391,6 +431,7 @@ function mailScreen(email: string, what: string) {
 // L'onglet reste ouvert pendant qu'on clique sur le lien dans un autre : on suit la connexion.
 sb?.auth.onAuthStateChange((ev, s) => {
   if (ev === 'SIGNED_IN' && s && !mode && root && !linking) afterLogin(s.user.email ?? '');
+  if (ev === 'TOKEN_REFRESHED') dispatchEvent(new Event('mareno-session')); // les envois en attente peuvent repartir
   if (ev === 'SIGNED_OUT' && mode?.kind === 'house') goHome();
 });
 
@@ -745,6 +786,7 @@ async function importLocal(house: string, local: [string, Record<string, unknown
 async function signOut() {
   pref.house = null;
   localStorage.removeItem('mareno.last');
+  localStorage.removeItem(OPENED);
   await sb!.auth.signOut();
   location.assign(homeUrl());
 }

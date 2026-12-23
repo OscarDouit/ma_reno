@@ -16,7 +16,7 @@ import { DC, NET, PK, PL, pPos, pdevs } from './plomb';
 import { GRID, NXT, TODAY, TYPES } from './ref';
 import { clone, commit, del, put, toast, undo, redo, wq } from './save';
 import { build3, selectRoom } from './scene3d';
-import { $, BLOBS, C, CAP, DEFMETA, S, fu, fromU, levels, meta, pd, r3, roomsOf, uid, ymd } from './state';
+import { $, BLOBS, C, CAP, DEFMETA, S, fu, fromU, eur, levels, meta, pd, r3, roomsOf, uid, ymd } from './state';
 import { addLevel, delLevel, toolsUI } from './tools';
 import { delWall, endChain } from './walls';
 import { delItem, moveItem, rotItem, selItem } from './items';
@@ -26,6 +26,7 @@ import { isAttic } from './roof';
 import { shellOf } from './thick';
 import { openRule } from './rules';
 import { V } from './vars';
+import { restDue } from './pay';
 
 export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'},dossier:{mode:'plan',v:'dossier'}};
 export function go(name,push=true){
@@ -55,6 +56,8 @@ export function backTo(){const v=S.v;S.confirm=null;
  else{S.v={k:'home'};if(v.k==='room'){S.sel=null;S.mode==='3d'?build3():drawPlan()}}
  sheet();$('#sheet').scrollTop=0}
 
+/** Change l'état d'une tâche, et rien d'autre : finir un travail n'est pas le régler (audit passe 4, Q7). */
+function setSt(id,st){const t=C.tasks[id];if(!t||t.st===st)return;const r=st==='done'&&!S.ro?restDue(t):0;V.justDone=st==='done'?id:null;commit(r?`Tâche terminée · reste ${eur(r)} à régler`:'Statut mis à jour',()=>put('tasks',{...t,st}))}
 export function loadSample(){
  const L=[['l0','Sous-sol',2.2,0,false],['l1','Rez-de-chaussée',2.6,1,true],['l2','Étage',2.5,2,false],['l3','Combles',2,3,false]];
  const R=[['r-cave','l0','Cave','cave',0,0,5,7.5,'renover'],['r-chauff','l0','Chaufferie','buanderie',5,0,4,7.5,'renover'],
@@ -219,14 +222,14 @@ document.addEventListener('click',e=>{
  else if(d.odup){const o=C.openings[d.odup];if(!o)return;const id=uid('o'),off=(+o.w||.8)+.3,n=o.dir==='h'?{...o,id,x:r3(o.x+off)}:{...o,id,y:r3(o.y+off)},no=openRule(n);if(no){toast(no,false);return}S.selO=id;S.v={k:'open',id};commit('Ouverture dupliquée',()=>put('openings',o.dir==='h'?{...o,id,x:r3(o.x+off)}:{...o,id,y:r3(o.y+off)}))}
  else if(d.adj){const r=C.rooms[S.v.id];if(!r)return;const W=3,D=3,id=uid('r'),n={e:{x:r.x+r.w,y:r.y,w:W,d:r.d},w:{x:r.x-W,y:r.y,w:W,d:r.d},s:{x:r.x,y:r.y+r.d,w:r.w,d:D},n:{x:r.x,y:r.y-D,w:r.w,d:D}}[d.adj];
   for(const k in n)n[k]=r3(n[k]);newRoom(n)}
- else if(d.cyc!==undefined)commit('Statut mis à jour',()=>{const t=C.tasks[d.cyc];const st=NXT[t.st]||'todo';put('tasks',{...t,st,s:st==='done'&&!+t.s?+t.b||0:t.s})});
+ else if(d.cyc!==undefined)setSt(d.cyc,NXT[C.tasks[d.cyc]?.st]||'todo');
  else if(d.new!==undefined){const id=uid('t'),room=d.new||(S.v.k==='room'?S.v.id:''),from={...S.v};
   const t0={id,t:'Nouvelle tâche',lot:'autre',rooms:room?[room]:[],d:ymd(TODAY),w:2,b:0,s:0,st:'todo',a:''};
   // Tâche quittée sans aucune saisie : retirée (audit passe 3, P9)
   V.freshT={id,snap:JSON.stringify(t0)};
   S.v={k:'task',id,from};commit('Tâche créée',()=>put('tasks',t0));
   $('#sheet').scrollTop=0;setTimeout(()=>{const i=$('#e-t');if(i){i.focus();i.select()}},50)}
- else if(d.st)commit('Statut mis à jour',()=>{const t=C.tasks[S.v.id];put('tasks',{...t,st:d.st,s:d.st==='done'&&!+t.s?+t.b||0:t.s})});
+ else if(d.st)setSt(S.v.id,d.st);
  else if(d.rt)commit('Pièces mises à jour',()=>{const t=C.tasks[S.v.id],rs=t.rooms||[];put('tasks',{...t,rooms:rs.includes(d.rt)?rs.filter(r=>r!==d.rt):[...rs,d.rt]})});
  else if(d.dv!==undefined){const M=meta(),i=+d.dv,dv=M.devis.map(x=>({...x}));const g0=dv[i].g,on=!dv[i].ok;dv.forEach((x,j)=>{if(x.g===g0)x.ok=j===i&&on?1:0});commit('Devis mis à jour',()=>put('meta',{...M,id:'house',devis:dv}))}
  else if(d.dvadd!==undefined){const G=$('#dv-g').value.trim(),A=$('#dv-a').value.trim(),Mo=+$('#dv-m').value||0;if(!G||!A){toast("Indiquez les travaux et l'artisan",false);return}const M=meta();commit('Devis ajouté',()=>put('meta',{...M,id:'house',devis:[...(M.devis||[]),{g:G,a:A,m:Mo,ok:0}]}))}
@@ -265,7 +268,7 @@ document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&t.m
 document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.ro)return;
  if(el.id==='bgfile'){const f=el.files&&el.files[0];el.value='';importBg(f);return}
  if(d.bgop!==undefined){const l=C.levels[S.lvl];if(l&&l.bg)put('levels',{...l,bg:{...l.bg,op:+el.value}});return}
- if(d.f&&S.v.k==='task'&&C.tasks[S.v.id]){const k=d.f;let v=el.value;if(['w','b','s'].includes(k))v=Math.max(k==='w'?1:0,+v||0);if(k==='t')v=v.trim()||'Sans titre';if(k==='d'&&!v)return;
+ if(d.f&&S.v.k==='task'&&C.tasks[S.v.id]){const k=d.f;let v=el.value;if(['w','b','s'].includes(k))v=Math.max(k==='w'?1:0,+v||0);if(k==='t')v=v.trim()||'Sans titre';if(k==='d'&&!v){sheet();return}
   commit('Tâche modifiée',()=>put('tasks',{...C.tasks[S.v.id],[k]:v}))}
  else if(d.rf&&S.v.k==='room'&&C.rooms[S.v.id]){const k=d.rf,r=C.rooms[S.v.id];let v=el.value;if(['x','y','w','d'].includes(k)){v=r3(fu(v));if((k==='w'||k==='d')&&v<.5)v=.5}if(k==='hsp'||k==='lo'){const x=fu(v);if(!(x>=0)){sheet();return}v=r3(Math.min(8,x));if(k==='hsp'&&v<1)v=1}if(k==='plafH'){if(String(v).trim()==='')v='';else{const x=fu(v);if(!(x>=1)){sheet();return}v=r3(Math.min(8,x))}}if(k==='n')v=v.trim()||'Pièce';
   if(k==='type'&&/^Pièce \d+$/.test(r.n))commit('Pièce modifiée',()=>put('rooms',{...r,type:v,n:TYPES[v].n.split(' /')[0]}));else commit('Pièce modifiée',()=>put('rooms',{...r,[k]:v}))}

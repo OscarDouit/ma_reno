@@ -8,7 +8,7 @@ import { vBoard, vWfCfg, tickets, isDone, stepOf, steps, typeOf } from './wf';
 import { vPrint } from './print';
 import { vSite } from './site';
 import { qtyBlock, vQty } from './qty';
-import { budgetBlocks, retained, taskBlocks } from './pay';
+import { budgetBlocks, restNote, retained, taskBlocks } from './pay';
 import { netPts, shellOf, thick } from './thick';
 /** Dimensions entre murs d'une pièce rectangulaire (murs communs déduits), ou '' si elles égalent les cotes tracées. */
 const inDim=r=>{if(isPoly(r)||r.type==='exterieur')return'';const P=netPts(r),X=P.map(p=>p[0]),Y=P.map(p=>p[1]),w=Math.max(...X)-Math.min(...X),d=Math.max(...Y)-Math.min(...Y);return Math.abs(w-r.w)<.005&&Math.abs(d-r.d)<.005?'':`${fmtN(w)} × ${mm(d)}`};
@@ -47,9 +47,10 @@ import { vAnnot } from './guides';
 import { multiBar, vMulti } from './select';
 import { vItem } from './items';
 import { mergeable } from './rooms';
+import { drafts, mark, refocus } from './focus';
 
 export const roomsTxt=t=>(t.rooms||[]).length?(t.rooms.map(r=>C.rooms[r]?.n).filter(Boolean).join(', ')||'Pièce supprimée'):'Toute la maison';
-export const row=(t,track)=>{const d=pd(t.d),L=LOTS[t.lot]||LOTS.autre;return`<div class="tk"><button class="tkb" data-task="${esc(t.id)}"><span class="dt"><b>${new Date(d).getDate()}</b>${fd(d,{month:'short'})}</span><span class="tx"><b>${esc(t.t)}</b><small><span class="sw" style="--c:${L.c}"></span>${L.n} · ${esc(roomsTxt(t))}</small></span></button><button class="st ${esc(t.st)}" data-cyc="${esc(t.id)}" aria-label="Statut : ${STL[t.st]||''}. Toucher pour changer">${STL[t.st]||''}</button></div>${track||''}`};
+export const row=(t,track)=>{const d=pd(t.d),L=LOTS[t.lot]||LOTS.autre;return`<div class="tk"><button class="tkb" data-task="${esc(t.id)}"><span class="dt"><b>${new Date(d).getDate()}</b>${fd(d,{month:'short'})}</span><span class="tx"><b>${esc(t.t)}</b><small><span class="sw" style="--c:${L.c}"></span>${L.n} · ${esc(roomsTxt(t))}</small></span></button><button class="st ${esc(t.st)}" data-cyc="${esc(t.id)}" aria-label="Statut : ${STL[t.st]||''}. Toucher pour changer">${STL[t.st]||''}</button></div>${V.justDone===t.id?restNote(t):''}${track||''}`};
 /** Bloc « Vérification » de la fiche du plan : éléments posés contre les règles (rouge) ou à compléter (orange). */
 function checkBlock(){const A=checkAll();if(!A.length)return`<h3>Vérification</h3><p class="note chk-ok">Aucun élément mal placé : portes, fenêtres et poutres respectent les règles de pose.</p>`;
  const ne=A.filter(c=>c.k==='err').length,nw=A.length-ne,nm=c=>c.ref.k==='open'?(OK[C.openings[c.ref.id]?.kind]?.n||'Ouverture'):structName(C.items[c.ref.id]);
@@ -213,7 +214,9 @@ export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.f
  const byL=levels().map(l=>({l,rs:roomsOf(l.id)})).filter(x=>x.rs.length);
  return`${crumb(esc(lbl),esc(t.t||'Tâche'))}<p class="kick">${(LOTS[t.lot]||LOTS.autre).n}</p>
  <textarea class="tt" id="e-t" data-f="t" rows="1" aria-label="Intitulé de la tâche"${S.ro?' disabled':''}>${esc(t.t)}</textarea>
- <div class="seg3">${['todo','doing','done'].map(s=>`<button class="${s}" data-st="${s}" aria-pressed="${t.st===s}">${s==='done'?'Terminé':STL[s]}</button>`).join('')}</div>
+ <div class="seg3">${['todo','doing','done'].map(s=>`<button class="${s}" data-st="${s}" aria-pressed="${t.st===s}"${S.ro&&!S.art?' disabled':''}>${s==='done'?'Terminé':STL[s]}</button>`).join('')}</div>
+ ${restNote(t)}
+ ${S.art?'<p class="note">Vous pouvez changer l\'état de la tâche. Dates, durée, budget, artisan et pièces sont fixés par le propriétaire.</p>':''}
  <div class="fg">
   <label>Début<input class="f" type="date" data-f="d" value="${esc(t.d)}"></label>
   <label>Durée (semaines)<input class="f" type="number" data-f="w" min="1" max="104" value="${esc(t.w)}"></label>
@@ -253,7 +256,7 @@ export function vBudget(){const M=meta(),{tb,ts}=totals(),mg=Math.round(tb*(+M.m
  <details class="add"><summary>Ajouter une aide</summary><div class="fg"><label class="full">Nom<input class="f" id="ai-n" placeholder="MaPrimeRénov'"></label><label>Montant (€)<input class="f" id="ai-m" type="number" min="0" step="any"></label><label>Où en est-elle<input class="f" id="ai-s" placeholder="À demander"></label></div><button class="b s" data-aiadd style="margin-top:10px">Ajouter</button></details>
  <p class="note">Montants d'aides indicatifs : vos droits dépendent de vos revenus et des travaux, à vérifier sur france-renov.gouv.fr.</p>`}
 
-export function sheet(){
+function drawSheet(){
  const sc=$('#sc');if(!S.ready){sc.innerHTML='<div class="skel" aria-hidden="true"><i style="width:30%"></i><i class="skt" style="width:70%"></i><i style="width:85%"></i><i style="width:60%"></i><i class="skb"></i><i class="skb"></i></div>';return}
  const v=S.v;let h;const WP=widePage(v);$('#app').classList.toggle('dos',v.k==='dossier'||WP);$('#app').classList.toggle('wide',WP);
  {const ph=phoneSheet(v);if(ph!=null){sc.innerHTML=banner()+ph;$('#bname').textContent=meta().name||'Ma maison';afterPhoneSheet();return}}
@@ -284,15 +287,61 @@ export function sheet(){
  else if(v.k==='room'&&C.rooms[v.id])h=S.mode==='plan'?vRoomPlan(C.rooms[v.id]):vRoom3(C.rooms[v.id]);
  else h=S.mode==='plan'?vPlanHome():vHome();
  sc.innerHTML=banner()+multiBar()+h;
+ if(S.ro)for(const e of sc.querySelectorAll(RO_OFF))e.disabled=true;
  // onglet allumé : la section d'où l'on vient reste active pour ses vues filles (tâche, suivi, paiements…)
  const cur=v.k==='board'?'planning':v.k==='planning'||v.k==='budget'||v.k==='dossier'?v.k:v.k==='qty'?'budget':PLAN_EL.has(v.k)||!S.sec?(S.mode==='plan'?'plan':'maison'):S.sec;
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===cur));
  $('#bname').textContent=meta().name||'Ma maison';
  afterPhoneSheet();
 }
-V.sheetDirty=false;
-V.sheetPress=false;
-export function safeSheet(){const a=document.activeElement;if(V.sheetPress||(a&&$('#sheet').contains(a)&&a.matches('input,textarea,select'))){V.sheetDirty=true;return}sheet()}
+/** Lecture seule : ce que la base refuserait est grisé, pas seulement ignoré (audit passe 4, Q43). L'artisan garde l'état des tâches. */
+const RO_OFF='[data-f],[data-rf],[data-mf],[data-lf],[data-of],[data-df],[data-cf],[data-pf],[data-wf],[data-rt],[data-del],[data-rdel],[data-dup],[data-new],[data-wipe],[data-addup],[data-adddown],[data-adj]';
+/* Redessiner le panneau sans gêner la saisie (audit passe 4, Q6) :
+   - jamais pendant la frappe, ni entre l'appui et le relâchement (le clic serait perdu) ;
+   - après un champ validé, on attend que le focus soit arrivé au champ suivant, puis on le lui rend après le dessin ;
+   - champ simplement occupé, sans frappe : on redessine (un changement de l'autre personne se voit) et on rend le focus ;
+   - liste déroulante ouverte : on attend le choix, qui serait perdu ;
+   - champ atteint à la souris ou au doigt : on attend qu'il soit quitté, pour ne pas déplacer le curseur ni fermer le clavier. */
+V.sheetDirty=false;V.sheetPress=false;
+V.chg=false;V.force=false;V.typing=null;V.ptr=false;V.added=null;
+let VK='';const vkey=()=>JSON.stringify([S.v,S.mode,S.layer]);
+const isField=a=>!!a&&$('#sheet').contains(a)&&a.matches('input,textarea,select');
+const hold=()=>{const a=document.activeElement;return !!document.querySelector('.pk.open,body>.pmenu')||isField(a)&&(V.typing===a||V.ptr||matchMedia('(pointer:coarse)').matches)};
+function settle(){V.chg=false;if(!V.sheetDirty||V.sheetPress||!V.force&&hold())return;sheet()}
+export function sheet(){
+ const same=VK===vkey(),a=document.activeElement;
+ if(V.chg||same&&V.typing&&V.typing===a){V.sheetDirty=true;V.force=V.chg;return}
+ V.sheetDirty=V.force=false;
+ const sc=$('#sc'),k=mark(sc,a),keep=same&&S.v.k!=='dossier'?drafts(sc,V.added):null;V.added=null;
+ drawSheet();VK=vkey();if(keep)keep();refocus(sc,k,same);
+}
+export function safeSheet(){if(V.chg||V.sheetPress||hold()){V.sheetDirty=true;return}sheet()}
+
+/** Date tapée au clavier : chaque chiffre la change. On ne l'enregistre qu'à la sortie du champ (ou avec Entrée). */
+let DK=null,DP=false; // champ date en cours de frappe, et s'il a changé
+function sendDate(){const el=DK,p=DP;DK=null;DP=false;if(!el||!p)return;const y=+el.value.slice(0,el.value.indexOf('-'));V.typing=null;
+ if(el.validity.badInput||el.value&&(y<1900||y>2100)){el.value=el.defaultValue;toast('Date incomplète ou impossible : la date précédente est gardée',false);return}
+ if(el.value!==el.defaultValue)el.dispatchEvent(new Event('change',{bubbles:true}))}
+function initTyping(){
+ const inS=e=>e.target.closest&&e.target.closest('#sheet');
+ document.addEventListener('pointerdown',()=>{V.ptr=true},true);
+ document.addEventListener('input',e=>{if(inS(e)&&isField(e.target)){V.typing=e.target;V.added=null}},true);
+ document.addEventListener('click',e=>{const b=inS(e)&&e.target.closest('[data-tdvadd],[data-aiadd],[data-dvadd]');if(b)V.added=b},true);
+ document.addEventListener('change',e=>{if(!inS(e))return;const el=e.target;
+  if(el.type==='date'){if(DK===el){DP=true;e.stopImmediatePropagation();return}setTimeout(()=>{el.defaultValue=el.value},0)}
+  if(V.typing===el)V.typing=null;// focus en train de partir vers un autre champ : dessiner maintenant le perdrait ; sinon (Entrée, case, liste), rien n'empêche de dessiner
+  if(!document.activeElement||document.activeElement===document.body)V.chg=true;setTimeout(settle,0)},true);
+ document.addEventListener('keydown',e=>{V.ptr=false;if(!inS(e))return;const el=e.target;
+  if(e.key==='Enter'&&el.matches('input,textarea.tt')){if(DK===el)sendDate();
+   // Entrée valide et quitte le champ : la place dans la page est gardée. Sur le plan, le focus va au libellé, pour que les raccourcis d'une touche marchent encore.
+   if(!S.phone){const k=mark($('#sc'),el);setTimeout(()=>{if(document.activeElement&&document.activeElement!==document.body)return;refocus($('#sc'),k);const a=document.activeElement;
+    if(S.mode==='plan'&&!widePage()&&isField(a)){const l=a.closest('label')||a.parentElement;l.tabIndex=-1;l.focus({preventScroll:true})}},1)}}
+  else if(el.type==='date'&&!['Tab','Escape','Enter'].includes(e.key)&&!el.disabled)DK=V.typing=el},true);
+ // liste refermée ou champ quitté : le dessin en attente peut se faire
+ document.addEventListener('focusin',()=>{if(V.sheetDirty)setTimeout(settle,0)});
+ document.addEventListener('focusout',e=>{if(DK&&e.target===DK)sendDate();if(V.typing===e.target)V.typing=null},true);
+ addEventListener('pagehide',sendDate);document.addEventListener('visibilitychange',()=>{if(document.hidden)sendDate()});
+}
 
 export function emptyUI(){const e=$('#empty');
  if(!S.ready){e.hidden=false;e.innerHTML=loaderHtml('Chargement de votre maison…');return}
@@ -327,9 +376,10 @@ export function init(){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-unit]');if(!b)return;setUnit(b.dataset.unit);renderAll();toast(`Longueurs en ${UNITS[unit()].n.toLowerCase()}`,false)});
 // ne pas reconstruire le panneau entre l'appui et le relâchement : le clic serait perdu
 $('#sheet').addEventListener('pointerdown',()=>{V.sheetPress=true},true);
-addEventListener('pointerup',()=>{if(!V.sheetPress)return;setTimeout(()=>{V.sheetPress=false;if(document.querySelector('.pk.open,body>.pmenu'))return;if(V.sheetDirty&&!(document.activeElement&&$('#sheet').contains(document.activeElement)&&document.activeElement.matches('input,textarea,select'))){V.sheetDirty=false;sheet()}},0)},true);
+addEventListener('pointerup',()=>{if(!V.sheetPress)return;setTimeout(()=>{V.sheetPress=false;if(document.querySelector('.pk.open,body>.pmenu'))return;settle()},0)},true);
 addEventListener('pointercancel',()=>{V.sheetPress=false},true);
-$('#sheet').addEventListener('focusout',()=>setTimeout(()=>{if(V.sheetDirty&&!$('#sheet').contains(document.activeElement)){V.sheetDirty=false;sheet()}},0));
+$('#sheet').addEventListener('focusout',()=>setTimeout(settle,0));
+initTyping();
 }
 // titre de tâche sur plusieurs lignes : hauteur ajustée au texte (navigateurs sans field-sizing)
 const fitTt=el=>{if(!CSS.supports?.('field-sizing','content')){el.style.height='auto';el.style.height=el.scrollHeight+'px'}};

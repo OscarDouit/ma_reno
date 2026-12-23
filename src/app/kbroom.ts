@@ -63,7 +63,7 @@ export function openDim() {
     commit('', () => put('rooms', R));
     askRoom(id);
   };
-  setTimeout(() => f.w.focus(), 30);
+  setTimeout(() => { if (!p.contains(document.activeElement)) f.w.focus(); }, 30); // sauf si la personne écrit déjà
 }
 
 document.addEventListener('click', (e) => { if (e.target.closest?.('[data-dimroom]')) { e.preventDefault(); openDim(); } });
