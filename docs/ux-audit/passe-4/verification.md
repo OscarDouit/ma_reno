@@ -2,7 +2,9 @@
 
 _23 décembre 2026 · commit audité : 13703f5 · rôle : coordinateur._
 
-Sur les 16 constats P de la 3e passe : **10 corrigés, 2 partiels, 4 encore ouverts, 0 régression**. Le constat N20 (2e passe) reste partiel. `SUIVI.md` indique encore « à faire » pour P1 à P16 : il est à mettre à jour.
+Sur les 16 constats P de la 3e passe : **9 corrigés, 3 partiels, 4 encore ouverts, 0 régression**. Côté 2e passe, N4 repasse en partiel (cas bloquant I1) et N20 reste partiel.
+
+_Mis à jour après les rapports des auditeurs : P5, P6, P8 et N4 ont été nuancés, et I1 et I9 rejoués par le coordinateur._ `SUIVI.md` indique encore « à faire » pour P1 à P16 : il est à mettre à jour.
 
 ## Méthode
 
@@ -20,10 +22,10 @@ Sur les 16 constats P de la 3e passe : **10 corrigés, 2 partiels, 4 encore ouve
 | P2 | Une dépense ne solde pas le paiement prévu | **corrigé** | vu en vrai | « Marquer payé » sur chaque ligne en retard : 6 → 5 retards, payé 36 900 → 39 380 € ([capture](captures/verification/v4-04-tel-depenses.png)). La proposition « Oui, le solder » est couverte par un test e2e réussi. |
 | P3 | Budget de 3 250 € refusé | **corrigé** | vu en vrai | Le premier chantier à 3 250 € est accepté et arrive au planning. |
 | P4 | Échap quitte Planning, Budget ou Dossier | **corrigé** | vu en vrai | Menu ⋯ et pastille d'enregistrement fermés par Échap sur les trois pages, sans changer d'onglet. Le focus entre bien dans les deux fenêtres. |
-| P5 | Impossible de créer une pièce au clavier | **corrigé** | vu en vrai (test e2e) | « Pièce par dimensions », touche A ; plan nommé « Rez-de-chaussée, 6 pièces ». Limite : les pièces dessinées sur le plan ne sont pas atteignables au clavier (aucun élément focalisable dans le dessin), il faut passer par la liste du panneau. |
-| P6 | Barre du haut sous le panneau, 861 à 1080 px | **corrigé** | mesuré | Aucun bouton coupé à 861, 900, 960, 1000, 1080, 1180 et 1280 px, en plan et en 3D ([capture](captures/verification/v4-31-1000-plan.png)). La barre du bas, elle, touche le zoom (V1). |
+| P5 | Impossible de créer une pièce au clavier | **corrigé** | vu en vrai (test e2e) | « Pièce par dimensions », touche A ; plan nommé « Rez-de-chaussée, 6 pièces ». Limite : les pièces dessinées sur le plan ne sont pas atteignables au clavier (aucun élément focalisable dans le dessin), il faut passer par la liste du panneau ; portes, fenêtres et murs ne se posent pas au clavier (A3). |
+| P6 | Barre du haut sous le panneau, 861 à 1080 px | **partiel** | mesuré | Aucun bouton coupé de 861 à 1180 px, en plan et en 3D ([capture](captures/verification/v4-31-1000-plan.png)). Mais le défaut s'est déplacé : « Affichage » passe sous la légende à 1194 px, « Cloison » et « Mur porteur » sous la liste des niveaux à 1194, 1280 et 1440 px (maison d'exemple, voir I9). La barre du bas touche le zoom à 1000 px (V1). |
 | P7 | Fenêtres du plan en pavés noirs en sombre | **corrigé** | vu en vrai | Traits clairs, vitrages lisibles ([capture](captures/verification/v4-30-sombre-plan.png)). |
-| P8 | Partage avec l'artisan | **partiel** | lu dans le code | Règle serveur écrite (`0008_artisan.sql`) et testée hors ligne, demande de compte en un clic, bouton Photo masqué pour l'artisan. Restent : la migration s'exécute à la main et rien ne dit qu'elle l'a été en production ; l'artisan ne peut toujours pas envoyer de photo ; pas d'invitation « en attente » : il faut partager à nouveau. |
+| P8 | Partage avec l'artisan | **partiel** | lu dans le code, puis rejoué par les personas avec une base simulée | Sur téléphone, l'artisan ne peut changer le statut d'aucune tâche (T1, bloquant).  Règle serveur écrite (`0008_artisan.sql`) et testée hors ligne, demande de compte en un clic, bouton Photo masqué pour l'artisan. Restent : la migration s'exécute à la main et rien ne dit qu'elle l'a été en production ; l'artisan ne peut toujours pas envoyer de photo ; pas d'invitation « en attente » : il faut partager à nouveau. |
 | P9 | « Nouvelle tâche » écrit une tâche vide | **corrigé** | vu en vrai | Tâche abandonnée retirée, message « Tâche vide retirée · Annuler », 16 tâches avant et après ([capture](captures/verification/v4-20-planning.png)). |
 | P10 | Deux champs d'enveloppe | **corrigé** | vu en vrai | Un seul champ, dans la carte. |
 | P11 | Dossier : affirmations sans données | **ouvert** | vu en vrai | Sans adresse : « Détecté d'après l'emplacement de la maison ». Sans toiture dessinée : « 2 pans 40° · ardoise naturelle ». Réponses « Oui » et « Non » déjà remplies sans être signalées comme supposées ([capture](captures/verification/v4-13-dossier-questions.png)). |
@@ -33,13 +35,14 @@ Sur les 16 constats P de la 3e passe : **10 corrigés, 2 partiels, 4 encore ouve
 | P15 | Téléphone : retards non signalés par tâche | **ouvert** | vu en vrai | Le 23 décembre, « fin prévue 7 déc. » reste « En cours » sans marque ; seule une phrase plus bas dit « 2 tâches en retard sur le planning » ([capture](captures/verification/v4-03-tel-chantier.png)). |
 | P16 | Finitions | **partiel** | vu en vrai | Faits : message de projet fermé par la bulle, messages en haut de la zone à 1000 px, plus d'« Annuler » sur la bascule Aujourd'hui / Après travaux, « Touchez ou survolez un lot », zone de toucher des ronds agrandie. Restent : bandeau de l'exemple plus étroit que la page au planning et environ 70 px de haut sur chaque écran du téléphone ; « À rénover » et « Prévu : Rénover » dans la même fiche de visite ; terminé en orange dans la carte d'avancement, gris dans la frise. |
 
-## Constat N encore partiel
+## Constats N encore partiels
 
 | N | Constat | Statut | Ce qu'on constate |
 |---|---|---|---|
+| N4 | Pièces superposées | **partiel** | Bien traité au tracé. Mais une pièce déplacée de 1 cm sur sa voisine, à la flèche ou à la souris, peut faire planter le plan. Rejoué : Séjour, Cuisine, Chambre, un appui sur Flèche haut, erreur « reading 'u' », la pastille dit « Enregistré », et après rechargement le plan et le panneau sont vides ([capture](captures/verification/v4-07-maison-bloquee.png)). Voir I1, bloquant. |
 | N20 | Premières secondes en 3D et en visite | **partiel** | Pièce d'une seule fenêtre et sans porte : la visite s'ouvre toujours face à un angle de murs nus ([capture](captures/verification/v4-14-visite.png)). La préférence pour une fenêtre n'existe que si la pièce a une porte (`src/app/walk.ts`, `doorView` ; sinon `bestYaw`). Au téléphone, commandes, légende et frise couvrent la majeure partie de la 3D, déjà réduite à la moitié haute de l'écran ([capture](captures/verification/v4-05-tel-3d.png)). |
 
-Les autres partiels de la 2e passe sont suivis par des constats P : N5 → P12, N6 → P16, N10 → P1, N11 → P8, N19 → P4 et P5.
+Les autres partiels de la 2e passe sont suivis par des constats P : N5 → P12, N6 → P16, N10 → P1, N11 → P8 (encore partiel), N19 → P4 et P5.
 
 ## Relevé en passant
 
