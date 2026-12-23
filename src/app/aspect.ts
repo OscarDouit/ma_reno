@@ -4,7 +4,7 @@
    Les vues partent par défaut de la façade la plus modifiée ; on peut les changer (8 directions).
    Rendus faits dans la scène à part d'insert.ts (la vue 3D de l'app n'est pas touchée).
    Réglages dans meta.dp.asp = { on, v: [b1, b2] } (directions d'où l'on regarde, en degrés depuis le nord). */
-import * as THREE from 'three';
+import { THREE, load3 } from './trois';
 import { C, S, esc, meta } from './state';
 import { commit, put } from './save';
 import { opPh, pill } from './phase';
@@ -64,6 +64,7 @@ export async function prepareAspect(w = 1400, h = 1000) {
   const A = asp(); if (!A.on) return false;
   const V = views(A), key = JSON.stringify([V, w, h, modelStamp(), north()]); if (key === OUT.key) return false;
   try {
+    await load3();
     const box = boxOf('existant').union(boxOf('projet')); if (box.isEmpty()) return false;
     const img = []; for (const b of V) { const cam = camOf(box, b, w, h); img.push([render('existant', cam, w, h), render('projet', cam, w, h)]) }
     OUT = { key, img, V }; return true;

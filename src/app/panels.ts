@@ -4,9 +4,8 @@ import { blocLiens, blocSuite } from './decalage';
 import { mode } from '../account/session';
 import { facBlock } from './facade';
 import { vRoofEd } from './roofui';
-import { vDossier } from './dossier';
+import { prechargerDossier, vDossier, vPrint } from './dossier-vue';
 import { vBoard, vWfCfg, tickets, isDone, stepOf, steps, typeOf } from './wf';
-import { vPrint } from './print';
 import { vSite } from './site';
 import { qtyBlock, vQty } from './qty';
 import { budgetBlocks, restNote, retained, taskBlocks } from './pay';
@@ -270,6 +269,7 @@ export function vBudget(){const M=meta(),{tb,ts}=totals(),mg=Math.round(tb*(+M.m
 
 function drawSheet(){
  const sc=$('#sc');if(!S.ready){sc.innerHTML='<div class="skel" aria-hidden="true"><i style="width:30%"></i><i class="skt" style="width:70%"></i><i style="width:85%"></i><i style="width:60%"></i><i class="skb"></i><i class="skb"></i></div>';return}
+ prechargerDossier();
  const v=S.v;let h;const WP=widePage(v);$('#app').classList.toggle('dos',v.k==='dossier'||WP);$('#app').classList.toggle('wide',WP);
  {const ph=phoneSheet(v);if(ph!=null){sc.innerHTML=banner()+ph;$('#bname').textContent=meta().name||'Ma maison';afterPhoneSheet();return}}
  if(!levels().length&&v.k!=='planning'&&v.k!=='budget')h=vStart();
@@ -364,6 +364,7 @@ export function emptyUI(){const e=$('#empty');
    <div><span aria-hidden="true">${HI.home}</span><h3>Voir d'abord un exemple</h3><p>Une maison de 1920 en rénovation, à explorer sans risque.</p><button class="b" data-sample>Ouvrir l'exemple</button></div>
   </div></div>`;return}
  if(S.mode==='3d'&&!Object.keys(C.rooms).length){e.hidden=false;e.innerHTML='<div><h2>Pas encore de pièces</h2><p>Tracez vos pièces sur le plan pour voir la maison en 3D.</p><button class="b p" data-go="plan">Aller au plan</button></div>';return}
+ if(S.mode==='3d'&&G3.net){e.hidden=false;e.innerHTML='<div><h2>La 3D n\'a pas pu se charger</h2><p>Vérifiez votre connexion, puis réessayez. Vos données sont intactes : le plan, le planning et le budget fonctionnent normalement.</p><button class="b p" data-re3>Réessayer</button> <button class="b" data-go="plan">Aller au plan</button></div>';return}
  if(S.mode==='3d'&&!G3.ok){e.hidden=false;e.innerHTML='<div><h2>La 3D ne peut pas s\'afficher</h2><p>Ce navigateur ne permet pas la 3D ici. Le plan, le planning et le budget fonctionnent normalement.</p><button class="b" data-go="plan">Aller au plan</button></div>';return}
  e.hidden=true;
 }
