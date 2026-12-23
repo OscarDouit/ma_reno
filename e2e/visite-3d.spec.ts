@@ -78,3 +78,33 @@ test('Q22 : les ombres suivent la lumière à l’entrée et à la sortie de la 
   await page.waitForTimeout(1500);
   expect(await memesOmbres(page)).toBe(true);
 });
+
+const maison = (o: Record<string, unknown>[], piece = {}): Doc[] => [
+  ['levels/n0', { id: 'n0', n: 'RDC', h: 2.5, o: 0, ground: true }],
+  ['rooms/a', { id: 'a', lvl: 'n0', n: 'Séjour', type: 'sejour', x: 0, y: 0, w: 6, d: 4, cond: 'renover', notes: '', floor: '', ...piece }],
+  ...o.map((f, i): Doc => ['openings/f' + i, { id: 'f' + i, lvl: 'n0', kind: 'fenetre', w: 1.2, h: 1.15, sill: .95, hinge: 0, side: 1, cond: 'renover', notes: '', ...f }]),
+  ['meta/house', { id: 'house', name: 'Maison exemple' }],
+];
+/** Entre en visite et renvoie l'écart (degrés) entre le regard et l'ouverture, et sa distance. */
+async function regard(page: Page, id: string) {
+  await en3d(page);
+  await page.evaluate(() => { const b = document.createElement('button'); b.dataset.walk = 'a'; document.body.append(b); b.click(); });
+  await page.waitForFunction(() => (window as any).__app.state.S.walk && document.getElementById('busy')?.hidden);
+  return page.evaluate((id) => {
+    const { G3 } = (window as any).__app.scene3d, o = (window as any).__app.state.C.openings[id], c = G3.cam, e = c.matrixWorld.elements, dx = o.x - c.position.x, dz = o.y - c.position.z;
+    const a = Math.atan2(dx, -dz) - Math.atan2(-e[8], e[10]);
+    return { ecart: Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * 180 / Math.PI, distance: Math.hypot(dx, dz), x: c.position.x, z: c.position.z };
+  }, id);
+}
+
+for (const [cote, f] of Object.entries({ haut: { dir: 'h', x: 4.5, y: 0 }, bas: { dir: 'h', x: 1.5, y: 4, side: -1 }, gauche: { dir: 'v', x: 0, y: 1.2 } }))
+  test(`Q53 : pièce sans porte, la visite commence face à la fenêtre (côté ${cote})`, async ({ page }) => {
+    const errs = erreurs(page);
+    await ouvrir(page, maison([f]));
+    const r = await regard(page, 'f0');
+    expect(r.ecart).toBeLessThan(15);
+    expect(r.distance).toBeGreaterThan(2);
+    // on reste dans la pièce, pas le nez au mur
+    expect(r.x).toBeGreaterThan(.4); expect(r.x).toBeLessThan(5.6); expect(r.z).toBeGreaterThan(.4); expect(r.z).toBeLessThan(3.6);
+    expect(errs).toEqual([]);
+  });

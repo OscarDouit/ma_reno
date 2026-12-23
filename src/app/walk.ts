@@ -86,9 +86,22 @@ function doorView(r) {
   }
   return best;
 }
+/** Pièce sans porte : face à sa plus belle fenêtre, avec du recul, pour ne pas commencer devant un mur nu (audit passe 4, Q53). */
+function windowView(r) {
+  const [cx, cz] = rlabel(r); let best = null;
+  for (const o of opens(r.lvl)) {
+    const K = OK[o.kind] || OK.porte; if (K.t === 'door' || !K.glass || !inRoomNear(r, o)) continue;
+    const L = Math.hypot(o.x - cx, o.y - cz); if (L < .3) continue;
+    const a = Math.atan2(o.x - cx, -(o.y - cz)), sx = Math.sin(a), sz = -Math.cos(a); let back = Math.max(0, Math.min(3, depth(r, cx, cz, a + Math.PI) - .5));
+    const y = floorY(r) + EYE, c = new THREE.Vector3(cx, y, cz); while (back > .1 && !free(c, new THREE.Vector3(cx - sx * back, y, cz - sz * back))) back -= .4;
+    back = Math.max(0, back); const sc = Math.min(L + back, 6) + (+o.w || K.w) * (+o.h || K.h);
+    if (!best || sc > best.sc) best = { x: cx - sx * back, z: cz - sz * back, a, sc };
+  }
+  return best;
+}
 export function walkTo(rid) {
   const r = C.rooms[rid]; if (!r || !G3.r) return;
-  const y = floorY(r) + Math.min(EYE, (+C.levels[r.lvl]?.h || 2.5) - .25), dv = doorView(r);
+  const y = floorY(r) + Math.min(EYE, (+C.levels[r.lvl]?.h || 2.5) - .25), dv = doorView(r) || windowView(r);
   S.walk = { rid };
   if (dv) { G3.cam.position.set(dv.x, y, dv.z); yaw = dv.a }
   else { const [x, z] = rlabel(r); G3.cam.position.set(x, y, z); yaw = bestYaw(r, x, z) }
