@@ -33,8 +33,6 @@ test('créer deux pièces au clavier seul, par leurs dimensions', async ({ page 
   await expect(page.locator('#rqpop [data-rq]').first()).toBeFocused(); // la bulle prend le focus 30 ms après son ouverture
   await page.locator('[data-rq=sejour]').focus();
   await page.keyboard.press('Enter');
-  await page.locator('[data-rqok]').focus();
-  await page.keyboard.press('Enter');
   await expect(page.locator('#rqpop')).toHaveCount(0);
   // deuxième pièce, touche A, collée à droite du séjour
   await page.locator('body').press('a');

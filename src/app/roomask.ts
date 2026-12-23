@@ -7,6 +7,7 @@ import { commit, put, toast } from './save';
 import { steps } from './steps';
 import { RPLAN, planOf, planSet, renderAll } from './panels';
 import { inState } from './phase';
+import { chosen, isSup } from './suppose';
 
 const MAIN = ['sejour', 'cuisine', 'chambre', 'sdb', 'wc', 'entree', 'bureau'];
 let cur = null;
@@ -25,33 +26,30 @@ export function askRoom(id) {
   const first = Object.values(C.rooms).filter((x) => x.type !== 'exterieur').length <= 1;
   const p = document.createElement('div');
   p.id = 'rqpop'; p.className = 'rqpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-labelledby', 'rq-t');
-  const pill = (k) => `<button type="button" class="rqp" data-rq="${k}" style="--c:${TYPES[k].c}" aria-pressed="false"><i aria-hidden="true"></i>${esc(TYPES[k].n)}</button>`;
+  const pill = (k) => `<button type="button" class="rqp" data-rq="${k}" style="--c:${TYPES[k].c}"><i aria-hidden="true"></i>${esc(TYPES[k].n)}</button>`;
   p.innerHTML = `<p class="rqok">✓ ${first ? 'Première pièce tracée' : 'Pièce tracée'} · ${m2(area(r))}</p>
    <h3 id="rq-t">Quelle pièce est-ce ?</h3>
    <div class="rqps">${MAIN.map(pill).join('')}<button type="button" class="rqp" data-rqmore aria-expanded="false"><i aria-hidden="true" style="--c:#dcdcdc"></i>Autre…</button></div>
    <div class="rqps rqmore" hidden>${Object.keys(TYPES).filter((k) => !MAIN.includes(k)).map(pill).join('')}</div>
-   <label class="rqn">Nom affiché<input class="f" id="rq-n" maxlength="60" value="${esc(r.n)}"></label>
-   <div class="rqb"><button type="button" class="b p" data-rqok>Valider</button><button type="button" class="b" data-rqno>Plus tard</button></div>`;
+   <label class="rqn">Un autre nom ? (facultatif)<input class="f" id="rq-n" maxlength="60" autocomplete="off" placeholder="Chambre d'amis…"></label>
+   <div class="rqb"><button type="button" class="b p" data-rqok hidden>Garder ce nom</button><button type="button" class="b" data-rqno>Plus tard</button></div>`;
   document.body.append(p);
   place(p, r);
-  let typ = r.type, typed = false;
-  const inp = p.querySelector('#rq-n');
-  inp.addEventListener('input', () => (typed = true));
+  // un clic sur le type suffit (audit passe 4, Q61) ; un nom saisi avant est gardé, et se valide aussi seul
+  const inp = p.querySelector('#rq-n'), name = () => inp.value.trim(), ok = () => (name() ? done(r.type, name()) : closeAsk());
+  inp.addEventListener('input', () => { p.querySelector('[data-rqok]').hidden = !name(); });
   p.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.rq) {
-      typ = b.dataset.rq;
-      p.querySelectorAll('[data-rq]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-      if (!typed) inp.value = sameName(typ);
-    } else if (b.hasAttribute('data-rqmore')) {
+    if (b.dataset.rq) done(b.dataset.rq, name());
+    else if (b.hasAttribute('data-rqmore')) {
       const m = p.querySelector('.rqmore'); m.hidden = !m.hidden; b.setAttribute('aria-expanded', String(!m.hidden));
-    } else if (b.hasAttribute('data-rqok')) done(typ, inp.value.trim());
+    } else if (b.hasAttribute('data-rqok')) ok();
     else if (b.hasAttribute('data-rqno')) closeAsk();
   });
   p.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); closeAsk(); }
-    if (e.key === 'Enter' && e.target === inp) { e.preventDefault(); done(typ, inp.value.trim()); }
+    if (e.key === 'Enter' && e.target === inp) { e.preventDefault(); ok(); }
   });
   setTimeout(() => { if (!p.contains(document.activeElement)) p.querySelector('[data-rq]')?.focus(); }, 30);
 }
@@ -97,9 +95,9 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest?.('[data-rplan]');
   if (!b || S.ro || S.v.k !== 'room') return;
   const r = C.rooms[S.v.id], k = b.dataset.rplan;
-  if (!r || planOf(r) === k) return;
+  if (!r || planOf(r) === k && !isSup(r)) return;
   const set = planSet(k), lbl = RPLAN.find((x) => x[0] === k)[1];
-  commit('Pièce : ' + lbl.toLowerCase(), () => put('rooms', { ...r, ...set }));
+  commit('Pièce : ' + lbl.toLowerCase(), () => put('rooms', chosen(r, set)));
   if ((r.ph || 'garde') !== set.ph && !inState(set.ph)) {
     S.sel = null; S.v = { k: 'home' };
     toast(set.ph === 'neuf' ? 'Pièce à créer : visible en mode Après travaux' : 'Pièce à démolir : visible en jaune en mode Après travaux', true);

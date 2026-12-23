@@ -92,8 +92,8 @@ export function askOverlap(r, create, cancel, { fix = snapOut(r), later = false 
 document.addEventListener('click', (e) => {
   const f = e.target.closest?.('[data-ovfix],[data-ovkeep]'); if (!f) return;
   const r = C.rooms[f.dataset.ovfix || f.dataset.ovkeep]; if (!r) return;
-  import('./save').then(({ commit, put }) => {
+  Promise.all([import('./save'), import('./follow')]).then(([{ commit, put }, { putFollow }]) => {
     if (f.dataset.ovkeep) { commit('Chevauchement accepté', () => put('rooms', { ...r, okOver: true })); return; }
-    const q = slideOut(r) || snapOut(r); if (q) commit(`${r.n} collée contre sa voisine`, () => put('rooms', { ...r, x: q.x, y: q.y, w: q.w, d: q.d }));
+    const q = slideOut(r) || snapOut(r); if (q) commit(`${r.n} collée contre sa voisine`, () => { const n = { ...r, x: q.x, y: q.y, w: q.w, d: q.d }; put('rooms', n); putFollow(r, n); });
   });
 });

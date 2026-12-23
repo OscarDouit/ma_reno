@@ -16,6 +16,7 @@ import { toolsUI } from './tools';
 import { V } from './vars';
 import { autoRooms, delRoom, mergeRooms } from './rooms';
 import { wallKindRule } from './rules';
+import { askLen } from './saisie';
 import { shellOf, wallShift, wallModel } from './thick';
 import { freezeShell } from './shell';
 import { guideSnap } from './guides';
@@ -375,10 +376,10 @@ export function init() {
   });
   document.addEventListener('change', e => {
     const el = e.target;
-    if (el.dataset && el.dataset.sf && !S.ro && S.v.k === 'side') { const v = S.v, t = Math.min(.8, Math.max(.02, fromU(el.value) || v.t)); if (Math.abs(t - v.t) > 1e-4) sideToWall(v, sideKind(v), t); return }
+    if (el.dataset && el.dataset.sf && !S.ro && S.v.k === 'side') { const v = S.v, t = askLen(el, 'Épaisseur', .02, .8); if (t !== null && Math.abs(t - v.t) > 1e-4) sideToWall(v, sideKind(v), t); return }
     const k = el.dataset && el.dataset.wf, w = C.walls[S.selW]; if (!k || !w || S.ro) return;
-    if (k === 't') { const t = Math.min(.8, Math.max(.02, fromU(el.value) || .07)); commit('Mur modifié', () => put('walls', { ...w, t: r3(t) })); return }
-    const L = Math.max(.01, fromU(el.value) || wlen(w)), l0 = wlen(w) || 1, ux = (w.b[0] - w.a[0]) / l0, uy = (w.b[1] - w.a[1]) / l0, nb = [r3(w.a[0] + ux * L), r3(w.a[1] + uy * L)];
+    if (k === 't') { const t = askLen(el, 'Épaisseur', .02, .8); if (t !== null) commit('Mur modifié', () => put('walls', { ...w, t: r3(t) })); return }
+    const L = askLen(el, 'Longueur', .01, 50); if (L === null) return; const l0 = wlen(w) || 1, ux = (w.b[0] - w.a[0]) / l0, uy = (w.b[1] - w.a[1]) / l0, nb = [r3(w.a[0] + ux * L), r3(w.a[1] + uy * L)];
     // les murs accrochés à l'extrémité qui bouge suivent
     // les murs accrochés à l'extrémité qui bouge suivent : décalés tels quels si leur autre bout est libre, sinon étirés
     const dx = nb[0] - w.b[0], dy = nb[1] - w.b[1], all = wallsOf(w.lvl);
