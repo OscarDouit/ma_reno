@@ -530,7 +530,7 @@ function card(h: Summary, signedIn = true, main = false) {
     <p class="hfacts">${facts}</p>
     ${h.tasks ? `<div class="hprog" role="img" aria-label="${h.tasks_done} tâches terminées sur ${h.tasks}"><span style="width:${done}%"></span><span class="doing" style="width:${doing}%"></span></div>
     <p class="hfacts">${plural(h.tasks_done, 'tâche')} terminée${h.tasks_done > 1 ? 's' : ''} sur ${h.tasks}${h.budget ? ` · ${eur(h.budget)} prévus` : ''}${h.spent ? `, ${eur(h.spent)} dépensés` : ''}</p>` : '<p class="hfacts">Pas encore de travaux planifiés</p>'}
-    <p class="hgo"><button class="b s${main ? ' p' : ''}" data-open>${!main ? 'Ouvrir' : h.rooms ? 'Continuer' : 'Commencer le plan'}</button></p>
+    <p class="hgo"><button class="b s${main ? ' p' : ''}" data-open>${!main || h.role !== 'proprietaire' ? 'Ouvrir' : h.rooms ? 'Continuer' : 'Commencer le plan'}</button></p>
     <p class="hfoot">${dev ? `<span class="hrole">Sur cet appareil</span> sans sauvegarde en ligne ni partage${localAt(h.id) ? ' · ouverte ' + ago(localAt(h.id)) : ''}` : `${own ? '' : `<span class="hrole">${ROLES[h.role].n}</span>${h.owner_email ? ` chez ${esc(h.owner_email)} · ` : ' · '}`}${h.members > 1 ? plural(h.members, 'membre') + ' · ' : ''}modifiée ${ago(h.updated_at)}`}</p>
    </div>
    <div class="hmenu" hidden>
@@ -565,21 +565,21 @@ async function homeScreen(email: string | null, msg = '') {
   const n = mine.length + devs.length;
   // Un seul bouton principal : la maison la plus récemment modifiée ou ouverte (audit passe 2, N16)
   const when = (h: Summary) => Date.parse(isLocalId(h.id) ? localAt(h.id) : h.updated_at) || 0;
-  const top = [...mine, ...devs].sort((a, b) => when(b) - when(a))[0]?.id;
+  const top = (n ? [...mine, ...devs] : [...shared]).sort((a, b) => when(b) - when(a))[0]?.id;
+  const cards = mine.map((h) => card(h, true, h.id === top)).join('') + devs.map((d) => card(d, !!email, d.id === top)).join('')
+    + shared.map((h) => card(h, true, h.id === top)).join(''); // avant « Nouvelle maison » (audit passe 4, Q64)
   show(`<header class="hbar"><div class="glogo">${logo}<span>Ma Réno</span></div>
    <div class="hme">${email ? `<button class="b s hadmb" data-admin title="Administration" aria-label="Administration" hidden>Administration</button><span>${esc(email)}</span><button class="glink" data-out>Se déconnecter</button>` : '<button class="b s" data-login>J\'ai un compte</button>'}</div></header>
   <div class="hwrap">
    <h1>Mes maisons</h1>
-   <p class="lead">${n || shared.length ? `${plural(n, 'maison')} à vous${shared.length ? `, ${shared.length} partagée${shared.length > 1 ? 's' : ''} avec vous` : ''}.` : 'Créez votre première maison pour commencer.'}</p>
+   <p class="lead">${n || shared.length ? `${n ? `${plural(n, 'maison')} à vous${shared.length ? `, ${shared.length} partagée${shared.length > 1 ? 's' : ''} avec vous` : ''}` : `${plural(shared.length, 'maison')} partagée${shared.length > 1 ? 's' : ''} avec vous`}.` : 'Créez votre première maison pour commencer.'}</p>
    <p class="gmsg" role="alert" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
    <div class="hgrid">
-    ${mine.map((h) => card(h, true, h.id === top)).join('')}
-    ${devs.map((d) => card(d, !!email, d.id === top)).join('')}
-    <article class="hnew"><div class="hnewi" aria-hidden="true">+</div><b>Nouvelle maison</b><small>Un nom, puis votre première pièce : environ 2 minutes. Le plan, les travaux et le budget suivent.</small><button class="b p" data-new>Créer une maison</button></article>
+    ${cards}
+    <article class="hnew"><div class="hnewi" aria-hidden="true">+</div><b>Nouvelle maison</b><small>Un nom, puis votre première pièce : environ 2 minutes. Le plan, les travaux et le budget suivent.</small><button class="b${n || !shared.length ? ' p' : ''}" data-new>Créer une maison</button></article>
     ${exampleCard()}
    </div>
    ${email ? '' : `<p class="note hsave">Sans compte, vos maisons restent dans ce navigateur : pensez de temps en temps à « Télécharger une copie » (pastille d'enregistrement, en haut d'une maison). Les comptes (sauvegarde en ligne, partage) sont ouverts sur invitation.</p>`}
-   ${shared.length ? `<h2>Partagées avec moi</h2><div class="hgrid">${shared.map((h) => card(h)).join('')}</div>` : ''}
    ${email ? `<p class="note">Pour rejoindre la maison de quelqu'un, ouvrez le lien d'invitation qu'il vous a envoyé.</p>` : ''}
   </div>`, { page: true });
   if (email) apiInvite('GET').then(({ data }) => {
