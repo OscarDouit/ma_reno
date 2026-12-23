@@ -339,7 +339,7 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
 
     await page.click('#ptabs [data-ptab=chantier]'); await a.debut();
     const L = page.locator('.pdeps.late > div');
-    a.decider(); await a.cliquer(expert ? '#ptabs [data-ptab=depenses]' : '.plate'); const n = await L.count();
+    a.decider(); await a.cliquer(expert ? '#ptabs [data-ptab=depenses]' : '.plate'); await L.first().waitFor(); const n = await L.count();
     await capture(page, 't4-retards');
     a.decider(); await a.cliquer(L.first().locator('[data-ppaid]')); await expect(L).toHaveCount(n - 1);
     a.fin({ tache: 4, nom: 'Noter une dépense, solder un paiement', appareil: 'téléphone', variante: 'paiement' });

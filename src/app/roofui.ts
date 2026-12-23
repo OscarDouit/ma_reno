@@ -338,7 +338,7 @@ export function init() {
     const wEl = e.target.closest('[data-rwin]');
     if (wEl) { stop(); dr = { k: 'win', id: wEl.dataset.rwin, x0: x, y0: y, el: wEl, moved: false }; return }
     const sEl = e.target.closest('[data-rsec]');
-    if (sEl) { stop(); const id = sEl.dataset.rsec; if (SELS !== id || SEL) { SELS = id; SEL = null; S.v = { k: 'roof' }; sheet() } dr = { k: 'mv', id, a: [x, y], o: editable().find(x => x.id === id), L: snapLists(id), t: tolU(), moved: false }; plan(); return }
+    if (sEl) { stop(); const id = sEl.dataset.rsec, was = SELS === id && !SEL; /* au doigt, un pan se sélectionne avant de se glisser (Q13) */ if (SELS !== id || SEL) { SELS = id; SEL = null; S.v = { k: 'roof' }; sheet() } dr = { k: 'mv', id, a: [x, y], o: editable().find(x => x.id === id), L: snapLists(id), t: tolU(), moved: false }; if (e.pointerType !== 'mouse' && !was) dr = null; plan(); return }
     if (SELS || SEL) { SELS = null; SEL = null; sheet(); plan() }
   }, true);
   document.addEventListener('pointermove', e => {
@@ -405,6 +405,10 @@ export function init() {
     if (d.moved && ROOFLIVE.secs) saveSecs(ROOFLIVE.secs, d.k === 'mv' ? 'Pan de toit déplacé' : 'Pan de toit redimensionné');
     ROOFLIVE.secs = null; both();
   });
+  // geste interrompu par le système, ou Échap : le toit reprend sa place (audit passe 4, Q10)
+  const drop = () => { if (!dr) return false; dr = null; ROOFLIVE.secs = null; both(); return true };
+  document.addEventListener('pointercancel', drop);
+  addEventListener('keydown', e => { if (e.key === 'Escape' && drop()) { e.preventDefault(); e.stopImmediatePropagation() } }, true);
   // clics : boutons du panneau et de la barre
   document.addEventListener('click', e => {
     if (e.target.closest('[data-roofed]')) { if (S.roofEd) { exitRoof(); import('./panels').then(m => m.renderAll()) } else enterRoof(); return }
@@ -471,6 +475,7 @@ export function init() {
     if (!S.roofEd || S.mode !== 'plan' || S.ro || (e.target.closest && e.target.closest('input,textarea,select'))) return;
     if (ADD === 'mes' && MES && MES.a && !MES.done && /^[0-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { const inp = document.querySelector('[data-rmlen]'); if (inp) { e.preventDefault(); e.stopImmediatePropagation(); inp.value = e.key; inp.focus(); MES.typed = e.key; plan() } return }
     if (e.key === 'Escape' && (ADD || SELS || SEL || SELD)) { MES = null; SELD = null; ADD = null; SELS = null; SEL = null; both(); e.stopImmediatePropagation(); return }
+    if (document.activeElement !== pl) return; // Suppr n'agit que si le plan a le focus (audit passe 4, Q14)
     if ((e.key === 'Delete' || e.key === 'Backspace') && SELD && !SELS && !SEL) { e.preventDefault(); e.stopImmediatePropagation(); saveR({ dims: rdims().filter(d => d.id !== SELD) }, 'Cote supprimée'); SELD = null; both(); return }
     if ((e.key === 'Delete' || e.key === 'Backspace') && (SELS || SEL)) { e.preventDefault(); e.stopImmediatePropagation(); document.querySelector(SEL ? '[data-rfwdel]' : '[data-rsdel]')?.click() }
   }, true);

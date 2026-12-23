@@ -1,1 +1,18 @@
 /* Correctifs de la passe 4, lot 2E : vos règles de style ici, pas dans styles.css. */
+
+/* Frise : état et retard écrits sur chaque ligne (Q26) */
+.gst{font-style:normal;font-size:12px;font-weight:600;color:var(--ink)}
+.gst.late{color:var(--bad);font-weight:700}
+.gtr .gtl b,.gtl .gst,.gtr .gtl small{display:block;line-height:1.35}
+.gtr .gtk{height:100%;min-height:44px}
+.gtr .gb{top:50%;transform:translateY(-50%)}
+.gtr .gb.late::after{content:'!';position:absolute;left:calc(100% + 5px);top:-1px;font-style:normal;font-weight:800;font-size:15px;line-height:20px;color:var(--bad)}
+
+/* « Noter une dépense » sur ordinateur (Q62) */
+.depc{margin-bottom:16px}.depc.in{margin:12px 0;padding:12px 14px;border:1px solid var(--rule);border-radius:14px}
+.depc h3{margin-top:12px}.depc.in h3{margin:0;font-size:16px}
+.depg{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 14px;margin-top:10px}.depg.one{grid-template-columns:minmax(0,1fr)}
+.depg label{display:grid;gap:4px;align-content:start;font-size:14px;font-weight:600;color:var(--mute);min-width:0}
+.depm:not(:empty){margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--soft)}.depm p{margin:0}.depm .bad{color:var(--bad);font-weight:600}.depm .row2{margin-top:8px}.depm .row2 .b{flex:none;margin:0}
+.depa{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.depa .b{margin:0}
+.depm:has([data-depsolde])+.depa [type=submit]{display:none}

@@ -6,6 +6,7 @@ import { pause, sb, storedEmail } from '../platform/supabase';
 import { choose, mode, pref, ROLES, type Role } from './session';
 import { TYPES } from '../app/ref';
 import { loaderHtml } from '../app/loader';
+import type { HouseDocs, netOf as NetOf } from '../app/netsum';
 
 type House = { id: string; name: string; role: Role };
 const esc = (s: unknown) =>
@@ -103,6 +104,8 @@ function authError(e: any): string {
 const houseParam = () => new URLSearchParams(location.search).get('m');
 /** Maison de l'appareil (sans compte) : 'local' ou 'local-…'. */
 const isLocalId = (id: string | null | undefined) => !!id && (id === 'local' || /^local-[\w-]+$/.test(id));
+/** Maison en ligne demandée par l'adresse, ou null. */
+const onlineParam = () => { const m = houseParam(); return m && m !== 'exemple' && !isLocalId(m) ? m : null; };
 const homeUrl = () => location.pathname;
 const houseUrl = (id: string) => `${location.pathname}?m=${encodeURIComponent(id)}`;
 export const accountsEnabled = !!sb;
@@ -144,7 +147,7 @@ export async function start() {
   if (link === 'expired') return loginScreen('login', "Ce lien n'est plus valable (il a déjà servi ou il est trop ancien). Demandez-en un nouveau." + (linkError ? ` (${linkError})` : ''));
   if (session && link) return passwordScreen(session.user.email ?? '', link);
   if (!session) {
-    if (pref.invite) return loginScreen();
+    if (pref.invite || onlineParam()) return loginScreen(); // lien d'un e-mail de partage : droit à la connexion (audit passe 4, Q36)
     if (isLocalId(houseParam())) return openLocal(houseParam()!);
     if (pref.local) return homeScreen(null);
     return welcomeScreen();
@@ -360,17 +363,21 @@ function welcomeScreen() {
 async function loginScreen(_view: 'login' = 'login', msg = '') {
   let invite = '';
   if (pref.invite) {
-    const { data } = await sb!.rpc('invite_info', { invite_code: pref.invite });
+    const { data, error } = await sb!.rpc('invite_info', { invite_code: pref.invite });
     const i = Array.isArray(data) ? data[0] : null;
     invite = i
-      ? `<p class="banner">Vous êtes invité·e à rejoindre <b>${esc(i.house_name)}</b> en tant que ${esc(ROLES[i.role as Role]?.n.toLowerCase())}. Connectez-vous pour l'ouvrir. Pas encore de compte ? Demandez un accès à Ma Réno.</p>`
+      ? `<p class="banner">Vous avez une invitation pour <b>« ${esc(i.house_name)} »</b>. Votre rôle : ${esc(ROLES[i.role as Role]?.n)}. ${esc(ROLES[i.role as Role]?.vous)} Connectez-vous pour l'ouvrir. Pas encore de compte ? Demandez à la personne qui vous invite de vous en faire ouvrir un.</p>`
+      // Sans compte ouvert, la base peut refuser de lire l'invitation : elle n'est pas perdue, la connexion la validera.
+      : error ? `<p class="banner"><b>Connectez-vous pour ouvrir la maison qu'on partage avec vous.</b> Pas encore de compte ? Demandez à la personne qui vous invite de vous en faire ouvrir un.</p>`
       : `<p class="banner">Ce lien d'invitation n'est plus valable : demandez-en un nouveau.</p>`;
-    if (!i) pref.invite = null;
+    if (!i && !error) pref.invite = null;
+  } else if (onlineParam()) {
+    const k = opened()[onlineParam()!]; // déjà ouverte ici : on peut la nommer
+    invite = `<p class="banner">${k ? `Connectez-vous pour rouvrir <b>« ${esc(k.name)} »</b>.` : `<b>Connectez-vous pour ouvrir la maison qu'on partage avec vous.</b> Première visite ? Choisissez d'abord votre mot de passe avec l'e-mail « Votre accès à Ma Réno ».`}</p>`;
   }
   show(`<div class="glogo">${logo}<span>Ma Réno</span></div>
   <h1>Connexion</h1>
-  <p class="lead">Retrouvez votre maison sur tous vos appareils.</p>
-  ${invite}
+  ${invite || '<p class="lead">Retrouvez votre maison sur tous vos appareils.</p>'}
   <form class="gform" novalidate>
    <label>E-mail<input class="f" type="email" name="email" autocomplete="email" required autofocus></label>
    <label>Mot de passe<input class="f" type="password" name="pw" autocomplete="current-password" required></label>
@@ -449,8 +456,8 @@ type ThumbItem = ThumbRoom | ThumbWall;
 // Contour absolu d'une pièce : son polygone (relatif à x, y) s'il en a un, sinon son rectangle.
 const roomPts = ([x, y, w, d, , p]: ThumbRoom): [number, number][] =>
   Array.isArray(p) && p.length > 2 ? p.map(([u, v]) => [x + +u, y + +v]) : [[x, y], [x + w, y], [x + w, y + d], [x, y + d]];
-const shoelace = (P: [number, number][]) => Math.abs(P.reduce((a, [x, y], i) => { const [u, v] = P[(i + 1) % P.length]; return a + x * v - u * y; }, 0)) / 2;
 const eur = (n: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(+n || 0);
+const m2 = (n: number) => (Math.round(n * 10) / 10).toLocaleString('fr-FR') + ' m²'; // comme state.ts
 const plural = (n: number, w: string) => `${n.toLocaleString('fr-FR')} ${w}${n > 1 ? 's' : ''}`;
 const localAt = (id: string) => { try { return localStorage.getItem('mareno-at-' + id) || ''; } catch { return ''; } };
 function ago(iso: string) {
@@ -481,14 +488,15 @@ function thumb(plan: Summary['plan']) {
 }
 
 /** Résumé de la maison dessinée sans compte, lu sur l'appareil. */
-function localSummary(id: string, local: [string, Record<string, any>][]): Summary | null {
+function localSummary(id: string, local: [string, Record<string, any>][], netOf: typeof NetOf): Summary | null {
   if (!local.length) return null;
   const get = (c: string) => local.filter(([k]) => k.startsWith(`house/${id}/${c}/`)).map(([, v]) => v);
+  const byId = (c: string) => Object.fromEntries(local.filter(([k]) => k.startsWith(`house/${id}/${c}/`)).map(([k, v]) => { const d = k.split('/')[3]; return [d, { ...v, id: d }]; }));
   const lv = get('levels').sort((a, b) => (+a.o || 0) - (+b.o || 0)), rooms = get('rooms'), tasks = get('tasks');
   const g = lv.find((l) => l.ground) ?? lv[0], real = rooms.filter((r) => r.type !== 'exterieur');
   return {
     id, name: get('meta')[0]?.name || 'Ma maison', role: 'proprietaire', created_at: '', updated_at: '', owner_email: null,
-    members: 1, levels: lv.length, rooms: real.length, area: Math.round(real.reduce((a, r) => a + shoelace(roomPts([+r.x || 0, +r.y || 0, +r.w || 0, +r.d || 0, r.type, r.poly])), 0) * 10) / 10,
+    members: 1, levels: lv.length, rooms: real.length, area: netOf({ levels: byId('levels'), rooms: byId('rooms'), walls: byId('walls') }),
     tasks: tasks.length, tasks_done: tasks.filter((t) => t.st === 'done').length, tasks_doing: tasks.filter((t) => t.st === 'doing').length,
     budget: tasks.reduce((a, t) => a + (+t.b || 0), 0), spent: tasks.reduce((a, t) => a + (+t.s || 0), 0),
     plan: [
@@ -512,10 +520,27 @@ function exampleCard() {
    </div>
   </article>`;
 }
+/** Surface de la maison : nette comme sur le plan (audit passe 4, Q51), ou approchée tant que les murs ne sont pas lus. */
+const areaHtml = (a: number, net: boolean) => net
+  ? `<span data-area title="Surface nette au sol, murs déduits : la même que sur le plan.">${m2(+a)}</span>`
+  : `<span data-area title="Surface tracée, murs compris. Sur le plan, chaque pièce est mesurée murs déduits : le total y est un peu plus petit.">environ ${Math.round(+a).toLocaleString('fr-FR')} m²</span>`;
+/** Surface nette de maisons en ligne : la base ne connaît que les dimensions tracées, les murs se calculent ici. */
+async function netAreas(ids: string[]) {
+  const by = new Map<string, HouseDocs>(ids.map((id) => [id, { levels: {}, rooms: {}, walls: {} }]));
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb!.from('docs').select('house_id,coll,id,data').in('house_id', ids).in('coll', ['levels', 'rooms', 'walls'])
+      .eq('deleted', false).order('house_id').order('coll').order('id').range(from, from + 999);
+    if (error) throw error;
+    for (const r of data ?? []) if (r.data) by.get(r.house_id)![r.coll as keyof HouseDocs][r.id] = { ...r.data, id: r.id };
+    if (!data || data.length < 1000) break;
+  }
+  const { netOf } = await import('../app/netsum');
+  return new Map([...by].map(([id, d]) => [id, netOf(d)]));
+}
 function card(h: Summary, signedIn = true, main = false) {
   const own = h.role === 'proprietaire', dev = isLocalId(h.id);
   const done = h.tasks ? (h.tasks_done / h.tasks) * 100 : 0, doing = h.tasks ? (h.tasks_doing / h.tasks) * 100 : 0;
-  const facts = [h.rooms ? plural(h.rooms, 'pièce') : 'Aucune pièce', h.area ? `<span title="Surface tracée, murs compris. Sur le plan, chaque pièce est mesurée murs déduits : le total y est un peu plus petit.">environ ${Math.round(+h.area).toLocaleString('fr-FR')} m²</span>` : '', h.levels > 1 ? plural(h.levels, 'niveau').replace('niveaus', 'niveaux') : '']
+  const facts = [h.rooms ? plural(h.rooms, 'pièce') : 'Aucune pièce', h.area ? areaHtml(h.area, dev) : '', h.levels > 1 ? plural(h.levels, 'niveau').replace('niveaus', 'niveaux') : '']
     .filter(Boolean).join(' · ');
   return `<article class="hcard" data-id="${esc(h.id)}">
    <button class="hthumb" data-open aria-label="Ouvrir ${esc(h.name)}">${thumb(h.plan ?? [])}</button>
@@ -524,7 +549,7 @@ function card(h: Summary, signedIn = true, main = false) {
     <p class="hfacts">${facts}</p>
     ${h.tasks ? `<div class="hprog" role="img" aria-label="${h.tasks_done} tâches terminées sur ${h.tasks}"><span style="width:${done}%"></span><span class="doing" style="width:${doing}%"></span></div>
     <p class="hfacts">${plural(h.tasks_done, 'tâche')} terminée${h.tasks_done > 1 ? 's' : ''} sur ${h.tasks}${h.budget ? ` · ${eur(h.budget)} prévus` : ''}${h.spent ? `, ${eur(h.spent)} dépensés` : ''}</p>` : '<p class="hfacts">Pas encore de travaux planifiés</p>'}
-    <p class="hgo"><button class="b s${main ? ' p' : ''}" data-open>${!main ? 'Ouvrir' : h.rooms ? 'Continuer' : 'Commencer le plan'}</button></p>
+    <p class="hgo"><button class="b s${main ? ' p' : ''}" data-open>${!main || h.role !== 'proprietaire' ? 'Ouvrir' : h.rooms ? 'Continuer' : 'Commencer le plan'}</button></p>
     <p class="hfoot">${dev ? `<span class="hrole">Sur cet appareil</span> sans sauvegarde en ligne ni partage${localAt(h.id) ? ' · ouverte ' + ago(localAt(h.id)) : ''}` : `${own ? '' : `<span class="hrole">${ROLES[h.role].n}</span>${h.owner_email ? ` chez ${esc(h.owner_email)} · ` : ' · '}`}${h.members > 1 ? plural(h.members, 'membre') + ' · ' : ''}modifiée ${ago(h.updated_at)}`}</p>
    </div>
    <div class="hmenu" hidden>
@@ -559,21 +584,21 @@ async function homeScreen(email: string | null, msg = '') {
   const n = mine.length + devs.length;
   // Un seul bouton principal : la maison la plus récemment modifiée ou ouverte (audit passe 2, N16)
   const when = (h: Summary) => Date.parse(isLocalId(h.id) ? localAt(h.id) : h.updated_at) || 0;
-  const top = [...mine, ...devs].sort((a, b) => when(b) - when(a))[0]?.id;
+  const top = (n ? [...mine, ...devs] : [...shared]).sort((a, b) => when(b) - when(a))[0]?.id;
+  const cards = mine.map((h) => card(h, true, h.id === top)).join('') + devs.map((d) => card(d, !!email, d.id === top)).join('')
+    + shared.map((h) => card(h, true, h.id === top)).join(''); // avant « Nouvelle maison » (audit passe 4, Q64)
   show(`<header class="hbar"><div class="glogo">${logo}<span>Ma Réno</span></div>
    <div class="hme">${email ? `<button class="b s hadmb" data-admin title="Administration" aria-label="Administration" hidden>Administration</button><span>${esc(email)}</span><button class="glink" data-out>Se déconnecter</button>` : '<button class="b s" data-login>J\'ai un compte</button>'}</div></header>
   <div class="hwrap">
    <h1>Mes maisons</h1>
-   <p class="lead">${n || shared.length ? `${plural(n, 'maison')} à vous${shared.length ? `, ${shared.length} partagée${shared.length > 1 ? 's' : ''} avec vous` : ''}.` : 'Créez votre première maison pour commencer.'}</p>
+   <p class="lead">${n || shared.length ? `${n ? `${plural(n, 'maison')} à vous${shared.length ? `, ${shared.length} partagée${shared.length > 1 ? 's' : ''} avec vous` : ''}` : `${plural(shared.length, 'maison')} partagée${shared.length > 1 ? 's' : ''} avec vous`}.` : 'Créez votre première maison pour commencer.'}</p>
    <p class="gmsg" role="alert" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
    <div class="hgrid">
-    ${mine.map((h) => card(h, true, h.id === top)).join('')}
-    ${devs.map((d) => card(d, !!email, d.id === top)).join('')}
-    <article class="hnew"><div class="hnewi" aria-hidden="true">+</div><b>Nouvelle maison</b><small>Un nom, puis votre première pièce : environ 2 minutes. Le plan, les travaux et le budget suivent.</small><button class="b p" data-new>Créer une maison</button></article>
+    ${cards}
+    <article class="hnew"><div class="hnewi" aria-hidden="true">+</div><b>Nouvelle maison</b><small>Un nom, puis votre première pièce : environ 2 minutes. Le plan, les travaux et le budget suivent.</small><button class="b${n || !shared.length ? ' p' : ''}" data-new>Créer une maison</button></article>
     ${exampleCard()}
    </div>
    ${email ? '' : `<p class="note hsave">Sans compte, vos maisons restent dans ce navigateur : pensez de temps en temps à « Télécharger une copie » (pastille d'enregistrement, en haut d'une maison). Les comptes (sauvegarde en ligne, partage) sont ouverts sur invitation.</p>`}
-   ${shared.length ? `<h2>Partagées avec moi</h2><div class="hgrid">${shared.map((h) => card(h)).join('')}</div>` : ''}
    ${email ? `<p class="note">Pour rejoindre la maison de quelqu'un, ouvrez le lien d'invitation qu'il vous a envoyé.</p>` : ''}
   </div>`, { page: true });
   if (email) apiInvite('GET').then(({ data }) => {
@@ -582,6 +607,10 @@ async function homeScreen(email: string | null, msg = '') {
     b.hidden = false;
     b.onclick = () => adminScreen(email);
   });
+  if (list.length) netAreas(list.map((h) => h.id)).then((A) => root?.querySelectorAll<HTMLElement>('.hcard[data-id] [data-area]').forEach((el) => {
+    const a = A.get(el.closest<HTMLElement>('.hcard')!.dataset.id!);
+    if (a) el.outerHTML = areaHtml(a, true);
+  })).catch(() => {}); // sans réseau : la surface approchée reste
   list = [...list, ...devs];
 
   root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', signOut);
@@ -669,7 +698,9 @@ async function localHouses(): Promise<Summary[]> {
     if (!by.has(id)) by.set(id, []);
     by.get(id)!.push(e);
   }
-  return [...by].map(([id, rows]) => localSummary(id, rows)!).filter(Boolean)
+  if (!by.size) return [];
+  const { netOf } = await import('../app/netsum');
+  return [...by].map(([id, rows]) => localSummary(id, rows, netOf)!).filter(Boolean)
     .sort((a, b) => (a.id === 'local' ? -1 : b.id === 'local' ? 1 : a.name.localeCompare(b.name, 'fr')));
 }
 
@@ -950,10 +981,11 @@ export async function accountMenu() {
   shareScreen(mode, hide, 'Pour renommer, supprimer ou quitter cette maison : page « Mes maisons ».');
 }
 
-const RDET: Record<string, { can: string; no: string; ex: string }> = {
-  coproprietaire: { can: 'Modifie tout : plan, travaux, budget. Peut inviter.', no: 'Ne peut pas supprimer la maison.', ex: 'Votre conjoint, un associé' },
-  artisan: { can: 'Voit tout, met à jour l\'avancement des tâches et note ses dépenses.', no: 'Ne modifie ni le plan ni le budget prévu.', ex: 'L\'électricien, le plombier, le maître d\'œuvre' },
-  lecteur: { can: 'Voit tout : plan, 3D, planning et budget.', no: 'Ne modifie rien.', ex: 'Un proche, la banque, un futur acheteur' },
+/** Limites et exemples de chaque rôle ; ce qu'il permet est dans ROLES (session.ts). */
+const RDET: Record<string, { no: string; ex: string }> = {
+  coproprietaire: { no: 'Ne peut pas supprimer la maison.', ex: 'Votre conjoint, un associé' },
+  artisan: { no: 'Ne modifie ni le plan ni le budget prévu.', ex: 'L\'électricien, le plombier, le maître d\'œuvre' },
+  lecteur: { no: 'Ne modifie rien.', ex: 'Un proche, la banque, un futur acheteur' },
 };
 /** Partage d'une maison : lien d'invitation et membres. Ouvert depuis l'accueil ou depuis la maison. */
 function shareScreen(m: { house: string; name: string; role: Role; email: string }, onClose: () => void, foot = '') {
@@ -970,12 +1002,12 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
     };
   }
   show(`<p class="kick">${canInvite ? 'Partager' : 'Membres'}</p><h1>${esc(m.name)}</h1>
-  <p class="lead">Vous êtes <b>${ROLES[m.role].n.toLowerCase()}</b> : ${ROLES[m.role].d.toLowerCase()}.</p>
+  <p class="lead">Votre rôle : <b>${ROLES[m.role].n}</b>. ${ROLES[m.role].vous}</p>
   ${canInvite ? `<h2>Inviter quelqu'un</h2>
    <form class="gmail" novalidate><input class="f" type="email" name="email" placeholder="adresse@exemple.fr" autocomplete="off" aria-label="E-mail de la personne">
    <fieldset class="groles"><legend>Ce que cette personne pourra faire</legend>
     ${(['coproprietaire', 'artisan', 'lecteur'] as Role[]).filter((r) => r !== 'coproprietaire' || m.role === 'proprietaire')
-      .map((r) => `<label class="grole"><input type="radio" name="g-role" value="${r}" ${r === 'artisan' ? 'checked' : ''}><span><b>${ROLES[r].n}</b><small>${RDET[r].can}</small><small class="no">${RDET[r].no}</small><em>${RDET[r].ex}</em></span></label>`).join('')}
+      .map((r) => `<label class="grole"><input type="radio" name="g-role" value="${r}" ${r === 'artisan' ? 'checked' : ''}><span><b>${ROLES[r].n}</b><small>${ROLES[r].d}</small><small class="no">${RDET[r].no}</small><em>${RDET[r].ex}</em></span></label>`).join('')}
    </fieldset>
    <button class="b p w" type="submit" data-send>Envoyer l'invitation par e-mail</button></form>
    <p class="imsg" id="g-sent" role="status" hidden></p>
@@ -1036,7 +1068,7 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
     const { data, error } = await sb!.from('invites').insert({ house_id: m.house, role }).select('code').single();
     if (error || !data) return say("Le lien n'a pas pu être créé.");
     const url = `${location.origin}${location.pathname}?invite=${data.code}`;
-    $('#g-link').innerHTML = `<p class="note">Lien valable 14 jours, pour ${ROLES[role as Role].n.toLowerCase()}. Envoyez-le à la personne : elle se connecte, et la maison s'ajoute à son compte. Elle doit déjà avoir un compte Ma Réno.</p>
+    $('#g-link').innerHTML = `<p class="note">Lien valable 14 jours. La personne aura le rôle « ${ROLES[role as Role].n} ». Envoyez-le à la personne : elle se connecte, et la maison s'ajoute à son compte. Elle doit déjà avoir un compte Ma Réno.</p>
      <div class="ginv"><input class="f" readonly value="${esc(url)}" aria-label="Lien d'invitation"><button class="b s" data-copy>${'share' in navigator ? 'Partager' : 'Copier'}</button></div>`;
     $('[data-copy]').onclick = async () => {
       if (typeof navigator.share === 'function') {
@@ -1067,7 +1099,7 @@ async function members(house: string, myRole: Role) {
   ul.querySelectorAll<HTMLSelectElement>('[data-mrole]').forEach((s) => (s.onfocus = () => { s.dataset.was = s.value }, s.onchange = async () => {
     // Retirer des droits se confirme (audit passe 2, N11)
     const rank: Record<string, number> = { proprietaire: 3, coproprietaire: 2, artisan: 1, lecteur: 0 }, was = s.dataset.was || s.value;
-    if (rank[s.value] < rank[was] && !confirm(`Passer cette personne de ${ROLES[was as Role]?.n.toLowerCase()} à ${ROLES[s.value as Role]?.n.toLowerCase()} ? Elle perdra des droits tout de suite.`)) { s.value = was; return; }
+    if (rank[s.value] < rank[was] && !confirm(`Changer son rôle : « ${ROLES[was as Role]?.n} » devient « ${ROLES[s.value as Role]?.n} » ? Cette personne perdra des droits tout de suite.`)) { s.value = was; return; }
     s.dataset.was = s.value;
     const { error } = await sb!.from('members').update({ role: s.value }).eq('house_id', house).eq('user_id', s.dataset.mrole!);
     say(error ? "Le rôle n'a pas pu être changé." : 'Rôle mis à jour.', !error);

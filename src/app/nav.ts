@@ -11,10 +11,10 @@ import { CT, EK, autoCirc, autoGroups, cMax, cPts, cdevs, devPos, devs, grpType,
 import { OK, opGeo, opens, pushLeft, setDist } from './openings';
 import { pl, renderAll, sheet } from './panels';
 import { busy, navCur } from './loader';
-import { drawPlan, fitPlan, panBy, zoomAt } from './plan';
+import { drawPlan, fitPlan, held, onPlan, panBy, zoomAt } from './plan';
 import { DC, NET, PK, PL, pPos, pdevs } from './plomb';
 import { GRID, NXT, TODAY, TYPES } from './ref';
-import { clone, commit, del, put, toast, undo, redo, wq } from './save';
+import { clone, commit, del, moved, put, toast, undo, redo, wq } from './save';
 import { build3, selectRoom } from './scene3d';
 import { $, BLOBS, C, CAP, DEFMETA, S, fu, fromU, eur, levels, meta, pd, r3, roomsOf, uid, ymd } from './state';
 import { addLevel, delLevel, toolsUI } from './tools';
@@ -130,23 +130,30 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!inF){e.preventDefault();undo();return}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&S.mode==='plan'&&S.ready){e.preventDefault();S.v={k:'print'};sheet();return}
  if(inF)return;
+ if(V.drag&&e.key!=='Shift'&&e.code!=='Space')return;// geste en cours : il se termine d'abord (Échap y renonce, voir plan.ts)
+ // Touches du plan : seulement si le plan a le focus (audit passe 4, Q14). Les lettres marchent aussi depuis le libellé
+ // où le focus se pose après Entrée dans un champ : rien d'autre n'y attend de touche.
+ const P=onPlan(),rest=document.activeElement===document.body,letters=P||document.activeElement?.matches('label[tabindex="-1"]');
  if(S.mode==='plan'&&S.ready&&C.levels[S.lvl]&&!e.altKey){const k=e.key,mod=e.ctrlKey||e.metaKey;
-  if(e.code==='Space'&&!e.repeat&&(V.overPlan||!e.target.closest('button,a,label,summary'))){e.preventDefault();V.space=true;if(!V.drag)$('#plan').style.cursor='grab';return}
+  if(e.code==='Space'&&!e.repeat&&(P||rest&&V.overPlan)){e.preventDefault();V.space=true;if(!V.drag)$('#plan').style.cursor='grab';return}
   if(e.code==='Space'&&V.space){e.preventDefault();return}
+  if(P){
   if(mod&&(k==='='||k==='+')){e.preventDefault();zoomAt(1.4);return}
   if(mod&&k==='-'){e.preventDefault();zoomAt(1/1.4);return}
   if(mod&&k==='0'||k==='Home'||(e.shiftKey&&(e.code==='Digit1'))){e.preventDefault();fitPlan();return}
   if(mod&&k.toLowerCase()==='d'&&S.sel&&C.rooms[S.sel]&&!S.ro){e.preventDefault();const r=C.rooms[S.sel],id=uid('r');commit('Pièce dupliquée',()=>put('rooms',{...r,id,n:r.n+' (copie)',x:r3(r.x+.5),y:r3(r.y+.5),ph:newPh()}));selectRoom(id);return}
   if(!mod&&!e.shiftKey&&k.toLowerCase()==='r'&&!NET()&&selItem()&&!S.ro){rotItem(selItem());return}
-  if(!mod&&!e.shiftKey){let t={v:'select',r:'draw',p:'draw',m:'wall',h:'pan',d:'door',f:'win',g:'stair',i:'struct',t:'metre',k:'cote'}[k.toLowerCase()];if(NET()&&t&&!['select','pan'].includes(t))t=null;
+  }
+  if(letters&&!mod&&!e.shiftKey){let t={v:'select',r:'draw',p:'draw',m:'wall',h:'pan',d:'door',f:'win',g:'stair',i:'struct',t:'metre',k:'cote'}[k.toLowerCase()];if(NET()&&t&&!['select','pan'].includes(t))t=null;
    if(k.toLowerCase()==='e'){setLayer(S.layer==='elec'?'archi':'elec');return}
    if(k.toLowerCase()==='o'){setLayer(S.layer==='plomb'?'archi':'plomb');return}
    if(t&&!(S.ro&&t!=='select'&&t!=='pan'&&t!=='metre')){V.mt=null;V.ct=null;V.mth=null;S.tool=t;S.cal=[];S.hov=null;endChain();V.whov=null;V.sc=null;V.shov=null;if(t!=='select'&&S.selW){S.selW=null;if(S.v.k==='wall')S.v={k:'home'}}if(t!=='select'){S.selO=null;if(S.v.k==='open'||S.v.k==='side')S.v={k:'home'}}if(t==='draw'){S.sel=null;if(S.v.k==='room')S.v={k:'home'}}if(S.v.k==='calque'&&t!=='select')S.v={k:'home'};$('#plan').style.cursor=t==='pan'?'grab':'';renderAll();return}}
   const pv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[k];
-  if(pv&&!((S.sel&&C.rooms[S.sel]||!NET()&&selItem()||S.selO&&C.openings[S.selO]||NET()&&S.selD&&C[DC()][S.selD])&&S.tool==='select'&&!S.ro)){e.preventDefault();const f=e.shiftKey?.4:.12;panBy(pv[0]*V.vbP[2]*f,pv[1]*V.vbP[3]*f);return}}
+  if(P&&pv&&!((S.sel&&C.rooms[S.sel]||!NET()&&selItem()||S.selO&&C.openings[S.selO]||NET()&&S.selD&&C[DC()][S.selD])&&S.tool==='select'&&!S.ro)){e.preventDefault();const f=e.shiftKey?.4:.12;panBy(pv[0]*V.vbP[2]*f,pv[1]*V.vbP[3]*f);return}}
  if(e.key==='Escape'&&S.tool==='wall'&&endChain()){toolsUI();drawPlan();return}
  if(e.key==='Escape'&&S.tool==='metre'&&V.mt){V.mt=null;toolsUI();drawPlan();return}
  if(e.key==='Escape'&&S.tool==='cote'&&V.ct){V.ct=null;toolsUI();drawPlan();return}
+ if(S.mode==='plan'&&!P&&e.key!=='Escape')return;
  if(S.mode==='plan'&&!S.ro&&(e.key==='Delete'||e.key==='Backspace')&&S.v.k==='multi'&&S.multi){e.preventDefault();delMulti();return}
  if(S.mode==='plan'&&!S.ro&&(e.key==='Delete'||e.key==='Backspace')&&S.v.k==='side'&&!(e.target.closest&&e.target.closest('input,textarea,select'))){const b=document.querySelector('[data-sidemerge],[data-sidefree]');if(b){e.preventDefault();b.click();return}}
  if(S.mode==='plan'&&!S.ro&&(e.key==='Delete'||e.key==='Backspace')&&S.v.k==='annot'){e.preventDefault();const v=S.v;S.v={k:'home'};delAnnots(v.lvl,v.g==='g'?[v.id]:[],v.g==='d'?[v.id]:[]);return}
@@ -156,7 +163,7 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
  if(e.key==='Escape'&&S.v.k!=='home'&&!['planning','budget','dossier'].includes(S.v.k)){backTo();return}
  if(S.mode==='plan'&&NET()&&S.selD&&C[DC()][S.selD]&&!S.ro){const q=C[DC()][S.selD],col=DC();
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();S.selD=null;S.v={k:'home'};commit('Appareil supprimé',()=>del(col,q.id));return}
-  const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:GRID;if(mv){e.preventDefault();commit('',()=>put(col,{...q,x:r3(q.x+mv[0]*st),y:r3(q.y+mv[1]*st)}));return}}
+  const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:GRID;if(mv){e.preventDefault();commit('',()=>put(col,{...q,x:r3(q.x+mv[0]*st),y:r3(q.y+mv[1]*st)}),{g:col+q.id,say:moved('Appareil déplacé')});return}}
  if(S.mode==='plan'&&!NET()&&S.selW&&C.walls[S.selW]&&!S.ro&&(e.key==='Delete'||e.key==='Backspace')){e.preventDefault();delWall(S.selW);return}
  if(S.mode==='plan'&&!NET()&&selItem()&&!S.ro){const id=selItem();
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();delItem(id);return}
@@ -164,11 +171,11 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
  if(S.mode==='plan'&&S.selO&&C.openings[S.selO]&&!S.ro){const o=C.openings[S.selO];
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();S.selO=null;S.v={k:'home'};commit(...delOp(o));return}
   const mv={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key],ok=o.dir==='h'?/Left|Right/.test(e.key):/Up|Down/.test(e.key);
-  if(mv&&ok){e.preventDefault();const st=(e.shiftKey?.1:.01)*mv;commit('',()=>put('openings',o.dir==='h'?{...o,x:r3(o.x+st)}:{...o,y:r3(o.y+st)}));return}}
+  if(mv&&ok){e.preventDefault();const st=(e.shiftKey?.1:.01)*mv;commit('',()=>put('openings',o.dir==='h'?{...o,x:r3(o.x+st)}:{...o,y:r3(o.y+st)}),{g:o.id,say:moved('Ouverture déplacée')});return}}
  if(S.mode==='plan'&&S.sel&&C.rooms[S.sel]&&!S.ro){
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();delRoom(S.sel)}
   const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:.01;
-  if(mv){e.preventDefault();const r=C.rooms[S.sel];commit('',()=>put('rooms',{...r,x:r3(r.x+mv[0]*st),y:r3(r.y+mv[1]*st)}))}}
+  if(mv){e.preventDefault();const r=C.rooms[S.sel];held(()=>commit('',()=>put('rooms',{...r,x:r3(r.x+mv[0]*st),y:r3(r.y+mv[1]*st)}),{g:r.id,say:moved('Pièce déplacée')}))}}
  if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&(e.key==='+'||e.key==='='))zoomAt(1.4);if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&e.key==='-')zoomAt(1/1.4)});
 document.addEventListener('click',e=>{
  const g=e.target.closest('[data-go],[data-task],[data-cyc],[data-new],[data-back],[data-st],[data-rt],[data-dv],[data-del],[data-room],[data-start],[data-startcal],[data-stepshide],[data-sample],[data-addup],[data-adddown],[data-copybelow],[data-picktool],[data-shbelow],[data-shrect],[data-shclear],[data-shroom],[data-shfreeze],[data-lvlgo],[data-lvldel],[data-lvldel2],[data-rdel],[data-dup],[data-editplan],[data-wipe],[data-wipe2],[data-dvadd],[data-aiadd],[data-calque],[data-tool2],[data-calok],[data-bghide],[data-bgdel],[data-bgdel2],[data-detect],[data-detstop],[data-adj],[data-okind],[data-oflip],[data-devk],[data-etab],[data-emat],[data-circ],[data-dst],[data-ddup],[data-ddel],[data-cfocus],[data-cdel],[data-cdel2],[data-csug],[data-idt],[data-eauto],[data-gotoelec],[data-pk],[data-pdev],[data-gotoplomb],[data-pmat],[data-oside],[data-opush],[data-ohinge],[data-oview],[data-ocenter],[data-ocorner],[data-odel],[data-odup],[data-pdev3]');

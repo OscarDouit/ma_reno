@@ -54,6 +54,8 @@ const noterDepense = async (page: Page, m: string, n: string) => {
   await f.locator('[name=m]').fill(m);
   await f.locator('[name=n]').fill(n);
   await f.locator('[type=submit]').click();
+  // la fiche quitte l'historique (retour.ts) : recharger pendant ce retour en arrière annulerait le rechargement
+  await page.waitForFunction(() => history.state?.tel?.v?.k === 'pdep');
 };
 const depense = async (base: BaseSimulee, n: string) => (await base.doc('tasks', 't-elec'))!.pay.find((p: any) => p.n === n)?.m;
 
