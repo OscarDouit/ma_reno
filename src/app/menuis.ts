@@ -127,5 +127,5 @@ export function init() {
     redraw(key);
   });
   document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.mzt; if (!k || S.ro) return; const v = e.target.value.trim(); FREE = ''; if (v) setVal(k, v); redraw(k) });
-  document.addEventListener('keydown', e => { const k = e.target.dataset && e.target.dataset.mzt; if (!k) return; if (e.key === 'Enter') e.target.blur(); else if (e.key === 'Escape') { e.stopPropagation(); FREE = ''; redraw(k) } });
+  document.addEventListener('keydown', e => { const k = e.target.dataset && e.target.dataset.mzt; if (!k) return; if (e.key === 'Enter') { e.preventDefault(); e.target.blur() } else if (e.key === 'Escape') { e.stopPropagation(); FREE = ''; redraw(k) } });
 }
