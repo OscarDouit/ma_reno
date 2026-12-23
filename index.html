@@ -23,7 +23,9 @@
   document.body.dataset.ptab = h === '#plan' ? 'plan' : h === '#maison' ? '3d' : 'page';
 })();
 </script>
+<a class="evit" id="evit" href="#sheet">Aller au panneau</a>
 <div class="app" id="app">
+ <h1 class="vh" id="h1" hidden></h1>
  <header>
   <a class="homeb" id="homeb" href="/" aria-label="Mes maisons" hidden><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Mes maisons</span></a>
   <button class="brand" id="brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 13 14 4l11 9v12H3z" fill="var(--ink)"/><rect x="11" y="16" width="6" height="9" fill="var(--acc)"/></svg><span id="bname">Ma maison</span><span class="who" id="who" hidden></span></button>
@@ -47,7 +49,7 @@
    </div>
    <div class="empty" id="empty" hidden></div>
   </section>
-  <section class="sheet" id="sheet"><button class="grip" id="grip" aria-label="Agrandir ou réduire le panneau"></button><div id="sc"><div class="skel" aria-hidden="true"><i style="width:30%"></i><i class="skt" style="width:70%"></i><i style="width:85%"></i><i style="width:60%"></i><i class="skb"></i><i class="skb"></i></div></div></section>
+  <section class="sheet" id="sheet" aria-label="Panneau"><button class="grip" id="grip" aria-label="Agrandir ou réduire le panneau"></button><div id="sc"><div class="skel" aria-hidden="true"><i style="width:30%"></i><i class="skt" style="width:70%"></i><i style="width:85%"></i><i style="width:60%"></i><i class="skb"></i><i class="skb"></i></div></div></section>
  </main>
  <nav class="ptabs" id="ptabs" aria-label="Onglets du chantier" hidden inert>
   <button data-ptab="chantier" aria-current="true"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M5 21V4M5 4h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Chantier</span></button>

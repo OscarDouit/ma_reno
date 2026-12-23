@@ -1,5 +1,6 @@
 // Écrans de compte : connexion, choix ou création de la maison, invitations, membres.
 // Ils s'affichent par-dessus l'application, qui attend le choix (session.ready) pour charger.
+import { titrer } from '../app/titres';
 import './account.css';
 import * as idb from '../platform/idb';
 import { pause, purgerCopies, sb, storedEmail, storedId } from '../platform/supabase';
@@ -53,6 +54,7 @@ function show(html: string, opts: { closable?: boolean; page?: boolean } = {}) {
     : `<div class="gcard">${opts.closable ? '<button class="gx" data-close aria-label="Fermer">×</button>' : ''}${html}</div>`;
   root.scrollTop = 0;
   const title = root.querySelector<HTMLElement>('h1, h2');
+  if (!opts.closable) titrer(title?.textContent);
   if (title) {
     title.id ||= 'gt' + ++gid;
     root.setAttribute('aria-labelledby', title.id);
@@ -70,6 +72,7 @@ function hide() {
   const r = root, back = r ? openers.get(r) : null;
   r?.remove();
   root = null;
+  titrer();
   syncInert();
   if (back instanceof HTMLElement && back.isConnected && !back.closest('[inert]')) back.focus({ preventScroll: true });
 }
