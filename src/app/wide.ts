@@ -7,6 +7,8 @@ import { C, S, esc, eur, fd, pd, end, tasks, meta, levels, roomsOf, rpts } from 
 import { DAY, LOTS, STL, TODAY } from './ref';
 import { span } from './derive';
 import { budgetBlocks } from './pay';
+import { depButton, depForm } from './depense';
+import { lateDays, stateTxt } from './etat';
 
 export const WIDE_V = ['planning', 'budget'];
 // Une seule mise en page de Budget et Planning dès 768 px : ordinateur, fenêtre étroite et iPad, portrait compris (audit passe 2, N7).
@@ -24,7 +26,8 @@ export function vBudgetWide() {
   const lots = Object.keys(LOTS).map(k => { const t = T.filter(x => (x.lot || 'autre') === k); return { k, n: t.length, b: t.reduce((a, x) => a + (+x.b || 0), 0), s: t.reduce((a, x) => a + (+x.s || 0), 0) } }).filter(l => l.b || l.n).sort((x, y) => y.b - x.b);
   const kpi = (n, v, s = '', cls = '') => `<div class="kpi ${cls}"><span>${n}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`;
   const aides = (M.aides || []).reduce((a, x) => a + (+x.m || 0), 0);
-  return `<div class="wpage">${head('Budget', !env ? 'Fixez votre enveloppe' : left >= 0 ? `${eur(left)} encore libres` : `${eur(-left)} de dépassement`, '', `<button class="b s" data-csv>Exporter (tableur)</button>`)}
+  return `<div class="wpage">${head('Budget', !env ? 'Fixez votre enveloppe' : left >= 0 ? `${eur(left)} encore libres` : `${eur(-left)} de dépassement`, '', `${depButton()}<button class="b s" data-csv>Exporter (tableur)</button>`)}
+  ${depForm()}
   <div class="kpis">${env || S.ro ? kpi('Enveloppe', env ? eur(env) : '—', env ? '' : 'non fixée') : `<label class="kpi kenv"><span>Votre enveloppe totale</span><span class="kin"><input class="f" type="number" step="any" min="0" inputmode="numeric" data-mf="env" placeholder="Ex. : 40000" aria-label="Enveloppe totale en euros"><i>€</i></span><small>Ce que vous pouvez dépenser en tout</small></label>`}${kpi('Payé', eur(ts), tb ? Math.round(ts / tb * 100) + ' % du prévu' : '')}${kpi('Reste à payer', eur(tb - ts), late.length ? `<b class="bad">${late.length} en retard · ${eur(lateSum)}</b>` : 'aucun retard')}${kpi('Imprévus', eur(mg), (+M.marge || 0) + ' % des travaux')}${!env ? kpi('Prévu + imprévus', eur(tb + mg), aides ? `− ${eur(aides)} d'aides attendues` : 'à comparer à votre enveloppe') : kpi(left >= 0 ? 'Libre' : 'Dépassement', eur(Math.abs(left)), aides ? `+ ${eur(aides)} d'aides attendues` : '', left < 0 ? 'neg' : '')}</div>
   <div class="wcols"><section class="wcard">
    ${vignette(T)}
@@ -75,8 +78,8 @@ export function vPlanningWide(boardBtn) {
   const pc = t => (t - a) / (b - a) * 100, last = Math.max(...T.map(end)), wk = Math.max(0, Math.ceil((last - TODAY) / (7 * DAY)));
   const months = []; for (const m = new Date(a); +m < b; m.setMonth(m.getMonth() + 1)) months.push(+m);
   const groups = Object.keys(LOTS).map(k => ({ k, t: T.filter(x => (x.lot || 'autre') === k) })).filter(g => g.t.length).sort((x, y) => pd(x.t[0].d) - pd(y.t[0].d));
-  const bar = t => { const L = LOTS[t.lot] || LOTS.autre, x = pc(pd(t.d)), w = Math.max(.8, pc(end(t)) - x), late = t.st !== 'done' && end(t) < TODAY;
-    return `<button class="gtr" data-task="${esc(t.id)}"><span class="gtl"><b>${esc(t.t)}</b><small>${esc(t.a || '')}${t.a ? ' · ' : ''}${fd(pd(t.d), { day: 'numeric', month: 'short' })} → ${fd(end(t), { day: 'numeric', month: 'short' })}</small></span><span class="gtk"><i class="gb ${esc(t.st)}${late ? ' late' : ''}" style="left:${x}%;width:${w}%;--c:${L.c}" title="${esc(t.t)} · ${STL[t.st] || ''}${late ? ' · en retard' : ''}"></i></span></button>` };
+  const bar = t => { const L = LOTS[t.lot] || LOTS.autre, x = pc(pd(t.d)), w = Math.max(.8, pc(end(t)) - x), late = lateDays(t) > 0;
+    return `<button class="gtr" data-task="${esc(t.id)}"><span class="gtl"><b>${esc(t.t)}</b><em class="gst${late ? ' late' : ''}">${stateTxt(t)}</em><small>${esc(t.a || '')}${t.a ? ' · ' : ''}${fd(pd(t.d), { day: 'numeric', month: 'short' })} → ${fd(end(t), { day: 'numeric', month: 'short' })}</small></span><span class="gtk" aria-hidden="true"><i class="gb ${esc(t.st)}${late ? ' late' : ''}" style="left:${x}%;width:${w}%;--c:${L.c}" title="${esc(t.t)} · ${stateTxt(t)}"></i></span></button>` };
   return `<div class="wpage">${head(`Du ${fd(Math.min(...T.map(t => pd(t.d))), { day: 'numeric', month: 'long' })} au ${fd(last, { day: 'numeric', month: 'long', year: 'numeric' })}`, planTitle(T), '', S.ro ? '' : '<button class="b p s" data-new>Nouvelle tâche</button>')}
   <div class="wcols w2">${boardBtn()}</div>
   <section class="wcard gantt" aria-label="Frise des travaux">

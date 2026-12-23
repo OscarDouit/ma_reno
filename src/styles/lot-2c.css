@@ -1,1 +1,3 @@
 /* Correctifs de la passe 4, lot 2C : vos règles de style ici, pas dans styles.css. */
+/* Connexion depuis un lien d'invitation (Q36) : le message prend la place de la phrase d'accueil. */
+.gcard>h1+.banner{margin:14px 0 18px;font-size:15px;line-height:1.45}
