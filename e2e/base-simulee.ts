@@ -15,7 +15,7 @@ import { ADRESSE_FICTIVE, CLE_FICTIVE } from './preparation';
 //   });
 //
 // Aussi : base.ecrire('coproprietaire', …) (l'autre personne modifie), base.couper() et base.retablir() (réseau),
-// base.panne (erreurs choisies), base.requetes (journal des envois), base.sql(…) (accès direct, sans règles).
+// base.panne (erreurs choisies), base.avantReponse (agir pendant un envoi), base.requetes (journal des envois), base.sql(…) (accès direct, sans règles).
 // Imités et non réels : mots de passe, jetons, stockage des fichiers. Pas servis : e-mails et fonctions de api/.
 
 export type Compte = 'proprietaire' | 'coproprietaire' | 'artisan' | 'lecteur';
@@ -107,6 +107,8 @@ export class BaseSimulee {
   readonly sorties: string[] = [];
   /** Erreur choisie : renvoyer un statut HTTP (500…) pour les requêtes voulues, rien pour les autres. */
   panne: ((r: { methode: string; chemin: string; corps: any }) => number | undefined) | null = null;
+  /** Appelé quand la base a traité une requête, avant que la page reçoive la réponse : pour jouer ce qui arrive entre les deux. */
+  avantReponse: ((r: { methode: string; chemin: string; corps: any }) => Promise<void>) | null = null;
   /** Délai ajouté à chaque réponse, en ms. */
   latence = 0;
 
@@ -379,6 +381,7 @@ export class BaseSimulee {
     else if (jeton && jeton !== CLE_FICTIVE && !uid && !u.pathname.startsWith('/auth/')) rep = { statut: 401, corps: { code: 'PGRST301', message: 'JWT expired' } };
     else rep = await this.repondre(a);
     this.requetes.push({ methode: a.methode, chemin: u.pathname + u.search, corps, compte: uid && (Object.entries(COMPTES).find(([, c]) => c.id === uid)?.[0] ?? uid), statut: rep.statut });
+    await this.avantReponse?.(a);
     const headers = { 'access-control-allow-origin': '*', 'access-control-expose-headers': '*' };
     if (rep.brut) await route.fulfill({ status: rep.statut, headers, contentType: rep.brut.type, body: rep.brut.octets });
     else if (rep.corps === undefined) await route.fulfill({ status: rep.statut, headers });

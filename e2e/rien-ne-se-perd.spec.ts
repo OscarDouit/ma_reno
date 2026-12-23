@@ -256,3 +256,31 @@ test('Q4 : pièce déplacée par l\'un, renommée par l\'autre', async ({ base, 
   await page.click('#hundo');
   await expect.poll(async () => await base.doc('rooms', 'r-chambre')).toMatchObject({ y: 4, n: 'Chambre de Zoé' });
 });
+
+test('Q4 : ce que l\'autre écrit pendant mon envoi n\'est ni écrasé ni perdu', async ({ base, browser }) => {
+  const page = await ordi(base, browser, 'coproprietaire');
+  await ouvrirTache(page, 't-peint');
+  // la base a reçu mon budget, l'autre écrit, puis seulement ma page apprend que son envoi est passé
+  const pendant = (data: any) => {
+    base.avantReponse = async (r) => {
+      if (r.methode !== 'POST' || r.chemin !== '/rest/v1/docs') return;
+      base.avantReponse = null;
+      await base.ecrire('proprietaire', 'tasks', 't-peint', data);
+      await page.waitForTimeout(300);
+    };
+  };
+  // même champ : l'autre est passé en dernier, sa valeur reste
+  pendant({ ...PEINT, b: 1600 });
+  await saisir(page, 'b', '1450');
+  await expect(champ(page, 'b')).toHaveValue('1600');
+  await expect(etat(page)).toHaveAttribute('data-st', 'ok');
+  await page.waitForTimeout(500);
+  expect((await base.doc('tasks', 't-peint'))!.b).toBe(1600);
+  // un autre champ : les deux changements restent
+  pendant({ ...PEINT, b: 1600, a: 'Peintre Lambert' });
+  await saisir(page, 'b', '1700');
+  await expect.poll(async () => await base.doc('tasks', 't-peint')).toMatchObject({ b: 1700, a: 'Peintre Lambert' });
+  await expect(champ(page, 'b')).toHaveValue('1700');
+  await expect(champ(page, 'a')).toHaveValue('Peintre Lambert');
+  await expect(etat(page)).toHaveAttribute('data-st', 'ok');
+});

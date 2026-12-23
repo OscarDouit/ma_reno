@@ -34,7 +34,10 @@ export async function get<T = unknown>(store: Store, key: string): Promise<T | u
 
 export async function put(store: Store, key: string, value: unknown): Promise<void> {
   const db = await open();
-  await wrap(db.transaction(store, 'readwrite').objectStore(store).put(value, key));
+  const tx = db.transaction(store, 'readwrite');
+  const req = tx.objectStore(store).put(value, key);
+  tx.commit?.(); // sans attendre la réponse : page fermée ou rechargée juste après, l'écriture se termine quand même
+  await wrap(req);
 }
 
 export async function remove(store: Store, key: string): Promise<void> {

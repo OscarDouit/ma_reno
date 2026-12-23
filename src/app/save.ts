@@ -26,10 +26,14 @@ const forget=(path,e)=>{if(online())idb.removeIf('docs',qkey(path),x=>x.at===e.a
 async function restore(){const pre=qkey('');for(const[k,x]of await idb.entries('docs',pre).catch(()=>[]))pend.set(k.slice(pre.length),{...x,late:true,back:true})}
 /** Ma version posée sur celle de la base ; un élément supprimé par l'autre mais modifié ici est gardé. */
 const rebase=(path,e,srv)=>!e.data||!srv?e.data:fusion(cut(path)[0],e.base,e.data,srv).data;
+let fly=null;// envoi en cours : { path, d : ce qui part, srv : ce que l'autre a écrit pendant ce temps }
 /** Collection reçue de la base, avec par-dessus ce qui attend encore d'être envoyé. */
 function overlay(k,docs){SEEN[k]=docs;const out={};for(const i in docs)out[i]=clone(docs[i]);
  for(const[path,e]of pend){const[c,i]=cut(path);if(c!==k)continue;const srv=docs[i]||null;
-  if(online()&&srv&&!same(srv,e.base)){e.data=rebase(path,e,srv);e.base=srv}
+  if(online()&&srv&&!same(srv,e.base)){
+   // envoi en cours : on montre la fusion, mais c'est `send` qui tranchera, une fois l'ordre des deux écritures connu
+   if(fly&&fly.path===path){if(!same(srv,fly.d))fly.srv=srv;out[i]=clone(rebase(path,e,srv));if(!out[i])delete out[i];continue}
+   e.data=rebase(path,e,srv);e.base=srv}
   if(e.data)out[i]=clone(e.data);else delete out[i]}
  return out}
 export function wq(path,data){if(S.local||!V.DB)return;const p=pend.get(path),e={data:clone(data),base:p?p.base:seen(path),late:!!(V.stale||p&&p.late),at:Date.now().toString(36)+Math.random().toString(36).slice(2,8)};
@@ -44,10 +48,15 @@ async function send(path,e){const ref=V.DB.doc(path),out=()=>{if(pend.get(path)=
  // reprise à l'ouverture : un autre onglet a pu s'en charger, ou garder plus récent
  if(e.back){const x=await idb.get('docs',qkey(path)).catch(()=>e);if(!x)return out();if(x.at!==e.at)Object.assign(e,x);e.back=false}
  if(e.late&&ref.read){const srv=await ref.read();e.data=rebase(path,e,srv);e.base=srv}
- const d=e.data;if(d)await ref.set(d);else await ref.delete();
- saw(path,d);const now=pend.get(path);
- if(now===e&&e.data===d){out();forget(path,e);if(e.late)show(path,d)}
- else if(now){if(now!==e)now.data=rebase(path,now,d);now.base=d;keep(path,now)}}
+ const d=e.data,f=fly={path,d,srv:null};let cur=d,want=d;
+ try{if(d)await ref.set(d);else await ref.delete();
+  // l'autre a écrit pendant l'envoi : la base dit qui est passé en dernier, et garde la main sur un même champ
+  if(d&&f.srv&&ref.read){let o;do{o=f.srv;f.srv=null;cur=await ref.read().catch(()=>o)||d}while(f.srv);
+   const last=same(cur,d);want=fusion(cut(path)[0],e.base,d,last?o:cur,last?'mien':'autre').data}
+ }finally{fly=null}
+ saw(path,cur);const now=pend.get(path);
+ if(now===e&&same(want,cur)){out();forget(path,e);if(e.late||cur!==d)show(path,cur)}
+ else if(now){now.data=now===e?want:rebase(path,{base:d,data:now.data},want);now.base=cur;keep(path,now)}}
 /** Pastille d'enregistrement à côté du nom de la maison : où sont les données, et si tout est bien enregistré. */
 const where=()=>mode&&mode.kind==='house'?'en ligne':'sur cet appareil';
 const isEx=()=>mode&&mode.kind==='sample';
