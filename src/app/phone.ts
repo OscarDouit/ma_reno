@@ -62,6 +62,31 @@ const roStr = () => (S.ro ? ' disabled' : '');
 /** Avancement d'une tâche : inactif pour le lecteur seulement, l'artisan le met à jour (audit passe 4, Q5). */
 const stRo = () => (S.ro && !S.art ? ' disabled' : '');
 
+// Cocher par erreur se rattrape (audit passe 4, Q18). Tout reste en mémoire : la base refuse à l'artisan
+// un champ de plus dans la tâche (migration 0008).
+/** État d'avant « Terminé », rendu si l'on décoche. */
+const before = new Map();
+/** Lignes gardées un instant dans la section où on les a touchées. */
+const held = new Map();
+const HOLD_MS = 2000;
+let holdT = 0;
+const secOf = (t) => held.get(t.id) ?? t.st;
+/** À appeler avant d'écrire le nouvel état. */
+function remember(t, st) {
+  if (st === 'done') before.set(t.id, t.st); else before.delete(t.id);
+}
+/** Le délai repart à chaque case : la liste ne bouge pas sous le doigt de qui en coche plusieurs. */
+function hold(t) {
+  if (!held.has(t.id)) held.set(t.id, t.st);
+  clearTimeout(holdT);
+  holdT = setTimeout(() => {
+    held.clear();
+    if (['chantier', 'ptasks', 'planning'].includes(S.v.k)) import('./panels').then((p) => p.safeSheet());
+  }, HOLD_MS);
+}
+/** Tâche rouverte entre-temps, ici ou par quelqu'un d'autre : son ancien état ne compte plus. */
+function forgetReopened() { for (const id of before.keys()) if (C.tasks[id]?.st !== 'done') before.delete(id); }
+
 // ------------------------------------------------------------------ vues
 function row(t, opts = {}) {
   const ph = (t.pics || []).length, done = t.st === 'done', lj = done ? 0 : Math.round((TODAY - end(t)) / 864e5);
@@ -70,7 +95,7 @@ function row(t, opts = {}) {
    ${lj > 0 ? `<span class="pst late">En retard de ${lj} jour${lj > 1 ? 's' : ''}</span>` : t.st === 'doing' ? '<span class="pst doing">En cours</span>' : ''}</div>`;
 }
 function vChantier() {
-  const T = tasks(), doing = T.filter((t) => t.st === 'doing').sort(byStart), next = T.filter((t) => t.st === 'todo').sort(byStart).slice(0, 3);
+  const T = tasks(), doing = T.filter((t) => secOf(t) === 'doing').sort(byStart), next = T.filter((t) => secOf(t) === 'todo').sort(byStart).slice(0, 3);
   const L = late(), lateSum = L.reduce((a, { x }) => a + (+x.m || 0), 0), lateT = T.filter((t) => t.st !== 'done' && end(t) < TODAY);
   return `<p class="kick">${fd(TODAY, { weekday: 'long', day: 'numeric', month: 'long' })}</p><h2>Sur le chantier aujourd'hui</h2>
   <div class="pgest">
@@ -85,7 +110,7 @@ function vChantier() {
   ${!T.length ? `<p class="lead">Pas encore de tâches. Elles se planifient sur tablette ou ordinateur ; ici, vous les cochez, les photographiez et notez les dépenses.</p>${bigLinks()}` : ''}`;
 }
 function vTasks() {
-  const T = tasks().sort(byStart), g = (st) => T.filter((t) => t.st === st);
+  const T = tasks().sort(byStart), g = (st) => T.filter((t) => secOf(t) === st);
   const sec = (st, n) => (g(st).length ? `<h3>${n} (${g(st).length})</h3>${g(st).map((t) => row(t)).join('')}` : '');
   return `<p class="kick">Planning</p><h2>Tâches</h2>${T.length ? sec('doing', 'En cours') + sec('todo', 'À faire') + sec('done', 'Terminées') : '<p class="lead">Aucune tâche pour l\'instant.</p>'}
   <p class="note">Créer une tâche, changer ses dates ou son budget : sur tablette ou ordinateur.</p>`;
@@ -200,6 +225,7 @@ const PHONE_OK = new Set(['chantier', 'ptasks', 'ptask', 'pdep', 'pexp', 'pplus'
 /** Contenu du panneau sur téléphone ; null = rendu habituel (3D, glossaire, dossier en consultation). */
 export function phoneSheet(v) {
   if (!S.phone) return null;
+  forgetReopened();
   const k = v.k;
   if (k === 'task') { S.v = { k: 'ptask', id: v.id }; return vTask(v.id); }
   if (k === 'chantier') return vChantier();
@@ -284,12 +310,14 @@ export function initPhone() {
     }
     if (d.pchk) {
       const t = C.tasks[d.pchk]; if (!t || S.ro && !S.art) return;
-      const st = t.st === 'done' ? 'doing' : 'done';
+      const st = t.st === 'done' ? before.get(t.id) || 'doing' : 'done';
+      hold(t); remember(t, st);
       commit(st === 'done' ? '« ' + t.t + ' » terminée' : '« ' + t.t + ' » rouverte', () => put('tasks', { ...t, st }));
       return;
     }
     if (d.pst) {
       const t = C.tasks[S.v.id]; if (!t || S.ro && !S.art || t.st === d.pst) return;
+      remember(t, d.pst);
       commit('Tâche : ' + (d.pst === 'done' ? 'terminée' : STL[d.pst].toLowerCase()), () => put('tasks', { ...t, st: d.pst }));
       return;
     }

@@ -2,7 +2,7 @@ import { devices, type Browser, type Page } from '@playwright/test';
 import { test, expect, type Compte } from './base-simulee';
 import { erreurs } from './outils';
 
-// Lot 1C des correctifs de la passe 4 : l'artisan coche « Terminé » au téléphone (Q5).
+// Lot 1C des correctifs de la passe 4 : l'artisan coche « Terminé » au téléphone (Q5), décocher rend l'état d'origine (Q18).
 
 const { defaultBrowserType: _, ...TEL } = devices['Pixel 7'];
 const etat = async (base: any, id: string) => (await base.doc('tasks', id))?.st;
@@ -63,3 +63,58 @@ test('Q5 : le lecteur ne change rien, et les commandes ont l\'air inactives', as
   expect(await etat(base, 't-elec')).toBe('todo');
   expect(base.requetes.filter((r: any) => r.chemin.startsWith('/rest/v1/docs') && r.methode !== 'GET')).toEqual([]);
 });
+
+for (const [compte, depart] of [['artisan', 'todo'], ['proprietaire', 'doing']] as const) {
+  test(`Q18 : ${compte}, cocher puis décocher rend « ${depart} »`, async ({ base, browser }) => {
+    if (depart === 'doing') await base.ecrire('proprietaire', 'tasks', 't-peint', { ...(await base.doc('tasks', 't-peint')), st: 'doing' });
+    const page = await taches(base, browser, compte);
+    await coche(page, 't-peint').tap();
+    await expect.poll(() => etat(base, 't-peint')).toBe('done');
+    await coche(page, 't-peint').tap();
+    await expect.poll(() => etat(base, 't-peint')).toBe(depart);
+    // de même une fois la ligne repliée dans « Terminées »
+    await coche(page, 't-peint').tap();
+    await expect(page.locator('h3', { hasText: 'Terminées (2)' })).toBeVisible();
+    await coche(page, 't-peint').tap();
+    await expect.poll(() => etat(base, 't-peint')).toBe(depart);
+    // l'état d'origine n'est pas rangé dans la tâche
+    expect(Object.keys((await base.doc('tasks', 't-peint'))!).sort()).toEqual(['a', 'b', 'd', 'id', 'lot', 'rooms', 's', 'st', 't', 'w']);
+  });
+}
+
+test('Q18 : une tâche terminée depuis la fiche, puis décochée, retrouve son état', async ({ base, browser }) => {
+  const page = await taches(base, browser, 'artisan');
+  await ligne(page, 't-elec').locator('.ptb').tap();
+  await page.locator('[data-pst=done]').tap();
+  await page.locator('#ptabs [data-ptab=taches]').click();
+  await coche(page, 't-elec').tap();
+  await expect.poll(() => etat(base, 't-elec')).toBe('todo');
+});
+
+test('Q18 : une tâche rouverte puis terminée par quelqu\'un d\'autre ne reprend pas un ancien état', async ({ base, browser }) => {
+  const page = await taches(base, browser, 'artisan');
+  await coche(page, 't-elec').tap();
+  await expect.poll(() => etat(base, 't-elec')).toBe('done');
+  const t = await base.doc('tasks', 't-elec');
+  await base.ecrire('proprietaire', 'tasks', 't-elec', { ...t, st: 'doing' });
+  await expect(ligne(page, 't-elec').locator('.pst.doing')).toBeVisible();
+  await base.ecrire('proprietaire', 'tasks', 't-elec', { ...t, st: 'done' });
+  await expect(coche(page, 't-elec')).toHaveAttribute('aria-pressed', 'true');
+  await coche(page, 't-elec').tap();
+  await expect.poll(() => etat(base, 't-elec')).toBe('doing');
+});
+
+for (const onglet of ['taches', 'chantier']) {
+  test(`Q18 : la ligne cochée reste en place 2 s, puis se replie (${onglet})`, async ({ base, browser }) => {
+    const page = await taches(base, browser, 'artisan');
+    await page.locator(`#ptabs [data-ptab=${onglet}]`).click();
+    await expect(coche(page, 't-elec')).toBeVisible();
+    const y = async () => Math.round((await coche(page, 't-elec').boundingBox())!.y), avant = await y();
+    await coche(page, 't-elec').tap();
+    await expect(coche(page, 't-elec')).toHaveAttribute('aria-pressed', 'true');
+    await page.waitForTimeout(1000);
+    expect(await y()).toBe(avant);
+    if (onglet === 'taches') { await expect(page.locator('h3', { hasText: 'Terminées (2)' })).toBeVisible(); expect(await y()).toBeGreaterThan(avant); }
+    else await expect(coche(page, 't-elec')).toHaveCount(0);
+  });
+}
