@@ -475,6 +475,7 @@ export function init() {
     if (!S.roofEd || S.mode !== 'plan' || S.ro || (e.target.closest && e.target.closest('input,textarea,select'))) return;
     if (ADD === 'mes' && MES && MES.a && !MES.done && /^[0-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { const inp = document.querySelector('[data-rmlen]'); if (inp) { e.preventDefault(); e.stopImmediatePropagation(); inp.value = e.key; inp.focus(); MES.typed = e.key; plan() } return }
     if (e.key === 'Escape' && (ADD || SELS || SEL || SELD)) { MES = null; SELD = null; ADD = null; SELS = null; SEL = null; both(); e.stopImmediatePropagation(); return }
+    if (document.activeElement !== pl) return; // Suppr n'agit que si le plan a le focus (audit passe 4, Q14)
     if ((e.key === 'Delete' || e.key === 'Backspace') && SELD && !SELS && !SEL) { e.preventDefault(); e.stopImmediatePropagation(); saveR({ dims: rdims().filter(d => d.id !== SELD) }, 'Cote supprimée'); SELD = null; both(); return }
     if ((e.key === 'Delete' || e.key === 'Backspace') && (SELS || SEL)) { e.preventDefault(); e.stopImmediatePropagation(); document.querySelector(SEL ? '[data-rfwdel]' : '[data-rsdel]')?.click() }
   }, true);

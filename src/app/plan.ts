@@ -163,7 +163,7 @@ function wallsNote(lid){let p=$('#wfail');if(V.drag)return;if(!wallModel(lid).fa
  p=document.createElement('div');p.id='wfail';p.className='ovpop';p.dataset.can=can;p.setAttribute('role','alert');
  p.innerHTML=`<p><b>Les murs de ce niveau ne peuvent pas être calculés.</b> Vos pièces sont toujours là, dessinées sans épaisseur de mur. ${can?'La dernière modification est sans doute en cause.':S.ro?'':'Déplacez ou redimensionnez la dernière pièce modifiée pour les retrouver.'}</p>${can?'<div class="ovb"><button class="b p">Annuler la dernière modification</button></div>':''}`;
  const st=$('#stage').getBoundingClientRect();p.style.left=st.left+st.width/2+'px';p.style.top=st.top+70+'px';
- p.querySelector('button')?.addEventListener('click',undo);$('#stage').append(p)}
+ p.querySelector('button')?.addEventListener('click',()=>{undo();focusPlan()});$('#stage').append(p)}
 /** Pièce déplacée ou agrandie sur une voisine : le geste est déjà enregistré ; la réponse le complète, dans la même annulation (audit passe 4, Q1). */
 function askMoved(r,mode){const h=hist[hist.length-1];
  askOverlap(r,q=>{const c=C.rooms[r.id];if(!c)return;commit('',()=>put('rooms',{...c,x:q.x,y:q.y,w:q.w,d:q.d,...(q.okOver?{okOver:true}:{})}));
@@ -273,7 +273,14 @@ function press(e){
  try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();
 }
 
+/** Le focus est sur le plan : ses touches (flèches, Suppr, lettres…) n'agissent que dans ce cas (audit passe 4, Q14). */
+export const onPlan=()=>document.activeElement===$('#plan');
+export const focusPlan=()=>$('#plan').focus({preventScroll:true});
+
 export function init(){
+$('#plan').setAttribute('tabindex','0');
+// un outil choisi à la souris ou au doigt rend la main au plan ; au clavier, le focus reste sur le bouton
+document.addEventListener('click',e=>{if(e.detail&&S.mode==='plan'&&e.target.closest?.('#tools :is([data-tool],[data-zoom],[data-layer],[data-lvl],[data-okpick],[data-wkind],[data-skind])'))focusPlan()},true);
 $('#plan').addEventListener('pointerdown',e=>{
  if(!S.ready||!C.levels[S.lvl])return;
  PTR.set(e.pointerId,{x:e.clientX,y:e.clientY});V.down={x:e.clientX,y:e.clientY};
