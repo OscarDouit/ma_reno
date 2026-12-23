@@ -2,7 +2,7 @@
    Une tâche ouverte a son entrée dans l'historique du navigateur. Tout passe par `suivre()`, appelé après chaque dessin
    du panneau : peu importe qui a ouvert ou fermé la tâche. Au téléphone, voir retour.ts. */
 import { $, C, S } from './state';
-import { defileur } from './zoom';
+import { defileur, ecouter } from './zoom';
 
 const App = S as any, Data = C as any;
 type Fiche = { id: string; from?: any };
@@ -54,4 +54,5 @@ addEventListener('popstate', (e) => {
   }
 });
 addEventListener('click', garder, true);
+ecouter();
 new MutationObserver(suivre).observe($('#sc') as HTMLElement, { childList: true });

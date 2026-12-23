@@ -76,30 +76,33 @@ function changer(): void {
   if (App.ready) void redessiner();
 }
 
-document.body.classList.toggle('bas', bas());
-basse.addEventListener('change', changer); etroite.addEventListener('change', () => menuOnglets(false));
-// Créé avant l'observateur de retour-bureau.ts (qui importe ce module) : la hauteur qu'il rend l'emporte.
-new MutationObserver(suivre).observe(noeud('#sc'), { childList: true });
-noeud('main').addEventListener('scroll', libelle, { passive: true });
-onglets().addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest('button'); if (!b || !plies()) return;
-  if (onglets().classList.contains('open') || b.getAttribute('aria-current') !== 'true') { menuOnglets(false); return; }
-  e.preventDefault(); e.stopPropagation(); menuOnglets(true);
-}, true);
-document.addEventListener('click', (e) => {
-  const t = e.target as HTMLElement;
-  if (!t.closest?.('header nav')) menuOnglets(false);
-  if (t.closest?.('[data-outils]')) basculer(!ouvert, true);
-  else if (ouvert && t.closest?.('#tools') && t.closest(SUITE)) basculer(false, App.mode === '3d');
-}, true);
-document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape') return;
-  if (onglets().classList.contains('open')) { menuOnglets(false); onglets().querySelector<HTMLElement>('[aria-current=true]')?.focus(); e.stopPropagation(); }
-  else if (ouvert && !App.tmenu && !App.lvlEdit) { basculer(false, true); e.stopPropagation(); }
-}, true);
-// au clavier, sortir des outils ou des onglets dépliés les referme : le focus n'est jamais caché dessous
-document.addEventListener('focusin', (e) => {
-  const t = e.target as HTMLElement;
-  if (ouvert && !t.closest('#tools') && t.closest('#app')) basculer(false);
-  if (!t.closest('header nav')) menuOnglets(false);
-});
+/** Branche la page. Appelé par retour-bureau.ts avant son propre observateur : la hauteur qu'il rend l'emporte.
+    Rien ne se branche à l'import : les tests unitaires chargent ce module sans page. */
+export function ecouter(): void {
+  document.body.classList.toggle('bas', bas());
+  basse.addEventListener('change', changer); etroite.addEventListener('change', () => menuOnglets(false));
+  new MutationObserver(suivre).observe(noeud('#sc'), { childList: true });
+  noeud('main').addEventListener('scroll', libelle, { passive: true });
+  onglets().addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button'); if (!b || !plies()) return;
+    if (onglets().classList.contains('open') || b.getAttribute('aria-current') !== 'true') { menuOnglets(false); return; }
+    e.preventDefault(); e.stopPropagation(); menuOnglets(true);
+  }, true);
+  document.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (!t.closest?.('header nav')) menuOnglets(false);
+    if (t.closest?.('[data-outils]')) basculer(!ouvert, true);
+    else if (ouvert && t.closest?.('#tools') && t.closest(SUITE)) basculer(false, App.mode === '3d');
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (onglets().classList.contains('open')) { menuOnglets(false); onglets().querySelector<HTMLElement>('[aria-current=true]')?.focus(); e.stopPropagation(); }
+    else if (ouvert && !App.tmenu && !App.lvlEdit) { basculer(false, true); e.stopPropagation(); }
+  }, true);
+  // au clavier, sortir des outils ou des onglets dépliés les referme : le focus n'est jamais caché dessous
+  document.addEventListener('focusin', (e) => {
+    const t = e.target as HTMLElement;
+    if (ouvert && !t.closest('#tools') && t.closest('#app')) basculer(false);
+    if (!t.closest('header nav')) menuOnglets(false);
+  });
+}

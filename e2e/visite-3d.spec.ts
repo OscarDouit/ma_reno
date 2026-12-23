@@ -24,15 +24,15 @@ async function en3d(page: Page) {
   await page.waitForFunction(() => (window as any).__app.scene3d.G3.fitted && document.getElementById('busy')?.hidden);
   await page.waitForTimeout(1500);
 }
-/** Compte les images dessinées et les recalculs d'ombres à partir de maintenant. pause : le plus court arrêt de la vue (ms) avant un recalcul. */
+/** Compte les images dessinées, les arrêts de la vue et les recalculs d'ombres à partir de maintenant. pause : le plus court arrêt de la vue (ms) avant un recalcul. */
 const compter = (page: Page) => page.evaluate(() => {
-  const w = window as any, G = w.__app.scene3d.G3, sh = G.dl.shadow; w.__n = { images: 0, ombres: 0, pause: Infinity };
+  const w = window as any, G = w.__app.scene3d.G3, sh = G.dl.shadow; w.__n = { images: 0, arrets: 0, ombres: 0, pause: Infinity };
   if (w.__compte) return; w.__compte = 1;
   const um = sh.updateMatrices.bind(sh), rd = G.r.render.bind(G.r); let t0 = 0, t1 = performance.now(); // début de l'image d'avant, de celle en cours
   sh.updateMatrices = (...a: unknown[]) => { w.__n.ombres++; w.__n.pause = Math.min(w.__n.pause, t1 - t0); um(...a); };
-  G.r.render = (s: unknown, c: unknown) => { w.__n.images++; t0 = t1; t1 = performance.now(); rd(s, c); };
+  G.r.render = (s: unknown, c: unknown) => { w.__n.images++; t0 = t1; t1 = performance.now(); if (t1 - t0 > 150) w.__n.arrets++; rd(s, c); };
 });
-const compte = (page: Page) => page.evaluate(() => (window as any).__n as { images: number; ombres: number; pause: number });
+const compte = (page: Page) => page.evaluate(() => (window as any).__n as { images: number; arrets: number; ombres: number; pause: number });
 /** L'image affichée est-elle la même qu'avec des ombres recalculées à l'instant ? */
 const memesOmbres = (page: Page) => page.evaluate(() => {
   const { G3, render3 } = (window as any).__app.scene3d, vue = () => { render3(); return G3.r.domElement.toDataURL(); };
@@ -53,9 +53,9 @@ test('Q22 : tourner la vue ne recalcule pas les ombres, une modification si', as
   const tour = await compte(page);
   expect(tour.images).toBeGreaterThan(3);
   // jamais d'ombres recalculées pendant que la vue tourne : seulement après un arrêt (180 ms sans image), car les panneaux
-  // de chantier ont tourné vers la caméra. Leur nombre dépend de la machine : une image lente compte comme un arrêt.
+  // de chantier ont tourné vers la caméra. Une seule fois par arrêt ; leur nombre dépend de la machine, une image lente en est un.
   expect(tour.pause).toBeGreaterThan(150);
-  expect(tour.ombres).toBeLessThan(tour.images / 2);
+  expect(tour.ombres).toBeLessThanOrEqual(tour.arrets);
   expect(await memesOmbres(page)).toBe(true);
   // au repos, rien n'est dessiné
   await compter(page);

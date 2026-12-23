@@ -28,7 +28,9 @@ const couverts = (deplies: boolean) => {
   const out: string[] = [], m = document.querySelector('main')!.getBoundingClientRect();
   for (const b of document.querySelectorAll<HTMLElement>(quoi)) {
     const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-    if (!r.width || !r.height || getComputedStyle(b).visibility === 'hidden' || y > innerHeight || (!b.closest('header') && y < m.top)) continue;
+    if (!r.width || !r.height || getComputedStyle(b).visibility === 'hidden' || y >= innerHeight || (!b.closest('header') && y < m.top)) continue;
+    // défilé sous le bouton « Fermer les outils », qui reste en haut
+    if (deplies && b.closest('#tools') && !b.closest('.tz-bas') && y < document.querySelector('.tz-bas')!.getBoundingClientRect().bottom) continue;
     // une barre qui défile sur le côté peut laisser un choix hors de la vue
     const s = b.closest<HTMLElement>('.okp')?.getBoundingClientRect(); if (s && x > s.right) continue;
     const t = document.elementFromPoint(x, y);
@@ -62,7 +64,11 @@ for (const [nom, width, height] of ZOOMS) {
         expect(h.height, `${k} : toute la page sous l'en-tête`).toBeGreaterThanOrEqual(height - 46);
       } else {
         await page.click('#tools [data-outils]');
+        await expect(page.locator('#tools [data-outils]')).toHaveAttribute('aria-expanded', 'true');
         expect(await page.evaluate(couverts, true), `${k}, outils dépliés`).toEqual([]);
+        // la suite de la liste, une fois défilée
+        await page.locator('#tools').evaluate((t) => { t.scrollTop = t.scrollHeight; });
+        expect(await page.evaluate(couverts, true), `${k}, outils dépliés, en bas`).toEqual([]);
         expect(await page.evaluate(() => { const t = document.querySelector('#tools')!; return t.scrollWidth - t.clientWidth; }), k).toBeLessThanOrEqual(0);
         await page.keyboard.press('Escape');
         await expect(page.locator('#tools [data-outils]')).toHaveAttribute('aria-expanded', 'false');

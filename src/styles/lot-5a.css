@@ -53,7 +53,7 @@ body.bas .hint:not(:has(.walkh)){display:none}
 .replie:not(.ouv) .tz-okp .grp{flex-wrap:nowrap!important;overflow-x:auto;max-width:100%}
 
 /* dépliées : tout à la suite, sur toute la page */
-.replie.ouv{position:fixed;inset:var(--tete) 0 0;z-index:30;overflow-y:auto;pointer-events:auto;background:var(--paper);display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:0 12px 20px}
+.replie.ouv{position:fixed;inset:var(--tete) 0 0;z-index:30;overflow-y:auto;scroll-padding:56px 0 12px;pointer-events:auto;background:var(--paper);display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:0 12px 20px}
 .replie.ouv>*{position:static!important;inset:auto!important;transform:none!important;max-width:100%;pointer-events:auto}
 .replie.ouv>.tz-bas{position:sticky!important;top:0!important;z-index:3;align-self:stretch;margin:0 -12px;max-width:none!important;flex:none!important;border:0!important;border-bottom:1px solid var(--rule)!important;border-radius:0}
 .replie.ouv>.tz-zoom{display:none}
