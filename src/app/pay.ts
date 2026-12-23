@@ -153,11 +153,12 @@ export function budgetBlocks() {
 
 // ------------------------------------------------------------------ actions
 const val = id => document.getElementById(id)?.value ?? '';
-function schedule(t) {
-  const tot = retained(t) ? +retained(t).m : +t.b; if (!tot) return null;
+/** past : déjà payé sans détail, gardé à part ; l'échéancier ne répartit que le reste. */
+function schedule(t, past = 0) {
+  const tot = Math.round(((retained(t) ? +retained(t).m : +t.b) - past) * 100) / 100, du = past ? ' du reste' : ''; if (!(tot > 0)) return null;
   const st = pd(t.d), sig = ymd(Math.max(Date.now(), st - 14 * 864e5)), mid = ymd(st + (+t.w || 1) * 7 * 864e5 / 2), fin = ymd(end(t));
   const a = Math.round(tot * .3), b2 = Math.round(tot * .4);
-  return [{ id: uid('p'), n: 'Acompte à la signature (30 %)', m: a, d: sig, p: 0 }, { id: uid('p'), n: 'Situation de travaux (40 %)', m: b2, d: mid, p: 0 }, { id: uid('p'), n: 'Solde à la réception (30 %)', m: Math.round((tot - a - b2) * 100) / 100, d: fin, p: 0 }];
+  return [{ id: uid('p'), n: `Acompte à la signature (30 %${du})`, m: a, d: sig, p: 0 }, { id: uid('p'), n: `Situation de travaux (40 %${du})`, m: b2, d: mid, p: 0 }, { id: uid('p'), n: `Solde à la réception (30 %${du})`, m: Math.round((tot - a - b2) * 100) / 100, d: fin, p: 0 }];
 }
 function cur() { return S.v.k === 'task' ? C.tasks[S.v.id] : null }
 
@@ -186,10 +187,10 @@ export function init() {
     } else if (d.tdvdel) { if (!confirm('Supprimer ce devis ?')) return; const x = (t.dv || []).find(y => y.id === d.tdvdel); save({ ...t, dv: (t.dv || []).filter(y => y.id !== d.tdvdel) }, 'Devis supprimé'); if (x) dropFiles(x.f) }
     else if (d.tpaydel) { const x = (t.pay || []).find(y => y.id === d.tpaydel); if (x && (x.f || []).length && !confirm('Supprimer ce paiement et sa facture jointe ?')) return; save({ ...t, pay: (t.pay || []).filter(y => y.id !== d.tpaydel) }, 'Paiement supprimé'); if (x) dropFiles(x.f) }
     else if (d.pjdel) { const [k, id, fid] = d.pjdel.split('|'); if (!confirm('Retirer ce fichier ?')) return; save({ ...t, [k]: (t[k] || []).map(x => x.id === id ? { ...x, f: (x.f || []).filter(f => f.id !== fid) } : x) }, 'Fichier retiré'); CAP.assets && CAP.assets.delete(fid).catch(() => {}) }
-    else if (d.tpaynew !== undefined) { const rest = Math.max(0, (retained(t) ? +retained(t).m : +t.b || 0) - planned(t)); save({ ...t, pay: [...(t.pay || []), { id: uid('p'), n: (t.pay || []).length ? 'Paiement' : 'Acompte', m: rest, d: today(), p: 0 }] }, 'Paiement ajouté') }
+    else if (d.tpaynew !== undefined) { const P = withPast(t), rest = Math.max(0, (retained(t) ? +retained(t).m : +t.b || 0) - planned({ pay: P })); save({ ...t, pay: [...P, { id: uid('p'), n: P.length ? 'Paiement' : 'Acompte', m: rest, d: today(), p: 0 }] }, 'Paiement ajouté') }
     else if (d.tsched !== undefined) {
       if ((t.pay || []).some(x => x.p) && !confirm('Des paiements sont déjà marqués payés. Remplacer tout l\'échéancier ?')) return;
-      const pay = schedule(t); if (pay) save({ ...t, pay }, 'Échéancier créé');
+      const past = (t.pay || []).length ? [] : withPast(t), pay = schedule(t, paidSum({ pay: past })); if (pay) save({ ...t, pay: [...past, ...pay] }, 'Échéancier créé'); else if (past.length) toast('Tout est déjà payé : rien à répartir', false);
     }
   });
   document.addEventListener('change', e => {
