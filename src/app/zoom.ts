@@ -78,14 +78,16 @@ function changer(): void {
 
 document.body.classList.toggle('bas', bas());
 basse.addEventListener('change', changer); etroite.addEventListener('change', () => menuOnglets(false));
-// Créé avant l'observateur de retour-bureau.ts (qui importe ce module) : la hauteur qu'il rend l'emporte.
-new MutationObserver(suivre).observe(noeud('#sc'), { childList: true });
-noeud('main').addEventListener('scroll', libelle, { passive: true });
-onglets().addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest('button'); if (!b || !plies()) return;
-  if (onglets().classList.contains('open') || b.getAttribute('aria-current') !== 'true') { menuOnglets(false); return; }
-  e.preventDefault(); e.stopPropagation(); menuOnglets(true);
-}, true);
+if (noeud('#sc')) { // absent des tests unitaires, qui chargent les modules sans la page
+  // Créé avant l'observateur de retour-bureau.ts (qui importe ce module) : la hauteur qu'il rend l'emporte.
+  new MutationObserver(suivre).observe(noeud('#sc'), { childList: true });
+  noeud('main').addEventListener('scroll', libelle, { passive: true });
+  onglets().addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button'); if (!b || !plies()) return;
+    if (onglets().classList.contains('open') || b.getAttribute('aria-current') !== 'true') { menuOnglets(false); return; }
+    e.preventDefault(); e.stopPropagation(); menuOnglets(true);
+  }, true);
+}
 document.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
   if (!t.closest?.('header nav')) menuOnglets(false);
