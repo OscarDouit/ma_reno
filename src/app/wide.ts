@@ -13,6 +13,7 @@ import { lateDays, stateTxt } from './etat';
 import { blocSuite, fantome, montree, reports } from './decalage';
 import { ligneAjout } from './saisie-rapide';
 import { sortiesPlanning } from './planning-export';
+import { encartEstimation } from './fourchette';
 
 export const WIDE_V = ['planning', 'budget'];
 // Une seule mise en page de Budget et Planning dès 768 px : ordinateur, fenêtre étroite et iPad, portrait compris (audit passe 2, N7).
@@ -31,7 +32,7 @@ export function vBudgetWide() {
   const kpi = (n, v, s = '', cls = '') => `<div class="kpi ${cls}"><span>${n}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`;
   const aides = (M.aides || []).reduce((a, x) => a + (+x.m || 0), 0);
   return `<div class="wpage">${head('Budget', !env ? 'Fixez votre enveloppe' : left >= 0 ? `${eur(left)} encore libres` : `${eur(-left)} de dépassement`, '', `${depButton()}<button class="b s" data-csv>Exporter (tableur)</button>`)}
-  ${depForm()}
+  ${depForm()}${encartEstimation()}
   <div class="kpis">${env || S.ro ? kpi('Enveloppe', env ? eur(env) : '—', env ? '' : 'non fixée') : `<label class="kpi kenv"><span>Votre enveloppe totale</span><span class="kin"><input class="f" type="number" step="any" min="0" inputmode="numeric" data-mf="env" placeholder="Ex. : 40000" aria-label="Enveloppe totale en euros"><i>€</i></span><small>Ce que vous pouvez dépenser en tout</small></label>`}${kpi('Payé', eur(ts), tb ? Math.round(ts / tb * 100) + ' % du prévu' : '')}${kpi('Reste à payer', eur(tb - ts), late.length ? `<b class="bad">${late.length} en retard · ${eur(lateSum)}</b>` : 'aucun retard')}${kpi('Imprévus', eur(mg), (+M.marge || 0) + ' % des travaux')}${!env ? kpi('Prévu + imprévus', eur(tb + mg), aides ? `− ${eur(aides)} d'aides attendues` : 'à comparer à votre enveloppe') : kpi(left >= 0 ? 'Libre' : 'Dépassement', eur(Math.abs(left)), aides ? `+ ${eur(aides)} d'aides attendues` : '', left < 0 ? 'neg' : '')}</div>
   <div class="wcols"><section class="wcard">
    ${vignette(T)}
