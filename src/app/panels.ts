@@ -48,6 +48,7 @@ import { multiBar, vMulti } from './select';
 import { vItem } from './items';
 import { mergeable } from './rooms';
 import { drafts, mark, refocus } from './focus';
+import { depButton, depForm } from './depense';
 import { lateTxt } from './etat';
 
 export const roomsTxt=t=>(t.rooms||[]).length?(t.rooms.map(r=>C.rooms[r]?.n).filter(Boolean).join(', ')||'Pièce supprimée'):'Toute la maison';
@@ -217,7 +218,7 @@ export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.f
  <textarea class="tt" id="e-t" data-f="t" rows="1" aria-label="Intitulé de la tâche"${S.ro?' disabled':''}>${esc(t.t)}</textarea>
  <div class="seg3">${['todo','doing','done'].map(s=>`<button class="${s}" data-st="${s}" aria-pressed="${t.st===s}"${S.ro&&!S.art?' disabled':''}>${s==='done'?'Terminé':STL[s]}</button>`).join('')}</div>
  ${restNote(t)}
- ${S.art?'<p class="note">Vous pouvez changer l\'état de la tâche. Dates, durée, budget, artisan et pièces sont fixés par le propriétaire.</p>':''}
+ ${S.art?'<p class="note">Vous pouvez changer l\'état de la tâche et noter un paiement fait. Dates, durée, budget, artisan et pièces sont fixés par le propriétaire.</p>':''}
  <div class="fg">
   <label>Début<input class="f" type="date" data-f="d" value="${esc(t.d)}"></label>
   <label>Durée (semaines)<input class="f" type="number" data-f="w" min="1" max="104" value="${esc(t.w)}"></label>
@@ -252,6 +253,7 @@ export function vBudget(){const M=meta(),{tb,ts}=totals(),mg=Math.round(tb*(+M.m
  <div class="leg"><span style="--c:var(--ink)">Payé</span><span style="--c:color-mix(in srgb,var(--ink) 30%,transparent)">Reste à payer</span><span style="--c:var(--tape)">Imprévus</span><span style="--c:var(--rule)">Libre</span></div>
  <div class="fg"><label>Enveloppe totale (€)<input class="f" type="number" step="any" min="0" data-mf="env" value="${esc(M.env)}"></label><label>Imprévus (%)<input class="f" type="number" min="0" max="50" data-mf="marge" value="${esc(M.marge)}"></label></div>
  ${lots.length?`<h3>Par lot</h3>${lots.map(l=>`<div class="lr" style="--c:${LOTS[l.k].c}"><span>${LOTS[l.k].n}</span><span class="v">${eur(l.b)} <small>· ${eur(l.s)} payés</small></span><div class="bar" style="width:${l.b/mx*100}%"><i style="width:${l.b?Math.min(100,l.s/l.b*100):0}%"></i></div></div>`).join('')}`:''}
+ ${depForm()||depButton('b p w')}
  ${budgetBlocks()}
  <h3>Aides attendues</h3>${(M.aides||[]).map(a=>`<div class="lr"><span>${esc(a.n)}<br><small>${esc(a.s)}</small></span><span class="v">${eur(a.m)}</span></div>`).join('')||'<p class="note">Aucune aide saisie.</p>'}
  <details class="add"><summary>Ajouter une aide</summary><div class="fg"><label class="full">Nom<input class="f" id="ai-n" placeholder="MaPrimeRénov'"></label><label>Montant (€)<input class="f" id="ai-m" type="number" min="0" step="any"></label><label>Où en est-elle<input class="f" id="ai-s" placeholder="À demander"></label></div><button class="b s" data-aiadd style="margin-top:10px">Ajouter</button></details>

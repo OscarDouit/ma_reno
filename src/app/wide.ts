@@ -7,6 +7,7 @@ import { C, S, esc, eur, fd, pd, end, tasks, meta, levels, roomsOf, rpts } from 
 import { DAY, LOTS, STL, TODAY } from './ref';
 import { span } from './derive';
 import { budgetBlocks } from './pay';
+import { depButton, depForm } from './depense';
 import { lateDays, stateTxt } from './etat';
 
 export const WIDE_V = ['planning', 'budget'];
@@ -25,7 +26,8 @@ export function vBudgetWide() {
   const lots = Object.keys(LOTS).map(k => { const t = T.filter(x => (x.lot || 'autre') === k); return { k, n: t.length, b: t.reduce((a, x) => a + (+x.b || 0), 0), s: t.reduce((a, x) => a + (+x.s || 0), 0) } }).filter(l => l.b || l.n).sort((x, y) => y.b - x.b);
   const kpi = (n, v, s = '', cls = '') => `<div class="kpi ${cls}"><span>${n}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`;
   const aides = (M.aides || []).reduce((a, x) => a + (+x.m || 0), 0);
-  return `<div class="wpage">${head('Budget', !env ? 'Fixez votre enveloppe' : left >= 0 ? `${eur(left)} encore libres` : `${eur(-left)} de dépassement`, '', `<button class="b s" data-csv>Exporter (tableur)</button>`)}
+  return `<div class="wpage">${head('Budget', !env ? 'Fixez votre enveloppe' : left >= 0 ? `${eur(left)} encore libres` : `${eur(-left)} de dépassement`, '', `${depButton()}<button class="b s" data-csv>Exporter (tableur)</button>`)}
+  ${depForm()}
   <div class="kpis">${env || S.ro ? kpi('Enveloppe', env ? eur(env) : '—', env ? '' : 'non fixée') : `<label class="kpi kenv"><span>Votre enveloppe totale</span><span class="kin"><input class="f" type="number" step="any" min="0" inputmode="numeric" data-mf="env" placeholder="Ex. : 40000" aria-label="Enveloppe totale en euros"><i>€</i></span><small>Ce que vous pouvez dépenser en tout</small></label>`}${kpi('Payé', eur(ts), tb ? Math.round(ts / tb * 100) + ' % du prévu' : '')}${kpi('Reste à payer', eur(tb - ts), late.length ? `<b class="bad">${late.length} en retard · ${eur(lateSum)}</b>` : 'aucun retard')}${kpi('Imprévus', eur(mg), (+M.marge || 0) + ' % des travaux')}${!env ? kpi('Prévu + imprévus', eur(tb + mg), aides ? `− ${eur(aides)} d'aides attendues` : 'à comparer à votre enveloppe') : kpi(left >= 0 ? 'Libre' : 'Dépassement', eur(Math.abs(left)), aides ? `+ ${eur(aides)} d'aides attendues` : '', left < 0 ? 'neg' : '')}</div>
   <div class="wcols"><section class="wcard">
    ${vignette(T)}

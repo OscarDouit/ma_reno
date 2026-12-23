@@ -84,3 +84,85 @@ test('Q27 : aucun nom de bouton en double dans Budget, Maison et la fiche d\'une
   expect(doubles(await noms(page))).toEqual([]);
   expect(errs).toEqual([]);
 });
+
+test('Q62 : une dépense notée sur ordinateur solde le paiement prévu, au clavier', async ({ base, browser }) => {
+  const page = await ouvrir(base, browser, 'proprietaire'), errs = erreurs(page);
+  await page.locator('[data-depnew]').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#dep-m')).toBeFocused();
+  await page.locator('#dep-t').selectOption('t-elec', { force: true });
+  await page.locator('#dep-m').focus();
+  await page.keyboard.type('3 500,00');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.depm')).toContainText('C\'est « Solde » ?');
+  expect((await tache(base, 't-elec')).s).toBe(1500); // rien n'est noté avant la réponse
+  await expect(page.locator('[data-depsolde=p-solde]')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#tmsg')).toContainText('Paiement soldé');
+  await expect(page.locator('[data-depform]')).toHaveCount(0);
+  await expect(page.locator('[data-depnew]')).toBeFocused();
+  await expect.poll(async () => (await tache(base, 't-elec')).s).toBe(5000);
+  const t = await tache(base, 't-elec');
+  expect(t.pay).toHaveLength(2);
+  expect(t.pay[1]).toMatchObject({ id: 'p-solde', n: 'Solde', m: 3500, d: '2027-02-01', pd: jour(0) });
+  expect(errs).toEqual([]);
+});
+
+test('Q62 : « Non, autre dépense » ajoute une ligne ; un déjà payé sans détail n\'est pas perdu ; saisie gardée', async ({ base, browser }) => {
+  const page = await ouvrir(base, browser, 'proprietaire');
+  await page.click('[data-depnew]');
+  await page.click('[data-depform] [type=submit]');
+  await expect(page.locator('.depm')).toContainText('Indiquez le montant');
+  await page.locator('#dep-t').selectOption('t-elec', { force: true });
+  await page.fill('#dep-m', '3500');
+  await page.click('[data-depform] [type=submit]');
+  await page.click('[data-depsolde=""]');
+  await expect.poll(async () => (await tache(base, 't-elec')).pay.length).toBe(3);
+  expect((await tache(base, 't-elec')).pay[1].p).toBeFalsy();
+  // t-demol : 2 000 € payés, sans détail des paiements
+  await page.click('[data-depnew]');
+  await page.locator('#dep-t').selectOption('t-demol', { force: true });
+  await page.fill('#dep-m', '48,90');
+  await page.fill('#dep-n', 'Sacs à gravats');
+  // l'autre personne modifie la maison pendant la saisie
+  await base.ecrire('coproprietaire', 'tasks', 't-peint', { ...(await tache(base, 't-peint')), b: 1300 });
+  await page.waitForTimeout(1200);
+  await expect(page.locator('#dep-m')).toHaveValue('48,90');
+  await page.click('[data-depform] [type=submit]');
+  await expect.poll(async () => (await tache(base, 't-demol')).s).toBe(2048.9);
+  expect((await tache(base, 't-demol')).pay.map((x: any) => [x.n, x.m])).toEqual([['Déjà payé', 2000], ['Sacs à gravats', 48.9]]);
+});
+
+test('Q62 : l\'artisan note une dépense et un paiement, la base les accepte', async ({ base, browser }) => {
+  const page = await ouvrir(base, browser, 'artisan');
+  await page.click('[data-depnew]');
+  await expect(page.locator('#dep-f')).toHaveCount(0);
+  await page.locator('#dep-t').selectOption('t-peint', { force: true });
+  await page.fill('#dep-m', '60');
+  await page.click('[data-depform] [type=submit]');
+  await expect.poll(async () => (await tache(base, 't-peint')).s).toBe(60);
+  await expect(page.locator('#undo')).toBeHidden();
+  await expect(page.locator('#hundo')).toBeDisabled();
+  // depuis la fiche : dépense, puis paiement prévu coché
+  await page.click('nav [data-go=planning]');
+  await page.click('.gtr[data-task=t-elec]');
+  await expect(page.locator('[data-tpaytog="t-elec|p-acompte"]')).toBeDisabled();
+  await page.click('[data-depnew]');
+  await page.fill('#dep-m', '12,5');
+  await page.click('[data-depform] [type=submit]');
+  await expect.poll(async () => (await tache(base, 't-elec')).s).toBe(1512.5);
+  page.once('dialog', (d) => d.accept());
+  await page.click('[data-tpaytog="t-elec|p-solde"]');
+  await expect.poll(async () => (await tache(base, 't-elec')).s).toBe(5012.5);
+  expect(await tache(base, 't-elec')).toMatchObject({ b: 5000, d: '2026-12-14', a: 'Élec Exemple' });
+  expect(base.requetes.filter((r: any) => r.statut >= 400)).toEqual([]);
+});
+
+test('Q62 : le lecteur ne note rien', async ({ base, browser }) => {
+  const page = await ouvrir(base, browser, 'lecteur');
+  await expect(page.locator('[data-depnew]')).toHaveCount(0);
+  await expect(page.locator('.pay [data-tpaytog]').first()).toBeDisabled();
+  await page.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('.pay [data-tpaytog]')!; b.disabled = false; b.click(); });
+  await page.waitForTimeout(800);
+  expect((await tache(base, 't-elec')).s).toBe(1500);
+});
