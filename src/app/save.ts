@@ -171,7 +171,7 @@ export function histUi(){const h=document.getElementById('hist');if(!h)return;h.
  if(a&&h.contains(a)&&a.disabled)toHist()}
 /** Le bouton qui avait le focus disparaît ou s'éteint : le focus passe à « Annuler » ou « Rétablir », sinon au plan. */
 function toHist(){(h=>h||$('#plan'))(document.querySelector('#hist:not([hidden]) button:enabled')).focus({preventScroll:true})}
-function hideToast(){const had=$('#toast').contains(document.activeElement);$('#toast').classList.remove('on');if(had)toHist()}
+export function hideToast(){const had=$('#toast').contains(document.activeElement);$('#toast').classList.remove('on');if(had)toHist()}
 V.tt=undefined;const TOAST_MS=9000;
 /** Message d'action : 9 s, en pause tant que la souris ou le clavier est dessus.
     u : true = bouton « Annuler », 'redo' = bouton « Rétablir », false = aucun. Le bouton est lié à l'entrée d'historique du moment. */

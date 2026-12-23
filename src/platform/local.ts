@@ -76,8 +76,7 @@ export const localDb = localDbFor(HOUSE0);
 
 // ---------- fichiers ----------
 export const localAssets: Assets = {
-  async upload(blob) {
-    const id = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  async upload(blob, id = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)) {
     await idb.put('blobs', id, blob);
     return { id };
   },

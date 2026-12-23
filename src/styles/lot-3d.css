@@ -1,1 +1,41 @@
-/* Correctifs de la passe 4, lot 3D : vos règles de style ici, pas dans styles.css. */
+/* Correctifs de la passe 4, lot 3D : le chantier au téléphone (Q45, Q46). */
+
+/* Q45 · photo tout de suite, puis « C'est où ? » */
+body.phone .prepb{min-height:52px;display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0}
+body.phone .pgest+.prepb{margin-top:-6px}
+.pouh{display:flex;gap:14px;align-items:center;margin:4px 0 10px}
+.pouh .ppic{flex:none;width:104px;height:104px}
+.pouh h2{margin:0}.pouh .note{margin:4px 0 0}
+.pchoix{margin:0 0 14px}
+.pchoix .plbl{margin:0 0 8px}
+body.phone .pchoix .rqmore{margin-top:8px}
+body.phone [data-prform] .f{min-height:48px}
+body.phone .pchoix .rqp{max-width:100%;text-align:left}
+.pchoix .rqp small{font-weight:400;color:var(--mute)}
+.pchoix .rqp i{flex:none}
+/* photos à ranger : un rappel, pas une alerte */
+.plate.ptri{border-color:var(--field);background:var(--soft)}
+.plate.ptri .ptrn{margin:0;font-size:inherit}
+.pattn{margin:4px 0}
+/* photo gardée sur le téléphone, pas encore en ligne : pointillés et pastille, jamais la seule couleur */
+.ppic{position:relative}
+.ppic.att{outline:2px dashed var(--ink);outline-offset:-2px}
+.ppic.att::after{content:'En attente';position:absolute;left:4px;right:4px;bottom:4px;border-radius:6px;background:var(--ink);color:var(--paper);font-size:12px;font-weight:700;line-height:1.6}
+/* ordinateur : photos prises hors d'une tâche */
+.pprises{margin:12px 0;border:1.5px solid var(--field);border-radius:12px;padding:0 14px}
+.pprises summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.pprises[open]{padding-bottom:10px}
+
+/* Q46 · calques du plan, au-dessus de la phrase « Lecture seule » */
+.pcalq{margin:0 0 8px}
+.pcalq button{font-size:15px;padding:0 4px}
+.pcalq:empty{display:none}
+.pleg3 summary{min-height:48px;display:flex;align-items:center;gap:5px;font-size:14px;cursor:pointer;list-style:none}
+.pleg3 summary::-webkit-details-marker{display:none}
+.pleg3 summary span{margin-left:auto;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.pleg3[open]{max-height:28vh;overflow:auto}
+.pleg3 ul{list-style:none;margin:0 0 8px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;font-size:14px}
+.pleg3 li{display:flex;align-items:center;gap:8px;min-height:28px}
+.pleg3 li svg{flex:none}
+.pleg3 li b{margin-left:auto}
+.pleg3 li i{flex:none;width:16px;height:5px;border-radius:3px;background:var(--c)}
