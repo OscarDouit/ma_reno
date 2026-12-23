@@ -249,6 +249,21 @@ test('Q8 : « Chantier terminé » seulement quand toutes les tâches le sont', 
   await expect(titre).toHaveText('Chantier terminé');
 });
 
+test('Q6 : une liste ouverte garde son choix quand l\'autre personne modifie la tâche', async ({ base, browser }) => {
+  const page = await (await base.contexte(browser, 'proprietaire', { viewport: { width: 1440, height: 900 } })).newPage();
+  await page.goto(base.url);
+  await page.click('nav [data-go=planning]');
+  await page.click('.gtr[data-task="t-peint"]');
+  await page.locator('label:has([data-f=lot]) button.sx').click();
+  await expect(page.locator('.pmenu')).toBeVisible();
+  await base.ecrire('coproprietaire', 'tasks', 't-peint', { ...(await base.doc('tasks', 't-peint')), w: 5 });
+  await page.waitForTimeout(1500);
+  await page.locator('.pmenu .pmo', { hasText: 'Plomberie' }).click();
+  await expect(page.locator('label:has([data-f=lot]) button.sx')).toBeFocused();
+  await expect.poll(async () => await base.doc('tasks', 't-peint')).toMatchObject({ lot: 'plomb', w: 5 });
+  await expect(page.locator('[data-f=w]')).toHaveValue('5');
+});
+
 test.describe('Q43a : ce que la base refuse est grisé', () => {
   const ouvrir = async (base: any, browser: any, compte: 'artisan' | 'lecteur' | 'coproprietaire') => {
     const page: Page = await (await base.contexte(browser, compte, { viewport: { width: 1440, height: 900 } })).newPage();

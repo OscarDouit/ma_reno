@@ -300,12 +300,13 @@ const RO_OFF='[data-f],[data-rf],[data-mf],[data-lf],[data-of],[data-df],[data-c
    - jamais pendant la frappe, ni entre l'appui et le relâchement (le clic serait perdu) ;
    - après un champ validé, on attend que le focus soit arrivé au champ suivant, puis on le lui rend après le dessin ;
    - champ simplement occupé, sans frappe : on redessine (un changement de l'autre personne se voit) et on rend le focus ;
+   - liste déroulante ouverte : on attend le choix, qui serait perdu ;
    - champ atteint à la souris ou au doigt : on attend qu'il soit quitté, pour ne pas déplacer le curseur ni fermer le clavier. */
 V.sheetDirty=false;V.sheetPress=false;
 V.chg=false;V.force=false;V.typing=null;V.ptr=false;V.added=null;
 let VK='';const vkey=()=>JSON.stringify([S.v,S.mode,S.layer]);
 const isField=a=>!!a&&$('#sheet').contains(a)&&a.matches('input,textarea,select');
-const hold=()=>{const a=document.activeElement;return isField(a)&&(V.typing===a||V.ptr||matchMedia('(pointer:coarse)').matches)};
+const hold=()=>{const a=document.activeElement;return !!document.querySelector('.pk.open,body>.pmenu')||isField(a)&&(V.typing===a||V.ptr||matchMedia('(pointer:coarse)').matches)};
 function settle(){V.chg=false;if(!V.sheetDirty||V.sheetPress||!V.force&&hold())return;sheet()}
 export function sheet(){
  const same=VK===vkey(),a=document.activeElement;
@@ -336,6 +337,8 @@ function initTyping(){
    if(!S.phone){const k=mark($('#sc'),el);setTimeout(()=>{if(document.activeElement&&document.activeElement!==document.body)return;refocus($('#sc'),k);const a=document.activeElement;
     if(S.mode==='plan'&&!widePage()&&isField(a)){const l=a.closest('label')||a.parentElement;l.tabIndex=-1;l.focus({preventScroll:true})}},1)}}
   else if(el.type==='date'&&!['Tab','Escape','Enter'].includes(e.key)&&!el.disabled)DK=V.typing=el},true);
+ // liste refermée ou champ quitté : le dessin en attente peut se faire
+ document.addEventListener('focusin',()=>{if(V.sheetDirty)setTimeout(settle,0)});
  document.addEventListener('focusout',e=>{if(DK&&e.target===DK)sendDate();if(V.typing===e.target)V.typing=null},true);
  addEventListener('pagehide',sendDate);document.addEventListener('visibilitychange',()=>{if(document.hidden)sendDate()});
 }
