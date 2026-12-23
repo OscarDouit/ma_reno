@@ -49,7 +49,7 @@ test('Q48 : l’accueil ne télécharge ni la 3D ni les outils PDF', async ({ pa
   const html = await (await page.goto('/'))!.text();
   await page.locator('.gate').first().waitFor();
   await page.waitForTimeout(3000);
-  expect(L.filter((u) => /trois-lib|\/pdf\//.test(u))).toEqual([]);
+  expect(L.filter((u) => /trois-lib|dossier-lib|\/pdf\//.test(u))).toEqual([]);
   // tout ce que la page demande avant de pouvoir démarrer
   const js = [...html.matchAll(/(?:src|href)="([^"]+\.js)"/g)].map((m) => m[1]);
   const ko = (await Promise.all(js.map(async (u) => gzipSync(await (await page.request.get(u)).body()).length))).reduce((a, b) => a + b, 0) / 1000;
@@ -121,6 +121,21 @@ test('Q48 : le code QR se dessine quand on l’ouvre', async ({ page }) => {
   await page.evaluate(() => { const a = (window as any).__app; a.state.S.v = { k: 'pbig' }; a.panels.sheet(); });
   await page.locator('.pqr summary').click();
   await expect(page.locator('.pqrc svg')).toBeVisible();
+});
+
+test('Q48 : le Dossier et les plans en PDF se chargent à l’ouverture ; un échec se réessaie', async ({ page }) => {
+  const L = demandes(page);
+  await page.route('**/dossier-lib-*.js', (r) => r.abort());
+  await surPlan(page);
+  await page.evaluate(() => { const a = (window as any).__app; a.state.S.v = { k: 'print' }; a.panels.sheet(); });
+  const re = page.locator('#sheet').getByRole('button', { name: 'Réessayer' });
+  await expect(re).toBeVisible();
+  await page.unroute('**/dossier-lib-*.js');
+  await re.click();
+  await expect(page.locator('#sheet [data-pdf]')).toBeVisible();
+  await page.click('nav [data-go=dossier]');
+  await expect(page.locator('.dosc').first()).toBeVisible();
+  expect(L.filter((u) => /dossier-lib/.test(u)).length).toBeGreaterThan(1);
 });
 
 test('Q68 : la vue 3D a un nom, se tourne et se zoome aux boutons et au clavier', async ({ page }) => {

@@ -48,7 +48,6 @@ import * as items from './app/items';
 import * as struct from './app/struct';
 import * as rules from './app/rules';
 import * as rooms from './app/rooms';
-import * as print from './app/print';
 import * as site from './app/site';
 import * as qty from './app/qty';
 import * as pay from './app/pay';
@@ -58,23 +57,18 @@ import * as phase from './app/phase';
 import * as display from './app/display';
 import * as wf from './app/wf';
 import * as sx from './app/sx';
-import * as dossier from './app/dossier';
+import * as dossierVue from './app/dossier-vue';
 import * as menuis from './app/menuis';
-import * as cerfa from './app/cerfa';
 import * as photos from './app/photos';
-import * as insert from './app/insert';
 import * as roofui from './app/roofui';
 import * as roof from './app/roof';
-import * as aspect from './app/aspect';
-import * as notice from './app/notice';
-import * as derog from './app/derog';
 import * as facade from './app/facade';
 import * as finish from './app/finish';
 import * as walk from './app/walk';
 import * as diag from './app/diag';
 
 setAssetListener(() => save.schedule());
-for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, print, site, qty, pay, guides, select, phase, display, wf, sx, dossier, menuis, cerfa, photos, insert, notice, derog, facade, finish, walk, hint, diag, aspect, roofui, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
+for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, site, qty, pay, guides, select, phase, display, wf, sx, dossierVue, menuis, photos, facade, finish, walk, hint, diag, roofui, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
 start();
 
 // Application installable et utilisable hors ligne (service worker généré au build).

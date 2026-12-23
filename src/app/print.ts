@@ -618,8 +618,7 @@ function setOpt(patch) { const M = meta(); commit('', () => put('meta', { ...M, 
 
 export function init() {
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-pdf],[data-plv],[data-pzoom],[data-pvx],[data-gopdf]'); if (!b) return; const d = b.dataset;
-    if (d.gopdf !== undefined) { S.v = { k: 'print' }; import('./panels').then(m => m.sheet()); return }
+    const b = e.target.closest('[data-pdf],[data-plv],[data-pzoom],[data-pvx]'); if (!b) return; const d = b.dataset;
     if (d.pdf !== undefined) { downloadPdf().catch(err => { console.error(err); toast(echecPdf(), false) }); return }
     if (d.pvx !== undefined) { document.querySelector('.pvo')?.remove(); return }
     if (d.pzoom !== undefined) { const { svgs } = pages(); const v = document.createElement('div'); v.className = 'pvo'; v.innerHTML = `<button class="b pvx" data-pvx>Fermer</button>${svgs.map(s => `<div class="pvp">${s}</div>`).join('')}`; document.body.append(v); return }

@@ -3,9 +3,8 @@
 import { mode } from '../account/session';
 import { facBlock } from './facade';
 import { vRoofEd } from './roofui';
-import { vDossier } from './dossier';
+import { prechargerDossier, vDossier, vPrint } from './dossier-vue';
 import { vBoard, vWfCfg, tickets, isDone, stepOf, steps, typeOf } from './wf';
-import { vPrint } from './print';
 import { vSite } from './site';
 import { qtyBlock, vQty } from './qty';
 import { budgetBlocks, restNote, retained, taskBlocks } from './pay';
@@ -261,6 +260,7 @@ export function vBudget(){const M=meta(),{tb,ts}=totals(),mg=Math.round(tb*(+M.m
 
 function drawSheet(){
  const sc=$('#sc');if(!S.ready){sc.innerHTML='<div class="skel" aria-hidden="true"><i style="width:30%"></i><i class="skt" style="width:70%"></i><i style="width:85%"></i><i style="width:60%"></i><i class="skb"></i><i class="skb"></i></div>';return}
+ prechargerDossier();
  const v=S.v;let h;const WP=widePage(v);$('#app').classList.toggle('dos',v.k==='dossier'||WP);$('#app').classList.toggle('wide',WP);
  {const ph=phoneSheet(v);if(ph!=null){sc.innerHTML=banner()+ph;$('#bname').textContent=meta().name||'Ma maison';afterPhoneSheet();return}}
  if(!levels().length&&v.k!=='planning'&&v.k!=='budget')h=vStart();
