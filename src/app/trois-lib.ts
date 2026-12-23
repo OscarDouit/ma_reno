@@ -4,7 +4,7 @@ export {
   CylinderGeometry, DirectionalLight, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, FrontSide, Group, HemisphereLight,
   InstancedMesh, LineBasicMaterial, LineSegments, LinearSRGBColorSpace, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   MOUSE, Object3D, OrthographicCamera, PCFShadowMap, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, PointLight, Quaternion,
-  Raycaster, RectAreaLight, RepeatWrapping, Scene, Shape, ShapeGeometry, ShapeUtils, SphereGeometry, SRGBColorSpace,
+  Raycaster, RectAreaLight, RepeatWrapping, Scene, Shape, ShapeGeometry, ShapeUtils, SphereGeometry, Spherical, SRGBColorSpace,
   TextureLoader, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 export { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';

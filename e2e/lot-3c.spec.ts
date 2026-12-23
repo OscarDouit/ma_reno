@@ -74,6 +74,7 @@ test('Q48 : la visite demandée depuis le plan attend la 3D', async ({ page }) =
   await surPlan(page);
   await page.evaluate(() => { const b = document.createElement('button'); b.dataset.walk = ''; document.body.append(b); b.click(); });
   await page.waitForFunction(() => (window as any).__app.state.S.walk && document.getElementById('busy')?.hidden, null, { timeout: 30_000 });
+  await expect(page.locator('#three canvas')).toHaveAttribute('aria-label', /^Visite de la maison en 3D : /);
   expect(errs).toEqual([]);
 });
 
@@ -120,4 +121,40 @@ test('Q48 : le code QR se dessine quand on l’ouvre', async ({ page }) => {
   await page.evaluate(() => { const a = (window as any).__app; a.state.S.v = { k: 'pbig' }; a.panels.sheet(); });
   await page.locator('.pqr summary').click();
   await expect(page.locator('.pqrc svg')).toBeVisible();
+});
+
+test('Q68 : la vue 3D a un nom, se tourne et se zoome aux boutons et au clavier', async ({ page }) => {
+  const errs = erreurs(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await surPlan(page);
+  await page.click('nav [data-go=maison]');
+  await prete3d(page);
+  const vue = page.getByRole('img', { name: 'Maison en 3D : 1 niveau, 2 pièces, 1 en travaux' });
+  await expect(vue).toBeVisible();
+  const cam = () => page.evaluate(() => { const { cam, ctl } = (window as any).__app.scene3d.G3, p = cam.position, t = ctl.target; return { a: Math.atan2(p.x - t.x, p.z - t.z), h: p.y - t.y, d: p.distanceTo(t) }; });
+  const c0 = await cam();
+  await page.getByRole('button', { name: 'Tourner la vue vers la droite' }).click();
+  const c1 = await cam();
+  expect(c1.a - c0.a).toBeCloseTo(Math.PI / 6, 2);
+  expect(c1.d).toBeCloseTo(c0.d, 2);
+  await page.getByRole('button', { name: 'Zoomer', exact: true }).click();
+  expect((await cam()).d).toBeLessThan(c0.d * 0.8);
+  await page.getByRole('button', { name: 'Voir toute la maison' }).click();
+  const c2 = await cam();
+  expect(c2.a).toBeCloseTo(c0.a, 2);
+  expect(c2.d).toBeCloseTo(c0.d, 2);
+  // au clavier, la vue ayant le focus
+  await vue.focus();
+  await page.keyboard.press('ArrowLeft');
+  expect((await cam()).a - c0.a).toBeCloseTo(-Math.PI / 6, 2);
+  await page.keyboard.press('ArrowUp');
+  expect((await cam()).h).toBeGreaterThan(c0.h + 0.5);
+  await page.keyboard.press('-');
+  expect((await cam()).d).toBeGreaterThan(c0.d * 1.2);
+  for (let i = 0; i < 40; i++) await page.keyboard.press('+');
+  const pres = await cam();
+  expect(pres.d).toBeGreaterThan(1.9);
+  await page.keyboard.press('Home');
+  expect((await cam()).d).toBeCloseTo(c0.d, 2);
+  expect(errs).toEqual([]);
 });

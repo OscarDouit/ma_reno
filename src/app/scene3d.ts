@@ -3,14 +3,14 @@
 import { area, roomCat, roomWork } from './derive';
 import { EK, cdevs, devs, fr, live, roomAt, tab } from './elec';
 import { back, emptyUI, pl, renderAll, sheet } from './panels';
-import { drawPlan } from './plan';
+import { calm, drawPlan } from './plan';
 import { PK, pCalc, pNet, plive } from './plomb';
 import { $, C, S, elevs, esc, levels, lvlName, r3, rlabel, roomsOf, rroom } from './state';
 import { MQ, THREE, load3, pret3 } from './trois';
 import { busy } from './loader';
 import { toolsUI } from './tools';
 import { V } from './vars';
-import { stop3 } from './move3';
+import { play3, stop3 } from './move3';
 import { roofOnce, roofDrawn } from './roof';
 
 export const G3={ok:true};
@@ -146,7 +146,24 @@ export function build3(fit){return roofOnce(()=>{
  // Première 3D sans toiture dessinée : toit masqué, on voit les pièces (audit passe 2, N20) ; le bouton Toit le remet
  if(!roofInit){roofInit=true;if(!roofDrawn()&&S.roof){S.roof=false;queueMicrotask(()=>import('./tools').then(m=>m.toolsUI()))}}
  if(!G3.r||S.mode!=='3d')return;
- MQ.construire(fit)})}
+ MQ.construire(fit);nommer3()})}
+/** Nom de la vue 3D pour un lecteur d'écran : ce qu'elle montre, et les touches (audit passe 4, Q68). */
+const plu=(n,un,des)=>n+' '+(n>1?des:un);
+function nommer3(){const cv=G3.r.domElement;if(cv.parentElement!==$('#three')||G3.hold&&!S.walk)return;
+ const L=visLevels(),R=L.flatMap(l=>roomsOf(l.id)).filter(r=>r.type!=='exterieur'),n=k=>R.filter(r=>roomCat(r)===k).length,d=n('doing'),t=n('todo'),r=S.walk&&C.rooms[S.walk.rid];
+ cv.setAttribute('role','img');cv.tabIndex=0;
+ cv.setAttribute('aria-label',r?`Visite de la maison en 3D : ${r.n}`:`Maison en 3D : ${plu(L.length,'niveau','niveaux')}, ${plu(R.length,'pièce','pièces')}${d?`, ${d} en travaux`:''}${t?`, ${d?t:plu(t,'pièce','pièces')} avec des travaux à venir`:''}`);
+ cv.setAttribute('aria-description',r?'Flèches pour avancer et se décaler, plus et moins pour zoomer, Échap pour quitter la visite.':'Flèches pour tourner et incliner la vue, plus et moins pour zoomer, Origine pour voir toute la maison.')}
+/** Tourne (da), incline (dp) et rapproche (z) la vue autour de la maison, dans les limites de la souris ; doux : avec une transition. */
+export function turn3(da,dp,z,doux=true){if(!G3.r||S.walk||S.mode!=='3d')return;stop3();
+ const c=G3.ctl,cam=G3.cam,pos=cam.position.clone(),tgt=c.target.clone(),s=new THREE.Spherical().setFromVector3(pos.clone().sub(tgt));
+ s.theta+=da;s.phi=Math.max(c.minPolarAngle,Math.min(c.maxPolarAngle,s.phi+dp));s.radius=Math.max(c.minDistance,Math.min(c.maxDistance,s.radius*z));
+ cam.position.setFromSpherical(s).add(tgt);G3.hold=true;try{c.update()}finally{G3.hold=false}
+ if(doux&&!calm())play3(G3,{pos,tgt},[],0,render3,shadows3);else render3()}
+/** Boutons de la vue (tools.ts) et touches : même effet. */
+const V3D={left:[-Math.PI/6,0,1],right:[Math.PI/6,0,1],up:[0,-Math.PI/18,1],down:[0,Math.PI/18,1],in:[0,0,1/1.3],out:[0,0,1.3]};
+export function view3(k,doux){if(k==='fit')build3(true);else turn3(...V3D[k],doux)}
+const KEY3={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down','+':'in','=':'in','-':'out',Home:'fit'};
 /** Vue de dessus : caméra à la verticale, nord en haut comme sur le plan (pas de perspective : un carré reste carré). */
 export function render3(){if(!G3.r||S.mode!=='3d'||G3.hold)return;faceMarks();markShadows();G3.r.render(G3.sc,G3.cam);labels3();REST.f?.()}
 /** Prévenu après chaque image : la visite se prépare quand la 3D ne bouge plus (walk.ts). G3.hold : construire sans dessiner. */
@@ -177,6 +194,7 @@ export function selectRoom(id){if(!C.rooms[id])return;S.sel=id;S.selO=null;S.v={
  if(S.mode==='3d')build3();else drawPlan();sheet();$('#sheet').scrollTop=0}
 
 export function init(){
+$('#three').addEventListener('keydown',e=>{const k=KEY3[e.key];if(!k||S.walk||e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();e.stopPropagation();view3(k,!e.repeat)});
 $('#labels').addEventListener('click',e=>{const b=e.target.closest('[data-lab]');if(b)selectRoom(b.dataset.lab)});
 const encore=()=>{if(!G3.net)return;G3.net=false;if(S.mode==='3d')renderAll(true)};
 document.addEventListener('click',e=>{if(e.target.closest('[data-re3]'))encore()});addEventListener('online',encore);
