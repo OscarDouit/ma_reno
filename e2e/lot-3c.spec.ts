@@ -118,7 +118,12 @@ test('Q48 : le code QR se dessine quand on l’ouvre', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?m=exemple&debug&appareil=telephone');
   await page.waitForFunction(() => (window as any).__app?.state.S.ready);
-  await page.evaluate(() => { const a = (window as any).__app; a.state.S.v = { k: 'pbig' }; a.panels.sheet(); });
+  // la fin de l'ouverture peut encore choisir la première vue : on redemande la nôtre jusqu'à ce qu'elle tienne
+  await expect(async () => {
+    await page.evaluate(() => { const a = (window as any).__app; a.state.S.v = { k: 'pbig' }; a.panels.sheet(); });
+    await page.waitForTimeout(300);
+    await expect(page.locator('.pqr summary')).toBeVisible({ timeout: 200 });
+  }).toPass({ timeout: 20_000 });
   await page.locator('.pqr summary').click();
   await expect(page.locator('.pqrc svg')).toBeVisible();
 });
