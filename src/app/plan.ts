@@ -5,7 +5,7 @@ import { show } from './display';
 import { newPh, phaseSvg } from './phase';
 import { assetSrc } from '../platform/platform';
 import { area } from './derive';
-import { bodySvg, opBand } from './thick';
+import { bodySvg, opBand, wallModel } from './thick';
 import { iDragEnd, iDragMove, iDragStart, itemsSvg, placeItem, hoverItem } from './items';
 import { structClick, structHover } from './struct';
 import { checkSvg, openRule } from './rules';
@@ -14,7 +14,7 @@ import { OK, nearWall, opGeo, opSvg, opens, placeOpen } from './openings';
 import { renderAll, sheet } from './panels';
 import { DC, NET, PL, dKind, dList, dPos, dSvg, pipesSvg, placeP } from './plomb';
 import { TYPES } from './ref';
-import { commit, put, toast } from './save';
+import { commit, hist, put, toast, undo } from './save';
 import { $, C, S, esc, isPoly, levels, m2, mm, r3, rlabel, roomsOf, rpts, rroom, snap, uid } from './state';
 /** Forme d'une pièce en SVG (rectangle ou contour libre). */
 export const shapeSvg=(r,at)=>isPoly(r)?`<polygon points="${rpts(r).map(p=>p.join(',')).join(' ')}" ${at}/>`:`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" ${at}/>`;
@@ -26,7 +26,7 @@ import { boxPick, emptyMulti, multiSvg, setMulti, toggleMulti } from './select';
 import { V } from './vars';
 import { askRoom } from './roomask';
 import { measPrevSvg } from './measfx';
-import { askOverlap, overlapSvg, overlaps } from './overlap';
+import { askOverlap, overlapSvg, overlaps, slideOut, snapOut } from './overlap';
 import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideSvg, sideDragMove, sideDragEnd, wallSide } from './walls';
 
 V.drag=null,V.vbP=[-2,-2,16,12];export const Z={k:1,cx:0,cy:0,free:false},PTR=new Map();V.pinch=null,V.space=false,V.overPlan=false;export const ZMIN=.25,ZMAX=40;
@@ -155,7 +155,20 @@ export function drawPlan(){
  if(!EL)o+=wallPreview(u);
  if(!EL)o+=(show('reperes')?guidesSvg(cur.id,u,V.vbP):'')+(show('cotes')?dimsSvg(cur.id,u):'')+multiSvg(cur.id,u)+alignSvg(u,V.vbP);
  svg.innerHTML=o;
+ wallsNote(cur.id);
 }
+/** Murs impossibles à calculer (audit passe 4, Q1) : les pièces restent dessinées, on le dit et on propose d'annuler. */
+function wallsNote(lid){let p=$('#wfail');if(V.drag)return;if(!wallModel(lid).failed){p?.remove();return}
+ const can=hist.length>0&&!S.ro;if(p&&p.dataset.can===String(can))return;p?.remove();
+ p=document.createElement('div');p.id='wfail';p.className='ovpop';p.dataset.can=can;p.setAttribute('role','alert');
+ p.innerHTML=`<p><b>Les murs de ce niveau ne peuvent pas être calculés.</b> Vos pièces sont toujours là, dessinées sans épaisseur de mur. ${can?'La dernière modification est sans doute en cause.':S.ro?'':'Déplacez ou redimensionnez la dernière pièce modifiée pour les retrouver.'}</p>${can?'<div class="ovb"><button class="b p">Annuler la dernière modification</button></div>':''}`;
+ const st=$('#stage').getBoundingClientRect();p.style.left=st.left+st.width/2+'px';p.style.top=st.top+70+'px';
+ p.querySelector('button')?.addEventListener('click',undo);$('#stage').append(p)}
+/** Pièce déplacée ou agrandie sur une voisine : le geste est déjà enregistré ; la réponse le complète, dans la même annulation (audit passe 4, Q1). */
+function askMoved(r,mode){const h=hist[hist.length-1];
+ askOverlap(r,q=>{const c=C.rooms[r.id];if(!c)return;commit('',()=>put('rooms',{...c,x:q.x,y:q.y,w:q.w,d:q.d,...(q.okOver?{okOver:true}:{})}));
+   if(hist[hist.length-2]===h)h.push(...hist.pop())},
+  ()=>{if(hist[hist.length-1]===h)undo()},{fix:mode==='move'?slideOut(r):snapOut(r),later:true})}
 /** Mètres par pixel écran. */
 export const pu=()=>V.vbP[2]/Math.max(1,$('#stage').clientWidth);
 export function pt(e){const svg=$('#plan'),p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return{x:q.x,y:q.y}}
@@ -176,7 +189,7 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=nu
     holdView(R);S.sel=id;S.v={k:'room',id};commit('',()=>put('rooms',R));askRoom(id)};
    const r={...d.r,ph:newPh()};delete r.id;
    if(overlaps({...r,id:'_new'}).length){V.ovPend={...r,id:'_new'};askOverlap({...r,id:'_new'},q=>{V.ovPend=null;const z={...q};delete z.id;make(z)},()=>{V.ovPend=null;drawPlan()});drawPlan()}else make(r)}else drawPlan()}
- else{const ch=['x','y','w','d'].some(k=>d.r[k]!==d.o[k]);if(ch&&C.rooms[d.id])commit(d.mode==='move'?'Pièce déplacée':'Pièce redimensionnée',()=>put('rooms',{...C.rooms[d.id],x:d.r.x,y:d.r.y,w:d.r.w,d:d.r.d}));else renderAll()}}
+ else{const ch=['x','y','w','d'].some(k=>d.r[k]!==d.o[k]);if(ch&&C.rooms[d.id]){const r={...C.rooms[d.id],x:d.r.x,y:d.r.y,w:d.r.w,d:d.r.d},ask=!r.okOver&&overlaps(r).length>0;commit(ask?'':d.mode==='move'?'Pièce déplacée':'Pièce redimensionnée',()=>put('rooms',r));if(ask)askMoved(r,d.mode)}else renderAll()}}
 export const pUp=e=>{PTR.delete(e.pointerId);if(V.pinch){if(PTR.size<2)V.pinch=null;if(!PTR.size)toolsUI();return}endDrag()};
 
 export function init(){
