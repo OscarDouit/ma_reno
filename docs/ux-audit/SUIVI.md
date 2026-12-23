@@ -149,7 +149,7 @@ Quatrième passe d'audit (23 décembre 2026, commit audité 13703f5) : `passe-4/
 | Q45 | Téléphone : une photo exige une tâche, et aucune tâche ne se crée | Important | M | 4 | fait (e73f79a). Limite : la pastille d'enregistrement ne compte pas les photos en attente |
 | Q46 | Pas de plan électrique ni de plomberie sur téléphone | Important | M | 4 | fait (ef44404), en lecture seule |
 | Q47 | Déplacer la vue ou survoler avec un outil redessine tout le plan | Important | M | 4 | à faire |
-| Q48 | L'accueil télécharge toute la 3D et les outils PDF | Important | M | 4 | à faire |
+| Q48 | L'accueil télécharge toute la 3D et les outils PDF | Important | M | 4 | fait (221a9c5, ad8f2c6) : 323 Ko au démarrage. Limite : hors ligne, un PDF demande d'en avoir déjà créé un en ligne sur cet appareil |
 | Q49 | Pas de relevé guidé de la maison au téléphone | Important | L | 5 | à faire |
 | Q50 | Dossier : des affirmations sans données (« Détecté… », toiture inventée, réponses déjà remplies) | Confort | S | 3 | fait (3855185, voir P11) |
 | Q51 | La surface d'une pièce change quand on dessine la voisine, sans explication | Confort | S | 3 | fait (3855185, 4b6bb20) |
@@ -169,7 +169,7 @@ Quatrième passe d'audit (23 décembre 2026, commit audité 13703f5) : `passe-4/
 | Q65 | Téléphone : petites cibles et montants collés au bouton | Confort | S | 3 | fait (f121143) |
 | Q66 | Dossier : planches non agrandissables au clavier, étapes sans nom, pas de remplissage automatique | Confort | S | 3 | fait (ec48fb3) |
 | Q67 | Même titre de page partout, pas de lien d'évitement | Confort | S | 3 | à faire |
-| Q68 | 3D sans nom, rotation et zoom impossibles au clavier | Confort | M | 4 | à faire |
+| Q68 | 3D sans nom, rotation et zoom impossibles au clavier | Confort | M | 4 | fait (d15734a) |
 | Q69 | « Ajouter une pièce » : le focus sort de la fenêtre, l'erreur n'est pas reliée au champ | Confort | S | 3 | fait (015fc76) |
 | Q70 | Petits écarts ARIA, tableaux et listes | Confort | S | 3 | à faire |
 | Q71 | Un toit à deux pans s'appelle « Pan de toit » | Confort | S | 3 | à faire |
