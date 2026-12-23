@@ -264,3 +264,23 @@ for (const width of [1280, 1440, 1920]) {
     await page.close();
   });
 }
+
+test('petit écran, version complète : choix du mur, longueur et message ne se couvrent pas', async ({ browser }) => {
+  for (const viewport of [{ width: 390, height: 664 }, { width: 800, height: 900 }]) {
+    const page = await browser.newPage({ viewport });
+    await exemple(page);
+    await page.click('nav [data-go=plan]');
+    await page.waitForTimeout(400);
+    await page.click('#tools [data-tool=wall]');
+    const r = (await page.locator('#plan').boundingBox())!;
+    await page.mouse.click(r.x + r.width * 0.6, r.y + r.height * 0.45);
+    const Q = '#tools .wk button, #tools .wk input';
+    await expect(page.locator('#tools [data-wlen]')).toBeVisible();
+    expect(await page.evaluate(couverts, Q), `mur commencé, ${viewport.width} px`).toEqual([]);
+    await page.mouse.click(r.x + r.width * 0.75, r.y + r.height * 0.45);
+    await expect(page.locator('#toast')).toHaveClass(/\bon\b/);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(couverts, Q), `message affiché, ${viewport.width} px`).toEqual([]);
+    await page.close();
+  }
+});

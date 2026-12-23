@@ -52,3 +52,13 @@ button:not(:disabled):active,a.b:active,label.b:active,summary:active{translate:
 
 /* Q57 : sur une page pleine largeur, un bouton large suit les marges de la page (les marges automatiques n'agissent pas sur un bouton en ligne) */
 .app.wide #sc>.b.w{display:block}
+
+/* Q15 avec Q16 : sur téléphone (version complète), les choix du mur sont en haut du plan : le message passe dessous. Entre 761 et 860 px, ils sont au-dessus de la barre du bas et l'aide au-dessus d'eux. */
+@media(max-width:760px){
+ .okp.wk{flex-wrap:wrap!important}
+ .okp.wk .wsw,.okp.wk:has(.wlen) .tip{display:none}
+ .okp.wk button{padding:0 9px;font-size:14px}
+ .okp.wk .wlen{padding:0 4px;margin-left:2px}.okp.wk .wlen input{width:60px}
+ body:not(.phone):has(.tz-okp .wk) #toast{top:calc(env(safe-area-inset-top,0px) + 114px + var(--okh,0px));left:112px;max-width:calc(100vw - 120px)}
+}
+@media(min-width:761px) and (max-width:860px){.tz-okp{bottom:100px}.stage:not(.d3) .hint{bottom:calc(88px + var(--okh,0px))}}
