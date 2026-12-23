@@ -108,3 +108,23 @@ for (const [cote, f] of Object.entries({ haut: { dir: 'h', x: 4.5, y: 0 }, bas: 
     expect(r.x).toBeGreaterThan(.4); expect(r.x).toBeLessThan(5.6); expect(r.z).toBeGreaterThan(.4); expect(r.z).toBeLessThan(3.6);
     expect(errs).toEqual([]);
   });
+
+test('Q76 : la visite est préparée pendant que la 3D est au repos', async ({ page }) => {
+  const errs = erreurs(page);
+  await prete(page, '/?m=exemple&debug');
+  await en3d(page);
+  await compter(page);
+  await page.waitForFunction(() => (window as any).__app.scene3d.G3.prep, null, { timeout: 20_000 });
+  // la préparation ne dessine rien et ne change pas la vue
+  expect((await compte(page)).images).toBe(0);
+  expect(await memesOmbres(page)).toBe(true);
+  await compter(page);
+  const avant = await page.evaluate(() => (window as any).__app.scene3d.G3.r.info.programs.length);
+  await page.evaluate(() => { const b = document.createElement('button'); b.dataset.walk = ''; document.body.append(b); b.click(); });
+  await page.waitForFunction(() => (window as any).__app.state.S.walk && document.getElementById('busy')?.hidden);
+  const apres = await page.evaluate(() => (window as any).__app.scene3d.G3.r.info.programs.length);
+  expect(apres - avant).toBeLessThanOrEqual(1);
+  // une seule image dessinée à l'entrée, déjà au bon endroit
+  expect((await compte(page)).images).toBe(1);
+  expect(errs).toEqual([]);
+});

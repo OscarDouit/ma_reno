@@ -377,7 +377,7 @@ function slab(sd,t,h,y0,yc,m,rid){if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UB
 /** Texture de couverture dessinée (canvas) : rangs d'ardoises ou de tuiles selon la forme, joints du zinc, nervures du bac acier…
    Renvoie { m (matériau), W, H (taille d'un motif en mètres) }. */
 const RTX={};
-function roofTex(k,col){const key=k+col;if(RTX[key])return RTX[key];
+export function roofTex(k,col){const key=k+col;if(RTX[key])return RTX[key];
  const fam=/^ard/.test(k)?'ard':/^tuilep/.test(k)?'plate':k==='tcanal'?'canal':/^t/.test(k)?'meca':k;
  const D={ard:[.25,.16,4,6],plate:[k==='tuilepg'?.22:.17,k==='tuilepg'?.14:.1,5,8],canal:[.2,.38,5,3],meca:[.22,.34,5,3],zinc:[.5,1,2,1],bac:[.25,1,4,1],chaume:[1,1,1,1],vegetal:[1,1,1,1],membrane:[1,1,1,1]}[fam]||[1,1,1,1];
  const [cw,rh,nc,nr]=D,W=cw*nc,H=rh*nr;
@@ -497,7 +497,9 @@ function buildAll(fit){
  render3();
 }
 /** Vue de dessus : caméra à la verticale, nord en haut comme sur le plan (pas de perspective : un carré reste carré). */
-export function render3(){if(!G3.r||S.mode!=='3d')return;faceMarks();markShadows();G3.r.render(G3.sc,G3.cam);labels3()}
+export function render3(){if(!G3.r||S.mode!=='3d'||G3.hold)return;faceMarks();markShadows();G3.r.render(G3.sc,G3.cam);labels3();REST.f?.()}
+/** Prévenu après chaque image : la visite se prépare quand la 3D ne bouge plus (walk.ts). G3.hold : construire sans dessiner. */
+export const REST={f:null};
 /** Les ombres seront recalculées à la prochaine image. */
 export function shadows3(){if(G3.r)G3.r.shadowMap.needsUpdate=true}
 /** Les panneaux et fanions tournent avec la caméra, donc leur ombre aussi : elle est remise à jour une fois, quand la vue s'arrête. */

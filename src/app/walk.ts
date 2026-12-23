@@ -8,7 +8,9 @@
      plafond blanc par défaut dans les pièces sans plafond choisi. */
 import * as THREE from 'three';
 import { C, S, esc, elevs, levels, roomsOf, rlabel, inRoom, rpts } from './state';
-import { G3, build3, render3, roomOf, mat, rwBasis } from './scene3d';
+import { G3, N3, REST, build3, render3, roofTex, roomOf, mat, rwBasis } from './scene3d';
+import { facNow, facTex } from './facade';
+import { finMat, finNow } from './finish';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import { pill } from './phase';
 import { OK, opens, wallSide } from './openings';
@@ -111,7 +113,7 @@ export function enterWalk(rid) {
   if (!G3.r) return;
   if (!S.walk) {
     saved = { pos: G3.cam.position.clone(), tgt: G3.ctl.target.clone(), fov: G3.cam.fov, view3: S.view3, explode: S.explode, detail: S.detail, roof: S.roof, sel: S.sel, v: S.v };
-    S.view3 = 'all'; S.explode = false; S.detail = false; S.roof = true; S.sel = null;
+    Object.assign(S, VIEW);
     G3.ctl.enabled = false; G3.cam.fov = fovW; G3.cam.near = .05; G3.cam.updateProjectionMatrix();
     // éclairage intérieur : le ciel (sans ombre) éclaire déjà les pièces, on le baisse et on ajoute une lampe qui suit le regard
     const hemi = G3.sc.children.find(o => o.isHemisphereLight); saved.hemi = hemi && hemi.intensity; if (hemi) hemi.intensity = .32 * Math.PI;
@@ -125,7 +127,47 @@ export function enterWalk(rid) {
     import('./tools').then(m => m.toolsUI());
     help();
   }
-  build3(); walkTo(rid);
+  // une seule image, une fois la caméra dans la pièce (audit passe 4, Q76)
+  G3.hold = true; try { build3() } finally { G3.hold = false }
+  G3.grp.updateMatrixWorld(true); walkTo(rid);
+}
+// ------------------------------------------------------------------ visite préparée pendant que la 3D est au repos (audit passe 4, Q76)
+/** Réglages de la vue pendant la visite : toute la maison, toit compris. */
+const VIEW = { view3: 'all', explode: false, detail: false, roof: true, sel: null };
+const startRoom = () => S.sel && C.rooms[S.sel] ? S.sel : bigRoom();
+const idle = f => window.requestIdleCallback ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 50);
+let prepT = 0, prepN = 0;
+/** Ce dont dépendent les textures et les programmes de la visite. */
+const prepKey = rid => JSON.stringify([rid, S.phase, facNow(), Object.values(C.rooms).map(r => ['sol', 'mur', 'pla'].map(w => finNow(r, w))), opens(C.rooms[rid].lvl).length]);
+/** Textures dessinées et envoyées à la carte graphique, une par temps mort. */
+function prepSteps() {
+  const T = new Map(), add = (k, f) => T.set(k, f), up = m => { for (const t of [m && m.map, m && m.bumpMap]) if (t) G3.r.initTexture(t) };
+  const BASE = { sol: ['beton', ''], mur: ['peinture', ''], pla: ['peinture', 'blanc'] };
+  for (const l of levels()) for (const r of roomsOf(l.id)) if (r.type !== 'exterieur') for (const w of ['sol', 'mur', 'pla']) { const F = finNow(r, w); add([w, F.k, F.t].join('|'), () => up((finMat(w, F.k, F.t) || finMat(w, ...BASE[w]))?.m)) }
+  const F = facNow(); add('facade', () => up(facTex(F.k, F.t).m));
+  for (const p of roofGeomC()?.pans || []) add(p.mk + '|' + p.col, () => up(roofTex(p.mk, p.col).m));
+  return [...T.values()];
+}
+/** Programmes graphiques : la maquette de la visite, construite à part avec ses lumières, est compilée sans être dessinée. */
+function prepPrograms(rid) {
+  const g0 = { ...G3 }, s0 = Object.fromEntries(Object.keys(VIEW).map(k => [k, S[k]])), dirty = G3.r.shadowMap.needsUpdate, w0 = [wins, winRid], sc = new THREE.Scene(), grp = new THREE.Group(), dl = new THREE.DirectionalLight();
+  dl.castShadow = true; sc.add(new THREE.HemisphereLight(), dl, dl.target, new THREE.PointLight(), new THREE.AmbientLight(), grp);
+  try {
+    Object.assign(G3, { sc, grp, dl, hold: true, fitted: 1, marks: null }); Object.assign(S, VIEW, { walk: { rid } });
+    build3(); wins = []; winRid = null; daylight();
+  } finally { [wins, winRid] = w0; S.walk = null; Object.assign(S, s0); Object.assign(G3, g0, { hold: false }); G3.r.shadowMap.needsUpdate = dirty }
+  return G3.r.compileAsync(sc, G3.cam);
+}
+/** Après chaque image : si plus rien ne bouge pendant une seconde, on prépare la visite, par petits morceaux. */
+function prepare() {
+  clearTimeout(prepT); const n = ++prepN;
+  if (S.walk || N3()) return;
+  prepT = setTimeout(() => {
+    const live = () => n === prepN && S.mode === '3d' && !S.walk && !N3() && !document.hidden, rid = live() && startRoom(); if (!rid) return;
+    const key = prepKey(rid); if (G3.prep === key) return;
+    const steps = prepSteps(), next = () => idle(() => { if (!live()) return; try { const f = steps.shift(); if (f) { f(); next() } else prepPrograms(rid).then(() => { if (G3.r) G3.prep = key }) } catch (e) { console.warn('Préparation de la visite impossible', e) } });
+    next();
+  }, 1000);
 }
 export function exitWalk(rebuild = true) {
   if (!S.walk) return; S.walk = null; cancelAnimationFrame(anim);
@@ -222,6 +264,7 @@ function goTo(p) {
 }
 
 export function init() {
+  REST.f = prepare;
   let down = null, keys = new Set(), loop = null, pinch = null; const pts = new Map();
   const spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y) };
   const el = () => G3.r && G3.r.domElement;
