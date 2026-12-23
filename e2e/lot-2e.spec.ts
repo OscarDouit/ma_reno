@@ -1,5 +1,5 @@
 import type { Browser, Page } from '@playwright/test';
-import { test, expect, type Compte } from './base-simulee';
+import { test, expect, COMPTES, type Compte } from './base-simulee';
 import { contraste, erreurs, exemple } from './outils';
 
 // Lot 2E des correctifs de la passe 4 : lots enchaînés (Q20), état et retard écrits (Q26),
@@ -134,6 +134,7 @@ test('Q62 : « Non, autre dépense » ajoute une ligne ; un déjà payé sans d�
 });
 
 test('Q62 : l\'artisan note une dépense et un paiement, la base les accepte', async ({ base, browser }) => {
+  await base.sql("update public.docs set data = data || jsonb_build_object('mb', $1::text) where id = 't-peint'", [COMPTES.artisan.id]); // confiée à lui (lot 4C)
   const page = await ouvrir(base, browser, 'artisan');
   await page.click('[data-depnew]');
   await expect(page.locator('#dep-f')).toHaveCount(0);
