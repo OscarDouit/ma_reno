@@ -24,7 +24,6 @@ test('premier parcours : écran de départ, première pièce, chevauchement, Mes
   await glisser(page, 300, 300, 500, 450);
   await expect(page.locator('#rqpop')).toBeVisible();
   await page.click('[data-rq=sejour]');
-  await page.click('[data-rqok]');
   await expect(page.locator('#rqpop')).toBeHidden();
 
   // une deuxième pièce posée sur la première : on propose de la coller contre
@@ -34,7 +33,6 @@ test('premier parcours : écran de départ, première pièce, chevauchement, Mes
   await page.click('#ovpop [data-ov=fix]');
   await expect(page.locator('#rqpop')).toBeVisible();
   await page.click('[data-rq=cuisine]');
-  await page.click('[data-rqok]');
 
   // retour à Mes maisons : un seul bouton principal, titre sans cadre
   await page.click('#homeb');

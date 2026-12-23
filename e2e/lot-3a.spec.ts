@@ -160,7 +160,6 @@ test('Q24 : maison de trois pièces avec portes, fenêtre, mur et escalier, au c
     await k.type(w); await k.press('Tab'); await k.type(d); await k.press('Enter');
     await expect(page.locator('#rqpop [data-rq]').first()).toBeFocused();
     await tab(page, `[data-rq=${type}]`); await k.press('Enter');
-    if (await page.locator('[data-rqok]').isVisible().catch(() => false)) { await tab(page, '[data-rqok]'); await k.press('Enter'); }
     await expect(page.locator('#rqpop')).toHaveCount(0);
     await expect(page.locator('#plan')).toBeFocused();
   }
@@ -314,4 +313,31 @@ test('Q54 : un tracé trop petit est expliqué', async ({ page }) => {
   await tirer(page, x, y, x + 200, y + 3);
   await expect(msg(page)).toContainText('Trop petit pour une pièce');
   await expect(page.locator('#plan [data-room]')).toHaveCount(0);
+});
+
+test('Q61 : un clic sur le type valide la pièce, un nom saisi est gardé', async ({ page }) => {
+  const errs = erreurs(page);
+  await neuve(page);
+  await parCotes(page, '400', '350');
+  await expect(page.locator('[data-rqok]')).toBeHidden();
+  await page.click('[data-rq=chambre]');
+  await expect(page.locator('#rqpop')).toHaveCount(0);
+  await expect(page.locator('#r-n')).toHaveValue('Chambre');
+  await expect(page.locator('#plan')).toBeFocused();
+  await page.keyboard.press('a');
+  await parCotes(page, '300', '350');
+  await page.locator('#rq-n').fill('Chambre d\'amis');
+  await expect(page.locator('[data-rqok]')).toBeVisible();
+  await page.click('[data-rq=chambre]');
+  await expect(page.locator('#r-n')).toHaveValue('Chambre d\'amis');
+  // la même, sans nom : numérotée ; puis un nom seul, avec Entrée
+  await page.locator('#plan').focus(); await page.keyboard.press('a');
+  await parCotes(page, '300', '350');
+  await page.click('[data-rq=chambre]');
+  await expect(page.locator('#r-n')).toHaveValue('Chambre 3');
+  await page.keyboard.press('a');
+  await parCotes(page, '300', '350');
+  await page.locator('#rq-n').fill('Atelier'); await page.keyboard.press('Enter');
+  await expect(page.locator('#r-n')).toHaveValue('Atelier');
+  expect(errs).toEqual([]);
 });

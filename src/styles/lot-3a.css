@@ -23,3 +23,8 @@
 
 /* Q54 : valeur refusée, dite sous le champ */
 .ferr{margin:8px 0 0}.ferr .lnk{min-height:32px}
+
+/* Q61 : un clic sur le type valide */
+.rqb .b[hidden]{display:none}.rqb .b[hidden]+.b{grid-column:1/-1}
+.rqn{font-weight:600}
+.rqp:active{border-color:var(--ink);background:color-mix(in srgb,var(--c) 45%,var(--paper))}

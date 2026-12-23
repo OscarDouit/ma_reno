@@ -360,7 +360,7 @@ test.describe('Q55 : la vue ne saute plus', () => {
     for (const [x, y, k] of [[200, 240, 'sejour'], [420, 240, 'cuisine'], [200, 420, 'chambre']] as const) {
       await page.keyboard.press('r');
       await tirer(page, x, y, x + 200, y + 160); await page.mouse.up();
-      await page.click(`[data-rq=${k}]`); await page.click('[data-rqok]');
+      await page.click(`[data-rq=${k}]`);
       await repos(page);
       expect(await vue(page), k).toBe(v);
     }
