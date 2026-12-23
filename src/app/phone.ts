@@ -425,7 +425,7 @@ export function initPhone() {
     if (d.pst) {
       const t = C.tasks[S.v.id]; if (!t || roT() && !S.art || t.st === d.pst) return;
       remember(t, d.pst);
-      commit('Tâche : ' + (d.pst === 'done' ? 'terminée' : STL[d.pst].toLowerCase()), () => put('tasks', { ...t, st: d.pst }));
+      commit('Tâche ' + STL[d.pst].toLowerCase(), () => put('tasks', { ...t, st: d.pst }));
       return;
     }
     if (d.pact === 'photo') { prendrePhoto({ task: d.id, room: d.piece }); return; }

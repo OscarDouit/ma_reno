@@ -34,6 +34,8 @@ import { structName } from './struct';
 import { drawPlan } from './plan';
 import { DC, NET, PL, vPMat, vPdev, vPlomb } from './plomb';
 import { PH_R, inState, phRow, pillL } from './phase';
+import { pl } from './typo';
+export { pl };
 import { COND, DAY, DPE, LOTS, STL, TODAY, TYPES } from './ref';
 import { G3, build3, init3, size3, vNet3 } from './scene3d';
 import { $, C, S, UNITS, end, esc, eur, fd, fmtN, isPoly, inRoom, levels, lvlName, m2, meta, mm, pd, rlabel, roomsOf, setUnit, tasks, toU, unit, ust } from './state';
@@ -67,7 +69,6 @@ function checkBlock(){const A=checkAll();if(!A.length)return`<h3>Vérification</
 /** Fil d'Ariane cliquable : « Planning › Démolition des cloisons ». Le premier maillon ramène en arrière. */
 export const crumb=(up,here)=>`<nav class="crumb" aria-label="Fil d'Ariane"><button data-back>${up}</button><span aria-hidden="true">›</span><span aria-current="page">${here}</span></nav>`;
 export const back=lbl=>`<button class="back" data-back><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>${lbl}</button>`;
-export const pl=(n,w)=>n+' '+w+(n>1?(/eau$/.test(w)?'x':'s'):'');
 export const totals=()=>({tb:tasks().reduce((a,t)=>a+(+t.b||0),0),ts:tasks().reduce((a,t)=>a+(+t.s||0),0)});
 export const opt=(o,v)=>Object.entries(o).map(([k,x])=>`<option value="${k}"${k===v?' selected':''}>${esc(x.n||x)}</option>`).join('');
 export const banner=()=>mode&&mode.kind==='sample'?'<p class="banner exb"><span>'+(S.phone?'<b>Exemple</b> · rien n\'est gardé':'<b>Maison d\'exemple</b> · essayez tout : rien n\'est gardé.')+'</span><a class="b s p" href="/">Créer ma maison</a></p>':S.art?'<p class="banner">Accès artisan : vous mettez à jour l\'avancement des tâches et notez vos dépenses. Vous voyez les montants des tâches qui vous sont confiées.</p>':moe()?'<p class="banner">Accès maître d\'œuvre : vous modifiez tout le planning ; le plan et les montants restent en lecture.</p>':S.ro?'<p class="banner">Lecture seule : vous pouvez consulter la maison mais pas la modifier.</p>':S.local?'<p class="banner">Aperçu : les modifications ne sont pas enregistrées ici.</p>':S.slow?'<p class="banner">Connexion lente : les données affichées ne sont peut-être pas à jour.</p>':'';

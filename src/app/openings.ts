@@ -231,7 +231,7 @@ function phBlock(o){const ph=opPh(o);
  return phRow('oph',Q_O,ph,wfBlock(o),!o.ph&&o.exist==null?'Déduit d\'une ancienne réponse : choisissez pour confirmer':'')+(ph==='neuf'&&opAt(o).ext?'<p class="note" style="margin-top:6px">En façade, une déclaration préalable en mairie est en général nécessaire.</p>':'')}
 export function init(){
  document.addEventListener('click',e=>{const b=e.target.closest('[data-oph]');if(!b||S.ro||S.v.k!=='open')return;const o=C.openings[S.v.id];if(!o)return;const v=b.dataset.oph;
-  if(opPh(o)===v&&o.ph)return;const n={...o,ph:v};delete n.exist;commit('Ouverture : '+PH_O[v].toLowerCase(),()=>put('openings',n));
+  if(opPh(o)===v&&o.ph)return;const n={...o,ph:v};delete n.exist;commit((OK[o.kind]?.n||'Ouverture')+(v==='garde'?' : aucun changement':' '+PH_O[v].toLowerCase()),()=>put('openings',n));
   if(!inState(v)){S.selO=null;S.v={k:'home'};toast(v==='neuf'?'Porte ou fenêtre à créer. Elle s\'affiche dans « Après travaux ».':'Porte ou fenêtre à supprimer. Elle s\'affiche en jaune dans « Après travaux ».',true)}
   import('./panels').then(m=>m.sheet());import('./plan').then(m=>m.drawPlan())});
 }

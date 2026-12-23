@@ -22,6 +22,7 @@ import { isStair, itemsOf, lvlBelow, stairOf } from './items';
 import { beamLen, beamW, isStruct, structName } from './struct';
 import { commit, put, toast } from './save';
 import { back } from './panels';
+import { pl } from './typo';
 import { hsp, houseSurf, levelSurf, lowH, roomSurf, tallBand } from './surfaces';
 import { ATTRIB, altSol, baseBuilding, centroid, emprise, footprintPlan, houseOnSite, inPoly, loadMap, mapImg, mapKey, polyArea, pts, selEdges, site, limitDims } from './site';
 import { alt, cutDef, cutMarkSvg, elevation, marksSvg, roofModel, section, sideName } from './elev';
@@ -287,7 +288,7 @@ export function pageSvg(l, i, N, sc, opt) {
     y += 1.5; o += Ln(px, y, X1 - 5, y, .25);
     const list = [...ins, ...ext], show = list.slice(0, list.length > maxRows - 3 ? maxRows - 4 : maxRows);
     for (const r of show) { const R = roomSurf(r); y += rowH; o += T(px, y - 1, (r.type === 'exterieur' ? '(ext.) ' : '') + (r.n || ''), { fs: 2.1, c: r.type === 'exterieur' ? '#555' : '#000' }) + T(c1, y - 1, n2(R.net), { fs: 2.1, a: 'end' }) + T(c2, y - 1, R.why ? '—' : n2(R.hab), { fs: 2.1, a: 'end' }) }
-    if (show.length < list.length) { y += rowH; o += T(px, y - 1, `… et ${list.length - show.length} autre(s)`, { fs: 2, it: 1 }) }
+    if (show.length < list.length) { y += rowH; o += T(px, y - 1, `… et ${pl(list.length - show.length, 'autre')}`, { fs: 2, it: 1 }) }
     y += 1.5; o += Ln(px, y, X1 - 5, y, .25);
     const tot = (lbl, v, b = 1) => { y += rowH; o += T(px, y - .8, lbl, { fs: 2.1, b }) + T(c2, y - .8, n2(v), { fs: 2.1, b, a: 'end' }) };
     tot('Surface habitable du niveau', LS.hab); tot('Surface de plancher du niveau', LS.sdp);

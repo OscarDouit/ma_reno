@@ -16,7 +16,7 @@ import { OCOL, OGLZ, OMAT } from './openings';
 import { footprintPlan } from './site';
 import { newCond } from './suppose';
 import { show } from './display';
-const pl = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+import { pl } from './typo';
 
 const saveR = (v, msg = '') => { const M = meta(); commit(msg, () => put('meta', { ...M, id: 'house', roof: { ...(M.roof || {}), ...v } })) };
 const WPH = { garde: 'Existante', neuf: 'À créer', demol: 'À supprimer' };

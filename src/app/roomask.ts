@@ -97,7 +97,7 @@ document.addEventListener('click', (e) => {
   const r = C.rooms[S.v.id], k = b.dataset.rplan;
   if (!r || planOf(r) === k && !isSup(r)) return;
   const set = planSet(k), lbl = RPLAN.find((x) => x[0] === k)[1];
-  commit('Pièce : ' + lbl.toLowerCase(), () => put('rooms', chosen(r, set)));
+  commit((r.n || 'Pièce') + (lbl === 'Rien' ? ' : aucun travail prévu' : ' à ' + lbl.toLowerCase()), () => put('rooms', chosen(r, set)));
   if ((r.ph || 'garde') !== set.ph && !inState(set.ph)) {
     S.sel = null; S.v = { k: 'home' };
     toast(set.ph === 'neuf' ? 'Pièce à créer. Elle s\'affiche en rouge dans « Après travaux ».' : 'Pièce à démolir. Elle s\'affiche en jaune dans « Après travaux ».', true);

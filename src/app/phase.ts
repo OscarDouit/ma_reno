@@ -126,7 +126,7 @@ export function init() {
   });
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-rph]'); if (!b || S.ro || S.v.k !== 'room') return; const r = C.rooms[S.v.id], v = b.dataset.rph; if (!r || (r.ph || 'garde') === v) return;
-    import('./save').then(m => { m.commit('Pièce : ' + PH_R[v].toLowerCase(), () => put('rooms', { ...r, ph: v }));
+    import('./save').then(m => { m.commit((r.n || 'Pièce') + (v === 'garde' ? ' : on la garde' : ' ' + PH_R[v].toLowerCase()), () => put('rooms', { ...r, ph: v }));
       if (!inState(v)) { S.sel = null; S.v = { k: 'home' }; m.toast(v === 'neuf' ? 'Pièce à créer. Elle s\'affiche en rouge dans « Après travaux ».' : 'Pièce à démolir. Elle s\'affiche en jaune dans « Après travaux ».', true) }
       import('./panels').then(p => p.renderAll()) });
   });

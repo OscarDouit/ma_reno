@@ -55,7 +55,7 @@ document.addEventListener('click', (e) => {
     const k = meta().proj === p.dataset.proj ? '' : p.dataset.proj;
     commit('', () => put('meta', { ...meta(), id: 'house', proj: k }));
     p.parentElement.querySelectorAll('[data-proj]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.proj === k)));
-    if (k) toast(`Projet : ${PROJ[k].n.toLowerCase()} : ${projWhy(k)}${k === 'agrandir' ? '. L\'extension se dessinera dans « Après travaux »' : ''}.`, false);
+    if (k === 'agrandir') toast('L\'extension se dessinera dans « Après travaux ».', false); // le reste est déjà écrit sous le titre
     return;
   }
   const c = e.target.closest?.('[data-flot]');

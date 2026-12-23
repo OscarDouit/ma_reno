@@ -15,10 +15,10 @@ import { opPh } from './phase';
 import { facAfter, facBefore, facCfg, facChanges } from './facade';
 import { OK } from './openings';
 import { OMAT } from './openings';
+import { pl } from './typo';
 
 export const CERFA_URL = '/cerfa/cerfa-16702-03.pdf';
 const n1 = v => (Math.round(v * 10) / 10).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-const pl = (n, s, p = s + 's') => `${n} ${n > 1 ? p : s}`;
 export const decl = () => ({ nom: '', prenom: '', naiss: '', ncom: '', ndep: '', npays: 'France', num: '', voie: '', lieudit: '', cp: '', loc: '', tel: '', email: '', mailok: false, same: true, lot: '', cu: '', cuDate: '', zac: '', afu: '', pup: '', clot: false, usage: 'principale', parkA: '', parkB: '', lieu: '', desc: '', ...((meta().dp || {}).decl || {}) });
 
 /** « 12 bis rue des Lilas 35000 Rennes » → numéro, voie, code postal, localité. */

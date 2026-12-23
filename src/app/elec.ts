@@ -109,15 +109,15 @@ export function roomNeeds(r){const a=area(r),t=r.type;let P=0,L=1,R=0,ex={};
  return{P,L,R,...ex}}
 export function roomCheck(r){const ds=devs(r.lvl).filter(d=>live(d)&&roomAt(r.lvl,d.x,d.y)?.id===r.id),k=x=>ds.filter(d=>x.includes(d.kind)).length,N=roomNeeds(r),m=[];
  const P=k(['prise','prisePT']),L=k(['dcl','applique','spot']),R=k(['rj45']),pt=k(['prisePT']);
- if(P<N.P)m.push(pl(N.P-P,'prise'));if(N.pt&&pt<N.pt)m.push(`${N.pt-pt} au plan de travail`);if(L<N.L)m.push('1 point lumineux');if(R<N.R)m.push(pl(N.R-R,'prise RJ45').replace('prise RJ45s','prises RJ45'));
- if(N.plaque&&!k(['plaque']))m.push('le circuit plaque de cuisson');if(N.spe&&k(['four','lv','ll','sl','cong'])<N.spe)m.push(`${N.spe-k(['four','lv','ll','sl','cong'])} circuit(s) spécialisé(s)`);
+ if(P<N.P)m.push(pl(N.P-P,'prise'));if(N.pt&&pt<N.pt)m.push(`${N.pt-pt} au plan de travail`);if(L<N.L)m.push('1 point lumineux');if(R<N.R)m.push(pl(N.R-R,'prise RJ45','prises RJ45'));
+ if(N.plaque&&!k(['plaque']))m.push('le circuit plaque de cuisson');if(N.spe&&k(['four','lv','ll','sl','cong'])<N.spe)m.push(pl(N.spe-k(['four','lv','ll','sl','cong']),'circuit spécialisé','circuits spécialisés'));
  if(L&&!k(['inter','vv','pouss'])&&r.type!=='exterieur')m.push('une commande d\'éclairage');
  return{ok:!m.length,m,P,L,R}}
 export function houseChecks(){const w=[],D=devs().filter(live);
  if(!D.length)return w;
  if(!D.some(d=>d.kind==='tableau'))w.push('Placez le tableau électrique : les longueurs de câble sont calculées depuis lui.');
  if(!D.some(d=>d.kind==='daaf'))w.push('Un détecteur de fumée est obligatoire (un par niveau conseillé).');
- const sp=circs().filter(c=>c.type==='spe'&&cdevs(c).length).length;if(sp<3)w.push(`${sp} circuit${sp>1?'s':''} spécialisé${sp>1?'s':''} : 3 minimum (lave-linge, lave-vaisselle, four…).`);
+ const sp=circs().filter(c=>c.type==='spe'&&cdevs(c).length).length;if(sp<3)w.push(`${pl(sp,'circuit spécialisé','circuits spécialisés')} : 3 minimum (lave-linge, lave-vaisselle, four…).`);
  if(!circs().some(c=>c.type==='cuisson'&&cdevs(c).length))w.push('Pas de circuit cuisson 32 A (plaque) : obligatoire.');
  return w}
 export function wallSnap(p,lid){const r=roomAt(lid,p.x,p.y);if(!r)return null;const sd=nearSide(r,p);if(!sd)return null;
