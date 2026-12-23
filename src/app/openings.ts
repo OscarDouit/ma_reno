@@ -1,7 +1,7 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { wfBlock, wfHist } from './wf';
-import { PH_O, inState, newPh, opPh, phRow, pill, pillL, wPh } from './phase';
+import { PH_O, Q_O, inState, newPh, opPh, phRow, pill, pillL, wPh } from './phase';
 import { back, pl } from './panels';
 import { commit, put, toast } from './save';
 import { box, mat, rbox } from './scene3d';
@@ -157,7 +157,7 @@ export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.
  <label class="full">Notes<textarea class="f" data-of="notes" placeholder="${win?'Simple vitrage bois, volets battants, à motoriser…':'Porte isoplane, serrure 3 points, à décaler…'}">${esc(o.notes||'')}</textarea></label></div>
  <div class="row2" style="margin-top:12px"><button class="b s" data-odup="${esc(o.id)}">Dupliquer</button>${(()=>{const bm=beamOverOf(o);const nm=bm&&(bm.p==='beton'?'le linteau':bm.p==='bois'?'la poutre':"l'IPN");return bm?`<button class="b s" data-iview="${esc(bm.id)}">Voir ${nm}</button>${S.ro?'':`<button class="b s" data-idel="${esc(bm.id)}">Supprimer ${nm}</button>`}`:''})()}</div>${!beamOverOf(o)&&opPh(o)==='neuf'&&(onBearing(o)||openWarn(o))&&!S.ro&&!issueBox('open',o.id).includes('data-ipnover')?beamBtns(o.id,'b s'):''}
  ${opPh(o)!=='neuf'&&!beamOverOf(o)?'':openWarn(o)?`<p class="note" style="color:var(--ink)"><b>Structure :</b> ${esc(openWarn(o))}</p>`:onBearing(o)?'<p class="note">Ouverture dans un mur porteur : il faut un linteau (porte, petite fenêtre) ou un IPN / une poutre (grande ouverture) au-dessus, dimensionné par un maçon ou un bureau d\'études.</p>':''}
- <button class="del" data-odel="${esc(o.id)}">Supprimer ${K.t==='door'&&K.sym!=='none'?'cette porte':'cette ouverture'}</button>
+ <button class="del" data-odel="${esc(o.id)}">Supprimer ${K.cat==='passage'?'ce passage':K.t==='door'?'cette porte':'cette fenêtre'}</button>
  <p class="note">Glissez l'ouverture le long des murs pour la déplacer ; les flèches la décalent de 1 cm (Maj : 10 cm).</p>${wfHist(o)}`}
 // 3D : mur découpé autour des ouvertures
 /** h0 : ne construire que la partie du mur au-dessus de h0 (haut de mur montré en transparence, vue détaillée). */
@@ -226,7 +226,7 @@ export function opMesh(o,y,H,det,ob){const b=+o.sill||0,top=Math.min(H,b+(+o.h||
 
 /** Statut de l'ouverture : existante (conservée, à reprendre, à remplacer, à supprimer) ou à créer. */
 function phBlock(o){const ph=opPh(o);
- return phRow('oph',PH_O,ph,wfBlock(o),!o.ph&&o.exist==null?'Déduit de l\'ancien état : choisissez pour confirmer':'')+(ph==='neuf'&&opAt(o).ext?'<p class="note" style="margin-top:6px">En façade, une déclaration préalable en mairie est en général nécessaire.</p>':'')}
+ return phRow('oph',Q_O,ph,wfBlock(o),!o.ph&&o.exist==null?'Déduit de l\'ancien état : choisissez pour confirmer':'')+(ph==='neuf'&&opAt(o).ext?'<p class="note" style="margin-top:6px">En façade, une déclaration préalable en mairie est en général nécessaire.</p>':'')}
 export function init(){
  document.addEventListener('click',e=>{const b=e.target.closest('[data-oph]');if(!b||S.ro||S.v.k!=='open')return;const o=C.openings[S.v.id];if(!o)return;const v=b.dataset.oph;
   if(opPh(o)===v&&o.ph)return;const n={...o,ph:v};delete n.exist;commit('Ouverture : '+PH_O[v].toLowerCase(),()=>put('openings',n));

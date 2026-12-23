@@ -14,7 +14,9 @@ export function roomColor(r){return(TYPES[r.type]||TYPES.autre).c}
 export function roomCat(r){const s=roomInfo(r.id).s;return s==='none'?'ok':s}
 /** Avancement des travaux de la pièce, en mots (étiquettes de la vue maison). */
 export const roomWork=r=>RSL[roomInfo(r.id).s];
-export function roomState(r){const i=roomInfo(r.id);return i.s!=='none'?RSL[i.s]:COND[r.cond]||''}
+// Sans tâche, on reprend le choix du plan (« Que prévoyez-vous ? ») au lieu de l'ancien « état de départ » (audit passe 2, N12).
+const PLANW={neuf:'À créer',demol:'À démolir',rien:'Pas de travaux',rafraichir:'À rafraîchir',renover:'À rénover'};
+export function roomState(r){const i=roomInfo(r.id);if(i.s!=='none')return RSL[i.s];const k=r.ph==='neuf'?'neuf':r.ph==='demol'?'demol':r.cond==='bon'?'rien':r.cond==='rafraichir'?'rafraichir':'renover';return k==='rien'?PLANW.rien:PLANW[k]+' · aucune tâche encore'}
 /** Surface nette : entre les faces intérieures des murs (voir thick.ts). */
 export const area=r=>netArea(r);
 export const span=()=>{const T=tasks();if(!T.length)return[TODAY-30*DAY,TODAY+30*DAY];return[Math.min(...T.map(t=>pd(t.d)),TODAY),Math.max(...T.map(end),TODAY+DAY)]};

@@ -5,7 +5,7 @@
    Poteau : { id, lvl, kind:'poteau', x, y, p: matériau, c: côté de la section en m, notes, cond }
    Une poutre est dessinée sous le plafond du niveau où elle est posée (au plan : en pointillés, car au-dessus du plan de coupe). */
 import { wfBlock, wfHist } from './wf';
-import { PH_S, inState, newPh, phRow, pillL, sPh } from './phase';
+import { PH_S, Q_S, inState, newPh, phRow, pillL, sPh } from './phase';
 import { back } from './panels';
 import { commit, put, toast } from './save';
 import { beamRule, issueBox } from './rules';
@@ -133,7 +133,7 @@ export function sDrag(d, p, u) {
   d.r = sMove(o, q.x - g[0], q.y - g[1]);
 }
 
-const stPh = s => phRow('stph', PH_S, sPh(s), wfBlock(s));
+const stPh = s => phRow('stph', Q_S, sPh(s), wfBlock(s));
 export function vStruct(s) {
   const ro = S.ro ? ' disabled' : '';
   const sel = (lab, k, opts, v) => pillL(lab, 'fset', opts.map(([a, b]) => [`sf:${k}:${a}`, esc(b)]), `sf:${k}:${v}`);

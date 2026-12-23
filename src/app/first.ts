@@ -17,6 +17,16 @@ export function projPick(cur = meta().proj || '') {
 }
 
 
+/** Ce que le type de projet change, en clair. */
+const projWhy = (k) => `nous proposerons d'abord : ${PROJ[k].lots.map((l) => LOTS[l].n.toLowerCase()).join(', ')}`;
+/** Écran de départ : rappel discret du projet choisi à la création, ou choix s'il n'a pas été fait (audit passe 2, N14). */
+export function projLine() {
+  const k = meta().proj;
+  if (!k || !PROJ[k]) return `<div class="projw">${projPick()}</div>`;
+  return `<div class="projw"><p class="projr">Projet : <b>${PROJ[k].n}</b> · ${projWhy(k)}. ${S.ro ? '' : '<button class="lnk" data-projchg>Changer</button>'}</p></div>`;
+}
+document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-projchg]'); if (b) b.closest('.projw').innerHTML = projPick(); });
+
 /** « Que voulez-vous faire en premier ? » */
 export function vFirst() {
   const pj = PROJ[meta().proj], sug = pj ? pj.lots : ['peint', 'sol', 'elec', 'plomb'], rest = Object.keys(LOTS).filter((k) => k !== 'autre' && !sug.includes(k));
@@ -41,7 +51,7 @@ document.addEventListener('click', (e) => {
     const k = meta().proj === p.dataset.proj ? '' : p.dataset.proj;
     commit('', () => put('meta', { ...meta(), id: 'house', proj: k }));
     p.parentElement.querySelectorAll('[data-proj]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.proj === k)));
-    if (k) toast(`Projet : ${PROJ[k].n.toLowerCase()}. ${k === 'agrandir' ? 'L\'extension se dessinera dans « Après travaux ».' : 'Les conseils s\'adaptent.'}`, false);
+    if (k) toast(`Projet : ${PROJ[k].n.toLowerCase()} : ${projWhy(k)}${k === 'agrandir' ? '. L\'extension se dessinera dans « Après travaux »' : ''}.`, false);
     return;
   }
   const c = e.target.closest?.('[data-flot]');

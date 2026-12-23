@@ -9,7 +9,8 @@ import { span } from './derive';
 import { budgetBlocks } from './pay';
 
 export const WIDE_V = ['planning', 'budget'];
-export const isWide = () => !S.phone && innerWidth >= 1100;
+// Une seule mise en page de Budget et Planning dès 768 px : ordinateur, fenêtre étroite et iPad, portrait compris (audit passe 2, N7).
+export const isWide = () => !S.phone && innerWidth >= 768;
 /** La vue courante s'affiche-t-elle en pleine page ? (planning, budget, et une tâche ouverte depuis l'un d'eux) */
 export const widePage = (v = S.v) => isWide() && (WIDE_V.includes(v.k) || (v.k === 'task' && WIDE_V.includes(v.from?.k)) || v.k === 'board' || v.k === 'qty');
 

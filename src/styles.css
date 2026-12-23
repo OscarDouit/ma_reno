@@ -952,3 +952,40 @@ body.phone .app.dos .sheet{padding-top:0}
 .ovpop{position:fixed;z-index:60;transform:translateX(-50%);width:min(420px,calc(100vw - 24px));background:var(--paper);border:1.5px solid var(--bad);border-radius:14px;box-shadow:0 12px 32px #0003;padding:14px 16px}
 .ovpop p{margin:0 0 10px;font-size:14.5px;line-height:1.45}.ovb{display:flex;flex-wrap:wrap;gap:8px}.ovb .b{margin:0}
 .banner.ovwarn{background:color-mix(in srgb,var(--bad) 9%,var(--paper));border:1px solid color-mix(in srgb,var(--bad) 40%,transparent);color:var(--ink)}
+
+/* 861–1180 px : niveaux repliés en « RDC ▾ », légende sous la barre du haut (audit passe 2, N7) */
+@media(min-width:861px) and (max-width:1180px){
+ .tz-lvl{top:64px;left:8px}.lvls{max-width:140px}.lvls button{min-height:36px;padding:0 10px;font-size:14px}.lvls .addl{font-size:12px;min-height:30px}
+ .lvls .ln{display:none}.lvls .ls{display:block}
+ .lvls:not(.open) .lvc,.lvls:not(.open) .lvr:has(>[data-lvl]:not([aria-pressed=true]):not(.ovl)),.lvls:not(.open) button:not([aria-pressed=true]):not(.ovl),.lvls:not(.open) .solo,.lvls:not(.open) .lvask{display:none}
+ .lvask{width:210px}
+ .lvls .lvin{font-size:16px;min-height:36px}
+ .lvact{flex-direction:row}.lvls .dell{justify-content:center}.lvact .ln{display:none}
+ .lvls:not(.open) .lvact{display:none}
+ .lvls:not(.open) .gnd{margin-bottom:0}.lvls:not(.open) .gnd::after{display:none}
+ .lvls .lvc{width:26px}
+ .lvls:not(.open) [aria-pressed=true]{display:flex!important;align-items:center;gap:6px}
+ .lvls:not(.open) [aria-pressed=true]::before{content:'';order:2;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+ .lvls .all{margin-bottom:0;border:0}
+ .pleg{top:64px;right:12px}
+}
+/* Pages pleine largeur de 768 à 1099 px : une colonne */
+@media(max-width:1099px){
+ .wcols,.wcols.w2{grid-template-columns:minmax(0,1fr)}
+ .gth,.gtr{grid-template-columns:190px minmax(0,1fr)}
+ .wph{flex-wrap:wrap;gap:10px}
+}
+@media(max-width:860px){.app.wide .sheet{padding:18px 18px 48px}}
+/* Budget pleine largeur, 768–1099 px : indicateurs sur 3 colonnes (3 + 2) */
+@media(max-width:1099px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* En-tête (audit passe 2, N15) : le nom de la maison reste visible sur tablette, sur deux lignes au besoin sur téléphone */
+@media(min-width:561px) and (max-width:860px){.brand #bname{display:block;max-width:24vw;overflow:hidden;text-overflow:ellipsis;font-size:16px}}
+body.phone .brand span#bname{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;line-height:1.15;text-align:left;max-width:52vw}
+body.phone .brand{white-space:normal}
+/* Cibles tactiles d'au moins 44 px : zone de toucher invisible autour des petites icônes */
+@media(pointer:coarse){
+ .tip,.hi,.hist button,#homeb,.fsh .lnk{position:relative}
+ .tip::after,.hi::after,.fsh .lnk::after{content:'';position:absolute;inset:-12px}
+ .hist button::after,#homeb::after{content:'';position:absolute;inset:-6px}
+}
+.projw{margin:10px auto 18px;text-align:center}.projw .projp{margin:0 auto}.projr{margin:0;font-size:14px;color:var(--mute)}.projr b{color:var(--ink)}.projr .lnk{font-size:14px;margin-left:4px}

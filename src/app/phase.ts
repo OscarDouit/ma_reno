@@ -19,6 +19,10 @@ export const COL_DEMOL = '#e0b100', COL_NEUF = '#d8322a';
 export const opPh = o => o.ph || (o.exist === false ? 'neuf' : ({ bon: 'garde', rafraichir: 'reprise', renover: 'remplace' })[o.cond] || 'garde');
 export const wPh = w => w.ph || 'garde';
 export const PH_S = { garde: 'En place', demol: 'À déposer', neuf: 'À poser' };
+/* Réponses à « Que prévoyez-vous ? » (même question que pour les pièces : audit passe 2, N12). */
+export const Q_O = { garde: 'Rien, on la garde', reprise: 'La reprendre', remplace: 'La remplacer', demol: 'La supprimer', neuf: 'La créer' };
+export const Q_W = { garde: 'Rien, on le garde', demol: 'Le démolir', neuf: 'Le construire' };
+export const Q_S = { garde: 'Rien, il reste', demol: 'Le déposer', neuf: 'Le poser' };
 export const PH_R = { garde: 'Conservée', demol: 'À démolir', neuf: 'À créer (extension)' };
 /** Statut d'une poutre ou d'un poteau (ancien état : « à poser » = à créer, sinon en place). */
 export const sPh = s => s.ph || (s.cond === 'renover' || !s.cond ? 'neuf' : 'garde');
@@ -87,7 +91,7 @@ export const pill = (key, opts, cur, attrs = '') => {
     : `<b class="pmg">${x.g}</b>`).join('')}</span></span>`;
 };
 /** Ligne « Statut » (+ « Avancement » à côté). */
-export const phRow = (key, labels, cur, extra = '', title = '', pre = '') => `<div class="pills">${pre}<div class="pl"${title ? ` title="${title}"` : ''}><span>Statut</span>${pill(key, Object.entries(labels).map(([k, n]) => [k, n, PH_COL[k]]), cur, ` data-ph="${cur}"`)}</div>${extra}</div>`;
+export const phRow = (key, labels, cur, extra = '', title = '', pre = '') => `<div class="pills">${pre}<div class="pl"${title ? ` title="${title}"` : ''}><span>Que prévoyez-vous ?</span>${pill(key, Object.entries(labels).map(([k, n]) => [k, n, PH_COL[k]]), cur, ` data-ph="${cur}"`)}</div>${extra}</div>`;
 /** Menu compact avec son intitulé. */
 export const pillL = (lab, key, opts, cur, attrs = '') => `<div class="pl"><span>${lab}</span>${pill(key, opts, cur, attrs)}</div>`;
 
