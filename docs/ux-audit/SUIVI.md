@@ -40,3 +40,5 @@ Statuts : à faire · en cours · fait (avec le commit).
 
 
 Tablette (vague 3) : en paysage, Budget et Planning passent en pleine largeur ; cibles tactiles d'au moins 44 px dans les barres ; nom de maison tronqué proprement. Vérifié en simulation iPad Pro 11 (portrait et paysage).
+
+Deuxième passe d'audit (23 décembre 2026) : `passe-2/rapport.md` (version mise en page `passe-2/index.html`). 30 points vérifiés (16 résolus, 12 partiellement, 2 régressions) et 21 nouveaux constats, feuille de route en vagues A à D.
