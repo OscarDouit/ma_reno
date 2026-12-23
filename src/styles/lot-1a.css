@@ -1,1 +1,6 @@
-/* Correctifs de la passe 4, lot 1A : vos règles de style ici, pas dans styles.css. */
+/* Lot 1A (Q2, Q3, Q4, Q9) : état d'enregistrement et question avant d'annuler le changement de l'autre. */
+/* Hors ligne ou non enregistré : l'état s'écrit aussi en toutes lettres là où la pastille se réduit à un point. */
+@media(max-width:860px){
+ .svst[data-st=offline]:not([data-ex]),.svst[data-st=err]:not([data-ex]){width:auto;padding:0 10px;min-width:0;flex:0 1 auto}
+ .svst[data-st=offline]:not([data-ex]) #svtxt,.svst[data-st=err]:not([data-ex]) #svtxt{display:inline!important;overflow:hidden;text-overflow:ellipsis}
+}

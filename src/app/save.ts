@@ -6,38 +6,79 @@ import { $, C, S } from './state';
 import { V } from './vars';
 import { mode } from '../account/session';
 import { acted } from './hint';
+import { fusion, same } from './fusion';
+import * as idb from '../platform/idb';
+import { pause } from '../platform/supabase';
 
 V.DB=null;export const pend=new Map();V.flushing=false;
-export function wq(path,data){if(S.local||!V.DB)return;pend.delete(path);pend.set(path,{data});svState(navigator.onLine===false&&mode&&mode.kind==='house'?'offline':'saving');if(!V.flushing)flush()}
+/* ---------- file d'attente ----------
+   Chaque modification d'une maison en ligne est gardée sur l'appareil, rangée par maison et par compte, jusqu'à son
+   enregistrement en base ; elle repart à la prochaine ouverture (audit passe 4, Q2).
+   data : à enregistrer (null = supprimer) · base : version de la base dont on est parti · at : marque de cette saisie
+   late : l'envoi n'est pas immédiat, l'autre a pu écrire entre-temps : on fusionne avec la base avant d'envoyer. */
+const online=()=>mode&&mode.kind==='house';
+const qkey=path=>`attente/${mode.house}/${mode.email}/${path}`;
+const SEEN={};// dernière version de la base affichée, par collection
+const seen=path=>{const[c,i]=cut(path);return SEEN[c]&&SEEN[c][i]||null},cut=path=>{const i=path.indexOf('/');return[path.slice(0,i),path.slice(i+1)]};
+const saw=(path,d)=>{const[c,i]=cut(path);SEEN[c]=SEEN[c]||{};if(d)SEEN[c][i]=d;else delete SEEN[c][i]};
+const keep=(path,e)=>{if(online())idb.put('docs',qkey(path),{data:e.data,base:e.base,at:e.at}).catch(()=>{V.noKeep=true})};
+const forget=(path,e)=>{if(online())idb.removeIf('docs',qkey(path),x=>x.at===e.at).catch(()=>{})};
+async function restore(){const pre=qkey('');for(const[k,x]of await idb.entries('docs',pre).catch(()=>[]))pend.set(k.slice(pre.length),{...x,late:true,back:true})}
+/** Ma version posée sur celle de la base ; un élément supprimé par l'autre mais modifié ici est gardé. */
+const rebase=(path,e,srv)=>!e.data||!srv?e.data:fusion(cut(path)[0],e.base,e.data,srv).data;
+/** Collection reçue de la base, avec par-dessus ce qui attend encore d'être envoyé. */
+function overlay(k,docs){SEEN[k]=docs;const out={};for(const i in docs)out[i]=clone(docs[i]);
+ for(const[path,e]of pend){const[c,i]=cut(path);if(c!==k)continue;const srv=docs[i]||null;
+  if(online()&&srv&&!same(srv,e.base)){e.data=rebase(path,e,srv);e.base=srv}
+  if(e.data)out[i]=clone(e.data);else delete out[i]}
+ return out}
+export function wq(path,data){if(S.local||!V.DB)return;const p=pend.get(path),e={data:clone(data),base:p?p.base:seen(path),late:!!(p&&p.late),at:Date.now().toString(36)+Math.random().toString(36).slice(2,8)};
+ pend.delete(path);pend.set(path,e);keep(path,e);svState('saving');flush()}
+/** Montre ce qui vient d'être enregistré, si la fusion y a ajouté le travail de l'autre. */
+function show(path,d){const[c,i]=cut(path);if(V.drag&&c==='rooms')return;
+ if(c==='meta'){if(same(C.meta,d))return;C.meta=clone(d)}
+ else{if(same(C[c][i],d))return;if(d)C[c][i]=clone(d);else delete C[c][i]}
+ schedule()}
+/** Envoie une modification, puis la retire de la file si rien ne l'a changée entre-temps. */
+async function send(path,e){const ref=V.DB.doc(path),out=()=>{if(pend.get(path)===e)pend.delete(path)};
+ // reprise à l'ouverture : un autre onglet a pu s'en charger, ou garder plus récent
+ if(e.back){const x=await idb.get('docs',qkey(path)).catch(()=>e);if(!x)return out();if(x.at!==e.at)Object.assign(e,x);e.back=false}
+ if(e.late&&ref.read){const srv=await ref.read();e.data=rebase(path,e,srv);e.base=srv}
+ const d=e.data;if(d)await ref.set(d);else await ref.delete();
+ saw(path,d);const now=pend.get(path);
+ if(now===e&&e.data===d){out();forget(path,e);if(e.late)show(path,d)}
+ else if(now){if(now!==e)now.data=rebase(path,now,d);now.base=d;keep(path,now)}}
 /** Pastille d'enregistrement à côté du nom de la maison : où sont les données, et si tout est bien enregistré. */
 const where=()=>mode&&mode.kind==='house'?'en ligne':'sur cet appareil';
 const isEx=()=>mode&&mode.kind==='sample';
 export function svState(st){const b=document.getElementById('svst');if(!b)return;
- if(S.ro){b.hidden=true;return}b.hidden=false;
+ if(S.ro&&!S.art){b.hidden=true;return}b.hidden=false;
  if(S.local&&!V.DB)st='off';b.dataset.st=st;b.toggleAttribute('data-ex',!!isEx());
  if(st==='ok'&&pend.size)st=V.flushing?'saving':'err';
- if((st==='ok'||pend.size)&&navigator.onLine===false&&mode&&mode.kind==='house')st='offline';b.dataset.st=st;const n=pend.size;
- const t=isEx()?{saving:'Exemple · rien n\'est gardé',ok:'Exemple · rien n\'est gardé',err:'Exemple · rien n\'est gardé',off:'Exemple',offline:'Exemple'}[st]:{saving:'Enregistrement…',ok:'Enregistré '+where(),err:'Non enregistré · réessayer',off:'Non enregistré',offline:'Hors ligne'+(n?' · '+n+' modification'+(n>1?'s':'')+' en attente':'')}[st];
+ if(online()&&(navigator.onLine===false||V.cut&&pend.size&&st==='saving'))st='offline';b.dataset.st=st;const n=pend.size;
+ const t=isEx()?{saving:'Exemple · rien n\'est gardé',ok:'Exemple · rien n\'est gardé',err:'Exemple · rien n\'est gardé',off:'Exemple',offline:'Exemple'}[st]:{saving:'Enregistrement…',ok:'Enregistré '+where(),err:'Non enregistré · réessayer',off:'Non enregistré',offline:'Hors ligne'+(n?' · '+n+(S.phone?'':' modification'+(n>1?'s':''))+' en attente':'')}[st];
  document.getElementById('svtxt').textContent=t;
  b.title=isEx()?"Maison d'exemple : essayez tout librement. Rien n'est gardé, et l'exemple repart de zéro à chaque visite.":st==='off'?"Aperçu hors ligne : les modifications ne sont pas gardées."
-  :st==='offline'?"Pas de connexion internet. Vos modifications sont gardées sur cet appareil et partiront en ligne dès le retour de la connexion : ne fermez pas cet onglet d'ici là."
+  :st==='offline'?"Pas de connexion internet. "+(V.noKeep?"Vos modifications partiront en ligne dès le retour de la connexion. Cet appareil n'a pas pu les garder : ne fermez pas cette page d'ici là.":"Vos modifications sont gardées sur cet appareil, même si vous fermez cette page. Elles partiront en ligne au retour de la connexion, ou à la prochaine ouverture de cette maison.")
+  :st==='err'&&online()?"Une modification n'est pas encore en ligne. Elle est gardée sur cet appareil : vous pouvez réessayer maintenant."
   :mode&&mode.kind==='house'?'Votre maison est enregistrée en ligne : vous la retrouvez sur tous vos appareils, et les personnes avec qui vous la partagez la voient.'
   :"Votre maison est enregistrée dans ce navigateur, sur cet appareil seulement. Elle n'est pas en ligne et personne d'autre ne la voit. Effacer les données du navigateur l'effacerait.";
  b.setAttribute('aria-label',t+'. '+b.title)}
 const tell=(e,m)=>{if(!e.told)toast(m,false);e.told=true};
 /** Envoie la file d'attente. Une modification n'en sort qu'une fois enregistrée, ou refusée par les droits : après toute
     autre erreur elle y reste, et la pastille propose de réessayer (audit passe 4, Q3). */
-export async function flush(){if(V.flushing)return;V.flushing=true;let bad=false;const tried=new Set();
- for(;;){const it=[...pend].find(([,e])=>!tried.has(e));if(!it)break;const[path,e]=it,drop=()=>{if(pend.get(path)===e)pend.delete(path)};
-  try{e.data===null?await V.DB.doc(path).delete():await V.DB.doc(path).set(e.data);drop()}
-  catch(x){const c=x&&x.code;
-   if(c==='unavailable'){if(navigator.onLine===false)svState('offline');await new Promise(r=>setTimeout(r,600+Math.random()*600));continue}
+export async function flush(){if(V.flushing)return;V.flushing=true;let bad=false,wait=600;const tried=new Set();
+ for(;;){const it=[...pend].find(([,e])=>!tried.has(e));if(!it)break;const[path,e]=it,drop=()=>{if(pend.get(path)===e)pend.delete(path);forget(path,e)};
+  try{await send(path,e);V.cut=false;wait=600}
+  catch(x){const c=x&&x.code;e.late=true;
+   // sans réseau : on attend son retour, de plus en plus longtemps entre deux essais
+   if(c==='unavailable'){V.cut=wait>600||navigator.onLine===false;svState('saving');await pause(wait+Math.random()*wait);wait=Math.min(wait*2,15000);continue}
    if(c==='invalid_argument'){drop();
     if(mode&&mode.kind==='house'&&mode.role==='artisan')toast('En tant qu\'artisan, vous ne pouvez modifier que le planning',false);
     else{S.ro=true;toast("Vous n'avez pas les droits pour modifier cette maison",false);safeSheet()}
     continue}
    bad=true;tried.add(e);
-   if(c==='session_expired'){tell(e,'Votre session a expiré : reconnectez-vous');break}
+   if(c==='session_expired'){tell(e,'Votre session a expiré : reconnectez-vous. Vos modifications sont gardées sur cet appareil');break}
    tell(e,c==='walls_missing'?(path.startsWith('items/')?'Mise à jour de la base nécessaire pour les escaliers (migration 0005)':'Mise à jour de la base nécessaire pour les murs (migration 0003)')
     :c==='quota_exceeded'?'Espace de stockage plein : supprimez des éléments':"Une modification n'a pas pu être enregistrée")}}
  V.flushing=false;svState(bad?'err':'ok')}
@@ -49,7 +90,7 @@ export function put(col,o){if(!canW(col))return;const before=col==='meta'?C.meta
  if(col==='meta'){C.meta=o;wq('meta/house',o)}else{C[col][o.id]=o;wq(col+'/'+o.id,o)}}
 export function del(col,id){if(!canW(col))return;const before=C[col][id];if(!before)return;V.ops&&V.ops.push({col,id,before:clone(before)});delete C[col][id];wq(col+'/'+id,null)}
 export const redoSt=[];
-export function commit(msg,fn){V.ops=[];fn();const did=V.ops.length;if(did){hist.push(V.ops);if(hist.length>80)hist.shift();redoSt.length=0}V.ops=null;renderAll();if(msg)toast(msg);if(did)acted()}
+export function commit(msg,fn){V.ops=[];fn();const did=V.ops.length;if(did){hist.push(V.ops);if(hist.length>80)hist.shift();redoSt.length=0}V.ops=null;renderAll();if(msg)toast(msg+(did&&online()&&(navigator.onLine===false||V.cut)?' · gardé sur cet appareil, envoi au retour du réseau':''));if(did)acted()}
 /** Rejoue une liste d'opérations à l'envers et rend l'opération inverse (pour Rétablir / Annuler). */
 function revert(o){const inv=[];for(const op of o.slice().reverse()){
  const cur=op.col==='meta'?C.meta:C[op.col][op.id];inv.push({col:op.col,id:op.id,before:clone(cur)});
@@ -84,20 +125,23 @@ export async function connect(){
  let db=null;try{db=await Promise.race([platform.use('db'),timeout])}catch(e){db=null}
  clearTimeout(tm);
  if(!db||db==='timeout'){S.local=true;S.ready=true;renderAll();svState('off');return}
- V.DB=db;svState('ok');const got={levels:0,rooms:0,tasks:0,openings:0,elec:0,circuits:0,plomb:0,walls:0,items:0,meta:0};
+ V.DB=db;if(online())await restore();svState('ok');const got={levels:0,rooms:0,tasks:0,openings:0,elec:0,circuits:0,plomb:0,walls:0,items:0,meta:0};
  const warn=setTimeout(()=>{if(!S.ready){S.ready=true;S.slow=true;renderAll()}},10000);
  const done=k=>{got[k]=1;if(!S.ready&&Object.values(got).every(Boolean)){S.ready=true;clearTimeout(warn);if(mode&&mode.kind==='sample'&&!Object.keys(C.levels).length){import('./nav').then(n=>{n.loadSample();hist.length=0;$('#toast').classList.remove('on');renderAll()})}renderAll();svState('ok')}else if(S.ready)schedule()};
  for(const k of['levels','rooms','tasks','openings','elec','circuits','plomb','walls','items'])V.DB.collection(k).onSnapshot(s=>{
-  if(V.drag&&k==='rooms'){V.pendingSnap=s;return}
-  C[k]={};for(const d of s.docs){const o=d.data();if(o)C[k][d.id]={...o,id:d.id}}
+  const docs={};for(const d of s.docs){const o=d.data();if(o)docs[d.id]={...o,id:d.id}}
+  const all=overlay(k,docs);
+  if(V.drag&&k==='rooms'){V.pendingSnap={docs:Object.values(all).map(o=>({id:o.id,data:()=>o}))};return}
+  C[k]=all;
   if(!s.metadata.fromCache){S.slow=false;done(k)}else if(S.ready)schedule()},()=>{S.slow=true;done(k)});
- V.DB.doc('meta/house').onSnapshot(s=>{C.meta=s.exists?{...s.data()}:null;if(!s.metadata.fromCache)done('meta');else if(S.ready)schedule()},()=>done('meta'));
+ V.DB.doc('meta/house').onSnapshot(s=>{C.meta=overlay('meta',s.exists?{house:{...s.data()}}:{}).house||null;if(!s.metadata.fromCache)done('meta');else if(S.ready)schedule()},()=>done('meta'));
+ if(pend.size)flush();
 }
 
 export function init(){
 $('#undo').onclick=undo;$('#hundo').onclick=undo;$('#hredo').onclick=redo;
 $('#svst').onclick=e=>{e.stopPropagation();svPop()};
-addEventListener('online',()=>{if(pend.size)flush();svState('ok')});addEventListener('offline',()=>svState('offline'));
+addEventListener('online',()=>{V.cut=false;if(pend.size)flush();svState('ok')});addEventListener('offline',()=>svState('offline'));
 document.addEventListener('click',e=>{const p=document.getElementById('svpop');if(p&&!e.target.closest('#svpop'))p.remove()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const p=document.getElementById('svpop');if(p){e.preventDefault();e.stopPropagation();p.remove();$('#svst').focus()}}},true);
 }

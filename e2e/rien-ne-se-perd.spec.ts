@@ -36,3 +36,95 @@ test('Q3 : après une erreur du serveur, « Réessayer maintenant » renvoie vra
   await expect(etat(page)).toHaveAttribute('data-st', 'ok');
   expect((await base.doc('tasks', 't-peint'))!.b).toBe(1450);
 });
+
+const tel = async (base: BaseSimulee, browser: any, compte: Compte) => {
+  const page: Page = await (await base.contexte(browser, compte, TEL)).newPage();
+  await page.goto(base.url);
+  await expect(page.locator('#ptabs')).toBeVisible();
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => 0));
+  await page.reload(); // la page passe désormais par le service worker : elle se rouvre sans réseau
+  await expect(etat(page)).toHaveAttribute('data-st', 'ok');
+  return page;
+};
+const noterDepense = async (page: Page, m: string, n: string) => {
+  await page.click('#ptabs [data-ptab=depenses]');
+  await page.locator('[data-pgo=pexp]').first().click();
+  const f = page.locator('[data-pexpform]');
+  await f.locator('[data-pexpt=t-elec]').click();
+  await f.locator('[name=m]').fill(m);
+  await f.locator('[name=n]').fill(n);
+  await f.locator('[type=submit]').click();
+};
+const depense = async (base: BaseSimulee, n: string) => (await base.doc('tasks', 't-elec'))!.pay.find((p: any) => p.n === n)?.m;
+
+for (const compte of ['proprietaire', 'artisan'] as const)
+  test(`Q2 : dépense notée hors ligne (${compte}), page rechargée, réseau rétabli : elle est en base`, async ({ base, browser }) => {
+    const page = await tel(base, browser, compte);
+    await base.couper();
+    await noterDepense(page, '37.5', 'Vis et chevilles');
+    await expect(page.locator('#tmsg')).toContainText('envoi au retour du réseau');
+    await expect(etat(page)).toBeVisible();
+    await expect(etat(page)).toHaveAttribute('data-st', 'offline');
+    await expect(etat(page)).toContainText('1 en attente');
+    await page.reload();
+    await page.click('#ptabs [data-ptab=depenses]');
+    await expect(page.locator('main')).toContainText('Vis et chevilles', { timeout: 30_000 });
+    expect(await depense(base, 'Vis et chevilles')).toBeUndefined();
+    await base.retablir();
+    await expect.poll(() => depense(base, 'Vis et chevilles'), { timeout: 30_000 }).toBe(37.5);
+    await expect(etat(page)).toHaveAttribute('data-st', 'ok');
+    await page.reload();
+    await page.click('#ptabs [data-ptab=depenses]');
+    await expect(page.locator('main')).toContainText('Vis et chevilles');
+  });
+
+test('Q2 : au retour du réseau, la modification hors ligne ne remplace pas celle de l\'autre', async ({ base, browser }) => {
+  const page = await tel(base, browser, 'artisan');
+  await base.couper();
+  await noterDepense(page, '12', 'Gaine');
+  await expect(etat(page)).toContainText('1 en attente');
+  await page.close();
+  const elec = CONTENU.tasks.find((t) => t.id === 't-elec')!;
+  await base.ecrire('proprietaire', 'tasks', 't-elec', { ...elec, b: 5200, s: 1520, pay: [...elec.pay, { id: 'p-lea', n: 'Interrupteurs', m: 20, p: true, pd: '2026-12-20', d: '2026-12-20' }] });
+  await base.retablir();
+  const p2 = await page.context().newPage();
+  await p2.goto(base.url);
+  await expect.poll(() => depense(base, 'Gaine'), { timeout: 30_000 }).toBe(12);
+  expect(await base.doc('tasks', 't-elec')).toMatchObject({ b: 5200, s: 1532 });
+  expect(await depense(base, 'Interrupteurs')).toBe(20);
+});
+
+test('Q2 : un refus de droits ne bloque pas la file', async ({ base, browser }) => {
+  const page = await tel(base, browser, 'artisan');
+  await base.couper();
+  // une modification que la base refusera, glissée devant une dépense valable
+  await page.evaluate(async (m) => {
+    const db: IDBDatabase = await new Promise((ok) => { const r = indexedDB.open('ma-reno'); r.onsuccess = () => ok(r.result); });
+    const base = { id: 'r-sejour', n: 'Séjour' };
+    await new Promise((ok) => { const t = db.transaction('docs', 'readwrite'); t.objectStore('docs').put({ data: { ...base, n: 'Pirate' }, base, at: '0' }, `attente/${m}/thierry@exemple.fr/rooms/r-sejour`); t.oncomplete = ok; });
+  }, MAISON.id);
+  await noterDepense(page, '8', 'Dominos');
+  await page.reload();
+  await base.retablir();
+  await expect.poll(() => depense(base, 'Dominos'), { timeout: 30_000 }).toBe(8);
+  await expect(etat(page)).toHaveAttribute('data-st', 'ok');
+  expect((await base.doc('rooms', 'r-sejour'))!.n).toBe('Séjour');
+});
+
+test('Q2 : les modifications en attente d\'un compte ne partent pas avec un autre', async ({ base, browser }) => {
+  const page = await tel(base, browser, 'proprietaire');
+  await base.couper();
+  await noterDepense(page, '9', 'Colle');
+  await expect(etat(page)).toContainText('1 en attente');
+  await page.close();
+  await base.retablir();
+  const autre = await tel(base, browser, 'coproprietaire');
+  const p2 = await page.context().newPage();
+  await p2.goto('/');
+  // le même appareil passe au compte de Karim
+  await p2.evaluate((s) => localStorage.setItem('sb-base-auth-token', s), await autre.evaluate(() => localStorage.getItem('sb-base-auth-token')!));
+  await p2.goto(base.url);
+  await expect(etat(p2)).toHaveAttribute('data-st', 'ok');
+  await p2.waitForTimeout(1500);
+  expect(await depense(base, 'Colle')).toBeUndefined();
+});

@@ -22,6 +22,8 @@ export interface Collection {
 export interface DocRef {
   set(data: Json): Promise<void>;
   delete(): Promise<void>;
+  /** Version de la base en ce moment (maison en ligne seulement) ; null si absent ou supprimé. */
+  read?(): Promise<Json | null>;
   onSnapshot(next: (s: SingleSnap) => void, error?: (e: unknown) => void): () => void;
 }
 export interface Database {

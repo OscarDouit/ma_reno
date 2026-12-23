@@ -42,6 +42,14 @@ export async function remove(store: Store, key: string): Promise<void> {
   await wrap(db.transaction(store, 'readwrite').objectStore(store).delete(key));
 }
 
+/** Retire une entrée seulement si `test` l'accepte, d'un seul tenant : un autre onglet a pu la remplacer. */
+export async function removeIf<T>(store: Store, key: string, test: (v: T) => boolean): Promise<void> {
+  const db = await open();
+  const os = db.transaction(store, 'readwrite').objectStore(store);
+  const v = (await wrap(os.get(key))) as T | undefined;
+  if (v !== undefined && test(v)) await wrap(os.delete(key));
+}
+
 /** Toutes les entrées dont la clé commence par `prefix`. */
 export async function entries<T = unknown>(store: Store, prefix: string): Promise<Array<[string, T]>> {
   const db = await open();
