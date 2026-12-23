@@ -33,6 +33,16 @@ export function snapOut(r) {
   }
   return overlaps(q).length ? null : q;
 }
+/** La pièce r glissée au plus court hors de ses voisines, sans changer ses dimensions (déplacement), ou null. */
+export function slideOut(r) {
+  if (!overlaps(r).length) return { ...r };
+  const O = roomsOf(r.lvl).filter((o) => o.id !== r.id && !isPoly(o) && !o.okOver && coexist(r, o)), r3 = (v) => +v.toFixed(3), T = .001;
+  const free = (x, y) => O.every((o) => x + r.w <= o.x + T || x >= o.x + o.w - T || y + r.d <= o.y + T || y >= o.y + o.d - T);
+  const X = [r.x, ...O.flatMap((o) => [o.x - r.w, o.x + o.w])], Y = [r.y, ...O.flatMap((o) => [o.y - r.d, o.y + o.d])];
+  let best = null, bd = Infinity;
+  for (const x of X) for (const y of Y) { const d = Math.hypot(x - r.x, y - r.y); if (d < bd && free(x, y)) { bd = d; best = { ...r, x: r3(x), y: r3(y) } } }
+  return best;
+}
 /** Y a-t-il au moins un chevauchement non accepté dans la maison ? */
 export const anyOverlap = () => Object.values(C.rooms).some((r) => !r.okOver && overlaps(r).length);
 
@@ -47,10 +57,12 @@ export function overlapSvg(r, u) {
     + `<text x="${big.x + big.w / 2}" y="${big.y + big.d / 2 + fs * .35}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#fff">Chevauche ${esc(names)}</text></g>`;
 }
 
-/** Au relâchement : choix proposé quand la nouvelle pièce chevauche une voisine. */
-export function askOverlap(r, create, cancel) {
-  document.getElementById('ovpop')?.remove();
-  const ov = overlaps(r), fix = snapOut(r), names = [...new Set(ov.map((z) => z.o.n))].join(', ');
+let closeAsk = null;
+/** Au relâchement : choix proposé quand la pièce tracée, déplacée ou agrandie chevauche une voisine.
+    `fix` : la pièce une fois collée. `later` : la question se ferme dès qu'on fait autre chose (le déplacement est déjà enregistré). */
+export function askOverlap(r, create, cancel, { fix = snapOut(r), later = false } = {}) {
+  closeAsk?.();
+  const ov = overlaps(r), names = [...new Set(ov.map((z) => z.o.n))].join(', ');
   const p = document.createElement('div');
   p.id = 'ovpop'; p.className = 'ovpop'; p.setAttribute('role', 'alertdialog'); p.setAttribute('aria-labelledby', 'ovt');
   p.innerHTML = `<p id="ovt"><b>Cette pièce chevauche ${esc(names)}.</b> Deux pièces ne peuvent pas occuper la même place : la surface et le dossier seraient faux.</p>
@@ -58,9 +70,14 @@ export function askOverlap(r, create, cancel) {
   const st = document.getElementById('stage').getBoundingClientRect();
   p.style.left = st.left + st.width / 2 + 'px'; p.style.top = st.top + 70 + 'px';
   document.body.append(p);
-  const close = () => { p.remove(); removeEventListener('keydown', esc_, true); };
-  const esc_ = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); cancel(); } };
-  addEventListener('keydown', esc_, true);
+  const close = () => { p.remove(); removeEventListener('keydown', esc_, true); removeEventListener('pointerdown', out, true); if (closeAsk === close) closeAsk = null; };
+  const esc_ = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); close(); cancel(); }
+    else if (later && !['Tab', 'Enter', ' ', 'Shift', 'Control', 'Meta', 'Alt'].includes(e.key)) close();
+  };
+  const out = (e) => { if (later && !p.contains(e.target)) close(); };
+  addEventListener('keydown', esc_, true); addEventListener('pointerdown', out, true);
+  closeAsk = close;
   p.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ov]'); if (!b) return;
     close();
@@ -77,6 +94,6 @@ document.addEventListener('click', (e) => {
   const r = C.rooms[f.dataset.ovfix || f.dataset.ovkeep]; if (!r) return;
   import('./save').then(({ commit, put }) => {
     if (f.dataset.ovkeep) { commit('Chevauchement accepté', () => put('rooms', { ...r, okOver: true })); return; }
-    const q = snapOut(r); if (q) commit(`${r.n} collée contre sa voisine`, () => put('rooms', { ...r, x: q.x, y: q.y, w: q.w, d: q.d }));
+    const q = slideOut(r) || snapOut(r); if (q) commit(`${r.n} collée contre sa voisine`, () => put('rooms', { ...r, x: q.x, y: q.y, w: q.w, d: q.d }));
   });
 });

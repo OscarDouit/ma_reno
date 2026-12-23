@@ -64,7 +64,22 @@ export function wallModel(lid, rs = roomsOf(lid), ws = wallsOf(lid), sh = shellO
   const hid = Object.values(C.walls || {}).filter(w => w.lvl === lid && !inState(wPh(w)));
   const key = JSON.stringify([T, rs.map(r => [r.id, r.type === 'exterieur', rpts(r)]), ws.map(w => [w.id, w.a, w.b, w.t, w.k]), hid.map(w => [w.id, w.a, w.b]), sh, hidR]);
   const hit = memo.get(lid); if (hit && hit.key === key) return hit.m;
-  const m = build(rs, ws, T, hid, sh, hidR); memo.set(lid, { key, m }); return m;
+  let m; try { m = build(rs, ws, T, hid, sh, hidR) } catch (e) { console.warn('Calcul des murs impossible', lid, e); m = plain(rs, T) }
+  memo.set(lid, { key, m }); return m;
+}
+/** Repli si le calcul des murs échoue (audit passe 4, Q1) : chaque côté de pièce devient un mur simple, sans façade.
+    La maison s'ouvre et se corrige toujours ; `failed` prévient l'utilisateur sur le plan. */
+function plain(rs, T) {
+  const inner = [], seen = new Set(), net = {}, outer = [];
+  for (const r of rs) {
+    if (r.type === 'exterieur') continue;
+    const P = orient(rpts(r)); net[r.id] = P; outer.push(...P);
+    for (let i = 0; i < P.length; i++) {
+      const a = P[i], b = P[(i + 1) % P.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = [K(a), K(b)].sort().join('|');
+      if (!(L >= EPS) || seen.has(k)) continue; seen.add(k); inner.push({ a, b, t: T.int, u: [(b[0] - a[0]) / L, (b[1] - a[1]) / L], rid: r.id });
+    }
+  }
+  return { T, fac: [], inner, onFac: new Set(), net, outer, all: [], failed: true };
 }
 
 function build(rs, ws, T, hid = [], sh = [], hidR = []) {
@@ -93,7 +108,7 @@ function build(rs, ws, T, hid = [], sh = [], hidR = []) {
   for (const s of fac0) { s.o0 = 0; s.o1 = s.w ? wt(s.w) : T.ext }
   // morceaux alignés de même épaisseur : un seul tronçon (pas de couture dans les hachures)
   const nxt = new Map(), prv = new Map(); for (const s of fac0) { nxt.set(K(s.a), s) }
-  const joinable = (p, s) => p && p !== s && Math.abs(crs(p.u, s.u)) < 1e-6 && p.u[0] * s.u[0] + p.u[1] * s.u[1] > 0 && Math.abs(p.o0 - s.o0) < 1e-6 && Math.abs(p.o1 - s.o1) < 1e-6 && p.w === s.w;
+  const joinable = (p, s) => p && s && p !== s && Math.abs(crs(p.u, s.u)) < 1e-6 && p.u[0] * s.u[0] + p.u[1] * s.u[1] > 0 && Math.abs(p.o0 - s.o0) < 1e-6 && Math.abs(p.o1 - s.o1) < 1e-6 && p.w === s.w;
   for (const s of fac0) { const n = nxt.get(K(s.b)); if (joinable(s, n)) prv.set(n, s) }
   const fac = [];
   for (const s of fac0) {
