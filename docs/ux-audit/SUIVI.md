@@ -113,19 +113,19 @@ Quatrième passe d'audit (23 décembre 2026, commit audité 13703f5) : `passe-4/
 | Q9 | Maison en ligne : 17 secondes d'attente sans réseau | Important | M | 1 | fait (6094dfd) |
 | Q10 | Échap n'interrompt ni un glisser ni un tracé | Important | S | 2 | fait (4f6b848) |
 | Q11 | Le bouton « Annuler » n'annule pas toujours ce qu'il annonce | Important | S | 2 | fait (7a1ffac) |
-| Q12 | Portes et fenêtres ne suivent pas leur pièce | Important | M | 2 | à faire |
+| Q12 | Portes et fenêtres ne suivent pas leur pièce | Important | M | 2 | fait (216808b). Une ouverture sur un mur commun reste sur ce mur, et l'app le dit |
 | Q13 | Tablette : un doigt posé sur une pièce la déplace | Important | S | 2 | fait (6954beb). Reste : avec l'outil Porte ou Fenêtre, pincer pour zoomer pose une ouverture (lot 3A) |
 | Q14 | Au clavier, les touches du plan agissent même quand le focus est ailleurs | Important | S | 2 | fait (f840f9f) |
 | Q15 | Des boutons du plan passent sous d'autres panneaux | Important | S | 2 | fait (8d528a5, dca89ff, 196f7fd) |
 | Q16 | Téléphone : le message couvre les outils pendant 9 secondes | Important | S | 2 | fait (323b685) |
 | Q17 | On perd sa place à chaque aller-retour | Important | M | 2 | en partie : geste retour et brouillon de dépense au téléphone (bde080b) ; reste l'ordinateur (lot 4A) |
 | Q18 | Téléphone : décocher une tâche la passe « En cours » | Important | S | 2 | fait (cb0850e). Limite : l'état d'origine est perdu si la page est rechargée |
-| Q19 | « Rénover » est coché sans question posée, et chiffre le budget | Important | S | 2 | à faire |
+| Q19 | « Rénover » est coché sans question posée, et chiffre le budget | Important | S | 2 | fait (43d5c78) |
 | Q20 | Le métré reporté crée toutes les tâches le même jour | Important | S | 2 | fait (0683245) |
 | Q21 | Le Dossier met jusqu'à 3,4 secondes à s'ouvrir | Important | S | 2 | fait (359a0c0, 0291a18) |
 | Q22 | La 3D recalcule toutes les ombres à chaque image | Important | S | 2 | fait (afc365b) |
 | Q23 | Téléphone : la page saute pendant le chargement | Important | S | 2 | fait (158efa7) |
-| Q24 | Portes, fenêtres, murs et escaliers impossibles à poser au clavier | Important | M | 3 | à faire |
+| Q24 | Portes, fenêtres, murs et escaliers impossibles à poser au clavier | Important | M | 3 | fait (015fc76) |
 | Q25 | À 200 % le plan est illisible, à 400 % les barres se superposent | Important | M | 3 | à faire |
 | Q26 | L'état et le retard ne sont pas écrits tâche par tâche | Important | S | 3 | fait (3855185 au téléphone, 4dcbb04 sur la frise) |
 | Q27 | Des boutons identiques ne disent pas sur quoi ils agissent | Important | S | 3 | fait (a2c41eb) |
@@ -138,16 +138,16 @@ Quatrième passe d'audit (23 décembre 2026, commit audité 13703f5) : `passe-4/
 | Q34 | Cerfa : la section se replie après deux réponses sur cinq | Important | S | 3 | fait (e41f59d) |
 | Q35 | Le cerfa ne peut pas être produit hors ligne | Important | S | 3 | fait (a294f0e) : formulaire gardé à la première ouverture du Dossier |
 | Q36 | L'artisan ouvre le lien de l'e-mail et arrive sur l'accueil général | Important | S | 3 | fait (abbcbb7). Limite : sans compte ouvert, la maison n'est pas nommée (il faudrait une migration, voir lot 3E) |
-| Q37 | Un retard ne décale rien et n'alerte pas | Important | M | 4 | à faire |
-| Q38 | Les barres du planning ne se glissent pas | Important | M | 4 | à faire |
+| Q37 | Un retard ne décale rien et n'alerte pas | Important | M | 4 | fait (4c9ccc2). Limites : les dates de paiement ne bougent pas ; un lot « Autre » ne reçoit pas de lien proposé |
+| Q38 | Les barres du planning ne se glissent pas | Important | M | 4 | fait (f09085b, 0cdf572). Limite : sur ordinateur et tablette ; le planning du téléphone n'a pas de barres à glisser |
 | Q39 | Créer cinq tâches demande environ 50 clics | Important | M | 4 | à faire |
 | Q40 | Le planning ne s'exporte pas | Important | M | 4 | à faire |
-| Q41 | Un artisan sans compte reste bloqué | Important | M | 4 | à faire |
+| Q41 | Un artisan sans compte reste bloqué | Important | M | 4 | fait (18136d7), après exécution de la migration 0009. Limite : envoi réel des e-mails non essayé |
 | Q42 | L'artisan voit et peut solder les paiements des autres artisans | Important | M | 4 | à faire |
 | Q43 | Un maître d'œuvre croit replanifier, rien n'est enregistré | Important | M | 4 | en partie : champs grisés quand la base les refuse (92ca82f) ; reste le rôle « Maître d'œuvre » (lot 4C, à trancher par Oscar) |
-| Q44 | Aucune vue d'ensemble des retards sur plusieurs maisons | Important | M | 4 | à faire |
-| Q45 | Téléphone : une photo exige une tâche, et aucune tâche ne se crée | Important | M | 4 | à faire |
-| Q46 | Pas de plan électrique ni de plomberie sur téléphone | Important | M | 4 | à faire |
+| Q44 | Aucune vue d'ensemble des retards sur plusieurs maisons | Important | M | 4 | fait (17e9371), après exécution de la migration 0010. Reste une idée : tableau des maisons à exporter |
+| Q45 | Téléphone : une photo exige une tâche, et aucune tâche ne se crée | Important | M | 4 | fait (e73f79a). Limite : la pastille d'enregistrement ne compte pas les photos en attente |
+| Q46 | Pas de plan électrique ni de plomberie sur téléphone | Important | M | 4 | fait (ef44404), en lecture seule |
 | Q47 | Déplacer la vue ou survoler avec un outil redessine tout le plan | Important | M | 4 | à faire |
 | Q48 | L'accueil télécharge toute la 3D et les outils PDF | Important | M | 4 | à faire |
 | Q49 | Pas de relevé guidé de la maison au téléphone | Important | L | 5 | à faire |
@@ -155,22 +155,22 @@ Quatrième passe d'audit (23 décembre 2026, commit audité 13703f5) : `passe-4/
 | Q51 | La surface d'une pièce change quand on dessine la voisine, sans explication | Confort | S | 3 | fait (3855185, 4b6bb20) |
 | Q52 | Finitions restantes : bandeau de l'exemple, état répété en visite, couleurs de statut différentes | Confort | S | 3 | fait (50335d6 et 8c935f6, voir P16) |
 | Q53 | 3D : visite face à un mur nu, 3D du téléphone couverte | Confort | S | 3 | fait (8c935f6, voir N20 ; b4bb680 pour la pièce sans porte) |
-| Q54 | Valeurs et poses impossibles acceptées ou corrigées en silence | Confort | S | 2 | à faire |
+| Q54 | Valeurs et poses impossibles acceptées ou corrigées en silence | Confort | S | 2 | fait (d4dd050). Reste : poutres et poteaux ramènent encore une valeur impossible à la limite sans le dire |
 | Q55 | La vue saute : recadrage pendant le tracé et au relâchement, aucune transition | Confort | M | 2 | fait (66232b7) |
-| Q56 | Peu de retour au survol, aucun à l'appui | Confort | S | 3 | en partie : tous les boutons (88e66be) ; reste le contour des pièces, murs et ouvertures survolés sur le plan (lot 3A) |
+| Q56 | Peu de retour au survol, aucun à l'appui | Confort | S | 3 | fait (88e66be, 8297756) |
 | Q57 | Bouton « Reporter dans le budget » décalé de 308 px | Confort | S | 3 | fait (cb83935) |
 | Q58 | Le métré, meilleur atout, est caché | Confort | S | 4 | à faire |
-| Q59 | L'import de plan ne dit pas que la détection automatique existe | Confort | S | 3 | à faire |
+| Q59 | L'import de plan ne dit pas que la détection automatique existe | Confort | S | 3 | fait (0cdf572) |
 | Q60 | Aucun meuble pour vérifier qu'une pièce fonctionne | Confort | M | 5 | à faire |
-| Q61 | Type de pièce : deux clics au lieu d'un | Confort | S | 2 | à faire |
+| Q61 | Type de pièce : deux clics au lieu d'un | Confort | S | 2 | fait (5d410a9) |
 | Q62 | Ordinateur : pas de « Noter une dépense » direct | Confort | S | 4 | fait (787f5bd, 726366c : un « Déjà payé » sans détail n'est plus effacé quand on ajoute un paiement) |
-| Q63 | On ne sait pas qui a changé quoi | Confort | M | 4 | à faire |
+| Q63 | On ne sait pas qui a changé quoi | Confort | M | 4 | fait (17e9371), après exécution de la migration 0010 |
 | Q64 | La maison partagée arrive en bas de « Mes maisons » | Confort | S | 3 | fait (b39a5bb) |
 | Q65 | Téléphone : petites cibles et montants collés au bouton | Confort | S | 3 | fait (f121143) |
 | Q66 | Dossier : planches non agrandissables au clavier, étapes sans nom, pas de remplissage automatique | Confort | S | 3 | fait (ec48fb3) |
 | Q67 | Même titre de page partout, pas de lien d'évitement | Confort | S | 3 | à faire |
 | Q68 | 3D sans nom, rotation et zoom impossibles au clavier | Confort | M | 4 | à faire |
-| Q69 | « Ajouter une pièce » : le focus sort de la fenêtre, l'erreur n'est pas reliée au champ | Confort | S | 3 | à faire |
+| Q69 | « Ajouter une pièce » : le focus sort de la fenêtre, l'erreur n'est pas reliée au champ | Confort | S | 3 | fait (015fc76) |
 | Q70 | Petits écarts ARIA, tableaux et listes | Confort | S | 3 | à faire |
 | Q71 | Un toit à deux pans s'appelle « Pan de toit » | Confort | S | 3 | à faire |
 | Q72 | Aucune espace insécable : la ponctuation tombe seule à la ligne | Confort | S | 3 | à faire |
