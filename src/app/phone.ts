@@ -18,6 +18,9 @@ import { assetLoad } from '../platform/platform';
 import { measEffect } from './measfx';
 import { formulaireFini, retour } from './retour';
 import { garderPhoto, photosBloquees, reprendrePhotos } from './attente-photos';
+import { setLayer } from './calque';
+import { ccol, circs, live } from './elec';
+import { DK, NET, PL, dIcon, dList } from './plomb';
 import qrcode from 'qrcode-generator';
 /** Code QR en SVG (niveau de correction M). */
 function qrSvg(txt) { const q = qrcode(0, 'M'); q.addData(txt); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); }
@@ -292,7 +295,23 @@ function vBig() {
   <p class="pbign"><b>Fonctionne sur :</b> tablette (iPad, Android) et ordinateur. ${mode?.kind === 'house' ? 'Votre maison est la même partout.' : ''}</p>
   <button class="glink" data-pfull>Afficher quand même la version complète</button></div>`;
 }
-const PHONE_OK = new Set(['chantier', 'ptasks', 'ptask', 'pdep', 'pexp', 'pplus', 'pbud', 'proom', 'pmeas', 'gloss', 'pbig']);
+// ------------------------------------------------------------------ plan : Pièces, Électricité, Plomberie, en lecture seule (audit passe 4, Q46)
+const CALQUES = [['archi', 'Pièces'], ['elec', 'Électricité'], ['plomb', 'Plomberie']];
+/** Couleurs des tuyaux, comme sur le plan (pipesSvg). */
+const TUYAUX = [['#2e86de', 'Eau froide'], ['#e4572e', 'Eau chaude'], ['#8a6d3b', 'Évacuations']];
+let legende = false; // légende dépliée, gardée d'un niveau ou d'un calque à l'autre
+document.addEventListener('toggle', (e) => { if (e.target.matches?.('.pleg3')) legende = e.target.open; }, true);
+function vPlan() {
+  const sel = `<div class="pseg pcalq" role="group" aria-label="Calque affiché">${levels().length ? CALQUES.map(([k, n]) => `<button data-pcalq="${k}" aria-pressed="${k === 'archi' ? !NET() : S.layer === k}">${n}</button>`).join('') : ''}</div>`;
+  if (!NET()) return `${sel}<div class="pro"><span aria-hidden="true">👁</span><p><b>Lecture seule.</b> Touchez une pièce pour ${S.ro ? 'voir ses dimensions' : 'noter une mesure réelle'}. Pour modifier le plan, ouvrez la maison sur tablette ou ordinateur · <button class="lnk" data-pbig>M'envoyer le lien</button></p></div>`;
+  const D = dList(S.lvl), K = DK(), nb = new Map();
+  if (!D.length) return `${sel}<div class="pro"><span aria-hidden="true">👁</span><p>Aucun appareil ${PL() ? 'de plomberie' : 'électrique'} à ce niveau. Ils se placent sur tablette ou ordinateur.</p></div>`;
+  for (const d of D) if (K[d.kind]) nb.set(d.kind, (nb.get(d.kind) || 0) + 1);
+  const couleurs = PL() ? TUYAUX : circs().filter((c) => D.some((d) => d.circ === c.id && live(d))).map((c) => [ccol(c), c.n || 'Circuit']);
+  return `${sel}<details class="pleg3"${legende ? ' open' : ''}><summary><b>${D.length} appareil${D.length > 1 ? 's' : ''}</b> à ce niveau · lecture seule<span>Légende</span></summary>
+   <ul>${[...nb].sort((a, b) => b[1] - a[1]).map(([k, n]) => `<li>${dIcon(k)}<span>${esc(K[k].n)}</span><b>${n}</b></li>`).join('')}</ul>
+   ${couleurs.length ? `<p class="plbl">${PL() ? 'Tuyaux' : 'Une couleur par circuit'}</p><ul>${couleurs.map(([c, n]) => `<li><i style="--c:${c}"></i><span>${esc(n)}</span></li>`).join('')}</ul>` : ''}</details>`;
+}
 /** Contenu du panneau sur téléphone ; null = rendu habituel (3D, glossaire, dossier en consultation). */
 export function phoneSheet(v) {
   if (!S.phone) return null;
@@ -312,7 +331,7 @@ export function phoneSheet(v) {
   if (k === 'pmeas') return vMeas(v.id, v.m);
   if (k === 'gloss' || k === 'dossier') return null;
   if (k === 'home' && S.mode === '3d') return null;
-  if (k === 'home' && S.mode === 'plan') return `<div class="pro"><span aria-hidden="true">👁</span><p><b>Lecture seule.</b> Touchez une pièce pour noter une mesure réelle. Pour modifier le plan, ouvrez la maison sur tablette ou ordinateur · <button class="lnk" data-pbig>M'envoyer le lien</button></p></div>`;
+  if (k === 'home' && S.mode === 'plan') return vPlan();
   if (k === 'room' && S.mode === '3d') return null;
   return vBig();
 }
@@ -386,7 +405,7 @@ export function initPhone() {
     go(t === 'chantier' ? { k: 'chantier' } : t === 'plan' ? { k: 'home' } : t === 'taches' ? { k: 'ptasks' } : t === 'depenses' ? { k: 'pdep' } : { k: 'pplus' }, 'plan');
   });
   document.addEventListener('click', (e) => {
-    const b = e.target.closest?.('[data-pgo],[data-pchk],[data-pst],[data-pact],[data-pmeas],[data-pfull],[data-pshare],[data-pacc],[data-pdl],[data-pexpt],[data-pmore],[data-ppic],[data-pdraft],[data-pautre],[data-pout],[data-poup],[data-poux],[data-prr]');
+    const b = e.target.closest?.('[data-pgo],[data-pchk],[data-pst],[data-pact],[data-pmeas],[data-pfull],[data-pshare],[data-pacc],[data-pdl],[data-pexpt],[data-pmore],[data-ppic],[data-pdraft],[data-pcalq],[data-pautre],[data-pout],[data-poup],[data-poux],[data-prr]');
     if (!b || !$('#app').contains(b)) return;
     const d = b.dataset;
     if (d.pgo) {
@@ -408,6 +427,7 @@ export function initPhone() {
       return;
     }
     if (d.pact === 'photo') { prendrePhoto({ task: d.id, room: d.piece }); return; }
+    if (d.pcalq) { setLayer(d.pcalq); return; }
     if (d.pautre !== undefined) { const m = b.closest('.pchoix').querySelector('.rqmore'); m.hidden = !m.hidden; b.setAttribute('aria-expanded', String(!m.hidden)); return; }
     if (d.pout || d.poup) {
       const p = aRanger().find((x) => x.id === S.v.id), t = C.tasks[d.pout], r = C.rooms[d.poup];
@@ -423,7 +443,7 @@ export function initPhone() {
       f.querySelectorAll('[data-prr]').forEach((x) => x.setAttribute('aria-pressed', String(on && x === b)));
       saveReprise(lireReprise(f)); return;
     }
-    if (d.pact === 'mesure') { S.sel = null; go({ k: 'home' }, 'plan'); toast('Touchez la pièce dont vous avez la mesure', false); return; }
+    if (d.pact === 'mesure') { S.sel = null; S.layer = 'archi'; go({ k: 'home' }, 'plan'); toast('Touchez la pièce dont vous avez la mesure', false); return; }
     if (d.pmeas) { go({ k: 'pmeas', id: S.v.id, m: d.pmeas }, 'plan'); return; }
     if (d.pfull !== undefined) { localStorage.setItem(FULL, '1'); location.replace(location.pathname + location.search.replace(/([?&])appareil=telephone&?/, '$1').replace(/[?&]$/, '')); return; }
     if (d.pshare !== undefined) { navigator.share?.({ title: 'Ma Réno · ' + (meta().name || 'Ma maison'), url: houseLink() }).catch(() => {}); return; }

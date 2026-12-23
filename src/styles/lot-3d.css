@@ -25,3 +25,17 @@ body.phone .pchoix .rqp{max-width:100%;text-align:left}
 .pprises{margin:12px 0;border:1.5px solid var(--field);border-radius:12px;padding:0 14px}
 .pprises summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
 .pprises[open]{padding-bottom:10px}
+
+/* Q46 · calques du plan, au-dessus de la phrase « Lecture seule » */
+.pcalq{margin:0 0 8px}
+.pcalq button{font-size:15px;padding:0 4px}
+.pcalq:empty{display:none}
+.pleg3 summary{min-height:48px;display:flex;align-items:center;gap:5px;font-size:14px;cursor:pointer;list-style:none}
+.pleg3 summary::-webkit-details-marker{display:none}
+.pleg3 summary span{margin-left:auto;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.pleg3[open]{max-height:28vh;overflow:auto}
+.pleg3 ul{list-style:none;margin:0 0 8px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;font-size:14px}
+.pleg3 li{display:flex;align-items:center;gap:8px;min-height:28px}
+.pleg3 li svg{flex:none}
+.pleg3 li b{margin-left:auto}
+.pleg3 li i{flex:none;width:16px;height:5px;border-radius:3px;background:var(--c)}
