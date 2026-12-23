@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && tsc --noEmit -p api && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p api"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p api",
+    "e2e": "playwright test --trace off"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
@@ -24,6 +25,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@types/node": "^22.20.8",
     "@types/nodemailer": "^8.0.2",
     "@types/three": "^0.187.0",

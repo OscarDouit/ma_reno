@@ -1,0 +1,45 @@
+import type { Page } from '@playwright/test';
+
+/** Erreurs console et exceptions de la page, collectées pendant le test. */
+export function erreurs(page: Page, tag = '') {
+  const out: string[] = [];
+  page.on('pageerror', (e) => out.push(`${tag} exception : ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') out.push(`${tag} console : ${m.text().slice(0, 200)}`); });
+  return out;
+}
+
+/** Ouvre la maison d'exemple et attend qu'elle soit prête. */
+export async function exemple(page: Page) {
+  await page.goto('/?m=exemple');
+  await page.locator('#ptabs [data-ptab=chantier]:visible, nav [data-go=plan]:visible').first().waitFor();
+  await page.waitForTimeout(2500);
+}
+
+/**
+ * Textes visibles dont le contraste est sous 4,5:1 (3:1 pour les grands textes), fond calculé en
+ * remontant les parents (fonds semi-transparents composés). Renvoie une ligne par élément fautif.
+ */
+export const contraste = () => {
+  const P = (s: string) => { const m = s.match(/[\d.]+/g); if (!m) return null; const v = m.map(Number); if (s.startsWith('color(')) return v.length > 3 ? [v[0] * 255, v[1] * 255, v[2] * 255, v[3]] : v.map((x) => x * 255); return v; };
+  const lum = ([r, g, b]: number[]) => { const f = (c: number) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const fond = (e: Element) => {
+    const st: number[][] = [];
+    for (let x: Element | null = e; x; x = x.parentElement) { const v = P(getComputedStyle(x).backgroundColor); if (v && (v[3] === undefined || v[3] > 0)) { st.push(v); if (v[3] === undefined || v[3] >= 0.99) break; } }
+    if (!st.length) return null;
+    let base = st.pop()!.slice(0, 3);
+    while (st.length) { const v = st.pop()!, a = v[3]; base = base.map((b, i) => v[i] * a + b * (1 - a)); }
+    return base;
+  };
+  const out: string[] = [];
+  for (const e of document.querySelectorAll('body *')) {
+    if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue;
+    const r = e.getBoundingClientRect(); if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight) continue;
+    const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || +cs.opacity === 0 || e.closest('svg,canvas,#labels')) continue;
+    const fg = P(cs.color), b = fond(e); if (!fg || !b) continue;
+    let f = fg.slice(0, 3); if (fg[3] !== undefined) f = f.map((c, i) => c * fg[3] + b[i] * (1 - fg[3]));
+    const L1 = lum(f), L2 = lum(b), cr = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    const grand = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.6 && +cs.fontWeight >= 700);
+    if (cr < (grand ? 3 : 4.5)) out.push(`${cr.toFixed(2)} ${e.tagName}.${String((e as any).className?.baseVal ?? e.className).slice(0, 30)} « ${[...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent!.trim()).join(' ').slice(0, 50)} »`);
+  }
+  return [...new Set(out)];
+};

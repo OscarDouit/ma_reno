@@ -68,3 +68,7 @@ Deuxième passe d'audit (23 décembre 2026) : `passe-2/rapport.md` (version mise
 | N19 | Clavier | D | fait : menu ⋯ au clavier (flèches, Début, Fin, lettre initiale, Tab referme) ; la fenêtre de la pastille se ferme quand le focus la quitte |
 | N20 | 3D et visite | D | fait : 3D ouverte toit masqué tant qu'aucune toiture n'est dessinée ; visite face à une fenêtre si possible ; une seule consigne à la fois ; plus de « Visiter cette pièce » quand on y est |
 | N21 | Accueil sur téléphone | D | fait : logo et promesse au-dessus de « Bienvenue » ; bouton « M'envoyer le lien par e-mail » avec enveloppe |
+
+## Tests automatiques
+
+Les parcours vérifiés à la main pendant la 2e passe sont dans `e2e/` (Playwright) et tournent à chaque envoi sur GitHub (`npm run e2e`) : maison d'exemple sans erreur console sur ordinateur et téléphone, contraste en clair et en sombre, pages pleine largeur sur iPad, planning, menu au clavier, centimes des dépenses, premier parcours (écran de départ, première pièce, chevauchement, Mes maisons), accueil sur téléphone.

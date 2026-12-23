@@ -19,6 +19,7 @@ Prérequis : Node.js 22.
 npm install
 npm run dev        # serveur de développement
 npm test           # tests des règles métier
+npm run e2e        # parcours dans un vrai navigateur (Playwright) : zéro erreur, contraste, premier parcours
 npm run build      # version de production dans dist/
 npm run preview    # servir la version de production
 ```
