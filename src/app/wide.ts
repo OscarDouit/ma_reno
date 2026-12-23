@@ -1,6 +1,6 @@
 // @ts-nocheck
 /* Budget et Planning en pleine largeur sur ordinateur (audit, constat 13).
-   - au-delà de 1100 px de large (hors téléphone), ces onglets occupent toute la page comme le Dossier ;
+   - hors téléphone, ces onglets occupent toute la page comme le Dossier, à toute largeur (audit passe 4, Q25) ;
    - Budget : indicateurs, tableau par lot, paiements, export tableur ;
    - Planning : frise (diagramme de Gantt) par lot, aujourd'hui marqué ; un clic ouvre la tâche. */
 import { C, S, esc, eur, fd, pd, end, tasks, meta, levels, roomsOf, rpts } from './state';
@@ -17,8 +17,8 @@ import { sortiesPlanning } from './planning-export';
 import { encartEstimation } from './fourchette';
 
 export const WIDE_V = ['planning', 'budget'];
-// Une seule mise en page de Budget et Planning dès 768 px : ordinateur, fenêtre étroite et iPad, portrait compris (audit passe 2, N7).
-export const isWide = () => !S.phone && innerWidth >= 768;
+// Une seule mise en page de Budget et Planning : ordinateur, iPad et fenêtre étroite ou zoomée (audit passe 2, N7 ; passe 4, Q25).
+export const isWide = () => !S.phone;
 /** La vue courante s'affiche-t-elle en pleine page ? (planning, budget, et une tâche ouverte depuis l'un d'eux) */
 export const widePage = (v = S.v) => isWide() && (WIDE_V.includes(v.k) || (v.k === 'task' && WIDE_V.includes(v.from?.k)) || v.k === 'board' || v.k === 'qty');
 
@@ -39,8 +39,8 @@ export function vBudgetWide() {
    ${vignette(T)}
    <h3>Par lot</h3>
    ${lots.length ? `<table class="wtab"><thead><tr><th>Lot</th><th>Tâches</th><th class="n">Prévu</th><th class="n">Payé</th><th class="n">Reste</th><th class="pc">Avancement des paiements</th></tr></thead><tbody>
-   ${lots.map(l => `<tr data-lot="${l.k}"><td><span class="sw" style="--c:${LOTS[l.k].c}"></span><button class="lotb" data-lotgo="${l.k}" aria-expanded="${V.lotOpen === l.k}">${LOTS[l.k].n}</button></td><td>${l.n}</td><td class="n">${eur(l.b)}</td><td class="n">${eur(l.s)}</td><td class="n">${eur(Math.max(0, l.b - l.s))}</td><td class="pc"><div class="wbar"><i style="width:${l.b ? Math.min(100, l.s / l.b * 100) : 0}%;--c:${LOTS[l.k].c}"></i></div></td></tr>${V.lotOpen === l.k ? lotTasks(T, l.k) : ''}`).join('')}
-   </tbody><tfoot><tr><td>Total</td><td>${T.length}</td><td class="n">${eur(tb)}</td><td class="n">${eur(ts)}</td><td class="n">${eur(tb - ts)}</td><td></td></tr></tfoot></table>` : '<p class="note">Aucune tâche chiffrée pour l\'instant : ajoutez un budget ou retenez un devis dans chaque tâche.</p>'}
+   ${lots.map(l => `<tr data-lot="${l.k}"><td><span class="sw" style="--c:${LOTS[l.k].c}"></span><button class="lotb" data-lotgo="${l.k}" aria-expanded="${V.lotOpen === l.k}">${LOTS[l.k].n}</button></td><td data-n="Tâches">${l.n}</td><td class="n" data-n="Prévu">${eur(l.b)}</td><td class="n" data-n="Payé">${eur(l.s)}</td><td class="n" data-n="Reste">${eur(Math.max(0, l.b - l.s))}</td><td class="pc"><div class="wbar"><i style="width:${l.b ? Math.min(100, l.s / l.b * 100) : 0}%;--c:${LOTS[l.k].c}"></i></div></td></tr>${V.lotOpen === l.k ? lotTasks(T, l.k) : ''}`).join('')}
+   </tbody><tfoot><tr><td>Total</td><td data-n="Tâches">${T.length}</td><td class="n" data-n="Prévu">${eur(tb)}</td><td class="n" data-n="Payé">${eur(ts)}</td><td class="n" data-n="Reste">${eur(tb - ts)}</td><td></td></tr></tfoot></table>` : '<p class="note">Aucune tâche chiffrée pour l\'instant : ajoutez un budget ou retenez un devis dans chaque tâche.</p>'}
    <div class="fg">${+M.env ? `<label>Enveloppe totale (€)<input class="f" type="number" step="any" min="0" data-mf="env" value="${esc(M.env)}"${S.ro ? ' disabled' : ''}></label>` : ''}<label>Imprévus (%)<input class="f" type="number" min="0" max="50" data-mf="marge" value="${esc(M.marge)}"${S.ro ? ' disabled' : ''}></label></div>
    ${Object.keys(C.rooms).length ? '<button class="b s" data-goqty style="margin-top:12px">Estimer d\'après les quantités de la maquette</button>' : ''}
    <h3>Aides attendues</h3>${(M.aides || []).map(a => `<div class="lr"><span>${esc(a.n)}<br><small>${esc(a.s)}</small></span><span class="v">${eur(a.m)}</span></div>`).join('') || '<p class="note">Aucune aide saisie.</p>'}
@@ -121,5 +121,3 @@ export function exportCsv() {
   l.href = u; l.download = `${name}-budget.csv`; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000);
 }
 document.addEventListener('click', e => { if (e.target.closest?.('[data-csv]')) exportCsv() });
-let wasWide = null;
-addEventListener('resize', () => { const w = isWide(); if (wasWide !== null && w !== wasWide && (WIDE_V.includes(S.v.k) || S.v.k === 'task')) import('./panels').then(m => m.sheet()); wasWide = w });

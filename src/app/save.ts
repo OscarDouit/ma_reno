@@ -1,5 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { bas } from './zoom';
 import { platform } from '../platform/platform';
 import { renderAll, safeSheet } from './panels';
 import { $, C, S, esc, eur, mm } from './state';
@@ -186,7 +187,7 @@ export function toast(m,u:any=true){const b=$('#undo'),had=document.activeElemen
 /** Place le message au-dessus de la barre d'outils (et de toute sous-barre ouverte), centré sur la zone de travail ;
     sur les pages pleine largeur, en bas à droite (audit passe 2, N6). Téléphone et tablette en portrait : règles CSS. */
 export function placeToast(){const t=$('#toast');if(!t.classList.contains('on'))return;t.style.left=t.style.bottom=t.style.right=t.style.top=t.style.maxWidth='';t.classList.remove('wtoast');
- if(S.phone||innerWidth<861)return;const st=$('#stage').getBoundingClientRect();
+ if(S.phone||innerWidth<861||bas())return;const st=$('#stage').getBoundingClientRect();
  if(!st.width||document.querySelector('.app.wide')){t.classList.add('wtoast');return}
  // zone de plan étroite (< 600 px) : le message passe en haut, sous les barres, pour ne pas couvrir la pièce tracée (audit passe 3, P16)
  if(st.width<600){let y=st.top+12;for(const e of document.querySelectorAll('#tools .tz-top,#tools .pleg')){const r=e.getBoundingClientRect();if(r.height&&r.bottom<st.top+st.height*.4)y=Math.max(y,r.bottom)}

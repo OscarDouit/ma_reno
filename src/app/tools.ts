@@ -33,7 +33,8 @@ function roomLeg(R,col=S.color){const n={},chip=(c,t,k)=>`<span class="lgr${k?' 
  return`<div class="lgrs" aria-label="État des pièces">${Object.entries(D).filter(([,d])=>n[d[0]]).map(([k,d])=>`<span class="lgr" title="${d[0]} : ${n[d[0]]}">${MARK[k]?`<span class="lgm">${markSvg(k,13,16)}</span>`:'<i class="pat ok"></i>'}<span class="lgt">${d[0]}</span>${n[d[0]]>1||S.phone?`<small>${n[d[0]]}</small>`:''}</span>`).join('')}</div>`}
 /* Plan : petite légende repliable des types de pièces du niveau affiché (repliée par défaut sur téléphone). */
 // sélecteur de niveaux replié en « RDC ▾ » jusqu'à 1180 px (audit passe 2, N7)
-const lvlC=()=>matchMedia('(max-width:1180px)').matches;
+// (fenêtre basse : la liste entière est dans les outils dépliés)
+const lvlC=()=>!bas()&&matchMedia('(max-width:1180px)').matches;
 const plegOpen=()=>{const v=localStorage.getItem('mareno-pleg');return v?v==='1':!lvlC()};
 function planLeg(){const R=roomsOf(S.lvl);if(!R.length||!show('couleurs')&&!(phase()==='projet'&&show('travaux')))return'';const op=plegOpen();
  return`<div class="pleg lgb${op?'':' shut'}"><button class="plegt" data-pleg aria-expanded="${op}" title="${op?'Replier':'Afficher'} la légende des couleurs">${op?'Légende':'<i class="plegi"></i>Légende'}<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 4.5 6 8.5 10 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>${op?(show('couleurs')?roomLeg(R,'type'):'')+(phase()==='projet'&&show('travaux')?`<div class="phlg"><span><i style="background:#e0b100"></i>À supprimer / démolir</span><span><i style="background:#d8322a"></i>À créer / construire</span></div>`:''):''}</div>`}
@@ -57,6 +58,7 @@ let legFull=false;
 document.addEventListener('click',e=>{if(!S.phone)return;const l=e.target.closest('.tz-bot .lgb');if(!l||e.target.closest('button'))return;legFull=!legFull;l.classList.toggle('full',legFull);l.setAttribute('aria-expanded',String(legFull))});
 import { $, C, S, UNITS, esc, fmtN, levels, lvlName, mm, roomsOf, uid, unit } from './state';
 import { V } from './vars';
+import { bas, replier } from './zoom';
 
 export const IC={multi:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.5" y="1.5" width="8" height="8" rx="1" stroke-dasharray="2 1.5"/><rect x="6.5" y="6.5" width="8" height="8" rx="1"/></svg>',sel:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2l10 5-4.5 1.5L7 13z" fill="currentColor"/></svg>',
  pan:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v14M1 8h14M8 1 6 3m2-2 2 2M8 15l-2-2m2 2 2-2M1 8l2-2M1 8l2 2m12-2-2-2m2 2-2 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
@@ -89,7 +91,7 @@ function lvlStack(items,canAdd){
  const L=levels(),cur=C.levels[S.lvl],ask=S.lvlAsk&&S.lvlAsk===S.lvl&&cur,what=cur?lvlContent(cur.id):'';
  const delb=canAdd&&cur&&L.length>1?(ask?`<div class="lvask" role="alert"><span>Supprimer « ${esc(cur.n)} »${what?` et ${esc(what)}`:''} ?${what?'':' Il est vide.'}</span><button class="b s dz" data-lvlrm="${esc(cur.id)}">Supprimer</button><button class="b s" data-lvlno>Garder</button></div>`:`<button class="dell" data-lvlask title="Supprimer le niveau « ${esc(cur.n)} »" aria-label="Supprimer le niveau « ${esc(cur.n)} »">${TRASH}<span class="ln">Supprimer</span></button>`):'';
  const acts=canAdd&&cur?`<div class="lvact"><button class="dell" data-lvlren title="Renommer le niveau « ${esc(cur.n)} » (double-clic sur le niveau)" aria-label="Renommer le niveau « ${esc(cur.n)} »">${PEN}<span class="ln">Renommer</span></button>${ask?'':delb}</div>${ask?delb:''}`:'';
- return`<div class="tz-lvl"><div class="lvls${S.lvlOpen?' open':''}" role="group" aria-label="Niveaux">${canAdd?'<button class="addl" data-addlvl="1" title="Ajouter un étage au-dessus">+ Étage</button>':''}${items}${canAdd?'<button class="addl" data-addlvl="-1" title="Ajouter un sous-sol">+ Sous-sol</button>':''}${acts}</div></div>`}
+ return`<div class="tz-lvl"><div class="lvls${S.lvlOpen||bas()?' open':''}" role="group" aria-label="Niveaux">${canAdd?'<button class="addl" data-addlvl="1" title="Ajouter un étage au-dessus">+ Étage</button>':''}${items}${canAdd?'<button class="addl" data-addlvl="-1" title="Ajouter un sous-sol">+ Sous-sol</button>':''}${acts}</div></div>`}
 /** Renommer un niveau directement dans la pile : Entrée ou clic ailleurs valide, Échap annule. */
 function lvlRename(id){if(S.ro||!C.levels[id])return;S.lvlEdit=id;S.lvlAsk=null;S.lvlOpen=true;toolsUI()}
 function lvlSave(inp,keep){if(inp.dataset.done)return;inp.dataset.done='1';const l=C.levels[inp.dataset.lvlname];S.lvlEdit=null;S.lvlOpen=false;
@@ -126,7 +128,7 @@ export function toolsUI(){const t=$('#tools'),a=document.activeElement,lv=a&&a.d
 function drawTools(){
  // Débutant (un seul niveau, moins de 3 pièces) : Toit, + Étage et + Sous-sol attendent la 3e pièce (audit passe 2, N14)
  const early=!S.ro&&levels().length<=1&&Object.values(C.rooms).filter(r=>r.type!=='exterieur').length<3;
- const L=levels(),t=$('#tools');
+ const L=levels(),t=$('#tools');let aide='';
  if(!L.length||!S.ready){t.innerHTML='';$('#hint').innerHTML='';return}
  if(!S.phone)precharger3();
  if(S.mode==='plan'){
@@ -146,7 +148,7 @@ function drawTools(){
    dev:`Touchez le plan pour placer : ${esc(DK()[dKind()].n.toLowerCase())}.`,door:`Touchez un mur pour poser une ${esc(OK[S.lastDoor].n.toLowerCase())} ; elle s'ouvre du côté où vous touchez.`,win:`Touchez un mur pour poser une ${esc(OK[S.lastWin].n.toLowerCase())}.`,cote:V.ct?(V.ct.b?'Éloignez la ligne de cote puis cliquez pour la poser (Échap pour annuler).':'Cliquez le second point de la cote (Maj : angle libre).'):'Cote : cliquez deux points (faces de murs, angles, tableaux…), puis la position de la ligne de cote.',metre:V.mt?(V.mt.u?'Éloignez-vous du mur : le repère reste parallèle. Cliquez pour le poser, ou tapez la distance puis Entrée (Échap pour annuler).':'Cliquez le second point, ou tapez la distance puis Entrée (Échap pour annuler).'):'Mètre : partez d\'un mur pour tirer un repère parallèle, ou d\'un point pour mesurer et poser un point de repère. Les éléments s\'y accrochent.',pan:'Main : glissez pour vous déplacer dans le plan. V pour revenir à la sélection.'}[S.tool]||(S.tool==='select'&&!compact()?'Glissez pour sélectionner dans un cadre (vers la droite : ce qui est dedans, vers la gauche : ce qu\'il touche). Espace ou clic molette pour vous déplacer, la molette pour zoomer.':'Glissez le fond pour vous déplacer, la molette pour zoomer.');
   // barre d'outils trop large : les outils les moins courants se replient dans « Plus » (constat 8), ils gardent leur nom
   // barre encore invisible (on revient d'une page pleine largeur) : on recalcule quand elle aura sa taille (audit passe 2, N3)
-  {const dk=t.querySelector('.tz-dock');if(dk&&!dk.clientWidth&&!S.phone&&(V.tRetry||0)<20){V.tRetry=(V.tRetry||0)+1;requestAnimationFrame(()=>{if(S.mode==='plan')toolsUI()})}else V.tRetry=0}
+  {const dk=t.querySelector('.tz-dock');if(dk&&!dk.clientWidth&&!S.phone&&!bas()&&(V.tRetry||0)<20){V.tRetry=(V.tRetry||0)+1;requestAnimationFrame(()=>{if(S.mode==='plan')toolsUI()})}else V.tRetry=0}
   {const dk=t.querySelector('.tz-dock'),pm=dk&&dk.querySelector('[data-fold-into]');if(dk&&pm){for(const q of['[data-calque]','.tmw-mes','[data-tool=struct]','[data-tool=stair]','[data-tool=pan]','[data-mpick]']){if(dk.scrollWidth<=dk.clientWidth+2)break;const b=dk.querySelector('.tz-dock>.grp '+q+',.tz-dock>'+q);if(!b)continue;pm.closest('.grp').hidden=false;if(b.matches('.tmw-mes')){pm.append(...b.querySelectorAll('.tmenu>button'));b.remove()}else pm.append(b);for(const g of dk.querySelectorAll(':scope>.grp'))if(!g.querySelector('button'))g.remove()}
    if(dk.scrollWidth>dk.clientWidth+2)dk.classList.add('tight');
    if(dk.scrollWidth>dk.clientWidth+2)for(const q of['[data-tool=select]','[data-tool=wall]','[data-tool=win]','[data-tool=door]','[data-tool=draw]']){if(dk.scrollWidth<=dk.clientWidth+2)break;const b=dk.querySelector(':scope>.grp '+q);if(b)b.classList.add('nolbl')}}}
@@ -157,8 +159,8 @@ function drawTools(){
   const okb=t.querySelector('.okp [aria-pressed=true]');if(okb)okb.scrollIntoView({block:'nearest',inline:'center'});
   const inp=t.querySelector('.lvin');if(inp){inp.focus();inp.select()}
   $('#plan').style.cursor=V.space||S.tool==='pan'?'grab':S.tool==='wall'&&!EL?'crosshair':'';
-  $('#hint').innerHTML=hintBox(hn+kbHint());
-  if(S.roofEd&&!EL){const dk=t.querySelector('.tz-dock');if(dk){dk.classList.remove('tight');dk.innerHTML=roofDock();if(dk.scrollWidth>dk.clientWidth+2){dk.classList.add('tight');for(const[q,n]of[['sec','+ Pan'],['win','+ Fenêtre']]){const b=dk.querySelector(`[data-radd=${q}]`);if(b){b.setAttribute('aria-label',b.textContent);b.textContent=n}}}}t.querySelectorAll('.tz-okp,[aria-label="Calque affiché"]').forEach(x=>x.remove());{const ok=roofOkp();if(ok&&dk)dk.insertAdjacentHTML('beforebegin',ok)}$('#plan').style.cursor='';$('#hint').innerHTML=`<span>${roofHint()}</span>`}
+  aide=hn+kbHint();$('#hint').innerHTML=hintBox(aide);
+  if(S.roofEd&&!EL){const dk=t.querySelector('.tz-dock');if(dk){dk.classList.remove('tight');dk.innerHTML=roofDock();if(dk.scrollWidth>dk.clientWidth+2){dk.classList.add('tight');for(const[q,n]of[['sec','+ Pan'],['win','+ Fenêtre']]){const b=dk.querySelector(`[data-radd=${q}]`);if(b){b.setAttribute('aria-label',b.textContent);b.textContent=n}}}}t.querySelectorAll('.tz-okp,[aria-label="Calque affiché"]').forEach(x=>x.remove());{const ok=roofOkp();if(ok&&dk)dk.insertAdjacentHTML('beforebegin',ok)}$('#plan').style.cursor='';aide=roofHint();$('#hint').innerHTML=`<span>${aide}</span>`}
  }else{
   t.innerHTML=`${lvlStack(`<button data-v3="all" aria-pressed="${!v3set().length}" title="Afficher tous les niveaux" class="all"><span class="ln">Toute la maison</span><span class="ls">Tout</span></button>${L.slice().reverse().map(l=>`<button data-v3="${esc(l.id)}" aria-pressed="${v3set().includes(l.id)}"${l.ground?' class="gnd"':''} title="${esc(l.n)}">${lname(l.n)}</button>`).join('')}`,false)}
   ${legend()}<div class="tz-top">${(()=>{const b=`${v3set().length!==1?`<button data-ex aria-pressed="${S.explode}" title="Écarte les étages pour voir chaque niveau">Vue éclatée</button>`:''}${v3set().length&&!N3()?`<button data-det aria-pressed="${!!S.detail}" title="Murs en transparence, portes, fenêtres et structure (IPN, poteaux). Désactivé : vue simple, sans détails.">Détails</button>`:''}${N3()?'':`<button data-col aria-pressed="${S.color!=='type'}" title="Afficher sur chaque pièce le repère de ses travaux : plot (à venir), panneau (en travaux), drapeau (terminée)">Repères travaux</button>`}${S.view3==='all'&&!S.explode&&!N3()?`<button data-roof aria-pressed="${S.roof}">Toit</button>`:''}${N3()?'':`<button data-walk="" title="Se promener dans la maison à hauteur d'yeux (pièce sélectionnée, sinon la plus grande du rez-de-chaussée)">Visite</button>`}`;return b?`<div class="grp" role="group" aria-label="Affichage">${b}</div>`:''})()}
@@ -172,7 +174,7 @@ function drawTools(){
   // la liste dépliée ne doit pas sortir de la vue : on la limite à la place au-dessus de la barre (elle défile au-delà)
   const lp=t.querySelector('.lgp');if(lp){const top=t.getBoundingClientRect().top,b=lp.parentElement.getBoundingClientRect().top;lp.style.maxHeight=Math.max(120,b-top-18)+'px'}
  }
- foldTop(t);stackOkp(t);
+ foldTop(t);stackOkp(t);replier(t,aide);
  placeToast();
 }
 export function addLevel(dir){const L=levels(),id=uid('l');let o,n,h=2.5,ground=false;

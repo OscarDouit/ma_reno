@@ -1,6 +1,7 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { isWide } from './wide';
+import { enHaut, poignee } from './zoom';
 import { hideSteps } from './steps';
 import { mode } from '../account/session';
 import { delOp, newPh } from './phase';
@@ -36,7 +37,7 @@ import { replacer, reprendre } from './retour-bureau';
 
 export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'},dossier:{mode:'plan',v:'dossier'}};
 export function go(name,push=true){
- S.confirm=null;
+ S.confirm=null;enHaut();
  // Le message de l'écran précédent ne suit pas l'utilisateur dans un autre onglet (audit passe 2, N6).
  if(Date.now()-(V.tAt||0)>400)$('#toast').classList.remove('on');
  if(name==='gloss'){document.getElementById('tippop')?.remove();S.v={k:'gloss',from:S.v.k==='gloss'?S.v.from:{...S.v}};sheet();$('#sheet').scrollTop=0;return}
@@ -130,7 +131,7 @@ export function loadSample(){
 
 export function init(){
 window.addEventListener('popstate',()=>{go(location.hash.slice(1)||'plan',false);if(!S.phone)replacer()});
-$('#grip').onclick=()=>$('#app').classList.toggle('tall');
+$('#grip').onclick=poignee;
 addEventListener('keyup',e=>{if(e.code==='Space'&&V.space){V.space=false;if(!V.drag||V.drag.mode!=='pan')$('#plan').style.cursor=''}});
 addEventListener('blur',()=>{V.space=false;$('#plan').style.cursor=''});
 document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e.target.matches('input,select,textarea');

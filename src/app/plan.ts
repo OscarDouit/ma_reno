@@ -24,6 +24,7 @@ import { roofEdSvg } from './roofui';
 import { annotAt, coteDown, coteGhost, coteMove, dimsSvg, guideXY, guidesSvg, metreDown, metreGhost, metreMove } from './guides';
 import { alignBox, alignSvg } from './align';
 import { boxPick, emptyMulti, multiSvg, setMulti, toggleMulti } from './select';
+import { bas } from './zoom';
 import { V } from './vars';
 import { askRoom } from './roomask';
 import { measPrevSvg } from './measfx';
@@ -45,10 +46,11 @@ export function planVB(){
  // Téléphone, fiche d'une pièce ouverte : on cadre cette pièce (zoom au plus 3×) au-dessus de la fiche (audit passe 2, N10)
  {const f=phoneFocus();if(f){const W0=x1-x0,H0=y1-y0,cx=f.x+f.w/2,cy=f.y+f.d/2,hw=Math.max(f.w,W0/3)/2,hh=Math.max(f.d,H0/3)/2;x0=cx-hw;x1=cx+hw;y0=cy-hh;y1=cy+hh}}
  const el=$('#stage'),W=el.clientWidth||1,H=el.clientHeight||1;
- x0-=1.5;x1+=1.5;y0-=1.5;y1+=1.5;let w=Math.max(10,x1-x0),h=Math.max(8,y1-y0);
+ {const m=bas()?.6:1.5;x0-=m;x1+=m;y0-=m;y1+=m}let w=Math.max(10,x1-x0),h=Math.max(8,y1-y0);
  // réserver la place des outils (haut) et de l'aide (bas)
  // (téléphone : seul le bouton du niveau est en haut, rien en bas ; audit passe 2, N10)
- const top=(S.phone?56:110)/H,bot=(S.phone?8:60)/H;h=h/(1-top-bot);y0-=h*top;
+ // (fenêtre basse : les barres sont repliées ; audit passe 4, Q25)
+ const top=(S.phone?56:bas()?(H<240?46:58):110)/H,bot=(S.phone||bas()?8:60)/H;h=h/(1-top-bot);y0-=h*top;
  const A=W/H;if(w/h<A){const n=h*A;x0-=(n-w)/2;w=n}else{const n=w/A;y0-=(n-h)/2;h=n}
  // vue libre : elle garde son échelle quand la maison change d'emprise (Z.k se compte par rapport au cadrage d'ensemble)
  {const sz=W+'x'+H;if(Z.free&&!S.phone&&Z.fs===sz&&w!==Z.fw)Z.k*=w/Z.fw;Z.fs=sz;Z.fw=w}
