@@ -19,21 +19,10 @@ import qrcode from 'qrcode-generator';
 function qrSvg(txt) { const q = qrcode(0, 'M'); q.addData(txt); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); }
 
 const FULL = 'mareno.full';
-/** Téléphone, d'après l'écran (pas le nom de l'appareil). ?appareil=telephone force le mode, pour essayer. */
-export function isPhone() {
-  const q = new URLSearchParams(location.search).get('appareil');
-  if (q === 'telephone') return true;
-  if (q === 'complet' || localStorage.getItem(FULL) === '1') return false;
-  return matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600;
-}
+/** Téléphone : décidé une seule fois, par le court script en tête de index.html, avant le premier affichage
+    (audit passe 4, Q23). La page prend ainsi tout de suite la mise en page du téléphone, onglets compris. */
+export function isPhone() { return document.body.classList.contains('phone'); }
 
-const TABS = [
-  ['chantier', 'Chantier', '<path d="M5 21V4M5 4h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'],
-  ['plan', 'Plan', '<path d="M4 4h16v16H4zM4 12h9M13 4v16" fill="none" stroke="currentColor" stroke-width="2"/>'],
-  ['taches', 'Tâches', '<rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="m8 12 3 3 5-6" fill="none" stroke="currentColor" stroke-width="2"/>'],
-  ['depenses', 'Dépenses', '<path d="M17 6.5A6 6 0 1 0 17 17.5M4 10.5h9M4 13.5h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'],
-  ['plus', 'Plus', '<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>'],
-];
 /** Onglet allumé, d'après la vue. */
 function tabOf() {
   const k = S.v.k;
@@ -286,13 +275,12 @@ export function afterPhoneSheet() { loadThumbs(); syncMeasBar(); if (S.phone) ph
 
 export function initPhone() {
   S.phone = isPhone();
-  document.body.classList.toggle('phone', S.phone);
   const nav = $('#ptabs');
   if (!S.phone) { if (nav) nav.hidden = true; return; }
-  nav.hidden = false;
-  nav.innerHTML = TABS.map(([k, n, ic]) => `<button data-ptab="${k}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">${ic}</svg><span>${n}</span></button>`).join('');
-  if (!['plan', 'maison'].includes(location.hash.slice(1))) { S.mode = 'plan'; S.v = { k: 'chantier' }; }
+  nav.hidden = false; nav.inert = false;
+  if (document.body.dataset.ptab === 'page') { S.mode = 'plan'; S.v = { k: 'chantier' }; }
   S.tool = 'select';
+  phoneLayout();
   nav.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ptab]');
     if (!b) return;

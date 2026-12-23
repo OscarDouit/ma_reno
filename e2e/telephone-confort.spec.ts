@@ -36,3 +36,23 @@ for (const outil of ['door', 'win', 'draw']) {
     expect(errs).toEqual([]);
   });
 }
+
+for (const adresse of ['/?m=exemple', '/', '/?m=exemple#plan', 'maison partagée', 'maison partagée#plan']) {
+  test(`Q23 : la page ne saute pas pendant le chargement (${adresse})`, async ({ browser, base }) => {
+    const partagee = adresse.startsWith('maison'), plan = partagee && adresse.endsWith('#plan');
+    const page = partagee ? await (await base.contexte(browser, 'proprietaire', TEL)).newPage() : (await ouvrir(browser)).page;
+    await page.addInitScript(() => {
+      (window as any).__cls = 0;
+      new PerformanceObserver((l) => l.getEntries().forEach((e: any) => { if (!e.hadRecentInput) (window as any).__cls += e.value; })).observe({ type: 'layout-shift', buffered: true });
+    });
+    // le script principal tarde : la première image est celle de la page seule
+    await page.route('**/assets/index-*.js', async (r) => { await new Promise((ok) => setTimeout(ok, 1200)); await r.continue(); });
+    await page.goto(partagee ? base.url + (plan ? '#plan' : '') : adresse, { waitUntil: 'commit' });
+    await expect(page.locator('body')).toHaveClass(/phone/);
+    await expect(page.locator('#ptabs')).toBeVisible();
+    await expect(page.locator('header nav')).toBeHidden();
+    await page.locator(adresse === '/' ? '.gate button' : plan ? '.pro' : '.pgest').first().waitFor();
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => (window as any).__cls)).toBeLessThan(0.1);
+  });
+}

@@ -10,6 +10,19 @@
 <link rel="apple-touch-icon" href="/icon-192.png">
 </head>
 <body>
+<script>
+// Téléphone (« mode chantier ») : décidé ici, avant le premier affichage, pour que la page ne saute pas au chargement.
+// D'après l'écran, pas le nom de l'appareil ; ?appareil=telephone force le mode, « Afficher la version complète » en sort.
+(function () {
+  var p = new URLSearchParams(location.search), q = p.get('appareil'), full = false, h = location.hash;
+  try { full = localStorage.getItem('mareno.full') === '1' } catch (e) {}
+  if (q !== 'telephone' && (q === 'complet' || full || !matchMedia('(pointer:coarse)').matches || Math.min(screen.width, screen.height) >= 600)) return;
+  document.body.classList.add('phone');
+  // la maison d'exemple, refaite à chaque ouverture, commence toujours par le chantier
+  if (p.get('m') === 'exemple') h = '';
+  document.body.dataset.ptab = h === '#plan' ? 'plan' : h === '#maison' ? '3d' : 'page';
+})();
+</script>
 <div class="app" id="app">
  <header>
   <a class="homeb" id="homeb" href="/" aria-label="Mes maisons" hidden><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Mes maisons</span></a>
@@ -36,7 +49,13 @@
   </section>
   <section class="sheet" id="sheet"><button class="grip" id="grip" aria-label="Agrandir ou réduire le panneau"></button><div id="sc"><div class="skel" aria-hidden="true"><i style="width:30%"></i><i class="skt" style="width:70%"></i><i style="width:85%"></i><i style="width:60%"></i><i class="skb"></i><i class="skb"></i></div></div></section>
  </main>
- <nav class="ptabs" id="ptabs" aria-label="Onglets du chantier" hidden></nav>
+ <nav class="ptabs" id="ptabs" aria-label="Onglets du chantier" hidden inert>
+  <button data-ptab="chantier" aria-current="true"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M5 21V4M5 4h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Chantier</span></button>
+  <button data-ptab="plan"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M4 4h16v16H4zM4 12h9M13 4v16" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Plan</span></button>
+  <button data-ptab="taches"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="m8 12 3 3 5-6" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Tâches</span></button>
+  <button data-ptab="depenses"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M17 6.5A6 6 0 1 0 17 17.5M4 10.5h9M4 13.5h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Dépenses</span></button>
+  <button data-ptab="plus"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg><span>Plus</span></button>
+ </nav>
 </div>
 <div id="toast" role="status"><span id="tmsg"></span><button id="undo">Annuler</button></div>
 <script type="module" src="/src/main.ts"></script>

@@ -23,3 +23,13 @@
  .tz-lvl{z-index:4}
  .tools:has(.tz-okp) .pleg{display:none}
 }
+
+/* Q23 · chargement : squelette du chantier (trois gestes, puis des tâches), aux mêmes places que la vraie page */
+.ptabs[inert] button{opacity:.45}
+body.phone header{min-height:52px}
+body.phone .skel{grid-template-columns:repeat(3,1fr);gap:8px}
+body.phone .skel i{grid-column:1/-1}
+body.phone .skel i:nth-child(n+3):nth-child(-n+5){grid-column:auto;width:auto!important;height:84px;border-radius:16px;margin:6px 0}
+body.phone .skel .skb:last-child{height:76px;border-radius:14px}
+body.phone .skel::after{content:'';grid-column:1/-1;height:76px;border-radius:14px;background:#0000000d}
+body.phone[data-ptab^=plan] .skel,body.phone[data-ptab='3d'] .skel{display:none}
