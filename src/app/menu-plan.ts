@@ -62,12 +62,17 @@ function mesurer() {
     + (n && !S.ro && !V.mt ? groupe(`${n} repère${n > 1 ? 's' : ''}`, li('data-gundo', logo('retirer'), 'Retirer le dernier') + li('data-gclear', logo('effacer'), 'Tout effacer')) : '') };
 }
 const modeles = (t, cur, attr) => Object.entries(OK).filter(([, x]) => x.t === t).map(([k, x]) => li(`${attr}="${k}"`, logo(k), esc(x.n), cur === k)).join('');
+const cotesDe = (r) => `<div class="fg fm-f">${champ('Largeur', `min="${toU(.5)}" data-rf="w" aria-label="Largeur"`, toU(r.w))}${champ('Profondeur', `min="${toU(.5)}" data-rf="d" aria-label="Profondeur"`, toU(r.d))}</div>`;
 function outil() {
   const t = S.tool;
   if (t === 'metre' || t === 'cote') return S.ro && t === 'cote' ? null : mesurer();
   if (S.ro) return null;
   if (t === 'wall' || t === 'struct') return murs();
-  if (t === 'draw') return { t: 'Pièce', logo: tuile('autre'), h: li('data-dimroom', logo('dimensions'), 'Taper ses dimensions') };
+  if (t === 'draw') {
+    // on enchaîne les pièces : seulement les mesures de la dernière, pour laisser la place de dessiner la suivante
+    const r = S.v.k === 'room' && C.rooms[S.v.id];
+    return { t: r ? esc(r.n) : 'Pièce', logo: tuile(r && TYPES[r.type] ? r.type : 'autre'), h: (r && !isPoly(r) ? cotesDe(r) : '') + li('data-dimroom', logo('dimensions'), r ? 'Pièce suivante par dimensions' : 'Taper ses dimensions') };
+  }
   if (t !== 'door' && t !== 'win') return null;
   const k = t === 'door' ? S.lastDoor : S.lastWin;
   return { t: t === 'win' ? 'Fenêtre' : k === 'passage' ? 'Passage' : 'Porte', logo: logo(k), h: groupe('Modèle à poser', modeles(t, k, 'data-okpick'), false) + li(`data-kbpose="${t}"`, logo('dimensions'), 'Placer par dimensions') };
@@ -92,14 +97,15 @@ function piece(r) {
   return { t: esc(r.n), logo: tuile(T), h:
     (ov.length ? `<div class="banner ovwarn" role="alert"><b>Chevauche ${esc([...new Set(ov.map((z) => z.o.n))].join(', '))}</b> : la surface et le dossier comptent deux fois la zone commune.${col ? li(`data-ovfix="${esc(r.id)}"`, logo('gauche'), `Coller contre ${esc(ov[0].o.n)}`) : ''}${li(`data-ovkeep="${esc(r.id)}"`, logo('voir'), "C'est voulu (mezzanine…)")}</div>` : '')
     + (isPoly(r) ? note(`Forme libre, ${m2(area(r))}. Glissez-la pour la déplacer.`) + li(`data-rrect="${esc(r.id)}"`, logo('rectangle'), 'Redevenir un rectangle')
-      : `<div class="fg fm-f">${champ('Largeur', `min="${toU(.5)}" data-rf="w" aria-label="Largeur"`, toU(r.w))}${champ('Profondeur', `min="${toU(.5)}" data-rf="d" aria-label="Profondeur"`, toU(r.d))}</div>`)
+      : cotesDe(r))
     + `<label class="fm-nom">Nom<input class="f" id="r-n" data-rf="n" value="${esc(r.n)}" aria-label="Nom de la pièce"></label>`
     + plier('usage', tuile(T), `Type : ${esc(TYPES[T].n.toLowerCase())}`, Object.entries(TYPES).map(([k, t]) => li(`data-fset="rf:type:${k}"`, tuile(k), esc(t.n), k === T)).join(''))
     + (h ? plier('hauteur', logo('hauteur'), 'Hauteur et plafond', h) : '')
     + plier('position', logo('position'), 'Position sur le plan', note("Du coin haut gauche de la pièce à l'origine du plan.") + champs(champ('Depuis la gauche', 'data-rf="x"', toU(r.x)), champ('Depuis le haut', 'data-rf="y"', toU(r.y))))
     + (S.ro ? '' : (ext ? '' : plier('poser', logo('porte'), 'Porte ou fenêtre', li('data-picktool="door"', logo('porte'), 'Poser une porte') + li('data-picktool="win"', logo('fenetre'), 'Poser une fenêtre') + li('data-kbpose="door"', logo('porteDim'), 'Porte par dimensions') + li('data-kbpose="win"', logo('fenetreDim'), 'Fenêtre par dimensions')))
       + plier('accoler', logo('autre'), 'Accoler une pièce', [['w', 'gauche', 'À gauche', 'Accoler à gauche'], ['n', 'haut', 'Au-dessus', 'Accoler au-dessus'], ['s', 'bas', 'En dessous', 'Accoler en dessous'], ['e', 'droite', 'À droite', 'Accoler à droite']].map(([k, d, n, a]) => li(`data-adj="${k}" aria-label="${a}"`, logo(d), n)).join(''))
-      + (M.length ? plier('reunir', logo('reunir'), 'Fusionner', M.map((o) => li(`data-rmerge="${esc(o.id)}"`, tuile(o.type), esc(o.n || 'Pièce'))).join('') + note(`Les deux ne font plus qu'une. « ${esc(r.n)} » garde son nom.`)) : ''))
+      + (M.length === 1 ? li(`data-rmerge="${esc(M[0].id)}" title="Les deux ne font plus qu'une. « ${esc(r.n)} » garde son nom."`, logo('reunir'), `Fusionner avec ${esc(M[0].n || 'la pièce voisine')}`)
+        : M.length ? plier('reunir', logo('reunir'), 'Fusionner', M.map((o) => li(`data-rmerge="${esc(o.id)}"`, tuile(o.type), esc(o.n || 'Pièce'))).join('') + note(`Les deux ne font plus qu'une. « ${esc(r.n)} » garde son nom.`)) : ''))
     + li(`data-dup="${esc(r.id)}"`, logo('dupliquer'), 'Dupliquer') + suppr(`data-rdel="${esc(r.id)}"`, 'Supprimer cette pièce') };
 }
 
@@ -193,7 +199,7 @@ function contenu() {
   const v = cleVue(); if (pris.t !== S.tool) pris = { t: S.tool, v };
   if (v || S.tool !== 'select') niveau = false;
   // l'élément qu'on vient de poser se règle tout de suite ; l'outil repris repasse devant
-  const m = V.wc || V.sc || V.mt || V.ct || pris.v === v ? outil() : null;
+  const m = V.wc || V.sc || V.mt || V.ct || pris.v === v || S.tool === 'draw' && S.v.k === 'room' ? outil() : null;
   return m || v && choisi() || outil() || niveau && duNiveau() || null;
 }
 
@@ -206,6 +212,8 @@ const PTS = '<svg width="14" height="20" viewBox="0 0 14 20" aria-hidden="true">
 const petit = (d) => `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 /** `force` : le panneau vient de se redessiner, les valeurs des champs sont à reprendre. */
 export function dessiner(force = false) {
+  // valeur en cours de frappe, ou focus en route vers le champ suivant : on dessine avec le panneau, juste après (settle)
+  if (!force && !E.hidden && (V.chg || V.typing && E.contains(V.typing))) { V.sheetDirty = true; return; }
   const m = contenu(), trace = !!(V.wc || V.sc || V.mt || V.ct), avait = E.contains(document.activeElement);
   E.classList.toggle('suite', trace);
   if (!m) { if (!E.hidden) { E.hidden = true; E.innerHTML = dernier = cle = ''; if (avait && S.mode === 'plan') focusPlan(); } return; }
@@ -244,20 +252,26 @@ export function placer(meme = false) {
   E.classList.toggle('sous', sous);
   if (sous) { E.style.cssText = ''; return; }
   const R = chez.getBoundingClientRect(), t = $('#tools'), box = (q) => { const b = t.querySelector(q)?.getBoundingClientRect(); return b && b.width ? b : null; };
-  const haut = Math.max(R.top + 12, (box('.tz-top')?.bottom ?? 0) + 10), leg = box('.pleg'), lvl = box('.lvls'), sol = Math.min(R.bottom - 12, (box('.tz-dock .grp')?.top ?? R.bottom) - 16);
+  const haut = Math.max(R.top + 12, (box('.tz-top')?.bottom ?? 0) + 10), leg = box('.pleg'), lvl = box('.lvls'), aide = $('#hint').firstElementChild?.getBoundingClientRect(), sol = Math.min(R.bottom - 12, (box('.tz-dock .grp')?.top ?? R.bottom) - 16);
   E.style.maxHeight = '';
   const W = E.offsetWidth, H = E.offsetHeight;
   if (posee) { const x = Math.max(4, Math.min(posee[0], R.width - W - 4)), y = Math.max(4, Math.min(posee[1], R.height - 60)); poser(x, y, R.height - y - 8); return; }
   const g = (lvl ? lvl.right : R.left) + 12, d = R.right - 12 - W, zoom = box('.tz-zoom'), dz = (zoom ? zoom.left : R.right) - 10 - W, hl = leg ? Math.max(haut, leg.bottom + 8) : haut;
-  const R0 = roomsOf(S.lvl).flatMap(rpts), M = R0.length && $('#plan').getScreenCTM(), X = R0.map((p) => p[0]), Y = R0.map((p) => p[1]);
-  const maison = M ? { left: Math.min(...X) * M.a + M.e, right: Math.max(...X) * M.a + M.e, top: Math.min(...Y) * M.d + M.f, bottom: Math.max(...Y) * M.d + M.f } : null;
-  const L = { hd: [d, hl], hd2: [leg ? leg.left - 10 - W : d, haut], hg: [g, haut], bd: [dz, sol - H], bg: [g, sol - H] };
-  const sel = cadre(); let best = null;
-  for (const [k, [x, y0]] of Object.entries(L)) {
-    const y = Math.max(haut, y0), fin = k === 'hd' && zoom ? Math.min(sol, zoom.top - 10) : sol, h = Math.min(H, fin - y), b = { left: x, right: x + W, top: y, bottom: y + h };
-    // coupé : il faudrait faire défiler ; dessus : on ne verrait plus ce qu'on règle
-    const s = recouvre(b, sel) + recouvre(b, maison) * .3 + [leg, lvl, zoom].reduce((a, q) => a + recouvre(b, q) * 3, 0) + Math.max(0, H - h) * W * .5 - (k === coin ? (meme ? 1e5 : 4000) : 0);
-    if (!best || s < best.s - 1) best = { k, x, y, h: fin - y, s };
+  const M = $('#plan').getScreenCTM(), pieces = M ? roomsOf(S.lvl).map((r) => { const P = rpts(r), X = P.map((p) => p[0] * M.a + M.e), Y = P.map((p) => p[1] * M.d + M.f); return { left: Math.min(...X), right: Math.max(...X), top: Math.min(...Y), bottom: Math.max(...Y) }; }) : [];
+  const L = { hd: [d, hl], hd2: [leg ? leg.left - 10 - W : d, haut], hg: [g, haut], bd: [dz], bg: [g] };
+  const sel = cadre(), touche = (q, x) => q.left < x + W && q.right > x; let best = null;
+  for (const [k, [x0, y0]] of Object.entries(L)) {
+    // l'aide de l'outil, au milieu du bas, reste lisible
+    const x = Math.max(R.left + 8, Math.min(x0, d)), bout = aide && touche(aide, x) ? Math.min(sol, aide.top - 8) : sol;
+    const enBas = y0 == null, fin = k === 'hd' && zoom ? Math.min(bout, zoom.top - 10) : bout, place = enBas ? bout - haut : fin - y0, plein = Math.min(H, place);
+    // plutôt un menu raccourci, qui défile, qu'un menu posé sur une pièce
+    const courts = [...pieces, sel, aide].filter((q) => q && touche(q, x)).map((q) => enBas ? bout - q.bottom - 8 : q.top - y0 - 8).filter((h) => h >= 190 && h < plein);
+    for (const h of [plein, ...courts]) {
+      const y = enBas ? bout - h : y0, b = { left: x, right: x + W, top: y, bottom: y + h };
+      // jamais sur l'élément choisi ni sur les barres, tant qu'une autre place existe
+      const s = recouvre(b, sel) * 100 + pieces.reduce((a, q) => a + recouvre(b, q), 0) + [leg, lvl, zoom, aide].reduce((a, q) => a + recouvre(b, q) * 100, 0) + (H - h) * W * .35 - (k === coin ? (meme ? 1e5 : 4000) : 0);
+      if (!best || s < best.s - 1) best = { k, x, y, h: h < plein ? h : enBas ? place : fin - y, s };
+    }
   }
   coin = best.k; poser(best.x - R.left, best.y - R.top, best.h);
 }

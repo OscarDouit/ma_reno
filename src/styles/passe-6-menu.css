@@ -55,7 +55,9 @@
 .fmenu.sous .fm-dp{display:none}.fmenu.sous .fm-h{cursor:default;padding-left:0;touch-action:auto}
 .fmenu.sous .fm-c{overflow:visible;padding:0 0 12px}
 .fmenu.sous .fm-li,.fmenu.sous .fm-d>summary,.fmenu.sous input.f,.fmenu.sous button.sx.f,.fmenu.sous .fm-b{min-height:44px}
-.fmenu.sous .fm-b{width:44px}
+.fmenu.sous .fm-b{width:44px}.fmenu.sous .fm-aide{margin-top:16px}
+/* la poignée du panneau reste collée en haut : un réglage amené sous les yeux s'arrête dessous */
+.fmenu.sous :is(button,input,summary){scroll-margin:56px 0 8px}
 @media(pointer:coarse){.fm-li,.fm-d>summary,.fmenu input.f,.fmenu button.sx.f{min-height:44px}.fm-b,.fm-dp{width:44px;height:44px}}
 @media(min-width:520px){.fmenu.sous .fm-g:not(:has(.fm-f)),.fmenu.sous .fm-dc:not(:has(.fm-f,.fm-g,.fm-p)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.fmenu.sous .fm-gt,.fmenu.sous .fm-g>.note,.fmenu.sous .fm-dc>.note{grid-column:1/-1}}
 @media(forced-colors:active){.fmenu{border:1px solid CanvasText}.fm-li[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-2px}}

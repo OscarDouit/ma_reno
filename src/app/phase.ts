@@ -75,7 +75,7 @@ export function phaseSvg(lid, u, band) {
 }
 
 /** Couleur de fond de chaque statut. */
-export const PH_COL = { garde: '#7d8a96', reprise: '#2f8f9d', remplace: '#8a5cd0', demol: COL_DEMOL, neuf: COL_NEUF };
+export const PH_COL = { garde: '#667380', reprise: '#267a86', remplace: '#8a5cd0', demol: COL_DEMOL, neuf: COL_NEUF };
 /** Texte lisible sur une couleur de fond. */
 export const inkOn = c => { const h = String(c || '').replace('#', ''); if (h.length < 6) return '#fff'; const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255); return .299 * r + .587 * g + .114 * b > .62 ? '#16171b' : '#fff' };
 /**

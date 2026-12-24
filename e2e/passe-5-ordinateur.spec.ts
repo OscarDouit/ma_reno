@@ -132,7 +132,7 @@ test('NO9 : la prochaine étape reste affichée sur tous les écrans, jusqu\'à 
   await page.click('#tools [data-layer=elec]'); await onglet(page, 'budget'); await expect(l).toBeVisible(); await l.locator('.gpn').click();
   await expect(page.locator('#tools [data-tool=door]')).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
-  await page.locator('#sc .rooms [data-room]').first().click(); await page.click('#sc [data-kbpose=door]'); await page.click('#dimpop [type=submit]');
+  await page.locator('#sc .rooms [data-room]').first().click(); await page.click('#fmenu [data-fmd=poser] summary'); await page.click('#fmenu [data-kbpose=door]'); await page.click('#dimpop [type=submit]');
   await expect(l).toContainText('Voir la maison en 3D'); await l.locator('.gpn').click();
   await expect(l).toContainText('Votre maison est debout.', { timeout: 20_000 }); await expect(l).toContainText('4 sur 5');
   for (const k of ['planning', 'dossier', 'budget']) { await onglet(page, k); await expect(l).toContainText('Noter une première tâche'); }

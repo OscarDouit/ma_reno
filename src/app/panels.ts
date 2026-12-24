@@ -46,7 +46,7 @@ import { seen, stepsBlock } from './steps';
 import { afterPhoneSheet, duTelephone, phoneSheet, sortieComplete } from './phone';
 import { vBudgetWide, vPlanningWide, widePage, planTitle } from './wide';
 import { projLine, vFirst } from './first';
-import { tip, vGloss } from './gloss';
+import { champTip, tip, vGloss } from './gloss';
 import { V } from './vars';
 import { vAnnot } from './guides';
 import { multiBar, vMulti } from './select';

@@ -7,12 +7,15 @@ import { erreurs, exemple } from './outils';
  * Boutons et champs des barres dont le centre ou un bord (à 4 px) est recouvert, ou qui sortent de la zone du plan.
  * La zone de toucher élargie des « ? » peut mordre sur le bouton voisin du même groupe : c'est voulu.
  */
-const couverts = (quoi = '#tools button, #tools input, #hint button') => {
-  const st = document.getElementById('stage')!.getBoundingClientRect();
+const couverts = (quoi = '#tools button, #tools input, #hint button, #fmenu button, #fmenu input') => {
   const out: string[] = [];
   for (const b of document.querySelectorAll<HTMLElement>(quoi)) {
-    const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
+    let r = b.getBoundingClientRect();
+    const cs = getComputedStyle(b);
     if (!r.width || !r.height || cs.visibility === 'hidden') continue;
+    // menu flottant : transparent pendant un tracé, la souris passe au travers ; ses réglages défilent, on amène chacun sous les yeux avant de le juger
+    if (b.closest('#fmenu')) { if (cs.pointerEvents === 'none') continue; b.scrollIntoView({ block: 'nearest' }); r = b.getBoundingClientRect(); }
+    const st = b.closest('#stage, #sheet')!.getBoundingClientRect();
     const nom = (b.innerText || b.getAttribute('aria-label') || b.className).trim().replace(/\s+/g, ' ');
     if (r.left < st.left - 1 || r.right > st.right + 1 || r.top < st.top - 1 || r.bottom > st.bottom + 1) { out.push(`${nom} : hors de la zone`); continue; }
     const m = 4, X = [r.left + m, r.left + r.width / 2, r.right - m], Y = [r.top + m, r.top + r.height / 2, r.bottom - m];
@@ -58,7 +61,7 @@ for (const [width, height] of TAILLES) {
     await outil(page, 'wall');
     const p = (await page.locator('#plan').boundingBox())!;
     await page.mouse.click(p.x + p.width / 2, p.y + p.height / 2);
-    await expect(page.locator('#tools [data-wlen]')).toBeVisible();
+    await expect(page.locator('#fmenu [data-wlen]')).toBeVisible();
     await voir('mur commencé');
     await page.keyboard.press('Escape');
     await outil(page, 'select');
@@ -275,8 +278,8 @@ test('petit écran, version complète : choix du mur, longueur et message ne se 
     await page.click('#tools [data-tool=wall]');
     const r = (await page.locator('#plan').boundingBox())!;
     await page.mouse.click(r.x + r.width * 0.6, r.y + r.height * 0.45);
-    const Q = '#tools .wk button, #tools .wk input';
-    await expect(page.locator('#tools [data-wlen]')).toBeVisible();
+    const Q = '#fmenu button, #fmenu input';
+    await expect(page.locator('#fmenu [data-wlen]')).toBeVisible();
     expect(await page.evaluate(couverts, Q), `mur commencé, ${viewport.width} px`).toEqual([]);
     await page.mouse.click(r.x + r.width * 0.75, r.y + r.height * 0.45);
     await expect(page.locator('#toast')).toHaveClass(/\bon\b/);

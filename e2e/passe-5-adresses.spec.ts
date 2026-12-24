@@ -35,7 +35,7 @@ type Vue = [string, string, (p: Page) => Promise<unknown>, (p: Page) => Promise<
 const VUES: Vue[] = [
   ['une tâche', 'planning', (p) => p.locator('.gtr[data-task=t-ex13]').click(), (p) => expect(p.locator('#e-t')).toHaveValue('Parquet chêne'), '#planning/tache/t-ex13'],
   ['une pièce du plan', 'plan', (p) => p.locator('#sc [data-room=r-cuisine]').click(), (p) => expect(p.locator('#r-n')).toHaveValue('Cuisine'), '#plan/l1/r-cuisine'],
-  ['une porte', 'plan', (p) => p.locator('#plan [data-open=o-ex0]').click({ force: true }), (p) => expect(p.locator('#sc [data-odel]')).toBeVisible(), '#plan/l1/o-ex0'],
+  ['une porte', 'plan', (p) => p.locator('#plan [data-open=o-ex0]').click({ force: true }), (p) => expect(p.locator('#fmenu [data-odel]')).toBeVisible(), '#plan/l1/o-ex0'],
   ['une pièce de la 3D', 'maison', (p) => p.locator('#sc [data-room=r-cuisine]').click(), (p) => expect(h2(p, 'Cuisine')).toBeVisible(), '#maison/r-cuisine'],
   ['les quantités', 'budget', (p) => p.locator('#sc [data-goqty]').first().click(), (p) => expect(p.locator('#sc .crumb')).toContainText('Quantités et estimation'), '#budget/quantites'],
   ['le suivi des poses', 'planning', (p) => p.locator('#sc [data-goboard]').click(), (p) => expect(p.locator('#sc .crumb')).toContainText('Suivi des poses'), '#planning/poses'],

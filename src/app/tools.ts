@@ -11,7 +11,7 @@ import { openCalque, setLayer } from './calque';
 import { USE, cdevs, circs, cuse, devs, roomAt, ucol } from './elec';
 import { OK, opens } from './openings';
 import { pl, renderAll, sheet } from './panels';
-import { Z, ZMIN, drawPlan, fitPlan, ovCol, pshow, zoomAt } from './plan';
+import { Z, ZMIN, drawPlan, fitPlan, focusPlan, ovCol, pshow, zoomAt } from './plan';
 import { DK, NET, PK, PL, dIcon, dKind, pdevs, plive } from './plomb';
 import { commit, del, placeToast, put } from './save';
 import { CND, MARK, N3, markSvg, PCOL, PNAME, build3, foc3, v3set, view3, visLevels } from './scene3d';
@@ -106,7 +106,7 @@ function planDock(){const ro=S.ro,p=k=>`aria-pressed="${S.tool===k}"`,mes=S.tool
   +`<button data-calque role="menuitem" aria-pressed="${S.v.k==='calque'}" title="Importer une photo ou un PDF de plan pour le décalquer">${IC.calq}<span class="lbl">Décalquer un plan</span></button>${ro?'':`<button data-nivset role="menuitem" title="Épaisseur des murs, hauteur des niveaux, unité">${IC.niv}<span class="lbl">Murs et niveaux</span></button>`}`;
  return `<div class="grp" role="group" aria-label="Sélection"><button data-tool="select" title="Sélection (V)" ${p('select')}>${IC.sel}<span class="lbl">Sélection</span></button></div>
  <div class="grp" role="group" aria-label="Dessiner"><span class="gcap">Dessiner</span><button data-tool="draw" title="Tracer une pièce (R)" ${p('draw')}>${IC.draw}<span class="lbl">Pièce</span></button>${ro?'':`<button data-tool="wall" title="Tracer un mur, trait par trait (M)" ${p('wall')}>${IC.wall}<span class="lbl">Mur</span></button>`}</div>
- <div class="grp" role="group" aria-label="Poser"><span class="gcap">Poser</span><button data-tool="door" title="Porte (D)" aria-pressed="${S.tool==='door'&&!pas}">${IC.door}<span class="lbl">Porte</span></button><button data-tool="win" title="Fenêtre (F)" ${p('win')}>${IC.win}<span class="lbl">Fenêtre</span></button>${ro?'':`<button data-tool="door" data-pose="passage" title="Passage sans porte" aria-pressed="${S.tool==='door'&&pas}">${IC.pass}<span class="lbl">Passage</span></button>`}</div>
+ <div class="grp" role="group" aria-label="Poser"><span class="gcap">Poser</span><button data-tool="door" title="Porte (D)" aria-pressed="${S.tool==='door'&&!pas}">${IC.door}<span class="lbl">Porte</span></button><button data-tool="win" title="Fenêtre (F)" ${p('win')}>${IC.win}<span class="lbl">Fenêtre</span></button>${ro?'':`<button data-passage title="Passage sans porte" aria-pressed="${S.tool==='door'&&pas}">${IC.pass}<span class="lbl">Passage</span></button>`}</div>
  ${ro?'':`<div class="grp" role="group" aria-label="Mesurer"><span class="gcap">Mesurer</span>${tmenu('mes',S.tool==='cote'?'Cote':S.tool==='metre'?'Mètre':'Mesurer',S.tool==='cote'?IC.dim:IC.tape,{html:mesItems,pressed:mes})}</div>`}
  <div class="grp" role="group" aria-label="Plus d'outils">${tmenu('plus',S.tool==='stair'?'Escalier':S.tool==='struct'?'Structure':S.tool==='pan'?'Déplacer':'Plus',S.tool==='stair'?IC.stair:S.tool==='struct'?IC.beam:S.tool==='pan'?IC.pan:'<span aria-hidden="true">⋯</span>',{html:plus,pressed:['stair','struct','pan'].includes(S.tool)||S.v.k==='calque'})}</div>`}
 /* Barre du haut trop large (plan ou 3D, 861–1180 px) : elle se replie par étapes, sans jamais défiler en cachette
@@ -147,9 +147,11 @@ function drawTools(){
   // barre d'outils trop large : les outils les moins courants se replient dans « Plus » (constat 8), ils gardent leur nom
   // barre encore invisible (on revient d'une page pleine largeur) : on recalcule quand elle aura sa taille (audit passe 2, N3)
   {const dk=t.querySelector('.tz-dock');if(dk&&!dk.clientWidth&&!S.phone&&!bas()&&(V.tRetry||0)<20){V.tRetry=(V.tRetry||0)+1;requestAnimationFrame(()=>{if(S.mode==='plan')toolsUI()})}else V.tRetry=0}
-  {const dk=t.querySelector('.tz-dock'),pm=dk&&dk.querySelector('[data-fold-into]');if(dk&&pm){for(const q of['.tmw-mes','[data-pose]']){if(dk.scrollWidth<=dk.clientWidth+2)break;const b=dk.querySelector('.tz-dock>.grp '+q+',.tz-dock>'+q);if(!b)continue;if(b.matches('.tmw-mes')){pm.append(...b.querySelectorAll('.tmenu>button'));b.remove()}else pm.prepend(b);for(const g of dk.querySelectorAll(':scope>.grp'))if(!g.querySelector('button'))g.remove()}
+  {const dk=t.querySelector('.tz-dock'),pm=dk&&dk.querySelector('[data-fold-into]'),mo=dk&&dk.querySelector('.tmenu:not([hidden])');if(mo)mo.style.display='none'; // un menu ouvert ne compte pas dans la largeur de la barre
+   if(dk&&pm){for(const q of['.tmw-mes','[data-passage]']){if(dk.scrollWidth<=dk.clientWidth+2)break;const b=dk.querySelector('.tz-dock>.grp '+q+',.tz-dock>'+q);if(!b)continue;if(b.matches('.tmw-mes')){pm.append(...b.querySelectorAll('.tmenu>button'));b.remove()}else pm.prepend(b);for(const g of dk.querySelectorAll(':scope>.grp'))if(!g.querySelector('button'))g.remove()}
    if(dk.scrollWidth>dk.clientWidth+2)dk.classList.add('tight');
-   if(dk.scrollWidth>dk.clientWidth+2)for(const q of['[data-tool=select]','[data-tool=wall]','[data-tool=win]','[data-tool=door]','[data-tool=draw]']){if(dk.scrollWidth<=dk.clientWidth+2)break;const b=dk.querySelector(':scope>.grp '+q);if(b)b.classList.add('nolbl')}}}
+   if(dk.scrollWidth>dk.clientWidth+2)for(const q of['[data-tool=select]','[data-tool=wall]','[data-tool=win]','[data-tool=door]','[data-tool=draw]']){if(dk.scrollWidth<=dk.clientWidth+2)break;const b=dk.querySelector(':scope>.grp '+q);if(b)b.classList.add('nolbl')}}
+   if(mo)mo.style.display=''}
   // menu ouvert : placé à l'écran au-dessus de son bouton (la barre peut défiler sur petit écran)
   {const m=t.querySelector('.tmenu:not([hidden])');if(m){const r=m.parentElement.querySelector('[data-tmenu]').getBoundingClientRect(),st=$('#stage').getBoundingClientRect();
    m.style.position='fixed';m.style.right='auto';m.style.left='0px';m.style.top='0px';m.style.bottom='auto';const o=m.getBoundingClientRect(); // un ancêtre transformé décale le repère : on corrige
@@ -229,7 +231,8 @@ $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!
  else if(d.calque!==undefined){openCalque()}
  else if(d.layer){setLayer(d.layer)}
  else if(d.zoom!==undefined){const z=+d.zoom;if(z===0)fitPlan();else zoomAt(z>0?1.6:1/1.6)}
- else if(d.tool)prendreOutil(d.tool,d.pose);
+ else if(d.tool)prendreOutil(d.tool);
+ else if(d.passage!==undefined){prendreOutil('door','passage');if(e.detail)focusPlan()}
  else if(d.v3){// un clic sur un niveau n'affiche que lui ; les clics suivants en ajoutent ou en retirent
   let s=v3set();if(d.v3==='all')s=[];else if(!s.length)s=[d.v3];else if(s.includes(d.v3)){if(s.length>1)s=s.filter(x=>x!==d.v3)}else s=[...s,d.v3];
   S.view3=s.length?s:'all';toolsUI();build3(true)}
