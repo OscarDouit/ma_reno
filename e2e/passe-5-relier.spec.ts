@@ -27,7 +27,7 @@ async function enLigne(base: any, browser: Browser, compte: Compte, hash: string
 test('NO7 : la fiche d\'une pièce du plan montre ses travaux, et une tâche y ramène', async ({ page }) => {
   const errs = erreurs(page); await maison(page);
   await page.click('#sc [data-room=r-bureau]');
-  await expect(travaux(page).locator('h3')).toHaveText(/Travaux · 2 sur 6\stâches terminées/);
+  await expect(travaux(page).locator('h3')).toHaveText(/Travaux · 2\sterminées sur 6/);
   // ce qui reste à faire d'abord, le reste replié
   await expect(travaux(page).locator('.tkb:visible')).toHaveCount(3);
   await expect(travaux(page).locator('.tkb').first()).toContainText('Électricité RDC');

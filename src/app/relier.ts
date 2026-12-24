@@ -20,7 +20,7 @@ export function travauxPiece(r) {
   const T = tachesDe(r.id).sort((a, b) => (a.st === 'done') - (b.st === 'done') || pd(a.d) - pd(b.d)), n = T.length, f = T.filter((t) => t.st === 'done').length;
   if (!n && roT()) return '';
   const L = T.map((t) => row(t)), reste = n > VUES + 1 ? L.splice(VUES) : [];
-  return `<section class="ptrav" aria-labelledby="ptrav-t"><h3 id="ptrav-t">Travaux${n ? ` <small>· ${f} sur ${pl(n, 'tâche')} ${f > 1 ? 'terminées' : 'terminée'}</small>` : ''}</h3>
+  return `<section class="ptrav" aria-labelledby="ptrav-t"><h3 id="ptrav-t">Travaux${n ? ` <small>· ${f} ${f > 1 ? 'terminées' : 'terminée'} sur ${n}</small>` : ''}</h3>
    ${n ? `<div class="prog" aria-hidden="true"><i style="width:${f / n * 100}%"></i></div>${liste(L)}` : '<p class="note">Aucune tâche pour cette pièce.</p>'}
    ${reste.length ? `<details class="add"><summary>Voir les ${reste.length} autres tâches</summary>${liste(reste)}</details>` : ''}
    ${roT() ? '' : `<button class="b s" data-new="${esc(r.id)}" aria-label="Ajouter une tâche dans cette pièce">Ajouter une tâche</button>`}</section>`;
