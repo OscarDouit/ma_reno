@@ -12,18 +12,19 @@ import { $, C, S, end, esc, eur, fd, fromU, levels, lvlName, meta, pd, roomIn, t
 import { DAY, LOTS, STL, TODAY, TYPES } from './ref';
 import { commit, hideToast, put, toast, downloadCopy } from './save';
 import { prepare, savePay, withPast } from './pay';
-import { roT, voit } from './droits';
+import { moe, roT, voit } from './droits';
 import { secret } from './montants-artisan';
 import { area } from './derive';
 import { mode } from '../account/session';
 import { assetLoad } from '../platform/platform';
 import { measEffect } from './measfx';
-import { formulaireFini, retour } from './retour';
+import { dOu, formulaireFini, reculer, retour, surFiche } from './retour';
 import { garderPhoto, photosBloquees, reprendrePhotos } from './attente-photos';
 import { setLayer } from './calque';
 import { ccol, circs, live } from './elec';
 import { DK, NET, PL, dIcon, dList } from './plomb';
 import { liste } from './liste';
+import { setTheme, theme } from './hmenu';
 /** Le code QR se dessine quand on l'ouvre (qr.ts, chargé à ce moment). */
 document.addEventListener('toggle', (e) => { const b = e.target.matches?.('.pqr[open]') && e.target.querySelector('.pqrc'); if (b && !b.innerHTML) import('./qr').then((m) => { b.innerHTML = m.qrSvg(houseLink()); }, () => { b.textContent = 'Le code ne s\'affiche pas. Vérifiez votre connexion, puis réessayez.'; }); }, true);
 
@@ -35,7 +36,7 @@ export function isPhone() { return document.body.classList.contains('phone'); }
 /** Onglet allumé, d'après la vue. */
 function tabOf() {
   const k = S.v.k;
-  if (['chantier', 'pou', 'prep'].includes(k)) return 'chantier';
+  if (['chantier', 'pou', 'prep', 'pphoto'].includes(k)) return 'chantier';
   if (k === 'ptasks' || k === 'ptask') return 'taches';
   if (k === 'pdep' || k === 'pexp') return 'depenses';
   if (S.mode === '3d' || ['pplus', 'pbud', 'gloss', 'dossier', 'pbig'].includes(k)) return 'plus';
@@ -45,7 +46,7 @@ function tabOf() {
 export function phoneLayout() {
   if (!S.phone) return;
   const t = tabOf(), b = document.body, was = b.dataset.ptab;
-  b.dataset.ptab = S.mode === '3d' && !['pplus', 'pbud', 'gloss', 'dossier', 'pbig', 'chantier', 'ptasks', 'ptask', 'pdep', 'pexp', 'pou', 'prep'].includes(S.v.k) ? '3d' : t === 'plan' ? (['proom', 'pmeas'].includes(S.v.k) ? 'plansheet' : 'plan') : 'page';
+  b.dataset.ptab = S.mode === '3d' && !['pplus', 'pbud', 'gloss', 'dossier', 'pbig', 'chantier', 'ptasks', 'ptask', 'pdep', 'pexp', 'pou', 'prep', 'pphoto'].includes(S.v.k) ? '3d' : t === 'plan' ? (['proom', 'pmeas'].includes(S.v.k) ? 'plansheet' : 'plan') : 'page';
   if (was !== b.dataset.ptab && S.mode === 'plan') requestAnimationFrame(() => import('./plan').then((p) => p.drawPlan()));
   document.querySelectorAll('#ptabs [data-ptab]').forEach((x) => x.setAttribute('aria-current', String(x.dataset.ptab === t)));
 }
@@ -56,7 +57,6 @@ const byStart = (a, b) => pd(a.d) - pd(b.d);
 const late = () => tasks().flatMap((t) => (t.pay || []).filter((x) => !x.p && x.d && pd(x.d) < TODAY).map((x) => ({ t, x })));
 const mFmt = (n) => (+n).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' m';
 const lotDot = (t) => `<i class="pdot" style="--c:${(LOTS[t.lot] || LOTS.autre).c}"></i>`;
-const roStr = () => (S.ro ? ' disabled' : '');
 /** Avancement d'une tâche : inactif pour le lecteur seulement, l'artisan le met à jour (audit passe 4, Q5). */
 const stRo = () => (roT() && !S.art ? ' disabled' : '');
 
@@ -85,7 +85,34 @@ function hold(t) {
 /** Tâche rouverte entre-temps, ici ou par quelqu'un d'autre : son ancien état ne compte plus. */
 function forgetReopened() { for (const id of before.keys()) if (C.tasks[id]?.st !== 'done') before.delete(id); }
 
+/** Flèche de l'en-tête : sur une fiche, elle recule comme le geste retour ; sur un onglet, une maison mène à « Mes maisons » (audit passe 5, NT2). */
+function fleche() {
+  const a = $('#homeb'), f = surFiche(), n = f ? 'Retour' : 'Mes maisons';
+  a.classList.toggle('ret', f); a.setAttribute('aria-label', n); a.title = n;
+}
+let recule = 0; // dernier retour par la flèche : un double appui ne doit pas sortir de la maison
+function reculerOuParent() {
+  if (Date.now() - recule < 500) return;
+  recule = Date.now();
+  if (reculer()) return;
+  // page ouverte directement ici : la vue du dessus
+  formulaireFini();
+  const k = S.v.k;
+  S.sel = null;
+  go({ k: k === 'ptask' ? 'ptasks' : k === 'pexp' ? 'pdep' : k === 'pmeas' || k === 'proom' ? 'home' : ['pou', 'prep', 'pphoto'].includes(k) ? 'chantier' : 'pplus' }, 'plan');
+}
+
 // ------------------------------------------------------------------ vues
+/** Fil d'Ariane qui nomme l'écran d'où l'on vient ; `def` si la page s'est ouverte ici. */
+const ECRANS = { chantier: 'Chantier', ptasks: 'Tâches', planning: 'Tâches', pdep: 'Dépenses' };
+function fil(page, def) {
+  const p = dOu();
+  let b = `<button data-pgo="${def}">${ECRANS[def]}</button>`;
+  if (p?.mode === '3d') b = `<button data-pret>${esc(C.rooms[p.id]?.n || 'Maison 3D')}</button>`;
+  else if (p && ECRANS[p.k]) b = `<button data-pgo="${p.k}">${ECRANS[p.k]}</button>`;
+  else if (p?.k === 'ptask' && C.tasks[p.id]) b = `<button data-pgo="ptask" data-id="${esc(p.id)}">${esc(C.tasks[p.id].t || 'Tâche')}</button>`;
+  return `<nav class="crumb" aria-label="Fil d'Ariane">${b}<span aria-hidden="true">›</span><span aria-current="page">${page}</span></nav>`;
+}
 function row(t, opts = {}) {
   const ph = (t.pics || []).length, done = t.st === 'done', lj = done ? 0 : Math.round((TODAY - end(t)) / 864e5);
   return `<div class="ptr${done ? ' done' : ''}"><button class="pchk" data-pchk="${esc(t.id)}" aria-pressed="${done}" aria-label="${done ? 'Rouvrir' : 'Marquer terminée'} : ${esc(t.t)}"${stRo()}>${done ? '✓' : ''}</button>
@@ -102,16 +129,24 @@ function attenteTxt() {
   return n ? `<p class="note pattn">${n > 1 ? `${n} photos sont gardées` : 'Une photo est gardée'} sur ce téléphone. ${n > 1 ? 'Elles partiront' : 'Elle partira'} au retour du réseau.</p>` : '';
 }
 const vignette = (p) => { const b = photosBloquees().has(p.id); return `<button class="ppic${b ? ' att' : ''}" data-ppic="${esc(p.id)}" aria-label="Ouvrir la photo du ${fd(pd(p.d || ymd(TODAY)))}${b ? ', pas encore envoyée' : ''}"><img alt="" data-blob="${esc(p.id)}"></button>`; };
+/** Pièces dont une mesure peut se noter : pas celles de forme libre. */
+const mesurables = () => Object.values(C.rooms).filter((r) => roomIn(r) && !(Array.isArray(r.poly) && r.poly.length > 2));
+/** Grands boutons du premier écran : seulement ce que le rôle permet et qui peut aboutir (audit passe 5, NT5 et NT15). */
+function gestes(T) {
+  const G = [];
+  if (!S.ro) G.push('<button data-pact="photo"><span aria-hidden="true">📷</span>Photo</button>');
+  // le maître d'œuvre ne modifie pas la fiche de la maison, où attend une photo à ranger : il choisit la tâche d'abord
+  else if (moe() && T.some(open)) G.push('<button data-pgo="pphoto"><span aria-hidden="true">📷</span>Photo</button>');
+  if (!S.ro || S.art) G.push('<button data-pgo="pexp"><span aria-hidden="true">€</span>Dépense</button>');
+  if (!S.ro && mesurables().length) G.push('<button data-pact="mesure"><span aria-hidden="true">📏</span>Mesure</button>');
+  return G.length ? `<div class="pgest" data-n="${G.length}">${G.join('')}</div>` : '';
+}
 function vChantier() {
   const T = tasks(), rep = aReprendre(T), doing = T.filter((t) => !t.rep && secOf(t) === 'doing').sort(byStart), next = T.filter((t) => !t.rep && secOf(t) === 'todo').sort(byStart).slice(0, 3);
   const tri = S.ro ? [] : aRanger();
   const L = late(), lateSum = L.reduce((a, { x }) => a + (+x.m || 0), 0), lateT = T.filter((t) => t.st !== 'done' && end(t) < TODAY);
   return `<p class="kick">${fd(TODAY, { weekday: 'long', day: 'numeric', month: 'long' })}</p><h2>Sur le chantier aujourd'hui</h2>
-  <div class="pgest">
-   ${S.art ? '' : `<button data-pact="photo"${roStr()}><span aria-hidden="true">📷</span>Photo</button>`}
-   <button data-pgo="pexp"${S.ro && !S.art ? ' disabled' : ''}><span aria-hidden="true">€</span>Dépense</button>
-   <button data-pact="mesure"${roStr()}><span aria-hidden="true">📏</span>Mesure</button>
-  </div>
+  ${gestes(T)}
   ${roT() ? '' : '<button class="b w prepb" data-pgo="prep"><span aria-hidden="true">⚠︎</span>Noter un point à reprendre</button>'}
   ${attenteTxt()}
   ${tri.length ? `<button class="plate ptri" data-pgo="pou" data-id="${esc(tri[0].id)}"><span class="ptrn"><b>${tri.length} photo${tri.length > 1 ? 's' : ''} à ranger</b> · c'est où ?</span><span aria-hidden="true">›</span></button>` : ''}
@@ -133,7 +168,7 @@ function vTask(id) {
   const t = C.tasks[id];
   if (!t) return vTasks();
   const rs = (t.rooms || []).map((r) => C.rooms[r]?.n).filter(Boolean), pays = (t.pay || []).filter((x) => x.p).sort((a, b) => (b.pd || '').localeCompare(a.pd || ''));
-  return `<nav class="crumb" aria-label="Fil d'Ariane"><button data-pgo="ptasks">Tâches</button><span aria-hidden="true">›</span><span aria-current="page">${esc(t.t)}</span></nav>
+  return `${fil(esc(t.t), 'ptasks')}
   <p class="kick">${lotDot(t)}${t.rep ? 'À reprendre' : esc((LOTS[t.lot] || LOTS.autre).n)}</p><h2>${esc(t.t || 'Tâche')}</h2>
   <p class="note" style="margin-top:0">${t.d ? `Du ${fd(pd(t.d))} au ${fd(end(t))}` : 'Pas de date'}${t.a ? ' · ' + esc(t.a) : ''}${rs.length ? ' · ' + esc(rs.join(', ')) : ''}</p>
   <div class="pseg" role="group" aria-label="État">${['todo', 'doing', 'done'].map((s) => `<button data-pst="${s}" aria-pressed="${t.st === s}"${stRo()}>${STL[s]}</button>`).join('')}</div>
@@ -180,7 +215,7 @@ function vExp(tid) {
   const pill = (t) => `<button type="button" class="rqp" data-pexpt="${esc(t.id)}" aria-pressed="${t.id === sel}" style="--c:${(LOTS[t.lot] || LOTS.autre).c}"><i aria-hidden="true"></i>${esc(t.t)}</button>`;
   if (S.art && !tasks().some(voit)) return `<h2>Noter une dépense</h2><p class="lead">Une dépense se note sur une tâche qui vous est confiée. Demandez au propriétaire de vous confier les vôtres, depuis leur fiche.</p>`;
   if (!tasks().length) return `<h2>Noter une dépense</h2><p class="lead">Une dépense se rattache à une tâche du planning. Créez d'abord vos tâches sur tablette ou ordinateur.</p>`;
-  return `<nav class="crumb"><button data-pgo="pdep">Dépenses</button><span aria-hidden="true">›</span><span aria-current="page">Nouvelle dépense</span></nav><h2>Noter une dépense</h2>${repris ? '<p class="note pdraft">Votre brouillon est repris. <button type="button" class="lnk" data-pdraft>Effacer</button></p>' : ''}
+  return `${fil('Nouvelle dépense', 'pdep')}<h2>Noter une dépense</h2>${repris ? '<p class="note pdraft">Votre brouillon est repris. <button type="button" class="lnk" data-pdraft>Effacer</button></p>' : ''}
   <form class="pform" data-pexpform data-t="${esc(sel)}">
    <label>Montant<input class="f pamount" name="m" inputmode="decimal" placeholder="0,00 €" autocomplete="off" required value="${esc(D.m || '')}"></label>
    <p class="plbl">Pour quelle tâche ?</p><div class="rqps">${first.map(pill).join('')}${rest.length ? `<button type="button" class="rqp" data-pmore>Autre…</button>` : ''}</div>
@@ -213,6 +248,12 @@ function vOu(p) {
   <button class="b w prepb" data-pgo="prep" data-id="${esc(p.id)}"><span aria-hidden="true">⚠︎</span>C'est un point à reprendre</button>
   <div class="row2"><button class="glink" data-pgo="chantier">Plus tard</button><button class="glink" data-poux>Supprimer la photo</button></div>`;
 }
+/** Maître d'œuvre : la tâche d'abord, puis l'appareil photo. */
+function vPhotoTache() {
+  const T = tasks().filter(open).sort((a, b) => (b.st === 'doing') - (a.st === 'doing') || byStart(a, b));
+  return `${fil('Photo', 'chantier')}<h2>Photo de quelle tâche ?</h2><p class="note">Choisissez la tâche : l'appareil photo s'ouvre, et la photo s'y range.</p>
+  <section class="pchoix">${pastilles(T, (t) => `<button type="button" class="rqp" data-pphoto="${esc(t.id)}" style="--c:${(LOTS[t.lot] || LOTS.autre).c}"><i aria-hidden="true"></i>${esc(t.t || 'Tâche')}</button>`, 6)}</section>`;
+}
 // Brouillon de « À reprendre » : l'appareil photo peut pousser le téléphone à recharger la page. La photo, elle, est déjà gardée.
 const RKEY = 'mareno.reprise.' + (new URLSearchParams(location.search).get('m') || '');
 function reprise() { try { return JSON.parse(sessionStorage.getItem(RKEY)) || {}; } catch (_) { return {}; } }
@@ -222,7 +263,7 @@ function vRep(id) {
   let D = reprise();
   if (id && D.p && D.p !== id) D = {};
   const p = aRanger().find((x) => x.id === (id || D.p)), sel = C.rooms[D.r] ? D.r : '', R = pieces();
-  return `<nav class="crumb" aria-label="Fil d'Ariane"><button data-pgo="chantier">Chantier</button><span aria-hidden="true">›</span><span aria-current="page">À reprendre</span></nav>
+  return `${fil('À reprendre', 'chantier')}
   <h2>Un point à reprendre</h2>
   <form class="pform" data-prform data-r="${esc(sel)}" data-p="${esc(p?.id || '')}">
    ${p ? `<div class="pouh"><button type="button" class="ppic" data-ppic="${esc(p.id)}" aria-label="Agrandir la photo"><img alt="" data-blob="${esc(p.id)}"></button><p class="note">La photo est gardée.</p></div>` : S.ro ? '' : '<button type="button" class="b w prepb" data-pact="photo"><span aria-hidden="true">📷</span>Prendre la photo</button>'}
@@ -259,17 +300,19 @@ function vMeas(id, k) {
   </form><button class="glink" data-pgo="proom" data-id="${esc(id)}">Annuler</button></div>`;
 }
 function vPlus() {
-  const loc = mode?.kind === 'local';
+  const loc = mode?.kind === 'local', part = ['proprietaire', 'coproprietaire'].includes(mode?.role), th = theme();
   const it = (a, t, d) => `<button class="pli" ${a}><b>${t}</b><small>${d}</small></button>`;
   return `<h2>Plus</h2><div class="plist">
    ${it('data-go="maison"', 'Maison 3D', 'La voir et la visiter à hauteur d\'yeux')}
    ${it('data-pgo="pbud"', 'Budget', 'Résumé par corps de métier')}
    ${it('data-go="dossier"', 'Dossier de mairie', 'État du dossier, en consultation')}
-   ${mode?.kind === 'house' ? it('data-pacc', 'Partager et compte', 'Membres de la maison, déconnexion') : ''}
+   ${mode?.kind === 'house' ? it('data-pacc', part ? 'Partager et compte' : 'Membres et compte', part ? 'Inviter quelqu\'un, voir les membres' : 'Votre rôle et les personnes qui ont accès à la maison') : ''}
    ${loc ? it('data-pdl', 'Télécharger une copie', 'Pour rouvrir la maison sur un ordinateur') : ''}
    ${it('data-go="gloss"', 'Les mots du bâtiment', 'Les termes techniques expliqués')}
    ${it('data-pfull', 'Afficher la version complète', 'Toutes les fonctions de conception, malgré le petit écran')}
-  </div>`;
+   ${mode?.kind === 'house' ? it('data-psortie', 'Se déconnecter', esc(mode.email)) : ''}
+  </div>
+  <h3>Thème</h3><div class="pseg" role="group" aria-label="Thème">${[['', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([k, n]) => `<button data-pth="${k}" aria-pressed="${th === k}">${n}</button>`).join('')}</div>`;
 }
 function vBud() {
   const T = tasks(), by = {};
@@ -306,6 +349,7 @@ let legende = false; // légende dépliée, gardée d'un niveau ou d'un calque �
 document.addEventListener('toggle', (e) => { if (e.target.matches?.('.pleg3')) legende = e.target.open; }, true);
 function vPlan() {
   const sel = `<div class="pseg pcalq" role="group" aria-label="Calque affiché">${levels().length ? CALQUES.map(([k, n]) => `<button data-pcalq="${k}" aria-pressed="${k === 'archi' ? !NET() : S.layer === k}">${n}</button>`).join('') : ''}</div>`;
+  if (!NET() && !pieces().length) return `${sel}<div class="pro"><span aria-hidden="true">👁</span><p>${S.ro ? 'Aucune pièce n\'est encore dessinée.' : 'Les pièces se dessinent sur tablette ou ordinateur. Vous pourrez ensuite noter ici leurs mesures réelles. <button class="lnk" data-pbig>M\'envoyer le lien</button>'}</p></div>`;
   if (!NET()) return `${sel}<div class="pro"><span aria-hidden="true">👁</span><p><b>Lecture seule.</b> Touchez une pièce pour ${S.ro ? 'voir ses dimensions' : 'noter une mesure réelle'}. Pour modifier le plan, ouvrez la maison sur tablette ou ordinateur · <button class="lnk" data-pbig>M'envoyer le lien</button></p></div>`;
   const D = dList(S.lvl), K = DK(), nb = new Map();
   if (!D.length) return `${sel}<div class="pro"><span aria-hidden="true">👁</span><p>Aucun équipement ${PL() ? 'de plomberie' : 'électrique'} à ce niveau. Ils se placent sur tablette ou ordinateur.</p></div>`;
@@ -326,6 +370,7 @@ export function phoneSheet(v) {
   if (k === 'ptask') return vTask(v.id);
   if (k === 'pou') { const p = !S.ro && aRanger().find((x) => x.id === v.id); if (p) return vOu(p); S.v = { k: 'chantier' }; return vChantier(); }
   if (k === 'prep') { if (!roT()) return vRep(v.id); S.v = { k: 'chantier' }; return vChantier(); }
+  if (k === 'pphoto') { if (moe()) return vPhotoTache(); S.v = { k: 'chantier' }; return vChantier(); }
   if (k === 'pdep') return vDep();
   if (k === 'pexp') return vExp(v.id);
   if (k === 'pplus') return vPlus();
@@ -358,7 +403,7 @@ function ranger(v, msg, fn) {
 const sansRanger = (id) => put('meta', { ...meta(), id: 'house', ranger: aRanger().filter((x) => x.id !== id) });
 const ajouter = (coll, o, p) => put(coll, { ...o, pics: [...(o.pics || []), p] });
 /** Ouvre l'appareil photo tout de suite. La photo va dans la tâche ou la pièce d'où l'on vient ; sinon on demande « C'est où ? ». */
-function prendrePhoto({ task, room }) {
+function prendrePhoto({ task, room, fiche }) {
   const i = document.createElement('input');
   i.type = 'file'; i.accept = 'image/*'; i.setAttribute('capture', 'environment');
   i.onchange = async () => {
@@ -368,7 +413,8 @@ function prendrePhoto({ task, room }) {
     let p;
     try { p = { ...(await upload(f)), d: ymd(Date.now()) }; } catch (_) { toast('La photo n\'a pas pu être gardée : il manque peut-être de la place sur ce téléphone. Libérez-en, puis reprenez la photo.', false); return; }
     const t = C.tasks[task], r = C.rooms[room];
-    if (t) commit('Photo ajoutée à « ' + t.t + ' »', () => ajouter('tasks', t, p));
+    if (t && fiche) ranger({ k: 'ptask', id: t.id }, 'Photo ajoutée à « ' + t.t + ' »', () => ajouter('tasks', t, p));
+    else if (t) commit('Photo ajoutée à « ' + t.t + ' »', () => ajouter('tasks', t, p));
     else if (r) commit('Photo ajoutée à « ' + r.n + ' »', () => ajouter('rooms', r, p));
     else {
       if (S.v.k === 'prep') { S.v = { k: 'prep', id: p.id }; saveReprise({ ...reprise(), p: p.id }); } else S.v = { k: 'pou', id: p.id };
@@ -386,7 +432,23 @@ function loadThumbs() {
     assetLoad('/_blob/' + im.dataset.blob).then((u) => (im.src = u)).catch(() => {});
   });
 }
-export function afterPhoneSheet() { loadThumbs(); syncMeasBar(); if (S.phone) { ticketBack(); phoneLayout(); retour(); } }
+export function afterPhoneSheet() { loadThumbs(); syncMeasBar(); if (S.phone) { ticketBack(); phoneLayout(); fleche(); retour(); } }
+
+/** Téléphone en version complète : de quoi revenir, en haut du panneau, jusqu'à ce qu'on le ferme (audit passe 5, NT1). */
+const VU = 'mareno.complet.vu';
+export function sortieComplete() {
+  let vu = false; try { vu = !!sessionStorage.getItem(VU); } catch (_) { /* stockage refusé */ }
+  return !document.body.dataset.complet || vu ? '' : '<div class="banner vcomp"><span><b>Version complète</b></span><button class="b s p" data-ptel>Revenir au mode téléphone</button><button class="b s" data-pvu aria-label="Fermer ce message">×</button></div>';
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-ptel],[data-pvu]');
+  if (!b) return;
+  if (b.dataset.pvu !== undefined) { try { sessionStorage.setItem(VU, '1'); } catch (_) { /* stockage refusé */ } b.closest('.vcomp').remove(); return; }
+  const u = new URL(location.href);
+  u.searchParams.delete('appareil'); u.hash = '';
+  try { localStorage.removeItem(FULL); sessionStorage.removeItem(VU); } catch (_) { /* stockage refusé */ }
+  location.replace(u.pathname + u.search);
+});
 
 export function initPhone() {
   S.phone = isPhone();
@@ -400,6 +462,11 @@ export function initPhone() {
   if (document.body.dataset.ptab === 'page') { S.mode = 'plan'; S.v = { k: 'chantier' }; }
   S.tool = 'select';
   phoneLayout();
+  $('#homeb').addEventListener('click', (e) => {
+    if (surFiche()) { e.preventDefault(); reculerOuParent(); } else if (Date.now() - recule < 500) e.preventDefault();
+  });
+  // un autre appui entre-temps : le suivant sur la flèche est voulu
+  document.addEventListener('click', (e) => { if (!e.target.closest?.('#homeb')) recule = 0; }, true);
   nav.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ptab]');
     if (!b) return;
@@ -408,7 +475,7 @@ export function initPhone() {
     go(t === 'chantier' ? { k: 'chantier' } : t === 'plan' ? { k: 'home' } : t === 'taches' ? { k: 'ptasks' } : t === 'depenses' ? { k: 'pdep' } : { k: 'pplus' }, 'plan');
   });
   document.addEventListener('click', (e) => {
-    const b = e.target.closest?.('[data-pgo],[data-pchk],[data-pst],[data-pact],[data-pmeas],[data-pfull],[data-pshare],[data-pacc],[data-pdl],[data-pexpt],[data-pmore],[data-ppic],[data-pdraft],[data-pcalq],[data-pautre],[data-pout],[data-poup],[data-poux],[data-prr]');
+    const b = e.target.closest?.('[data-pgo],[data-pchk],[data-pst],[data-pact],[data-pmeas],[data-pfull],[data-pshare],[data-pacc],[data-pdl],[data-pexpt],[data-pmore],[data-ppic],[data-pdraft],[data-pcalq],[data-pautre],[data-pout],[data-poup],[data-poux],[data-prr],[data-pret],[data-pphoto],[data-psortie],[data-pth]');
     if (!b || !$('#app').contains(b)) return;
     const d = b.dataset;
     if (d.pgo) {
@@ -416,6 +483,10 @@ export function initPhone() {
       if (d.pgo === 'prep' && S.v.k === 'pou') formulaireFini(); // le geste retour ramène au chantier, pas à la question
       go({ k: d.pgo, id: d.id }, 'plan'); return;
     }
+    if (d.pret !== undefined) { reculerOuParent(); return; }
+    if (d.pphoto) { prendrePhoto({ task: d.pphoto, fiche: true }); return; }
+    if (d.psortie !== undefined) { b.disabled = true; import('../account/gate').then((g) => g.signOut()); return; }
+    if (d.pth !== undefined) { setTheme(d.pth); import('./panels').then((p) => p.sheet()); return; }
     if (d.pchk) {
       const t = C.tasks[d.pchk]; if (!t || roT() && !S.art) return;
       const st = t.st === 'done' ? before.get(t.id) || 'doing' : 'done';
@@ -446,7 +517,10 @@ export function initPhone() {
       f.querySelectorAll('[data-prr]').forEach((x) => x.setAttribute('aria-pressed', String(on && x === b)));
       saveReprise(lireReprise(f)); return;
     }
-    if (d.pact === 'mesure') { S.sel = null; S.layer = 'archi'; go({ k: 'home' }, 'plan'); toast('Touchez la pièce dont vous avez la mesure', false); return; }
+    if (d.pact === 'mesure') { S.sel = null; S.layer = 'archi';
+      // le niveau affiché n'a peut-être pas de pièce à mesurer
+      const M = mesurables(); if (M.length && !M.some((r) => r.lvl === S.lvl)) S.lvl = M[0].lvl;
+      go({ k: 'home' }, 'plan'); toast('Touchez la pièce dont vous avez la mesure', false); return; }
     if (d.pmeas) { go({ k: 'pmeas', id: S.v.id, m: d.pmeas }, 'plan'); return; }
     if (d.pfull !== undefined) { localStorage.setItem(FULL, '1'); location.replace(location.pathname + location.search.replace(/([?&])appareil=telephone&?/, '$1').replace(/[?&]$/, '')); return; }
     if (d.pshare !== undefined) { navigator.share?.({ title: 'Ma Réno · ' + (meta().name || 'Ma maison'), url: houseLink() }).catch(() => {}); return; }

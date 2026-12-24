@@ -42,7 +42,7 @@ import { IC, toolsUI } from './tools';
 import { toast, histUi } from './save';
 import { loaderHtml } from './loader';
 import { seen, stepsBlock } from './steps';
-import { afterPhoneSheet, measReview, phoneSheet } from './phone';
+import { afterPhoneSheet, measReview, phoneSheet, sortieComplete } from './phone';
 import { vBudgetWide, vPlanningWide, widePage, planTitle } from './wide';
 import { projLine, vFirst } from './first';
 import { overlaps, snapOut } from './overlap';
@@ -72,7 +72,7 @@ export const crumb=(up,here)=>`<nav class="crumb" aria-label="Fil d'Ariane"><but
 export const back=lbl=>`<button class="back" data-back><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>${lbl}</button>`;
 export const totals=()=>({tb:tasks().reduce((a,t)=>a+(+t.b||0),0),ts:tasks().reduce((a,t)=>a+(+t.s||0),0)});
 export const opt=(o,v)=>Object.entries(o).map(([k,x])=>`<option value="${k}"${k===v?' selected':''}>${esc(x.n||x)}</option>`).join('');
-export const banner=()=>mode&&mode.kind==='sample'?'<p class="banner exb"><span>'+(S.phone?'<b>Exemple</b> · rien n\'est gardé':'<b>Maison d\'exemple</b> · essayez tout : rien n\'est gardé.')+'</span><a class="b s p" href="/">Créer ma maison</a></p>':S.art?'<p class="banner">Accès artisan : vous mettez à jour l\'avancement des tâches et notez vos dépenses. Vous voyez les montants des tâches qui vous sont confiées.</p>':moe()?'<p class="banner">Accès maître d\'œuvre : vous modifiez tout le planning ; le plan et les montants restent en lecture.</p>':S.ro?'<p class="banner">Lecture seule : vous pouvez consulter la maison mais pas la modifier.</p>':S.local?'<p class="banner">Aperçu : les modifications ne sont pas enregistrées ici.</p>':S.slow?'<p class="banner">Connexion lente : les données affichées ne sont peut-être pas à jour.</p>':'';
+export const banner=()=>mode&&mode.kind==='sample'?'<p class="banner exb"><span>'+(S.phone?'<b>Exemple</b> · rien n\'est gardé':'<b>Maison d\'exemple</b> · essayez tout : rien n\'est gardé.')+'</span><a class="b s p" href="/">Créer ma maison</a></p>':S.art?'<p class="banner">Accès artisan : vous mettez à jour l\'avancement des tâches et notez vos dépenses. Vous voyez les montants des tâches qui vous sont confiées.</p>':moe()?'<p class="banner">Accès maître d\'œuvre : vous modifiez tout le planning ; le plan et les montants restent en lecture.'+(S.phone?' Les dates se changent sur tablette ou ordinateur.':'')+'</p>':S.ro?'<p class="banner">Lecture seule : vous pouvez consulter la maison mais pas la modifier.</p>':S.local?'<p class="banner">Aperçu : les modifications ne sont pas enregistrées ici.</p>':S.slow?'<p class="banner">Connexion lente : les données affichées ne sont peut-être pas à jour.</p>':'';
 
 export function vStart(){return`<p class="kick">Bienvenue</p><h2>Vos premiers pas</h2>
  <p class="lead">Dessinez la maison pièce par pièce, voyez-la en 3D, puis notez vos travaux : le planning et le budget se remplissent tout seuls.</p>
@@ -214,7 +214,7 @@ export function vHome(){
  ${doing.length?`<h3>En ce moment</h3>${liste(doing.map(t=>row(t)))}`:''}
  ${next.length?`<h3>À venir</h3>${liste(next.slice(0,3).map(t=>row(t)))}<button class="back" data-go="planning" style="margin-top:4px">Tout le planning →</button>`:''}
  ${levels().slice().reverse().map(l=>{const rs=roomsOf(l.id);return rs.length?`<h3>${esc(l.n)}</h3>${liste(rs.map(r=>{const i=roomInfo(r.id);return`<button data-room="${esc(r.id)}" aria-label="${esc(r.n)} ${esc(roomState(r))}, ${esc(l.n)}"><b>${esc(r.n)}</b><small>${esc(roomState(r))}</small>${i.n?`<div class="prog"><i style="width:${i.p*100}%"></i></div>`:''}</button>`}),'rooms')}`:''}).join('')}
- <button class="b p w" data-new>Nouvelle tâche</button>`}
+ ${S.phone?'':'<button class="b p w" data-new>Nouvelle tâche</button>'}`}
 export function vRoom3(r){const i=roomInfo(r.id),ts=tasks().filter(t=>(t.rooms||[]).includes(r.id)).sort((a,b)=>pd(a.d)-pd(b.d)),dn=ts.filter(t=>t.st==='done').length;
  return`${back('Toute la maison')}<p class="kick">${esc(lvlName(r.lvl))} · ${esc((TYPES[r.type]||TYPES.autre).n)}</p><h2>${esc(r.n)}</h2>
  <p class="lead">${esc(roomState(r))}${i.n?` · ${dn} sur ${pl(i.n,'tâche')} ${dn>1?'terminées':'terminée'}`:''}</p>
@@ -222,7 +222,7 @@ export function vRoom3(r){const i=roomInfo(r.id),ts=tasks().filter(t=>(t.rooms||
  <div class="facts"><div>Surface${tip('murs')}<b>${m2(area(r))}</b></div><div>Dimensions<b>${isPoly(r)?'Forme libre':inDim(r)?`${inDim(r)}`:`${fmtN(r.w)} × ${mm(r.d)}`}</b>${inDim(r)?`<small>entre murs · tracée ${fmtN(r.w)} × ${mm(r.d)}</small>`:''}</div><div>Hauteur sous plafond<b>${mm(+C.levels[r.lvl]?.h||2.5)}</b></div>${i.n?`<div>Prévu<b>${esc((RPLAN.find(x=>x[0]===planOf(r))||[0,'—'])[1])}${isSup(r)?' (supposé)':''}</b></div>`:''}${roomOpens(r).length?`<div style="grid-column:1/-1">Portes et fenêtres<b>${esc(opSummary(roomOpens(r)))}</b></div>`:''}${r.floor?`<div>Sol actuel<b>${esc(r.floor)}</b></div>`:''}</div>
  ${r.notes?`<p style="margin:12px 0 0">${esc(r.notes)}</p>`:''}
  <h3>Travaux</h3>${liste(ts.map(t=>row(t)))||'<p class="note">Aucune tâche pour cette pièce.</p>'}
- <div class="row2"><button class="b p" data-new="${esc(r.id)}" aria-label="Ajouter une tâche dans cette pièce">Ajouter une tâche</button><button class="b" data-editplan="${esc(r.id)}">Modifier sur le plan</button></div>
+ ${S.phone?'':`<div class="row2"><button class="b p" data-new="${esc(r.id)}" aria-label="Ajouter une tâche dans cette pièce">Ajouter une tâche</button><button class="b" data-editplan="${esc(r.id)}">Modifier sur le plan</button></div>`}
  ${r.type!=='exterieur'&&!(S.walk&&S.walk.rid===r.id)?`<button class="b" style="margin-top:8px;width:100%" data-walk="${esc(r.id)}">Visiter cette pièce à hauteur d'yeux</button>`:''}`}
 export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.from,
  lbl=f?.k==='room'?C.rooms[f.id]?.n||'Retour':f?.k==='planning'?'Planning':f?.k==='budget'?'Budget':'Maison 3D';
@@ -305,7 +305,7 @@ function drawSheet(){
  else if((S.mode==='plan'||v.k==='dev'||v.k==='circ')&&S.layer==='elec'){h=v.k==='dev'&&C.elec[v.id]?vDev(C.elec[v.id]):v.k==='circ'&&C.circuits[v.id]?vCirc(C.circuits[v.id]):v.k==='tab'?vTab():v.k==='mat'?vMat():(v.k==='room'||v.k==='home'||v.k==='dev'||v.k==='circ')?vElec():null;if(!h)h=vElec()}
  else if(v.k==='room'&&C.rooms[v.id])h=S.mode==='plan'?vRoomPlan(C.rooms[v.id]):vRoom3(C.rooms[v.id]);
  else h=S.mode==='plan'?vPlanHome():vHome();
- sc.innerHTML=banner()+multiBar()+h;
+ sc.innerHTML=sortieComplete()+banner()+multiBar()+h;
  if(S.ro)for(const e of sc.querySelectorAll(RO_OFF))if(!(moe()&&e.matches(MOE_OK)))e.disabled=true;
  // onglet allumé : la section d'où l'on vient reste active pour ses vues filles (tâche, suivi, paiements…)
  const cur=v.k==='board'?'planning':v.k==='planning'||v.k==='budget'||v.k==='dossier'?v.k:v.k==='qty'?'budget':PLAN_EL.has(v.k)||!S.sec?(S.mode==='plan'?'plan':'maison'):S.sec;

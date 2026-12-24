@@ -44,7 +44,7 @@ test('Q5 : artisan au téléphone, les trois états de la fiche partent en base'
   }
   // le reste reste fermé à l'artisan : ni photo, ni mesure
   await page.locator('#ptabs [data-ptab=chantier]').click();
-  await expect(page.locator('[data-pact=mesure]')).toBeDisabled();
+  await expect(page.locator('[data-pact=mesure]')).toHaveCount(0);
   await expect(page.locator('[data-pact=photo]')).toHaveCount(0);
 });
 

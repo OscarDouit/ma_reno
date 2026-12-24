@@ -16,7 +16,11 @@
 (function () {
   var p = new URLSearchParams(location.search), q = p.get('appareil'), full = false, h = location.hash;
   try { full = localStorage.getItem('mareno.full') === '1' } catch (e) {}
-  if (q !== 'telephone' && (q === 'complet' || full || !matchMedia('(pointer:coarse)').matches || Math.min(screen.width, screen.height) >= 600)) return;
+  if (q !== 'telephone') {
+    if (!matchMedia('(pointer:coarse)').matches || Math.min(screen.width, screen.height) >= 600) return;
+    // téléphone en version complète : le menu « ⋯ » et le panneau proposent d'en sortir (audit passe 5, NT1)
+    if (q === 'complet' || full) { document.body.dataset.complet = '1'; return; }
+  }
   document.body.classList.add('phone');
   // la maison d'exemple, refaite à chaque ouverture, commence toujours par le chantier
   if (p.get('m') === 'exemple') h = '';
@@ -27,7 +31,7 @@
 <div class="app" id="app">
  <h1 class="vh" id="h1" hidden></h1>
  <header>
-  <a class="homeb" id="homeb" href="/" aria-label="Mes maisons" hidden><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Mes maisons</span></a>
+  <a class="homeb" id="homeb" href="/" aria-label="Mes maisons" hidden><svg class="hbm" width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9.5 10 3.5l7 6M5 8.5V16h10V8.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="hbf" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Mes maisons</span></a>
   <button class="brand" id="brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 13 14 4l11 9v12H3z" fill="var(--ink)"/><rect x="11" y="16" width="6" height="9" fill="var(--acc)"/></svg><span id="bname">Ma maison</span><span class="who" id="who" hidden></span></button>
   <button class="b s hsh" id="hsh" hidden><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2 17c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5M14 5v6M11 8h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Partager</span></button>
   <button class="svst" id="svst" data-st="ok" hidden><i aria-hidden="true"></i><span id="svtxt">Enregistré</span></button>

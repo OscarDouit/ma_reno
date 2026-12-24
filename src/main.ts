@@ -21,6 +21,7 @@ import './styles/lot-4b.css';
 import './styles/lot-4c.css';
 import './styles/lot-5a.css';
 import './styles/lot-5b.css';
+import './styles/nav-telephone.css';
 import { setAssetListener } from './platform/platform';
 import { start } from './account/gate';
 import { garderOutils } from './app/outils-pdf';

@@ -1,0 +1,21 @@
+/* Navigation au téléphone (audit passe 5, étape 1) */
+
+/* NT2 · flèche sur une fiche, maison sur un onglet */
+.homeb .hbm{display:none}
+body.phone .homeb:not(.ret) .hbm{display:block}
+body.phone .homeb:not(.ret) .hbf{display:none}
+/* au doigt, le survol reste après l'appui : la maison ne doit pas sembler enfoncée au retour d'une fiche */
+@media (hover:none){body.phone .homeb:hover{background:var(--soft);color:var(--ink)}body.phone .homeb:active{background:var(--ink);color:var(--paper)}}
+
+/* NT1 · version complète sur téléphone : sortie en haut du panneau */
+.banner.vcomp{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px}
+.banner.vcomp span{flex:1;min-width:0}
+.banner.vcomp .b{min-height:44px;flex:none}
+
+/* NT5, NT15 · autant de colonnes que de gestes permis */
+.pgest[data-n="2"]{grid-template-columns:repeat(2,1fr)}
+.pgest[data-n="1"]{grid-template-columns:1fr}
+.pgest[data-n="1"] button{flex-direction:row;gap:10px;min-height:60px}
+
+/* NT2 · un nom de tâche long, dans le fil d'Ariane, laisse voir la page */
+body.phone .crumb button{flex:0 1 auto;min-width:48px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
