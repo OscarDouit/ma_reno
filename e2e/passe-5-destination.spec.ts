@@ -248,7 +248,9 @@ test.describe("NO12 : sortir de l'exemple", () => {
     await expect(page.locator('.exb .b')).toHaveText('Mes maisons');
     await page.goto(base.url); await expect(page.locator('#bname')).toHaveText(MAISON.nom);
     await page.goto('/?m=exemple');
-    await page.getByRole('link', { name: `Revenir à « ${MAISON.nom} »` }).click();
+    await page.locator('.exb .b').evaluate((b) => { b.textContent = 'Revenir à « Chez nous »'; }); // un nom courant tient en entier
+    expect(await page.locator('.exb .b').evaluate((b) => b.scrollWidth <= b.clientWidth)).toBe(true);
+    await page.locator('.exb .b').click();
     await expect(page.locator('#bname')).toHaveText(MAISON.nom);
   });
 });
