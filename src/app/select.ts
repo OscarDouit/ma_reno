@@ -5,7 +5,7 @@
    - de gauche à droite : ce qui est entièrement dans le cadre ;
    - de droite à gauche : tout ce que le cadre touche.
    La sélection (S.multi) se supprime d'un coup (Suppr ou bouton de la fiche). */
-import { murVu } from './thick';
+import { murVu, netPts, solSvg } from './thick';
 import { without } from './forme';
 import { show } from './display';
 import { inState, isStr, keepAsDemol, opPh } from './phase';
@@ -45,7 +45,7 @@ const segPick = (a, b, R, win) => win ? inR(a, R) && inR(b, R) : segHit(a, b, R)
 export const emptyMulti = () => ({ rooms: [], walls: [], sides: [], openings: [], items: [], guides: [], dims: [] });
 export function boxPick(lid, a, b) {
   const R = { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) }, win = b.x >= a.x, M = emptyMulti();
-  for (const r of roomsOf(lid)) if (polyPick(rpts(r), R, win)) M.rooms.push(r.id);
+  for (const r of roomsOf(lid)) if (polyPick(netPts(r), R, win)) M.rooms.push(r.id);
   for (const w of wallsOf(lid)) { const m = murVu(w); if (segPick(m.a, m.b, R, win)) M.walls.push(w.id) }
   // murs des pièces : seulement ceux qui tiennent dans le cadre sans leur pièce (sinon la pièce suffit)
   if (win) for (const s of sidesOf(lid)) if (segPick(s.a, s.b, R, true)) { const q = sideNow(sideKey(s), lid)?.side; if (q && !q.rids.some(id => M.rooms.includes(id))) M.sides.push(sideKey(s)) }
@@ -166,7 +166,7 @@ export function multiSvg(lid, u) {
   let o = '<g pointer-events="none">';
   const M = S.v.k === 'multi' && multi(), col = 'var(--acc)';
   if (M) {
-    for (const id of M.rooms) { const r = C.rooms[id]; if (r && r.lvl === lid) o += `<polygon points="${rpts(r).map(p => p.join(',')).join(' ')}" fill="var(--acc)" fill-opacity=".12" stroke="${col}" stroke-width="${3 * u}"/>` }
+    for (const id of M.rooms) { const r = C.rooms[id]; if (r && r.lvl === lid) o += solSvg(r, `fill="var(--acc)" fill-opacity=".12" stroke="${col}" stroke-width="${3 * u}"`) }
     for (const id of M.walls) { const w = C.walls[id]; if (w) o += `<line x1="${w.a[0]}" y1="${w.a[1]}" x2="${w.b[0]}" y2="${w.b[1]}" stroke="${col}" stroke-opacity=".6" stroke-width="${Math.max(+w.t || .07, 2 * u) + 6 * u}"/>` }
     for (const k of M.sides) { const s = sideNow(k, lid)?.side; if (s) o += `<line data-mside="1" x1="${s.a[0] + s.mid[0]}" y1="${s.a[1] + s.mid[1]}" x2="${s.b[0] + s.mid[0]}" y2="${s.b[1] + s.mid[1]}" stroke="${col}" stroke-opacity=".6" stroke-width="${Math.max(s.t, 2 * u) + 6 * u}"/>` }
     for (const id of M.openings) { const q = C.openings[id]; if (!q) continue; const w = (+q.w || .8) / 2, h = q.dir === 'h'; o += `<line x1="${h ? q.x - w : q.x}" y1="${h ? q.y : q.y - w}" x2="${h ? q.x + w : q.x}" y2="${h ? q.y : q.y + w}" stroke="${col}" stroke-opacity=".55" stroke-width="${16 * u}"/>` }

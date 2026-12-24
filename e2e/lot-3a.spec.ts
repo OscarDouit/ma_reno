@@ -5,7 +5,7 @@ import { erreurs, exemple } from './outils';
 // Lot 3A (audit passe 4) : ouvertures et saisie du plan.
 
 type Boite = { x: number; y: number; width: number; height: number };
-const forme = (page: Page, n: string) => page.locator('#plan [data-room]', { hasText: n }).locator('rect').first();
+const forme = (page: Page, n: string) => page.locator('#plan [data-room]', { hasText: n }).locator('rect,polygon').first();
 const boite = async (page: Page, n: string) => (await forme(page, n).boundingBox())!;
 const centre = (b: Boite) => [b.x + b.width / 2, b.y + b.height / 2] as const;
 const msg = (page: Page) => page.locator('#toast.on #tmsg');

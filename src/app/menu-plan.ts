@@ -21,7 +21,7 @@ import { atticH, underRoof } from './roof';
 import { mergeable } from './rooms';
 import { overlaps, snapOut } from './overlap';
 import { champTip, tip } from './gloss';
-import { netDims, shellOf, thick } from './thick';
+import { netDims, netPts, shellOf, thick } from './thick';
 import { emptyLoops, loopNear } from './shell';
 import { clearGuides, dimGeo, dimsOf, dropLastGuide, guidesOf } from './guides';
 import { groupes } from './menu-groupe';
@@ -263,7 +263,7 @@ const etroit = matchMedia('(max-width:860px)');
 /** Cadre de l'élément choisi à l'écran : le menu s'en écarte. */
 function cadre() {
   const v = S.v; let P = [];
-  if (v.k === 'room' && C.rooms[v.id]) P = rpts(C.rooms[v.id]);
+  if (v.k === 'room' && C.rooms[v.id]) P = netPts(C.rooms[v.id]);
   else if (v.k === 'open' && C.openings[v.id]) { const o = C.openings[v.id], w = (+o.w || .8) / 2 + .3; P = o.dir === 'h' ? [[o.x - w, o.y - .8], [o.x + w, o.y + .8]] : [[o.x - .8, o.y - w], [o.x + .8, o.y + w]]; }
   else if (v.k === 'side') P = [v.a, v.b];
   else { const x = v.k === 'wall' ? C.walls[v.id] : v.k === 'item' ? C.items?.[v.id] : null; if (x) P = x.a ? [x.a, x.b] : isStruct(x) ? [[x.x - .3, x.y - .3], [x.x + .3, x.y + .3]] : [[x.x - 1, x.y - 1], [x.x + 1, x.y + 1]]; }

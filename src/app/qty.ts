@@ -86,7 +86,7 @@ function roomOpens(r) {
 }
 const opDims = o => { const K = OK[o.kind] || OK.porte; return { w: +o.w || K.w, h: +o.h || K.h, s: o.sill != null && o.sill !== '' ? +o.sill : K.s, K } };
 /** Longueur de chaque côté de la pièce donnant sur une façade. */
-const facLen = r => wallModel(r.lvl).fac.filter(s => s.rid === r.id).reduce((a, s) => a + len(s.q[0], s.q[1]), 0);
+const facLen = r => wallModel(r.lvl).fac.filter(s => s.rid === r.id && !s.net).reduce((a, s) => a + len(s.q[0], s.q[1]), 0);
 const under = r => { const L = levels(), g = L.find(l => l.ground), l = C.levels[r.lvl]; return !!(g && l && l.o < g.o) };
 const topLvl = () => { const L = levels(); return L[L.length - 1] };
 

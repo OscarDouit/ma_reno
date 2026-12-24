@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { erreurs, exemple } from './outils';
+import { cloisonPx, erreurs, exemple } from './outils';
 
 // Q1 (audit passe 4) : une pièce décalée sur sa voisine ne bloque plus la maison.
 
@@ -9,7 +9,7 @@ async function glisser(page: Page, x0: number, y0: number, x1: number, y1: numbe
   await page.mouse.move(x1, y1, { steps: 8 });
   await page.mouse.up();
 }
-const boite = async (page: Page, n: string) => (await page.locator('#plan [data-room]', { hasText: n }).locator('rect').first().boundingBox())!;
+const boite = async (page: Page, n: string) => (await page.locator('#plan [data-room]', { hasText: n }).locator('rect,polygon').first().boundingBox())!;
 const centre = (b: { x: number; y: number; width: number; height: number }) => [b.x + b.width / 2, b.y + b.height / 2] as const;
 
 /** Séjour, Cuisine à droite, Chambre dessous : trois pièces collées. */
@@ -86,7 +86,7 @@ test('souris : « Coller contre » garde les dimensions, un seul Ctrl+Z remet to
   await page.click('#ovpop [data-ov=fix]');
   expect(await dims()).toEqual(avant);
   const s = await boite(page, 'Séjour'), b = await boite(page, 'Chambre');
-  expect(Math.abs(b.y - (s.y + s.height))).toBeLessThan(2);
+  expect(Math.abs(b.y - (s.y + s.height) - await cloisonPx(page))).toBeLessThan(2);
   await page.keyboard.press('Control+z');
   const c = await boite(page, 'Chambre');
   expect(Math.abs(c.x - a.x) + Math.abs(c.y - a.y)).toBeLessThan(2);

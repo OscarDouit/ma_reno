@@ -7,7 +7,7 @@ import { assetSrc } from '../platform/platform';
 import { area } from './derive';
 import { lodge, moveLodged } from './forme';
 import { videsSvg } from './vides';
-import { bodySvg, keepDims, netDims, opBand, neuve, wallModel } from './thick';
+import { bodySvg, keepDims, netDims, solBox, solSvg, opBand, neuve, wallModel } from './thick';
 import { iDragEnd, iDragMove, iDragStart, itemsSvg, placeItem, hoverItem, stairGhost } from './items';
 import { structClick, structGhost, structHover } from './struct';
 import { checkSvg, newClash, openRule, whyNot } from './rules';
@@ -169,19 +169,19 @@ export function drawPlan(){
  const rs=roomsOf(cur.id).map(r=>V.drag&&V.drag.id===r.id?V.drag.r:V.drag&&V.drag.mode==='side'&&V.drag.rs&&V.drag.rs[r.id]||r);
  if(V.drag&&V.drag.mode==='new')rs.push(V.drag.r);
  if(V.ovPend&&V.ovPend.lvl===cur.id)rs.push(V.ovPend);
- const fs=Math.min(16*u,.45);
+ const fs=Math.min(16*u,.45),wsD=wallsOf(cur.id).map(w=>V.drag&&V.drag.ws&&V.drag.ws[w.id]||w);
  for(const r of rs){const t=TYPES[r.type]||TYPES.autre,on=r.id===S.sel;
-  o+=NET()?`<g pointer-events="none" opacity=".55">${shapeSvg(r,`fill="${t.c}" fill-opacity="${B?.25:.45}"`)}`:`<g data-room="${esc(r.id)}" style="cursor:${S.tool==='draw'||S.tool==='wall'?'crosshair':'move'}">${shapeSvg(r,`fill="${show('couleurs')||on?t.c:'#ffffff'}" fill-opacity="${B?(on?.6:.32):on?.95:show('couleurs')?.75:.9}"`)}`;
-  if(r.type==='exterieur')o+=shapeSvg(r,'fill="url(#hx)"');
-  if(r.type==='exterieur')o+=shapeSvg(r,`fill="none" stroke="#16171b" stroke-width="${2*u}" stroke-dasharray="${6*u} ${4*u}"`);
-  const[lx,ly]=rlabel(r),lw=isPoly(r)?rroom(r)*2:r.w,ld=isPoly(r)?rroom(r)*2:r.d;
+  o+=NET()?`<g pointer-events="none" opacity=".55">${solSvg(r,`fill="${t.c}" fill-opacity="${B?.25:.45}"`,rs,wsD)}`:`<g data-room="${esc(r.id)}" style="cursor:${S.tool==='draw'||S.tool==='wall'?'crosshair':'move'}">${solSvg(r,`fill="${show('couleurs')||on?t.c:'#ffffff'}" fill-opacity="${B?(on?.6:.32):on?.95:show('couleurs')?.75:.9}"`,rs,wsD)}`;
+  if(r.type==='exterieur')o+=solSvg(r,'fill="url(#hx)"',rs,wsD);
+  if(r.type==='exterieur')o+=solSvg(r,`fill="none" stroke="#16171b" stroke-width="${2*u}" stroke-dasharray="${6*u} ${4*u}"`,rs,wsD);
+  const K=solBox(r,rs,wsD),[lx0,ly0]=rlabel(r),lx=r3(lx0+K.x+K.w/2-r.x-r.w/2),ly=r3(ly0+K.y+K.d/2-r.y-r.d/2),lw=isPoly(r)?rroom(r)*2:r.w,ld=isPoly(r)?rroom(r)*2:r.d;
   if(!show('noms')||(phoneFocus()&&r.id!==S.v.id)){}else if(r.n){const f=Math.max(9*u,Math.min(fs,lw/Math.max(4,r.n.length*.62),ld/3.2));
   o+=`<text x="${lx}" y="${ly-f*.15}" text-anchor="middle" font-size="${f}" font-weight="700" fill="#16171b" pointer-events="none">${esc(r.n)}</text><text x="${lx}" y="${ly+f*1.05}" text-anchor="middle" font-size="${f*.82}" fill="#16171b" fill-opacity=".7" pointer-events="none">${m2(area(r))}${r.plaf?' · rampants':''}</text>`}
   else if(r.w>0){const N=r.w>.3&&r.d>.3?netDims(r,rs):r;o+=`<text x="${r.x+r.w/2}" y="${r.y+r.d/2+5*u}" text-anchor="middle" font-size="${14*u}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(N.w)} × ${mm(N.d)}</text>`}
   o+='</g>';
  }
  // murs dans leur épaisseur réelle : façades vers l'extérieur, murs intérieurs centrés
- {const wsD=wallsOf(cur.id).map(w=>V.drag&&V.drag.ws&&V.drag.ws[w.id]||w);o+=`<g pointer-events="none"${NET()?' opacity=".55"':''}>${bodySvg(cur.id,u,rs,wsD,undefined,undefined,undefined,V.drag&&V.drag.sh)}</g>`}
+ {o+=`<g pointer-events="none"${NET()?' opacity=".55"':''}>${bodySvg(cur.id,u,rs,wsD,undefined,undefined,undefined,V.drag&&V.drag.sh)}</g>`}
  o+=overlaySvg(u);
  const T0=Math.max(.1,5*u),EL=NET();o+=EL?`<g pointer-events="none">${wallsSvg(cur.id,u,true)}</g>`:wallsSvg(cur.id,u,false);if(!EL)o+=sideSvg(cur.id,u);o+=itemsSvg(cur.id,u,EL,'base');if(!EL)o+=ghost('stair',u);
  if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:V.drag&&V.drag.os&&V.drag.os[q.id]||q,wu=wallUnder(oo);const ob=opBand(oo);const md=oo.id!==S.selO?'':V.drag&&V.drag.mode==='omove'&&V.drag.moved&&omoveNo(V.drag)?'no':'on';o+=ob?opSvg(ob.o,u,ob.T,md):opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,md)}if(EL)o+='</g>';
@@ -198,12 +198,12 @@ export function drawPlan(){
  if(V.drag&&V.drag.mode==='new'&&!lodge({...V.drag.r,ph:newPh()}))o+=overlapSvg({...V.drag.r,ph:newPh()},u);if(V.ovPend&&V.ovPend.lvl===cur.id)o+=overlapSvg(V.ovPend,u);
  if(!EL&&!V.drag&&etiquettesVisibles())o+=epaisSvg(cur.id,u);
  const s=rs.find(r=>r.id===S.sel);
- if(s&&S.tool==='select'&&S.layer!=='elec'&&isPoly(s))o+=shapeSvg(s,`fill="none" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"`);
- if(s&&S.tool==='select'&&S.layer!=='elec'&&!isPoly(s)){
-  o+=`<rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.d}" fill="none" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"/>`;
-  const ft=13*u,N=s.type==='exterieur'?s:netDims(s,rs); // entre les murs (T2)
-  o+=`<text x="${s.x+s.w/2}" y="${s.y-9*u}" text-anchor="middle" font-size="${ft}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(N.w)}</text><text transform="translate(${s.x-9*u} ${s.y+s.d/2}) rotate(-90)" text-anchor="middle" font-size="${ft}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(N.d)}</text>`;
-  const hs=12*u,H=[['nw',s.x,s.y],['n',s.x+s.w/2,s.y],['ne',s.x+s.w,s.y],['e',s.x+s.w,s.y+s.d/2],['se',s.x+s.w,s.y+s.d],['s',s.x+s.w/2,s.y+s.d],['sw',s.x,s.y+s.d],['w',s.x,s.y+s.d/2]];
+ if(s&&S.tool==='select'&&S.layer!=='elec'&&isPoly(s))o+=solSvg(s,`fill="none" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"`,rs,wsD);
+ if(s&&S.tool==='select'&&S.layer!=='elec'&&!isPoly(s)){const K=solBox(s,rs,wsD); // cadre et poignées sur le sol visible, entre les murs
+  o+=`<rect x="${K.x}" y="${K.y}" width="${K.w}" height="${K.d}" fill="none" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"/>`;
+  const ft=13*u,N=s.type==='exterieur'?s:netDims(s,rs,wsD); // entre les murs (T2)
+  o+=`<text x="${K.x+K.w/2}" y="${K.y-9*u}" text-anchor="middle" font-size="${ft}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(N.w)}</text><text transform="translate(${K.x-9*u} ${K.y+K.d/2}) rotate(-90)" text-anchor="middle" font-size="${ft}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(N.d)}</text>`;
+  const hs=12*u,H=[['nw',K.x,K.y],['n',K.x+K.w/2,K.y],['ne',K.x+K.w,K.y],['e',K.x+K.w,K.y+K.d/2],['se',K.x+K.w,K.y+K.d],['s',K.x+K.w/2,K.y+K.d],['sw',K.x,K.y+K.d],['w',K.x,K.y+K.d/2]];
   const cu={nw:'nwse',se:'nwse',ne:'nesw',sw:'nesw',n:'ns',s:'ns',e:'ew',w:'ew'};
   if(!S.phone&&!S.ro)o+=H.map(([k,x,y])=>`<g data-h="${k}" style="cursor:${cu[k]}-resize"><circle cx="${x}" cy="${y}" r="${hs*1.7}" fill="transparent"/><rect x="${x-hs/2}" y="${y-hs/2}" width="${hs}" height="${hs}" fill="#fff" stroke="var(--acc)" stroke-width="${2.5*u}"/></g>`).join('');
  }
