@@ -70,6 +70,11 @@ const held = new Map();
 const HOLD_MS = 2000;
 let holdT = 0;
 const secOf = (t) => held.get(t.id) ?? t.st;
+/** Artisan : ses tâches d'abord (audit passe 5, NT4). */
+const aMoi = (t) => !!S.art && voit(t);
+let toutes = false; // « Toutes », choisi dans l'onglet Tâches
+let reste = false; // « Le reste du chantier » déplié
+document.addEventListener('toggle', (e) => { if (e.target.matches?.('.preste')) reste = e.target.open; }, true);
 /** À appeler avant d'écrire le nouvel état. */
 function remember(t, st) {
   if (st === 'done') before.set(t.id, t.st); else before.delete(t.id);
@@ -125,7 +130,7 @@ const commencer = (t) => (t.st === 'todo' && t.d && pd(t.d) <= TODAY && !stRo() 
 function row(t, opts = {}) {
   const ph = (t.pics || []).length, done = t.st === 'done', lj = done ? 0 : Math.round((TODAY - end(t)) / 864e5);
   return `<div class="ptr${done ? ' done' : ''}"><button class="pchk" data-pchk="${esc(t.id)}" aria-pressed="${done}" aria-label="${done ? 'Rouvrir' : 'Marquer terminée'} : ${esc(t.t)}"${stRo()}>${done ? '✓' : ''}</button>
-   <button class="ptb" data-pgo="ptask" data-id="${esc(t.id)}"><b>${esc(t.t || 'Tâche')}</b><small>${lotDot(t)}${t.rep ? 'À reprendre' : esc((LOTS[t.lot] || LOTS.autre).n)}${t.a ? ' · ' + esc(t.a) : ''}${ph ? ` · ${ph} photo${ph > 1 ? 's' : ''}` : ''}${opts.when && quand(t) ? ' · ' + quand(t) : ''}</small></button>
+   <button class="ptb" data-pgo="ptask" data-id="${esc(t.id)}"><b>${esc(t.t || 'Tâche')}</b><small>${opts.moi && aMoi(t) ? '<strong>Pour vous</strong> · ' : ''}${lotDot(t)}${t.rep ? 'À reprendre' : esc((LOTS[t.lot] || LOTS.autre).n)}${t.a ? ' · ' + esc(t.a) : ''}${ph ? ` · ${ph} photo${ph > 1 ? 's' : ''}` : ''}${opts.when && quand(t) ? ' · ' + quand(t) : ''}</small></button>
    ${lj > 0 ? `<span class="pst late">En retard de ${lj} jour${lj > 1 ? 's' : ''}</span>` : t.st === 'doing' ? '<span class="pst doing">En cours</span>' : ''}${opts.when ? commencer(t) : ''}</div>`;
 }
 /** Défauts notés sur place, tant qu'ils ne sont pas repris. */
@@ -160,6 +165,13 @@ function suivi(T) {
   ${sec(`Devait commencer (${du.length})`, du)}
   ${sec('À venir', next)}`;
 }
+/** Artisan : « Vos tâches », puis le reste, replié. Si rien ne lui est confié, il le lit ici et voit tout. */
+function suiviArtisan(T) {
+  const M = T.filter(aMoi), L = M.filter((t) => secOf(t) !== 'done').sort((a, b) => (secOf(b) === 'doing') - (secOf(a) === 'doing') || byStart(a, b)), R = T.filter((t) => !aMoi(t)), n = R.filter(open).length;
+  if (!M.length) return `${T.length ? '<p class="note pwarn">Aucune tâche ne vous est confiée pour l\'instant. Demandez au propriétaire de vous confier les vôtres : elles s\'afficheront ici en premier.</p>' : ''}${suivi(T)}`;
+  return `<section class="pvos"><h3>Vos tâches (${L.length})</h3>${L.length ? liste(L.map((t) => row(t, { when: true }))) : `<p class="note">${M.length > 1 ? 'Toutes vos tâches sont terminées.' : 'Votre tâche est terminée.'}</p>`}</section>
+  ${R.length ? `<details class="preste"${reste ? ' open' : ''}><summary>Le reste du chantier (${n})</summary>${suivi(R)}</details>` : ''}`;
+}
 function vChantier() {
   const T = tasks(), tri = S.ro ? [] : aRanger();
   const L = late(), lateSum = L.reduce((a, { x }) => a + (+x.m || 0), 0);
@@ -169,13 +181,13 @@ function vChantier() {
   ${attenteTxt()}
   ${tri.length ? `<button class="plate ptri" data-pgo="pou" data-id="${esc(tri[0].id)}"><span class="ptrn"><b>${tri.length} photo${tri.length > 1 ? 's' : ''} à ranger</b> · c'est où ?</span><span aria-hidden="true">›</span></button>` : ''}
   ${L.length ? `<button class="plate" data-pgo="pdep"><b>! ${L.length} paiement${L.length > 1 ? 's' : ''} en retard</b> · ${eur(lateSum)}<span aria-hidden="true">›</span></button>` : ''}
-  ${suivi(T)}
+  ${S.art ? suiviArtisan(T) : suivi(T)}
   ${!T.length ? `<p class="lead">Pas encore de tâches. Elles se planifient sur tablette ou ordinateur ; ici, vous les cochez, les photographiez et notez les dépenses.</p>${bigLinks()}` : ''}`;
 }
 function vTasks() {
-  const T = tasks().sort(byStart), rep = aReprendre(T), g = (st) => T.filter((t) => !rep.includes(t) && secOf(t) === st);
-  const sec = (st, n) => (g(st).length ? `<h3>${n} (${g(st).length})</h3>${liste(g(st).map((t) => row(t)))}` : '');
-  return `<p class="kick">Planning</p><h2>Tâches</h2>${T.length ? (rep.length ? `<h3>À reprendre (${rep.length})</h3>${liste(rep.map((t) => row(t)))}` : '') + sec('doing', 'En cours') + sec('todo', 'À faire') + sec('done', 'Terminées') : '<p class="lead">Aucune tâche pour l\'instant.</p>'}
+  const A = tasks().sort(byStart), M = A.filter(aMoi), choix = M.length && M.length < A.length, T = choix && !toutes ? M : A, rep = aReprendre(T), g = (st) => T.filter((t) => !rep.includes(t) && secOf(t) === st);
+  const sec = (st, n) => (g(st).length ? `<h3>${n} (${g(st).length})</h3>${liste(g(st).map((t) => row(t, { moi: choix && toutes })))}` : '');
+  return `<p class="kick">Planning</p><h2>Tâches</h2>${choix ? `<div class="pseg pfil" role="group" aria-label="Tâches affichées">${[['', `Les miennes (${M.length})`], ['1', `Toutes (${A.length})`]].map(([k, n]) => `<button data-pfil="${k}" aria-pressed="${toutes === !!k}">${n}</button>`).join('')}</div>` : ''}${T.length ? (rep.length ? `<h3>À reprendre (${rep.length})</h3>${liste(rep.map((t) => row(t, { moi: choix && toutes })))}` : '') + sec('doing', 'En cours') + sec('todo', 'À faire') + sec('done', 'Terminées') : '<p class="lead">Aucune tâche pour l\'instant.</p>'}
   ${roT() ? '' : '<button class="b w prepb" data-pgo="prep"><span aria-hidden="true">⚠︎</span>Noter un point à reprendre</button>'}
   <p class="note">Planifier une tâche, changer ses dates ou son budget : sur tablette ou ordinateur.</p>`;
 }
@@ -491,7 +503,7 @@ export function initPhone() {
     go(t === 'chantier' ? { k: 'chantier' } : t === 'plan' ? { k: 'home' } : t === 'taches' ? { k: 'ptasks' } : t === 'depenses' ? { k: 'pdep' } : { k: 'pplus' }, 'plan');
   });
   document.addEventListener('click', (e) => {
-    const b = e.target.closest?.('[data-pgo],[data-pchk],[data-pst],[data-pact],[data-pmeas],[data-pfull],[data-pshare],[data-pacc],[data-pdl],[data-pexpt],[data-pmore],[data-ppic],[data-pdraft],[data-pcalq],[data-pautre],[data-pout],[data-poup],[data-poux],[data-prr],[data-pret],[data-pphoto],[data-psortie],[data-pth],[data-pcomm]');
+    const b = e.target.closest?.('[data-pgo],[data-pchk],[data-pst],[data-pact],[data-pmeas],[data-pfull],[data-pshare],[data-pacc],[data-pdl],[data-pexpt],[data-pmore],[data-ppic],[data-pdraft],[data-pcalq],[data-pautre],[data-pout],[data-poup],[data-poux],[data-prr],[data-pret],[data-pphoto],[data-psortie],[data-pth],[data-pcomm],[data-pfil]');
     if (!b || !$('#app').contains(b)) return;
     const d = b.dataset;
     if (d.pgo) {
@@ -510,6 +522,7 @@ export function initPhone() {
       commit(st === 'done' ? '« ' + t.t + ' » terminée' : '« ' + t.t + ' » rouverte', () => put('tasks', { ...t, st }));
       return;
     }
+    if (d.pfil !== undefined) { toutes = !!d.pfil; import('./panels').then((p) => p.sheet()); return; }
     if (d.pcomm) {
       const t = C.tasks[d.pcomm]; if (!t || stRo() || t.st !== 'todo') return;
       hold(t);
