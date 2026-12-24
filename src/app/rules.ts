@@ -7,7 +7,7 @@ import { C, S, inRoom, roomsOf, rsides } from './state';
 import { commit, put } from './save';
 import { segDist } from './geom';
 import { wallsOf } from './walls';
-import { wallModel } from './thick';
+import { distMur, wallModel } from './thick';
 import { alertes } from './releve';
 import { show } from './display';
 
@@ -16,7 +16,7 @@ const inside = (lid, x, y) => roomsOf(lid).some(r => r.type !== 'exterieur' && i
 function drawnOn(lid, a, b) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-6) return null;
   const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-  return wallsOf(lid).find(w => { const dx = w.b[0] - w.a[0], dy = w.b[1] - w.a[1], l = Math.hypot(dx, dy); return l > .05 && Math.abs(dx / l * uy - dy / l * ux) < .05 && segDist(m, w.a, w.b) < .12 }) || null;
+  return wallsOf(lid).find(w => { const dx = w.b[0] - w.a[0], dy = w.b[1] - w.a[1], l = Math.hypot(dx, dy); return l > .05 && Math.abs(dx / l * uy - dy / l * ux) < .05 && distMur(m, w) < .12 }) || null;
 }
 /** Nature du mur en un point d'une ligne de direction (ux,uy) : { porteur: true|false|null, ext: façade ?, wall }. */
 export function wallAt(lid, p, ux, uy) {
@@ -66,9 +66,9 @@ function inFac(lid, p) {
 function supported(lid, p) {
   if (inFac(lid, p)) return true;
   if (Object.values(C.items || {}).some(s => s.lvl === lid && s.kind === 'poteau' && Math.hypot(s.x - p[0], s.y - p[1]) < (+s.c || .2) / 2 + .15)) return true;
-  if (wallsOf(lid).some(w => w.k === 'porteur' && segDist(p, w.a, w.b) < .25)) return true;
+  if (wallsOf(lid).some(w => w.k === 'porteur' && distMur(p, w) < .25)) return true;
   // bord de pièce sans cloison tracée dessus : mur de type inconnu, qui peut porter
-  if (roomsOf(lid).some(r => r.type !== 'exterieur' && rsides(r).some(sd => segDist(p, sd.a, sd.b) < .15)) && !wallsOf(lid).some(w => w.k !== 'porteur' && segDist(p, w.a, w.b) < .1)) return true;
+  if (roomsOf(lid).some(r => r.type !== 'exterieur' && rsides(r).some(sd => segDist(p, sd.a, sd.b) < .15)) && !wallsOf(lid).some(w => w.k !== 'porteur' && distMur(p, w) < .1)) return true;
   // façade : à moins de 25 cm, d'un côté c'est l'intérieur de la maison et de l'autre l'extérieur
   const pts = [[.25, 0], [-.25, 0], [0, .25], [0, -.25]].map(([dx, dy]) => inside(lid, p[0] + dx, p[1] + dy));
   return pts.some(Boolean) && pts.some(v => !v);

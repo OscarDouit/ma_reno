@@ -5,6 +5,7 @@
    - de gauche à droite : ce qui est entièrement dans le cadre ;
    - de droite à gauche : tout ce que le cadre touche.
    La sélection (S.multi) se supprime d'un coup (Suppr ou bouton de la fiche). */
+import { murVu } from './thick';
 import { without } from './forme';
 import { show } from './display';
 import { inState, isStr, keepAsDemol, opPh } from './phase';
@@ -45,7 +46,7 @@ export const emptyMulti = () => ({ rooms: [], walls: [], sides: [], openings: []
 export function boxPick(lid, a, b) {
   const R = { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) }, win = b.x >= a.x, M = emptyMulti();
   for (const r of roomsOf(lid)) if (polyPick(rpts(r), R, win)) M.rooms.push(r.id);
-  for (const w of wallsOf(lid)) if (segPick(w.a, w.b, R, win)) M.walls.push(w.id);
+  for (const w of wallsOf(lid)) { const m = murVu(w); if (segPick(m.a, m.b, R, win)) M.walls.push(w.id) }
   // murs des pièces : seulement ceux qui tiennent dans le cadre sans leur pièce (sinon la pièce suffit)
   if (win) for (const s of sidesOf(lid)) if (segPick(s.a, s.b, R, true)) { const q = sideNow(sideKey(s), lid)?.side; if (q && !q.rids.some(id => M.rooms.includes(id))) M.sides.push(sideKey(s)) }
   for (const o of Object.values(C.openings || {})) if (o.lvl === lid && inState(opPh(o))) { const h = o.dir === 'h', w = (+o.w || .8) / 2, A = h ? [o.x - w, o.y] : [o.x, o.y - w], B = h ? [o.x + w, o.y] : [o.x, o.y + w]; if (segPick(A, B, R, win)) M.openings.push(o.id) }

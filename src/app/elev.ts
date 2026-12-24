@@ -162,7 +162,7 @@ export function cutDef(opt = {}) {
     const lines = [];
     for (const l of LV()) {
       for (const r of roomsOf(l.id)) { const P2 = rpts(r); P2.forEach((a, i) => { const b = P2[(i + 1) % P2.length]; if (Math.abs(a[k] - b[k]) < .01) lines.push(a[k]) }) }
-      for (const w of wallsOf(l.id)) if (Math.abs(w.a[k] - w.b[k]) < .01) lines.push(w.a[k]);
+      for (const w of wallsOf(l.id).map(placed)) if (Math.abs(w.a[k] - w.b[k]) < .01) lines.push(w.a[k]);
     }
     const clear = v => lines.reduce((m, x) => Math.min(m, Math.abs(x - v)), 9);
     let best = c, bc = -1;

@@ -6,6 +6,7 @@ import { newPh, phaseSvg } from './phase';
 import { assetSrc } from '../platform/platform';
 import { area } from './derive';
 import { lodge, moveLodged } from './forme';
+import { videsSvg } from './vides';
 import { bodySvg, keepDims, netDims, opBand, neuve, wallModel } from './thick';
 import { iDragEnd, iDragMove, iDragStart, itemsSvg, placeItem, hoverItem, stairGhost } from './items';
 import { structClick, structGhost, structHover } from './struct';
@@ -212,6 +213,7 @@ export function drawPlan(){
   for(const q of S.cal)o+=`<circle cx="${q.x}" cy="${q.y}" r="${r}" fill="var(--paper)" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"/><path d="M${q.x-r*2} ${q.y}h${r*4}M${q.x} ${q.y-r*2}v${r*4}" stroke="var(--acc)" stroke-width="${1.2*u}" pointer-events="none"/>`}
  if(!EL)o+=ghost('wall',u);
  if(!EL)o+=(show('reperes')?guidesSvg(cur.id,u,V.vbP)+ghost('metre',u):'')+(show('cotes')?dimsSvg(cur.id,u)+ghost('cote',u):'')+multiSvg(cur.id,u)+alignSvg(u,V.vbP);
+ if(!EL&&!V.drag)o+=videsSvg(u);
  svg.innerHTML=o;
  wallsNote(cur.id);
  V.drawn={vb:V.vbP,ms:performance.now()-t0};

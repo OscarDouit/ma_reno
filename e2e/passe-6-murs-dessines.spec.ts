@@ -1,0 +1,97 @@
+import { expect, test, type Page } from '@playwright/test';
+import { erreurs } from './outils';
+
+// Accroches, survol, fermeture des pièces et ouvertures suivent le mur dessiné, avec son épaisseur, pas la ligne qui a servi à le tracer. Maisons inventées.
+type Mur = [string, [number, number], [number, number], number, number]; // id, a, b, côté de l'épaisseur, épaisseur
+async function maison(page: Page, murs: Mur[], pieces: any[] = [], ouvertures: any[] = []) {
+  await page.goto('/?m=local');
+  await expect(page.locator('#plan')).toBeVisible();
+  await page.evaluate(async ([murs, pieces, ouvertures]) => {
+    const db = await new Promise<IDBDatabase>((ok, ko) => { const r = indexedDB.open('ma-reno'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+    const tx = db.transaction('docs', 'readwrite'), s = tx.objectStore('docs'), put = (c: string, o: any) => s.put({ lvl: 'l1', ...o }, `house/local/${c}/${o.id}`);
+    s.put({ id: 'l1', n: 'Rez-de-chaussée', h: 2.5, o: 0, ground: true, ext: .5, int: .07 }, 'house/local/levels/l1');
+    for (const [id, a, b, cal, t] of murs as any[]) put('walls', { id, a, b, k: 'porteur', t, cal, ph: 'garde' });
+    for (const p of pieces as any[]) put('rooms', { type: 'chambre', cond: 'renover', rk: 1, dr: 1, ...p });
+    for (const o of ouvertures as any[]) put('openings', { ph: 'garde', sill: 0, h: 2.04, ...o });
+    await new Promise((ok) => (tx.oncomplete = ok));
+    localStorage.setItem('mareno.local', '1');
+  }, [murs, pieces, ouvertures] as any);
+  await page.reload();
+  await expect(page.locator('#plan [data-wall]').first()).toBeAttached();
+}
+/** Coordonnées du plan (en mètres) vers l'écran. */
+const ecran = (page: Page, x: number, y: number) => page.evaluate(([x, y]) => { const s = document.querySelector('#plan') as SVGSVGElement, q = new DOMPoint(x, y).matrixTransform(s.getScreenCTM()!); return [q.x, q.y] as [number, number]; }, [x, y]);
+const points = (page: Page) => page.locator('#plan circle').evaluateAll((L) => L.map((c) => [+c.getAttribute('cx')!, +c.getAttribute('cy')!]));
+const pres = (P: number[][], x: number, y: number) => P.some((p) => Math.hypot(p[0] - x, p[1] - y) < .004);
+const porteur = async (page: Page) => { await page.keyboard.press('Escape'); await page.click('#tools [data-tool=wall]'); await page.click('[data-wkind=porteur]'); };
+
+// angle isolé de deux murs de 60 cm : trait sur la face intérieure, épaisseur vers l'extérieur (en bas à gauche)
+const ANGLE: Mur[] = [['v', [0, -4], [0, 0], 1, .6], ['h', [0, 0], [5, 0], 1, .6]];
+
+for (const crans of [0, 4, 9]) test(`angle de deux murs : ses points se montrent des quatre côtés, zoom ${crans}`, async ({ page }) => {
+  const errs = erreurs(page);
+  await maison(page, ANGLE);
+  await porteur(page);
+  const [cx, cy] = await ecran(page, -.3, .3);
+  await page.mouse.move(cx, cy); for (let i = 0; i < crans; i++) await page.mouse.wheel(0, -120);
+  await page.waitForTimeout(250);
+  const px = (await ecran(page, 1, 0))[0] - (await ecran(page, 0, 0))[0], r = 8 / px, T = page.locator('#plan [data-accroche]');
+  for (const [x, y, nom, ox, oy] of [
+    [-.6 - r, .6 + r, 'Coin extérieur', -.6, .6], [-.6 + r, .6 - r, 'Coin extérieur', -.6, .6], // dehors, et dans l'épaisseur
+    [-.6 - r, .6 - r / 2, 'Coin extérieur', -.6, .6], [-.6 + r / 2, .6 + r, 'Coin extérieur', -.6, .6],
+    [r, -r, 'Coin intérieur', 0, 0], [-.3, .3, 'Centre de l\'angle', -.3, .3],
+  ] as [number, number, string, number, number][]) {
+    const [ex, ey] = await ecran(page, x, y); if (ex < 5 || ey < 60) continue;
+    await page.mouse.move(ex + 1, ey); await page.mouse.move(ex, ey);
+    await expect(T, `${x} ${y}`).toHaveText(nom); const P = await points(page);
+    for (const [a, b] of [[ox, oy], [-.6, .6], [0, 0], [-.3, .3]]) expect(pres(P, a, b), `point ${a} ${b} depuis ${x} ${y}`).toBe(true);
+    await expect(page.locator('#plan')).not.toContainText('Aligné');
+  }
+  // on part exactement du coin choisi
+  const [ex, ey] = await ecran(page, -.6, .6); await page.mouse.move(ex - 3, ey + 3); await page.mouse.click(ex - 3, ey + 3);
+  await page.mouse.move(ex - 3, ey + 90, { steps: 3 });
+  const L = await page.locator('#plan line[stroke-dasharray]').last().evaluate((l) => ['x1', 'y1'].map((k) => +l.getAttribute(k)!)); expect(L).toEqual([-.6, .6]);
+  expect(errs).toEqual([]);
+});
+
+test('ligne « Aligné » : sur les faces dessinées', async ({ page }) => {
+  await maison(page, ANGLE);
+  await porteur(page);
+  const [x, y] = await ecran(page, -2.5, .6); await page.mouse.move(x, y + 4); await page.mouse.move(x, y + 3);
+  await expect(page.locator('#plan [data-accroche]')).toHaveText('Aligné');
+  expect(await page.locator('#plan line[stroke-dasharray][pointer-events=none]').evaluateAll((L) => L.map((l) => +l.getAttribute('y1')!))).toContain(.6);
+});
+
+test('mur dont l\'épaisseur est d\'un seul côté : survol, sélection, poignées et clic sur le mur dessiné', async ({ page }) => {
+  const errs = erreurs(page);
+  await maison(page, [['h', [0, 0], [5, 0], -1, .6]]); // dessiné de y = -0,6 à 0
+  await page.keyboard.press('v');
+  const u = await page.evaluate(() => (document.querySelector('#plan') as any).viewBox.baseVal.width / document.querySelector('#stage')!.clientWidth);
+  const [x, y] = await ecran(page, 2.2, -.5); await page.mouse.move(x - 5, y); await page.mouse.move(x, y);
+  const Y = (await page.locator('#hovg polygon').getAttribute('points'))!.split(' ').map((p) => +p.split(',')[1]);
+  expect(Math.abs(Math.min(...Y) + .6)).toBeLessThan(3 * u); expect(Math.abs(Math.max(...Y))).toBeLessThan(3 * u);
+  await page.mouse.click(x, y);
+  await expect(page.locator('#plan [data-wh]')).toHaveCount(2);
+  for (const e of ['a', 'b']) expect(await page.locator(`#plan [data-wh=${e}] circle`).last().evaluate((c) => +c.getAttribute('cy')!)).toBeCloseTo(-.3, 3);
+  // tirer la poignée allonge le mur sans le faire glisser de côté
+  const [hx, hy] = await ecran(page, 5, -.3), [gx, gy] = await ecran(page, 6, -.3);
+  await page.mouse.move(hx, hy); await page.mouse.down(); await page.mouse.move(gx, gy, { steps: 6 }); await page.mouse.up();
+  const b = await page.locator('#plan [data-wh=b] circle').last().evaluate((c) => [+c.getAttribute('cx')!, +c.getAttribute('cy')!]);
+  expect(b[0]).toBeGreaterThan(5.8); expect(b[1]).toBeCloseTo(-.3, 3);
+  expect(errs).toEqual([]);
+});
+
+test('espace fermé par trois murs sur celui d\'une pièce, le premier décalé : bouton, pièce entre les faces, ouverture dans toute l\'épaisseur', async ({ page }) => {
+  const errs = erreurs(page);
+  await maison(page, [['g', [-.33, -.5], [-.33, -3], -1, .5], ['h', [-.33, -3], [5, -3], -1, .5], ['d', [5, -3], [5, -.5], -1, .5]],
+    [{ id: 'p', n: 'Chambre', x: 0, y: 0, w: 5, d: 3 }], [{ id: 'o', kind: 'porte', dir: 'h', x: 2.4, y: -2.97, w: .8 }]);
+  await expect(page.locator('#plan [data-room]')).toHaveCount(1);
+  const haut = await page.locator('#plan [data-open=o]').evaluate((g) => { const b = (g as SVGGElement).getBBox(); return [b.y, b.y + b.height]; });
+  expect(haut[0]).toBeLessThan(-3.48); expect(haut[1]).toBeGreaterThan(-3.02);
+  await page.getByRole('button', { name: 'Créer la pièce' }).click();
+  await expect(page.locator('#plan [data-room]')).toHaveCount(2);
+  await expect(page.locator('#plan [data-ferme]')).toHaveCount(0);
+  await expect(page.locator('#plan [data-room]').last()).toContainText('13,3'); // 5,33 × 2,50 m entre les faces
+  await page.keyboard.press('Control+z'); await expect(page.locator('#plan [data-room]')).toHaveCount(1);
+  expect(errs).toEqual([]);
+});

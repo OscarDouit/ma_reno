@@ -4,6 +4,7 @@
    rot : 0 = monte vers la droite, 90 = vers le bas du plan, 180 = vers la gauche, 270 = vers le haut.
    L'escalier monte du niveau où il est posé jusqu'au niveau du dessus ; son arrivée (trémie) est dessinée
    en pointillés au plan de ce niveau-là. */
+import { murVu } from './thick';
 import { inState, isStr, keepAsDemol, sPh } from './phase';
 import { back, renderAll, sheet } from './panels';
 import { commit, del, moved, put, toast } from './save';
@@ -77,8 +78,8 @@ export const stairGhost = (u) => S.tool === 'stair' && S.hov && S.hov.k === 'sta
 function lines(lid) {
   const X = [], Y = [];
   for (const r of roomsOf(lid)) for (const sd of axSides(r)) (sd.dir === 'h' ? Y : X).push(sd.line);
-  for (const w of wallsOf(lid)) {
-    const t = (+w.t || .07) / 2;
+  for (const w0 of wallsOf(lid)) {
+    const w = murVu(w0), t = (+w0.t || .07) / 2;
     if (Math.abs(w.a[0] - w.b[0]) < .002) X.push(w.a[0] - t, w.a[0] + t);
     if (Math.abs(w.a[1] - w.b[1]) < .002) Y.push(w.a[1] - t, w.a[1] + t);
   }

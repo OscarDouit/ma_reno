@@ -63,9 +63,9 @@ export function wallModel(lid, rs = roomsOf(lid), ws = wallsOf(lid), sh = shellO
   const hidR = sh.length ? Object.values(C.rooms).filter(r => r.lvl === lid && !roomIn(r) && r.type !== 'exterieur').map(rpts) : [];
   // murs tracés absents de l'état affiché (démolis en projet, à construire en existant) : sur un côté de pièce, il n'y a pas de mur
   const hid = Object.values(C.walls || {}).filter(w => w.lvl === lid && !inState(wPh(w)));
-  const key = JSON.stringify([T, rs.map(r => [r.id, r.type === 'exterieur', rpts(r), r.rk, r.dr]), ws.map(w => [w.id, w.a, w.b, w.t, w.k, w.cal]), hid.map(w => [w.id, w.a, w.b]), sh, hidR]);
+  const key = JSON.stringify([T, rs.map(r => [r.id, r.type === 'exterieur', rpts(r), r.rk, r.dr, r.col]), ws.map(w => [w.id, w.a, w.b, w.t, w.k, w.cal]), hid.map(w => [w.id, w.a, w.b]), sh, hidR]);
   const hit = memo.get(lid); if (hit && hit.key === key) return hit.m;
-  let m; try { m = build(rs, ws, T, hid, sh, hidR); m.free = new Map([...m.free, ...freeShifts(m, rs, ws)]) } catch (e) { console.warn('Calcul des murs impossible', lid, e); m = plain(rs, T) }
+  let m; try { m = build(rs, ws, T, hid, sh, hidR); m.free = new Map([...m.free, ...freeShifts(m, rs, ws)]); m.couv = couverts(m, ws) } catch (e) { console.warn('Calcul des murs impossible', lid, e); m = plain(rs, T); m.couv = new Set() }
   memo.set(lid, { key, m }); return m;
 }
 /** Repli si le calcul des murs échoue (audit passe 4, Q1) : chaque côté de pièce devient un mur simple, sans façade.
@@ -120,24 +120,28 @@ function build(rs, ws, T, hid = [], sh = [], hidR = []) {
   for (const w of new Set(all.filter(s => s.w && !s.out).map(s => s.w))) {
     const S = all.filter(s => s.w === w), t = wt(w), n = [w.a[1] - w.b[1], w.b[0] - w.a[0]], sg = s => Math.sign(s.n[0] * n[0] + s.n[1] * n[1]), len = s => Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
     let c = 0; if (!S.some(s => s.out)) { const A = new Map(); for (const s of S) { const q = Math.round((s.d - t / 2) * sg(s) * 1e4) / 1e4; A.set(q, (A.get(q) || 0) + len(s)) } c = [...A].sort((x, y) => y[1] - x[1])[0][0] }
-    if (w.cal && !S.some(s => s.out)) c = w.cal * t / 2; // côté choisi au tracé
+    if (w.cal != null) c = w.cal * t / 2; // côté choisi au tracé
     for (const s of S) if (!s.out) s.d = t / 2 + c * sg(s);
     if (Math.abs(c) > 1e-4) { const L = Math.hypot(n[0], n[1]); free.set(w.id, [n[0] / L * c, n[1] / L * c]) }
   }
   // bandes de façade : de o0 à o1 le long de la normale extérieure m
   const fac0 = all.filter(s => s.out);
   // en bord de maison, tout mur part vers l'extérieur depuis le bord de la pièce : le mur tracé avec son épaisseur, sinon celle des façades
-  for (const s of fac0) { s.o0 = 0; s.o1 = s.w ? wt(s.w) : T.ext }
+  // un mur tracé avec son côté (cal) reste où il a été dessiné, même quand une pièce se ferme contre son autre face
+  for (const s of fac0) { s.o0 = 0; s.o1 = s.w ? wt(s.w) : T.ext; if (s.w && s.w.cal != null) { const d = sub(s.w.b, s.w.a), k = s.w.cal * Math.sign(d[0] * s.m[1] - d[1] * s.m[0]); s.o0 = r3((k - 1) * s.o1 / 2); s.o1 = r3((k + 1) * s.o1 / 2) } }
   // pièce qui dépasse de sa voisine : son mur de façade continue droit, au ras du mur commun, et la mesure tapée vaut sur toute la pièce.
   // Seulement pour les pièces créées depuis (`dr`) : celles d'avant gardent leur dessin et leurs mesures.
   const dr = new Set(ins.filter(x => x.r.dr).map(x => x.r.id));
-  for (const s of fac0) if (dr.has(s.rid)) {
+  for (const s of fac0) if (dr.has(s.rid) && s.w?.cal == null) {
     const L = all.filter(p => p.rid === s.rid && !p.out && p.d > 0 && p.u[0] * s.u[0] + p.u[1] * s.u[1] > .999 && Math.abs(crs(sub(p.a, s.a), s.u)) < EPS).sort((p, q) => Math.min(Math.hypot(...sub(p.b, s.a)), Math.hypot(...sub(p.a, s.b))) - Math.min(Math.hypot(...sub(q.b, s.a)), Math.hypot(...sub(q.a, s.b))));
     if (L.length) { s.o0 = -L[0].d; s.o1 = r3(s.o1 - L[0].d) }
   }
+  // pièce fermée contre les murs d'une voisine (`col`, voir vides.ts) : les petits côtés qui passent dans l'épaisseur de ces murs y restent, sans déborder à l'angle
+  const col = new Set(ins.filter(x => x.r.col).map(x => x.r.id));
+  if (col.size) for (const s of fac0) if (!s.w && col.has(s.rid)) { const h = (s.o0 + s.o1) / 2, q = [(s.a[0] + s.b[0]) / 2 + s.m[0] * h, (s.a[1] + s.b[1]) / 2 + s.m[1] * h]; s.net = ins.some(x => x.r.id !== s.rid && x.P.some((p, i) => segDist(q, p, x.P[(i + 1) % x.P.length]) < T.ext)) }
   // morceaux alignés de même épaisseur : un seul tronçon (pas de couture dans les hachures)
   const nxt = new Map(), prv = new Map(); for (const s of fac0) { nxt.set(K(s.a), s) }
-  const joinable = (p, s) => p && s && p !== s && Math.abs(crs(p.u, s.u)) < 1e-6 && p.u[0] * s.u[0] + p.u[1] * s.u[1] > 0 && Math.abs(p.o0 - s.o0) < 1e-6 && Math.abs(p.o1 - s.o1) < 1e-6 && p.w === s.w;
+  const joinable = (p, s) => p && s && p !== s && Math.abs(crs(p.u, s.u)) < 1e-6 && p.u[0] * s.u[0] + p.u[1] * s.u[1] > 0 && Math.abs(p.o0 - s.o0) < 1e-6 && Math.abs(p.o1 - s.o1) < 1e-6 && p.w === s.w && !p.net === !s.net;
   for (const s of fac0) { const n = nxt.get(K(s.b)); if (joinable(s, n)) prv.set(n, s) }
   const fac = [];
   for (const s of fac0) {
@@ -149,7 +153,7 @@ function build(rs, ws, T, hid = [], sh = [], hidR = []) {
   const from = new Map(); for (const s of fac) from.set(K(s.a), s);
   const to = new Map(); for (const s of fac) to.set(K(s.b), s);
   for (const s of fac) {
-    const pv = to.get(K(s.a)), nx = from.get(K(s.b));
+    const bout = x => x && (x.net || s.net) && Math.abs(crs(x.u, s.u)) > .1 ? undefined : x, pv = bout(to.get(K(s.a))), nx = bout(from.get(K(s.b)));
     s.q = [joint(s.a, s, s.o0, pv, pv && pv.o0, 1), joint(s.b, s, s.o0, nx, nx && nx.o0, 0), joint(s.b, s, s.o1, nx, nx && nx.o1, 0), joint(s.a, s, s.o1, pv, pv && pv.o1, 1)];
   }
   // murs intérieurs (une seule fois par côté commun), hors murs tracés qui se dessinent eux-mêmes
@@ -229,7 +233,12 @@ export function opBand(o) {
   }
   if (m.free.size) for (const w of wallsOf(o.lvl)) { const s = m.free.get(w.id); if (!s || (h ? Math.abs(w.a[1] - w.b[1]) : Math.abs(w.a[0] - w.b[0])) > .002 || segDist([o.x, o.y], w.a, w.b) > .02) continue; const t = wt(w); return { o: { ...o, x: o.x + s[0], y: o.y + s[1] }, T: t, n: [s[0] * 2 / t, s[1] * 2 / t] } }
   for (const s of m.inner) if (s.sh && (h ? Math.abs(s.u[1]) : Math.abs(s.u[0])) < .01 && segDist([o.x, o.y], s.a, s.b) <= .02) return { o: { ...o, x: o.x + s.sh[0], y: o.y + s.sh[1] }, T: s.t, n: [s.sh[0] * 2 / s.t, s.sh[1] * 2 / s.t] };
-  return null;
+  // posée dans l'épaisseur d'un mur sans être pile sur son trait : elle le traverse quand même
+  let c = null, bd = .06;
+  const vu = (a, b, n, lo, hi) => { const q = [o.x - a[0], o.y - a[1]], l = Math.hypot(...sub(b, a)) || 1, u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], x = q[0] * u[0] + q[1] * u[1], y = q[0] * n[0] + q[1] * n[1], d = Math.max(0, lo - y, y - hi); if ((h ? Math.abs(u[1]) : Math.abs(u[0])) > .01 || x < 0 || x > l || d >= bd) return; bd = d || 1e-6; const k = (lo + hi) / 2 - y; c = { o: { ...o, x: o.x + n[0] * k, y: o.y + n[1] * k }, T: hi - lo, n } };
+  for (const s of m.fac) vu(s.a, s.b, s.m, s.o0, s.o1);
+  for (const w of wallsOf(o.lvl)) if (!m.couv.has(w.id)) { const s = m.free.get(w.id) || [0, 0], l = Math.hypot(...sub(w.b, w.a)) || 1, n = [(w.a[1] - w.b[1]) / l, (w.b[0] - w.a[0]) / l], k = s[0] * n[0] + s[1] * n[1], t = wt(w); if (segDist([o.x, o.y], w.a, w.b) > .002) vu(w.a, w.b, n, k - t / 2, k + t / 2) }
+  return c;
 }
 /** Bandes et murs intérieurs au plan de l'app. `hp` : motif des porteurs (hachures), u : taille d'un pixel. */
 export function bodySvg(lid, u, rs, ws, col = '#16171b', fill = 'url(#hpw)', lw, sh) {
@@ -258,9 +267,13 @@ function carryOn(m, P, [a, b]) {
 /** À l'angle, le mur suivant (sens v) garde son épaisseur du même côté que le précédent (sens d, normale n). */
 export function turn(d, n, v) { const h = Math.sign(crs(d, n)), l = Math.hypot(v[0], v[1]) || 1; return [-v[1] / l * h, v[0] / l * h] }
 /** Murs tracés qui prolongent une façade sans fermer encore de pièce : { id : décalage }. Le mur suivant, à l'angle, garde le même côté. */
+/** Murs tracés dessinés en entier avec les façades (ils bordent une pièce d'un bout à l'autre). */
+const couverts = (m, ws) => new Set(ws.filter(w => m.onFac.has(w.id) && m.fac.reduce((a, s) => a + (s.w === w ? Math.hypot(...sub(s.b, s.a)) : 0), 0) >= .9 * Math.hypot(...sub(w.b, w.a))).map(w => w.id));
 function freeShifts(m, rs, ws) {
   const out = new Map(), P = rs.filter(r => r.type !== 'exterieur').map(rpts), used = new Set(m.all.filter(s => s.w).map(s => s.w.id)), W = ws.filter(w => !used.has(w.id)), Q = [];
   const add = (w, n) => { out.set(w.id, [n[0] * wt(w) / 2, n[1] * wt(w) / 2]); Q.push([w, n]) };
+  // mur tracé qui ne borde une pièce que sur une partie : le reste suit le même côté
+  for (const w of ws) if (w.cal && used.has(w.id) && !m.free.has(w.id)) { const d = sub(w.b, w.a), l = Math.hypot(d[0], d[1]) || 1, k = w.cal * wt(w) / 2 / l; out.set(w.id, [-d[1] * k, d[0] * k]) }
   // le côté choisi au tracé (cal) passe avant celui qu'on déduit des façades
   for (const w of W) if (w.cal) { const d = sub(w.b, w.a), l = Math.hypot(d[0], d[1]) || 1; add(w, [-d[1] / l * w.cal, d[0] / l * w.cal]) }
   for (const w of W) if (w.cal == null) { const c = carryOn(m, P, [w.a, w.b]); if (c) add(w, c.m) }
@@ -273,21 +286,25 @@ function freeShifts(m, rs, ws) {
 export function bridges(lid) {
   const m = wallModel(lid), ws = wallsOf(lid), out = [];
   const go = (e, z, u, n, lo, hi) => { const d = sub(e, z), o = d[0] * n[0] + d[1] * n[1]; if (Math.abs(d[0] * u[0] + d[1] * u[1]) < .005 && Math.abs(o) > .004 && o > lo - .005 && o < hi + .005) out.push([e, z]) };
+  // un bout posé au ras de l'angle d'une maison, dans le prolongement d'une façade : relié à cet angle
+  const coin = (e, z, u, f) => { const d = sub(e, z), x = d[0] * u[0] + d[1] * u[1], o = d[0] * f.m[0] + d[1] * f.m[1]; if (x < .005 || x > f.o1 + .005 || o < -.005 || o > f.o1 + .005) return; const p = [r3(z[0] + u[0] * x), r3(z[1] + u[1] * x)]; if (Math.abs(o) > .004) out.push([e, p]); out.push([p, z]) };
   // un bout posé sur l'autre face ou au centre d'un mur, le long de celui-ci : relié à son trait. Un mur posé contre un autre n'enferme rien.
   const le = (w, s) => { const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), u = [(s.b[0] - s.a[0]) / L, (s.b[1] - s.a[1]) / L], d = sub(w.b, w.a), t = (sub(w.a, s.a)[0] + d[0] / 2) * u[0] + (sub(w.a, s.a)[1] + d[1] / 2) * u[1]; return Math.abs(crs(d, u)) < .02 * Math.hypot(d[0], d[1]) && t > 0 && t < L };
   const mi = (w, e, s, n, lo, hi) => { const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]); if (L < .05) return; const u = [(s.b[0] - s.a[0]) / L, (s.b[1] - s.a[1]) / L], m = n || [-u[1], u[0]], d = sub(e, s.a), t = d[0] * u[0] + d[1] * u[1], o = d[0] * m[0] + d[1] * m[1]; if (t > .005 && t < L - .005 && Math.abs(o) > .004 && o > lo - .005 && o < hi + .005) out.push([e, [r3(s.a[0] + u[0] * t), r3(s.a[1] + u[1] * t)]]) };
   for (const w of ws) for (const e of [w.a, w.b]) {
-    for (const f of m.fac) if (f.w !== w && !le(w, f)) mi(w, e, f, f.m, 0, f.o1);
-    for (const x of [...m.inner, ...ws.filter(x => x !== w && !m.onFac.has(x.id))]) if (!le(w, x)) mi(w, e, x, null, -(x.t || .07), x.t || .07);
-    for (const f of m.fac) if (f.w !== w && !le(w, f)) { go(e, f.a, f.u, f.m, 0, f.o1); go(e, f.b, f.u, f.m, 0, f.o1) }
-    for (const x of ws) if (x !== w && !le(w, x)) { const L = Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]); if (L < .05) continue; const u = [(x.b[0] - x.a[0]) / L, (x.b[1] - x.a[1]) / L], t = wt(x) / 2; go(e, x.a, u, [-u[1], u[0]], -t, t); go(e, x.b, u, [-u[1], u[0]], -t, t) }
+    for (const f of m.fac) if (f.w !== w && !le(w, f)) mi(w, e, f, f.m, f.o0, f.o1);
+    for (const x of [...m.inner, ...ws.filter(x => x !== w && !m.couv.has(x.id))]) if (!le(w, x)) mi(w, e, x, null, -(x.t || .07), x.t || .07);
+    for (const f of m.fac) if (f.w !== w && !le(w, f)) { go(e, f.a, f.u, f.m, f.o0, f.o1); go(e, f.b, f.u, f.m, f.o0, f.o1); coin(e, f.a, [-f.u[0], -f.u[1]], f); coin(e, f.b, f.u, f) }
+    for (const x of ws) if (x !== w && !le(w, x)) { const L = Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]); if (L < .05) continue; const u = [(x.b[0] - x.a[0]) / L, (x.b[1] - x.a[1]) / L], t = wt(x); go(e, x.a, u, [-u[1], u[0]], -t, t); go(e, x.b, u, [-u[1], u[0]], -t, t) }
   }
   return out;
 }
 /** Bouts d'un mur, de a puis de b : { x : ce qui dépasse de sa ligne, touch : il s'appuie contre un autre mur }. `sh` : son décalage.
     Mur centré : une demi-épaisseur, comme toujours. Mur décalé : jusqu'à l'angle extérieur qu'il forme avec le suivant, sinon rien. */
 export function wallEnds(w, sh, lid = w.lvl, ws = wallsOf(lid)) {
-  const t = wt(w), m = wallModel(lid, undefined, ws); if (!sh || Math.hypot(...sh) < 1e-4) return [{ x: t / 2 }, { x: t / 2 }];
+  const t = wt(w), m = wallModel(lid, undefined, ws);
+  // tracé centré : il ne dépasse que dans un angle avec un autre mur ; arrivé contre un mur, il s'arrête à sa face
+  if (!sh || Math.hypot(...sh) < 1e-4) return [w.a, w.b].map(p => w.cal !== 0 || ws.some(o => o.id !== w.id && (same(o.a, p) || same(o.b, p))) ? { x: t / 2 } : { x: 0, touch: true });
   const l = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1, v = [(w.b[0] - w.a[0]) / l, (w.b[1] - w.a[1]) / l], n = sh.map(k => k * 2 / t);
   return [[w.a, [-v[0], -v[1]]], [w.b, v]].map(([p, d]) => {
     let x = 0, touch = m.fac.some(f => inPoly(f.q, p[0] + sh[0] - d[0] * .01, p[1] + sh[1] - d[1] * .01) || inPoly(f.q, p[0] + sh[0] + d[0] * .01, p[1] + sh[1] + d[1] * .01)) || m.inner.some(s => segDist(p, s.a, s.b) < s.t / 2 + .01);
@@ -313,4 +330,12 @@ export function wallShift(w, rs, ws) {
 export const freeShift = (w, rs, ws) => wallModel(w.lvl, rs, ws).free.get(w.id) || null;
 /** Le mur à l'endroit où on le voit : décalé s'il prolonge une façade. */
 export function placed(w) { const s = freeShift(w); return s ? { ...w, a: [w.a[0] + s[0], w.a[1] + s[1]], b: [w.b[0] + s[0], w.b[1] + s[1]] } : w }
+/** Le mur tel qu'il est dessiné, là où est vraiment son épaisseur : { a, b } au milieu, et `q`, son contour, élargi de `k`. Survol, sélection et mesures partent de lui, jamais du trait. */
+export function murVu(w, k = 0, ws = undefined) {
+  const s = wallShift(w, undefined, ws) || freeShift(w, undefined, ws), [dx, dy] = s || [0, 0], [p, q] = wallEnds(w, s, w.lvl, ws).map(e => e.x + k), l = Math.hypot(...sub(w.b, w.a)) || 1, v = [(w.b[0] - w.a[0]) / l, (w.b[1] - w.a[1]) / l], h = wt(w) / 2 + k;
+  const a = [w.a[0] + dx, w.a[1] + dy], b = [w.b[0] + dx, w.b[1] + dy];
+  return { a, b, sh: [dx, dy], q: [[a, -p, 1], [b, q, 1], [b, q, -1], [a, -p, -1]].map(([c, e, z]) => [c[0] + v[0] * e - v[1] * h * z, c[1] + v[1] * e + v[0] * h * z]) };
+}
+/** Distance d'un point au mur : à son trait ou au milieu de son épaisseur, au plus près. */
+export const distMur = (p, w) => { const m = murVu(w); return Math.min(segDist(p, w.a, w.b), segDist(p, m.a, m.b)) };
 export function init() {}

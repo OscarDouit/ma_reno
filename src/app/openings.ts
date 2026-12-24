@@ -5,7 +5,7 @@ import { PH_O, Q_O, inState, newPh, opPh, phRow, wPh } from './phase';
 import { back } from './panels';
 import { commit, put, toast } from './save';
 import { box, mat, rbox } from './scene3d';
-import { netPts, netSide } from './thick';
+import { netPts, netSide, opBand } from './thick';
 import { inPoly } from './geom';
 import { $, C, S, axSides, esc, inRoom, lvlName, r3, roomsOf, uid } from './state';
 import { V } from './vars';
@@ -52,15 +52,17 @@ export const opens=lid=>Object.values(C.openings).filter(o=>o.lvl===lid&&inState
 // mur le plus proche d'un point : bords des pièces (hors terrasses)
 /** Outils Porte et Fenêtre : dans une pièce, le mur le plus proche est toujours à portée ; dehors, il faut en être près. */
 export const wallReach=p=>roomsOf(S.lvl).some(r=>r.type!=='exterieur'&&inRoom(r,p.x,p.y))?1e3:0;
+// distance au mur tel qu'il est dessiné : nulle dans son épaisseur, un rien de plus loin de son trait pour départager
+const epais=(lvl,dir,line,al,pe)=>{const h=dir==='h',d=Math.abs(pe-line),B=d<1.2&&opBand({lvl,dir,x:h?al:line,y:h?line:al});return B?Math.min(d,Math.max(0,Math.abs(pe-(h?B.o.y:B.o.x))-B.T/2)+d*.01):d};
 export function nearWall(p,w,lid=S.lvl,thr){thr=thr||Math.max(.35,18*V.vbP[2]/Math.max(1,$('#stage').clientWidth));let best=null;
  for(const r of roomsOf(lid)){if(r.type==='exterieur')continue;
   for(const z of axSides(r)){const{dir,line}=z,{a0,a1}=netSide(r,z);
-   const al=dir==='h'?p.x:p.y,pe=dir==='h'?p.y:p.x;if(al<a0-.05||al>a1+.05)continue;const dd=Math.abs(pe-line);
+   const al=dir==='h'?p.x:p.y,pe=dir==='h'?p.y:p.x;if(al<a0-.05||al>a1+.05)continue;const dd=epais(lid,dir,line,al,pe);
    if(dd<thr&&(!best||dd<best.dd))best={dd,dir,line,a0,a1,al,side:pe<line?-1:1}}}
  // murs tracés trait par trait (seulement les horizontaux et verticaux)
  for(const w of Object.values(C.walls||{}).filter(x=>x.lvl===lid&&inState(wPh(x)))){const h=Math.abs(w.a[1]-w.b[1])<.002,v=Math.abs(w.a[0]-w.b[0])<.002;if(!h&&!v)continue;
   const dir=h?'h':'v',line=h?w.a[1]:w.a[0],a0=Math.min(h?w.a[0]:w.a[1],h?w.b[0]:w.b[1]),a1=Math.max(h?w.a[0]:w.a[1],h?w.b[0]:w.b[1]);
-  const al=dir==='h'?p.x:p.y,pe=dir==='h'?p.y:p.x;if(al<a0-.05||al>a1+.05)continue;const dd=Math.abs(pe-line);
+  const al=dir==='h'?p.x:p.y,pe=dir==='h'?p.y:p.x;if(al<a0-.05||al>a1+.05)continue;const dd=epais(lid,dir,line,al,pe);
   if(dd<thr&&(!best||dd<best.dd-.01))best={dd,dir,line,a0,a1,al,side:pe<line?-1:1,mur:1}}
  if(!best)return null;const{dir,line,a0,a1}=best;
  // au centimètre, compté depuis le début du mur : les distances aux angles tombent juste

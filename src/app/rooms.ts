@@ -9,6 +9,7 @@ import { moveSide, wallsOf } from './walls';
 import { freezeShell, pruneShell, roomPts } from './shell';
 import { shellOf, bridges, netDims, netPts, neuve, thick, wallModel } from './thick';
 import { newCond } from './suppose';
+import { vides } from './vides';
 import { without } from './forme';
 
 /** Pièces du même niveau qui touchent celle-ci par un côté (fusion possible). */
@@ -52,6 +53,14 @@ export function autoRooms(lid) {
     put('rooms', { ...r, ...fromPoly(parts[0]) });
     for (const P of parts.slice(1)) { put('rooms', { id: uid('r'), lvl: lid, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', cond: r.cond || 'renover', ...(r.sup ? { sup: 1 } : {}), ...(r.rk ? { rk: r.rk } : {}), notes: '', floor: '', ph: r.ph, ...fromPoly(P) }); made++ }
   }
+  // espace fermé par les murs dessinés, avec leur épaisseur, même si leurs lignes ne se touchent pas
+  for (let i = 0; i < 20; i++) {
+    const v = vides(lid)[0]; if (!v) break;
+    const m = wallModel(lid), vus = v.ws.filter(w => w.cal == null && !m.all.some(s => s.w === w)).map(w => { const s = m.free.get(w.id); return { ...w, cal: s ? Math.sign(Math.round((-(w.b[1] - w.a[1]) * s[0] + (w.b[0] - w.a[0]) * s[1]) * 1e4)) : 0 } });
+    for (const w of vus) put('walls', w); // murs d'avant : chacun reste où on le voit
+    put('rooms', { id: uid('r'), lvl: lid, ...neuve(lid), col: 1, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', ...newCond(), ph: newPh(), notes: '', floor: '', ...fromPoly(v.P) });
+    made++;
+  }
   for (const P of F) {
     if (polyArea(P) < .8) continue; // un placard de moins de 0,8 m² ne devient pas une pièce
     // il faut au moins un mur tracé autour : un vide entre des pièces n'en devient pas une à lui seul
@@ -75,8 +84,13 @@ export function autoRooms(lid) {
   return made;
 }
 
+/** Bouton « Créer la pièce » d'un espace déjà fermé. */
+function creer() { let n = 0; commit('', () => { n = autoRooms(S.lvl) }); toast(n ? n > 1 ? n + ' pièces créées' : 'Pièce créée' : 'Cet espace n\'est pas fermé', !!n) }
 export function init() {
+  document.addEventListener('pointerdown', e => { if (e.target.closest?.('[data-ferme]')) e.stopPropagation() }, true);
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-ferme]')) { e.preventDefault(); creer() } });
   document.addEventListener('click', e => {
+    if (e.target.closest('[data-ferme]')) { creer(); return }
     const b = e.target.closest('[data-rmerge],[data-rrect]'); if (!b) return;
     if (S.ro) { toast('Lecture seule', false); return }
     if (b.dataset.rrect) toRect(b.dataset.rrect);

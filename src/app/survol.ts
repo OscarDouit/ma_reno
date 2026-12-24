@@ -5,7 +5,7 @@ import { $, C, S } from './state';
 import { NET } from './plomb';
 import { annotAt } from './guides';
 import { shapeSvg } from './plan';
-import { wallModel } from './thick';
+import { murVu, wallModel } from './thick';
 import { sideAt } from './walls';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -27,7 +27,7 @@ function aim(t, p, u) {
     return ['e' + id, `<rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" rx="${3 * u}" ${m ? `transform="${m}" ` : ''}${at}/>`];
   }
   const w = C.walls[t.closest('[data-wall]')?.dataset.wall];
-  if (w) return S.selW === w.id && S.v.k === 'wall' ? null : ['w' + w.id, `<polygon points="${band(w.a, w.b, (+w.t || .07) + 5 * u)}" ${at}/>`];
+  if (w) return S.selW === w.id && S.v.k === 'wall' ? null : ['w' + w.id, `<polygon points="${murVu(w, 2.5 * u).q.map((q) => q.join(',')).join(' ')}" ${at}/>`];
   if (annotAt(S.lvl, p, u)) return null;
   const s = sideAt(S.lvl, p, u);
   // façade : le contour suit la bande dessinée, décalée vers l'extérieur
