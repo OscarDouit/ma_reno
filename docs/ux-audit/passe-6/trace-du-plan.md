@@ -99,6 +99,8 @@ Complété après la remarque d'Oscar : la première maquette ne montrait ni mur
 
 **Où vivent les réglages** (demande d'Oscar) : les outils sont en colonne à gauche. Les réglages de dessin sont dans un petit menu flottant, posé sur le plan et jamais dans le volet de droite. Son titre et son contenu suivent l'outil ou l'élément choisi ; sans rien à régler, il disparaît. Il se place dans un coin libre et s'écarte de l'élément choisi. Pendant un geste ou entre deux clics d'un tracé, il devient transparent et laisse passer la souris. On le déplace par son titre, il garde alors sa place, et « Replacer » le remet en placement automatique. « Réduire » n'en laisse que le titre. Les choix secondaires (modèle, usage, travaux d'un mur) y sont repliés. Sur téléphone et tablette, il se range sous le plan.
 
+**Présentation des menus** (demande d'Oscar) : un choix par ligne, son logo à gauche, les noms alignés, le choix en cours coché. Un logo partout où il en existe un : portes vues de dessus comme sur le plan, fenêtres vues de face, pièces sur leur couleur, actions, travaux. La même grille sert à tous les menus et au volet de droite. Un seul repli ouvert à la fois, pour que le menu reste court. Au téléphone, deux colonnes alignées.
+
 **Le volet de droite** ne contient plus aucun réglage de dessin : la surface de la maison et la liste des pièces, ou, pour la pièce choisie, ce qui est prévu, les travaux et les notes. Il se cache avec « Infos ». Dans l'app, les réglages de dessin du volet actuel passeraient donc dans le menu flottant.
 
 **Alignement** : au bout d'un mur, la face du nouveau mur se pose au ras de la face de l'ancien, pas son axe. Essayé avec quatre couples d'épaisseurs, dans les quatre sens, au centre et au ras de chaque face.
