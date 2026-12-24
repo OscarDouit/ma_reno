@@ -3,52 +3,69 @@
    ne tombent pas en face, c'est qu'un mur est plus épais qu'on ne l'a supposé. On ne touche jamais aux mesures, on demande quel mur.
    Ici : repérer ces écarts et écrire l'épaisseur de chaque mur sur le plan. Les réponses possibles sont dans releve-placer.ts, chargé avec le menu. */
 import { C, S, esc, isPoly, r3, roomsOf, toU } from './state';
-import { segDist } from './geom';
+import { inPoly, segDist } from './geom';
 import { show } from './display';
 import { wallModel } from './thick';
 import { opens } from './openings';
-import { WT, wallsOf } from './walls';
+import { WT, corps, wallsOf } from './walls';
 
 /** Au-delà, ce n'est plus une épaisseur de mur : la façade a un vrai décroché. */
 export const MAX_ECART = .5;
 const MIN = .008;
 const dot = (p, q) => p[0] * q[0] + p[1] * q[1];
 const wt = w => Math.max(+w.t || WT[w.k]?.t || .07, .02);
+/** Côtés de pièce qui donnent dehors, d'un tenant : `L`, leurs morceaux (mur tracé, mur supposé, bout pris dans l'épaisseur d'une voisine) ; le plus long donne l'épaisseur. */
 const sorties = m => {
-  const out = [];
+  const G = [], bout = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < .005;
   for (const s of m.all) {
     if (!s.out || !s.rid || !C.rooms[s.rid]) continue;
-    const p = out.find(q => q.rid === s.rid && q.w === s.w && dot(q.u, s.u) > .999 && Math.abs(q.o1 - s.o1) < 1e-6 && Math.hypot(q.b[0] - s.a[0], q.b[1] - s.a[1]) < .005), n = out.find(q => q !== p && q.rid === s.rid && q.w === s.w && dot(q.u, s.u) > .999 && Math.abs(q.o1 - s.o1) < 1e-6 && Math.hypot(s.b[0] - q.a[0], s.b[1] - q.a[1]) < .005);
-    if (p && n) { p.b = n.b; out.splice(out.indexOf(n), 1) } else if (p) p.b = s.b; else if (n) n.a = s.a; else out.push({ rid: s.rid, w: s.w, u: s.u, m: s.m, o0: s.o0, o1: s.o1, a: s.a, b: s.b });
+    const S = G.filter(g => g.rid === s.rid && dot(g.u, s.u) > .999 && (bout(g.b, s.a) || bout(s.b, g.a))), g = { rid: s.rid, u: s.u, m: s.m, a: s.a, b: s.b, L: [s] };
+    for (const q of S) { if (bout(q.b, g.a)) g.a = q.a; else g.b = q.b; g.L.push(...q.L); G.splice(G.indexOf(q), 1) }
+    G.push(g);
   }
-  return out;
+  const long = s => Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
+  for (const g of G) {
+    // morceaux d'un même mur réunis
+    const L = []; for (const s of g.L.sort((p, q) => dot(p.a, g.u) - dot(q.a, g.u))) { const p = L.at(-1); if (p && p.w === s.w && Math.abs(p.o1 - s.o1) < 1e-6 && !p.net === !s.net) p.b = s.b; else L.push({ a: s.a, b: s.b, u: s.u, m: s.m, w: s.w, o0: s.o0, o1: s.o1, net: s.net }) }
+    g.L = L; g.bouts = []; g.p = L.filter(s => !s.net).sort((p, q) => long(q) - long(p))[0] || L[0]; g.c = dot(g.a, g.m); g.fin = g.c + g.p.o1; g.dans = g.c + g.p.o0;
+  }
+  // bout du contour pris dans l'épaisseur du mur d'une voisine (pièce fermée contre elle, voir vides.ts) : il appartient à la façade qu'il prolonge
+  const N = G.filter(g => g.L.every(s => s.net));
+  for (const n of N) { const g = G.find(q => !N.includes(q) && dot(q.u, n.u) > .999 && Math.abs(q.c - n.c) < .005 && (bout(q.b, n.a) || bout(n.b, q.a))); if (g) g.bouts.push(...n.L) }
+  // la façade entière, ces bouts compris
+  for (const g of G) { const T = [g, ...g.bouts].flatMap(s => [s.a, s.b]).sort((p, q) => dot(p, g.u) - dot(q, g.u)); g.A = T[0]; g.B = T.at(-1) }
+  return G.filter(g => !N.includes(g));
 };
-/** Façades qui s'arrêtent avant celle de la pièce d'à côté : [{ rid, a, b, u, m, w, o0 et o1 (faces du mur), e (ce qui manque), ids (voisines plus loin), autre, x, y }].
-    Seulement pour les pièces dessinées par leurs mesures entre murs (`rk`) : les maisons d'avant ne changent pas. */
-export function ecartsDe(lid) {
-  const A = sorties(wallModel(lid)).filter(s => C.rooms[s.rid].rk != null), out = [], fin = s => dot(s.a, s.m) + s.o1;
-  const voulu = (p, q) => (C.rooms[p].ecok || []).includes(q) || (C.rooms[q].ecok || []).includes(p);
-  const suit = (s, t) => t.rid !== s.rid && dot(s.u, t.u) > .999 && Math.abs(fin(s) - fin(t)) < MAX_ECART && (Math.abs(dot([t.a[0] - s.b[0], t.a[1] - s.b[1]], s.u)) < .02 || Math.abs(dot([s.a[0] - t.b[0], s.a[1] - t.b[1]], s.u)) < .02);
+/** Façades qui s'arrêtent avant celle de la pièce d'à côté : [{ rid, a, b, u, m, w, o0 et o1 (faces du mur), e (ce qui manque dehors), ids (voisines plus loin), autre, x, y, g et h (les deux côtés entiers) }].
+    Toutes les pièces comptent, quelle que soit la façon dont elles et leurs murs ont été créés. On signale seulement : rien ne bouge sans réponse.
+    `tous` : aussi les décrochés notés comme voulus. */
+export function ecartsDe(lid, tous = false) {
+  const A = sorties(wallModel(lid)), out = [], B = corps(lid);
+  const voulu = (p, q) => !tous && ((C.rooms[p].ecok || []).includes(q) || (C.rooms[q].ecok || []).includes(p));
+  // l'une au bout de l'autre, ou séparées par l'épaisseur d'un mur
+  const bout = (s, t) => { const k = (p, q) => dot([q[0] - p[0], q[1] - p[1]], s.u), g = k(s.b, t.a); if (Math.abs(g) < .02 || Math.abs(k(s.B, t.A)) < .02) return true; if (g < 0 || g > 1.21) return false;
+    const d = Math.min(s.dans, t.dans) - .03 - s.c, q = [s.b[0] + s.u[0] * g / 2 + s.m[0] * d, s.b[1] + s.u[1] * g / 2 + s.m[1] * d]; return B.some(c => inPoly(c.q, q[0], q[1])) };
+  const pres = (s, t) => Math.min(Math.abs(s.fin - t.fin), Math.abs(s.dans - t.dans)) < MAX_ECART;
+  const suit = (s, t) => t.rid !== s.rid && dot(s.u, t.u) > .999 && pres(s, t) && (bout(s, t) || bout(t, s));
   for (const s of A) {
     const vu = new Set([s]), Q = [s];
     while (Q.length) { const p = Q.shift(); for (const t of A) if (!vu.has(t) && suit(p, t) && !voulu(s.rid, t.rid)) { vu.add(t); Q.push(t) } }
     // faces intérieures en face, mais murs d'épaisseurs différentes : les mesures tombent juste, il n'y a rien à placer
-    const L = [...vu].filter(t => fin(t) - fin(s) >= MIN && dot(t.a, t.m) + t.o0 - dot(s.a, s.m) - s.o0 >= MIN).sort((p, q) => fin(q) - fin(p)); if (!L.length) continue;
-    const e = r3(fin(L[0]) - fin(s)); if (e > MAX_ECART) continue;
+    const L = [...vu].filter(t => t.fin - s.fin >= MIN && t.dans - s.dans >= MIN && pres(s, t)).sort((p, q) => q.fin - p.fin); if (!L.length) continue;
     // la voisine directe, sinon la plus avancée
-    const d = L.find(t => suit(s, t)) || L[0], bout = Math.abs(dot([d.a[0] - s.b[0], d.a[1] - s.b[1]], s.u)) < .02 ? s.b : s.a;
-    out.push({ ...s, lvl: lid, e, ids: [...new Set(L.map(t => t.rid))], autre: d.rid, x: bout[0], y: bout[1] });
+    const d = L.find(t => suit(s, t)) || L[0], x = dot(d.a, s.u) > dot(s.a, s.u) ? s.b : s.a;
+    out.push({ ...s.p, rid: s.rid, lvl: lid, e: r3(L[0].fin - s.fin), ids: [...new Set(L.map(t => t.rid))], autre: d.rid, x: x[0], y: x[1], g: s, h: d });
   }
   return out;
 }
 /** Les mêmes, pour la vérification du plan. */
 export const alertes = lid => ecartsDe(lid).map(s => { const a = C.rooms[s.rid], b = C.rooms[s.autre];
-  return { lvl: lid, k: 'warn', ec: s.ids.join(','), cote: cleDe(s), ref: { k: 'room', id: s.rid }, x: s.x, y: s.y, msg: `« ${a.n} » et « ${b.n} » ne tombent pas en face : ${Math.round(s.e * 100)} cm d'écart sur le mur extérieur. Un des murs est sans doute plus épais, ou le mur a vraiment ce décalage.` } });
+  return { lvl: lid, k: 'warn', ec: s.ids.join(','), cote: cleDe(s), ref: { k: 'room', id: s.rid }, x: s.x, y: s.y, msg: `« ${a.n} » et « ${b.n} » ne tombent pas en face : ${Math.round(s.e * 100)} cm d'écart sur le mur extérieur. Un des murs est sans doute plus épais, une mesure est à reprendre, ou le mur a vraiment ce décalage.` } });
 export const cleDe = s => [...s.a, ...s.b].map(r3).join(',');
 /** Écart de l'élément choisi (côté de pièce ou mur tracé), sinon undefined. */
-export function ecartSur(v) {
+export function ecartSur(v, tous = false) {
   if (!v) return; const s = v.k === 'wall' ? C.walls[v.id] : v.k === 'side' ? v : null; if (!s || !s.a) return;
-  return ecartsDe(s.lvl).find(e => v.k === 'wall' ? e.w && e.w.id === v.id : !e.w && segDist([(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2], s.a, s.b) < .01 && segDist(e.a, s.a, s.b) < .01 && segDist(e.b, s.a, s.b) < .01);
+  return ecartsDe(s.lvl, tous).find(e => [...e.g.L, ...e.g.bouts].some(p => v.k === 'wall' ? p.w && p.w.id === v.id : !p.w && segDist(p.a, s.a, s.b) < .01 && segDist(p.b, s.a, s.b) < .01));
 }
 
 /** Le plus long mur que cette pièce partage avec une voisine, comme un côté choisi sur le plan, avec `avec` : la voisine ; sinon null. */

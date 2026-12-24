@@ -67,11 +67,11 @@ describe('mesures entre les murs', () => {
       expect([netDims(R('a')).w, netDims(R('b')).w], r0).toEqual([4, 3]);
     }
   });
-  it('mesures qui ne tombent pas juste : écart signalé, sauf si c\'est voulu ou dans une ancienne maison', () => {
+  it('mesures qui ne tombent pas juste : écart signalé, sauf si c\'est voulu ; dans une ancienne maison aussi', () => {
     add('a', 0, 0, 4, 3); add('b', 0, 3, 4.05, 3);
     const E = checkAll().filter((c: any) => c.ec); expect(E).toHaveLength(1); expect(E[0].msg).toContain('5 cm');
     R('b').ecok = ['a']; expect(checkAll()).toHaveLength(0);
-    put('a', 0, 0, 4, 3); put('b', 0, 3, 4.05, 3); expect(checkAll()).toHaveLength(0);
+    put('a', 0, 0, 4, 3); put('b', 0, 3, 4.05, 3); expect(checkAll()).toHaveLength(1);
   });
   it('voisine supprimée : la pièce qui reste garde sa mesure, sa porte suit le mur', async () => {
     const { delRoom } = await import('../src/app/rooms');

@@ -58,7 +58,7 @@ export function askRoom(id, dims = false) {
   // mesures : appliquées en quittant le champ ; Entrée passe à la suivante, puis au type
   p.addEventListener('change', (e) => {
     if (e.target.dataset.rqmur !== undefined) {
-      const v = murCommun(C.rooms[cur]), t = v && askLen(e.target, 'Mur', .02, .8), id = cur; if (!v || t === null || Math.abs(t - v.t) < 5e-4) return;
+      const v = murCommun(C.rooms[cur]), t = v && askLen(e.target, 'Mur', .02, 1.2), id = cur; if (!v || t === null || Math.abs(t - v.t) < 5e-4) return;
       import('./releve-placer').then((m) => { if (!C.rooms[id]) return; m.poserMur(v, r3(t)); if (!p.isConnected) return; p.querySelector('[data-rqm]').textContent = m2(area(C.rooms[id])); e.target.defaultValue = toU(t); place(p, C.rooms[id]); })
         .catch(() => toast('Épaisseur non enregistrée : vérifiez la connexion, puis retapez-la', false));
       return;

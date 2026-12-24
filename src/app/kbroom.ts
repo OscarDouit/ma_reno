@@ -115,7 +115,7 @@ export function openDim() {
     submit: (f, bad) => {
       const w = readLen(f.w, 'Largeur', .5, 50, bad); if (w == null) return false;
       const d = readLen(f.d, 'Profondeur', .5, 50, bad); if (d == null) return false;
-      const t = f.t ? readLen(f.t, 'Mur commun', .02, .8, bad, 0) : 0; if (t == null) return false;
+      const t = f.t ? readLen(f.t, 'Mur commun', .02, 1.2, bad, 0) : 0; if (t == null) return false;
       // les mesures tapées sont celles entre les murs : l'épaisseur du mur commun s'y ajoute (T2)
       const base = { id: '_new', lvl: S.lvl, type: 'autre', ...neuve(S.lvl) };
       const at = (n, c) => fitNet(w, d, (a, b) => ({ ...placeRect(a, b, n, c, !!f.al?.value), ...base }));
