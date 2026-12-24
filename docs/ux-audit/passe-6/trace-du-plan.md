@@ -82,10 +82,10 @@ Complété après la remarque d'Oscar : la première maquette ne montrait ni mur
 | Dans l'app aujourd'hui | Dans la nouvelle façon de dessiner |
 |---|---|
 | Mur trait par trait, cloison ou porteur | Outil Murs : glisser pour un mur seul, ou point par point ; longueur tapée puis Entrée ou une flèche. Le tracé s'arrête en touchant un mur |
-| Mur sans pièce | Il reste libre. De bord à bord, il coupe la pièce ; refermé, il fait une pièce, de n'importe quelle forme |
+| Mur sans pièce | Il reste libre. De bord à bord, il coupe la pièce. Dès que des murs, quels qu'ils soient (tracés, cloisons, porteurs, façades), ferment un espace, il devient une pièce, de n'importe quelle forme |
 | Type d'un mur déjà là | Clic sur le mur, puis Cloison ou Mur porteur (hachuré) |
 | Épaisseur | Une par mur : cloison, porteur, façade. Les mesures intérieures ne changent pas, les pièces voisines se décalent. « Pareil pour toutes les façades » |
-| Accroches | Bouts, milieux, angles de pièce et de façade, faces des murs, alignements, repères, droit et 45°. Le nom de l'accroche s'affiche ; Maj ou le bouton Accroches les coupe |
+| Accroches | Sur tout mur, dès le survol : une face, le centre ou l'autre face, nommées avant le clic (Tab passe de l'une à l'autre). Au bout d'un mur : centré dans la continuité, ou au ras d'une face, avec un aperçu. Bouts, milieux, angles de pièce et de façade, faces des murs, alignements, repères, droit et 45°. Le nom de l'accroche s'affiche ; Maj ou le bouton Accroches les coupe |
 | Place d'un mur | Vides de part et d'autre, entre faces, affichés et modifiables |
 | Déplacer un mur ou un bout | Glisser ; ce qui le touche suit |
 | Poutre, poteau | Outil Murs ; au-dessus d'une ouverture dans un porteur, un bouton pose la poutre |
