@@ -3,7 +3,7 @@
 import { $ } from './state';
 
 export const listeRaccourcis = () => `<dl>
-  <dt>?</dt><dd>Afficher ces raccourcis, depuis n'importe quel écran</dd>
+  <dt>?</dt><dd>Afficher ces raccourcis, depuis n'importe quel écran</dd><dt>Ctrl+K</dt><dd>Chercher dans la maison</dd>
   <dt>A</dt><dd>Ajouter une pièce par ses dimensions</dd><dt>Molette</dt><dd>Zoomer sous le curseur</dd><dt>Clic molette, Espace + glisser, H</dt><dd>Se déplacer (main)</dd>
   <dt>Maj + molette</dt><dd>Défiler horizontalement</dd><dt>Pavé tactile</dt><dd>Deux doigts pour se déplacer, pincer pour zoomer</dd>
   <dt>+ / − &nbsp;·&nbsp; Ctrl + / Ctrl −</dt><dd>Zoomer / dézoomer</dd><dt>Origine, Maj+1, Ctrl+0</dt><dd>Voir tout le niveau</dd>
