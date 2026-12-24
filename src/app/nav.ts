@@ -19,12 +19,12 @@ import { clone, commit, del, moved, put, toast, undo, redo, wq } from './save';
 import { moe } from './droits';
 import { build3, selectRoom } from './scene3d';
 import { $, BLOBS, C, CAP, DEFMETA, S, fu, fromU, eur, levels, meta, pd, r3, roomsOf, uid, ymd } from './state';
-import { followOpens, followTxt, putFollow } from './follow';
+import { followOpens, followTxt, putFollow, putWalls } from './follow';
 import { addLevel, delLevel, toolsUI } from './tools';
 import { delWall, endChain } from './walls';
 import { delItem, moveItem, rotItem, selItem } from './items';
 import { delRoom } from './rooms';
-import { facLoops, putShell, shellBelow, shellRect, shellRooms } from './shell';
+import { facLoops, loopNear, putShell, shellBelow, shellRect, shellRooms } from './shell';
 import { isAttic } from './roof';
 import { shellOf } from './thick';
 import { newClash, openRule, whyNot } from './rules';
@@ -197,10 +197,10 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
  if(S.mode==='plan'&&S.sel&&C.rooms[S.sel]&&!S.ro){
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();delRoom(S.sel)}
   const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:.01;
-  if(mv){e.preventDefault();const r=C.rooms[S.sel];held(()=>commit('',()=>{const n={...r,x:r3(r.x+mv[0]*st),y:r3(r.y+mv[1]*st)};put('rooms',n);putFollow(r,n)},{g:r.id,say:moved('Pièce déplacée')}))}}
+  if(mv){e.preventDefault();const r=C.rooms[S.sel];held(()=>commit('',()=>{const n={...r,x:r3(r.x+mv[0]*st),y:r3(r.y+mv[1]*st)};putWalls(r,n);put('rooms',n);putFollow(r,n)},{g:r.id,say:moved('Pièce déplacée')}))}}
  if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&(e.key==='+'||e.key==='='))zoomAt(1.4);if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&e.key==='-')zoomAt(1/1.4)});
 document.addEventListener('click',e=>{
- const g=e.target.closest('[data-go],[data-task],[data-cyc],[data-new],[data-back],[data-st],[data-rt],[data-dv],[data-del],[data-room],[data-start],[data-startcal],[data-stepshide],[data-sample],[data-addup],[data-adddown],[data-copybelow],[data-picktool],[data-shbelow],[data-shrect],[data-shclear],[data-shroom],[data-shfreeze],[data-lvlgo],[data-lvldel],[data-lvldel2],[data-rdel],[data-dup],[data-editplan],[data-wipe],[data-wipe2],[data-dvadd],[data-aiadd],[data-calque],[data-tool2],[data-calok],[data-bghide],[data-bgdel],[data-bgdel2],[data-detect],[data-detstop],[data-adj],[data-okind],[data-oflip],[data-devk],[data-etab],[data-emat],[data-circ],[data-dst],[data-ddup],[data-ddel],[data-cfocus],[data-cdel],[data-cdel2],[data-csug],[data-idt],[data-eauto],[data-ephbal],[data-gotoelec],[data-pk],[data-pdev],[data-gotoplomb],[data-pmat],[data-oside],[data-opush],[data-ohinge],[data-oview],[data-ocenter],[data-ocorner],[data-odel],[data-odup],[data-pdev3]');
+ const g=e.target.closest('[data-go],[data-task],[data-cyc],[data-new],[data-back],[data-st],[data-rt],[data-dv],[data-del],[data-room],[data-start],[data-startcal],[data-stepshide],[data-sample],[data-addup],[data-adddown],[data-copybelow],[data-picktool],[data-shbelow],[data-shrect],[data-shclear],[data-shdel],[data-shroom],[data-shfreeze],[data-lvlgo],[data-lvldel],[data-lvldel2],[data-rdel],[data-dup],[data-editplan],[data-wipe],[data-wipe2],[data-dvadd],[data-aiadd],[data-calque],[data-tool2],[data-calok],[data-bghide],[data-bgdel],[data-bgdel2],[data-detect],[data-detstop],[data-adj],[data-okind],[data-oflip],[data-devk],[data-etab],[data-emat],[data-circ],[data-dst],[data-ddup],[data-ddel],[data-cfocus],[data-cdel],[data-cdel2],[data-csug],[data-idt],[data-eauto],[data-ephbal],[data-gotoelec],[data-pk],[data-pdev],[data-gotoplomb],[data-pmat],[data-oside],[data-opush],[data-ohinge],[data-oview],[data-ocenter],[data-ocorner],[data-odel],[data-odup],[data-pdev3]');
  if(!g||g.closest('#tools')||g.closest('#plan'))return;const d=g.dataset;
  const ro=()=>{if(S.ro){toast('Lecture seule',false);return true}return false};
  if(d.go!==undefined)go(d.go,!!g.closest('header nav')&&g.getAttribute('aria-current')==='true');
@@ -279,6 +279,7 @@ document.addEventListener('click',e=>{
  else if(d.shbelow!==undefined){const sh=shellBelow(S.lvl);if(!sh.length){toast("Pas de façades à reprendre",false);return}const at=isAttic(C.levels[S.lvl]);commit(at?'Façades reprises · pièce « Combles » créée':'Façades reprises',()=>{putShell(S.lvl,sh);if(at&&!roomsOf(S.lvl).length)shellRooms(S.lvl,true)})}
  else if(d.shroom!==undefined){let n=0;commit('',()=>{n=shellRooms(S.lvl,isAttic(C.levels[S.lvl]))});toast(n?(n>1?n+' pièces créées':'Pièce créée'):'Il y a déjà une pièce dans les façades',!!n)}
  else if(d.shrect!==undefined){const w=fromU($('#sh-w').value),dd=fromU($('#sh-d').value);if(!(w>=1&&dd>=1)){toast('Indiquez la largeur et la profondeur intérieures',false);return}const at=isAttic(C.levels[S.lvl]);commit(at?'Façades ajoutées · pièce « Combles » créée':'Façades ajoutées',()=>{putShell(S.lvl,shellRect(r3(w),r3(dd)));if(at&&!roomsOf(S.lvl).length)shellRooms(S.lvl,true)})}
+ else if(d.shdel!==undefined){const p=d.shdel.split(',').map(Number),k=loopNear(S.lvl,p);if(k<0)return;S.v={k:'home'};S.selW=null;S.sel=null;commit('Façades supprimées',()=>putShell(S.lvl,shellOf(S.lvl).filter((_,i)=>i!==k)))}
  else if(d.shclear!==undefined){commit("Façades recalculées d'après les pièces",()=>putShell(S.lvl,null))}
  else if(d.shfreeze!==undefined){const L=facLoops(S.lvl);if(L.length)commit('Façades figées',()=>putShell(S.lvl,L))}
  else if(d.lvlgo){S.lvl=d.lvlgo;S.sel=null;renderAll()}
@@ -304,7 +305,7 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.r
   const t=C.tasks[S.v.id],lot=k==='t'&&t.lot==='autre'&&V.freshT?.id===t.id?devinerLot(v):t.lot;
   commit('Tâche modifiée'+(lot!==t.lot?' · lot : '+LOTS[lot].n:''),()=>put('tasks',{...t,[k]:v,...(lot!==t.lot?{lot}:{})}))}
  else if(d.rf&&S.v.k==='room'&&C.rooms[S.v.id]){const k=d.rf,r=C.rooms[S.v.id];let v=el.value;if(ROOM_LEN[k]&&!(k==='plafH'&&!v.trim()&&!el.validity.badInput)){v=askLen(el,...ROOM_LEN[k]);if(v===null)return}if(k==='n')v=v.trim()||'Pièce';
-  if(k==='type'&&/^Pièce \d+$/.test(r.n))commit('Pièce modifiée',()=>put('rooms',{...r,type:v,n:TYPES[v].n.split(' /')[0]}));else{const n={...r,[k]:v},f=followOpens(r,n);commit('Pièce modifiée'+followTxt(f),()=>{put('rooms',n);f.ops.forEach(o=>put('openings',o))})}}
+  if(k==='type'&&/^Pièce \d+$/.test(r.n))commit('Pièce modifiée',()=>put('rooms',{...r,type:v,n:TYPES[v].n.split(' /')[0]}));else{const n={...r,[k]:v},f=followOpens(r,n);commit('Pièce modifiée'+followTxt(f),()=>{putWalls(r,n);put('rooms',n);f.ops.forEach(o=>put('openings',o))})}}
  else if(d.pf&&PL()&&S.v.k==='dev'&&C.plomb[S.v.id]){const q=C.plomb[S.v.id],k=d.pf;let v=el.type==='checkbox'?(el.checked?1:0):el.value;
   if(k==='slope')v=Math.min(5,Math.max(.5,+v||2));if(k==='vol')v=Math.max(0,Math.round(+v||0));commit('Équipement modifié',()=>put('plomb',{...q,[k]:v}))}
  else if(d.df&&S.layer==='elec'&&S.v.k==='dev'&&C.elec[S.v.id]){const q=C.elec[S.v.id],k=d.df;let v=el.value;

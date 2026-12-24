@@ -65,3 +65,55 @@ test('téléphone : la légende de la 3D laisse voir la maison, un toucher affic
   expect(errs).toEqual([]);
   await ctx.close();
 });
+
+test('une pièce isolée supprimée part avec sa façade ; une façade vide se supprime', async ({ page }) => {
+  const errs = erreurs(page);
+  await page.goto('/');
+  await page.click('[data-begin]');
+  await page.click('.how [data-start].p');
+  await page.locator('#tools [data-tool=draw][aria-pressed=true]').waitFor();
+  const rect = async (x: number) => { await page.mouse.move(x, 250); await page.mouse.down(); await page.mouse.move(x + 200, 400, { steps: 6 }); await page.mouse.up(); };
+  await rect(250); await page.click('[data-rq=sejour]');
+  await page.click('#tools [data-tool=draw]'); await rect(650); await page.click('[data-rq=cuisine]');
+  await page.click('#tools [data-tool=select]');
+  await page.mouse.click(350, 330); await page.keyboard.press('Delete');
+  await expect(page.locator('#plan')).toHaveAttribute('aria-label', /1 pièce/);
+  // plus rien n'est dessiné à la place du séjour : un clic sur son ancien mur ne trouve pas de façade
+  await page.mouse.click(350, 242);
+  await expect(page.locator('#sc')).not.toContainText('mur de façade');
+  await page.mouse.click(750, 330); await page.keyboard.press('Delete');
+  await expect(page.locator('.facn')).toHaveCount(0);
+  expect(errs).toEqual([]);
+});
+
+test('un côté épaissi suit sa pièce quand on la déplace', async ({ page }) => {
+  const errs = erreurs(page);
+  await page.goto('/');
+  await page.click('[data-begin]');
+  await page.click('.how [data-start].p');
+  await page.locator('#tools [data-tool=draw][aria-pressed=true]').waitFor();
+  await page.mouse.move(300, 250); await page.mouse.down(); await page.mouse.move(600, 450, { steps: 6 }); await page.mouse.up();
+  await page.click('[data-rq=sejour]');
+  await page.click('#tools [data-tool=select]');
+  await page.keyboard.press('Escape');
+  const bb = (await page.locator('[data-room]').first().boundingBox())!;
+  // côté gauche à 50 cm
+  await page.mouse.click(bb.x - 4, bb.y + bb.height / 2);
+  await page.locator('[data-sf=t]').fill('50'); await page.locator('[data-sf=t]').press('Enter');
+  await expect(page.locator('#toast')).toContainText('Mur porteur créé');
+  await page.keyboard.press('Escape');
+  // on déplace la pièce de 150 px vers la droite
+  const c = [bb.x + bb.width / 2, bb.y + bb.height / 2];
+  await page.mouse.click(c[0], c[1]);
+  await page.mouse.move(c[0], c[1]); await page.mouse.down(); await page.mouse.move(c[0] + 150, c[1], { steps: 10 }); await page.mouse.up();
+  await expect(page.locator('#toast')).toContainText('Pièce déplacée');
+  await page.keyboard.press('Escape');
+  // le mur épais est toujours collé au côté gauche de la pièce, plus rien à l'ancienne place
+  const nb = (await page.locator('[data-room]').first().boundingBox())!;
+  const T = '[data-sf=t], [data-wf=t]';
+  await page.mouse.click(bb.x - 4, bb.y + bb.height / 2);
+  await expect(page.locator(T)).toHaveCount(0);
+  await page.mouse.click(nb.x - 4, nb.y + nb.height / 2);
+  await expect(page.locator(T)).toHaveValue('50');
+  expect(errs).toEqual([]);
+});

@@ -5,9 +5,9 @@
    - pièce déplacée : ses ouvertures gardent leur place sur le mur ;
    - pièce agrandie : celles du mur qui bouge partent avec lui, les autres ne bougent que si leur mur devient trop court ;
    - mur commun avec une voisine, ou mur tracé à part : l'ouverture y reste, puisque ce mur, lui, ne bouge pas. */
-import { C, axSides, r3, roomIn } from './state';
+import { C, axSides, isPoly, r3, roomIn } from './state';
 import { OK, wallSide } from './openings';
-import { wallUnder } from './walls';
+import { wallUnder, wallSide as sideOfWall } from './walls';
 import { put } from './save';
 
 const onSide = (o, s) => Math.abs((o.dir === 'h' ? o.y : o.x) - s.line);
@@ -40,6 +40,8 @@ export function followOpens(r0, r1, all = C.openings) {
 }
 /** À appeler dans un commit, juste après la pièce : écrit les ouvertures qui la suivent. Renvoie ce qu'il faut dire. */
 export function putFollow(r0, r1) { const f = followOpens(r0, r1); f.ops.forEach((o) => put('openings', o)); return followTxt(f) }
+/** Écrit les murs tracés sur les côtés de la pièce, et leurs ouvertures, à leur nouvelle place (dans un commit, AVANT d'écrire la pièce). */
+export function putWalls(r0, r1) { const g = followWalls(r0, r1); g.walls.forEach((w) => put('walls', w)); g.opens.forEach((o) => put('openings', o)) }
 /** Aperçu pendant le geste : { id : ouverture déplacée }. */
 export const followMap = (r0, r1) => Object.fromEntries(followOpens(r0, r1).ops.map((o) => [o.id, o]));
 
@@ -54,4 +56,23 @@ export function followTxt({ left }) {
   if (!left.length) return '';
   const Q = [...new Set(left.map((x) => x.q?.n).filter(Boolean))], n = left.length;
   return ` · ${nOpens(left.map((x) => x.o))} reste${n > 1 ? 'nt' : ''} sur le mur${Q.length === 1 && left.every((x) => x.q) ? ` de ${Q[0]}` : ''}`;
+}
+
+/** Les murs tracés à part sur les côtés d'une pièce (épaisseur ou type changés sur un côté) suivent la pièce
+    déplacée ou redimensionnée, avec les ouvertures qu'ils portent. Un mur partagé avec une voisine ne bouge pas.
+    Renvoie { walls, opens } : objets modifiés, à écrire dans le commit. */
+export function followWalls(r0, r1) {
+  const out = { walls: [], opens: [] };
+  if (!r0 || r0.type === 'exterieur' || isPoly(r0) && (r0.w !== r1.w || r0.d !== r1.d)) return out;
+  const E = .02, on = (p) => { const x = p[0], y = p[1], inX = x > r0.x - E && x < r0.x + r0.w + E, inY = y > r0.y - E && y < r0.y + r0.d + E;
+    return (Math.abs(x - r0.x) < E || Math.abs(x - r0.x - r0.w) < E) && inY || (Math.abs(y - r0.y) < E || Math.abs(y - r0.y - r0.d) < E) && inX };
+  const map = (p) => [r3(r1.x + (p[0] - r0.x) * (r0.w ? r1.w / r0.w : 1)), r3(r1.y + (p[1] - r0.y) * (r0.d ? r1.d / r0.d : 1))];
+  for (const w of Object.values(C.walls || {})) {
+    if (w.lvl !== r0.lvl || !on(w.a) || !on(w.b)) continue;
+    const sd = sideOfWall(w); if (!sd || sd.rids.some((id) => id !== r0.id)) continue;
+    const a = map(w.a), b = map(w.b); if (a[0] === w.a[0] && a[1] === w.a[1] && b[0] === w.b[0] && b[1] === w.b[1]) continue;
+    out.walls.push({ ...w, a, b });
+    for (const o of Object.values(C.openings)) if (o.lvl === w.lvl && wallUnder(o)?.id === w.id) { const q = map([o.x, o.y]); out.opens.push({ ...o, x: q[0], y: q[1] }) }
+  }
+  return out;
 }
