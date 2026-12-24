@@ -33,7 +33,8 @@ export function vChantierBureau() {
   if (!T.length) return `<div class="wpage">${tete('Aucune tâche pour l\'instant', '<p class="lead">Notez les travaux prévus : vous verrez ici ce qui avance, ce qui presse et ce qui reste à payer.</p>')}</div>`;
   const ouvertes = T.filter((t) => t.st !== 'done'), rep = ouvertes.filter((t) => t.rep), autres = ouvertes.filter((t) => !t.rep);
   const tard = autres.filter((t) => lateDays(t) > 0), temps = autres.filter((t) => !tard.includes(t)), limite = TODAY + 7 * DAY;
-  const semaine = temps.filter((t) => t.st === 'doing' || pd(t.d) < limite), suite = temps.filter((t) => !semaine.includes(t));
+  // même règle qu'au téléphone (phone.ts, NT13)
+  const du = temps.filter((t) => t.st === 'todo' && t.d && pd(t.d) < TODAY), semaine = temps.filter((t) => !du.includes(t) && (t.st === 'doing' || pd(t.d) < limite)), suite = temps.filter((t) => !du.includes(t) && !semaine.includes(t));
   const finies = T.length - ouvertes.length, cours = ouvertes.filter((t) => t.st === 'doing').length, retards = ouvertes.filter((t) => lateDays(t) > 0).length;
   const P = paiements(), dus = P.filter((p) => p.tard), { tb, ts } = totals(), argent = !S.art || T.some(voit), R = aReprendre();
   const kpi = (n, v, s, cls = '') => `<div class="kpi"><span>${n}</span><b${cls}>${v}</b><small>${s}</small></div>`, mal = (n) => (n ? ' class="mal"' : '');
@@ -41,7 +42,7 @@ export function vChantierBureau() {
   return `<div class="wpage chant">${tete(cours ? pl(cours, 'tâche') + ' en cours' : planTitle(T), cours && end(T.at(-1)) ? `<p class="lead">${planTitle(T)}.</p>` : '')}
   <div class="kpis">${kpi('Avancement', `${finies} sur ${T.length}`, finies > 1 ? 'tâches terminées' : 'tâche terminée')}${kpi('En retard', retards, retards > 1 ? 'tâches à rattraper' : retards ? 'tâche à rattraper' : 'tout est dans les temps', mal(retards))}${argent ? kpi(S.art ? 'Vos montants : payé' : 'Payé à ce jour', eur(ts), `sur ${eur(tb)} prévus`) + kpi('Paiements dus', eur(somme(dus)), dus.length ? `${pl(dus.length, 'paiement')} en retard` : 'aucun retard', mal(dus.length)) : ''}</div>
   <div class="wcols"><section class="wcard" aria-label="Tâches">
-   ${bloc('À reprendre', rep)}${bloc('En retard', tard)}${bloc('À faire cette semaine', semaine)}${bloc('Ensuite', suite.slice(0, SUITE))}
+   ${bloc('À reprendre', rep)}${bloc('En retard', tard)}${bloc('Devait commencer', du)}${bloc('À faire cette semaine', semaine)}${bloc('Ensuite', suite.slice(0, SUITE))}
    ${ouvertes.length ? '' : '<h3>Tâches</h3><p class="note">Toutes les tâches sont terminées.</p>'}
    <button class="lnk chplus" data-go="planning">${suite.length > SUITE ? `Voir les ${suite.length - SUITE} autres dans le planning` : 'Voir le planning'}</button>
   </section><section class="wcard" aria-label="Paiements et reprise">

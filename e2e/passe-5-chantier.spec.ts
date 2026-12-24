@@ -1,5 +1,5 @@
 import type { Browser, Page } from '@playwright/test';
-import { test, expect, type Compte } from './base-simulee';
+import { test, expect, MAISON, type Compte } from './base-simulee';
 import { contraste, erreurs } from './outils';
 
 // Audit de la navigation (passe 5), étape 3 sur ordinateur, NO8 : l'onglet « Chantier ».
@@ -112,4 +112,13 @@ for (const scheme of ['light', 'dark'] as const) test(`NO8 : contraste et débor
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('#sheet')!.scrollWidth <= document.querySelector('#sheet')!.clientWidth), `${w}`).toBe(true);
     for (const b of await page.locator('header nav button:visible').all()) { const r = (await b.boundingBox())!; expect(r.x, `${w}`).toBeGreaterThanOrEqual(0); expect(r.x + r.width, `${w}`).toBeLessThanOrEqual(w + 1); }
   }
+});
+
+test('NO8 : une tâche qui devait commencer le dit, comme au téléphone (NT13)', async ({ base, browser }) => {
+  const jour = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  await base.sql("update public.docs set data = data || $1::jsonb where house_id = $2 and coll = 'tasks' and id = 't-elec'", [JSON.stringify({ st: 'todo', d: jour(-10), w: 4 }), MAISON.id]);
+  const { page, errs } = await enLigne(base, browser, 'proprietaire', '#chantier');
+  const L = page1(page).locator('.wcard').first(), h = L.locator('h3', { hasText: 'Devait commencer' });
+  await expect(h).toBeVisible(); await expect(h.locator('+ *')).toContainText('Électricité du séjour');
+  expect(errs).toEqual([]);
 });
