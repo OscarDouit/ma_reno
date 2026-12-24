@@ -14,6 +14,7 @@ import { V } from './vars';
 import { wSnap, wallUnder, wallsOf } from './walls';
 import { opens } from './openings';
 import { segDist } from './geom';
+import { murVu } from './thick';
 import { roomsOf, rsides } from './state';
 
 /** Profils de poutre. b : largeur d'aile en mm selon la hauteur (tables usuelles). */
@@ -111,10 +112,10 @@ export const onBearing = o => { const w = wallUnder(o); return !!w && w.k === 'p
 export function beamWall(s){const L=beamLen(s);if(L<.05)return null;const ux=(s.b[0]-s.a[0])/L,uy=(s.b[1]-s.a[1])/L,mid=[(s.a[0]+s.b[0])/2,(s.a[1]+s.b[1])/2];
  const along=(a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);return l>.05&&Math.abs(dx/l*uy-dz/l*ux)<.05&&segDist(mid,a,b)<.12};
  const T=p=>(p[0]-s.a[0])*ux+(p[1]-s.a[1])*uy;
- const dw=wallsOf(s.lvl).find(w=>along(w.a,w.b)),sd=!dw&&roomsOf(s.lvl).filter(r=>r.type!=='exterieur').flatMap(r=>rsides(r)).filter(q=>along(q.a,q.b)).sort((p,q)=>q.L-p.L)[0];
+ const dw=wallsOf(s.lvl).find(w=>{const m=murVu(w);return along(w.a,w.b)||along(m.a,m.b)}),sd=!dw&&roomsOf(s.lvl).filter(r=>r.type!=='exterieur').flatMap(r=>rsides(r)).filter(q=>along(q.a,q.b)).sort((p,q)=>q.L-p.L)[0];
  const seg=dw?[dw.a,dw.b]:sd?[sd.a,sd.b]:null,wt=dw?(+dw.t||.07):sd?.12:0;
  const tw0=seg?Math.min(0,T(seg[0]),T(seg[1])):0,tw1=seg?Math.max(L,T(seg[0]),T(seg[1])):L;
- const ops=opens(s.lvl).filter(o=>{const t=T([o.x,o.y]),n=Math.abs((o.x-s.a[0])*uy-(o.y-s.a[1])*ux),par=o.dir==='h'?Math.abs(uy)<.05:Math.abs(ux)<.05;return par&&n<.15&&t>tw0&&t<tw1})
+ const ops=opens(s.lvl).filter(o=>{const t=T([o.x,o.y]),n=Math.abs((o.x-s.a[0])*uy-(o.y-s.a[1])*ux),par=o.dir==='h'?Math.abs(uy)<.05:Math.abs(ux)<.05;return par&&n<Math.max(.15,wt+.02)&&t>tw0&&t<tw1})
   .map(o=>{const t=T([o.x,o.y]),w=+o.w||.8;return{o,t,t0:t-w/2,t1:t+w/2,top:(+o.sill||0)+(+o.h||2),sill:+o.sill||0}});
  return{L,ux,uy,wt,tw0,tw1,ops,under:ops.filter(u=>u.t>0&&u.t<L)}}
 /** Ouvre le mur sous la poutre : un passage entre ses appuis (20 cm de chaque côté), assez bas pour passer sous elle. */

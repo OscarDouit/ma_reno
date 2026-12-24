@@ -8,8 +8,10 @@ import * as notice from './notice';
 import * as derog from './derog';
 import * as aspect from './aspect';
 import * as terrain from './site-fiche';
+import * as menuis from './menuis';
+import * as photos from './photos';
 
-for (const m of [print, dossier, cerfa, insert, notice, derog, aspect, terrain]) m.init();
+for (const m of [print, dossier, cerfa, insert, notice, derog, aspect, terrain, menuis, photos]) m.init();
 export const { vDossier } = dossier;
 export const { vPrint } = print;
 export const { vSite } = terrain;

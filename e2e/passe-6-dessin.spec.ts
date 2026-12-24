@@ -213,3 +213,24 @@ test('outil angle : le trait suivant fait l\'angle tapé avec le mur précédent
   expect(Math.abs(Math.atan2(biais[3] - biais[1], biais[2] - biais[0]) * 180 / Math.PI - 45)).toBeLessThan(.2); // vers le bas à droite : le côté du curseur
   expect(errs).toEqual([]);
 });
+
+test('arrivée sur un mur : ses deux faces et son centre se prennent, même sur un mur tracé par l\'autre face', async ({ page }) => {
+  const errs = erreurs(page);
+  await depart(page);
+  const outil = async () => { await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.click('#tools [data-tool=wall]'); await page.click('[data-wkind=porteur]'); await page.fill('[data-wthk=porteur]', '60'); await page.keyboard.press('Enter'); };
+  const point = async (x: number, y: number) => { await page.mouse.move(x, y, { steps: 3 }); await page.mouse.click(x, y); };
+  // deux murs debout ; le trait du second est sa face droite, la plus loin de l'arrivée
+  await outil(); await point(320, 600); await point(320, 350);
+  await outil(); await point(620, 250); await point(620, 600); await page.keyboard.press('x'); await page.keyboard.press('Escape');
+  const milieux = () => page.locator('#plan [data-wall]').evaluateAll((L) => L.map((g) => { const M = (document.querySelector('#plan') as SVGSVGElement).getScreenCTM()!; return +g.querySelector('line')!.getAttribute('x1')! * M.a + M.e; }).sort((a, b) => a - b));
+  await outil();
+  const m = await echelle(page), e = .3 / m, T = page.locator('#plan [data-accroche]'), cote = async () => parseFloat((await page.locator('#plan [data-cote-trait]').textContent())!.replace(',', '.'));
+  const [g, d] = await milieux(), gauche = g + e, face = d - e, autre = d + e, y = 420, libre = (face - gauche) * m * 100;
+  await page.mouse.move(gauche - 2, y); await expect(T).toContainText('Mur'); await page.mouse.click(gauche - 2, y);
+  for (const [x, nom, plus] of [[face - 12, 'Au ras du mur', 0], [face + 3, 'Au ras du mur', 0], [d, 'Centre du mur', 30], [autre - 3, 'Autre face du mur', 60], [autre + 8, 'Autre face du mur', 60]] as [number, string, number][]) {
+    await page.mouse.move(x, y, { steps: 3 }); await expect(T).toHaveText(nom); expect(Math.abs(await cote() - libre - plus)).toBeLessThan(2);
+  }
+  await page.mouse.move(face - 12, y, { steps: 3 }); await page.mouse.click(face - 12, y);
+  await expect(page.locator('#plan [data-wall]')).toHaveCount(3); await page.mouse.move(face - 80, y + 90); await expect(page.locator('#plan [data-cote-trait]')).toHaveCount(0); // arrivé : le tracé est fini
+  expect(errs).toEqual([]);
+});

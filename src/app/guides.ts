@@ -62,7 +62,7 @@ export function metreGeo(lid) {
   const band = (a, b, t) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .01) return; const n = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; for (const d of [-t / 2, 0, t / 2]) { const sg = off2(a, b, n, d); segs.push(sg); pts.push(...sg) } };
   for (const f of m.fac) if (f.q) { const [q0, q1, q2, q3] = f.q, mid = [[(q0[0] + q3[0]) / 2, (q0[1] + q3[1]) / 2], [(q1[0] + q2[0]) / 2, (q1[1] + q2[1]) / 2]]; segs.push([q0, q1], [q3, q2], mid); pts.push(q0, q1, q2, q3, ...mid) }
   for (const w of m.inner) { const [x, y] = w.sh || [0, 0]; band([w.a[0] + x, w.a[1] + y], [w.b[0] + x, w.b[1] + y], w.t) }
-  for (const w of wallsOf(lid).map(placed)) if (!m.onFac.has(w.id)) band(w.a, w.b, Math.max(+w.t || .07, .02));
+  for (const w of wallsOf(lid).map(placed)) if (!m.couv.has(w.id)) band(w.a, w.b, Math.max(+w.t || .07, .02));
   // ouvertures : les deux tableaux, d'une face du mur à l'autre
   for (const o of Object.values(C.openings || {})) if (o.lvl === lid && inState(opPh(o))) {
     const B = opBand(o), c = B ? B.o : o, t = B ? B.T : T.int || DEF.int, h = o.dir === 'h', w = +o.w || .8;
