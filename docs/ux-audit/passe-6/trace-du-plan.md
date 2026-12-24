@@ -73,7 +73,33 @@ D'après leurs aides en ligne, lues le 24 décembre 2026 ; ces applications n'on
 7. « Couper un coin » fait un mur en biais.
 8. Aucune question bloquante : deux pièces ne peuvent pas se chevaucher.
 
-La maquette fonctionne à la souris, au clavier et au doigt. Six pièces du relevé y ont été entrées avec un glisser et 65 touches, chacune à sa mesure exacte. Limites : un seul coin coupé par pièce, pas de pièce en L, un seul niveau, pas d'import de plan. Elle n'est pas dans le dépôt, car elle contient un relevé réel.
+La maquette fonctionne à la souris, au clavier et au doigt. Six pièces du relevé y ont été entrées avec un glisser et 65 touches, chacune à sa mesure exacte. Limites : un seul coin coupé par pièce, un seul niveau, pas d'import de plan. Elle n'est pas dans le dépôt, car elle contient un relevé réel.
+
+## Rien ne se perd
+
+Complété après la remarque d'Oscar : la première maquette ne montrait ni murs porteurs, ni murs sans pièce, ni épaisseurs, ni accroches.
+
+| Dans l'app aujourd'hui | Dans la nouvelle façon de dessiner |
+|---|---|
+| Mur trait par trait, cloison ou porteur | Outil Murs : glisser pour un mur seul, ou point par point ; longueur tapée puis Entrée ou une flèche. Le tracé s'arrête en touchant un mur |
+| Mur sans pièce | Il reste libre. De bord à bord, il coupe la pièce ; refermé, il fait une pièce, de n'importe quelle forme |
+| Type d'un mur déjà là | Clic sur le mur, puis Cloison ou Mur porteur (hachuré) |
+| Épaisseur | Une par mur : cloison, porteur, façade. Les mesures intérieures ne changent pas, les pièces voisines se décalent. « Pareil pour toutes les façades » |
+| Accroches | Bouts, milieux, angles de pièce et de façade, faces des murs, alignements, repères, droit et 45°. Le nom de l'accroche s'affiche ; Maj ou le bouton Accroches les coupe |
+| Place d'un mur | Vides de part et d'autre, entre faces, affichés et modifiables |
+| Déplacer un mur ou un bout | Glisser ; ce qui le touche suit |
+| Poutre, poteau | Outil Murs ; au-dessus d'une ouverture dans un porteur, un bouton pose la poutre |
+| Réunir deux pièces | Supprimer leur mur ; « Remettre le mur » revient en arrière |
+| Garder, démolir, construire | Sur chaque mur, en jaune et en rouge |
+| Modèles de portes et de fenêtres, allège, sens | Au moment de poser, puis dans la barre du bas |
+| Escalier | Outil Escalier, ou glisser dans une pièce |
+| Cote, Mètre et repères | Outil Mesurer |
+| Plusieurs éléments | Maj + clic, Maj + cadre, ou « En choisir plusieurs » au doigt |
+| Dupliquer, pièce extérieure, couper en deux | Barre de la pièce, bouton Plus |
+
+Non refait dans la maquette, à garder tel quel dans l'app : niveaux et transparence, toit et rampants, Aujourd'hui / Après travaux, décalque d'un plan, électricité, plomberie, vitrage, volets et teintes, fiche de la pièce, contrôle des règles, affichage, légende, unités, impression, 3D et visite.
+
+Restent plus simples que dans l'app : la forme libre n'a pas de mesures largeur et profondeur, et un cadre de sélection prend tout ce qu'il touche, quel que soit son sens.
 
 ## Ordre des corrections
 
