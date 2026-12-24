@@ -73,9 +73,14 @@ test('Q74 : les mots du bâtiment ont leur bulle, sans prendre le nom du champ',
   await page.locator('#plan [data-open=o-ex0]').waitFor({ state: 'attached' });
   const o = (await page.locator('#plan [data-open=o-ex0]').boundingBox())!;
   await page.mouse.click(o.x + o.width / 2, o.y + o.height / 2);
-  for (const k of ['allege', 'vantail', 'menuiserie', 'petitsbois']) await expect(page.locator(`#sc [data-tip=${k}]`)).toBeVisible();
+  // réglages rangés dans le menu du plan, un bloc ouvert à la fois
+  const bulle = (k: string) => page.locator(`#fmenu [data-tip=${k}]`);
+  await expect(bulle('allege')).toBeVisible();
+  await page.click('#fmenu [data-fmd=modele] summary'); await expect(bulle('vantail')).toBeVisible();
+  await page.click('#fmenu [data-fmd=fini] summary'); for (const k of ['menuiserie', 'petitsbois']) await expect(bulle(k)).toBeVisible();
   await expect(page.getByLabel(/^Allège/)).toHaveAttribute('data-of', 'sill');
-  await page.locator('#sc [data-tip=allege]').click();
+  await bulle('allege').scrollIntoViewIfNeeded(); await page.waitForTimeout(200); // la bulle se ferme quand la page défile
+  await bulle('allege').click();
   await expect(page.locator('#tippop')).toContainText('entre le sol et le bas d\'une fenêtre');
   await page.locator('#tippop [data-go=gloss]').click();
   for (const m of ['Allège', 'Vantail', 'Petits bois', 'Porte à galandage', 'Rampant', 'Faîtage', 'Égout', 'Rive', 'Giron', 'Menuiserie', 'Situation de travaux', 'Réserves', 'RGE'])

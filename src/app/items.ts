@@ -4,12 +4,11 @@
    rot : 0 = monte vers la droite, 90 = vers le bas du plan, 180 = vers la gauche, 270 = vers le haut.
    L'escalier monte du niveau où il est posé jusqu'au niveau du dessus ; son arrivée (trémie) est dessinée
    en pointillés au plan de ce niveau-là. */
-import { pillL } from './phase';
 import { inState, isStr, keepAsDemol, sPh } from './phase';
 import { back, renderAll, sheet } from './panels';
 import { commit, del, moved, put, toast } from './save';
 import { beamRule } from './rules';
-import { $, C, S, axSides, elevs, esc, fromU, levels, lvlName, mm, r3, roomsOf, toU, uid, unit, ust } from './state';
+import { $, C, S, axSides, elevs, esc, fromU, levels, lvlName, mm, r3, roomsOf, uid } from './state';
 import { drawPlan } from './plan';
 import { toolsUI } from './tools';
 import { V } from './vars';
@@ -127,19 +126,12 @@ export function iDragMove(d, p, u) {
 }
 export function iDragEnd(d) { const s = C.items[d.id], no = s && d.moved && s.kind === 'poutre' && beamRule(d.r); if (no) { toast(no, false); renderAll(); return } if (s && d.moved && JSON.stringify(d.r) !== JSON.stringify(s)) commit(`${nm(s)} déplacé${s.kind === 'poutre' && !/^IP|^HE/.test(nm(s)) ? 'e' : ''}`, () => put('items', isStruct(s) ? d.r : { ...s, x: d.r.x, y: d.r.y })); else renderAll() }
 
-const ARW = { 270: ['↑', 'vers le haut du plan'], 0: ['→', 'vers la droite'], 90: ['↓', 'vers le bas du plan'], 180: ['←', 'vers la gauche'] };
 export function vItem(s) {
   if (isStruct(s)) return vStruct(s);
   const g = stairOf(s), up = lvlAbove(s.lvl), cm = v => Math.round(v * 100);
   return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · élément</p><h2>Escalier</h2>
   <p class="lead">${up ? `Monte au niveau « ${esc(up.n)} »` : 'Pas de niveau au-dessus : il monte sous le plafond'} · ${g.n} marches de ${cm(g.sh)} cm</p>
-  <div class="pills">${pillL('Sens de montée', 'irot', [270, 0, 90, 180].map(r => [String(r), ARW[r][0] + ' Monte ' + ARW[r][1]]), String(g.rot))}</div>
-  <div class="fg">
-   <label>Largeur<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.4)}" max="${toU(3)}" inputmode="decimal" data-if="w" value="${toU(g.fw)}"><i>${unit()}</i></span></label>
-   <label>Longueur au sol<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.5)}" max="${toU(12)}" inputmode="decimal" data-if="l" value="${toU(g.L)}"><i>${unit()}</i></span></label>
-  </div>
-  <p class="note">Giron${tip('giron')} (profondeur d'une marche) : ${cm(g.td)} cm.${g.td < .21 ? ' C\'est court : un escalier confortable a des marches de 24 à 28 cm, allongez-le si la place le permet.' : ''} Glissez l'escalier pour le déplacer : il se colle aux murs. La touche R le fait tourner.${up ? ` Son arrivée est dessinée en pointillés sur le plan du niveau « ${esc(up.n)} ».` : ''}</p>
-  <button class="del" data-idel="${esc(s.id)}">Supprimer cet escalier</button>`;
+  <p class="note">Giron${tip('giron')} (profondeur d'une marche) : ${cm(g.td)} cm.${g.td < .21 ? ' C\'est court : un escalier confortable a des marches de 24 à 28 cm, allongez-le si la place le permet.' : ''} Glissez l'escalier pour le déplacer : il se colle aux murs. La touche R le fait tourner.${up ? ` Son arrivée est dessinée en pointillés sur le plan du niveau « ${esc(up.n)} ».` : ''}</p>`;
 }
 
 export function init() {

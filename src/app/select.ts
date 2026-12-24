@@ -6,11 +6,10 @@
    - de droite à gauche : tout ce que le cadre touche.
    La sélection (S.multi) se supprime d'un coup (Suppr ou bouton de la fiche). */
 import { show } from './display';
-import { PH_O, PH_R, PH_S, PH_W, inState, isStr, keepAsDemol, opPh, pillL, sPh, wPh } from './phase';
+import { inState, isStr, keepAsDemol, opPh } from './phase';
 import { commit, del, put } from './save';
-import { C, S, esc, fromU, lvlName, rpts, roomsOf, toU, unit, ust } from './state';
-import { OCOL, OGLZ, OK, OMAT, OSHUT, defCol } from './openings';
-import { TYPES } from './ref';
+import { C, S, esc, fromU, lvlName, rpts, roomsOf, toU, unit } from './state';
+import { OK, defCol } from './openings';
 import { WT } from './walls';
 import { wallKindRule } from './rules';
 import { structName } from './struct';
@@ -105,44 +104,23 @@ export function multiBar() {
 }
 
 // ------------------------------------------------------------------ fiche de la sélection
-const KN = { rooms: ['pièce', 'pièces'], walls: ['mur', 'murs'], openings: ['porte ou fenêtre', 'portes ou fenêtres'], items: ['escalier ou structure', 'escaliers ou structures'], guides: ['repère', 'repères'], dims: ['cote', 'cotes'] };
-const coll = k => ({ rooms: C.rooms, walls: C.walls, openings: C.openings, items: C.items }[k] || {});
-/** Valeur commune d'un champ ('*' si différentes). */
-const same = (L, f) => { const v = new Set(L.map(f)); return v.size === 1 ? [...v][0] : '*' };
-const P = (lab, key, opts, cur) => pillL(lab, 'fset', [...(cur === '*' ? [['ms:' + key + ':*', 'Différents']] : []), ...opts.map(([v, n, h]) => ['ms:' + key + ':' + v, n, h])], 'ms:' + key + ':' + cur);
-const num = (lab, key, L, f) => { const v = same(L, f); return `<label>${lab}<span class="uin"><input class="f" type="number" step="${ust()}" inputmode="decimal" data-ms="${key}" value="${v === '*' ? '' : toU(v)}" placeholder="${v === '*' ? 'Différentes' : ''}"><i>${unit()}</i></span></label>` };
+export const KN = { rooms: ['pièce', 'pièces'], walls: ['mur', 'murs'], openings: ['porte ou fenêtre', 'portes ou fenêtres'], items: ['escalier ou structure', 'escaliers ou structures'], guides: ['repère', 'repères'], dims: ['cote', 'cotes'] };
+export const coll = k => ({ rooms: C.rooms, walls: C.walls, openings: C.openings, items: C.items }[k] || {});
 const opName = o => `${(OK[o.kind] || OK.porte).n} ${Math.round((+o.w || .8) * 100)} × ${Math.round((+o.h || 2) * 100)}`;
 const elName = (k, x) => k === 'rooms' ? x.n || 'Pièce' : k === 'openings' ? opName(x) : k === 'walls' ? `${(WT[x.k] || WT.cloison).n} ${toU(Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]))} ${unit()}` : (() => { try { return structName(x) } catch (e) { return x.kind || 'Élément' } })();
-
-function secOpen(L) {
-  const glass = L.some(o => (OK[o.kind] || {}).glass), ext = L.some(o => (OK[o.kind] || {}).ext), sh = L.some(o => ['battants', 'persiennes', 'roulants'].includes(o.shut));
-  const cols = OCOL.map(([c, n, h]) => [c, n + (/^\d/.test(c) ? ' · RAL ' + c : ''), h]);
-  return `<div class="pills">${P('État', 'openings.ph', Object.entries(PH_O), same(L, o => opPh(o)))}${P('Menuiserie', 'openings.mat', Object.entries(OMAT), same(L, o => o.mat || ''))}
-  ${glass ? P('Vitrage', 'openings.glz', Object.entries(OGLZ), same(L, o => o.glz || '')) : ''}${ext ? P('Volets', 'openings.shut', Object.entries(OSHUT), same(L, o => o.shut || '')) : ''}
-  ${P('Teinte', 'openings.col', [['', 'Selon le matériau'], ...cols], same(L, o => o.col || ''))}${sh ? P('Teinte des volets', 'openings.colV', [['', 'Comme la menuiserie'], ...cols], same(L, o => o.colV || '')) : ''}
-  ${glass ? P('Petits bois', 'openings.pb', [['0', 'Aucun'], ['1', '1 traverse'], ['2', '2 traverses'], ['3', '3 traverses']], same(L, o => String(+o.pb || 0))) : ''}</div>
-  <div class="fg">${num('Largeur', 'openings.w', L, o => +o.w || .8)}${num('Hauteur', 'openings.h', L, o => +o.h || 2)}${glass ? num('Allège', 'openings.sill', L, o => +o.sill || 0) : ''}</div>`;
-}
-const secRoom = L => `<div class="pills">${P('Type', 'rooms.type', Object.entries(TYPES).map(([k, t]) => [k, t.n, t.c]), same(L, r => r.type || 'autre'))}${P('État', 'rooms.ph', Object.entries(PH_R), same(L, r => r.ph || 'garde'))}</div>`;
-const secWall = L => `<div class="pills">${P('Type', 'walls.k', Object.entries(WT).map(([k, w]) => [k, w.n]), same(L, w => w.k || 'cloison'))}${P('État', 'walls.ph', Object.entries(PH_W), same(L, w => wPh(w)))}</div><div class="fg">${num('Épaisseur', 'walls.t', L, w => +w.t || WT[w.k || 'cloison'].t)}</div>`;
-const secItem = L => { const st = L.filter(isStr); return st.length ? `<div class="pills">${P('État', 'items.ph', Object.entries(PH_S), same(st, s => sPh(s)))}</div>` : '' };
 
 export function vMulti() {
   const M = S.multi; if (!M) return '';
   const n = multiCount(M), kinds = Object.keys(KN).filter(k => M[k].length), ro = S.ro;
   const sec = k => {
     const L = M[k].map(id => coll(k)[id]).filter(Boolean), c = M[k].length;
-    const body = ro ? '' : k === 'openings' ? secOpen(L) : k === 'rooms' ? secRoom(L) : k === 'walls' ? secWall(L) : k === 'items' ? secItem(L) : '';
     const list = ['guides', 'dims'].includes(k) ? '' : `<ul class="mlist">${L.map(x => `<li><button class="lnk" data-mopen="${k}:${esc(x.id)}">${esc(elName(k, x))}</button>${ro ? '' : `<button class="ic mx" data-mrem="${k}:${esc(x.id)}" title="Retirer de la sélection" aria-label="Retirer de la sélection">×</button>`}</li>`).join('')}</ul>`;
-    return `<section class="msec"><div class="msh"><b>${c} ${c > 1 ? KN[k][1] : KN[k][0]}</b>${kinds.length > 1 ? `<button class="lnk" data-monly="${k}">Ne garder que ce groupe</button>` : ''}</div>
-    ${body ? `<p class="ntl">${c > 1 ? 'Modifier ensemble' : 'Modifier'}</p>${body}` : ''}${list}</section>`;
+    return `<section class="msec"><div class="msh"><b>${c} ${c > 1 ? KN[k][1] : KN[k][0]}</b>${kinds.length > 1 ? `<button class="lnk" data-monly="${k}">Ne garder que ce groupe</button>` : ''}</div>${list}</section>`;
   };
   return `<button class="back" data-back><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>Plan</button>
   <p class="kick">${esc(lvlName(S.v.lvl || S.lvl))} · sélection</p><h2>${n} élément${n > 1 ? 's' : ''}</h2>
-  ${ro ? '' : `<div class="mbar">${S.mpick ? '<button class="b s p" data-mpickoff>Terminer l\'ajout</button><span class="note" style="margin:0">Touchez d\'autres éléments pour les ajouter ou les retirer.</span>' : '<button class="b s" data-mpick>Ajouter d\'autres éléments</button>'}</div>`}
   ${kinds.map(sec).join('')}
-  <p class="note">Un réglage choisi ici s'applique à tous les éléments du groupe ; « Différents » signale des valeurs qui ne sont pas les mêmes. Touchez un nom pour régler cet élément seul. Maj, Ctrl ou ⌘ + clic : ajouter ou retirer ; glisser un cadre : de gauche à droite, ce qui est entièrement dedans, de droite à gauche, tout ce qu'il touche. Suppr pour tout effacer, Échap pour désélectionner.</p>
-  ${ro ? '' : '<button class="del" data-mdel>Supprimer la sélection</button>'}`;
+  <p class="note">Touchez un nom pour régler cet élément seul. Maj, Ctrl ou ⌘ + clic : ajouter ou retirer ; glisser un cadre : de gauche à droite, ce qui est entièrement dedans, de droite à gauche, tout ce qu'il touche. Suppr pour tout effacer, Échap pour désélectionner.</p>`;
 }
 
 /** Applique un réglage à tous les éléments du groupe (une seule annulation). */

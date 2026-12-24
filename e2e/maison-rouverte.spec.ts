@@ -79,7 +79,7 @@ test('souris : « Coller contre » garde les dimensions, un seul Ctrl+Z remet to
   const errs = erreurs(page);
   await troisPieces(page);
   await choisir(page, 'Chambre');
-  const dims = () => page.locator('#sc [data-rf=w], #sc [data-rf=d]').evaluateAll((L) => L.map((i: any) => i.value));
+  const dims = () => page.locator('#fmenu [data-rf=w], #fmenu [data-rf=d]').evaluateAll((L) => L.map((i: any) => i.value));
   const avant = await dims(); expect(avant.length).toBe(2);
   const a = await boite(page, 'Chambre'), [x, y] = centre(a);
   await glisser(page, x, y, x, y - 45);

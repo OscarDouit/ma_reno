@@ -1,19 +1,19 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { wfBlock, wfHist } from './wf';
-import { PH_O, Q_O, inState, newPh, opPh, phRow, pill, pillL, wPh } from './phase';
-import { back, pl } from './panels';
+import { PH_O, Q_O, inState, newPh, opPh, phRow, wPh } from './phase';
+import { back } from './panels';
 import { commit, put, toast } from './save';
 import { box, mat, rbox } from './scene3d';
 import { netPts } from './thick';
 import { inPoly } from './geom';
-import { $, C, S, axSides, esc, lvlName, r3, roomsOf, toU, uid, unit, ust } from './state';
+import { $, C, S, axSides, esc, lvlName, r3, roomsOf, uid } from './state';
 import { V } from './vars';
 import { WT, wallUnder } from './walls';
 import { onBearing } from './struct';
-import { beamBtns, beamOverOf, issueBox, opAt, openWarn, whyNot } from './rules';
+import { beamOverOf, issueBox, opAt, openWarn, whyNot } from './rules';
 import { guideCuts } from './guides';
-import { champTip, tip } from './gloss';
+import { tip } from './gloss';
 
 // ouverture : {id,lvl,kind,dir:'h'|'v',x,y (milieu, sur la ligne du mur),w,h,sill,hinge:0|1,side:1|-1,cond,notes}
 // Catalogue. t : outil qui la pose (porte / fenêtre) ; sym : dessin sur le plan ; cat : nom dans les résumés ;
@@ -48,7 +48,6 @@ export const defCol=o=>o.mat==='bois'||(!o.mat&&o.kind==='entree')?'bois':o.mat=
 export const colHex=c=>(OCOL.find(x=>x[0]===c)||[])[2]||(/^#/.test(c||'')?c:'#d8d8d4');
 export const opCol=o=>o.col||defCol(o);
 export const shutCol=o=>o.colV||opCol(o);
-const colPill=(lab,k,cur,none)=>pillL(lab,'fset',[['of:'+k+':',none],...OCOL.map(([c,n,h])=>['of:'+k+':'+c,n+(/^\d/.test(c)?' · RAL '+c:''),h])],'of:'+k+':'+(cur||''));
 export const opens=lid=>Object.values(C.openings).filter(o=>o.lvl===lid&&inState(opPh(o)));
 // mur le plus proche d'un point : bords des pièces (hors terrasses)
 export function nearWall(p,w,lid=S.lvl,thr){thr=thr||Math.max(.35,18*V.vbP[2]/Math.max(1,$('#stage').clientWidth));let best=null;
@@ -132,37 +131,12 @@ export function setDist(o,g,which,v){const w=g.w;let c;
  c=r3(c);return o.dir==='h'?{...o,x:c}:{...o,y:c}}
 // poussant gauche : en poussant la porte, les paumelles sont à gauche
 export const pushLeft=o=>{const s=o.side||1,hg=o.hinge?1:-1;return o.dir==='h'?hg*s>0:-hg*s>0};
-export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.sym==='glass'||+o.sill>0,G=opGeo(o,S.oview);
+/** Volet de droite : ce qui est prévu, l'avancement, les notes. Les réglages de dessin sont dans le menu flottant (menu-plan.ts). */
+export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.sym==='glass'||+o.sill>0;
  return`${back('Plan')}<p class="kick">${esc(lvlName(o.lvl))} · ${esc(opWhere(o))}</p><h2>${esc(K.n)}</h2>${issueBox('open',o.id)}
  ${phBlock(o)}
- <div class="pills okp"><span class="oki" aria-hidden="true">${opIcon(o.kind)}</span>${pillL('Type'+(o.kind==='galandage'?tip('galandage'):K.t==='win'?tip('vantail'):''),'okind',['door','win'].flatMap(t=>[{g:t==='door'?'Portes':'Fenêtres et vitrages'},...Object.entries(OK).filter(([,x])=>x.t===t).map(([k,x])=>[k,esc(x.n)])]),o.kind)}</div>
- <div class="fg f4">
-  <label>Largeur<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.3)}" inputmode="decimal" data-of="w" value="${toU(o.w)}"><i>${unit()}</i></span></label>
-  <label>Hauteur<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.3)}" inputmode="decimal" data-of="h" value="${toU(o.h)}"><i>${unit()}</i></span></label>
-  ${win?champTip('allege',`<label>Allège<span class="uin"><input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-of="sill" value="${toU(o.sill||0)}"><i>${unit()}</i></span></label>`):''}
-  ${G?'':`<label>Position<span class="uin"><input class="f" type="number" step="${ust()}" inputmode="decimal" data-of="pos" value="${toU(o.dir==='h'?o.x:o.y)}"><i>${unit()}</i></span></label>`}
- </div>
- ${G?`<p class="note" style="margin:18px 0 0;font-weight:600;color:var(--ink)">Position sur le mur <span style="font-weight:400;color:var(--mute)">· vue depuis ${esc(G.r.n)}, face au mur</span></p>
- <div class="fg" style="margin-top:8px"><label>À gauche<span class="uin"><input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-of="dl" value="${toU(G.dL)}"><i>${unit()}</i></span></label><label>À droite<span class="uin"><input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-of="dr" value="${toU(G.dR)}"><i>${unit()}</i></span></label></div>
- <div class="pw" style="margin-top:8px;flex-wrap:wrap"><button class="pbtn" data-ocorner="l" title="Contre le mur de gauche" aria-label="Contre le mur de gauche">⇤</button><button class="pbtn" data-ocenter title="Centrer sur le mur" aria-label="Centrer sur le mur">↔</button><button class="pbtn" data-ocorner="r" title="Contre le mur de droite" aria-label="Contre le mur de droite">⇥</button>${G.other?`<button class="b s" style="margin:0 0 0 6px;flex:1" data-oview="${esc(G.other.id)}">Voir depuis ${esc(G.other.n)}</button>`:''}</div>`:''}
- ${K.swing||K.hinge?(()=>{const rs=G?G.rooms:[],
-   to=s=>{const r=rs.find(x=>wallSide(o,x).n===s);return r?r.n:rs.length?'l\'extérieur':(s>0?'un côté':'l\'autre côté')};
-   const sl=K.sym==='slide'||K.sym==='pocket';
-   return`<div class="pills">${K.swing?pillL(sl?'Coulisse côté':'S\'ouvre vers','oside',[1,-1].map(s=>[String(s),esc(to(s))]),String(o.side||1)):''}
-   ${sl?pillL('Se range','ohinge',[['0','D\'un côté'],['1','De l\'autre']],o.hinge?'1':'0'):''}
-   ${K.door&&K.hinge?`<div class="pl" title="Poussant gauche : en poussant la porte, ses gonds sont à votre gauche."><span>Gonds</span>${pill('opush',[['l','Poussant gauche'],['r','Poussant droit']],pushLeft(o)?'l':'r')}</div>`:''}</div>`})():''}
- <div class="pills">${K.bare?'':pillL('Menuiserie'+tip('menuiserie'),'fset',Object.entries(OMAT).map(([k,v])=>['of:mat:'+k,v]),'of:mat:'+(o.mat||''))}
- ${K.glass?pillL('Vitrage','fset',Object.entries(OGLZ).map(([k,v])=>['of:glz:'+k,v]),'of:glz:'+(o.glz||'')):''}
- ${K.glass&&!['verriere','baie','oeil'].includes(o.kind)?pillL('Petits bois'+tip('petitsbois'),'fset',[['of:pb:0','Aucun'],['of:pb:1','1 traverse'],['of:pb:2','2 traverses'],['of:pb:3','3 traverses']],'of:pb:'+(+o.pb||0)):''}
- ${K.ext&&!K.bare?pillL('Volets','fset',Object.entries(OSHUT).map(([k,v])=>['of:shut:'+k,v]),'of:shut:'+(o.shut||'')):''}
- ${K.bare?'':colPill('Teinte','col',o.col,'Selon le matériau ('+(OCOL.find(x=>x[0]===defCol(o))||[])[1]+')')}
- ${K.ext&&['battants','persiennes','roulants'].includes(o.shut)?colPill('Teinte des volets','colV',o.colV,'Comme la menuiserie'):''}</div>
-
- <div class="fg">
- <label class="full">Notes<textarea class="f" data-of="notes" placeholder="${K.bare?'Encadrement en pierre, linteau bois, barreaux…':win?'Simple vitrage bois, volets battants, à motoriser…':'Porte isoplane, serrure 3 points, à décaler…'}">${esc(o.notes||'')}</textarea></label></div>
- <div class="row2" style="margin-top:12px"><button class="b s" data-odup="${esc(o.id)}">Dupliquer</button>${(()=>{const bm=beamOverOf(o);const nm=bm&&(bm.p==='beton'?'le linteau':bm.p==='bois'?'la poutre':"l'IPN");return bm?`<button class="b s" data-iview="${esc(bm.id)}">Voir ${nm}</button>${S.ro?'':`<button class="b s" data-idel="${esc(bm.id)}">Supprimer ${nm}</button>`}`:''})()}</div>${!beamOverOf(o)&&opPh(o)==='neuf'&&(onBearing(o)||openWarn(o))&&!S.ro&&!issueBox('open',o.id).includes('data-ipnover')?beamBtns(o.id,'b s'):''}
  ${opPh(o)!=='neuf'&&!beamOverOf(o)?'':openWarn(o)?`<p class="note" style="color:var(--ink)"><b>Structure :</b> ${esc(openWarn(o))}</p>`:onBearing(o)?'<p class="note">Ouverture dans un mur porteur : il faut un linteau (porte, petite fenêtre) ou un IPN / une poutre (grande ouverture) au-dessus, dimensionné par un maçon ou un bureau d\'études.</p>':''}
- <button class="del" data-odel="${esc(o.id)}">Supprimer ${K.cat==='passage'?'ce passage':K.bare?'cette ouverture':K.t==='door'?'cette porte':'cette fenêtre'}</button>
+ <div class="fg"><label class="full">Notes<textarea class="f" data-of="notes" placeholder="${K.bare?'Encadrement en pierre, linteau bois, barreaux…':win?'Simple vitrage bois, volets battants, à motoriser…':'Porte isoplane, serrure 3 points, à décaler…'}">${esc(o.notes||'')}</textarea></label></div>
  <p class="note">Glissez l'ouverture le long des murs pour la déplacer ; les flèches la décalent de 1 cm (Maj : 10 cm).</p>${wfHist(o)}`}
 // 3D : mur découpé autour des ouvertures
 /** h0 : ne construire que la partie du mur au-dessus de h0 (haut de mur montré en transparence, vue détaillée). */

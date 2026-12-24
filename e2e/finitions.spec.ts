@@ -134,9 +134,11 @@ test('ouverture sans fenêtre : un trou dans le mur, sans menuiserie ni vitrage'
   await page.click('#tools [data-tool=select]');
   await page.locator('#plan [data-open]').first().click();
   await expect(page.locator('#sc')).toContainText('Ouverture sans fenêtre');
-  await expect(page.locator('#sc')).not.toContainText('Vitrage');
-  await expect(page.locator('#sc')).not.toContainText('Menuiserie');
-  await expect(page.locator('#sc [data-odel]')).toContainText('cette ouverture');
+  for (const ou of ['#sc', '#fmenu']) {
+    await expect(page.locator(ou)).not.toContainText('Vitrage');
+    await expect(page.locator(ou)).not.toContainText('Menuiserie');
+  }
+  await expect(page.locator('#fmenu [data-odel]')).toContainText('cette ouverture');
   await page.click('nav [data-go=maison]');
   await page.locator('canvas').first().waitFor();
   await page.waitForTimeout(800);
