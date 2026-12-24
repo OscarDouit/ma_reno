@@ -248,8 +248,8 @@ test.describe("NO12 : sortir de l'exemple", () => {
     await expect(page.locator('.exb .b')).toHaveText('Mes maisons');
     await page.goto(base.url); await expect(page.locator('#bname')).toHaveText(MAISON.nom);
     await page.goto('/?m=exemple');
-    await page.locator('.exb .b').evaluate((b) => { b.textContent = 'Revenir à « Chez nous »'; }); // un nom courant tient en entier
-    expect(await page.locator('.exb .b').evaluate((b) => b.scrollWidth <= b.clientWidth)).toBe(true);
+    // un nom courant tient en entier (changé et mesuré d'un coup : le panneau peut se redessiner entre deux appels)
+    expect(await page.locator('.exb .b').evaluate((b) => { b.textContent = 'Revenir à « Chez nous »'; return b.scrollWidth <= b.clientWidth; })).toBe(true);
     await page.locator('.exb .b').click();
     await expect(page.locator('#bname')).toHaveText(MAISON.nom);
   });
