@@ -2,8 +2,7 @@
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { hintBox } from './hint';
 import { kbHint } from './kbpose';
-import { walkBar } from './walk';
-import { precharger3 } from './trois';
+import { WK, precharger3 } from './trois';
 import { exitRoof, roofBtn, roofDock, roofHint, roofOkp } from './roofui';
 import { dispUI, show } from './display';
 import { phase } from './phase';
@@ -168,7 +167,7 @@ function drawTools(){
   if(!S.phone&&Object.keys(C.rooms).length)t.insertAdjacentHTML('beforeend',`<div class="tz-zoom tz-v3"><div class="grp vert" role="group" aria-label="Tourner et zoomer la maison 3D"><button data-v3d="left" aria-label="Tourner la vue vers la gauche" title="Tourner vers la gauche (←)">${ROT(1)}</button><button data-v3d="right" aria-label="Tourner la vue vers la droite" title="Tourner vers la droite (→)">${ROT(-1)}</button><button data-v3d="in" aria-label="Zoomer" title="Zoomer (+)">+</button><button data-v3d="fit" aria-label="Voir toute la maison" title="Voir toute la maison (Origine)" class="zfit">Tout</button><button data-v3d="out" aria-label="Dézoomer" title="Dézoomer (−)">−</button></div></div>`);
   // les boutons de la vue restent au-dessus de la légende, même sur deux lignes
   {const z=t.querySelector('.tz-v3'),lg=t.querySelector('.lgb');if(z&&lg)z.style.bottom=t.getBoundingClientRect().bottom-lg.getBoundingClientRect().top+10+'px'}
-  if(S.walk)t.innerHTML=walkBar();
+  if(S.walk)t.innerHTML=WK.walkBar();
   $('#hint').innerHTML='';
   // la liste dépliée ne doit pas sortir de la vue : on la limite à la place au-dessus de la barre (elle défile au-delà)
   const lp=t.querySelector('.lgp');if(lp){const top=t.getBoundingClientRect().top,b=lp.parentElement.getBoundingClientRect().top;lp.style.maxHeight=Math.max(120,b-top-18)+'px'}

@@ -12,3 +12,4 @@ export { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLigh
 // le dessin de la maquette et de ses matériaux ne sert qu'avec three.js
 export * as MQ from './maquette';
 export * as TX from './tex';
+export * as WK from './walk';
