@@ -151,6 +151,9 @@ test('NT6 : le propriétaire corrige une dépense, joint le ticket, le revoit, a
   expect(t.pay[0]).toMatchObject({ id: 'p-acompte', n: 'Acompte signé', m: 1620.5, p: true, pd: '2026-12-01' });
   expect(t.s).toBe(1620.5);
   expect(t.pay[1]).toEqual(ELEC.pay[1]);
+  // le ticket se revoit
+  const [vu] = await Promise.all([page.waitForEvent('popup'), page.locator('.ptick .ppic').tap()]);
+  await vu.close();
   // de la dépense à sa tâche, et retour
   await page.locator('.pli[data-pgo=ptask]').tap();
   await expect(titre(page)).toHaveText('Électricité du séjour');
@@ -325,5 +328,20 @@ test('l\'exemple au téléphone : une dépense s\'ouvre et mène à sa tâche', 
   await expect(page.locator('.pmont')).toBeVisible();
   await page.locator('.pli[data-pgo=ptask]').tap();
   await expect(page.locator('.pseg')).toBeVisible();
+  expect(errs).toEqual([]);
+});
+
+test('la page d\'administration, chargée à part, liste et invite toujours', async ({ base, browser }) => {
+  const page = await (await base.contexte(browser, 'proprietaire')).newPage(), errs = erreurs(page), envois: unknown[] = [];
+  await page.route('**/api/invite*', async (route) => {
+    const r = route.request();
+    if (r.method() === 'POST') { envois.push(r.postDataJSON()); return route.fulfill({ json: {} }); }
+    return route.fulfill({ json: { admin: true, me: 'x', users: [{ id: 'u1', email: 'nouveau@exemple.fr', name: '', admin: false, status: 'invited', invited_at: '2026-12-01T10:00:00Z', last_sign_in_at: null, houses: 0, shared: 0 }] } });
+  });
+  await page.goto('/?admin');
+  await expect(page.locator('.urow')).toContainText('nouveau@exemple.fr');
+  await page.fill('.hinv [name=email]', 'autre@exemple.fr'); await page.click('.hinv [type=submit]');
+  await expect(page.locator('.hadm .imsg').first()).toHaveText('Invitation envoyée à autre@exemple.fr.');
+  expect(envois).toEqual([{ email: 'autre@exemple.fr' }]);
   expect(errs).toEqual([]);
 });

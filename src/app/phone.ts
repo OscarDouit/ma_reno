@@ -11,7 +11,7 @@
 import { $, C, S, end, esc, eur, fd, fromU, levels, lvlName, meta, pd, roomIn, tasks, toU, uid, unit, ymd } from './state';
 import { DAY, LOTS, STL, TODAY, TYPES } from './ref';
 import { commit, hideToast, put, toast, downloadCopy } from './save';
-import { dropFiles, prepare, savePay, sync, withPast } from './pay';
+import { prepare, savePay, withPast } from './pay';
 import { moe, roT, voit } from './droits';
 import { secret } from './montants-artisan';
 import { area } from './derive';
@@ -26,8 +26,6 @@ import { DK, NET, PL, dIcon, dList } from './plomb';
 import { liste } from './liste';
 import { setTheme, theme } from './hmenu';
 import { lienTache } from './lien-tache';
-import { fr } from './typo';
-import { V } from './vars';
 import { lateDays } from './etat';
 /** Le code QR se dessine quand on l'ouvre (qr.ts, chargé à ce moment). */
 document.addEventListener('toggle', (e) => { const b = e.target.matches?.('.pqr[open]') && e.target.querySelector('.pqrc'); if (b && !b.innerHTML) import('./qr').then((m) => { b.innerHTML = m.qrSvg(houseLink()); }, () => { b.textContent = 'Le code ne s\'affiche pas. Vérifiez votre connexion, puis réessayez.'; }); }, true);
@@ -60,7 +58,7 @@ const open = (t) => t.st !== 'done';
 const byStart = (a, b) => pd(a.d) - pd(b.d);
 const late = () => tasks().flatMap((t) => (t.pay || []).filter((x) => !x.p && x.d && pd(x.d) < TODAY).map((x) => ({ t, x })));
 const mFmt = (n) => (+n).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' m';
-const lotDot = (t) => `<i class="pdot" style="--c:${(LOTS[t.lot] || LOTS.autre).c}"></i>`;
+export const lotDot = (t) => `<i class="pdot" style="--c:${(LOTS[t.lot] || LOTS.autre).c}"></i>`;
 /** Avancement d'une tâche : inactif pour le lecteur seulement, l'artisan le met à jour (audit passe 4, Q5). */
 const stRo = () => (roT() && !S.art ? ' disabled' : '');
 
@@ -114,7 +112,7 @@ function reculerOuParent() {
 // ------------------------------------------------------------------ vues
 /** Fil d'Ariane qui nomme l'écran d'où l'on vient ; `def` si la page s'est ouverte ici. */
 const ECRANS = { chantier: 'Chantier', ptasks: 'Tâches', planning: 'Tâches', pdep: 'Dépenses' };
-function fil(page, def) {
+export function fil(page, def) {
   const p = dOu();
   let b = `<button data-pgo="${def}">${ECRANS[def]}</button>`;
   if (p?.mode === '3d') b = `<button data-pret>${esc(C.rooms[p.id]?.n || 'Maison 3D')}</button>`;
@@ -125,12 +123,13 @@ function fil(page, def) {
 }
 /** Quand, en toutes lettres : ce qui devait commencer le dit (audit passe 5, NT13). */
 function quand(t) {
-  if (!t.d || t.st === 'done') return '';
+  const st = secOf(t); // gardé tel quel tant que la ligne reste en place
+  if (!t.d || st === 'done') return '';
   if (t.st === 'doing') return 'fin prévue ' + fd(end(t));
   return pd(t.d) < TODAY ? 'devait commencer le ' + fd(pd(t.d)) : pd(t.d) === TODAY ? "commence aujourd'hui" : 'à partir du ' + fd(pd(t.d));
 }
 /** « C'est commencé » : à partir du jour prévu, pour qui peut changer l'avancement. */
-const commencer = (t) => (t.st === 'todo' && t.d && pd(t.d) <= TODAY && !stRo() ? `<button class="b s pcomm" data-pcomm="${esc(t.id)}" aria-label="C'est commencé : ${esc(t.t || 'Tâche')}">C'est commencé</button>` : '');
+const commencer = (t) => (t.st !== 'doing' && secOf(t) === 'todo' && t.d && pd(t.d) <= TODAY && !stRo() ? `<button class="b s pcomm"${t.st === 'done' ? ' style="visibility:hidden"' : ''} data-pcomm="${esc(t.id)}" aria-label="C'est commencé : ${esc(t.t || 'Tâche')}">C'est commencé</button>` : '');
 function row(t, opts = {}) {
   const ph = (t.pics || []).length, done = t.st === 'done', lj = lateDays(t);
   return `<div class="ptr${done ? ' done' : ''}"><button class="pchk" data-pchk="${esc(t.id)}" aria-pressed="${done}" aria-label="${done ? 'Rouvrir' : 'Marquer terminée'} : ${esc(t.t)}"${stRo()}>${done ? '✓' : ''}</button>
@@ -219,9 +218,8 @@ function vTask(id) {
 }
 // ------------------------------------------------------------------ dépenses : liste entière et fiche (audit passe 5, NT6)
 const tout = new Set(); // listes dépliées : « dep », ou l'identifiant d'une tâche
-const jourLong = (s) => fd(pd(s), { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ');
 /** Au centime près : eur() arrondit les grands montants. */
-const exact = (n) => (Math.round(n * 100) % 100 ? n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : eur(n));
+export const exact = (n) => (Math.round(n * 100) % 100 ? n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : eur(n));
 const parDate = (a, b) => (b.x.pd || '').localeCompare(a.x.pd || '');
 /** Dépenses touchables, les n premières puis « Voir les N plus anciennes ». `mois` : rangées par mois, avec le nom de la tâche. */
 function depenses(L, cle, n, mois = false) {
@@ -232,64 +230,11 @@ function depenses(L, cle, n, mois = false) {
   return `<div class="pdl">${G.map((g) => `${g.m ? `<h4>${g.m}</h4>` : ''}<div class="pdeps" role="list">${g.L.map(ligne).join('')}</div>`).join('')}</div>${r ? `<button class="b w" data-ptout="${esc(cle)}" data-n="${n}">${r > 1 ? `Voir les ${r} plus anciennes` : 'Voir la plus ancienne'}</button>` : ''}`;
 }
 /** Paiement affiché par une fiche, s'il existe et si le rôle le voit. */
-const paiement = (v) => { const t = C.tasks[v.id]; return t && voit(t) ? (t.pay || []).find((x) => x.id === v.m) : null; };
-// Correction en cours : seulement les champs touchés, pour ne pas effacer ce qu'un autre change en même temps.
-let corr = null;
-document.addEventListener('toggle', (e) => { if (e.target.matches?.('.pcorr')) corr = e.target.open ? corr || {} : null; }, true);
-function corrBack() {
-  if (S.v.k !== 'ppay') { corr = null; return; }
-  const i = corr?.f && document.querySelector('[data-ppform] input[type=file]');
-  if (i && !i.files.length) { i.files = corr.f; ticketName(i); }
-}
-function vPay(t, x) {
-  const auj = ymd(TODAY), retard = !x.p && x.d && x.d < auj, F = x.f || [], jour = x.p ? x.pd : x.d, nom = x.p ? 'cette dépense' : 'ce paiement';
-  const img = F.filter((f) => /^image\//.test(f.t)), doc = F.filter((f) => !img.includes(f));
-  return `${fil(x.p ? 'Dépense' : 'Paiement', 'pdep')}
-  <p class="kick">${x.p ? (x.pd ? 'Payé le ' + jourLong(x.pd) : 'Payé, sans date') : x.d ? `Prévu le ${jourLong(x.d)}${retard ? ' · <b class="pretard">en retard</b>' : ''}` : 'À payer, sans date'}</p><h2>${esc(x.n || (x.p ? 'Dépense' : 'Paiement'))}</h2>
-  <p class="pmont">${exact(+x.m || 0)}</p>
-  ${x.p || S.ro && !S.art ? '' : `<button class="b p w pbigbtn" data-ppaid="${esc(t.id)}|${esc(x.id)}">Marquer payé</button>`}
-  <button class="pli" data-pgo="ptask" data-id="${esc(t.id)}"><b>${lotDot(t)}${esc(t.t || 'Tâche')}</b><small>Voir la tâche${t.a ? ' · ' + esc(t.a) : ''}</small></button>
-  <h3>Ticket ou facture</h3>${F.length ? `<div class="ptick">${img.length ? `<div class="ppics">${img.map((f, i) => `<button class="ppic" data-pjopen="${esc(f.id)}" aria-label="Ouvrir le ticket${img.length > 1 ? ' ' + (i + 1) : ''}"><img alt="" data-blob="${esc(f.id)}"></button>`).join('')}</div>` : ''}${doc.map((f) => `<button class="pli" data-pjopen="${esc(f.id)}"><b>${esc(f.n || 'Document')}</b><small>Ouvrir le document</small></button>`).join('')}</div>` : '<p class="note">Aucun ticket joint.</p>'}
-  ${S.art && x.p ? '<p class="note">Seul le propriétaire peut corriger une dépense déjà notée.</p>' : ''}
-  ${S.ro ? '' : `<details class="add pcorr"${corr ? ' open' : ''}><summary>Corriger ${nom}</summary>
-   <form class="pform" data-ppform>
-    <label>Montant<input class="f pamount" name="m" inputmode="decimal" autocomplete="off" required value="${esc(corr?.m ?? String(Math.round(x.m * 100) % 100 ? (+x.m).toFixed(2) : +x.m || 0).replace('.', ','))}"></label>
-    <label>Note<input class="f" name="n" maxlength="80" value="${esc(corr?.n ?? (x.n || ''))}"></label>
-    <label>${x.p ? 'Payé le' : 'Prévu le'}<input class="f" name="d" type="date" value="${esc(corr?.d ?? (jour || ''))}"></label>
-    <label class="pfile"><span aria-hidden="true">📷</span><span><b>${F.length ? 'Ajouter un autre ticket' : 'Photo du ticket'}</b><small>Facultatif</small></span><input type="file" name="f" accept="image/*,application/pdf" hidden></label>
-    <p class="gmsg" role="alert" hidden></p>
-    <button class="b p w pbigbtn" type="submit">Enregistrer</button>
-    <button class="glink" type="button" data-ppdel>Supprimer ${nom}</button>
-   </form></details>`}`;
-}
-const montant = (s) => parseFloat(String(s).replace(/[\s€]/g, '').replace(',', '.'));
-async function corriger(f) {
-  const { id, m: pid } = S.v, d = { ...corr }, msg = f.querySelector('.gmsg');
-  if (S.ro) return;
-  const m = d.m === undefined ? null : montant(d.m);
-  if (m !== null && !(m > 0)) { msg.textContent = 'Indiquez le montant.'; msg.hidden = false; f.m.focus(); return; }
-  f.querySelector('[type=submit]').disabled = true;
-  let pj = null;
-  try { pj = d.f?.length ? await upload(d.f[0]) : null; } catch (_) { toast('Le ticket n\'a pas pu être gardé. Gardez-le, puis réessayez.', false); f.querySelector('[type=submit]').disabled = false; return; }
-  const t = C.tasks[id], x = (t?.pay || []).find((y) => y.id === pid);
-  if (!x) { toast('Cette dépense n\'existe plus.', false); return; }
-  const n = { ...x };
-  if (m !== null) n.m = Math.round(m * 100) / 100;
-  if (d.n !== undefined) n.n = d.n.trim() || (x.p ? 'Dépense' : 'Paiement');
-  if (d.d !== undefined) n[x.p ? 'pd' : 'd'] = d.d;
-  if (pj) n.f = [...(x.f || []), pj];
-  corr = null;
-  document.activeElement?.blur?.();
-  V.added = f.querySelector('[type=submit]'); // le panneau redessiné referme « Corriger » et oublie la saisie (panels.ts)
-  if (Object.keys(d).length) savePay({ ...t, pay: t.pay.map((y) => (y.id === pid ? n : y)) }, `${x.p ? 'Dépense corrigée' : 'Paiement corrigé'} · ${exact(+n.m || 0)}`);
-  import('./panels').then((p) => { p.sheet(); $('#sheet').scrollTop = 0; });
-}
-function supprimer() {
-  const { id, m: pid } = S.v, t = C.tasks[id], x = paiement(S.v);
-  if (S.ro || !x || ((x.f || []).length && !confirm(fr(`Supprimer ${x.p ? 'cette dépense' : 'ce paiement'} et son ticket ?`)))) return;
-  ranger(dOu()?.k === 'ptask' ? { k: 'ptask', id } : { k: 'pdep' }, x.p ? 'Dépense supprimée' : 'Paiement supprimé', () => put('tasks', sync({ ...t, pay: t.pay.filter((y) => y.id !== pid) })));
-  dropFiles(x.f);
-}
+export const paiement = (v) => { const t = C.tasks[v.id]; return t && voit(t) ? (t.pay || []).find((x) => x.id === v.m) : null; };
+export const montant = (s) => parseFloat(String(s).replace(/[\s€]/g, '').replace(',', '.'));
+/** La fiche d'une dépense se charge à part (depense-tel.ts), dès que le téléphone est au repos : le démarrage reste léger. */
+let fiche = null;
+const chargerFiche = () => import('./depense-tel').then((m) => { if (!fiche) { fiche = m; if (S.v.k === 'ppay') import('./panels').then((p) => p.sheet()); } });
 function vDep() {
   const T = tasks(), paid = T.flatMap((t) => (t.pay || []).filter((x) => x.p).map((x) => ({ t, x }))).sort(parDate);
   const L = late(), tb = T.reduce((a, t) => a + (+t.b || 0), 0), ts = T.reduce((a, t) => a + (+t.s || 0), 0);
@@ -314,7 +259,7 @@ function ticketBack() {
   const i = ticket && document.querySelector('[data-pexpform] input[type=file]');
   if (i && !i.files.length) { i.files = ticket; ticketName(i); }
 }
-const ticketName = (i) => { i.closest('.pfile').querySelector('small').textContent = i.files?.[0] ? '✓ ' + i.files[0].name : 'Facultatif'; };
+export const ticketName = (i) => { i.closest('.pfile').querySelector('small').textContent = i.files?.[0] ? '✓ ' + i.files[0].name : 'Facultatif'; };
 function vExp(tid) {
   const T = tasks().filter((t) => t.st !== 'done' && voit(t)).sort((a, b) => (a.st === 'doing' ? -1 : 0) - (b.st === 'doing' ? -1 : 0) || byStart(a, b));
   const first = T.slice(0, 4), rest = tasks().filter((t) => !first.includes(t) && voit(t)), D = draft(), sel = tid || (C.tasks[D.t] && voit(C.tasks[D.t]) && D.t) || (T[0] && T[0].id) || '';
@@ -484,7 +429,11 @@ export function phoneSheet(v) {
   if (k === 'pphoto') { if (moe()) return vPhotoTache(); S.v = { k: 'chantier' }; return vChantier(); }
   if (k === 'pdep') return vDep();
   if (k === 'pexp') return vExp(v.id);
-  if (k === 'ppay') { const x = paiement(v); if (x) return vPay(C.tasks[v.id], x); S.v = { k: 'pdep' }; return vDep(); }
+  if (k === 'ppay') { const x = paiement(v); if (x) {
+    if (fiche) return fiche.vPay(C.tasks[v.id], x);
+    chargerFiche().catch(() => { const n = $('#sheet .pattf'); if (n) n.textContent = 'Cette dépense ne s\'affiche pas. Vérifiez votre connexion, puis réessayez.'; });
+    return `${fil('Dépense', 'pdep')}<h2>${esc(x.n || 'Dépense')}</h2><p class="note pattf" role="status">Un instant…</p>`;
+  } S.v = { k: 'pdep' }; return vDep(); }
   if (k === 'pplus') return vPlus();
   if (k === 'pbud' || k === 'budget') return S.art ? vDep() : vBud();
   if (k === 'proom') return vRoom(v.id);
@@ -498,14 +447,14 @@ export function phoneSheet(v) {
 
 // ------------------------------------------------------------------ actions
 /** Allège la photo ou le ticket et le garde ; il part en ligne tout seul, plus tard s'il n'y a pas de réseau. */
-async function upload(file) {
+export async function upload(file) {
   if (!file) return null;
   const blob = await prepare(file);
   if (blob.size > 20e6) throw new Error('trop lourd');
   return { id: await garderPhoto(blob), n: (file.name || 'photo').replace(/\.[^.]+$/, '') + (blob === file ? '' : '.jpg'), t: blob.type || file.type, z: blob.size };
 }
 /** Change de vue et enregistre d'un bloc ; le geste retour ne ramène pas à la question à laquelle on vient de répondre. */
-function ranger(v, msg, fn) {
+export function ranger(v, msg, fn) {
   formulaireFini();
   document.activeElement?.blur?.(); // un champ encore actif retiendrait le dessin du panneau
   S.v = v; S.sel = null;
@@ -544,7 +493,7 @@ function loadThumbs() {
     assetLoad('/_blob/' + im.dataset.blob).then((u) => (im.src = u)).catch(() => {});
   });
 }
-export function afterPhoneSheet() { loadThumbs(); syncMeasBar(); if (S.phone) { ticketBack(); corrBack(); phoneLayout(); fleche(); retour(); } }
+export function afterPhoneSheet() { loadThumbs(); syncMeasBar(); if (S.phone) { ticketBack(); fiche?.corrBack(); phoneLayout(); fleche(); retour(); } }
 
 /** Téléphone en version complète : de quoi revenir, en haut du panneau, jusqu'à ce qu'on le ferme (audit passe 5, NT1). */
 const VU = 'mareno.complet.vu';
@@ -571,6 +520,7 @@ export function initPhone() {
   const nav = $('#ptabs');
   if (!S.phone) { if (nav) nav.hidden = true; return; }
   nav.hidden = false; nav.inert = false;
+  setTimeout(() => chargerFiche().catch(() => {}), 1500);
   if (document.body.dataset.ptab === 'page') { S.mode = 'plan'; S.v = { k: 'chantier' }; }
   S.tool = 'select';
   phoneLayout();
@@ -618,7 +568,7 @@ export function initPhone() {
       import('./panels').then((p) => { p.sheet(); document.querySelectorAll('.pdl .pdb')[+d.n]?.focus({ preventScroll: true }); });
       return;
     }
-    if (d.ppdel !== undefined) { supprimer(); return; }
+    if (d.ppdel !== undefined) { fiche.supprimer(); return; }
     if (d.pcomm) {
       const t = C.tasks[d.pcomm]; if (!t || stRo() || t.st !== 'todo') return;
       hold(t);
@@ -666,7 +616,7 @@ export function initPhone() {
     const f = e.target.closest?.('.pfile input');
     if (!f) return;
     ticketName(f);
-    if (f.form?.matches('[data-ppform]')) corr = { ...corr, f: f.files?.length ? f.files : undefined };
+    if (f.form?.matches('[data-ppform]')) fiche.saisir('f', f.files?.length ? f.files : undefined);
     if (f.form?.matches('[data-pexpform]')) { ticket = f.files?.length ? f.files : null; saveDraft(f.form); }
   });
   document.addEventListener('click', (e) => {
@@ -687,7 +637,7 @@ export function initPhone() {
   document.addEventListener('input', (e) => {
     const xf = e.target.closest?.('[data-pexpform]'); if (xf) { delete xf.dataset.solde; xf.querySelector('.gmsg').hidden = true; saveDraft(xf); }
     const rf = e.target.closest?.('[data-prform]'); if (rf) { rf.querySelector('.gmsg').hidden = true; saveReprise(lireReprise(rf)); }
-    const cf = e.target.closest?.('[data-ppform]'); if (cf && e.target.type !== 'file') { cf.querySelector('.gmsg').hidden = true; corr = { ...corr, [e.target.name]: e.target.value }; }
+    const cf = e.target.closest?.('[data-ppform]'); if (cf && e.target.type !== 'file') { cf.querySelector('.gmsg').hidden = true; fiche.saisir(e.target.name, e.target.value); }
     const i = e.target.closest?.('[data-pmform] input[name=v]');
     if (!i) return;
     const f = i.form, v = fromU(i.value), plan = +f.dataset.plan, o = f.querySelector('.pdiff');
@@ -696,7 +646,7 @@ export function initPhone() {
   });
   document.addEventListener('submit', async (e) => {
     const f = e.target;
-    if (f.matches('[data-ppform]')) { e.preventDefault(); void corriger(f); return; }
+    if (f.matches('[data-ppform]')) { e.preventDefault(); void fiche.corriger(f); return; }
     if (f.matches('[data-pexpform]')) {
       e.preventDefault();
       const m = montant(f.m.value), t = C.tasks[f.dataset.t], msg = f.querySelector('.gmsg');
