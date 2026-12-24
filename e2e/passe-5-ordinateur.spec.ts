@@ -71,7 +71,7 @@ for (const [quoi, bouton, titre] of [['Situer la maison', '[data-gosite]', 'Situ
     await b.click();
     const fil = page.locator('#sc .crumb'); await expect(fil).toContainText('Dossier'); await expect(fil).toContainText(titre);
     await fil.locator('[data-back]').click();
-    await expect(page.locator('#sc .dosc')).toBeVisible(); await expect(allume(page)).toHaveText(/Dossier/); expect(new URL(page.url()).hash).toBe('#dossier');
+    await expect(page.locator('#sc .dosc')).toBeVisible(); await expect(allume(page)).toHaveText(/Dossier/); await expect.poll(() => new URL(page.url()).hash).toMatch(/^#dossier(\/\d+)?$/);
     await expect.poll(async () => Math.abs((await b.boundingBox())!.y - y)).toBeLessThan(6);
     await expect(b).toBeFocused();
   });
@@ -107,7 +107,10 @@ test('NO6 : première session, recharger garde la maison et « Précédent » ra
   await page.goForward(); await expect(page.locator('.how')).toBeVisible();
   await page.click('[data-start]'); await piece(page, '500', '400');
   await expect(page.locator('#svst')).toHaveAttribute('data-st', 'ok'); await page.waitForTimeout(500);
-  await page.reload(); await expect(page.locator('#sc .rooms [data-room]')).toHaveCount(1);
+  // depuis NO4, la pièce restée ouverte l'est encore après le rechargement
+  const nom = await page.locator('#r-n').inputValue();
+  await page.reload(); await expect(page.locator('#r-n')).toHaveValue(nom);
+  await page.goBack(); await expect(page.locator('#sc .rooms [data-room]')).toHaveCount(1);
   while (new URL(page.url()).search) await page.goBack();
   await expect(page.locator('.hcard[data-id=local]')).toBeVisible();
 });

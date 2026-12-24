@@ -24,7 +24,7 @@
   document.body.classList.add('phone');
   // la maison d'exemple, refaite à chaque ouverture, commence toujours par le chantier
   if (p.get('m') === 'exemple') h = '';
-  document.body.dataset.ptab = h === '#plan' ? 'plan' : h === '#maison' ? '3d' : 'page';
+  document.body.dataset.ptab = /^#plan(\/|$)/.test(h) ? 'plan' : /^#maison(\/|$)/.test(h) ? '3d' : 'page';
 })();
 </script>
 <a class="evit" id="evit" href="#sheet">Aller au panneau</a>

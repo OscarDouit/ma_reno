@@ -15,6 +15,7 @@ import { blocSuite, fantome, montree, reports } from './decalage';
 import { ligneAjout } from './saisie-rapide';
 import { sortiesPlanning } from './planning-export';
 import { encartEstimation } from './fourchette';
+import { voirAvancer } from './avancer';
 
 export const WIDE_V = ['planning', 'budget'];
 // Une seule mise en page de Budget et Planning : ordinateur, iPad et fenêtre étroite ou zoomée (audit passe 2, N7 ; passe 4, Q25).
@@ -22,7 +23,7 @@ export const isWide = () => !S.phone;
 /** La vue courante s'affiche-t-elle en pleine page ? (planning, budget, et une tâche ouverte depuis l'un d'eux) */
 export const widePage = (v = S.v) => isWide() && (WIDE_V.includes(v.k) || (v.k === 'task' && WIDE_V.includes(v.from?.k)) || v.k === 'board' || v.k === 'qty');
 
-const head = (kick, title, lead, act = '') => `<div class="wph"><div><p class="kick">${kick}</p><h2>${title}</h2>${lead ? `<p class="lead">${lead}</p>` : ''}</div><div class="wpa">${act}<button class="b s" data-go="maison">Voir la maison en 3D</button></div></div>`;
+const head = (kick, title, lead, act = '') => `<div class="wph"><div><p class="kick">${kick}</p><h2>${title}</h2>${lead ? `<p class="lead">${lead}</p>` : ''}</div><div class="wpa">${act}${voirAvancer()}</div></div>`;
 
 // ------------------------------------------------------------------ budget
 export function vBudgetWide() {
