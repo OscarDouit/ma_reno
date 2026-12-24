@@ -32,7 +32,7 @@ import { measPrevSvg } from './measfx';
 import { newCond } from './suppose';
 import { followMap, followOpens, followTxt, putWalls } from './follow';
 import { askOverlap, overlapSvg, overlaps, slideOut } from './overlap';
-import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideSvg, sideDragMove, sideDragEnd, wallSide, gripStart } from './walls';
+import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideKey, sideSvg, sideDragMove, sideDragEnd, wallSide, gripStart } from './walls';
 
 V.drag=null,V.vbP=[-2,-2,16,12];export const Z={k:1,cx:0,cy:0,free:false},PTR=new Map();V.pinch=null,V.space=false,V.overPlan=false;export const ZMIN=.25,ZMAX=40;
 // calque : image de fond du niveau, positionnée en mètres
@@ -294,7 +294,7 @@ function press(e){
  {const gi0=e.target.closest('[data-item]');if(S.tool==='select'&&!go&&gi0&&S.v.k==='item'&&S.v.id===gi0.dataset.item&&!e.target.closest('[data-ih]'))go=document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest&&x.closest('[data-open]')).find(Boolean)||null}
  // Maj, Ctrl ou ⌘ + clic (au doigt : mode « Sélectionner plusieurs ») : ajouter ou retirer de la sélection
  if(S.tool==='select'&&!S.ro&&!NET()&&(e.shiftKey||e.ctrlKey||e.metaKey||S.mpick)&&!e.target.closest('[data-h],[data-ih],[data-wh]')){const t=e.target,a=go||t.closest('[data-open]'),it=t.closest('[data-item]'),wl=t.closest('[data-wall]'),rm=t.closest('[data-room]');
-  const hit=a&&C.openings[a.dataset.open]?['openings',a.dataset.open]:it&&C.items[it.dataset.item]?['items',it.dataset.item]:wl&&C.walls[wl.dataset.wall]?['walls',wl.dataset.wall]:rm&&C.rooms[rm.dataset.room]?['rooms',rm.dataset.room]:null;
+  const hit=a&&C.openings[a.dataset.open]?['openings',a.dataset.open]:it&&C.items[it.dataset.item]?['items',it.dataset.item]:wl&&C.walls[wl.dataset.wall]?['walls',wl.dataset.wall]:(sd=>sd?['sides',sideKey(sd)]:null)(!annotAt(S.lvl,p,pu())&&sideAt(S.lvl,p,pu()))||(rm&&C.rooms[rm.dataset.room]?['rooms',rm.dataset.room]:null);
   // sur une pièce, à la souris : glisser trace un cadre de sélection, un simple clic ajoute ou retire la pièce
   if(hit&&hit[0]==='rooms'&&e.pointerType==='mouse'){V.drag={mode:'box',a:p,b:p,c:{x:e.clientX,y:e.clientY},moved:false,add:true,tog:hit};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}return}
   if(hit){toggleMulti(...hit);sheet();drawPlan();return}}

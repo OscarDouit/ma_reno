@@ -11,7 +11,7 @@ import { NET } from './plomb';
 import { OCOL, OGLZ, OK, OMAT, OSHUT, defCol, opGeo, opWhere, pushLeft, wallSide as cote } from './openings';
 import { PMAT, PROF, SK, beamLen, beamW, beamWall, isStruct, onBearing, structName } from './struct';
 import { stairOf } from './items';
-import { WT, mergeBtn, sideKind, wallSide, wlen } from './walls';
+import { WT, mergeBtn, mursDesPieces, sideKind, voisinesDe, wallSide, wlen } from './walls';
 import { beamBtns, beamOverOf, issueBox, openWarn } from './rules';
 import { opPh, pillL } from './phase';
 import { area } from './derive';
@@ -37,9 +37,8 @@ import { coinsBloc, panOf } from './coins';
 /** Une ligne : logo, nom, coche. `on` absent : une action, pas un choix. */
 export const li = (attrs, dessin, nom, on) => `<button type="button" class="fm-li" ${attrs}${on == null ? '' : ` aria-pressed="${!!on}"`}><i class="fm-lo" aria-hidden="true">${dessin}</i><span>${nom}</span></button>`;
 const groupe = (nom, h, titre = true) => `<div class="fm-g" role="group" aria-label="${nom}">${titre ? `<b class="fm-gt">${nom}</b>` : ''}${h}</div>`;
-/** Choix secondaires : repliés, un seul bloc ouvert à la fois. */
-const CLE_R = 'mareno-menu-repli';
-let repli = ''; try { repli = localStorage.getItem(CLE_R) || ''; } catch { /* non retenu */ }
+/** Choix secondaires : tous visibles et repliés à chaque nouvelle sélection (demande d'Oscar), un seul bloc ouvert à la fois. */
+let repli = '', vue = '';
 const plier = (cle, dessin, nom, h) => `<details class="fm-d" data-fmd="${cle}"${repli === cle ? ' open' : ''}><summary><i class="fm-lo" aria-hidden="true">${dessin}</i><span>${nom}</span></summary><div class="fm-dc">${h}</div></details>`;
 const champ = (nom, attrs, v, u = unit()) => `<label>${nom}<span class="uin"><input class="f" type="number" inputmode="decimal" step="${ust()}" ${attrs} value="${v}"><i>${u}</i></span></label>`;
 const champs = (...L) => `<div class="fg fm-f">${L.join('')}</div>`;
@@ -95,6 +94,15 @@ function hauteurs(r) {
   return champs(r.plaf ? champTip('faitage', num('Au faîtage', 'hsp', hsp(r), 1, 8)) : num('Sous plafond', 'hsp', hsp(r), 1, 8), r.plaf ? champTip('rampant', num('Au pied du rampant', 'lo', lowH(r), 0, 8)) : '', choix('Plafond', 'plaf', PLAF, r.plaf || ''), cmb)
     + (o ? `<p class="note warn">« ${esc(o.n)} » est juste au-dessus : des rampants ici sont inhabituels. Choisissez « Plat » si c'est une erreur.</p>` : '');
 }
+/** Épaisseur de tous les murs d'une pièce, ou de plusieurs, d'un coup. */
+export function mursPiece(rs) {
+  const L = mursDesPieces(rs); if (!L.length) return '';
+  const E = L.filter((q) => q.out), I = L.filter((q) => !q.out), V2 = voisinesDe(rs).map((r) => `« ${esc(r.n)} »`);
+  const un = (nom, k, M) => { const v = new Set(M.map((q) => Math.round(q.t * 1000))), n = v.size === 1; return champ(nom, `min="${toU(.02)}" max="${toU(.8)}" data-rmur="${k}"${n ? '' : ' placeholder="Variable"'}`, n ? toU([...v][0] / 1000) : ''); };
+  return plier('murs', logo('epaisseur'), 'Épaisseur des murs', champs(un('Tous les murs', 'tous', L), ...(E.length && I.length ? [un('Murs de façade', 'ext', E), un('Murs intérieurs', 'int', I)] : []))
+    + note(V2.length ? `Un mur commun change aussi pour ${V2.length > 3 ? V2.length + ' pièces voisines' : V2.length > 1 ? V2.slice(0, -1).join(', ') + ' et ' + V2.at(-1) : V2[0]}.` : 'Les façades s\'épaississent vers l\'extérieur.')
+    + (S.ro ? '' : li('data-rmurs', logo('plusieurs'), 'Choisir ces murs')));
+}
 function piece(r) {
   const ov = r.okOver || S.ro ? [] : overlaps(r), h = hauteurs(r), T = TYPES[r.type] ? r.type : 'autre', ext = r.type === 'exterieur';
   const col = ov.length && snapOut(r), M = S.ro ? [] : mergeable(r);
@@ -105,6 +113,7 @@ function piece(r) {
     + nomDe(r)
     + plier('usage', tuile(T), `Type : ${esc(TYPES[T].n.toLowerCase())}`, Object.entries(TYPES).map(([k, t]) => li(`data-fset="rf:type:${k}"`, tuile(k), esc(t.n), k === T)).join(''))
     + (h ? plier('hauteur', logo('hauteur'), 'Hauteur et plafond', h) : '')
+    + mursPiece([r])
     + plier('position', logo('position'), 'Position sur le plan', note("Du coin haut gauche de la pièce à l'origine du plan.") + champs(champ('Depuis la gauche', 'data-rf="x"', toU(r.x)), champ('Depuis le haut', 'data-rf="y"', toU(r.y))))
     + coinsBloc(r, { li, plier, champ, champs, note })
     + (S.ro ? '' : poserDe(r)
@@ -141,16 +150,17 @@ function ouverture(o) {
 }
 
 // ------------------------------------------------------------------ murs, structure, escalier, cotes
+const autres = () => S.ro ? '' : li('data-mpick', logo('plusieurs'), "Choisir d'autres murs");
 const types = (attr, cur) => groupe('Type', Object.entries(WT).map(([k, w]) => li(`${attr}="${k}"`, logo(k), w.n, k === cur)).join(''), false);
 function mur(w) {
   const k = w.k === 'porteur' ? 'porteur' : 'cloison', c = wallSide(w);
   return { t: WT[k].n, logo: logo(k), h: types('data-wk', k) + champs(champ('Longueur', `min="${toU(.01)}" data-wf="len"`, toU(wlen(w))), champ('Épaisseur', `min="${toU(.02)}" max="${toU(.8)}" data-wf="t"`, toU(+w.t || WT[k].t)))
-    + (c ? note("Ce mur est un côté de pièce : le retirer lui rend l'épaisseur réglée pour le niveau, sans toucher aux pièces.") : '') + suppr(`data-wdel="${esc(w.id)}"`, c ? 'Revenir au mur par défaut' : 'Supprimer ce mur') };
+    + (c ? note("Ce mur est un côté de pièce : le retirer lui rend l'épaisseur réglée pour le niveau, sans toucher aux pièces.") : '') + autres() + suppr(`data-wdel="${esc(w.id)}"`, c ? 'Revenir au mur par défaut' : 'Supprimer ce mur') };
 }
 function coteDePiece(v) {
   const k = sideKind(v), seul = v.out && !v.rids.some((id) => C.rooms[id]), m = [(v.a[0] + v.b[0]) / 2, (v.a[1] + v.b[1]) / 2], b = seul ? loopNear(v.lvl, m) : -1;
   return { t: v.out ? 'Mur de façade' : 'Mur intérieur', logo: logo(k), h: types('data-sk', k) + champs(champ(panOf(v) ? 'Longueur du biais' : 'Longueur', panOf(v) && !S.ro ? 'data-panl min="0"' : 'disabled', toU(wlen(v))), champ('Épaisseur', `min="${toU(.02)}" max="${toU(.8)}" data-sf="t"`, toU(v.t)))
-    + (b >= 0 && !S.ro && emptyLoops(v.lvl).some(([, i]) => i === b) ? note("Ces façades n'entourent plus aucune pièce.") + suppr(`data-shdel="${m[0]},${m[1]}"`, 'Supprimer ces façades') : '') + mergeBtn(v) };
+    + (b >= 0 && !S.ro && emptyLoops(v.lvl).some(([, i]) => i === b) ? note("Ces façades n'entourent plus aucune pièce.") + suppr(`data-shdel="${m[0]},${m[1]}"`, 'Supprimer ces façades') : '') + autres() + mergeBtn(v) };
 }
 const FL = { 270: ['haut', 'Vers le haut du plan'], 0: ['droite', 'Vers la droite'], 90: ['bas', 'Vers le bas du plan'], 180: ['gauche', 'Vers la gauche'] };
 function element(s) {
@@ -219,6 +229,7 @@ const petit = (d) => `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidde
 export function dessiner(force = false) {
   // valeur en cours de frappe, ou focus en route vers le champ suivant : on dessine avec le panneau, juste après (settle)
   if (!force && !E.hidden && (V.chg || V.typing && E.contains(V.typing))) { V.sheetDirty = true; return; }
+  const cv = `${S.tool}|${cleVue()}`; if (cv !== vue) { vue = cv; repli = ''; }
   const m = contenu(), trace = !!(V.wc || V.sc || V.mt || V.ct), avait = E.contains(document.activeElement);
   E.classList.toggle('suite', trace);
   if (!m) { if (!E.hidden) { E.hidden = true; E.innerHTML = dernier = cle = ''; if (avait && S.mode === 'plan') focusPlan(); } return; }
@@ -269,12 +280,12 @@ export function placer(meme = false) {
     // l'aide de l'outil, au milieu du bas, reste lisible
     const x = Math.max(R.left + 8, Math.min(x0, d)), bout = aide && touche(aide, x) ? Math.min(sol, aide.top - 8) : sol;
     const enBas = y0 == null, fin = k === 'hd' && zoom ? Math.min(bout, zoom.top - 10) : bout, place = enBas ? bout - haut : fin - y0, plein = Math.min(H, place);
-    // plutôt un menu raccourci, qui défile, qu'un menu posé sur une pièce
+    // toutes les rubriques en vue d'abord ; raccourci, et il défile, seulement pour ne pas couvrir l'élément choisi
     const courts = [...pieces, sel, aide, barre].filter((q) => q && touche(q, x)).map((q) => enBas ? bout - q.bottom - 8 : q.top - y0 - 8).filter((h) => h >= 190 && h < plein);
     for (const h of [plein, ...courts]) {
       const y = enBas ? bout - h : y0, b = { left: x, right: x + W, top: y, bottom: y + h };
       // jamais sur l'élément choisi ni sur les barres, tant qu'une autre place existe
-      const s = recouvre(b, sel) * 100 + pieces.reduce((a, q) => a + recouvre(b, q), 0) + [leg, lvl, zoom, aide, barre].reduce((a, q) => a + recouvre(b, q) * 100, 0) + (H - h) * W * .35 - (k === coin ? (meme ? 1e5 : 4000) : 0);
+      const s = recouvre(b, sel) * 100 + pieces.reduce((a, q) => a + recouvre(b, q), 0) + [leg, lvl, zoom, aide, barre].reduce((a, q) => a + recouvre(b, q) * 100, 0) + (H - h) * W * 1.5 - (k === coin ? (meme ? 1e5 : 4000) : 0);
       if (!best || s < best.s - 1) best = { k, x, y, h: h < plein ? h : enBas ? place : fin - y, s };
     }
   }
@@ -304,7 +315,7 @@ E.addEventListener('keydown', (e) => {
 E.addEventListener('toggle', (e) => {
   const k = e.target.dataset?.fmd; if (!k) return;
   if (e.target.open) { for (const d of E.querySelectorAll('.fm-d[open]')) if (d !== e.target) d.open = false; repli = k; } else if (repli === k) repli = ''; else return;
-  garder(CLE_R, repli || null); placer(true);
+  placer(true);
   if (e.target.open) e.target.scrollIntoView({ block: 'nearest' });
 }, true);
 E.addEventListener('click', (e) => {
