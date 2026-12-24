@@ -24,7 +24,7 @@ import { play3, stop3 } from './move3';
 import * as TX from './tex';
 import { underRoof, roofGeomC, rwColIn, rwColOut } from './roof';
 import { atticH, matCol, roofGeom, roofMat, roofTei, roofWins, winCorners } from './roof';
-import { CND, FOV, G3, MAT, N3, PCOL, cTopo, foc3, render3, shadows3, size3, v3set, visLevels } from './scene3d';
+import { CND, FOV, G3, MAT, N3, PCOL, cTopo, foc3, render3, shadows3, size3, v3set, visLevels, repere3, viser3 } from './scene3d';
 
 const TAN=Math.tan(FOV*Math.PI/360);
 export function mat(c,o={}){const k=c+JSON.stringify(o);return MAT[k]||(MAT[k]=new THREE.MeshStandardMaterial({color:c,roughness:.92,metalness:0,...o}))}
@@ -346,6 +346,9 @@ export function construire(fit){
     else{const A=[a[0]+m[0]*c,a[1]+m[1]*c],B=[b[0]+m[0]*c,b[1]+m[1]*c],sd={a:A,b:B,L:Math.hypot(B[0]-A[0],B[1]-A[1]),n:[0,0]};if(sd.L<.01)return;const HX=fac?H+ext:H;slab(sd,t,HX,y,y+HX/2,wmA,rid);if(ghost)slab(sd,t,HF-H,y,y+H+(HF-H)/2,ghost,rid)}};
    for(const s of WM.fac)if(!s.w)put3(s.a,s.b,s.u,s.o1-s.o0,(s.o0+s.o1)/2,s.q,s.rid,1);
    if(SK.length)skinMesh(SK);
+   // niveau quitté sur le plan : un liseré en bas et en haut de ses façades (audit passe 5, NO11)
+   if(l.id===repere3())for(const s of WM.fac){const c=s.o1+.05,mx=s.u[1]*c,mz=-s.u[0]*c,a=[s.a[0]+mx-s.u[0]*c,s.a[1]+mz-s.u[1]*c],b=[s.b[0]+mx+s.u[0]*c,s.b[1]+mz+s.u[1]*c],L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(L>.01)for(const h of[y+.06,y+H-.06])slab({a,b,L,n:[0,0]},.1,.12,0,h,mat('#ff5b1f'),s.rid)}
    for(const s of WM.inner){const e=s.t/2;put3(s.a,s.b,s.u,s.t,0,[[s.a[0]-s.u[0]*e,s.a[1]-s.u[1]*e],[s.b[0]+s.u[0]*e,s.b[1]+s.u[1]*e]],s.rid)}
    for(const p of WM.outer){bb.x0=Math.min(bb.x0,p[0]);bb.z0=Math.min(bb.z0,p[1]);bb.x1=Math.max(bb.x1,p[0]);bb.z1=Math.max(bb.z1,p[1])}}
   walls3(l.id,y,H,cut,xr,tr,capM,wallM,bb);if(ghost)walls3(l.id,y,HF,false,xr,tr,capM,ghost[0],bb,H);
@@ -378,7 +381,7 @@ export function construire(fit){
   const ui=Hs/Math.max(200,Hs-Math.min(170,Hs*.22));G3.s=Math.max(hy,hx*Hs/Ws,2)*1.1*ui;size3();
   // perspective : la maison (rayon R autour du centre) tient dans le champ ; on recule d'autant
   const Rr=Math.hypot(bb.x1-bb.x0,bb.y1-bb.y0,bb.z1-bb.z0)/2,Dp=G3.s/TAN+Rr*.5,dv=G3.cam.position.clone().sub(G3.ctl.target).normalize();
-  G3.cam.position.copy(G3.ctl.target).add(dv.multiplyScalar(Dp));G3.ctl.minDistance=Math.max(2,Dp*.12);G3.ctl.maxDistance=Dp*3;G3.cam.updateProjectionMatrix();G3.ctl.update();G3.fitted=1}
+  G3.cam.position.copy(G3.ctl.target).add(dv.multiplyScalar(Dp));G3.ctl.minDistance=Math.max(2,Dp*.12);G3.ctl.maxDistance=Dp*3;G3.cam.updateProjectionMatrix();G3.ctl.update();G3.fitted=1;viser3(bb,Y,HH)}
  // étages écartés ou réunis, autres niveaux affichés : la vue s'y rend en douceur (audit passe 4, Q55)
  if(!G3.hold&&!S.walk){const ids=V.map(l=>l.id).join();SEEN3={ids,gap,xr,ex:S.explode};
   if(fit&&was&&!calm()&&(was.ids!==ids||was.gap!==gap||was.ex!==S.explode)){play3(G3,{pos,tgt},V.map(l=>Y[l.id]),was.ids===ids&&!xr&&!was.xr?was.gap-gap:0,render3,shadows3);return}}

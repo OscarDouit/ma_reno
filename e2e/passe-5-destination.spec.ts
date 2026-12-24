@@ -235,3 +235,37 @@ test.describe("NO12 : sortir de l'exemple", () => {
     await expect(page.locator('#bname')).toHaveText(MAISON.nom);
   });
 });
+
+test.describe('NO11 : le niveau suit entre le plan et la 3D', () => {
+  const vue = (page: Page) => page.evaluate(() => { const { scene3d: s, state } = (window as any).__app, t = s.G3.ctl.target, c = s.G3.cam.position; return { y: t.y, d: Math.hypot(c.x - t.x, c.y - t.y, c.z - t.z), lvl: state.S.lvl, v3: state.S.view3 }; });
+  const trois = async (page: Page) => { await page.click('header nav [data-go=maison]'); await expect(page.locator('#three canvas')).toBeVisible(); await page.waitForTimeout(900); };
+  async function maison(page: Page) {
+    await page.goto('/?m=exemple&debug'); await page.locator('header nav [data-go=plan]').click(); await expect(page.locator('#tools [data-lvl]').first()).toBeVisible();
+  }
+
+  test('de la 3D au plan : le niveau isolé s\'ouvre, sauf si une pièce d\'un autre niveau est choisie', async ({ page }) => {
+    await maison(page);
+    await page.click('#tools [data-lvl=l1]'); await trois(page);
+    await page.click('#tools [data-v3=l3]');
+    await page.click('header nav [data-go=plan]');
+    await expect(page.locator('#tools [data-lvl=l3]')).toHaveAttribute('aria-pressed', 'true');
+    // toute la maison affichée : le plan garde son niveau
+    await trois(page); await page.click('#tools [data-v3=all]');
+    await page.click('header nav [data-go=plan]');
+    await expect(page.locator('#tools [data-lvl=l3]')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('du plan à la 3D : toute la maison, cadrée sur le niveau ; « Tout » rend la vue entière', async ({ page }) => {
+    await maison(page);
+    await page.click('#tools [data-lvl=l1]'); await trois(page);
+    const tout = await vue(page);
+    await page.click('header nav [data-go=plan]'); await page.click('#tools [data-lvl=l2]'); await trois(page);
+    const etage = await vue(page);
+    expect(etage.v3).toBe('all');
+    expect(etage.d).toBeLessThan(tout.d * 0.95);
+    await expect(page.locator('#three canvas')).toHaveAttribute('aria-label', /Étage mis en évidence/);
+    await page.click('#tools [data-v3d=fit]'); await page.waitForTimeout(600);
+    expect((await vue(page)).d).toBeCloseTo(tout.d, 0);
+    await expect(page.locator('#three canvas')).not.toHaveAttribute('aria-label', /mis en évidence/);
+  });
+});
