@@ -257,7 +257,7 @@ function cadre() {
   else { const x = v.k === 'wall' ? C.walls[v.id] : v.k === 'item' ? C.items?.[v.id] : null; if (x) P = x.a ? [x.a, x.b] : isStruct(x) ? [[x.x - .3, x.y - .3], [x.x + .3, x.y + .3]] : [[x.x - 1, x.y - 1], [x.x + 1, x.y + 1]]; }
   const M = P.length && $('#plan').getScreenCTM(); if (!M) return null;
   const X = P.map((p) => p[0] * M.a + M.e), Y = P.map((p) => p[1] * M.d + M.f);
-  return { left: Math.min(...X) - 14, right: Math.max(...X) + 14, top: Math.min(...Y) - 14, bottom: Math.max(...Y) + 14 };
+  return { left: Math.min(...X) - 2, right: Math.max(...X) + 2, top: Math.min(...Y) - 2, bottom: Math.max(...Y) + 2 };
 }
 const recouvre = (a, b) => !b ? 0 : Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 let coin = '';
@@ -274,18 +274,20 @@ export function placer(meme = false) {
   if (posee) { const x = Math.max(4, Math.min(posee[0], R.width - W - 4)), y = Math.max(4, Math.min(posee[1], R.height - 60)); poser(x, y, R.height - y - 8); return; }
   const g = (lvl ? lvl.right : R.left) + 12, d = R.right - 12 - W, zoom = box('.tz-zoom'), dz = (zoom ? zoom.left : R.right) - 10 - W, hl = leg ? Math.max(haut, leg.bottom + 8) : haut;
   const M = $('#plan').getScreenCTM(), pieces = M ? roomsOf(S.lvl).map((r) => { const P = rpts(r), X = P.map((p) => p[0] * M.a + M.e), Y = P.map((p) => p[1] * M.d + M.f); return { left: Math.min(...X), right: Math.max(...X), top: Math.min(...Y), bottom: Math.max(...Y) }; }) : [];
-  const L = { hd: [d, hl], hd2: [leg ? leg.left - 10 - W : d, haut], hg: [g, haut], bd: [dz], bg: [g] };
+  // un élément choisi : toutes ses rubriques en vue, quitte à passer sur la légende ; un outil en main : on garde la place de dessiner
+  const regle = !!cleVue() && S.tool === 'select', coupe = regle ? .8 : .35;
+  const L = { ...(regle && leg ? { hdl: [d, haut] } : {}), hd: [d, hl], hd2: [leg ? leg.left - 10 - W : d, haut], hg: [g, haut], bd: [dz], bg: [g] };
   const barre = $('#rqpop')?.getBoundingClientRect(), sel = cadre(), touche = (q, x) => q.left < x + W && q.right > x; let best = null;
   for (const [k, [x0, y0]] of Object.entries(L)) {
     // l'aide de l'outil, au milieu du bas, reste lisible
     const x = Math.max(R.left + 8, Math.min(x0, d)), bout = aide && touche(aide, x) ? Math.min(sol, aide.top - 8) : sol;
-    const enBas = y0 == null, fin = k === 'hd' && zoom ? Math.min(bout, zoom.top - 10) : bout, place = enBas ? bout - haut : fin - y0, plein = Math.min(H, place);
+    const enBas = y0 == null, fin = k.startsWith('hd') && k !== 'hd2' && zoom ? Math.min(bout, zoom.top - 10) : bout, place = enBas ? bout - haut : fin - y0, plein = Math.min(H, place);
     // toutes les rubriques en vue d'abord ; raccourci, et il défile, seulement pour ne pas couvrir l'élément choisi
     const courts = [...pieces, sel, aide, barre].filter((q) => q && touche(q, x)).map((q) => enBas ? bout - q.bottom - 8 : q.top - y0 - 8).filter((h) => h >= 190 && h < plein);
     for (const h of [plein, ...courts]) {
       const y = enBas ? bout - h : y0, b = { left: x, right: x + W, top: y, bottom: y + h };
-      // jamais sur l'élément choisi ni sur les barres, tant qu'une autre place existe
-      const s = recouvre(b, sel) * 100 + pieces.reduce((a, q) => a + recouvre(b, q), 0) + [leg, lvl, zoom, aide, barre].reduce((a, q) => a + recouvre(b, q) * 100, 0) + (H - h) * W * 1.5 - (k === coin ? (meme ? 1e5 : 4000) : 0);
+      // jamais sur l'élément choisi ni sur les barres, tant qu'une autre place existe ; une autre pièce ne disparaît pas dessous
+      const s = recouvre(b, sel) * 100 + pieces.reduce((a, q) => { const c = recouvre(b, q); return a + c + (c > .6 * (q.right - q.left) * (q.bottom - q.top) ? 4e4 : 0); }, 0) + [k === 'hdl' ? null : leg, lvl, zoom, aide, barre].reduce((a, q) => a + recouvre(b, q) * 100, 0) + (k === 'hdl' ? 3000 : 0) + (H - h) * W * coupe - (k === coin ? (meme ? 1e5 : 4000) : 0);
       if (!best || s < best.s - 1) best = { k, x, y, h: h < plein ? h : enBas ? place : fin - y, s };
     }
   }

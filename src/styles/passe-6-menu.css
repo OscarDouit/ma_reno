@@ -1,5 +1,5 @@
 /* Menu flottant du plan (audit passe 6, étape 3) : une seule grille, logo, nom, coche. */
-.fmenu{position:absolute;z-index:6;width:276px;display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--rule);border-radius:16px;box-shadow:0 1px 0 #0000001a,0 12px 32px #00000026;overflow:hidden;transition:opacity .12s}
+.fmenu{position:absolute;z-index:6;width:252px;display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--rule);border-radius:16px;box-shadow:0 1px 0 #0000001a,0 12px 32px #00000026;overflow:hidden;transition:opacity .12s}
 .fmenu[hidden]{display:none}
 .fm-h{display:flex;align-items:center;gap:8px;flex:none;min-height:46px;padding:4px 6px 4px 4px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .fmenu.pris,.fmenu.pris .fm-h{cursor:grabbing}
@@ -19,7 +19,7 @@
 .fm-li:disabled{opacity:.5;cursor:not-allowed}
 .fm-li:focus-visible,.fm-d>summary:focus-visible,.fm-dp:focus-visible,.fm-b:focus-visible{outline:2px solid var(--foc);outline-offset:-2px}
 /* replis */
-.fm-d{border-top:1px solid var(--rule)}.fm-d>summary{min-height:42px;list-style:none;font-weight:600;margin:2px 0}
+.fm-d{border-top:1px solid var(--rule)}.fm-d>summary{min-height:38px;list-style:none;font-weight:600;margin:1px 0}
 .fm-d>summary::-webkit-details-marker{display:none}
 .fm-d>summary::after{content:'';justify-self:center;width:7px;height:7px;border:solid var(--mute);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
 .fm-d[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
