@@ -33,12 +33,15 @@ import { V } from './vars';
 import { restDue } from './pay';
 import { changer } from './decalage';
 import { devinerLot } from './devine';
-import { reprendre } from './retour-bureau';
+import { reprendre, reprendreOnglet } from './retour-bureau';
 import { enToiture, exitRoof, roofFrom } from './roofui';
 import { revenirAuDossier } from './retour-dossier';
 import { ouvrirRaccourcis } from './raccourcis';
 
 export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'},dossier:{mode:'plan',v:'dossier'}};
+/** Hauteur rendue au retour sur un écran déjà lu (audit passe 5, NO10). Au téléphone, voir retour.ts. */
+const rendre=()=>{if(S.phone)$('#sheet').scrollTop=0;else reprendre(S.v)};
+/** Ouvre un onglet, là où on l'avait laissé. */
 export function go(name){
  S.confirm=null;enHaut();
  // Le message de l'écran précédent ne suit pas l'utilisateur dans un autre onglet (audit passe 2, N6).
@@ -48,29 +51,30 @@ export function go(name){
  exitRoof();
  const t=VIEWS[name]||VIEWS.plan,was=S.mode;S.sec=VIEWS[name]?name:'plan';S.mode=(name==='planning'||name==='budget')&&isWide()?S.mode:t.mode;S.v={k:t.v};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';
  if(t.v==='home'&&S.sel&&C.rooms[S.sel])S.v={k:'room',id:S.sel};
- if(was!==S.mode&&S.mode==='3d'){navCur(name);busy('Construction de la maison en 3D…',()=>{renderAll(true);$('#sheet').scrollTop=0});return}
- renderAll();$('#sheet').scrollTop=0}
+ if(S.phone)$('#sheet').scrollTop=0;else reprendreOnglet(S.v);
+ if(was!==S.mode&&S.mode==='3d'){navCur(name);busy('Construction de la maison en 3D…',()=>{renderAll(true);if(S.phone)$('#sheet').scrollTop=0});return}
+ renderAll()}
 /** Plans en PDF, d'où que l'on vienne et quel que soit le calque resté ouvert (audit passe 5, NO2). */
 export function ouvrirPdf(){exitRoof();go('plan');S.v={k:'print'};sheet();$('#sheet').scrollTop=0}
 export function backTo(){const v=S.v;S.confirm=null;
- if(enToiture()){const f=roofFrom();exitRoof();S.v={k:'home'};if(f==='dossier'){go('dossier');sheet();reprendre(S.v);revenirAuDossier()}else{renderAll();$('#sheet').scrollTop=0}return}
+ if(enToiture()){const f=roofFrom();exitRoof();S.v={k:'home'};if(f==='dossier'){go('dossier');sheet();reprendre(S.v);revenirAuDossier()}else{renderAll();rendre()}return}
  if(v.k==='site'&&v.from?.k==='dossier'){S.v={k:'dossier'};renderAll();sheet();reprendre(S.v);revenirAuDossier();return}
- if(v.k==='site'){S.v={k:'print'};sheet();$('#sheet').scrollTop=0;return}
- if(v.k==='board'){S.v={k:'planning'};sheet();$('#sheet').scrollTop=0;return}
- if(v.k==='wfcfg'){S.v=v.from&&v.from.k!=='wfcfg'?v.from:{k:'planning'};sheet();$('#sheet').scrollTop=0;return}
- if(v.k==='gloss'){S.v=v.from&&v.from.k!=='gloss'?v.from:{k:'home'};renderAll();$('#sheet').scrollTop=0;return}
- if(v.k==='qty'){S.v=v.from&&v.from.k!=='qty'?v.from:{k:'home'};renderAll();$('#sheet').scrollTop=0;return}
- if(NET()&&S.mode==='plan'){S.v={k:'home'};S.selD=null;renderAll();$('#sheet').scrollTop=0;return}
- if(S.mode==='3d'&&['dev','circ','net3'].includes(v.k)){S.v={k:'home'};S.selD=null;renderAll();$('#sheet').scrollTop=0;return}
- if(v.k==='annot'||v.k==='multi'){S.v={k:'home'};S.multi=null;S.mpick=false;drawPlan();sheet();$('#sheet').scrollTop=0;return}
- if(v.k==='wall'||v.k==='item'||v.k==='side'){S.v={k:'home'};S.selW=null;drawPlan();sheet();$('#sheet').scrollTop=0;return}
- if(v.k==='open'){S.v={k:'home'};S.selO=null;drawPlan();sheet();$('#sheet').scrollTop=0;return}
- if(v.k==='calque'){S.v={k:'home'};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';renderAll();$('#sheet').scrollTop=0;return}
+ if(v.k==='site'){S.v={k:'print'};sheet();rendre();return}
+ if(v.k==='board'){S.v={k:'planning'};sheet();rendre();return}
+ if(v.k==='wfcfg'){S.v=v.from&&v.from.k!=='wfcfg'?v.from:{k:'planning'};sheet();rendre();return}
+ if(v.k==='gloss'){S.v=v.from&&v.from.k!=='gloss'?v.from:{k:'home'};renderAll();rendre();return}
+ if(v.k==='qty'){S.v=v.from&&v.from.k!=='qty'?v.from:{k:'home'};renderAll();rendre();return}
+ if(NET()&&S.mode==='plan'){S.v={k:'home'};S.selD=null;renderAll();rendre();return}
+ if(S.mode==='3d'&&['dev','circ','net3'].includes(v.k)){S.v={k:'home'};S.selD=null;renderAll();rendre();return}
+ if(v.k==='annot'||v.k==='multi'){S.v={k:'home'};S.multi=null;S.mpick=false;drawPlan();sheet();rendre();return}
+ if(v.k==='wall'||v.k==='item'||v.k==='side'){S.v={k:'home'};S.selW=null;drawPlan();sheet();rendre();return}
+ if(v.k==='open'){S.v={k:'home'};S.selO=null;drawPlan();sheet();rendre();return}
+ if(v.k==='calque'){S.v={k:'home'};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';renderAll();rendre();return}
  if(v.k==='task'&&v.from&&v.from.k!=='task'&&(v.from.k!=='room'||C.rooms[v.from.id])){S.v=v.from;
   // retour à l'écran d'origine : même hauteur, et le focus sur la tâche quittée (audit passe 4, Q17)
   if(!S.phone){reprendre(S.v);sheet();document.querySelector(`#sc [data-task="${CSS.escape(v.id)}"]`)?.focus({preventScroll:true});return}}
  else{S.v={k:'home'};if(v.k==='room'){S.sel=null;S.mode==='3d'?build3():drawPlan()}}
- sheet();$('#sheet').scrollTop=0}
+ sheet();rendre()}
 
 /** Change l'état d'une tâche, et rien d'autre : finir un travail n'est pas le régler (audit passe 4, Q7). */
 function setSt(id,st){const t=C.tasks[id];if(!t||t.st===st)return;const r=st==='done'&&!S.ro?restDue(t):0;V.justDone=st==='done'?id:null;commit(r?`Tâche terminée · reste ${eur(r)} à régler`:'État mis à jour',()=>put('tasks',{...t,st}))}

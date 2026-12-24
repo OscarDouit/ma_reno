@@ -29,6 +29,8 @@ let top: { cle: string; y: number } | null = null; // hauteur à rendre au proch
 const garder = () => { if (App.v) tops.set(cleVue(App.v), panneau().scrollTop); };
 /** Le prochain dessin de cette vue reprend la hauteur où on l'avait laissée. */
 export const reprendre = (v: any) => { top = { cle: cleVue(v), y: tops.get(cleVue(v)) ?? 0 }; };
+/** Autre onglet : il reprend aussi sa hauteur. En fenêtre basse, le plan et la 3D restent en tête de la colonne. */
+export const reprendreOnglet = (v: any) => { if (!bas() || (v.k !== 'home' && v.k !== 'room')) reprendre(v); };
 
 // ------------------------------------------------------------------ historique
 let place = false; // la maison est chargée et l'adresse d'arrivée a été lue

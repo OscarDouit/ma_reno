@@ -165,6 +165,20 @@ test('NT11 : six changements d\'onglet, deux gestes pour sortir', async ({ base,
   await page.goBack(); await expect(titre(page)).toHaveText('Tâches'); await page.goBack(); await expect(titre(page)).toHaveText("Sur le chantier aujourd'hui");
 });
 
+test('NO10 : lexique, quantités et onglets rendent la hauteur ; un second clic remonte en haut', async ({ page }) => {
+  await maison(page);
+  for (const o of ['dossier', 'budget', 'planning']) {
+    await onglet(page, o); await page.waitForTimeout(1000);
+    await page.locator('#sheet').evaluate((e) => { e.scrollTop = 500; }); await page.waitForTimeout(100); const y = await haut(page); expect(y).toBeGreaterThan(100);
+    await page.click('#hmenu'); await page.click('[data-hm=gloss]'); await expect(h2(page, 'Les mots du bâtiment')).toBeVisible(); expect(await haut(page)).toBe(0);
+    await page.click('#sc .back'); await expect(h2(page, 'Les mots du bâtiment')).toHaveCount(0); await expect.poll(() => haut(page)).toBe(y);
+    await onglet(page, 'plan'); await expect(allume(page)).toHaveText('Plan'); await onglet(page, o); await expect.poll(() => haut(page)).toBe(y);
+    await onglet(page, o); await expect.poll(() => haut(page)).toBe(0);
+  }
+  await onglet(page, 'budget'); await page.locator('#sheet').evaluate((e) => { e.scrollTop = 200; }); const b = page.locator('#sc [data-goqty]').first(), y = await (async () => { await b.scrollIntoViewIfNeeded(); return haut(page); })();
+  await b.click(); await expect(page.locator('#sc .crumb')).toContainText('Quantités'); await page.click('#sc .crumb [data-back]'); await expect.poll(() => haut(page)).toBe(y);
+});
+
 test('NO4 : l\'exemple rechargé garde l\'écran sur ordinateur', async ({ page }) => {
   await exemple(page); await onglet(page, 'planning'); await page.locator('.gtr[data-task=t-ex13]').click(); await expect(page.locator('#e-t')).toBeVisible();
   await page.reload(); await expect(page.locator('#e-t')).toHaveValue('Parquet chêne');
