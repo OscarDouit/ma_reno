@@ -7,7 +7,7 @@
 import { C, axSides, inRoom, isPoly, mm, r3, uid } from './state';
 import { followOpens } from './follow';
 import { commit, put } from './save';
-import { coexist } from './overlap';
+import { coexist, overlaps } from './overlap';
 import { wallSide } from './openings';
 import { inPoly, simplify } from './geom';
 
@@ -128,3 +128,13 @@ export function pushTxt({ moved: L, M, apart: A }) {
 }
 /** La mesure k de la pièce r vaut maintenant v. */
 export function push(r, k, v) { const P = pushPlan(r, k, v); commit('Pièce modifiée' + pushTxt(P), () => putPush(P), { label: 'Pièce modifiée' }); }
+/** Mesure tapée juste après le tracé (T7) : le côté collé à une voisine reste en place, la pièce grandit de l'autre côté. */
+export function fit(r, k, v) {
+  const i = k === 'w' ? 0 : 1, dir = i ? 'h' : 'v', s0 = i ? r.y : r.x, lo = i ? r.x : r.y, hi = lo + (i ? r.w : r.d);
+  const glued = (line, n) => Object.values(C.rooms).some((q) => q.lvl === r.lvl && q.id !== r.id && coexist(q, r) && axSides(q).some((s) => s.dir === dir && s.n === n && Math.abs(s.line - line) < E && Math.min(s.a1, hi) - Math.max(s.a0, lo) > E));
+  if (glued(s0 + r[k], 1) && !glued(s0, -1)) {
+    const n = { ...r, [k]: v, [i ? 'y' : 'x']: r3(s0 + r[k] - v) };
+    if (!overlaps(n).length) { commit('', () => put('rooms', n), { label: 'Pièce redimensionnée' }); return; }
+  }
+  const P = pushPlan(r, k, v), t = pushTxt(P); commit(t && 'Pièce redimensionnée' + t, () => putPush(P), { label: 'Pièce redimensionnée' });
+}

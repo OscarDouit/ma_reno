@@ -7,7 +7,9 @@ import * as insert from './insert';
 import * as notice from './notice';
 import * as derog from './derog';
 import * as aspect from './aspect';
+import * as terrain from './site-fiche';
 
-for (const m of [print, dossier, cerfa, insert, notice, derog, aspect]) m.init();
+for (const m of [print, dossier, cerfa, insert, notice, derog, aspect, terrain]) m.init();
 export const { vDossier } = dossier;
 export const { vPrint } = print;
+export const { vSite } = terrain;

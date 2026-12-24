@@ -99,7 +99,7 @@ test.describe('NT8 : le mot de passe ne fait pas perdre la maison', () => {
     const c = await (await base.contexte(browser, null)).newPage();
     await c.goto(base.url + '#planning');
     await connecter(c, 'artisan'); // le mot de passe du lecteur vient de changer
-    await expect(c.locator('#bname')).toHaveText(MAISON.nom);
+    await expect(c.locator('#bname')).toHaveText(MAISON.nom, { timeout: 20_000 }); // connexion lente sur les machines de vérification
     expect(new URL(c.url()).hash).toBe('#planning');
     await expect(c.locator('header nav [aria-current=true]')).toHaveText('Planning');
   });

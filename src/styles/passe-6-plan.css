@@ -1,0 +1,22 @@
+/* Passe 6, tracé du plan : barre qui suit le tracé d'une pièce (T6, T7). */
+.rqbar{width:min(860px,calc(100vw - 16px));box-sizing:border-box;padding:10px 16px 12px;max-height:calc(100dvh - 16px);overflow-y:auto}
+.rqtop{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-bottom:8px}
+.rqbar h3{margin:0;font-size:18px}
+.rqd{display:flex;align-items:center;gap:8px;margin-left:auto}
+.rqd label{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px}
+.rqd .uin{width:104px}
+.rqfin{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:8px}
+.rqbar .rqn{flex:1 1 200px;margin:0;flex-direction:row;align-items:center;gap:10px}
+.rqbar .rqn .f{flex:1 1 120px;min-width:0}
+.rqbar .rqb{display:flex;margin-left:auto}
+.rqbar .rqb .b[hidden]{display:none}
+.rqbar .rqp{min-height:36px;padding:0 11px}
+/* petit écran ou fort zoom : une seule rangée de types, qui défile, pour laisser voir le plan */
+@media(max-width:760px),(max-height:520px){
+ .rqbar .rqok{display:none}
+ .rqbar h3,.rqbar .rqn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .rqbar{padding:8px 10px}.rqtop{margin-bottom:6px}.rqfin{margin-top:6px;flex-wrap:nowrap}
+ .rqd{margin-left:0;flex-wrap:wrap;gap:6px}.rqd label{gap:5px}.rqd .uin{width:86px}
+ .rqbar .rqps{flex-wrap:nowrap;overflow-x:auto;padding:3px}.rqbar .rqp{flex:none}
+ .rqbar .rqmore:not([hidden]){margin-top:2px}
+}

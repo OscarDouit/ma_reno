@@ -77,7 +77,7 @@ body.bas:not(.phone) #toast,body.bas:not(.phone) .app~#toast{top:auto!important;
 
 /* bulles de saisie : entières, elles défilent s'il le faut */
 body.bas .rqpop{max-height:calc(100dvh - 16px);overflow-y:auto;box-sizing:border-box}
-body.bas .rqpop{top:8px!important}
+body.bas .rqpop:not(.rqbar){top:8px!important}
 
 /* en-tête bas */
 body.bas header{min-height:45px;box-sizing:border-box;gap:8px;padding-inline:8px}

@@ -261,17 +261,17 @@ export function placer(meme = false) {
   const g = (lvl ? lvl.right : R.left) + 12, d = R.right - 12 - W, zoom = box('.tz-zoom'), dz = (zoom ? zoom.left : R.right) - 10 - W, hl = leg ? Math.max(haut, leg.bottom + 8) : haut;
   const M = $('#plan').getScreenCTM(), pieces = M ? roomsOf(S.lvl).map((r) => { const P = rpts(r), X = P.map((p) => p[0] * M.a + M.e), Y = P.map((p) => p[1] * M.d + M.f); return { left: Math.min(...X), right: Math.max(...X), top: Math.min(...Y), bottom: Math.max(...Y) }; }) : [];
   const L = { hd: [d, hl], hd2: [leg ? leg.left - 10 - W : d, haut], hg: [g, haut], bd: [dz], bg: [g] };
-  const sel = cadre(), touche = (q, x) => q.left < x + W && q.right > x; let best = null;
+  const barre = $('#rqpop')?.getBoundingClientRect(), sel = cadre(), touche = (q, x) => q.left < x + W && q.right > x; let best = null;
   for (const [k, [x0, y0]] of Object.entries(L)) {
     // l'aide de l'outil, au milieu du bas, reste lisible
     const x = Math.max(R.left + 8, Math.min(x0, d)), bout = aide && touche(aide, x) ? Math.min(sol, aide.top - 8) : sol;
     const enBas = y0 == null, fin = k === 'hd' && zoom ? Math.min(bout, zoom.top - 10) : bout, place = enBas ? bout - haut : fin - y0, plein = Math.min(H, place);
     // plutôt un menu raccourci, qui défile, qu'un menu posé sur une pièce
-    const courts = [...pieces, sel, aide].filter((q) => q && touche(q, x)).map((q) => enBas ? bout - q.bottom - 8 : q.top - y0 - 8).filter((h) => h >= 190 && h < plein);
+    const courts = [...pieces, sel, aide, barre].filter((q) => q && touche(q, x)).map((q) => enBas ? bout - q.bottom - 8 : q.top - y0 - 8).filter((h) => h >= 190 && h < plein);
     for (const h of [plein, ...courts]) {
       const y = enBas ? bout - h : y0, b = { left: x, right: x + W, top: y, bottom: y + h };
       // jamais sur l'élément choisi ni sur les barres, tant qu'une autre place existe
-      const s = recouvre(b, sel) * 100 + pieces.reduce((a, q) => a + recouvre(b, q), 0) + [leg, lvl, zoom, aide].reduce((a, q) => a + recouvre(b, q) * 100, 0) + (H - h) * W * .35 - (k === coin ? (meme ? 1e5 : 4000) : 0);
+      const s = recouvre(b, sel) * 100 + pieces.reduce((a, q) => a + recouvre(b, q), 0) + [leg, lvl, zoom, aide, barre].reduce((a, q) => a + recouvre(b, q) * 100, 0) + (H - h) * W * .35 - (k === coin ? (meme ? 1e5 : 4000) : 0);
       if (!best || s < best.s - 1) best = { k, x, y, h: h < plein ? h : enBas ? place : fin - y, s };
     }
   }
@@ -330,6 +330,8 @@ document.addEventListener('click', (e) => {
 $('#plan').addEventListener('pointermove', (e) => { if (e.buttons && V.drag) E.classList.add('geste'); });
 for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { if (E.classList.contains('geste')) { E.classList.remove('geste'); setTimeout(() => placer(true), 0); } }, true);
 addEventListener('resize', () => placer());
+// la barre d'après tracé vient ou s'en va : elle donne les mesures à la place du menu, qui s'en écarte
+new MutationObserver((L) => { if (L.some((m) => [...m.addedNodes, ...m.removedNodes].some((n) => n.id === 'rqpop'))) dessiner(); }).observe($('#stage'), { childList: true });
 E.addEventListener('pointerdown', () => { V.sheetPress = true; }, true);
 E.addEventListener('focusout', () => setTimeout(() => import('./panels').then((p) => p.settle()), 0));
 E.setAttribute('role', 'region');

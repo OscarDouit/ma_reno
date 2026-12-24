@@ -5,15 +5,16 @@ import { S } from './state';
 
 let D: typeof import('./dossier-lib') | null = null, enCours: Promise<void> | null = null, rate = false;
 const charger = (): Promise<void> => enCours ??= recharger('dossier-lib', () => import('./dossier-lib')).then((m) => { D = m; rate = false; }, (e) => { enCours = null; rate = true; throw e; });
-const redessiner = () => { if (S.v.k === 'dossier' || S.v.k === 'print') import('./panels').then((m) => m.sheet()); };
+const redessiner = () => { if (S.v.k === 'dossier' || S.v.k === 'print' || S.v.k === 'site') import('./panels').then((m) => m.sheet()); };
 
-function vue(titre: string, dessin: 'vDossier' | 'vPrint'): string {
+function vue(titre: string, dessin: 'vDossier' | 'vPrint' | 'vSite'): string {
   if (D) return D[dessin]();
   if (rate) return `<h2>${titre}</h2><p class="note" role="alert">Cette page n'a pas pu se charger. Vérifiez votre connexion, puis réessayez.</p><button class="b p" data-redos style="margin-top:12px">Réessayer</button>`;
   charger().then(redessiner, redessiner);
   return `<h2>${titre}</h2><p class="note" role="status">Chargement…</p>`;
 }
 export const vDossier = () => vue('Dossier', 'vDossier');
+export const vSite = () => vue('Situation et cadastre', 'vSite');
 export const vPrint = () => vue('Plans en PDF', 'vPrint');
 
 let vu = false;
