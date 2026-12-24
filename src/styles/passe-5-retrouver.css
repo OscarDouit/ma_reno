@@ -30,3 +30,8 @@ body.phone .ptr:has(.pcomm) .pchk{grid-row:1/3}
 .pbigbtn+.pli{margin-top:10px}
 .pcorr{margin-top:18px!important;border-top:1px solid var(--rule);padding-top:4px}
 .pcorr .glink{align-self:center}
+
+/* NT10 · d'une tâche à ses pièces, d'une pièce à ses tâches */
+.ppieces{margin:10px 0 4px}
+.ppieces .plbl{margin:0 0 8px}
+.ptici{margin-top:14px}

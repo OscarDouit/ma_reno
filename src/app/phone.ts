@@ -87,7 +87,7 @@ function hold(t) {
   clearTimeout(holdT);
   holdT = setTimeout(() => {
     held.clear();
-    if (['chantier', 'ptasks', 'planning'].includes(S.v.k)) import('./panels').then((p) => p.safeSheet());
+    if (['chantier', 'ptasks', 'planning', 'proom'].includes(S.v.k)) import('./panels').then((p) => p.safeSheet());
   }, HOLD_MS);
 }
 /** Tâche rouverte entre-temps, ici ou par quelqu'un d'autre : son ancien état ne compte plus. */
@@ -117,6 +117,7 @@ function fil(page, def) {
   const p = dOu();
   let b = `<button data-pgo="${def}">${ECRANS[def]}</button>`;
   if (p?.mode === '3d') b = `<button data-pret>${esc(C.rooms[p.id]?.n || 'Maison 3D')}</button>`;
+  else if (p?.k === 'proom' && C.rooms[p.id]) b = `<button data-pret>${esc(C.rooms[p.id].n || 'Pièce')}</button>`;
   else if (p && ECRANS[p.k]) b = `<button data-pgo="${p.k}">${ECRANS[p.k]}</button>`;
   else if (p?.k === 'ptask' && C.tasks[p.id]) b = `<button data-pgo="ptask" data-id="${esc(p.id)}">${esc(C.tasks[p.id].t || 'Tâche')}</button>`;
   return `<nav class="crumb" aria-label="Fil d'Ariane">${b}<span aria-hidden="true">›</span><span aria-current="page">${page}</span></nav>`;
@@ -193,13 +194,16 @@ function vTasks() {
   ${roT() ? '' : '<button class="b w prepb" data-pgo="prep"><span aria-hidden="true">⚠︎</span>Noter un point à reprendre</button>'}
   <p class="note">Planifier une tâche, changer ses dates ou son budget : sur tablette ou ordinateur.</p>`;
 }
+/** Calque du plan utile à un corps de métier (audit passe 5, NT10). */
+const CALQUE = { elec: ['elec', 'avec l\'électricité'], plomb: ['plomb', 'avec la plomberie'] };
 function vTask(id) {
   const t = C.tasks[id];
   if (!t) return vTasks();
-  const rs = (t.rooms || []).map((r) => C.rooms[r]?.n).filter(Boolean), pays = (t.pay || []).filter((x) => x.p).map((x) => ({ t, x })).sort(parDate);
+  const rs = (t.rooms || []).map((r) => C.rooms[r]).filter((r) => r?.n && roomIn(r)), pays = (t.pay || []).filter((x) => x.p).map((x) => ({ t, x })).sort(parDate);
   return `${fil(esc(t.t), 'ptasks')}
   <p class="kick">${lotDot(t)}${t.rep ? 'À reprendre' : esc((LOTS[t.lot] || LOTS.autre).n)}</p><h2>${esc(t.t || 'Tâche')}</h2>
-  <p class="note" style="margin-top:0">${t.d ? `Du ${fd(pd(t.d))} au ${fd(end(t))}` : 'Pas de date'}${t.a ? ' · ' + esc(t.a) : ''}${rs.length ? ' · ' + esc(rs.join(', ')) : ''}</p>
+  <p class="note" style="margin-top:0">${t.d ? `Du ${fd(pd(t.d))} au ${fd(end(t))}` : 'Pas de date'}${t.a ? ' · ' + esc(t.a) : ''}</p>
+  ${rs.length ? `<div class="ppieces"><p class="plbl">Voir sur le plan${CALQUE[t.lot] ? `, ${CALQUE[t.lot][1]}` : ''}</p><div class="rqps">${rs.map((r) => `<button type="button" class="rqp" data-ppiece="${esc(r.id)}" data-lot="${esc(t.lot || '')}" ${pointPiece(r)}</button>`).join('')}</div></div>` : ''}
   <div class="pseg" role="group" aria-label="État">${['todo', 'doing', 'done'].map((s) => `<button data-pst="${s}" aria-pressed="${t.st === s}"${stRo()}>${STL[s]}</button>`).join('')}</div>
   ${lienTache(t)}
   <h3>Photos du chantier</h3>
@@ -380,11 +384,13 @@ function vRep(id) {
 function vRoom(id) {
   const r = C.rooms[id];
   if (!r) return '';
+  const ici = tasks().filter((t) => (t.rooms || []).includes(id)).sort((a, b) => (secOf(a) === 'done') - (secOf(b) === 'done') || byStart(a, b));
   const poly = Array.isArray(r.poly) && r.poly.length > 2, ms = (r.meas || []).slice(-3).reverse();
   return `<div class="pcard"><p class="kick">${esc(lvlName(r.lvl))} · ${(TYPES[r.type] || TYPES.autre).n}</p><h2>${esc(r.n)}</h2>
   <p class="note" style="margin-top:0">${(+area(r)).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} m²${poly ? ' · forme libre' : ` · ${mFmt(r.w)} × ${mFmt(r.d)}`}</p>
   ${poly ? '<p class="note">Pièce de forme libre : ses mesures se reprennent sur grand écran.</p>' : S.ro ? '' : `<p class="plbl">Noter la mesure réelle</p><div class="row2"><button class="b" data-pmeas="w">Largeur · ${mFmt(r.w)}</button><button class="b" data-pmeas="d">Profondeur · ${mFmt(r.d)}</button></div>`}
   ${ms.length ? `<p class="plbl">Mesures relevées</p>${ms.map((m) => `<p class="note" style="margin:2px 0">${m.k === 'w' ? 'Largeur' : 'Profondeur'} : ${mFmt(m.plan)} → <b>${mFmt(m.v)}</b> · ${m.st === 'ok' ? 'appliquée' : m.st === 'ign' ? 'ignorée' : 'à revoir sur grand écran'}</p>`).join('')}` : ''}
+  ${ici.length ? `<p class="plbl ptici">${ici.length} tâche${ici.length > 1 ? 's' : ''} ici</p>${liste(ici.map((t) => row(t, { when: true, moi: true })))}` : ''}
   ${S.ro && !(r.pics || []).length ? '' : `<p class="plbl">Photos</p><div class="ppics">${(r.pics || []).map(vignette).join('')}
    ${S.ro ? '' : `<button class="ppadd" data-pact="photo" data-piece="${esc(id)}"><span aria-hidden="true">📷</span>Prendre une photo</button>`}</div>`}
   <button class="glink" data-pgo="plan">Fermer</button></div>`;
@@ -579,7 +585,7 @@ export function initPhone() {
     go(t === 'chantier' ? { k: 'chantier' } : t === 'plan' ? { k: 'home' } : t === 'taches' ? { k: 'ptasks' } : t === 'depenses' ? { k: 'pdep' } : { k: 'pplus' }, 'plan');
   });
   document.addEventListener('click', (e) => {
-    const b = e.target.closest?.('[data-pgo],[data-pchk],[data-pst],[data-pact],[data-pmeas],[data-pfull],[data-pshare],[data-pacc],[data-pdl],[data-pexpt],[data-pmore],[data-ppic],[data-pdraft],[data-pcalq],[data-pautre],[data-pout],[data-poup],[data-poux],[data-prr],[data-pret],[data-pphoto],[data-psortie],[data-pth],[data-pcomm],[data-pfil],[data-ptout],[data-ppdel]');
+    const b = e.target.closest?.('[data-pgo],[data-pchk],[data-pst],[data-pact],[data-pmeas],[data-pfull],[data-pshare],[data-pacc],[data-pdl],[data-pexpt],[data-pmore],[data-ppic],[data-pdraft],[data-pcalq],[data-pautre],[data-pout],[data-poup],[data-poux],[data-prr],[data-pret],[data-pphoto],[data-psortie],[data-pth],[data-pcomm],[data-pfil],[data-ptout],[data-ppdel],[data-ppiece]');
     if (!b || !$('#app').contains(b)) return;
     const d = b.dataset;
     if (d.pgo) {
@@ -599,6 +605,12 @@ export function initPhone() {
       return;
     }
     if (d.pfil !== undefined) { toutes = !!d.pfil; if (['ptasks', 'planning'].includes(S.v.k)) import('./panels').then((p) => p.sheet()); else go({ k: 'ptasks' }, 'plan'); return; }
+    if (d.ppiece) {
+      const r = C.rooms[d.ppiece]; if (!r) return;
+      S.lvl = r.lvl; S.layer = CALQUE[d.lot]?.[0] || 'archi'; S.sel = r.id; S.selO = S.selW = S.selD = null; S.tool = 'select';
+      import('./plan').then((p) => { p.Z.free = false; go({ k: 'proom', id: r.id }, 'plan'); });
+      return;
+    }
     if (d.ptout) { // la première ligne ajoutée prend le focus, à la place du bouton
       tout.add(d.ptout);
       import('./panels').then((p) => { p.sheet(); document.querySelectorAll('.pdl .pdb')[+d.n]?.focus({ preventScroll: true }); });

@@ -87,6 +87,8 @@ function lirePlan(s: string[], tel: boolean): Place {
     if (x === 'plomberie') { p.layer = 'plomb'; return; }
     if (x === 'fond' || p.layer !== 'archi' && (x === 'tableau' || x === 'materiel')) { p.v = { k: tel ? 'home' : x === 'fond' ? 'calque' : x === 'tableau' ? 'tab' : 'mat' }; return; }
     const [col, k] = (p.layer === 'archi' ? PLAN : RESEAU[p.layer!]).find(([c]) => Data[c]?.[x]) || [];
+    // au téléphone, une pièce s'ouvre aussi sur le plan d'un réseau (audit passe 5, NT10)
+    if (!col && p.layer !== 'archi' && Data.rooms[x]) { if (tel) p.v = { k: 'proom', id: x }; return; }
     if (!col) { p.manque = i === 0 ? 'niveau' : x[0] === 'r' ? 'piece' : 'element'; return; }
     if (Data[col][x].lvl && Data.levels[Data[col][x].lvl]) p.lvl = Data[col][x].lvl;
     p.v = !tel ? { k: k!, id: x } : k === 'room' ? { k: 'proom', id: x } : { k: 'home' };

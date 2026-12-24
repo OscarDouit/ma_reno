@@ -30,7 +30,7 @@ describe('adresses des écrans', () => {
   });
   it('et au téléphone', () => {
     App.phone = true;
-    for (const h of ['#chantier', '#chantier/reprise', '#plan', '#plan/l2', '#plan/l1/r1', '#planning', '#planning/tache/t1', '#budget', '#depenses', '#depenses/nouvelle/t1', '#depenses/t1/p1', '#plus', '#lexique']) {
+    for (const h of ['#chantier', '#chantier/reprise', '#plan', '#plan/l2', '#plan/l1/r1', '#plan/l1/electricite/r1', '#planning', '#planning/tache/t1', '#budget', '#depenses', '#depenses/nouvelle/t1', '#depenses/t1/p1', '#plus', '#lexique']) {
       Object.assign(App, { layer: 'archi', lvl: 'l1' }); poser(lire(segs(h))); expect(adresse()).toBe(h);
     }
   });
@@ -39,6 +39,7 @@ describe('adresses des écrans', () => {
     expect(lire(segs('#planning/tache/t1'), true).v).toMatchObject({ k: 'ptask', id: 't1' });
     expect(lire(segs('#depenses'), false).v.k).toBe('budget');
     expect(lire(segs('#depenses/t1/p1'), false).v).toMatchObject({ k: 'task', id: 't1' });
+    expect(lire(segs('#plan/l1/electricite/r1'), false)).toMatchObject({ layer: 'elec', v: { k: 'home' } });
     expect(lire(segs('#taches'), true).v.k).toBe('ptasks');
   });
   it('dit ce qui manque et ouvre l\'onglet', () => {
