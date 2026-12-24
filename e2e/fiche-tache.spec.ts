@@ -81,7 +81,7 @@ test.describe('Q6 : la saisie n\'est jamais interrompue', () => {
     await pose(page); vus.push(await actif(page));
     await page.keyboard.type('6');
     await tab();
-    expect(vus).toEqual(['data-st=todo', 'data-st=doing', 'data-st=done', 'data-piece=r-chauff', 'data-f=d', 'data-f=w', 'BUTTON Chauffage']);
+    expect(vus).toEqual(['data-st=todo', 'data-st=doing', 'data-st=done', 'data-surplan=r-chauff', 'data-f=d', 'data-f=w', 'BUTTON Chauffage']);
     await expect(page.locator('.crumb')).toContainText('Pompe à chaleur');
     await expect(page.locator('[data-f=d]')).toHaveValue('2027-03-04');
     await expect(page.locator('[data-f=w]')).toHaveValue('6');

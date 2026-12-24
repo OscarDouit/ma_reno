@@ -66,7 +66,7 @@ import { placer } from './arrivee';
 import { lienTache } from './lien-tache';
 import { lienSortie } from '../account/sortie';
 import { piecesTache, tacheDOu, tachesDe, travauxPiece } from './relier';
-import { ecran } from './titres';
+import { ecran } from './noms-ecrans';
 
 export const roomsTxt=t=>(t.rooms||[]).length?(t.rooms.map(r=>C.rooms[r]?.n).filter(Boolean).join(', ')||'Pièce supprimée'):'Toute la maison';
 export const row=(t,track)=>{const d=pd(t.d),L=LOTS[t.lot]||LOTS.autre;return`<div class="tk"><button class="tkb" data-task="${esc(t.id)}"><span class="dt"><b>${new Date(d).getDate()}</b>${fd(d,{month:'short'})}</span><span class="tx"><b>${esc(t.t)}</b><small><span class="sw" style="--c:${L.c}"></span>${L.n} · ${esc(roomsTxt(t))}${lateTxt(t)?` · <span class="gst late">${lateTxt(t)}</span>`:''}</small></span></button><button class="st ${esc(t.st)}" data-cyc="${esc(t.id)}" aria-label="${esc(t.t)} : ${(STL[t.st]||'').toLowerCase()}. Changer l'état">${STL[t.st]||''}</button></div>${V.justDone===t.id?restNote(t):''}${track||''}`};
@@ -282,7 +282,7 @@ function drawSheet(){
  prechargerDossier();
  const v=S.v;let h;const WP=widePage(v);$('#app').classList.toggle('dos',v.k==='dossier'||WP);$('#app').classList.toggle('wide',WP);
  {const ph=phoneSheet(v);if(ph!=null){sc.innerHTML=banner()+ph;$('#bname').textContent=meta().name||'Ma maison';afterPhoneSheet();return}}
- if(!levels().length&&v.k!=='planning'&&v.k!=='budget')h=vStart();
+ if(!levels().length&&v.k!=='planning'&&v.k!=='budget'&&v.k!=='task')h=vStart();
  else if(v.k==='first')h=back('Retour')+vFirst();
  else if(v.k==='task')h=vTask(v.id);
  else if(v.k==='planning')h=WP?vPlanningWide(boardBtn):vPlanning();

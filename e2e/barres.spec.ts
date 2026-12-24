@@ -238,6 +238,7 @@ test('chaque bouton réagit au survol et à l’appui', async ({ page }) => {
   await essai('.gtr');
   await page.locator('.gtr').first().click();
   await page.waitForTimeout(500);
+  await page.click('.tpmod summary'); // les cases des pièces sont repliées (audit passe 5, NO7)
   for (const q of ['.seg3 button[aria-pressed=false]', '.rt button[aria-pressed=false]']) await essai(q);
 });
 
