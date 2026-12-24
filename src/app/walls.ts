@@ -18,7 +18,7 @@ import { autoRooms, delRoom, mergeRooms } from './rooms';
 import { wallKindRule } from './rules';
 import { askLen } from './saisie';
 import { shellOf, wallShift, wallModel } from './thick';
-import { freezeShell } from './shell';
+import { emptyLoops, freezeShell, loopNear } from './shell';
 import { guideSnap } from './guides';
 import { fromPoly } from './state';
 import { polyArea, signedArea, simplify } from './geom';
@@ -273,6 +273,7 @@ export function vSide(v) {
    <label>Longueur<span class="uin"><input class="f" type="number" value="${toU(wlen(v))}" disabled><i>${unit()}</i></span></label>
    <label>Épaisseur<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.02)}" max="${toU(.8)}" inputmode="decimal" data-sf="t" value="${toU(v.t)}"><i>${unit()}</i></span></label>
   </div>
+  ${v.out && !nm.length && (() => { const k = loopNear(v.lvl, [(v.a[0] + v.b[0]) / 2, (v.a[1] + v.b[1]) / 2]); return k >= 0 && emptyLoops(v.lvl).some(([, i]) => i === k) })() && !S.ro ? `<p class="note">Ces façades n'entourent plus aucune pièce.</p><button class="del" data-shdel="${(v.a[0] + v.b[0]) / 2},${(v.a[1] + v.b[1]) / 2}">Supprimer ces façades</button>` : ''}
   <p class="note">Ce mur suit le contour ${nm.length > 1 ? 'des pièces' : 'de la pièce'} : il prend ${v.out ? 'l\'épaisseur des façades' : 'l\'épaisseur des cloisons'} réglée pour le niveau. Glissez-le pour le déplacer : les pièces de part et d'autre suivent. Changez son type ou son épaisseur : il devient un mur à part, que vous pourrez aussi supprimer pour revenir au réglage du niveau.</p>${mergeBtn(v)}`;
 }
 
