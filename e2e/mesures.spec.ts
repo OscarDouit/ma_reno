@@ -280,7 +280,7 @@ test('ordinateur, habitué : 5 pièces par leurs cotes, tout au clavier', async 
     if (i) await a.touche('a');
     await expect(page.locator('#dimpop [name=w]')).toBeFocused();
     await a.taper(w); await a.touche('Tab'); await a.taper(d);
-    if (bas) { a.decider(); await a.touche('Tab'); await a.touche('ArrowDown', 1 + bas); await a.touche('Enter'); await a.touche('Tab', 2); }
+    if (bas) { a.decider(); await a.touche('Tab'); await a.touche('ArrowDown', 1 + bas); await a.touche('Enter'); await a.touche('Tab', 3); }
     await a.touche('Enter');
     await expect(page.locator('#rqpop [data-rq]').first()).toBeFocused();
     a.decider(); await a.touche('Tab', ['sejour', 'cuisine', 'chambre', 'sdb', 'wc', 'entree', 'bureau'].indexOf(PIECES[i])); await a.touche('Enter');
