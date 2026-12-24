@@ -1,6 +1,6 @@
 // @ts-nocheck
 // « Vos premiers pas » : cinq étapes cochées automatiquement (constat 6 de l'audit UX).
-import { C, S } from './state';
+import { C, S, levels } from './state';
 import { mode } from '../account/session';
 import { anyOverlap } from './overlap';
 import { ligneEstimation } from './fourchette';
@@ -35,3 +35,26 @@ export function stepsBlock(force = false) {
   </section>`;
 }
 export function hideSteps() { const o = flags(); o.hide = 1; localStorage.setItem(key(), JSON.stringify(o)); }
+
+// ------------------------------------------------------------------ la prochaine étape, sur tous les écrans (audit passe 5, NO9)
+/** Une ligne en haut du panneau, là où le guide complet n'est pas affiché. Elle s'arrête à la première tâche notée. */
+function ligneGuide() {
+  if (S.ro || S.phone || mode?.kind === 'sample' || !levels().length || Object.keys(C.tasks).length || flags().hide) return '';
+  const L = steps(), n = L.filter((x) => x.ok).length, x = L.find((y) => !y.ok);
+  if (!x) return '';
+  const debout = S.mode === '3d' && x.a === 'data-first' && (S.v.k === 'home' || S.v.k === 'room');
+  return `<div class="gpas" role="group" aria-label="Vos premiers pas"><button class="gpn" ${x.a.replace('data-picktool', 'data-gpas')}>${debout ? '<span><b>Votre maison est debout.</b> Que voulez-vous faire en premier ?</span>' : ''}<small>${n} sur ${L.length} ·</small> <b>${x.t}</b> <span aria-hidden="true" style="display:inline">→</span></button><button class="gpx" data-stepshide aria-label="Masquer les premiers pas" title="Masquer">×</button></div>`;
+}
+/** Ajoute la ligne au panneau qui vient d'être dessiné, sous le bandeau d'accès s'il y en a un. */
+export function guider(sc) {
+  if (S.v.k === 'first' || sc.querySelector('.fsteps')) return;
+  const h = ligneGuide(); if (!h) return;
+  const b = sc.querySelector(':scope>.banner'); b ? b.insertAdjacentHTML('afterend', h) : sc.insertAdjacentHTML('afterbegin', h);
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest?.('[data-gpas]'); if (!b) return;
+  // l'outil n'existe que sur le plan, hors toiture et hors réseaux
+  const [nav, { setLayer }, { exitRoof }] = await Promise.all([import('./nav'), import('./calque'), import('./roofui')]);
+  exitRoof(); setLayer('archi'); nav.go('plan');
+  document.querySelector(`#tools [data-tool="${b.dataset.gpas}"]`)?.click();
+});

@@ -14,7 +14,7 @@ const envois = (base: BaseSimulee) => base.requetes.filter((r) => r.methode === 
 async function ouvrir(base: BaseSimulee, browser: Browser, compte: Compte = 'proprietaire') {
   const page = await (await base.contexte(browser, compte, TEL)).newPage();
   await page.goto(base.url);
-  await expect(page.locator('.pgest')).toBeVisible();
+  await expect(titre(page)).toHaveText("Sur le chantier aujourd'hui");
   return page;
 }
 /** Appuie et donne la photo : l'appareil doit s'ouvrir dès l'appui. */
@@ -210,8 +210,7 @@ for (const compte of ['artisan', 'lecteur'] as const) {
   test(`Q45, Q46 : ${compte} : ni « À reprendre » ni photo, mais les calques du plan`, async ({ base, browser }) => {
     const page = await ouvrir(base, browser, compte);
     await expect(page.locator('.prepb, .ptri')).toHaveCount(0);
-    if (compte === 'lecteur') await expect(page.locator('.pgest [data-pact=photo]')).toBeDisabled();
-    else await expect(page.locator('.pgest [data-pact=photo]')).toHaveCount(0);
+    await expect(page.locator('.pgest [data-pact=photo]')).toHaveCount(0);
     await page.locator('#ptabs [data-ptab=taches]').tap();
     await expect(page.locator('.prepb')).toHaveCount(0);
     await page.locator('#ptabs [data-ptab=plan]').tap();

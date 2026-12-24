@@ -34,6 +34,9 @@ import { restDue } from './pay';
 import { changer } from './decalage';
 import { devinerLot } from './devine';
 import { replacer, reprendre } from './retour-bureau';
+import { enToiture, exitRoof, roofFrom } from './roofui';
+import { revenirAuDossier } from './retour-dossier';
+import { ouvrirRaccourcis } from './raccourcis';
 
 export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'},dossier:{mode:'plan',v:'dossier'}};
 export function go(name,push=true){
@@ -47,7 +50,11 @@ export function go(name,push=true){
  if(push&&location.hash.slice(1)!==name){try{history.pushState(null,'','#'+name)}catch(e){}}
  if(was!==S.mode&&S.mode==='3d'){navCur(name);busy('Construction de la maison en 3D…',()=>{renderAll(true);$('#sheet').scrollTop=0});return}
  renderAll();$('#sheet').scrollTop=0}
+/** Plans en PDF, d'où que l'on vienne et quel que soit le calque resté ouvert (audit passe 5, NO2). */
+export function ouvrirPdf(){exitRoof();go('plan');S.v={k:'print'};sheet();$('#sheet').scrollTop=0}
 export function backTo(){const v=S.v;S.confirm=null;
+ if(enToiture()){const f=roofFrom();exitRoof();S.v={k:'home'};if(f==='dossier'){go('dossier');sheet();reprendre(S.v);revenirAuDossier()}else{renderAll();$('#sheet').scrollTop=0}return}
+ if(v.k==='site'&&v.from?.k==='dossier'){S.v={k:'dossier'};renderAll();sheet();reprendre(S.v);revenirAuDossier();return}
  if(v.k==='site'){S.v={k:'print'};sheet();$('#sheet').scrollTop=0;return}
  if(v.k==='board'){S.v={k:'planning'};sheet();$('#sheet').scrollTop=0;return}
  if(v.k==='wfcfg'){S.v=v.from&&v.from.k!=='wfcfg'?v.from:{k:'planning'};sheet();$('#sheet').scrollTop=0;return}
@@ -137,8 +144,9 @@ addEventListener('blur',()=>{V.space=false;$('#plan').style.cursor=''});
 document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e.target.matches('input,select,textarea');
  if((e.ctrlKey||e.metaKey)&&!inF&&(e.key.toLowerCase()==='y'||(e.key.toLowerCase()==='z'&&e.shiftKey))){e.preventDefault();redo();return}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!inF){e.preventDefault();undo();return}
- if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&S.mode==='plan'&&S.ready){e.preventDefault();S.v={k:'print'};sheet();return}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&S.mode==='plan'&&S.ready){e.preventDefault();ouvrirPdf();return}
  if(inF)return;
+ if(e.key==='?'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!S.phone&&S.ready){e.preventDefault();ouvrirRaccourcis();return}
  if(V.drag&&e.key!=='Shift'&&e.code!=='Space')return;// geste en cours : il se termine d'abord (Échap y renonce, voir plan.ts)
  // Touches du plan : seulement si le plan a le focus (audit passe 4, Q14). Les lettres marchent aussi depuis le libellé
  // où le focus se pose après Entrée dans un champ : rien d'autre n'y attend de touche.
@@ -166,6 +174,7 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
  if(S.mode==='plan'&&!S.ro&&(e.key==='Delete'||e.key==='Backspace')&&S.v.k==='multi'&&S.multi){e.preventDefault();delMulti();return}
  if(S.mode==='plan'&&!S.ro&&(e.key==='Delete'||e.key==='Backspace')&&S.v.k==='side'&&!(e.target.closest&&e.target.closest('input,textarea,select'))){const b=document.querySelector('[data-sidemerge],[data-sidefree]');if(b){e.preventDefault();b.click();return}}
  if(S.mode==='plan'&&!S.ro&&(e.key==='Delete'||e.key==='Backspace')&&S.v.k==='annot'){e.preventDefault();const v=S.v;S.v={k:'home'};delAnnots(v.lvl,v.g==='g'?[v.id]:[],v.g==='d'?[v.id]:[]);return}
+ if(e.key==='Escape'&&enToiture()){backTo();return}// plan de toiture : rien de choisi, on en sort (audit passe 5, NO1)
  if(e.key==='Escape'&&(S.tool==='wall'||S.tool==='cal'||S.tool==='bg'||S.tool==='pan'||S.tool==='draw'||S.tool==='door'||S.tool==='win'||S.tool==='stair'||S.tool==='struct'||S.tool==='metre'||S.tool==='cote'||S.tool==='dev')){V.mth=null;V.ct=null;S.hov=null;V.sc=null;V.shov=null;V.whov=null;$('#plan').style.cursor='';S.tool='select';S.cal=[];renderAll();return}
  if(e.key==='Escape'&&(S.mpick||S.mback)){S.mpick=false;S.mback=null}
  // Échap remonte d'une sous-page, jamais d'une page de premier niveau (audit passe 3, P4)

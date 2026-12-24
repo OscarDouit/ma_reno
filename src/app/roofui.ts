@@ -18,6 +18,9 @@ import { newCond } from './suppose';
 import { show } from './display';
 import { champTip, tip } from './gloss';
 import { pl } from './typo';
+import { crumb } from './panels';
+import { NET } from './plomb';
+import { quitterDossier } from './retour-dossier';
 
 const saveR = (v, msg = '') => { const M = meta(); commit(msg, () => put('meta', { ...M, id: 'house', roof: { ...(M.roof || {}), ...v } })) };
 const WPH = { garde: 'Existante', neuf: 'À créer', demol: 'À supprimer' };
@@ -236,13 +239,18 @@ export function roofHint() {
 }
 export const roofBtn = () => `<div class="lvr roofr"><button data-roofed aria-pressed="${!!S.roofEd}" title="Plan de toiture : formes, pentes, fenêtres de toit">Toit</button><span class="lvc"></span></div>`;
 
+let FROM = ''; // « dossier » si l'on vient du Dossier : le retour y ramène (audit passe 5, NO3)
+export const roofFrom = () => FROM;
+/** Le plan de toiture est-il affiché, avec son panneau ? */
+export const enToiture = () => !!S.roofEd && S.mode === 'plan' && !NET() && ['home', 'roof', 'room'].includes(S.v.k);
 /** Entrer dans le plan de toiture (depuis le Plan ou le Dossier). */
-export function enterRoof() {
+export function enterRoof(from = '') {
+  FROM = from;
   const L = levels().filter(l => roomsOf(l.id).some(r => r.type !== 'exterieur')), top = L[L.length - 1];
   S.roofEd = true; S.layer = 'archi'; S.tool = 'pan'; if (top) S.lvl = top.id; S.sel = null; S.selO = null; S.v = { k: 'roof' }; ADD = null;
   import('./panels').then(m => m.renderAll());
 }
-export function exitRoof() { if (!S.roofEd) return; S.roofEd = false; S.tool = 'select'; ADD = null; SEL = null; SELS = null; MES = null; SELD = null; if (S.v.k === 'roof') S.v = { k: 'home' } }
+export function exitRoof() { if (!S.roofEd) return; S.roofEd = false; FROM = ''; S.tool = 'select'; ADD = null; SEL = null; SELS = null; MES = null; SELD = null; if (S.v.k === 'roof') S.v = { k: 'home' } }
 
 // ------------------------------------------------------------------ panneau
 const TY = () => Object.entries(RTYPES);
@@ -301,7 +309,7 @@ export function vRoofEd() {
   }
   const wed = w && !ro ? winEd(w) : '';
   const G = roofGeom(), noAttic = !ro && G && G.top - G.th - baseZ0() > 1.2 && !levels().some(l => atticH(l) != null);
-  return `<p class="kick">Plan · ${pj ? 'après travaux' : 'aujourd\'hui'}</p><h2>Toiture</h2>
+  return `${crumb(FROM ? 'Dossier' : 'Plan', 'Toiture')}<p class="kick">Plan · ${pj ? 'après travaux' : 'aujourd\'hui'}</p><h2>Toiture</h2>
   <p class="lead">Dessinez un toit pour chaque partie de la maison (corps principal, aile, extension), avec sa forme et sa pente. Les façades, la coupe, la 3D et le dossier de mairie suivent.</p>
   ${noAttic ? `<div class="rse"><div class="rseh"><b>Combles</b></div><p class="note" style="margin:0 0 8px">Sous ce toit, il y a ${fz(G.top - G.th - baseZ0())} au faîtage. Créez le niveau des combles : hauteurs et surfaces de plus de 1,80 m seront calculées d'après la toiture.</p><button class="b p" data-rattic>Créer les combles</button></div>` : ''}
   ${wed}${ed}
@@ -414,8 +422,7 @@ export function init() {
   // clics : boutons du panneau et de la barre
   document.addEventListener('click', e => {
     if (e.target.closest('[data-roofed]')) { if (S.roofEd) { exitRoof(); import('./panels').then(m => m.renderAll()) } else enterRoof(); return }
-    if (e.target.closest('[data-roofgo]')) { import('./nav').then(m => { m.go('plan'); enterRoof() }); return }
-    if (e.target.closest('[data-lvl]') && S.roofEd) exitRoof();
+    const rg = e.target.closest('[data-roofgo]'); if (rg) { quitterDossier(rg, '[data-roofgo]'); import('./nav').then(m => { m.go('plan'); enterRoof('dossier') }); return }
     if (S.ro) return;
     const ad = e.target.closest('[data-radd]'); if (ad) { const v = ad.dataset.radd || null; ADD = ADD === v ? null : v; MES = null; HOV = null; if (ADD) { SEL = null; SELS = null } S.v = { k: 'roof' }; both(); return }
     const rs = e.target.closest('[data-rsel]'); if (rs) { SELS = rs.dataset.rsel || null; SEL = null; S.v = { k: 'roof' }; both(); return }

@@ -11,6 +11,7 @@ import type { HouseDocs, netOf as NetOf } from '../app/netsum';
 import type { watch as WatchOf } from './echeances';
 import { newsLines, sinceTxt, type News } from './nouveautes';
 import { fr } from '../app/typo';
+import { lieu, oublierLieu, reprendreIci } from '../app/reprise';
 
 type House = { id: string; name: string; role: Role };
 const esc = (s: unknown) =>
@@ -121,8 +122,17 @@ export function goHome() {
 }
 function openById(h: { id: string }) {
   try { localStorage.setItem('mareno-at-' + h.id, new Date().toISOString()); } catch {}
-  location.assign(houseUrl(h.id));
+  location.assign(houseUrl(h.id) + reprendreIci(h.id));
 }
+// « Commencer ma maison » change l'adresse sans recharger : « Précédent » et « Suivant » passent donc ici (audit passe 5, NO6).
+let ici = houseParam();
+addEventListener('popstate', async () => {
+  const m = houseParam();
+  if (m === ici) return;
+  ici = m;
+  if (!m && !(await localHouses()).length) pref.local = false; // rien n'a été dessiné : retour au premier écran
+  location.reload();
+}, true);
 
 // ------------------------------------------------------------------ démarrage
 export async function start() {
@@ -155,7 +165,10 @@ export async function start() {
   if (session && link) return passwordScreen(session.user.email ?? '', link);
   if (!session) {
     if (pref.invite || onlineParam()) return loginScreen(); // lien d'un e-mail de partage : droit à la connexion (audit passe 4, Q36)
-    if (isLocalId(houseParam())) return openLocal(houseParam()!);
+    if (isLocalId(houseParam())) {
+      pref.local = true; // l'accueil montrera « Mes maisons », même si l'on est arrivé ici par « Suivant » ou par l'adresse
+      return openLocal(houseParam()!);
+    }
     if (pref.local) return homeScreen(null);
     return welcomeScreen();
   }
@@ -267,8 +280,34 @@ async function afterLogin(email: string) {
   if (h) return open(h, email);
   remember(m, null);
   await idb.clearPrefix('docs', `cache/${m}/`).catch(() => {}); // plus d'accès : la copie de l'appareil s'efface
+  if (sessionStorage.getItem(RETIREE) !== m) return wrongAccountScreen(email);
+  sessionStorage.removeItem(RETIREE);
   history.replaceState(null, '', homeUrl());
   homeScreen(email, "Cette maison n'existe plus ou ne vous est plus partagée.");
+}
+/** Maison que ce compte ouvrait jusqu'ici et dont l'accès vient d'être retiré : ce n'est pas une erreur de compte. */
+const RETIREE = 'mareno.retiree';
+
+/** Lien d'une maison ouvert avec un compte qui n'y a pas accès, souvent un autre que celui qui a été invité.
+    Ni le nom de la maison ni l'adresse invitée ne sont dits : ce compte n'y a pas droit. */
+function wrongAccountScreen(email: string) {
+  show(`<div class="glogo">${logo}<span>Ma Réno</span></div>
+  <h1>Ce compte n'a pas accès à cette maison</h1>
+  <p class="lead">Le compte ouvert ici est <b>${esc(email)}</b>. Si l'invitation est arrivée à une autre adresse, connectez-vous avec cette adresse : la maison s'ouvrira ensuite.</p>
+  <p class="gmsg" role="alert" hidden></p>
+  <button class="b p w" data-switch>Changer de compte</button>
+  <button class="b w" data-home>Rester sur ce compte</button>
+  <p class="note">C'est bien l'adresse invitée ? La maison a peut-être été supprimée, ou n'est plus partagée avec vous. Demandez une nouvelle invitation.</p>`);
+  const btn = $<HTMLButtonElement>('[data-switch]');
+  btn.onclick = async () => {
+    busy(btn, true);
+    say('');
+    const error = await signOut(true); // l'adresse garde la maison : elle s'ouvre après la connexion
+    if (!error) return;
+    busy(btn, false);
+    say(authError(error));
+  };
+  $('[data-home]').onclick = goHome;
 }
 
 /** Maisons en ligne déjà ouvertes sur cet appareil, avec le compte et le rôle du moment. */
@@ -301,6 +340,7 @@ async function confirmHouse(k: Opened) {
       if (h && h.role === k.role) return h.name === k.name ? undefined : remember(k.id, { ...h, email: k.email });
       // rôle changé, ou maison plus partagée : on repart de ce que dit la base
       remember(k.id, h ? { ...h, email: k.email } : null);
+      if (!h) sessionStorage.setItem(RETIREE, k.id);
       return location.reload();
     } catch {
       await pause(Math.min(30000, 1000 * 2 ** i));
@@ -368,6 +408,9 @@ function welcomeScreen() {
   $('[data-begin]').onclick = () => {
     pref.local = true;
     pref.invite = null;
+    const qs = new URLSearchParams(location.search);
+    qs.set('m', ici = 'local');
+    history.pushState(null, '', location.pathname + '?' + qs);
     openLocal();
   };
   $('[data-signin]').onclick = () => loginScreen();
@@ -618,7 +661,7 @@ function card(h: Summary, signedIn = true, main = false) {
     ${h.tasks ? `<div class="hprog" role="img" aria-label="${h.tasks_done} tâches terminées sur ${h.tasks}"><span style="width:${done}%"></span><span class="doing" style="width:${doing}%"></span></div>
     <p class="hfacts">${plural(h.tasks_done, 'tâche')} terminée${h.tasks_done > 1 ? 's' : ''} sur ${h.tasks}${h.budget ? ` · ${eur(h.budget)} prévus${h.role === 'artisan' ? ' pour vous' : ''}` : ''}${h.spent ? `, ${eur(h.spent)} payés` : ''}</p>` : '<p class="hfacts">Pas encore de travaux planifiés</p>'}
     ${watchHtml(h)}<p class="hfacts hnews" data-news hidden></p>
-    <p class="hgo"><button class="b s${main ? ' p' : ''}" data-open>${!main || h.role !== 'proprietaire' ? 'Ouvrir' : h.rooms ? 'Continuer' : 'Commencer le plan'}</button></p>
+    <p class="hgo"><button class="b s${main ? ' p' : ''}" data-open>${!main || h.role !== 'proprietaire' ? 'Ouvrir' : h.rooms ? 'Continuer' + (lieu(h.id) ? ' · ' + esc(lieu(h.id)) : '') : 'Commencer le plan'}</button></p>
     <p class="hfoot">${dev ? `<span class="hrole">Sur cet appareil</span> sans sauvegarde en ligne ni partage${localAt(h.id) ? ' · ouverte ' + ago(localAt(h.id)) : ''}` : `${own ? '' : `<span class="hrole">${ROLES[h.role].n}</span>${h.owner_email ? ` chez ${esc(h.owner_email)} · ` : ' · '}`}${h.members > 1 ? plural(h.members, 'membre') + ' · ' : ''}modifiée ${ago(h.updated_at)}`}</p>
    </div>
    <div class="hmenu" hidden>
@@ -634,6 +677,7 @@ function card(h: Summary, signedIn = true, main = false) {
 
 async function homeScreen(email: string | null, msg = '') {
   history.replaceState(null, '', homeUrl());
+  ici = null;
   show(`<div class="hwrap hload">${loaderHtml('Chargement de vos maisons…')}</div>`, { page: true });
   let list: Summary[] = [];
   if (email) {
@@ -702,7 +746,7 @@ async function homeScreen(email: string | null, msg = '') {
   }
   list = [...list, ...devs];
 
-  root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', signOut);
+  root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', () => signOut());
   root!.querySelectorAll<HTMLElement>('[data-login]').forEach((b) => (b.onclick = () => { pref.local = false; loginScreen(); }));
   $('[data-new]')?.addEventListener('click', () => (email ? createScreen(email, false, false) : localCreateScreen(devs.length > 0)));
   const closeMenus = (except?: Element) => root!.querySelectorAll('.hcard:not(.hex)').forEach((c) => {
@@ -751,7 +795,7 @@ async function homeScreen(email: string | null, msg = '') {
       shareScreen({ house: h.id, name: h.name, role: h.role, email: email! }, hide)));
     c.querySelector<HTMLElement>('[data-wipe]')?.addEventListener('click', () =>
       confirm(`<p><b>Effacer « ${esc(h.name)} » de cet appareil ?</b> Elle n'existe nulle part ailleurs : le plan, les travaux et le budget seront perdus.</p>`,
-        () => idb.clearPrefix('docs', `house/${h.id}/`).then(() => ({ error: null }), (error) => ({ error })),
+        () => idb.clearPrefix('docs', `house/${h.id}/`).then(() => { oublierLieu(h.id); return { error: null }; }, (error) => ({ error })),
         "La maison n'a pas été effacée. Réessayez dans un instant."));
     c.querySelector<HTMLElement>('[data-ren]')?.addEventListener('click', () =>
       confirm(`<label>Nouveau nom<input class="f" maxlength="80" value="${esc(h.name)}"></label>`,
@@ -835,6 +879,7 @@ function localCreateScreen(others: boolean) {
     const proj = (form.querySelector('[name=pj]:checked') as HTMLInputElement | null)?.value || '';
     await idb.put('docs', `house/${id}/meta/house`, { id: 'house', name, ...(proj ? { proj } : {}) });
     pref.local = true;
+    oublierLieu(id);
     openById({ id });
   };
 }
@@ -853,7 +898,7 @@ async function createScreen(email: string, first: boolean, importIt = true, from
   </form>
   <button class="glink" data-back>Retour à mes maisons</button>`);
   const form = $<HTMLFormElement>('form');
-  root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', signOut);
+  root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', () => signOut());
   root!.querySelector<HTMLElement>('[data-back]')?.addEventListener('click', () => homeScreen(email));
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -879,7 +924,7 @@ async function createScreen(email: string, first: boolean, importIt = true, from
       console.warn('envoi', err);
       return say("Une partie de la maison n'est pas partie en ligne. Elle reste entière sur cet appareil. Vérifiez votre connexion, puis réessayez.");
     }
-    if (imp) await idb.clearPrefix('docs', `house/${from}/`).catch(() => {}); // reprise faite : plus proposée
+    if (imp) await idb.clearPrefix('docs', `house/${from}/`).then(() => oublierLieu(from)).catch(() => {}); // reprise faite : plus proposée
     openById(data);
   };
 }
@@ -907,12 +952,16 @@ async function importLocal(house: string, local: [string, Record<string, unknown
   }
 }
 
-async function signOut() {
+/** `surPlace` : rester à la même adresse, pour se connecter avec un autre compte. Rend l'erreur si le compte est toujours ouvert. */
+export async function signOut(surPlace = false) {
   pref.house = null;
   localStorage.removeItem('mareno.last');
   localStorage.removeItem(OPENED);
-  await sb!.auth.signOut();
-  location.assign(homeUrl());
+  const { error } = await sb!.auth.signOut();
+  if (error && surPlace) return error;
+  if (surPlace) location.reload();
+  else location.assign(homeUrl());
+  return null;
 }
 
 // ------------------------------------------------------------------ accès anticipé : invitations (administrateurs)
@@ -945,7 +994,7 @@ async function adminScreen(email: string) {
   show(`<header class="hbar"><div class="glogo">${logo}<span>Ma Réno</span></div>
    <div class="hme"><button class="b s hback" data-homeb aria-label="Mes maisons"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Mes maisons</span></button><span>${esc(email)}</span><button class="glink" data-out>Se déconnecter</button></div></header>
   <div class="hwrap"><h1>Administration</h1><p class="lead">Accès anticipé : invitez des personnes et gérez leurs comptes.</p><div data-adm></div></div>`, { page: true });
-  root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', signOut);
+  root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', () => signOut());
   root!.querySelector<HTMLElement>('[data-homeb]')!.onclick = () => homeScreen(email);
   adminInvite();
 }

@@ -7,6 +7,8 @@ import { C, S, esc, levels, roomsOf, rpts, meta, toU, fromU, unit, UNITS } from 
 import { wallModel } from './thick';
 import { commit, put, toast } from './save';
 import { fr } from './typo';
+import { quitterDossier } from './retour-dossier';
+import { defileur } from './zoom';
 
 const GEO = 'https://data.geopf.fr/geocodage/search', WFS = 'https://data.geopf.fr/wfs/ows', WMTS = 'https://data.geopf.fr/wmts';
 export const ATTRIB = 'Sources : IGN — Plan IGN, BD TOPO®, Parcellaire Express (PCI). Licence Ouverte Etalab 2.0.';
@@ -272,7 +274,7 @@ const rerender = () => import('./panels').then(m => m.sheet());
 export function init() {
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-sfind],[data-spick],[data-spar],[data-srot],[data-salign],[data-sclear],[data-gosite],[data-idu]'); if (!b) return; const d = b.dataset;
-    if (d.gosite !== undefined) { S.v = { k: 'site' }; rerender(); return }
+    if (d.gosite !== undefined) { if (S.v.k === 'dossier') quitterDossier(b, '[data-gosite]'); S.v = { k: 'site', from: { k: S.v.k } }; rerender().then(() => { defileur().scrollTop = 0 }); return }
     if (S.ro) return;
     if (d.sfind !== undefined) find();
     else if (d.spick !== undefined) pick(+d.spick);

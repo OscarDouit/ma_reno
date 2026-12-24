@@ -268,7 +268,7 @@ test('Q43 : au téléphone, il change un état et note un point à reprendre', a
   await page.locator('[data-prform] [name=x]').fill('Joint à refaire');
   await page.locator('[data-prform] [type=submit]').click();
   await expect.poll(async () => (await base.sql("select 1 from public.docs where data->>'t' = 'Joint à refaire'")).length).toBe(1);
-  await expect(page.locator('[data-pact=mesure]')).toBeDisabled();
+  await expect(page.locator('[data-pact=mesure]')).toHaveCount(0);
 });
 
 test('Q43 : inviter un maître d\'œuvre par e-mail, avec la vraie fonction de partage', async ({ base, browser }) => {
