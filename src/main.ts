@@ -23,6 +23,7 @@ import './styles/lot-5a.css';
 import './styles/passe-5-ordinateur.css';
 import './styles/lot-5b.css';
 import './styles/nav-telephone.css';
+import './styles/passe-5-destination.css';
 import { setAssetListener } from './platform/platform';
 import { start } from './account/gate';
 import { garderOutils } from './app/outils-pdf';

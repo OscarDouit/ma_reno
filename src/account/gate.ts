@@ -12,6 +12,8 @@ import type { watch as WatchOf } from './echeances';
 import { newsLines, sinceTxt, type News } from './nouveautes';
 import { fr } from '../app/typo';
 import { lieu, oublierLieu, reprendreIci } from '../app/reprise';
+import { lancement, oublier, retenir, retenue } from './destination';
+import { lienSortie, sortie } from './sortie';
 
 type House = { id: string; name: string; role: Role };
 const esc = (s: unknown) =>
@@ -146,12 +148,23 @@ export async function start() {
   // Maison d'exemple : bac à sable régénéré à chaque ouverture, avec ou sans compte
   if (houseParam() === 'exemple') {
     await idb.clearPrefix('docs', 'house/exemple/').catch(() => {});
+    await reglerSortie();
     hide();
     return choose({ kind: 'sample' });
   }
   if (!sb) return choose({ kind: 'local', id: isLocalId(houseParam()) ? houseParam()! : 'local' });
 
   const link = await authLink();
+  // Lancement à l'accueil : la dernière maison se rouvre là où on l'avait laissée (audit passe 5, NT9)
+  if (lancement && !link && !pref.invite && [...new URLSearchParams(location.search).keys()].every((k) => k === 'appareil' || k === 'debug')) {
+    const h = await derniere();
+    if (h) {
+      const url = houseUrl(h.id) + extra(), ou = reprendreIci(h.id);
+      if (ou) return location.replace(url + ou); // l'écran retenu se rend au chargement (reprise.ts)
+      history.replaceState(null, '', url + location.hash);
+      ici = h.id;
+    }
+  }
   // Maison déjà ouverte ici par ce compte : la copie de l'appareil s'affiche tout de suite, la base confirme ensuite (audit passe 4, Q9)
   const known = link || pref.invite ? null : opened()[houseParam() ?? ''];
   if (known && known.email === storedEmail()) {
@@ -174,6 +187,36 @@ export async function start() {
   }
   return afterLogin(session.user.email ?? '');
 }
+
+/** Réglages de l'adresse à garder en ouvrant une maison (?appareil=…). */
+function extra() {
+  const qs = new URLSearchParams(location.search);
+  qs.delete('m');
+  return qs.size ? '&' + qs : '';
+}
+/** Dernière maison ouverte sur cet appareil, si elle y est encore et si elle est à la personne connectée. */
+async function derniere(): Promise<{ id: string; name: string } | null> {
+  const id = pref.house;
+  if (!id) return null;
+  if (isLocalId(id)) {
+    const l = await localHouse(id);
+    return l.length ? { id, name: String(l.find(([k]) => k === `house/${id}/meta/house`)?.[1]?.name || 'Ma maison') } : null;
+  }
+  const k = opened()[id], email = storedEmail();
+  return sb && k && (!email || email === k.email) ? k : null; // session expirée : l'écran de connexion nommera la maison
+}
+/** Où mène le bouton qui sort de l'exemple (audit passe 5, NO12) : la dernière maison, « Mes maisons », ou le choix du départ. */
+async function reglerSortie() {
+  const h = await derniere();
+  if (h) return Object.assign(sortie, { href: houseUrl(h.id), txt: `Revenir à « ${h.name} »`, maison: h.id });
+  if ((sb && storedEmail()) || (await localHouses()).length) sortie.txt = 'Mes maisons';
+  else if (!document.body.classList.contains('phone')) sortie.href = houseUrl('local'); // au téléphone, l'accueil dit d'abord où dessiner
+}
+document.addEventListener('click', (e) => {
+  if (!sortie.maison || e.ctrlKey || e.metaKey || e.shiftKey || !(e.target as Element).closest?.('[data-sortie]')) return;
+  e.preventDefault();
+  openById({ id: sortie.maison });
+});
 
 /** Lien reçu par e-mail : invitation (accès anticipé) ou mot de passe oublié. Ouvre la session et dit quel écran montrer.
     Accepte le lien conseillé (?token_hash=…&type=…), le lien par défaut de Supabase (#access_token=…&type=invite)
@@ -245,9 +288,27 @@ function passwordScreen(email: string, kind: 'invite' | 'recovery') {
     const { error } = await sb!.auth.updateUser({ password: pw });
     busy(btn, false);
     if (error) return say(/different from the old|same/i.test(error.message) ? "Choisissez un mot de passe différent de l'ancien." : authError(error));
-    afterLogin(email);
+    arriver(email, inv);
   };
 }
+
+/** Mot de passe choisi : on reprend le chemin vers la maison (audit passe 5, NT8). Dans l'ordre : l'invitation ou la maison de
+    l'adresse, celle que l'appareil a retenue, la seule maison partagée avec la personne ; sinon « Mes maisons ». */
+async function arriver(email: string, nouveau: boolean) {
+  if (nouveau) try { sessionStorage.setItem(ACCUEIL, '1'); } catch { /* la phrase d'accueil manquera */ }
+  const d = retenue();
+  if (!pref.invite && !houseParam()) {
+    const houses = await myHouses().catch(() => [] as House[]);
+    const h = houses.find((x) => x.id === d?.m) ?? (houses.length === 1 && houses[0].role !== 'proprietaire' ? houses[0] : null);
+    if (h) history.replaceState(null, '', houseUrl(ici = h.id));
+  }
+  if (d?.h && d.m === houseParam() && !location.hash) { // l'écran demandé se lit au chargement de la page
+    history.replaceState(null, '', location.pathname + location.search + d.h);
+    return location.reload();
+  }
+  afterLogin(email);
+}
+const ACCUEIL = 'mareno.accueil';
 
 async function afterLogin(email: string) {
   pref.local = false;
@@ -319,7 +380,7 @@ function opened(): Record<string, Opened> {
 function remember(id: string, h: Opened | null) {
   const all = opened();
   if (h) all[id] = { id: h.id, name: h.name, role: h.role, email: h.email, vu: new Date().toISOString() };
-  else delete all[id];
+  else { delete all[id]; if (pref.house === id) pref.house = null; } // le prochain lancement ne la cherche plus
   localStorage.setItem(OPENED, JSON.stringify(all));
 }
 // En quittant la maison : ce que les autres font ensuite sera une nouveauté dans « Mes maisons » (audit passe 4, Q63).
@@ -352,10 +413,18 @@ function open(h: House, email: string) {
   pref.house = h.id;
   remember(h.id, { ...h, email });
   localStorage.setItem('mareno.last', JSON.stringify(h));
+  oublier();
   hide();
   choose({ kind: 'house', house: h.id, name: h.name, role: h.role, email });
+  try {
+    if (!sessionStorage.getItem(ACCUEIL)) return;
+    sessionStorage.removeItem(ACCUEIL);
+    if (h.role !== 'proprietaire') import('./bienvenue').then((b) => b.accueillir(h.id, h.name)).catch(() => {});
+  } catch { /* sans gravité */ }
 }
 function openLocal(id = 'local') {
+  pref.house = id;
+  oublier();
   hide();
   choose({ kind: 'local', id });
 }
@@ -429,6 +498,7 @@ async function loginScreen(_view: 'login' = 'login', msg = '') {
       : `<p class="banner">Ce lien d'invitation n'est plus valable : demandez-en un nouveau.</p>`;
     if (!i && !error) pref.invite = null;
   } else if (onlineParam()) {
+    retenir(onlineParam()!, location.hash); // le mot de passe se choisit parfois depuis un e-mail, dans un autre onglet
     const k = opened()[onlineParam()!]; // déjà ouverte ici : on peut la nommer
     invite = `<p class="banner">${k ? `Connectez-vous pour rouvrir <b>« ${esc(k.name)} »</b>.` : `<b>Connectez-vous pour ouvrir la maison qu'on partage avec vous.</b> Première visite ? Choisissez d'abord votre mot de passe avec l'e-mail « Votre accès à Ma Réno ».`}</p>`;
   }
@@ -453,6 +523,8 @@ async function loginScreen(_view: 'login' = 'login', msg = '') {
   $('[data-local]').onclick = () => {
     pref.local = true;
     pref.invite = null;
+    pref.house = null; // ne pas redemander cette connexion au prochain lancement
+    oublier();
     homeScreen(null);
   };
   form.onsubmit = async (e) => {
@@ -492,7 +564,7 @@ async function loginScreen(_view: 'login' = 'login', msg = '') {
     }
     busy(null, true);
     // lien vers l'écran « Nouveau mot de passe » ; rien n'est créé pour une adresse inconnue
-    const { error } = await sb!.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + '?reset=1' });
+    const { error } = await sb!.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + '?reset=1' + (pref.invite ? '&invite=' + encodeURIComponent(pref.invite) : onlineParam() ? '&m=' + encodeURIComponent(onlineParam()!) : '') });
     busy(null, false);
     if (error) return say(authError(error));
     mailScreen(email, 'choisir un nouveau mot de passe');
@@ -955,6 +1027,7 @@ async function importLocal(house: string, local: [string, Record<string, unknown
 /** `surPlace` : rester à la même adresse, pour se connecter avec un autre compte. Rend l'erreur si le compte est toujours ouvert. */
 export async function signOut(surPlace = false) {
   pref.house = null;
+  oublier();
   localStorage.removeItem('mareno.last');
   localStorage.removeItem(OPENED);
   const { error } = await sb!.auth.signOut();
@@ -1112,9 +1185,9 @@ export async function accountMenu() {
   if (mode?.kind === 'sample') {
     show(`<div class="glogo">${logo}<span>Ma Réno</span></div><h1>Maison d'exemple</h1>
     <p class="lead">Une maison complète pour découvrir Ma Réno : modifiez tout librement, rien n'est gardé. À chaque visite, l'exemple repart de zéro.</p>
-    <button class="b p w" data-mine>Créer ma maison</button>`, { closable: true });
+    ${lienSortie('b p w')}`, { closable: true });
     $('[data-close]').onclick = hide;
-    $('[data-mine]').onclick = goHome;
+    $('[data-sortie]').onclick = (e) => { if (sortie.maison) { e.preventDefault(); openById({ id: sortie.maison }); } }; // les clics de la fenêtre ne remontent pas
     return;
   }
   if (!mode || mode.kind === 'local') {
