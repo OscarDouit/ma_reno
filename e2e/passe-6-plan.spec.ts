@@ -23,7 +23,7 @@ test('T1 : une largeur tapée pousse les voisines, sans changer leurs mesures ; 
   await piece(page, 500, 250, 650, 450, 'cuisine');
   await piece(page, 650, 250, 780, 450, 'chambre');
   await choisir(page, 1); const w1 = await val(page, 'w');
-  await choisir(page, 0); const w0 = await val(page, 'w'), v = Math.round(w0 * 1.25 * 100) / 100;
+  await choisir(page, 0); const w0 = await val(page, 'w'), v = Math.round(w0 * 1.25);
   await page.fill('[data-rf=w]', String(v)); await page.keyboard.press('Enter');
   await expect(page.locator('#toast')).toContainText('2 pièces se décalent, leurs mesures ne changent pas');
   await expect(page.locator('#ovpop')).toHaveCount(0);

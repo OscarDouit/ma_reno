@@ -314,7 +314,7 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.r
  else if(d.rf&&S.v.k==='room'&&C.rooms[S.v.id]){const k=d.rf,r=C.rooms[S.v.id];let v=el.value;if(ROOM_LEN[k]&&!(k==='plafH'&&!v.trim()&&!el.validity.badInput)){v=askLen(el,...ROOM_LEN[k]);if(v===null)return}if(k==='n')v=v.trim()||'Pièce';
   if(k==='type'&&/^Pièce \d+$/.test(r.n))commit('Pièce modifiée',()=>put('rooms',{...r,type:v,n:TYPES[v].n.split(' /')[0]}));else if((k==='w'||k==='d')&&!isPoly(r)&&r.type!=='exterieur'){if(Math.abs(v-r[k])<5e-4)return;
    // la suite de la maison se décale, les mesures des voisines ne changent pas (audit passe 6, T1)
-   import('./push').then(m=>{const q=C.rooms[r.id];if(q)m.push(q,k,v)}).catch(()=>{toast('Mesure non enregistrée : vérifiez la connexion, puis retapez-la',false);sheet()})}else{const n={...r,[k]:v},f=followOpens(r,n);commit('Pièce modifiée'+followTxt(f),()=>{putWalls(r,n);put('rooms',n);f.ops.forEach(o=>put('openings',o))})}}
+   if(V.pousser)V.pousser(r,k,v);else import('./push').then(m=>{const q=C.rooms[r.id];if(q)m.push(q,k,v)}).catch(()=>{toast('Mesure non enregistrée : vérifiez la connexion, puis retapez-la',false);sheet()})}else{const n={...r,[k]:v},f=followOpens(r,n);commit('Pièce modifiée'+followTxt(f),()=>{putWalls(r,n);put('rooms',n);f.ops.forEach(o=>put('openings',o))})}}
  else if(d.pf&&PL()&&S.v.k==='dev'&&C.plomb[S.v.id]){const q=C.plomb[S.v.id],k=d.pf;let v=el.type==='checkbox'?(el.checked?1:0):el.value;
   if(k==='slope')v=Math.min(5,Math.max(.5,+v||2));if(k==='vol')v=Math.max(0,Math.round(+v||0));commit('Équipement modifié',()=>put('plomb',{...q,[k]:v}))}
  else if(d.df&&S.layer==='elec'&&S.v.k==='dev'&&C.elec[S.v.id]){const q=C.elec[S.v.id],k=d.df;let v=el.value;

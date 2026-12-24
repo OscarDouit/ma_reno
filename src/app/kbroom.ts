@@ -18,7 +18,7 @@ import { newStair } from './items';
 import { segDist } from './geom';
 import { toolsUI } from './tools';
 import { V } from './vars';
-import { inRooms, wallChoices } from './kbpose';
+import { chargee, inRooms, wallChoices } from './kbpose';
 
 const r3 = (n) => Math.round(n * 1000) / 1000;
 const SIDES = [['droite', 'à droite de'], ['dessous', 'en dessous de'], ['gauche', 'à gauche de'], ['dessus', 'au-dessus de']];
@@ -218,3 +218,4 @@ export function openStair() {
 }
 /** Fenêtre de saisie de l'outil choisi. */
 export const POSE = { draw: openDim, door: () => openOpening('door'), win: () => openOpening('win'), wall: openWall, stair: openStair };
+chargee(POSE);
