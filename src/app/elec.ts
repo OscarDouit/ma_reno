@@ -62,9 +62,28 @@ export function cMax(c){if(c.type==='prises')return c.kitchen?6:(+c.sec>=2.5?12:
 export const isPoint=d=>!(EK[d.kind]||{}).np;
 export function cPts(c){return cdevs(c).filter(isPoint).length}
 export function cPow(c){return cdevs(c).reduce((a,d)=>a+(+d.pw||0),0)}
+// ---------- triphasé : alimentation 400 V, circuits triphasés et répartition des circuits sur trois phases ----------
+export const tri=()=>meta().elecPh==='tri';
+/** Types de circuits qui peuvent être triphasés (gros appareils). */
+export const TRI_OK=['pac','ve','cuisson','ce','chauffage','spe'];
+export const isTri=c=>!!(c&&tri()&&c.tri&&TRI_OK.includes(c.type));
+/** Puissance retenue pour répartir les phases : celle des appareils, sinon un repère par type de circuit. */
+const PDEF={eclairage:400,prises:1500,spe:2000,cuisson:6000,volets:300,vmc:50,ve:3700,ce:2400,pac:3500,chauffage:1500};
+export const cLoad=c=>cPow(c)||PDEF[c.type]||1000;
+/** Phase de chaque circuit monophasé : celle choisie, sinon la moins chargée (les plus gros d'abord). */
+export function phaseMap(keep=true){const cs=circs().filter(c=>c.type!=='com'&&cdevs(c).length),L=[0,0,0],M={};
+ for(const c of cs)if(isTri(c))for(let i=0;i<3;i++)L[i]+=cLoad(c)/3;
+ const mono=cs.filter(c=>!isTri(c));
+ if(keep)for(const c of mono)if(+c.ph>=1&&+c.ph<=3){M[c.id]=+c.ph;L[+c.ph-1]+=cLoad(c)}
+ for(const c of mono.filter(c=>!M[c.id]).sort((a,b)=>cLoad(b)-cLoad(a))){const i=L.indexOf(Math.min(...L));M[c.id]=i+1;L[i]+=cLoad(c)}
+ return{M,L}}
+/** Écart entre la phase la plus chargée et la moyenne, en %. */
+export const phaseGap=L=>{const m=(L[0]+L[1]+L[2])/3;return m?Math.round((Math.max(...L)-m)/m*100):0};
 // chauffage : section et calibre selon la puissance (230 V)
 export function heatSpec(w){return w<=2250?{sec:1.5,A:10}:w<=3500?{sec:1.5,A:16}:w<=4500?{sec:2.5,A:20}:w<=5750?{sec:4,A:25}:{sec:6,A:32}}
-export function suggest(c){const t=CT[c.type]||CT.prises;if(c.type==='chauffage')return heatSpec(cPow(c));if(c.type==='ce'||c.type==='pac'){const w=cPow(c);return w>3500?(w>4500?{sec:6,A:32}:{sec:4,A:25}):{sec:2.5,A:20}}
+export function suggest(c){const t=CT[c.type]||CT.prises;if(isTri(c)){const w=cPow(c)||PDEF[c.type]||0,ib=w/(Math.sqrt(3)*400),A=[16,20,25,32,40].find(a=>a>=ib)||40,sec=SECS.find(s=>(AMAX[s]||0)>=A)||10;
+  // cuisson en triphasé : 5G2,5 sous 20 A au moins (NF C 15-100)
+  return c.type==='cuisson'&&A<20?{sec:2.5,A:20}:{sec,A}}if(c.type==='chauffage')return heatSpec(cPow(c));if(c.type==='ce'||c.type==='pac'){const w=cPow(c);return w>3500?(w>4500?{sec:6,A:32}:{sec:4,A:25}):{sec:2.5,A:20}}
  if(c.type==='prises'&&c.kitchen)return{sec:2.5,A:20};return{sec:t.sec,A:t.A}}
 // longueur de câble estimée : chaînage au plus proche voisin depuis le tableau, en parcours d'équerre, + descentes
 export function tab(){return devs().find(d=>d.kind==='tableau'&&live(d))||null}
@@ -78,10 +97,13 @@ export function cRun(c){const T=tab(),E=elevs(),ds=cdevs(c);if(!ds.length)return
   while(rest.length){let bi=0,bd=1e9;rest.forEach((d,i)=>{const dd=Math.abs(d.x-cur.x)+Math.abs(d.y-cur.y);if(dd<bd){bd=dd;bi=i}});
    const d=rest.splice(bi,1)[0],drop=(EK[d.kind]||{}).ceil?.3:Math.max(.3,hL-(+d.h||0));acc+=bd+drop;len+=bd+drop*2;far=Math.max(far,acc);cur=d}}
  return{len:Math.ceil(len*1.15),far:far*1.1}}
-export function cIb(c){const ds=cdevs(c);if(c.type==='eclairage')return Math.min(+c.A||16,ds.filter(isPoint).length*.5+.5);if(c.type==='prises')return(+c.A||16)/2;
+export function cIb(c){const ds=cdevs(c);if(isTri(c)){const w=cPow(c);return w?w/(Math.sqrt(3)*400):(+c.A||16)}if(c.type==='eclairage')return Math.min(+c.A||16,ds.filter(isPoint).length*.5+.5);if(c.type==='prises')return(+c.A||16)/2;
  const w=cPow(c);return w?w/230:(+c.A||16)}
-export function cDrop(c){if(!+c.sec)return 0;const{far}=cRun(c);return 2*.0225*far*cIb(c)/+c.sec/230*100}
+export function cDrop(c){if(!+c.sec)return 0;const{far}=cRun(c);return isTri(c)?Math.sqrt(3)*.0225*far*cIb(c)/+c.sec/400*100:2*.0225*far*cIb(c)/+c.sec/230*100}
+/** Câble : 3 conducteurs en monophasé (phase, neutre, terre), 5 en triphasé (3 phases, neutre, terre). */
+export const cCable=c=>`${isTri(c)?'5G':'3G'}${fr(c.sec)}`;
 export function cWarn(c){const w=[],n=cPts(c),mx=cMax(c),t=CT[c.type];if(!t||c.type==='com')return w;
+ if(c.tri&&!tri()&&TRI_OK.includes(c.type))w.push('Circuit prévu en triphasé, mais la maison est alimentée en monophasé (tableau électrique)');
  if(n>mx)w.push(`${n} points pour ${mx} maximum : créez un second circuit`);
  if(+c.A>(AMAX[+c.sec]||0))w.push(`Disjoncteur ${c.A} A trop fort pour du ${fr(c.sec)} mm² (max ${AMAX[+c.sec]} A)`);
  const sg=suggest(c);if(+c.sec<sg.sec)w.push(`Section recommandée : ${fr(sg.sec)} mm² (${sg.A} A)`);
@@ -176,7 +198,7 @@ export function vElec(){const L=levels(),cl=C.levels[S.lvl],rs=roomsOf(S.lvl).fi
  <label class="ck2"><input type="checkbox" data-wires${S.wires?' checked':''}> Afficher le tracé des circuits</label>
  ${hw.length?`<div class="warnb">${hw.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`:''}
  <h3>Pièces de ce niveau</h3>${rs.length?rs.map(r=>{const k=roomCheck(r);return`<button class="chk" data-room="${esc(r.id)}"><span class="ok${k.ok?'':' no'}">${k.ok?ckIc:'!'}</span><span><b>${esc(r.n)}</b><small>${k.ok?'Conforme'+([k.P?pl(k.P,'prise'):'',k.L?pl(k.L,'point')+' lumineux':''].filter(Boolean).map((x,i)=>(i?', ':' : ')+x).join('')):'Manque '+esc(k.m.join(', '))}</small></span></button>`}).join(''):'<p class="note">Aucune pièce sur ce niveau.</p>'}
- <h3>Circuits</h3>${cs.length?cs.map(c=>{const w=cWarn(c),n=cdevs(c).length;return`<button class="crow" data-circ="${esc(c.id)}"><i style="--c:${ccol(c)}"></i><span><b>${esc(c.n)}</b><small>${c.type==='com'?pl(n,'prise'):`${fr(c.sec)} mm² · ${c.A} A · ${CT[c.type]?.max<99?`${cPts(c)}/${cMax(c)} points`:pl(n,'équipement')} · ${cRun(c).len} m`}</small></span>${w.length?'<em>!</em>':''}</button>`}).join(''):'<p class="note">Les circuits apparaissent quand vous placez des équipements.</p>'}
+ <h3>Circuits</h3>${cs.length?cs.map(c=>{const w=cWarn(c),n=cdevs(c).length;return`<button class="crow" data-circ="${esc(c.id)}"><i style="--c:${ccol(c)}"></i><span><b>${esc(c.n)}</b><small>${c.type==='com'?pl(n,'prise'):`${isTri(c)?'Triphasé · ':''}${fr(c.sec)} mm² · ${c.A} A · ${CT[c.type]?.max<99?`${cPts(c)}/${cMax(c)} points`:pl(n,'équipement')} · ${cRun(c).len} m`}</small></span>${w.length?'<em>!</em>':''}</button>`}).join(''):'<p class="note">Les circuits apparaissent quand vous placez des équipements.</p>'}
  <p class="note">Repères simplifiés de la norme NF C 15-100 pour un logement. Faites valider votre installation par un électricien ; en rénovation complète, l'attestation Consuel est obligatoire pour la remise sous tension.</p>`}
 export function vDev(d){const K=EK[d.kind]||EK.prise,r=roomAt(d.lvl,d.x,d.y),c=C.circuits[d.circ],cs=circs().filter(x=>K.ct&&(x.type===K.ct||(K.f==='prise'&&x.type==='prises')));
  return`${back('Électricité')}<p class="kick">${esc(lvlName(d.lvl))}${r?' · '+esc(r.n):''}</p><h2>${esc(K.n)}</h2>
@@ -203,35 +225,43 @@ export function vCirc(c){const ds=cdevs(c),w=cWarn(c),run=cRun(c),sg=suggest(c),
  <div class="fg"><label>Type<select class="f" data-cf="type">${Object.entries(CT).filter(([k])=>k!=='com').map(([k,x])=>`<option value="${k}"${k===c.type?' selected':''}>${x.n}</option>`).join('')}</select></label>
   <label>Section<select class="f" data-cf="sec">${SECS.map(s=>`<option value="${s}"${s===+c.sec?' selected':''}>${fr(s)} mm²</option>`).join('')}</select></label>
   <label>Disjoncteur<select class="f" data-cf="A">${AMPS.map(a=>`<option value="${a}"${a===+c.A?' selected':''}>${a} A</option>`).join('')}</select></label>
-  <label>Différentiel<select class="f" data-cf="grp">${Array.from({length:G},(_,i)=>i+1).map(g=>`<option value="${g}"${g===+c.grp?' selected':''}>ID ${g} · type ${grpType(g)}</option>`).join('')}</select></label></div>
+  <label>Différentiel<select class="f" data-cf="grp">${Array.from({length:G},(_,i)=>i+1).map(g=>`<option value="${g}"${g===+c.grp?' selected':''}>ID ${g} · type ${grpType(g)}</option>`).join('')}</select></label>
+  ${tri()&&!isTri(c)?`<label>Phase<select class="f" data-cf="ph"><option value="0"${+c.ph?'':' selected'}>Automatique (L${phaseMap().M[c.id]||1})</option>${[1,2,3].map(i=>`<option value="${i}"${+c.ph===i?' selected':''}>L${i}</option>`).join('')}</select></label>`:''}</div>
+ ${tri()&&TRI_OK.includes(c.type)?`<label class="ck2"><input type="checkbox" data-cf="tri"${c.tri?' checked':''}> Circuit triphasé (400 V, câble 5 conducteurs, disjoncteur tétrapolaire)</label>`:''}
  ${(+c.sec!==sg.sec||+c.A!==sg.A)?`<button class="b s" data-csug style="margin-top:10px">Appliquer la recommandation : ${fr(sg.sec)} mm² · ${sg.A} A</button>`:''}
- <div class="facts"><div>Points<b>${CT[c.type]?.max<99?`${cPts(c)} / ${cMax(c)}`:ds.length}</b></div><div>Câble estimé<b>${run.len} m</b></div><div>Câble<b>${c.sec?`3G${fr(c.sec)}`:'—'}${c.type==='eclairage'?`<small style="display:block;font-weight:500;color:var(--mute)">${pl(cTopo(c).B.length,'boîte')} de dérivation</small>`:''}</b></div><div>Chute de tension<b>${fr(dr.toFixed(1))} %</b></div>${cPow(c)?`<div>Puissance<b>${cPow(c)} W</b></div>`:''}</div>`}
+ <div class="facts"><div>Points<b>${CT[c.type]?.max<99?`${cPts(c)} / ${cMax(c)}`:ds.length}</b></div><div>Câble estimé<b>${run.len} m</b></div><div>Câble<b>${c.sec?cCable(c):'—'}${c.type==='eclairage'?`<small style="display:block;font-weight:500;color:var(--mute)">${pl(cTopo(c).B.length,'boîte')} de dérivation</small>`:''}</b></div><div>Chute de tension<b>${fr(dr.toFixed(1))} %</b></div>${cPow(c)?`<div>Puissance<b>${cPow(c)} W</b></div>`:''}</div>`}
  ${w.length?`<div class="warnb">${w.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`:c.type==='com'?'':`<p class="okb">${ckIc} Circuit conforme aux repères de la norme.</p>`}
  <h3>Équipements</h3>${ds.length?Object.entries(cnt).map(([k,n])=>`<p style="margin:4px 0">${n} × ${esc(EK[k]?.n||k)}</p>`).join(''):'<p class="note">Aucun équipement.</p>'}
  <div class="row2" style="margin-top:12px"><button class="b s" data-cfocus="${esc(c.id)}" aria-pressed="${S.circFocus===c.id}">${S.circFocus===c.id?'Afficher tous les circuits':'Isoler sur le plan'}</button></div>
  ${S.confirm?.k==='circ'?`<p class="banner" style="margin-top:14px">Supprimer ce circuit ? Ses ${pl(ds.length,'équipement')} resteront sur le plan, sans circuit. <button class="b s" data-cdel2="${esc(c.id)}" style="margin-left:6px;border-color:var(--acc);color:var(--acc-t)">Supprimer</button></p>`:`<button class="del" data-cdel>Supprimer le circuit</button>`}
  <p class="note">Longueur estimée depuis le tableau en suivant les murs, descentes comprises, +15 %. Chute de tension calculée au point le plus éloigné.</p>`}
-export function vTab(){const cs=circs().filter(c=>c.type!=='com'&&cdevs(c).length),G=grpCount(),rows=[];let mod=0;
- for(let g=1;g<=G;g++){const gc=cs.filter(c=>(+c.grp||1)===g);mod+=2+gc.length;rows.push({g,gc})}
+export function vTab(){const cs=circs().filter(c=>c.type!=='com'&&cdevs(c).length),G=grpCount(),rows=[],T3=tri(),PH=T3?phaseMap():null;let mod=0;
+ // en triphasé, les appareils tétrapolaires (différentiel et disjoncteur d'un circuit triphasé) prennent 4 modules au lieu de 2
+ for(let g=1;g<=G;g++){const gc=cs.filter(c=>(+c.grp||1)===g),t3=gc.some(isTri);mod+=(t3?4:2)+gc.reduce((a,c)=>a+(isTri(c)?3:1),0);rows.push({g,gc})}
  const un=cs.filter(c=>(+c.grp||1)>G),need=Math.ceil(mod*1.2),rang=Math.ceil(need/13);
  const warn=[];for(const r of rows){if(r.gc.length>8)warn.push(`ID ${r.g} : ${r.gc.length} circuits pour 8 maximum.`);if(r.gc.some(c=>CT[c.type]?.typeA||cdevs(c).some(d=>EK[d.kind]?.typeA))&&grpType(r.g)!=='A')warn.push(`ID ${r.g} protège la cuisson ou le lave-linge : il doit être de type A.`)}
  const s=Object.values(C.rooms).filter(r=>r.type!=='exterieur').reduce((a,r)=>a+area(r),0);
  return`${back('Électricité')}<p class="kick">Tableau · ${m2(s)} habitables</p><h2>Tableau électrique</h2>
- <p class="lead">${pl(cs.length,'circuit')} sur ${pl(G,'interrupteur')} différentiel${G>1?'s':''} 30 mA, ${mod} modules : prévoyez ${pl(rang,'rangée')} de 13 modules (20 % de réserve).</p>
- <div class="tabl">${rows.map(r=>`<div class="trow"><div class="mod id" data-idt="${r.g}" title="Changer le type"><b>ID ${r.g}</b><span>40 A · 30 mA</span><em>type ${grpType(r.g)}</em></div>${r.gc.map(c=>`<button class="mod" data-circ="${esc(c.id)}" style="--c:${ccol(c)}"><b>${c.A} A</b><span>${esc(c.n)}</span><em>${fr(c.sec)}</em></button>`).join('')}${r.gc.length?'':'<span class="note" style="align-self:center;margin:0 10px">vide</span>'}</div>`).join('')}</div>
+ <div class="fg"><label class="full">Alimentation<select class="f" data-eph${S.ro?' disabled':''}><option value="mono"${T3?'':' selected'}>Monophasé 230 V (cas le plus courant)</option><option value="tri"${T3?' selected':''}>Triphasé 400 V</option></select></label></div>
+ <p class="lead">${pl(cs.length,'circuit')}${T3&&cs.some(isTri)?` dont ${pl(cs.filter(isTri).length,'triphasé')}`:''} sur ${pl(G,'interrupteur')} différentiel${G>1?'s':''} 30 mA, ${mod} modules : prévoyez ${pl(rang,'rangée')} de 13 modules (20 % de réserve).</p>
+ <div class="tabl">${rows.map(r=>`<div class="trow"><div class="mod id" data-idt="${r.g}" title="Changer le type"><b>ID ${r.g}</b><span>40 A · 30 mA</span><em>type ${grpType(r.g)}</em></div>${r.gc.map(c=>`<button class="mod" data-circ="${esc(c.id)}" style="--c:${ccol(c)}"><b>${c.A} A</b><span>${esc(c.n)}</span><em>${fr(c.sec)}${T3?` · ${isTri(c)?'3~':'L'+PH.M[c.id]}`:''}</em></button>`).join('')}${r.gc.length?'':'<span class="note" style="align-self:center;margin:0 10px">vide</span>'}</div>`).join('')}</div>
  <p class="note">Touchez un différentiel pour basculer entre type A et AC. Type A obligatoire pour plaque de cuisson et lave-linge, et conseillé partout.</p>
  ${warn.length?`<div class="warnb">${warn.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`:''}
  ${S.ro?'':'<button class="b w" data-eauto>Répartir automatiquement les circuits</button>'}
+ ${T3?(()=>{const L=PH.L,mx=Math.max(...L,1),gap=phaseGap(L);return`<h3>Répartition sur les phases</h3>${L.map((v,i)=>`<div class="lr"><span>Phase L${i+1}</span><span class="v">${fr((v/1000).toFixed(1))} kW</span><div class="bar" style="width:${v/mx*100}%"><i style="width:100%"></i></div></div>`).join('')}
+ ${gap>25?`<div class="warnb"><p>Phases déséquilibrées : la plus chargée dépasse la moyenne de ${gap} %. Répartissez les gros circuits sur des phases différentes.</p></div>`:`<p class="okb">${ckIc} Phases équilibrées (écart de ${gap} %).</p>`}
+ ${S.ro?'':'<button class="b s" data-ephbal>Équilibrer les phases automatiquement</button>'}
+ <p class="note">Puissances d'après les équipements posés, sinon un repère par type de circuit. Les circuits triphasés (pompe à chaleur, borne de recharge, plaque…) se répartissent d'eux-mêmes sur les trois phases et passent par un différentiel et un disjoncteur tétrapolaires. Abonnement triphasé courant : 12 à 36 kVA.</p>`})():''}
  <p class="note">Nombre de différentiels selon la surface : 1 jusqu'à 35 m², 2 jusqu'à 100 m², 3 au-delà, et 8 circuits au plus par différentiel. Le disjoncteur de branchement (AGCP) est fourni par le gestionnaire du réseau.</p>`}
 export function vMat(){const cs=circs(),bySec={},br={},D=devs().filter(d=>live(d)&&d.st!=='garder');let com=0;
- for(const c of cs){const L=cRun(c).len;if(!cdevs(c).length)continue;if(c.type==='com'){com+=L;continue}bySec[c.sec]=(bySec[c.sec]||0)+L;const k=c.A+' A';br[k]=(br[k]||0)+1}
+ for(const c of cs){const L=cRun(c).len;if(!cdevs(c).length)continue;if(c.type==='com'){com+=L;continue}const t3=isTri(c),kk=(t3?'5G':'3G')+c.sec;bySec[kk]=(bySec[kk]||0)+L;const k=(t3?'tétrapolaires ':'')+c.A+' A';br[k]=(br[k]||0)+1}
  const cnt={};for(const d of D)cnt[d.kind]=(cnt[d.kind]||0)+1;const G=grpCount(),boxes=D.filter(d=>!EK[d.kind]?.ceil&&d.kind!=='tableau').length,dcl=D.filter(d=>['dcl','applique'].includes(d.kind)).length;
  const line=(a,b)=>`<div class="lr"><span>${a}</span><span class="v">${b}</span></div>`;
  let jb=0,nav=0;const E3=elevs();for(const c of cs){if(c.type!=='eclairage'||!cdevs(c).length)continue;const tp=cTopo(c);jb+=tp.B.length;for(const l of tp.L)if(l.cd&&l.cd.includes('N1'))nav+=2*(Math.abs(l.a.x-l.b.x)+Math.abs(l.a.y-l.b.y)+Math.abs((E3[l.a.lvl]||0)-(E3[l.b.lvl]||0))+(l.k==='drop'?1.5:0))}
  return`${back('Électricité')}<p class="kick">Électricité</p><h2>Liste de matériel</h2><p class="lead">Quantités estimées d'après le plan, pour demander des devis ou préparer vos achats.</p>
- <h3>Câbles et gaines</h3>${Object.keys(bySec).sort((a,b)=>a-b).map(s=>line(`Câble 3G${fr(s)} (ou fils H07V-U ${fr(s)} mm² sous gaine)`,`${bySec[s]} m`)+line(`Gaine ICTA Ø${GAINE[s]||20}`,`${bySec[s]} m`)).join('')||'<p class="note">Aucun circuit.</p>'}
+ <h3>Câbles et gaines</h3>${Object.keys(bySec).sort((a,b)=>parseFloat(a.slice(2))-parseFloat(b.slice(2))||a.localeCompare(b)).map(k=>{const s=+k.slice(2),t3=k[0]==='5';return line(`Câble ${k[0]}G${fr(s)} (ou fils H07V-U ${fr(s)} mm² sous gaine${t3?', 3 phases + neutre + terre':''})`,`${bySec[k]} m`)+line(`Gaine ICTA Ø${t3?Math.max(25,GAINE[s]||20):GAINE[s]||20}`,`${bySec[k]} m`)}).join('')||'<p class="note">Aucun circuit.</p>'}
  ${com?line('Câble RJ45 catégorie 6',`${com} m`):''}
- <h3>Tableau</h3>${line('Interrupteurs différentiels 40 A 30 mA',`${G}`)}${Object.entries(br).sort((a,b)=>parseInt(a)-parseInt(b)).map(([k,n])=>line('Disjoncteurs '+k,n)).join('')}
+ <h3>Tableau</h3>${line('Interrupteurs différentiels 40 A 30 mA'+(cs.some(c=>isTri(c)&&cdevs(c).length)?' (tétrapolaire pour ceux qui protègent un circuit triphasé)':''),`${G}`)}${Object.entries(br).sort(([a],[b])=>parseInt(a.replace(/\D+/,''))-parseInt(b.replace(/\D+/,''))||a.localeCompare(b)).map(([k,n])=>line('Disjoncteurs '+k,n)).join('')}
  <h3>Appareillage</h3>${Object.entries(cnt).map(([k,n])=>line(esc(EK[k]?.n||k),n)).join('')||'<p class="note">Aucun équipement.</p>'}
  ${line("Boîtes d'encastrement",boxes)}${jb?line('Boîtes de dérivation (plafond, éclairage)',jb):''}${nav?line('Fil H07V-U 1,5 mm² pour navettes (violet / noir)',`${Math.ceil(nav*1.15)} m`):''}${dcl?line('Douilles DCL (fiche + couvercle)',dcl):''}
  <p class="note">Les existants conservés ne sont pas comptés. Longueurs majorées de 15 % ; ajoutez les chutes et le passage réel des câbles.</p>`}

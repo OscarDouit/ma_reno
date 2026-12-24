@@ -4,7 +4,7 @@ import { area, roomCat, roomWork } from './derive';
 import { EK, cdevs, devs, fr, live, roomAt, tab } from './elec';
 import { back, emptyUI, pl, renderAll, sheet } from './panels';
 import { calm, drawPlan } from './plan';
-import { PK, pCalc, pNet, plive } from './plomb';
+import { PK, pCalc, pNet, pipe, plive } from './plomb';
 import { $, C, S, elevs, esc, levels, lvlName, r3, rlabel, roomsOf, rroom } from './state';
 import { MQ, THREE, load3, pret3 } from './trois';
 import { busy } from './loader';
@@ -129,7 +129,7 @@ export function segAt(px,py,W,H){let best=11,hit=null;const pr=p=>{const v=new T
 export function vNet3(t){const L=plive().filter(d=>t==='ev'?PK[d.kind]?.ev:t==='ec'?(PK[d.kind]?.ec||d.ec)&&!PK[d.kind]?.src:PK[d.kind]?.ef),N=pNet();
  return`${back('Maison 3D')}<p class="kick">Plomberie · réseau</p><h2><i class="dot3" style="--c:${PCOL[t]}"></i>${PNAME[t]}</h2>
  <p class="lead">${t==='ev'?'Évacuations PVC vers les chutes, avec une pente de 1 à 3 cm par mètre.':t==='ec'?'Depuis le chauffe-eau, directement ou par la nourrice.':`Depuis l'arrivée d'eau : tuyau principal PER Ø${N.main}.`} Touchez le vide pour tout réafficher.</p>
- <h3>${pl(L.length,'équipement')}</h3>${L.map(d=>{const c=pCalc(d),x=c[t];return`<button class="crow" data-pdev3="${esc(d.id)}"><i style="--c:${PCOL[t]}"></i><span><b>${esc(PK[d.kind].n)}</b><small>${esc(lvlName(d.lvl))}${x?` · ${t==='ev'?`PVC Ø${x.dia}${x.len?' · '+x.len+' m':''}`:`PER Ø${x.per}${x.len?' · '+x.len+' m':''}`}`:''}</small></span></button>`}).join('')}`}
+ <h3>${pl(L.length,'équipement')}</h3>${L.map(d=>{const c=pCalc(d),x=c[t];return`<button class="crow" data-pdev3="${esc(d.id)}"><i style="--c:${PCOL[t]}"></i><span><b>${esc(PK[d.kind].n)}</b><small>${esc(lvlName(d.lvl))}${x?` · ${t==='ev'?`PVC Ø${x.dia}${x.len?' · '+x.len+' m':''}`:`${pipe(x.per)}${x.len?' · '+x.len+' m':''}`}`:''}</small></span></button>`}).join('')}`}
 export function vCond(cd,sec,K,d){if(!cd)return'';const mt=cd.mate,mr=mt?roomAt(mt.lvl,mt.x,mt.y):null,mw=mt?`${mr?mr.n:'?'}${mt.lvl!==d.lvl?' ('+lvlName(mt.lvl)+')':''}`:'';return`<h3>Raccordement</h3><div class="conds">${cd.map(k=>`<div><i style="background:${CND[k][1]}"></i><span><b>${CND[k][0]}</b><small>Fil ${CND[k][2]} · ${fr(sec)} mm²</small></span></div>`).join('')}</div>
  ${mt?`<p class="note">Va-et-vient couplé avec celui de <b>${esc(mw)}</b> : deux navettes relient les deux interrupteurs en passant par les boîtes de dérivation. ${cd[0]==='P'?'Ce côté reçoit la phase.':'Ce côté renvoie le retour lampe vers les points lumineux.'}</p>`:K&&K.f==='cmd'?'<p class="note">L\'interrupteur coupe la phase : le retour lampe repart vers le point lumineux. Pas de neutre à l\'interrupteur.</p>':K&&K.f==='light'&&cd[0]==='R'?'<p class="note">La phase arrive commandée par l\'interrupteur (retour lampe) ; neutre et terre viennent directement du circuit.</p>':'<p class="note">Couleurs imposées : bleu clair pour le neutre, vert/jaune pour la terre ; la phase peut être de toute autre couleur.</p>'}`}
 /* Repères d'état posés au milieu des pièces (mode « Couleurs des travaux ») : panneau de chantier, cône, drapeau. */

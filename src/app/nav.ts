@@ -8,7 +8,7 @@ import { delOp, newPh } from './phase';
 import { delAnnots } from './guides';
 import { delMulti } from './select';
 import { applyCal, detect, importBg, newRoom, openCalque, setLayer } from './calque';
-import { CT, EK, autoCirc, autoGroups, cMax, cPts, cdevs, devPos, devs, grpType, isPoint, newCircuit, suggest } from './elec';
+import { CT, EK, autoCirc, autoGroups, cMax, cPts, cdevs, devPos, devs, circs, grpType, isPoint, newCircuit, phaseMap, suggest } from './elec';
 import { OK, opGeo, opens, pushLeft, setDist } from './openings';
 import { pl, renderAll, sheet } from './panels';
 import { busy, navCur } from './loader';
@@ -187,7 +187,7 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
   if(mv){e.preventDefault();const r=C.rooms[S.sel];held(()=>commit('',()=>{const n={...r,x:r3(r.x+mv[0]*st),y:r3(r.y+mv[1]*st)};put('rooms',n);putFollow(r,n)},{g:r.id,say:moved('Pièce déplacée')}))}}
  if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&(e.key==='+'||e.key==='='))zoomAt(1.4);if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&e.key==='-')zoomAt(1/1.4)});
 document.addEventListener('click',e=>{
- const g=e.target.closest('[data-go],[data-task],[data-cyc],[data-new],[data-back],[data-st],[data-rt],[data-dv],[data-del],[data-room],[data-start],[data-startcal],[data-stepshide],[data-sample],[data-addup],[data-adddown],[data-copybelow],[data-picktool],[data-shbelow],[data-shrect],[data-shclear],[data-shroom],[data-shfreeze],[data-lvlgo],[data-lvldel],[data-lvldel2],[data-rdel],[data-dup],[data-editplan],[data-wipe],[data-wipe2],[data-dvadd],[data-aiadd],[data-calque],[data-tool2],[data-calok],[data-bghide],[data-bgdel],[data-bgdel2],[data-detect],[data-detstop],[data-adj],[data-okind],[data-oflip],[data-devk],[data-etab],[data-emat],[data-circ],[data-dst],[data-ddup],[data-ddel],[data-cfocus],[data-cdel],[data-cdel2],[data-csug],[data-idt],[data-eauto],[data-gotoelec],[data-pk],[data-pdev],[data-gotoplomb],[data-pmat],[data-oside],[data-opush],[data-ohinge],[data-oview],[data-ocenter],[data-ocorner],[data-odel],[data-odup],[data-pdev3]');
+ const g=e.target.closest('[data-go],[data-task],[data-cyc],[data-new],[data-back],[data-st],[data-rt],[data-dv],[data-del],[data-room],[data-start],[data-startcal],[data-stepshide],[data-sample],[data-addup],[data-adddown],[data-copybelow],[data-picktool],[data-shbelow],[data-shrect],[data-shclear],[data-shroom],[data-shfreeze],[data-lvlgo],[data-lvldel],[data-lvldel2],[data-rdel],[data-dup],[data-editplan],[data-wipe],[data-wipe2],[data-dvadd],[data-aiadd],[data-calque],[data-tool2],[data-calok],[data-bghide],[data-bgdel],[data-bgdel2],[data-detect],[data-detstop],[data-adj],[data-okind],[data-oflip],[data-devk],[data-etab],[data-emat],[data-circ],[data-dst],[data-ddup],[data-ddel],[data-cfocus],[data-cdel],[data-cdel2],[data-csug],[data-idt],[data-eauto],[data-ephbal],[data-gotoelec],[data-pk],[data-pdev],[data-gotoplomb],[data-pmat],[data-oside],[data-opush],[data-ohinge],[data-oview],[data-ocenter],[data-ocorner],[data-odel],[data-odup],[data-pdev3]');
  if(!g||g.closest('#tools')||g.closest('#plan'))return;const d=g.dataset;
  const ro=()=>{if(S.ro){toast('Lecture seule',false);return true}return false};
  if(d.go!==undefined)go(d.go);
@@ -223,6 +223,7 @@ document.addEventListener('click',e=>{
  else if(d.cdel2){const id=d.cdel2,ds=devs().filter(x=>x.circ===id);S.confirm=null;S.v={k:'home'};commit('Circuit supprimé',()=>{ds.forEach(x=>put('elec',{...x,circ:''}));del('circuits',id)})}
  else if(d.csug!==undefined){const c=C.circuits[S.v.id];if(!c)return;const sg=suggest(c);commit('Circuit mis à jour',()=>put('circuits',{...c,sec:sg.sec,A:sg.A}))}
  else if(d.idt){const M=meta(),T={...(M.idTypes||{})},g=d.idt;T[g]=grpType(g)==='A'?'AC':'A';commit('Différentiel modifié',()=>put('meta',{...M,id:'house',idTypes:T}))}
+ else if(d.ephbal!==undefined){const{M}=phaseMap(false);commit('Phases équilibrées',()=>circs().forEach(c=>{if(M[c.id]&&+c.ph!==M[c.id])put('circuits',{...c,ph:M[c.id]})}))}
  else if(d.eauto!==undefined){const a=autoGroups();commit('Circuits répartis',()=>a.forEach(([c,g])=>{if(+c.grp!==g)put('circuits',{...c,grp:g})}))}
  else if(d.okind){const o=C.openings[S.v.id],K=OK[d.okind];if(!o||!K)return;const nk={...o,kind:d.okind,w:K.w,h:K.h,sill:K.s},no=openRule(nk)||newClash(o,nk);if(no){toast(no,false);return}if(K.t==='door')S.lastDoor=d.okind;else S.lastWin=d.okind;commit('Ouverture modifiée',()=>put('openings',{...o,kind:d.okind,w:K.w,h:K.h,sill:K.s}))}
  else if(d.oflip){const o=C.openings[S.v.id];if(!o)return;commit('Ouverture modifiée',()=>put('openings',d.oflip==='side'?{...o,side:-(o.side||1)}:{...o,hinge:o.hinge?0:1}))}
@@ -296,7 +297,9 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.r
  else if(d.df&&S.layer==='elec'&&S.v.k==='dev'&&C.elec[S.v.id]){const q=C.elec[S.v.id],k=d.df;let v=el.value;
   if(k==='circ'){if(v==='_new'){commit('Circuit créé',()=>{const K=EK[q.kind],c=newCircuit(K.ct==='com'?'com':K.ct,q.lvl);put('elec',{...q,circ:c.id})});return}commit('Circuit modifié',()=>put('elec',{...q,circ:v}));return}
   if(k==='h')v=Math.max(0,fu(v));if(k==='pw')v=Math.max(0,Math.round(+v||0));commit('Équipement modifié',()=>put('elec',{...q,[k]:v}))}
- else if(d.cf&&S.v.k==='circ'&&C.circuits[S.v.id]){const c=C.circuits[S.v.id],k=d.cf;let v=el.value;if(k==='n')v=v.trim()||c.n;if(k==='sec'||k==='A'||k==='grp')v=+v;
+ else if(d.plmat!==undefined){const M=meta();commit('Tuyaux : '+(el.options[el.selectedIndex]?.text||'').split(' (')[0],()=>put('meta',{...M,id:'house',plMat:el.value}))}
+ else if(d.eph!==undefined){const M=meta();commit(el.value==='tri'?'Alimentation triphasée':'Alimentation monophasée',()=>put('meta',{...M,id:'house',elecPh:el.value}))}
+ else if(d.cf&&S.v.k==='circ'&&C.circuits[S.v.id]){const c=C.circuits[S.v.id],k=d.cf;let v=el.value;if(k==='n')v=v.trim()||c.n;if(k==='sec'||k==='A'||k==='grp'||k==='ph')v=+v;if(k==='tri'){const t=el.checked?1:0,n={...c,tri:t};const sg=suggest({...n,tri:t});commit(t?'Circuit triphasé':'Circuit monophasé',()=>put('circuits',{...n,sec:sg.sec,A:sg.A}));return}
   if(k==='type'){const t=CT[v];commit('Circuit modifié',()=>put('circuits',{...c,type:v,sec:t.sec,A:t.A}));return}
   commit('Circuit modifié',()=>put('circuits',{...c,[k]:v}))}
  else if(d.of&&S.v.k==='open'&&C.openings[S.v.id]){const o=C.openings[S.v.id],k=d.of;let v=el.type==='checkbox'?el.checked:el.value;

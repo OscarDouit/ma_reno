@@ -4,7 +4,7 @@ import { pillL } from './phase';
 import { EK, EST, ckIc, devPos, devSvg, devs, fr, live, roomAt } from './elec';
 import { back } from './panels';
 import { commit, put, toast } from './save';
-import { C, S, elevs, esc, levels, lvlName, nearSide, r3, snap, uid } from './state';
+import { C, S, elevs, esc, levels, lvlName, meta, nearSide, r3, snap, uid } from './state';
 
 // Repères DTU 60.11 (simplifiés). appareil : {id,lvl,kind,x,y,wd,st,ec (eau chaude),slope (%),notes,vol}
 // d : diamètre intérieur mini d'alimentation (mm) · ev : Ø évacuation PVC · q : débit de base (L/s)
@@ -27,6 +27,15 @@ export const PK={
  robext:{n:'Robinet extérieur',f:'ext',ef:1,ec:0,d:12,ev:0,q:.33,w:.2,dp:.12,sh:'tag',lab:'R'}};
 // PER : diamètre extérieur → intérieur (mm)
 export const PER=[[12,9.8],[16,12.4],[20,16.2],[25,20.4],[32,26.2]],CU={10:'10/12',12:'12/14',13:'14/16'};
+// Matériau des tuyaux d'alimentation, choisi pour la maison : PER, multicouche ou cuivre. Les calculs se font en
+// diamètres PER (extérieur) ; chaque matériau a sa correspondance à diamètre intérieur équivalent ou supérieur.
+export const PMAT={per:'PER',mc:'Multicouche',cu:'Cuivre'};
+const MC={12:'16×2',16:'16×2',20:'20×2',25:'26×3',32:'32×3'},CUP={12:'10/12',16:'12/14',20:'14/16',25:'20/22',32:'26/28'};
+export const plMat=()=>PMAT[meta().plMat]?meta().plMat:'per';
+/** Nom du tuyau pour un diamètre PER donné, dans le matériau choisi (ou celui demandé). */
+export const pipe=(per,m=plMat())=>m==='mc'?`multicouche ${MC[per]||'16×2'}`:m==='cu'?`cuivre ${CUP[per]||'12/14'}`:`PER Ø${per}`;
+/** Les deux autres matériaux, en équivalence. */
+const pipeAlt=per=>Object.keys(PMAT).filter(m=>m!==plMat()).map(m=>pipe(per,m)).join(' · ');
 export const perFor=dmm=>(PER.find(([,i])=>i>=dmm-.3)||PER[PER.length-1])[0];
 export const pdevs=lid=>Object.values(C.plomb).filter(d=>!lid||d.lvl===lid);
 export const plive=()=>pdevs().filter(live);
@@ -108,22 +117,23 @@ export function vPlomb(){const cl=C.levels[S.lvl],L=plive(),N=pNet(),hw=pHouse()
  return`<p class="kick">Plomberie · ${esc(cl?cl.n:'')}</p><h2>Plomberie</h2>
  <p class="lead">Choisissez un équipement puis touchez le plan : il s'adosse au mur, à l'échelle. Les arrivées d'eau froide (bleu), d'eau chaude (rouge) et les évacuations (brun) se tracent toutes seules.</p>
  ${S.ro?'':pal}
- <div class="row2" style="margin-top:20px"><button class="b" data-pmat>Liste de matériel</button></div>
+ <div class="fg" style="margin-top:20px"><label class="full">Tuyaux d'alimentation<select class="f" data-plmat${S.ro?' disabled':''}>${Object.entries(PMAT).map(([k,n])=>`<option value="${k}"${k===plMat()?' selected':''}>${n}${k==='per'?' (le plus courant en rénovation)':k==='mc'?' (rigide, raccords à sertir)':' (brasé, le plus durable)'}</option>`).join('')}</select></label></div>
+ <div class="row2" style="margin-top:12px"><button class="b" data-pmat>Liste de matériel</button></div>
  <label class="ck2"><input type="checkbox" data-wires${S.wires?' checked':''}> Afficher les canalisations</label>
  ${hw.length?`<div class="warnb">${hw.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`:''}
- ${N.n?`<div class="facts"><div>Équipements<b>${N.n}</b></div><div>Débit probable<b>${fr(N.Qp.toFixed(2))} L/s</b></div><div style="grid-column:1/-1">Alimentation générale<b>PER Ø${N.main} ou multicouche ${N.main===16?16:N.main===20?20:N.main===25?26:32}</b></div>${plive().some(d=>PK[d.kind]?.hub)?`<div style="grid-column:1/-1">Nourrices<b>${N.ef} départs d'eau froide · ${N.ec} d'eau chaude</b></div>`:''}</div>`:''}
+ ${N.n?`<div class="facts"><div>Équipements<b>${N.n}</b></div><div>Débit probable<b>${fr(N.Qp.toFixed(2))} L/s</b></div><div style="grid-column:1/-1">Alimentation générale<b>${pipe(N.main)}</b></div>${plive().some(d=>PK[d.kind]?.hub)?`<div style="grid-column:1/-1">Nourrices<b>${N.ef} départs d'eau froide · ${N.ec} d'eau chaude</b></div>`:''}</div>`:''}
  <h3>Équipements de ce niveau</h3>${here.length?here.map(d=>{const K=PK[d.kind]||{},c=pCalc(d);return`<button class="chk" data-pdev="${esc(d.id)}"><span class="ok${c.w&&c.w.length?' no':''}">${c.w&&c.w.length?'!':ckIc}</span><span><b>${esc(K.n||d.kind)}${roomAt(d.lvl,d.x,d.y)?' · '+esc(roomAt(d.lvl,d.x,d.y).n):''}</b><small>${esc(pSum(d,c))}</small></span></button>`}).join(''):'<p class="note">Aucun équipement sur ce niveau.</p>'}
  <p class="note">Repères simplifiés du DTU 60.11 (diamètres mini, pente 1 à 3 cm/m, débit probable avec coefficient de simultanéité). Faites valider par un plombier, notamment le raccordement à l'égout ou à l'assainissement individuel.</p>`}
 export function pSum(d,c){const K=PK[d.kind]||{},a=[];if(K.sink)return'Collecte les eaux usées et vannes';if(K.hub)return'Distribution en pieuvre';if(K.src==='ef')return'Arrivée générale';
- if(c.ef)a.push(`Eau froide PER ${c.ef.per}${c.ef.len?` · ${c.ef.len} m`:''}`);if(c.ec)a.push(`Eau chaude PER ${c.ec.per}${c.ec.len?` · ${c.ec.len} m`:''}`);if(c.ev)a.push(`Évac. Ø${c.ev.dia}${c.ev.len?` · ${c.ev.len} m`:''}`);
+ if(c.ef)a.push(`Eau froide ${pipe(c.ef.per)}${c.ef.len?` · ${c.ef.len} m`:''}`);if(c.ec)a.push(`Eau chaude ${pipe(c.ec.per)}${c.ec.len?` · ${c.ec.len} m`:''}`);if(c.ev)a.push(`Évac. Ø${c.ev.dia}${c.ev.len?` · ${c.ev.len} m`:''}`);
  if(c.w&&c.w.length)a.push(c.w[0]);return a.join(' · ')}
 export function vPdev(d){const K=PK[d.kind]||PK.lavabo,c=pCalc(d),r=roomAt(d.lvl,d.x,d.y);
  const L=(a,b)=>`<div class="lr"><span>${a}</span><span class="v">${b}</span></div>`;
  return`${back('Plomberie')}<p class="kick">${esc(lvlName(d.lvl))}${r?' · '+esc(r.n):''}</p><h2>${esc(K.n)}</h2>
  <div class="pills">${pillL('État','dst',Object.entries(EST),d.st||'neuf')}</div>
  ${K.ef&&!K.ec&&!K.src&&['lv','ll'].includes(d.kind)?`<label class="ck2"><input type="checkbox" data-pf="ec"${d.ec?' checked':''}> Raccordé aussi à l'eau chaude</label>`:''}
- ${c.ef?`<h3>Eau froide</h3>${L('Tuyau',`PER Ø${c.ef.per} · cuivre ${c.ef.cu}`)}${L('Diamètre intérieur mini',`${K.d||10} mm`)}${L('Depuis',c.ef.src?esc(PK[c.ef.src.kind].n)+(c.ef.src.lvl!==d.lvl?' ('+esc(lvlName(c.ef.src.lvl))+')':''):'—')}${c.ef.len?L('Longueur estimée',c.ef.len+' m'):''}`:''}
- ${c.ec?`<h3>Eau chaude</h3>${L('Tuyau',`PER Ø${c.ec.per} · cuivre ${c.ec.cu}`)}${c.ec.dist!=null?L('Distance au ballon',fr(c.ec.dist)+' m')+L('Eau à tirer avant le chaud',fr(c.ec.vol)+' L'):''}${c.ec.len?L('Longueur estimée',c.ec.len+' m'):''}`:''}
+ ${c.ef?`<h3>Eau froide</h3>${L('Tuyau',`${pipe(c.ef.per)}<small style="display:block;color:var(--mute)">ou ${pipeAlt(c.ef.per)}</small>`)}${L('Diamètre intérieur mini',`${K.d||10} mm`)}${L('Depuis',c.ef.src?esc(PK[c.ef.src.kind].n)+(c.ef.src.lvl!==d.lvl?' ('+esc(lvlName(c.ef.src.lvl))+')':''):'—')}${c.ef.len?L('Longueur estimée',c.ef.len+' m'):''}`:''}
+ ${c.ec?`<h3>Eau chaude</h3>${L('Tuyau',`${pipe(c.ec.per)}<small style="display:block;color:var(--mute)">ou ${pipeAlt(c.ec.per)}</small>`)}${c.ec.dist!=null?L('Distance au ballon',fr(c.ec.dist)+' m')+L('Eau à tirer avant le chaud',fr(c.ec.vol)+' L'):''}${c.ec.len?L('Longueur estimée',c.ec.len+' m'):''}`:''}
  ${c.ev?`<h3>Évacuation</h3>${L('Tuyau',`PVC Ø${c.ev.dia}${K.ev<100?' + siphon':''}`)}${c.ev.len?L('Longueur jusqu\'à la chute',c.ev.len+' m')+L('Dénivelé nécessaire',c.ev.drop+' cm'):''}
   <div class="fg"><label>Pente (cm/m)<input class="f" type="number" step="0.5" min="0.5" max="5" inputmode="decimal" data-pf="slope" value="${d.slope||2}"></label></div>`:''}
  ${d.kind==='ballon'?`<div class="fg"><label>Capacité (L)<input class="f" type="number" step="10" min="30" inputmode="numeric" data-pf="vol" value="${d.vol||200}"></label></div><p class="note">Repère : environ 50 L par personne, 200 L pour 3 à 4 personnes. Groupe de sécurité obligatoire, raccordé à l'évacuation.</p>`:''}
@@ -138,8 +148,10 @@ export function vPMat(){const L=plive().filter(d=>d.st!=='garder'),per={ef:{},ec
  const ch=L.filter(d=>d.kind==='chute');if(ch.length){const E=elevs(),Ls=levels();const H=Ls.length?(E[Ls[Ls.length-1].id]-E[Ls[0].id])+(+Ls[Ls.length-1].h||2.5)+1:3;pvc[100]=(pvc[100]||0)+Math.ceil(H)*ch.length}
  const N=pNet(),line=(a,b)=>`<div class="lr"><span>${a}</span><span class="v">${b}</span></div>`;
  return`${back('Plomberie')}<p class="kick">Plomberie</p><h2>Liste de matériel</h2><p class="lead">Quantités estimées d'après le plan, pour vos devis ou vos achats.</p>
- <h3>Alimentation</h3>${Object.entries(per.ef).map(([k,v])=>line(`PER Ø${k} bleu (eau froide)`,v+' m')).join('')}${Object.entries(per.ec).map(([k,v])=>line(`PER Ø${k} rouge (eau chaude)`,v+' m')).join('')}
- ${N.n?line(`Alimentation générale PER Ø${N.main}`,'selon distance au compteur'):''}${L.some(d=>PK[d.kind]?.hub)?line('Nourrices',`${N.ef} départs d'eau froide · ${N.ec} d'eau chaude`):''}${stop?line("Robinets d'arrêt",stop):''}
+ <h3>Alimentation</h3>${(()=>{const m=plMat(),u={};for(const t of['ef','ec'])for(const[k,v]of Object.entries(per[t])){const n=pipe(+k)+(m==='per'?(t==='ef'?' bleu':' rouge'):'');(u[n]=u[n]||{ef:0,ec:0})[t]+=v}
+  return Object.entries(u).map(([n,q])=>m==='per'?line(`${n} (${q.ef?'eau froide':'eau chaude'})`,(q.ef+q.ec)+' m'):line(`${n[0].toUpperCase()+n.slice(1)}${q.ef&&q.ec?` (${q.ef} m froide, ${q.ec} m chaude)`:q.ef?' (eau froide)':' (eau chaude)'}`,(q.ef+q.ec)+' m')).join('')
+   +(m==='mc'?line('Raccords à sertir (multicouche)','selon le tracé')+line('Isolant de tuyau (eau chaude)',Object.values(per.ec).reduce((a,b)=>a+b,0)+' m'):m==='cu'?line('Raccords à braser, brasure et décapant','selon le tracé')+line('Colliers de fixation','tous les 1 à 1,5 m'):'')})()}
+ ${N.n?line(`Alimentation générale ${pipe(N.main)}`,'selon distance au compteur'):''}${L.some(d=>PK[d.kind]?.hub)?line('Nourrices',`${N.ef} départs d'eau froide · ${N.ec} d'eau chaude`):''}${stop?line("Robinets d'arrêt",stop):''}
  <h3>Évacuation</h3>${Object.entries(pvc).sort((a,b)=>a[0]-b[0]).map(([k,v])=>line(`PVC Ø${k}`,v+' m')).join('')||'<p class="note">Aucune évacuation.</p>'}${siph?line('Siphons',siph):''}${ch.length?line('Clapet aérateur ou ventilation primaire',ch.length):''}
  <h3>Équipements</h3>${Object.entries(cnt).map(([k,n])=>line(esc(PK[k].n),n)).join('')||'<p class="note">Aucun équipement.</p>'}
  ${line('Réducteur de pression (si plus de 3 bar)',1)}
