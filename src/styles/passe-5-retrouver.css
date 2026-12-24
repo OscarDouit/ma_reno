@@ -1,0 +1,6 @@
+/* Retrouver ses tâches et ses dépenses au téléphone (audit passe 5, étape 3) */
+
+/* NT13 · « C'est commencé », sous le nom de la tâche */
+.pcomm{justify-self:start;margin:0 0 4px}
+body.phone .ptr .pcomm{grid-column:2}
+body.phone .ptr:has(.pcomm) .pchk{grid-row:1/3}

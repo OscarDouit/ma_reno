@@ -114,11 +114,19 @@ function fil(page, def) {
   else if (p?.k === 'ptask' && C.tasks[p.id]) b = `<button data-pgo="ptask" data-id="${esc(p.id)}">${esc(C.tasks[p.id].t || 'Tâche')}</button>`;
   return `<nav class="crumb" aria-label="Fil d'Ariane">${b}<span aria-hidden="true">›</span><span aria-current="page">${page}</span></nav>`;
 }
+/** Quand, en toutes lettres : ce qui devait commencer le dit (audit passe 5, NT13). */
+function quand(t) {
+  if (!t.d || t.st === 'done') return '';
+  if (t.st === 'doing') return 'fin prévue ' + fd(end(t));
+  return pd(t.d) < TODAY ? 'devait commencer le ' + fd(pd(t.d)) : pd(t.d) === TODAY ? "commence aujourd'hui" : 'à partir du ' + fd(pd(t.d));
+}
+/** « C'est commencé » : à partir du jour prévu, pour qui peut changer l'avancement. */
+const commencer = (t) => (t.st === 'todo' && t.d && pd(t.d) <= TODAY && !stRo() ? `<button class="b s pcomm" data-pcomm="${esc(t.id)}" aria-label="C'est commencé : ${esc(t.t || 'Tâche')}">C'est commencé</button>` : '');
 function row(t, opts = {}) {
   const ph = (t.pics || []).length, done = t.st === 'done', lj = done ? 0 : Math.round((TODAY - end(t)) / 864e5);
   return `<div class="ptr${done ? ' done' : ''}"><button class="pchk" data-pchk="${esc(t.id)}" aria-pressed="${done}" aria-label="${done ? 'Rouvrir' : 'Marquer terminée'} : ${esc(t.t)}"${stRo()}>${done ? '✓' : ''}</button>
-   <button class="ptb" data-pgo="ptask" data-id="${esc(t.id)}"><b>${esc(t.t || 'Tâche')}</b><small>${lotDot(t)}${t.rep ? 'À reprendre' : esc((LOTS[t.lot] || LOTS.autre).n)}${t.a ? ' · ' + esc(t.a) : ''}${ph ? ` · ${ph} photo${ph > 1 ? 's' : ''}` : ''}${opts.when ? ' · ' + opts.when(t) : ''}</small></button>
-   ${lj > 0 ? `<span class="pst late">En retard de ${lj} jour${lj > 1 ? 's' : ''}</span>` : t.st === 'doing' ? '<span class="pst doing">En cours</span>' : ''}</div>`;
+   <button class="ptb" data-pgo="ptask" data-id="${esc(t.id)}"><b>${esc(t.t || 'Tâche')}</b><small>${lotDot(t)}${t.rep ? 'À reprendre' : esc((LOTS[t.lot] || LOTS.autre).n)}${t.a ? ' · ' + esc(t.a) : ''}${ph ? ` · ${ph} photo${ph > 1 ? 's' : ''}` : ''}${opts.when && quand(t) ? ' · ' + quand(t) : ''}</small></button>
+   ${lj > 0 ? `<span class="pst late">En retard de ${lj} jour${lj > 1 ? 's' : ''}</span>` : t.st === 'doing' ? '<span class="pst doing">En cours</span>' : ''}${opts.when ? commencer(t) : ''}</div>`;
 }
 /** Défauts notés sur place, tant qu'ils ne sont pas repris. */
 const aReprendre = (T) => T.filter((t) => t.rep && secOf(t) !== 'done').sort(byStart);
@@ -142,20 +150,26 @@ function gestes(T) {
   if (!S.ro && mesurables().length) G.push('<button data-pact="mesure"><span aria-hidden="true">📏</span>Mesure</button>');
   return G.length ? `<div class="pgest" data-n="${G.length}">${G.join('')}</div>` : '';
 }
+/** Suivi d'un ensemble de tâches : à reprendre, en cours, celles qui devaient commencer, puis les trois suivantes. */
+function suivi(T) {
+  const rep = aReprendre(T), todo = T.filter((t) => !t.rep && secOf(t) === 'todo').sort(byStart), doing = T.filter((t) => !t.rep && secOf(t) === 'doing').sort(byStart);
+  const du = todo.filter((t) => t.d && pd(t.d) < TODAY), next = todo.filter((t) => !du.includes(t)).slice(0, 3);
+  const sec = (n, L) => (L.length ? `<h3>${n}</h3>${liste(L.map((t) => row(t, { when: true })))}` : '');
+  return `${rep.length ? `<h3>À reprendre (${rep.length})</h3>${liste(rep.map((t) => row(t)))}` : ''}
+  ${doing.length || du.length ? sec(`En cours (${doing.length})`, doing) : '<h3>En cours (0)</h3><p class="note">Aucune tâche en cours.</p>'}
+  ${sec(`Devait commencer (${du.length})`, du)}
+  ${sec('À venir', next)}`;
+}
 function vChantier() {
-  const T = tasks(), rep = aReprendre(T), doing = T.filter((t) => !t.rep && secOf(t) === 'doing').sort(byStart), next = T.filter((t) => !t.rep && secOf(t) === 'todo').sort(byStart).slice(0, 3);
-  const tri = S.ro ? [] : aRanger();
-  const L = late(), lateSum = L.reduce((a, { x }) => a + (+x.m || 0), 0), lateT = T.filter((t) => t.st !== 'done' && end(t) < TODAY);
+  const T = tasks(), tri = S.ro ? [] : aRanger();
+  const L = late(), lateSum = L.reduce((a, { x }) => a + (+x.m || 0), 0);
   return `<p class="kick">${fd(TODAY, { weekday: 'long', day: 'numeric', month: 'long' })}</p><h2>Sur le chantier aujourd'hui</h2>
   ${gestes(T)}
   ${roT() ? '' : '<button class="b w prepb" data-pgo="prep"><span aria-hidden="true">⚠︎</span>Noter un point à reprendre</button>'}
   ${attenteTxt()}
   ${tri.length ? `<button class="plate ptri" data-pgo="pou" data-id="${esc(tri[0].id)}"><span class="ptrn"><b>${tri.length} photo${tri.length > 1 ? 's' : ''} à ranger</b> · c'est où ?</span><span aria-hidden="true">›</span></button>` : ''}
   ${L.length ? `<button class="plate" data-pgo="pdep"><b>! ${L.length} paiement${L.length > 1 ? 's' : ''} en retard</b> · ${eur(lateSum)}<span aria-hidden="true">›</span></button>` : ''}
-  ${rep.length ? `<h3>À reprendre (${rep.length})</h3>${liste(rep.map((t) => row(t)))}` : ''}
-  <h3>En cours (${doing.length})</h3>${doing.length ? liste(doing.map((t) => row(t, { when: (x) => 'fin prévue ' + fd(end(x)) }))) : '<p class="note">Aucune tâche en cours.</p>'}
-  ${(() => { const hid = lateT.filter((t) => !t.rep && !doing.includes(t) && !next.includes(t)); return hid.length ? `<p class="note pwarn">Aussi en retard : ${hid.map((t) => esc(t.t)).join(', ')}.</p>` : ''; })()}
-  ${next.length ? `<h3>À venir</h3>${liste(next.map((t) => row(t, { when: (x) => 'à partir du ' + fd(pd(x.d)) })))}` : ''}
+  ${suivi(T)}
   ${!T.length ? `<p class="lead">Pas encore de tâches. Elles se planifient sur tablette ou ordinateur ; ici, vous les cochez, les photographiez et notez les dépenses.</p>${bigLinks()}` : ''}`;
 }
 function vTasks() {
@@ -477,7 +491,7 @@ export function initPhone() {
     go(t === 'chantier' ? { k: 'chantier' } : t === 'plan' ? { k: 'home' } : t === 'taches' ? { k: 'ptasks' } : t === 'depenses' ? { k: 'pdep' } : { k: 'pplus' }, 'plan');
   });
   document.addEventListener('click', (e) => {
-    const b = e.target.closest?.('[data-pgo],[data-pchk],[data-pst],[data-pact],[data-pmeas],[data-pfull],[data-pshare],[data-pacc],[data-pdl],[data-pexpt],[data-pmore],[data-ppic],[data-pdraft],[data-pcalq],[data-pautre],[data-pout],[data-poup],[data-poux],[data-prr],[data-pret],[data-pphoto],[data-psortie],[data-pth]');
+    const b = e.target.closest?.('[data-pgo],[data-pchk],[data-pst],[data-pact],[data-pmeas],[data-pfull],[data-pshare],[data-pacc],[data-pdl],[data-pexpt],[data-pmore],[data-ppic],[data-pdraft],[data-pcalq],[data-pautre],[data-pout],[data-poup],[data-poux],[data-prr],[data-pret],[data-pphoto],[data-psortie],[data-pth],[data-pcomm]');
     if (!b || !$('#app').contains(b)) return;
     const d = b.dataset;
     if (d.pgo) {
@@ -494,6 +508,12 @@ export function initPhone() {
       const st = t.st === 'done' ? before.get(t.id) || 'doing' : 'done';
       hold(t); remember(t, st);
       commit(st === 'done' ? '« ' + t.t + ' » terminée' : '« ' + t.t + ' » rouverte', () => put('tasks', { ...t, st }));
+      return;
+    }
+    if (d.pcomm) {
+      const t = C.tasks[d.pcomm]; if (!t || stRo() || t.st !== 'todo') return;
+      hold(t);
+      commit('« ' + t.t + ' » commencée', () => put('tasks', { ...t, st: 'doing' }));
       return;
     }
     if (d.pst) {
