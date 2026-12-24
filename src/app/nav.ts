@@ -37,6 +37,7 @@ import { repartirDuHaut, reprendre, reprendreOnglet } from './retour-bureau';
 import { enToiture, exitRoof, roofFrom } from './roofui';
 import { revenirAuDossier } from './retour-dossier';
 import { ouvrirRaccourcis } from './raccourcis';
+import { suivreNiveau } from './scene3d';
 
 export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'},dossier:{mode:'plan',v:'dossier'}};
 /** Hauteur rendue au retour sur un écran déjà lu (audit passe 5, NO10). Au téléphone, voir retour.ts. */
@@ -49,7 +50,7 @@ export function go(name,encore=false){
  if(name==='gloss'){document.getElementById('tippop')?.remove();S.v={k:'gloss',from:S.v.k==='gloss'?S.v.from:{...S.v}};sheet();$('#sheet').scrollTop=0;return}
  if(name==='fiche'){S.mode='plan';S.v={k:'fiche'};renderAll();$('#sheet').scrollTop=0;return}
  exitRoof();if(encore){S.sel=S.selO=S.selW=S.selD=null;if(name==='plan')S.layer='archi'}
- const t=VIEWS[name]||VIEWS.plan,was=S.mode;S.sec=VIEWS[name]?name:'plan';S.mode=(name==='planning'||name==='budget')&&isWide()?S.mode:t.mode;S.v={k:t.v};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';
+ const t=VIEWS[name]||VIEWS.plan,was=S.mode;S.sec=VIEWS[name]?name:'plan';S.mode=(name==='planning'||name==='budget')&&isWide()?S.mode:t.mode;S.v={k:t.v};suivreNiveau(was);S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';
  if(t.v==='home'&&S.sel&&C.rooms[S.sel])S.v={k:'room',id:S.sel};
  if(S.phone)$('#sheet').scrollTop=0;else encore?repartirDuHaut(S.v):reprendreOnglet(S.v);
  if(was!==S.mode&&S.mode==='3d'){navCur(name);busy('Construction de la maison en 3D…',()=>{renderAll(true);if(S.phone)$('#sheet').scrollTop=0});return}

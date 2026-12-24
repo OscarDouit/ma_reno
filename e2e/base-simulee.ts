@@ -123,6 +123,7 @@ export class BaseSimulee {
   private contextes = new Set<BrowserContext>();
   private file: Promise<unknown> = Promise.resolve();
   private numero = 0;
+  private liens = new Set<string>(); // jetons d'e-mail déjà utilisés
 
   private constructor(readonly db: PGlite) {}
 
@@ -256,6 +257,11 @@ export class BaseSimulee {
     }
     if (chemin === '/logout') { if (a.jeton) this.jetons.delete(a.jeton); return { statut: 204 }; }
     if (chemin === '/recover') return { statut: 200, corps: {} }; // aucun e-mail ne part
+    if (chemin === '/verify' && a.methode === 'POST') { // lien d'un e-mail : son jeton est « lien-<adresse> », et ne sert qu'une fois
+      const u = this.liens.has(a.corps.token_hash) ? undefined : (await this.db.query<Json>("select id, email from auth.users where 'lien-' || email = $1", [a.corps.token_hash])).rows[0];
+      this.liens.add(a.corps.token_hash);
+      return u ? { statut: 200, corps: this.session(u.id, u.email) } : refus(403, 'otp_expired', 'Email link is invalid or has expired');
+    }
     throw new NonPrevu('compte');
   }
 
