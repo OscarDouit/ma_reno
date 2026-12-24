@@ -4,7 +4,7 @@
    Conventions : altitudes relatives au plancher du rez-de-chaussée (±0,00), éléments coupés hachurés,
    éléments vus en trait, parties enterrées en tirets. */
 import { C, esc, elevs, levels, roomsOf, rpts } from './state';
-import { wallModel, wallShift, netPts } from './thick';
+import { placed, wallModel, wallShift, netPts } from './thick';
 import { OK, opens } from './openings';
 import { wallsOf, WT } from './walls';
 import { isStair, itemsOf, stairOf } from './items';
@@ -224,8 +224,8 @@ export function section(cut, q) {
       const k = ax === 'x' ? 0 : 1; if ((s.a[k] - at) * (s.b[k] - at) > 0 || Math.abs(s.a[k] - s.b[k]) < 1e-6) continue;
       const t = s.a[1 - k] + (s.b[1 - k] - s.a[1 - k]) * (at - s.a[k]) / (s.b[k] - s.a[k]); wallCut(t - s.t / 2, t + s.t / 2, s.a[1 - k], .05, poche);
     }
-    for (const w of wallsOf(lid)) {
-      if (wallShift(w)) continue; const k = ax === 'x' ? 0 : 1; if ((w.a[k] - at) * (w.b[k] - at) > 0 || Math.abs(w.a[k] - w.b[k]) < 1e-6) continue;
+    for (const w0 of wallsOf(lid)) {
+      if (wallShift(w0)) continue; const w = placed(w0); const k = ax === 'x' ? 0 : 1; if ((w.a[k] - at) * (w.b[k] - at) > 0 || Math.abs(w.a[k] - w.b[k]) < 1e-6) continue;
       const tw = Math.max(+w.t || WT[w.k]?.t || .07, .05), t = w.a[1 - k] + (w.b[1 - k] - w.a[1 - k]) * (at - w.a[k]) / (w.b[k] - w.a[k]); wallCut(t - tw / 2, t + tw / 2, w.a[1 - k], .05, w.k === 'porteur' ? hatch : poche);
     }
     // plafond du dernier niveau sans toit au-dessus des pièces : rien (le toit le couvre) ; sinon le plancher du niveau suivant

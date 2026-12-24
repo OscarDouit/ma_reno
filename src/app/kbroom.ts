@@ -1,37 +1,37 @@
 // @ts-nocheck
-/* Dessiner par dimensions, tout au clavier.
+/* Dessiner par dimensions, tout au clavier. Chargé à la demande par kbpose.ts, qui garde les touches et les boutons.
    Pièce (audit passe 3, P5), sans glisser sur la grille.
    Utile aussi quand on a déjà les cotes (plan de notaire, métré). La pièce se colle au côté choisi d'une
    pièce existante, comme au tracé, puis on lui donne son type (« Quelle pièce est-ce ? »). */
-import { C, S, axSides, esc, inRoom, roomsOf, toU, uid, unit } from './state';
+import { C, S, axSides, esc, roomsOf, toU, uid, unit } from './state';
 import { commit, put, toast } from './save';
 import { newPh } from './phase';
 import { overlaps, snapOut } from './overlap';
 import { askRoom } from './roomask';
 import { newCond } from './suppose';
-import { drawPlan, focusPlan, held, onPlan, reveal } from './plan';
+import { drawPlan, focusPlan, held, reveal } from './plan';
 import { OK, addOpen, onWall, opens } from './openings';
 import { whyNot } from './rules';
 import { lenCheck } from './saisie';
 import { WT, addWall, endChain, wallsOf } from './walls';
 import { newStair } from './items';
 import { segDist } from './geom';
-import { NET } from './plomb';
 import { toolsUI } from './tools';
 import { V } from './vars';
+import { chargee, inRooms, wallChoices } from './kbpose';
 
 const r3 = (n) => Math.round(n * 1000) / 1000;
 const SIDES = [['droite', 'à droite de'], ['dessous', 'en dessous de'], ['gauche', 'à gauche de'], ['dessus', 'au-dessus de']];
 
-/** Rectangle de la nouvelle pièce, collé au côté choisi d'une pièce voisine (ou à droite de l'ensemble). */
-export function placeRect(w, d, near, side, lvl = S.lvl) {
+/** Rectangle de la nouvelle pièce, collé au côté choisi d'une pièce voisine (ou à droite de l'ensemble). `fin` : alignée en bas (ou à droite) de la voisine, au lieu du haut (T12). */
+export function placeRect(w, d, near, side, fin = false, lvl = S.lvl) {
   const rs = roomsOf(lvl);
   const q = near && C.rooms[near];
   if (q) {
-    if (side === 'droite') return { x: r3(q.x + q.w), y: q.y, w, d };
-    if (side === 'gauche') return { x: r3(q.x - w), y: q.y, w, d };
-    if (side === 'dessous') return { x: q.x, y: r3(q.y + q.d), w, d };
-    return { x: q.x, y: r3(q.y - d), w, d };
+    if (side === 'droite') return { x: r3(q.x + q.w), y: fin ? r3(q.y + q.d - d) : q.y, w, d };
+    if (side === 'gauche') return { x: r3(q.x - w), y: fin ? r3(q.y + q.d - d) : q.y, w, d };
+    if (side === 'dessous') return { x: fin ? r3(q.x + q.w - w) : q.x, y: r3(q.y + q.d), w, d };
+    return { x: fin ? r3(q.x + q.w - w) : q.x, y: r3(q.y - d), w, d };
   }
   if (!rs.length) return { x: 0, y: 0, w, d };
   const x1 = Math.max(...rs.map((r) => r.x + r.w)), y0 = Math.min(...rs.map((r) => r.y));
@@ -94,7 +94,6 @@ export function readLen(el, what, lo, hi, bad, dflt) {
   return null;
 }
 const lenField = (name, label, ph, attrs = '') => `<label>${label} (${unit()})<input class="f" name="${name}" inputmode="decimal" autocomplete="off" placeholder="${ph}" ${attrs}></label>`;
-export const inRooms = () => roomsOf(S.lvl).filter((r) => r.type !== 'exterieur');
 const roomOpts = (rs, cur) => rs.map((r) => `<option value="${esc(r.id)}"${r.id === cur ? ' selected' : ''}>${esc(r.n)}</option>`).join('');
 
 export function openDim() {
@@ -104,11 +103,14 @@ export function openDim() {
     title: 'Ajouter une pièce par ses dimensions', ok: 'Ajouter la pièce',
     fields: `${lenField('w', 'Largeur', toU(4))}${lenField('d', 'Profondeur', toU(3.5))}
     ${rs.length ? `<label>Où ?<select class="f" name="s">${SIDES.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
-    <label>Pièce voisine<select class="f" name="n">${roomOpts(rs, last.id)}</select></label>` : '<p class="note full">Les pièces suivantes se colleront à celle-ci, du côté que vous choisirez.</p>'}`,
+    <label>Pièce voisine<select class="f" name="n">${roomOpts(rs, last.id)}</select></label>
+    <label>Aligner avec elle<select class="f" name="al"><option value="">en haut</option><option value="1"${S.dimFin ? ' selected' : ''}>en bas</option></select></label>` : '<p class="note full">Les pièces suivantes se colleront à celle-ci, du côté que vous choisirez.</p>'}`,
+    // l'alignement se dit dans le sens de la voisine, et reste choisi pour les pièces suivantes
+    init: (f) => { if (!f.s) return; const say = () => [...f.al.options].forEach((o, i) => { o.textContent = (/^dess/.test(f.s.value) ? ['à gauche', 'à droite'] : ['en haut', 'en bas'])[i]; }); say(); f.s.onchange = say; f.al.onchange = () => { S.dimFin = !!f.al.value; }; },
     submit: (f, bad) => {
       const w = readLen(f.w, 'Largeur', .5, 50, bad); if (w == null) return false;
       const d = readLen(f.d, 'Profondeur', .5, 50, bad); if (d == null) return false;
-      let r = { ...placeRect(w, d, f.n?.value, f.s?.value), id: '_new' };
+      let r = { ...placeRect(w, d, f.n?.value, f.s?.value, !!f.al?.value), id: '_new' };
       if (overlaps(r).length) { const s = snapOut(r); if (s && !overlaps({ ...s, id: '_new' }).length) r = { ...s, id: '_new' }; else return bad(f.s, 'À cet endroit, la pièce chevaucherait une autre pièce : choisissez un autre côté ou une autre voisine.'); }
       return () => {
         const id = uid('r'), n = roomsOf(S.lvl).length + 1;
@@ -123,22 +125,6 @@ export function openDim() {
 }
 
 /* ---------- Portes, fenêtres, murs et escaliers par dimensions (audit passe 4, Q24) ---------- */
-const SIDE_N = { h1: 'du haut', 'h-1': 'du bas', v1: 'de gauche', 'v-1': 'de droite' };
-/** Murs d'une pièce où poser une ouverture : ses côtés droits, puis les murs tracés dedans. */
-export function wallChoices(r) {
-  const S0 = axSides(r).filter((s) => s.a1 - s.a0 >= .3), len = (s) => ` · ${toU(s.a1 - s.a0).toLocaleString('fr-FR')} ${unit()}`;
-  const out = S0.map((s) => {
-    const nb = roomsOf(r.lvl).filter((q) => q.id !== r.id && q.type !== 'exterieur' && axSides(q).some((z) => z.dir === s.dir && z.n === -s.n && Math.abs(z.line - s.line) < .2 && Math.min(z.a1, s.a1) - Math.max(z.a0, s.a0) > .05)).map((q) => q.n);
-    return { dir: s.dir, line: s.line, a0: s.a0, a1: s.a1, side: s.n, nb, n: `Mur ${SIDE_N[s.dir + s.n]} (${nb.length ? 'vers ' + nb.join(', ') : 'façade'})${len(s)}` };
-  });
-  for (const w of wallsOf(r.lvl)) {
-    const h = Math.abs(w.a[1] - w.b[1]) < .002, v = Math.abs(w.a[0] - w.b[0]) < .002; if (!h && !v) continue;
-    const i = h ? 0 : 1, s = { dir: h ? 'h' : 'v', line: h ? w.a[1] : w.a[0], a0: Math.min(w.a[i], w.b[i]), a1: Math.max(w.a[i], w.b[i]) };
-    if (s.a1 - s.a0 < .3 || !inRoom(r, (w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2, -.05)) continue;
-    out.push({ ...s, side: 1, nb: [], n: `${WT[w.k]?.n || 'Mur'} dans la pièce${len(s)}` });
-  }
-  return out;
-}
 const curRoom = (rs) => (rs.find((r) => r.id === (S.v.k === 'open' ? S.oview : S.sel)) || (S.v.k === 'open' && C.openings[S.v.id] ? rs.find((r) => onWall(C.openings[S.v.id], r)) : null) || rs[rs.length - 1]).id;
 /** Pas de pièce : on commence par là. */
 const needRoom = (rs) => { if (rs.length) return false; toast('Commencez par une pièce : les murs viennent avec elle', false); openDim(); return true; };
@@ -233,26 +219,6 @@ export function openStair() {
     },
   });
 }
-const POSE = { draw: openDim, door: () => openOpening('door'), win: () => openOpening('win'), wall: openWall, stair: openStair };
-const can = () => S.mode === 'plan' && !S.phone && !S.ro && !NET() && !S.roofEd && !!C.levels[S.lvl] && !V.wc;
-/** Suite de l'aide d'un outil : le même geste, au clavier. */
-export const kbHint = () => can() && POSE[S.tool] ? ' <button type="button" class="lnk" data-kbpose>Par dimensions (Entrée)</button>' : '';
-
-document.addEventListener('click', (e) => {
-  const b = e.target.closest?.('[data-kbpose]'); if (!b || !can()) return;
-  POSE[b.dataset.kbpose || S.tool]?.();
-});
-// Entrée, quand le plan a le focus et qu'un outil est choisi : poser par dimensions
-document.addEventListener('keydown', (e) => {
-  if (e.defaultPrevented || e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey || !onPlan() || !can() || !POSE[S.tool] || document.getElementById('rqpop')) return;
-  e.preventDefault(); POSE[S.tool]();
-}, true);
-
-document.addEventListener('click', (e) => { if (e.target.closest?.('[data-dimroom]')) { e.preventDefault(); openDim(); } });
-// Touche A, quand le plan a le focus (ou le libellé d'un champ qu'on vient de valider) : ajouter une pièce par ses dimensions
-document.addEventListener('keydown', (e) => {
-  if (e.defaultPrevented || e.key.toLowerCase() !== 'a' || e.ctrlKey || e.metaKey || e.altKey || S.mode !== 'plan' || S.phone) return;
-  if (e.target.matches?.('input,select,textarea,[contenteditable]') || document.getElementById('dimpop') || document.getElementById('rqpop')) return;
-  if (!C.levels[S.lvl] || !(onPlan() || document.activeElement?.matches('label[tabindex="-1"]'))) return;
-  e.preventDefault(); openDim();
-}, true);
+/** Fenêtre de saisie de l'outil choisi. */
+export const POSE = { draw: openDim, door: () => openOpening('door'), win: () => openOpening('win'), wall: openWall, stair: openStair };
+chargee(POSE);

@@ -1,0 +1,131 @@
+import { expect, test, type Page } from '@playwright/test';
+import { erreurs } from './outils';
+
+// Audit passe 6, étape 2 : dessiner sans se battre (T6, T7, T9, T12 et points d'accroche). Noms et mesures inventés.
+const depart = async (page: Page) => {
+  await page.goto('/');
+  await page.click('[data-begin]');
+  await page.click('.how [data-start].p');
+  await page.locator('#tools [data-tool=draw][aria-pressed=true]').waitFor();
+};
+const glisser = async (page: Page, x0: number, y0: number, x1: number, y1: number) => { await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move(x1, y1, { steps: 8 }); await page.mouse.up(); };
+const boite = async (page: Page, i: number) => (await page.locator('#plan [data-room]').nth(i).boundingBox())!;
+const echelle = (page: Page) => page.evaluate(() => (document.querySelector('#plan') as any).viewBox.baseVal.width / document.querySelector('#stage')!.clientWidth);
+const L = (page: Page, k: string) => page.locator(`#rqpop [data-rqd=${k}]`);
+
+test('T7 : on tape largeur et profondeur juste après le tracé ; T6 : la barre ne cache pas la pièce', async ({ page }) => {
+  const errs = erreurs(page);
+  await depart(page);
+  await glisser(page, 300, 220, 520, 400);
+  await expect(L(page, 'w')).toBeFocused();
+  // des mesures rondes à la souris
+  expect(Number(await L(page, 'w').inputValue()) % 5).toBe(0); expect(Number(await L(page, 'd').inputValue()) % 5).toBe(0);
+  const p = (await page.locator('#rqpop').boundingBox())!, b = await boite(page, 0);
+  expect(p.x >= b.x + b.width || p.x + p.width <= b.x || p.y >= b.y + b.height || p.y + p.height <= b.y).toBe(true);
+  await page.keyboard.type('421'); await page.keyboard.press('Tab');
+  await expect(L(page, 'd')).toBeFocused();
+  await page.keyboard.type('545'); await page.keyboard.press('Enter');
+  await expect(page.locator('#rqpop [data-rq]').first()).toBeFocused();
+  await expect(page.locator('[data-rf=w]')).toHaveValue('421'); await expect(page.locator('[data-rf=d]')).toHaveValue('545');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#rqpop')).toHaveCount(0);
+  await expect(page.locator('#r-n')).toHaveValue('Séjour');
+  expect(errs).toEqual([]);
+});
+
+test('T7 : la pièce collée à droite d\'une voisine grandit vers la gauche ; Ctrl+Z annule le tracé', async ({ page }) => {
+  await depart(page);
+  await glisser(page, 500, 250, 700, 400); await page.click('[data-rq=sejour]');
+  await page.click('#tools [data-tool=draw]'); await glisser(page, 380, 250, 500, 400);
+  await expect(L(page, 'w')).toBeFocused(); const v = await boite(page, 0);
+  await page.keyboard.type('300'); await page.keyboard.press('Enter');
+  await expect(page.locator('[data-rf=w]')).toHaveValue('300');
+  const [a, b] = [await boite(page, 0), await boite(page, 1)];
+  expect(Math.abs(a.x - v.x)).toBeLessThan(1); expect(Math.abs(b.x + b.width - a.x)).toBeLessThan(2);
+  await page.keyboard.press('Escape');
+  await page.click('#tools [data-tool=draw]'); await glisser(page, 500, 480, 650, 600);
+  await expect(L(page, 'w')).toBeFocused(); await page.keyboard.press('Control+z');
+  await expect(page.locator('#plan [data-room]')).toHaveCount(2); await expect(page.locator('#rqpop')).toHaveCount(0);
+});
+
+test('T9 : glisser une pièce non choisie la déplace ; Maj trace un cadre ; un clic avec l\'outil Pièce choisit la pièce', async ({ page }) => {
+  await depart(page);
+  await glisser(page, 300, 250, 450, 400); await page.click('[data-rq=sejour]');
+  await page.click('#tools [data-tool=select]'); await page.keyboard.press('Escape');
+  const b = await boite(page, 0), x = b.x + b.width / 2, y = b.y + b.height * .75;
+  await glisser(page, x, y, x + 120, y);
+  await expect(page.locator('#toast')).toContainText('Pièce déplacée');
+  const c = await boite(page, 0); expect(Math.abs(c.x - b.x - 120)).toBeLessThan(6);
+  await page.keyboard.press('Escape');
+  await page.keyboard.down('Shift'); await glisser(page, x + 120, y, x + 160, y + 160); await page.keyboard.up('Shift');
+  expect(Math.abs((await boite(page, 0)).x - c.x)).toBeLessThan(1);
+  await page.keyboard.press('Escape');
+  await page.click('#tools [data-tool=draw]'); await page.mouse.click(x + 120, y);
+  await expect(page.locator('#r-n')).toHaveValue('Séjour');
+  await page.click('#tools [data-tool=draw]'); await page.mouse.click(820, 650);
+  await expect(page.locator('#toast')).toContainText('glissez d\'un angle à l\'autre');
+});
+
+test('T12 : la pièce ajoutée par dimensions s\'aligne en bas, choix retenu pour la suivante', async ({ page }) => {
+  await depart(page);
+  await glisser(page, 300, 250, 450, 450); await page.click('[data-rq=sejour]');
+  for (const [i, w] of [[1, '200'], [2, '150']] as [number, string][]) {
+    await page.locator('#plan').focus(); await page.keyboard.press('a');
+    await page.locator('#dimpop [name=w]').fill(w); await page.locator('#dimpop [name=d]').fill('150');
+    if (i === 1) await page.locator('#dimpop [name=al]').selectOption('1', { force: true });
+    await page.keyboard.press('Enter'); await page.locator('#dimpop [type=submit]').click({ timeout: 500 }).catch(() => {});
+    await expect(page.locator('#dimpop')).toHaveCount(0); await page.locator('[data-rqno]').click();
+    const [a, b] = [await boite(page, 0), await boite(page, i)];
+    expect(Math.abs(a.y + a.height - b.y - b.height)).toBeLessThan(2);
+  }
+});
+
+test('accroche : à l\'angle d\'une façade, trois points ; au centre, le mur la prolonge et la pièce se ferme', async ({ page }) => {
+  const errs = erreurs(page);
+  await depart(page);
+  await glisser(page, 300, 250, 500, 450); await page.click('[data-rq=sejour]');
+  await page.click('#tools [data-tool=wall]'); await page.click('[data-wkind=porteur]');
+  const m = await echelle(page), b = await boite(page, 0), R = b.x + b.width, e = .3 / m, T = page.locator('#plan [data-accroche]');
+  // haut droite : on prolonge la façade du haut vers la droite
+  await page.mouse.move(R + 3, b.y - e / 2); await expect(T).toHaveText('Centre du mur');
+  await page.mouse.move(R + 3, b.y - e * .9); await expect(T).toHaveText('Au ras de la face extérieure');
+  await page.mouse.move(R + 3, b.y - 1); await expect(T).toHaveText('Au ras de la face intérieure');
+  await page.mouse.move(R + 3, b.y - e / 2); await page.mouse.click(R + 3, b.y - e / 2);
+  await page.mouse.move(R + 160, b.y - e / 2, { steps: 5 }); await page.mouse.click(R + 160, b.y - e / 2);
+  const y2 = b.y + b.height + e / 2;
+  await page.mouse.move(R + 160, y2, { steps: 5 }); await page.mouse.click(R + 160, y2);
+  // le dernier mur revient sur la façade du bas : l'espace est fermé, la pièce se crée
+  await page.mouse.move(R + 2, y2, { steps: 6 }); await page.mouse.click(R + 2, y2);
+  await expect(page.locator('#plan [data-room]')).toHaveCount(2);
+  expect(errs).toEqual([]);
+});
+
+test('accroche : au survol d\'un mur, son nom ; loin de lui, une ligne montre l\'alignement', async ({ page }) => {
+  await depart(page);
+  await glisser(page, 300, 250, 600, 450); await page.click('[data-rq=sejour]');
+  await page.click('#tools [data-tool=wall]');
+  const b = await boite(page, 0), T = page.locator('#plan [data-accroche]');
+  await page.mouse.move(b.x + b.width * .4, b.y + b.height + 4); await expect(T).toHaveText('Mur');
+  await page.mouse.move(b.x + 3, b.y + b.height + 120); await expect(T).toHaveText('Aligné');
+  // un tracé qui part de là reste aligné avec le mur de gauche
+  await page.mouse.click(b.x + 3, b.y + b.height + 120);
+  await page.mouse.move(b.x + 100, b.y + b.height + 120, { steps: 3 }); await page.mouse.click(b.x + 100, b.y + b.height + 120);
+  const w = await page.locator('#plan [data-wall] line').last().evaluate((l) => Math.min(+l.getAttribute('x1')!, +l.getAttribute('x2')!));
+  const x = await page.locator('#plan [data-room] rect').first().evaluate((r) => +r.getAttribute('x')!);
+  expect(Math.abs(w - x)).toBeLessThan(.002);
+});
+
+test('T7 : mesures tapées d\'une traite et validées aussitôt : aucune n\'est perdue', async ({ page }) => {
+  const errs = erreurs(page);
+  await depart(page);
+  await glisser(page, 300, 220, 520, 400);
+  await expect(L(page, 'w')).toBeFocused();
+  for (const c of '421') await page.keyboard.press(c);
+  await page.keyboard.press('Tab');
+  for (const c of '545') await page.keyboard.press(c);
+  await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+  await expect(page.locator('#rqpop')).toHaveCount(0);
+  await expect(page.locator('[data-rf=w]')).toHaveValue('421'); await expect(page.locator('[data-rf=d]')).toHaveValue('545');
+  await expect(page.locator('#r-n')).toHaveValue('Séjour');
+  expect(errs).toEqual([]);
+});

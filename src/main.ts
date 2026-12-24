@@ -30,6 +30,7 @@ import './styles/passe-5-chantier.css';
 import './styles/passe-5-retrouver.css';
 import './styles/passe-5-chercher.css';
 import './styles/passe-5-appareils.css';
+import './styles/passe-6-plan.css';
 import { setAssetListener } from './platform/platform';
 import { start } from './account/gate';
 import { garderOutils } from './app/outils-pdf';
@@ -51,7 +52,8 @@ import * as tools from './app/tools';
 import * as calque from './app/calque';
 import * as frise from './app/frise';
 import * as panels from './app/panels';
-import './app/kbroom';
+import * as kbpose from './app/kbpose';
+import { V } from './app/vars';
 import * as nav from './app/nav';
 import * as boot from './app/boot';
 import * as walls from './app/walls';
@@ -59,7 +61,6 @@ import * as items from './app/items';
 import * as struct from './app/struct';
 import * as rules from './app/rules';
 import * as rooms from './app/rooms';
-import * as site from './app/site';
 import * as qty from './app/qty';
 import * as pay from './app/pay';
 import * as guides from './app/guides';
@@ -78,7 +79,7 @@ import * as finish from './app/finish';
 import * as walk from './app/walk';
 
 setAssetListener(() => save.schedule());
-for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, site, qty, pay, guides, select, phase, display, wf, sx, dossierVue, menuis, photos, facade, finish, walk, hint, roofui, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
+for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, qty, pay, guides, select, phase, display, wf, sx, dossierVue, menuis, photos, facade, finish, walk, hint, roofui, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
 start();
 
 // Application installable et utilisable hors ligne (service worker généré au build).
@@ -94,3 +95,5 @@ if (new URLSearchParams(location.search).has('diag')) void import('./app/diag').
 if (new URLSearchParams(location.search).has('debug')) {
   (window as any).__app = { ref, state, save, roof, plan, elec, plomb, scene3d, nav, panels, walls, items, struct, rooms, guides };
 }
+// saisies par dimensions : gardées prêtes, pour que la première touche ne se perde pas
+setTimeout(() => { kbpose.prete().catch(() => {}); import('./app/push').then((m) => { V.pousser = m.push; }).catch(() => {}); }, 500);

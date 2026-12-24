@@ -1,7 +1,7 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { hintBox } from './hint';
-import { kbHint } from './kbroom';
+import { kbHint } from './kbpose';
 import { walkBar } from './walk';
 import { precharger3 } from './trois';
 import { exitRoof, roofBtn, roofDock, roofHint, roofOkp } from './roofui';

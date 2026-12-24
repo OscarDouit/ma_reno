@@ -8,7 +8,7 @@
 import { C, esc, isPoly, roomsOf } from './state';
 
 const ph = (r) => r.ph || 'garde';
-const coexist = (a, b) => (ph(a) !== 'neuf' && ph(b) !== 'neuf') || (ph(a) !== 'demol' && ph(b) !== 'demol');
+export const coexist = (a, b) => (ph(a) !== 'neuf' && ph(b) !== 'neuf') || (ph(a) !== 'demol' && ph(b) !== 'demol');
 const EPS = .05;
 
 /** Zones communes entre la pièce r et les autres pièces rectangulaires de son niveau. */

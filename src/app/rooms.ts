@@ -7,7 +7,7 @@ import { commit, del, put, toast } from './save';
 import { C, S, fromPoly, inRoom, r3, rArea, roomsOf, rpts, uid } from './state';
 import { wallsOf } from './walls';
 import { freezeShell, pruneShell, roomPts } from './shell';
-import { shellOf } from './thick';
+import { shellOf, bridges } from './thick';
 import { newCond } from './suppose';
 
 /** Pièces du même niveau qui touchent celle-ci par un côté (fusion possible). */
@@ -39,7 +39,7 @@ export function autoRooms(lid) {
   const W = wallsOf(lid).map(w => [w.a, w.b]);
   if (!W.length) return 0;
   const R = [...roomsOf(lid).map(rpts), ...shellOf(lid)].flatMap(p => p.map((q, i) => [q, p[(i + 1) % p.length]]));
-  const F = faces([...W, ...R]), onWall = P => P.some((q, i) => { const n = P[(i + 1) % P.length], m = [(q[0] + n[0]) / 2, (q[1] + n[1]) / 2]; return W.some(([a, b]) => segDist(m, a, b) < .005) });
+  const F = faces([...W, ...R, ...bridges(lid)]), onWall = P => P.some((q, i) => { const n = P[(i + 1) % P.length], m = [(q[0] + n[0]) / 2, (q[1] + n[1]) / 2]; return W.some(([a, b]) => segDist(m, a, b) < .005) });
   let made = 0;
   // Une cloison qui traverse une pièce la coupe : la plus grande part garde la pièce (nom, tâches), les autres deviennent des pièces.
   // On ignore les parts recouvertes par une autre pièce posée dedans (un WC dessiné dans l'entrée ne coupe rien).
