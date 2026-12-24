@@ -5,7 +5,7 @@
 import { $, C, S, esc, meta } from './state';
 import { commit, put, toast, downloadCopy } from './save';
 import { mode } from '../account/session';
-import { doux } from './liste';
+import { ouvrirRaccourcis } from './raccourcis';
 
 const THEME = 'mareno.theme';
 export function applyTheme(t = localStorage.getItem(THEME) || '') { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
@@ -83,7 +83,7 @@ export function initHeader() {
     else if (k === 'acc') (await import('../account/gate')).accountMenu();
     else if (k === 'copy') downloadCopy();
     else if (k === 'gloss') nav.go('gloss');
-    else if (k === 'pdf') { nav.go('plan'); setTimeout(() => document.querySelector('[data-gopdf]')?.click(), 60); }
-    else if (k === 'keys') { nav.go('plan'); setTimeout(() => { const d = document.querySelector('details.keys'); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: doux() }); } }, 80); }
+    else if (k === 'pdf') nav.ouvrirPdf();
+    else if (k === 'keys') ouvrirRaccourcis();
   });
 }

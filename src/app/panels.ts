@@ -59,6 +59,7 @@ import { depButton, depForm } from './depense';
 import { lateTxt } from './etat';
 import { liste } from './liste';
 import { pl } from './typo';
+import { listeRaccourcis } from './raccourcis';
 
 export const roomsTxt=t=>(t.rooms||[]).length?(t.rooms.map(r=>C.rooms[r]?.n).filter(Boolean).join(', ')||'Pièce supprimée'):'Toute la maison';
 export const row=(t,track)=>{const d=pd(t.d),L=LOTS[t.lot]||LOTS.autre;return`<div class="tk"><button class="tkb" data-task="${esc(t.id)}"><span class="dt"><b>${new Date(d).getDate()}</b>${fd(d,{month:'short'})}</span><span class="tx"><b>${esc(t.t)}</b><small><span class="sw" style="--c:${L.c}"></span>${L.n} · ${esc(roomsTxt(t))}${lateTxt(t)?` · <span class="gst late">${lateTxt(t)}</span>`:''}</small></span></button><button class="st ${esc(t.st)}" data-cyc="${esc(t.id)}" aria-label="${esc(t.t)} : ${(STL[t.st]||'').toLowerCase()}. Changer l'état">${STL[t.st]||''}</button></div>${V.justDone===t.id?restNote(t):''}${track||''}`};
@@ -116,13 +117,7 @@ export function vPlanHome(){
  ${S.confirm?.k==='lvl'&&C.levels[S.confirm.id]?`<p class="banner" style="margin-top:8px">Supprimer « ${esc(lvlName(S.confirm.id))} » et ses ${pl(roomsOf(S.confirm.id).length,'pièce')} ? <button class="b s" data-lvldel2="${esc(S.confirm.id)}" style="margin-left:6px;border-color:var(--acc);color:var(--acc-t)">Supprimer</button></p>`:''}
  <div class="row2" style="margin-top:8px"><button class="b s" data-addup>Ajouter un étage</button><button class="b s" data-adddown>Ajouter un sous-sol</button></div>
  <button class="lnk" data-go="gloss" style="margin-top:14px">Les mots du bâtiment expliqués</button>
- <details class="add keys"><summary>Raccourcis clavier et souris</summary><dl>
-  <dt>A</dt><dd>Ajouter une pièce par ses dimensions</dd><dt>Molette</dt><dd>Zoomer sous le curseur</dd><dt>Clic molette, Espace + glisser, H</dt><dd>Se déplacer (main)</dd>
-  <dt>Maj + molette</dt><dd>Défiler horizontalement</dd><dt>Pavé tactile</dt><dd>Deux doigts pour se déplacer, pincer pour zoomer</dd>
-  <dt>+ / − &nbsp;·&nbsp; Ctrl + / Ctrl −</dt><dd>Zoomer / dézoomer</dd><dt>Origine, Maj+1, Ctrl+0</dt><dd>Voir tout le niveau</dd>
-  <dt>Flèches</dt><dd>Déplacer la vue, ou la pièce, l'ouverture ou l'équipement choisi de 1 cm (Maj : 10 cm)</dd>
-  <dt>V &nbsp;·&nbsp; R &nbsp;·&nbsp; H</dt><dd>Sélection · Tracer une pièce · Main</dd><dt>M</dt><dd>Tracer un mur : tapez une longueur en cm puis Entrée pour un trait exact ; touchez à nouveau le dernier point ou Échap pour finir</dd><dt>D &nbsp;·&nbsp; F</dt><dd>Poser une porte · une fenêtre</dd><dt>G &nbsp;·&nbsp; I</dt><dd>Poser un escalier · une poutre ou un poteau</dd><dt>T &nbsp;·&nbsp; K</dt><dd>Mètre (mesurer) · Poser une cote</dd><dt>R</dt><dd>Avec un élément choisi : le faire pivoter</dd><dt>E &nbsp;·&nbsp; O</dt><dd>Calque électricité · plomberie</dd>
-  <dt>Ctrl+D &nbsp;·&nbsp; Suppr</dt><dd>Dupliquer · Supprimer la pièce</dd><dt>Ctrl+Z &nbsp;·&nbsp; Échap</dt><dd>Annuler · Quitter l'outil</dd></dl></details>`;
+ <details class="add keys"><summary>Raccourcis clavier et souris</summary>${listeRaccourcis()}</details>`;
 }
 const HI={
  fac:'<svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 4h14v12H3z" fill="none" stroke="currentColor" stroke-width="3"/></svg>',
@@ -293,7 +288,7 @@ function drawSheet(){
  else if(S.mode==='plan'&&S.roofEd&&!NET()&&['home','roof','room'].includes(v.k))h=vRoofEd();
  else if(v.k==='calque'&&S.mode==='plan')h=vCalque();
  else if(v.k==='print'&&S.mode==='plan')h=vPrint();
- else if(v.k==='site'&&S.mode==='plan')h=back('Plans en PDF')+vSite();
+ else if(v.k==='site'&&S.mode==='plan')h=(v.from?.k==='dossier'?crumb('Dossier','Situation et cadastre'):back('Plans en PDF'))+vSite();
  else if(v.k==='open'&&S.mode==='plan'&&C.openings[v.id])h=vOpen(C.openings[v.id]);
  else if(v.k==='wall'&&S.mode==='plan'&&C.walls[v.id])h=vWall(C.walls[v.id]);
  else if(v.k==='side'&&S.mode==='plan')h=vSide(v);

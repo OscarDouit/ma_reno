@@ -1,0 +1,6 @@
+/* Navigation sur ordinateur, audit passe 5, étape 1. */
+
+/* NO2 : raccourcis par-dessus l'écran en cours. */
+.raccourcis{width:min(620px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-sizing:border-box;overflow:auto;margin:auto;padding:18px 20px;border:1.5px solid var(--ink);border-radius:18px;background:var(--paper);color:var(--ink)}
+.raccourcis::backdrop{background:#0006}
+.racch{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}.racch h2{margin:0;font-size:22px}
