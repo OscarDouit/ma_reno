@@ -200,14 +200,14 @@ Audit de la navigation (24 décembre 2026, commit audité c525b8d). Ordinateur 6
 | NO5 | « Continuer » ne continue pas : toujours le plan du rez-de-chaussée | Important | S | 1 | fait (912e30e) : « Continuer » rouvre l'onglet, le niveau et la fiche ; après trois jours d'absence, il ouvre « Chantier » (NO8) |
 | NO6 | Première session : recharger fait sortir de la maison | Important | S | 1 | fait (912e30e) : recharger garde la maison, et l'écran exact depuis NO4 |
 | NO7 | Le plan et les travaux s'ignorent | Important | M | 3 | fait (0f970f4, 37b1bc1, ee12d33) : la pièce montre ses travaux, la tâche montre ses pièces sur un petit plan, avec un retour |
-| NO8 | Le tableau de bord du chantier est caché dans « Maison 3D » | Important | M | 3 | fait (3f78811) : onglet « Chantier » dès la première tâche ; un chantier lancé s'ouvre dessus. Ce commit seul suffit à le retirer |
+| NO8 | Le tableau de bord du chantier est caché dans « Maison 3D » | Important | M | 3 | fait (3f78811) : onglet « Chantier » dès la première tâche ; un chantier lancé s'ouvre dessus. Complété par 5b34a4b (« Devait commencer ») et beaadec (onglet toujours visible sur un petit écran) |
 | NO9 | Le guide du débutant disparaît au moment où il sert | Important | S | 1 | fait (f779988) : la prochaine étape reste en haut du panneau jusqu'à la première tâche |
 | NO10 | Le retour et les onglets font perdre la hauteur de lecture | Confort | S | 2 | fait (030ea13) : chaque onglet reprend sa hauteur |
 | NO11 | Le niveau choisi ne suit pas entre le plan et la 3D | Confort | S | 2 | fait (cabb9f7) : le niveau suit entre le plan et la 3D |
 | NO12 | Sortie de l'exemple : « Créer ma maison » ramène à la case départ | Confort | S | 2 | fait (477bdbf, 9b20b7a) : le bouton mène à sa maison ou au choix du départ |
 | NO13 | Fiche tâche : niveaux et « Supprimer » hors de la colonne | Confort | S | 1 | fait (bc800a2) : alignés sur la colonne |
 | NO14 | Recliquer sur « Plan » ne ramène pas à la vue d'ensemble | Confort | S | 2 | fait (962ed8c) : recliquer sur l'onglet ouvert revient à la vue d'ensemble ; « Voir le chantier avancer » |
-| NO15 | Aller partout au clavier (complète Q78) | Excellence | M | 4 | à faire |
+| NO15 | Aller partout au clavier (complète Q78) | Excellence | M | 4 | fait (28f83f2) : Ctrl+K ou la loupe cherchent pièces, tâches, artisans, dépenses, écrans et actions ; derniers ouverts en premier |
 | NT1 | « Afficher la version complète » ne permet plus de revenir au mode téléphone | Important | S | 1 | fait (48817a2) : « Revenir au mode téléphone » dans le menu ⋯ et en haut du panneau |
 | NT2 | Sur une fiche, la flèche en haut à gauche sort de la maison | Important | S | 1 | fait (48817a2) : sur une fiche, la flèche recule ; sur un onglet, une maison mène à « Mes maisons » |
 | NT3 | « Nouvelle tâche », sous la 3D, crée une tâche impossible à remplir | Important | S | 1 | fait (48817a2) : plus de « Nouvelle tâche » sous la 3D du téléphone. Reste : un formulaire court de tâche au téléphone |
@@ -223,8 +223,10 @@ Audit de la navigation (24 décembre 2026, commit audité c525b8d). Ordinateur 6
 | NT13 | Une tâche déjà commencée d'après ses dates reste « À venir » | Confort | S | 3 | fait (9feafeb) : « Devait commencer », avec « C'est commencé » au téléphone ; même règle sur ordinateur |
 | NT14 | « Mes maisons » signale un retard, mais n'y mène pas | Confort | S | 3 | fait (644318c) : chaque retard mène aux tâches ou aux paiements |
 | NT15 | Sans plan, « Mesure » demande de toucher une pièce qui n'existe pas | Confort | S | 1 | fait (48817a2) : bouton absent tant qu'aucune pièce ne se mesure |
-| NT16 | Le passage vers l'ordinateur envoie au plan, jamais à ce qu'on faisait | Confort | M | 4 | à faire |
-| NT17 | Sur ordinateur, les photos à ranger et les points à reprendre perdent leur statut | Confort | M | 4 | à faire |
-| NT18 | Téléphone couché : il reste 71 px de plan | Confort | S | 4 | à faire |
-| NT19 | Chercher une tâche, une pièce ou une dépense au téléphone | Excellence | M | 4 | à faire |
-| NT20 | « Depuis votre dernière visite », en tête du Chantier | Excellence | M | 4 | à faire |
+| NT16 | Le passage vers l'ordinateur envoie au plan, jamais à ce qu'on faisait | Confort | M | 4 | fait (1468eab, b7859b5) : e-mail à soi-même vers le même écran ; sur ordinateur, « Ouvrir sur mon téléphone » montre un code à viser |
+| NT17 | Sur ordinateur, les photos à ranger et les points à reprendre perdent leur statut | Confort | M | 4 | fait (0495b30) : « À reprendre » nommé sur ordinateur ; les photos s'y rangent, avec « Annuler » |
+| NT18 | Téléphone couché : il reste 71 px de plan | Confort | S | 4 | fait (5395d7e) : téléphone couché, la fiche passe à droite du plan et les onglets tiennent sur une ligne |
+| NT19 | Chercher une tâche, une pièce ou une dépense au téléphone | Excellence | M | 4 | fait (28f83f2) : la même recherche au téléphone, en plein écran ; le geste retour la ferme |
+| NT20 | « Depuis votre dernière visite », en tête du Chantier | Excellence | M | 4 | fait (ed7bbc4) : ce que les autres ont changé dans les tâches, en tête du Chantier, au téléphone et sur ordinateur |
+
+Corrigés en plus à l'étape 4 : hors ligne sur ordinateur, dessiner le plan faisait passer la copie de l'appareil pour à jour (4824d25) ; la préparation de la visite 3D renommait la vue pour les lecteurs d'écran.
