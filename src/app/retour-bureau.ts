@@ -31,6 +31,8 @@ const garder = () => { if (App.v) tops.set(cleVue(App.v), panneau().scrollTop); 
 export const reprendre = (v: any) => { top = { cle: cleVue(v), y: tops.get(cleVue(v)) ?? 0 }; };
 /** Autre onglet : il reprend aussi sa hauteur. En fenêtre basse, le plan et la 3D restent en tête de la colonne. */
 export const reprendreOnglet = (v: any) => { if (!bas() || (v.k !== 'home' && v.k !== 'room')) reprendre(v); };
+/** Onglet déjà ouvert, touché de nouveau : il repart du haut. */
+export const repartirDuHaut = (v: any) => { tops.delete(cleVue(v)); reprendre(v); };
 
 // ------------------------------------------------------------------ historique
 let place = false; // la maison est chargée et l'adresse d'arrivée a été lue

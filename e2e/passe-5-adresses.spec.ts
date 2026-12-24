@@ -179,6 +179,28 @@ test('NO10 : lexique, quantités et onglets rendent la hauteur ; un second clic 
   await b.click(); await expect(page.locator('#sc .crumb')).toContainText('Quantités'); await page.click('#sc .crumb [data-back]'); await expect.poll(() => haut(page)).toBe(y);
 });
 
+test('NO14 : recliquer sur « Plan » ramène aux pièces, au niveau en cours', async ({ page }) => {
+  await maison(page); await page.click('#tools [data-lvl=l2]');
+  for (const reste of ['[data-layer=elec]', '[data-layer=plomb]', '[data-roofed]']) {
+    const niveau = reste === '[data-roofed]' ? /Combles/ : /Étage/;
+    await page.click(`#tools ${reste}`); await onglet(page, 'plan');
+    await expect(page.locator('#sc .lvh')).toBeVisible(); await expect(page.locator('#tools [data-layer=archi]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#plan')).toHaveAttribute('aria-label', niveau); await expect(page.locator('#tools [data-roofed]')).toHaveAttribute('aria-pressed', 'false');
+  }
+  await page.locator('#sc [data-room]').first().click(); await onglet(page, 'plan'); await expect(page.locator('#sc .lvh')).toBeVisible();
+  // après un détour par un autre onglet, les pièces plutôt que la toiture
+  await page.click('#tools [data-roofed]'); await onglet(page, 'budget'); await onglet(page, 'plan'); await expect(page.locator('#sc .lvh')).toBeVisible();
+});
+
+test('NO14 : « Voir le chantier avancer » ouvre la 3D et lance les dates', async ({ page }) => {
+  const errs = erreurs(page); await maison(page);
+  for (const o of ['planning', 'budget']) {
+    await onglet(page, o); await expect(page.locator('#sc [data-go=maison]')).toHaveCount(0); await page.click('#sc [data-avancer]');
+    await expect(allume(page)).toHaveText('Maison 3D'); await expect(page.locator('#atl')).toContainText('retour en arrière', { timeout: 40_000 });
+  }
+  expect(errs).toEqual([]);
+});
+
 test('NO4 : l\'exemple rechargé garde l\'écran sur ordinateur', async ({ page }) => {
   await exemple(page); await onglet(page, 'planning'); await page.locator('.gtr[data-task=t-ex13]').click(); await expect(page.locator('#e-t')).toBeVisible();
   await page.reload(); await expect(page.locator('#e-t')).toHaveValue('Parquet chêne');

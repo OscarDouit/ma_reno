@@ -33,7 +33,7 @@ import { V } from './vars';
 import { restDue } from './pay';
 import { changer } from './decalage';
 import { devinerLot } from './devine';
-import { reprendre, reprendreOnglet } from './retour-bureau';
+import { repartirDuHaut, reprendre, reprendreOnglet } from './retour-bureau';
 import { enToiture, exitRoof, roofFrom } from './roofui';
 import { revenirAuDossier } from './retour-dossier';
 import { ouvrirRaccourcis } from './raccourcis';
@@ -41,17 +41,17 @@ import { ouvrirRaccourcis } from './raccourcis';
 export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'},dossier:{mode:'plan',v:'dossier'}};
 /** Hauteur rendue au retour sur un écran déjà lu (audit passe 5, NO10). Au téléphone, voir retour.ts. */
 const rendre=()=>{if(S.phone)$('#sheet').scrollTop=0;else reprendre(S.v)};
-/** Ouvre un onglet, là où on l'avait laissé. */
-export function go(name){
+/** Ouvre un onglet, là où on l'avait laissé. `encore` : c'est déjà l'onglet courant ; il revient à sa vue d'ensemble, en haut (audit passe 5, NO14). */
+export function go(name,encore=false){
  S.confirm=null;enHaut();
  // Le message de l'écran précédent ne suit pas l'utilisateur dans un autre onglet (audit passe 2, N6).
  if(Date.now()-(V.tAt||0)>400)$('#toast').classList.remove('on');
  if(name==='gloss'){document.getElementById('tippop')?.remove();S.v={k:'gloss',from:S.v.k==='gloss'?S.v.from:{...S.v}};sheet();$('#sheet').scrollTop=0;return}
  if(name==='fiche'){S.mode='plan';S.v={k:'fiche'};renderAll();$('#sheet').scrollTop=0;return}
- exitRoof();
+ exitRoof();if(encore){S.sel=S.selO=S.selW=S.selD=null;if(name==='plan')S.layer='archi'}
  const t=VIEWS[name]||VIEWS.plan,was=S.mode;S.sec=VIEWS[name]?name:'plan';S.mode=(name==='planning'||name==='budget')&&isWide()?S.mode:t.mode;S.v={k:t.v};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';
  if(t.v==='home'&&S.sel&&C.rooms[S.sel])S.v={k:'room',id:S.sel};
- if(S.phone)$('#sheet').scrollTop=0;else reprendreOnglet(S.v);
+ if(S.phone)$('#sheet').scrollTop=0;else encore?repartirDuHaut(S.v):reprendreOnglet(S.v);
  if(was!==S.mode&&S.mode==='3d'){navCur(name);busy('Construction de la maison en 3D…',()=>{renderAll(true);if(S.phone)$('#sheet').scrollTop=0});return}
  renderAll()}
 /** Plans en PDF, d'où que l'on vienne et quel que soit le calque resté ouvert (audit passe 5, NO2). */
@@ -202,7 +202,7 @@ document.addEventListener('click',e=>{
  const g=e.target.closest('[data-go],[data-task],[data-cyc],[data-new],[data-back],[data-st],[data-rt],[data-dv],[data-del],[data-room],[data-start],[data-startcal],[data-stepshide],[data-sample],[data-addup],[data-adddown],[data-copybelow],[data-picktool],[data-shbelow],[data-shrect],[data-shclear],[data-shroom],[data-shfreeze],[data-lvlgo],[data-lvldel],[data-lvldel2],[data-rdel],[data-dup],[data-editplan],[data-wipe],[data-wipe2],[data-dvadd],[data-aiadd],[data-calque],[data-tool2],[data-calok],[data-bghide],[data-bgdel],[data-bgdel2],[data-detect],[data-detstop],[data-adj],[data-okind],[data-oflip],[data-devk],[data-etab],[data-emat],[data-circ],[data-dst],[data-ddup],[data-ddel],[data-cfocus],[data-cdel],[data-cdel2],[data-csug],[data-idt],[data-eauto],[data-ephbal],[data-gotoelec],[data-pk],[data-pdev],[data-gotoplomb],[data-pmat],[data-oside],[data-opush],[data-ohinge],[data-oview],[data-ocenter],[data-ocorner],[data-odel],[data-odup],[data-pdev3]');
  if(!g||g.closest('#tools')||g.closest('#plan'))return;const d=g.dataset;
  const ro=()=>{if(S.ro){toast('Lecture seule',false);return true}return false};
- if(d.go!==undefined)go(d.go);
+ if(d.go!==undefined)go(d.go,!!g.closest('header nav')&&g.getAttribute('aria-current')==='true');
  else if(d.room!==undefined)selectRoom(d.room);
  else if(d.task!==undefined){S.v={k:'task',id:d.task,from:S.v.k==='task'?S.v.from:{...S.v}};sheet();$('#sheet').scrollTop=0}
  else if(d.back!==undefined)backTo();
