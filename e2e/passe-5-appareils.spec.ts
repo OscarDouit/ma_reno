@@ -140,3 +140,23 @@ test('NT17 : sans droit de ranger, les photos se voient seulement', async ({ bas
   await expect(page.locator('.prang')).toHaveCount(0);
 });
 
+// ------------------------------------------------------------------ NT18
+test('NT18 : téléphone couché, le plan garde plus de la moitié de l\'écran', async ({ base, browser }) => {
+  const { page, errs } = await ouvrir(base, browser, 'proprietaire', '#plan', COUCHE);
+  const boite = (s: string) => page.locator(s).evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, b: r.bottom, d: r.right }; });
+  const verifier = async () => {
+    const [s, c, o] = [await boite('#stage'), await boite('#sheet'), await boite('#ptabs')];
+    expect(s.h, 'hauteur du plan').toBeGreaterThan(200); expect(s.w, 'largeur du plan').toBeGreaterThan(420);
+    expect(c.x, 'carte à droite').toBeGreaterThanOrEqual(s.d - 1); expect(c.b).toBeLessThanOrEqual(o.y + 1); expect(s.b).toBeLessThanOrEqual(o.y + 1);
+  };
+  await verifier();
+  // une pièce touchée : sa fiche à droite, le plan reste
+  await page.goto('/icon.svg'); await page.goto(base.url + '#plan/l1/r-sejour'); await expect(page.locator('.pcard h2')).toHaveText('Séjour');
+  await verifier();
+  for (const b of await page.locator('#ptabs button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // redressé : la carte repasse en bas
+  await page.setViewportSize({ width: 390, height: 664 });
+  await expect.poll(async () => (await boite('#sheet')).y).toBeGreaterThan(200);
+  expect(errs).toEqual([]);
+});
+

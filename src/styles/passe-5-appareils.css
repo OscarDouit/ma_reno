@@ -18,3 +18,14 @@
 .prg label{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:14px}
 .prg .lnk{min-height:32px;margin-top:6px}
 
+/* NT18 · téléphone couché : la carte à droite du plan, les onglets sur une ligne */
+@media (orientation:landscape) and (max-height:500px){
+ body.phone .ptabs{padding-top:2px;padding-bottom:max(2px,env(safe-area-inset-bottom,0px))}
+ body.phone .ptabs button{flex-direction:row;gap:8px;min-height:44px}
+ body.phone .app{padding-bottom:calc(49px + env(safe-area-inset-bottom,0px))}
+ body.phone #toast{bottom:calc(60px + env(safe-area-inset-bottom,0px))!important}
+ .pro span{flex:none}
+ body.phone[data-ptab^=plan] .grip,body.phone[data-ptab='3d'] .grip{display:none}
+ body.phone[data-ptab^=plan] main,body.phone[data-ptab='3d'] main{grid-template-rows:minmax(0,1fr)!important;grid-template-columns:minmax(0,1fr) minmax(260px,38%)!important}
+ body.phone[data-ptab^=plan] .sheet,body.phone[data-ptab='3d'] .sheet{margin-top:0;border-radius:0;box-shadow:none;border-left:1px solid var(--rule);min-height:0;max-height:none;overflow:auto}
+}
