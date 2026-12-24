@@ -9,6 +9,8 @@ export default defineConfig({
   globalSetup: './e2e/preparation.ts',
   testDir: 'e2e',
   timeout: 90_000,
+  // les machines de GitHub sont parfois deux à trois fois plus lentes : une page peut y mettre plus de 5 s à s'ouvrir
+  expect: { timeout: process.env.CI ? 20_000 : 5_000 },
   fullyParallel: true,
   workers: process.env.CI ? 2 : undefined,
   retries: process.env.CI ? 1 : 0,

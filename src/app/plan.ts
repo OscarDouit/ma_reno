@@ -308,7 +308,7 @@ function press(e){
   else V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false};
   try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}drawPlan();return}
  if(S.tool==='wall'){const q=wSnap(p,pu(),V.wc&&V.wc.a,e.shiftKey);V.whov=q;
-  if(!V.wc){V.wc={a:[q.x,q.y],s:[q.x,q.y],cap:q.cap};V.drag={mode:'wall',c:{x:e.clientX,y:e.clientY},moved:false};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}}
+  if(!V.wc){V.wc={a:[q.x,q.y],s:[q.x,q.y],cap:q.cap,face:q.face};V.drag={mode:'wall',c:{x:e.clientX,y:e.clientY},moved:false};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}}
   else if(addWall(q))endChain();
   toolsUI();drawPlan();return}
  if(S.tool==='stair'){placeItem(p,pu());return}

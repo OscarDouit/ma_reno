@@ -20,3 +20,9 @@
  .rqbar .rqps{flex-wrap:nowrap;overflow-x:auto;padding:3px}.rqbar .rqp{flex:none}
  .rqbar .rqmore:not([hidden]){margin-top:2px}
 }
+/* fenêtre à côté de la pièce tracée, sur un écran assez grand */
+.rqcote{box-sizing:border-box;max-height:calc(100dvh - 16px);overflow-y:auto}
+.rqcote .rqtop{display:block;margin-bottom:12px}.rqcote h3{margin:0 0 2px}
+.rqcote .rqd{margin:12px 0 0;align-items:flex-end}.rqcote .rqd label{flex:1;flex-direction:column;align-items:stretch;gap:6px}
+.rqcote .rqd .uin{width:auto}.rqcote .rqd>span{padding-bottom:14px}
+.rqcote .rqfin{display:block;margin:0}

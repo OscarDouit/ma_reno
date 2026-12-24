@@ -1,6 +1,6 @@
 // @ts-nocheck
-// Après le tracé d'une pièce : barre « largeur, profondeur, type » (constat 5 de l'audit UX, puis passe 6, T6 et T7).
-// Elle se pose là où elle ne cache pas la pièce, et ne bloque rien : tracer la suivante la ferme.
+// Après le tracé d'une pièce : fenêtre « largeur, profondeur, type » (constat 5 de l'audit UX, puis passe 6, T6 et T7).
+// Elle s'ouvre à côté de la pièce, sans la cacher (choix d'Oscar) ; sur un petit écran, c'est une barre compacte. Tracer la suivante la ferme.
 import { C, S, esc, isPoly, m2, r3, rpts, roomsOf, toU, unit } from './state';
 import { TYPES } from './ref';
 import { area } from './derive';
@@ -28,7 +28,7 @@ export function askRoom(id, dims = false) {
   cur = id;
   const first = Object.values(C.rooms).filter((x) => x.type !== 'exterieur').length <= 1;
   const p = document.createElement('div');
-  p.id = 'rqpop'; p.className = 'rqpop rqbar'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-labelledby', 'rq-t');
+  p.id = 'rqpop'; p.className = innerWidth > 760 && innerHeight > 600 ? 'rqpop rqcote' : 'rqpop rqbar'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-labelledby', 'rq-t');
   const pill = (k) => `<button type="button" class="rqp" data-rq="${k}" style="--c:${TYPES[k].c}"><i aria-hidden="true"></i>${esc(TYPES[k].n)}</button>`;
   const N = isPoly(r) ? null : netDims(r); // entre les murs : ce que donne le mètre
   const num = (k, n) => `<label>${n}<span class="uin"><input class="f" data-rqd="${k}" inputmode="decimal" autocomplete="off" value="${toU(N[k])}"><i>${unit()}</i></span></label>`;
@@ -91,7 +91,19 @@ function done(type, n) {
   toast(next ? `Bravo ! ${next === L[1] ? 'Tracez la pièce voisine : elle se collera toute seule au mur commun.' : next === L[2] ? 'Ajoutez maintenant portes et fenêtres : choisissez l\'outil, puis touchez un mur.' : 'Étape suivante : ' + next.t.toLowerCase() + '.'} (${k}/${L.length})` : 'Pièce nommée', !next);
 }
 
-/** Pose la barre en bas du plan ; ailleurs si elle y cacherait la pièce : en haut, puis sur un côté. */
+/** Fenêtre à côté de la pièce et de ses murs : à droite (elle peut dépasser sur le volet), sinon à gauche, dessous ou dessus ; faute de place, là où
+    elle cache le moins. `autres` : les autres pièces du niveau, qu'elle évite aussi. */
+function aCote(p, st, [x0, y0, x1, y1], autres) {
+  const W = p.offsetWidth, H = p.offsetHeight, G = 12, lim = (v, a, b) => Math.max(a, Math.min(v, b));
+  const X = (v) => lim(v, st.left + 8, innerWidth - W - 8), Y = (v) => lim(v, st.top + 8, innerHeight - H - 8), xc = X((x0 + x1 - W) / 2), yc = Y((y0 + y1 - H) / 2);
+  const M = document.getElementById('fmenu')?.getBoundingClientRect(), L = { droite: [X(x1 + G), yc], gauche: [X(x0 - G - W), yc], bas: [xc, Y(y1 + G)], haut: [xc, Y(y0 - G - H)] };
+  const sur = (x, y, q) => Math.max(0, Math.min(x + W, q[2]) - Math.max(x, q[0])) * Math.max(0, Math.min(y + H, q[3]) - Math.max(y, q[1]));
+  // elle garde son côté pendant qu'on tape les mesures ; le menu flottant s'écarte de lui-même, sauf s'il a été posé à la main
+  const note = ([k, [x, y]], i) => sur(x, y, [x0, y0, x1, y1]) * 100 + autres.reduce((s, q) => s + sur(x, y, q), 0) * 10 + (M?.width ? sur(x, y, [M.left, M.top, M.right, M.bottom]) : 0) + i - (p.dataset.cote === k ? 1e5 : 0);
+  const [k, xy] = Object.entries(L).map((e, i) => [e, note(e, i)]).sort((a, b) => a[1] - b[1])[0][0];
+  p.dataset.cote = k; return xy;
+}
+/** Pose la fenêtre à côté de la pièce. Petit écran : la barre en bas du plan ; ailleurs si elle y cacherait la pièce, en haut, puis sur un côté. */
 function place(p, r) {
   const svg = document.getElementById('plan'), m = svg?.getScreenCTM();
   const st = document.getElementById('stage').getBoundingClientRect();
@@ -102,6 +114,8 @@ function place(p, r) {
   if (m) {
     const P = rpts(r).map(([a, b]) => { const q = svg.createSVGPoint(); q.x = a; q.y = b; return q.matrixTransform(m); });
     const X = P.map((q) => q.x), Y = P.map((q) => q.y), x1 = Math.max(...X), x0 = Math.min(...X), y0 = Math.min(...Y), y1 = Math.max(...Y);
+    if (p.classList.contains('rqcote')) { const e = .3 * m.a, box = (q) => { const B = rpts(q).map(([a, b]) => [a * m.a + m.e, b * m.d + m.f]), bx = B.map((z) => z[0]), by = B.map((z) => z[1]); return [Math.min(...bx) - e, Math.min(...by) - e, Math.max(...bx) + e, Math.max(...by) + e]; };
+      const [a, b] = aCote(p, st, box(r), roomsOf(r.lvl).filter((q) => q.id !== r.id).map(box)); p.style.left = Math.round(a) + 'px'; p.style.top = Math.round(b) + 'px'; return; }
     const libre = (a, b) => a >= st.left + 8 && a + W <= st.right - 8 && b >= st.top + 8 && (a + W < x0 - 6 || a > x1 + 6 || b + H < y0 - 6 || b > y1 + 6);
     const yc = Math.max(haut, Math.min(bas, (y0 + y1 - H) / 2));
     [x, y] = [[mid, bas], [mid, haut], [x1 + 24, yc], [x0 - 24 - W, yc]].find(([a, b]) => libre(a, b)) || [mid, y0 - haut > bas + H - y1 ? haut : bas];
