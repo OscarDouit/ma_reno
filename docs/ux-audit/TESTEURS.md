@@ -26,7 +26,7 @@ Un signalement sans étapes reproductibles ne compte pas. Rejouez chaque bug une
 ## Les testeurs
 
 ### 1. Camille — refait son plan à partir d'un relevé
-Mission : reproduire une longère de 14 × 7 m (RDC : séjour, cuisine, cellier, salle d'eau, 2 chambres ; murs de façade 50 cm, refends porteurs 40 cm, cloisons 7 cm), avec portes, fenêtres, un **passage sans porte** et une **ouverture sans fenêtre** dans le grenier.
+Mission : reproduire **son vrai rez-de-chaussée**, relevé à la main : `docs/ux-audit/plans/camille-rdc.webp`, cotes transcrites dans `docs/ux-audit/plans/camille-rdc.md` (9 pièces, mur en biais, escalier avec placard, 9 ouvertures dont un **passage sans porte**). Les surfaces affichées doivent retomber sur celles du croquis. Puis ajouter un grenier avec une **ouverture sans fenêtre**.
 Doit essayer : changer l'épaisseur d'un côté puis déplacer/redimensionner la pièce ; supprimer une pièce au milieu, puis en bord, puis la dernière ; fusionner/scinder ; importer un plan de fond et décalquer ; corriger une cote au clavier. Vérifier la 3D après chaque étape (angles, trous, murs qui flottent ou dépassent).
 
 ### 2. Thomas — visualise avant / après

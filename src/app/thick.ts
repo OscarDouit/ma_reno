@@ -181,7 +181,23 @@ export function netPts(r, rs, ws) { if (r.type === 'exterieur') return rpts(r); 
 /** Surface nette (entre faces intérieures des murs). */
 export function netArea(r) { return polyArea(netPts(r)) }
 /** Mesures entre murs d'une pièce rectangulaire : { w, d }. `rs`, `ws` : pièces et murs du niveau pendant un geste. */
-export function netDims(r, rs, ws) { const P = netPts(r, rs, ws), X = P.map(p => p[0]), Y = P.map(p => p[1]); return { w: r3(Math.max(...X) - Math.min(...X)), d: r3(Math.max(...Y) - Math.min(...Y)) } }
+export function netDims(r, rs, ws) { const P = netPts(r, rs, ws); return { w: r3(span(P, 0)), d: r3(span(P, 1)) } }
+/** Mesure entre murs le long de l'axe k (0 : largeur, 1 : profondeur) : celle qui règne sur la plus grande longueur de la pièce.
+    Une pièce qui dépasse sa voisine a un cran (le mur commun n'est pris que le long de la voisine) : on mesure là où on
+    tend le mètre, pas au bout qui dépasse (passe « testeurs réels », Camille). Contour non orthogonal : l'encombrement. */
+function span(P, k) {
+  const A = P.map(p => p[k]), B = P.map(p => p[1 - k]), box = Math.max(...A) - Math.min(...A);
+  if (P.some((p, i) => { const q = P[(i + 1) % P.length]; return Math.abs(p[0] - q[0]) > 1e-6 && Math.abs(p[1] - q[1]) > 1e-6 })) return box;
+  const cuts = [...new Set(B.map(v => Math.round(v * 1e4) / 1e4))].sort((x, y) => x - y), len = new Map();
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const m = (cuts[i] + cuts[i + 1]) / 2, xs = [];
+    for (let j = 0; j < P.length; j++) { const p = P[j], q = P[(j + 1) % P.length]; if ((p[1 - k] > m) !== (q[1 - k] > m)) xs.push(p[k]) }
+    xs.sort((x, y) => x - y); let c = 0; for (let j = 0; j + 1 < xs.length; j += 2) c += xs[j + 1] - xs[j];
+    const key = Math.round(c * 1e3) / 1e3; len.set(key, (len.get(key) || 0) + cuts[i + 1] - cuts[i]);
+  }
+  let best = box, bl = -1; for (const [c, l] of len) if (l > bl + 1e-9) { best = c; bl = l }
+  return best;
+}
 /** La même pièce avec w et d entre ses murs : `at(w, d)` donne son rectangle pour des cotes tracées w et d. */
 export function fitNet(w, d, at) {
   let a = w, b = d, r = at(a, b); // un seul des deux peut être demandé : l'autre vaut null

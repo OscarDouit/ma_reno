@@ -17,6 +17,14 @@ beforeEach(() => {
 });
 
 describe('mesures entre les murs', () => {
+  it('voisine plus longue que la première (relevé de Camille) : la mesure tapée règne sur toute la pièce, sans perte de surface', () => {
+    add('s', 0, 0, 5.17, 6.47);
+    // entrée de 1,80 × 6,64 collée à gauche, alignée en bas : elle dépasse le séjour de 17 cm en haut
+    const rk = rang('l1'); (C.rooms as any).e = fitNet(1.8, 6.64, (a: number, b: number) => ({ id: 'e', lvl: 'l1', n: 'e', type: 'autre', rk, x: -a, y: 6.47 - b, w: a, d: b }));
+    expect(netDims(R('e'))).toEqual({ w: 1.8, d: 6.64 });
+    expect(netArea(R('e'))).toBeGreaterThan(1.8 * 6.64 - .02);
+    expect(netDims(R('s'))).toEqual({ w: 5.17, d: 6.47 });
+  });
   it('la première pièce garde sa mesure et sa surface quand on dessine la voisine', () => {
     add('a', 0, 0, 4.21, 5.45); const s = netArea(R('a'));
     add('b', 4.21, 0, 3, 5.45); add('c', 0, 5.45, 4.21, 2);
