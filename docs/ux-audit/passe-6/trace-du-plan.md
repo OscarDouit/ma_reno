@@ -91,13 +91,15 @@ Complété après la remarque d'Oscar : la première maquette ne montrait ni mur
 | Poutre, poteau | Outil Murs ; au-dessus d'une ouverture dans un porteur, un bouton pose la poutre |
 | Réunir deux pièces | Supprimer leur mur ; « Remettre le mur » revient en arrière |
 | Garder, démolir, construire | Sur chaque mur, en jaune et en rouge |
-| Modèles de portes et de fenêtres, allège, sens | Au moment de poser, puis dans le panneau |
+| Modèles de portes et de fenêtres, allège, sens | Au moment de poser, puis dans le menu flottant |
 | Escalier | Outil Escalier, ou glisser dans une pièce |
 | Cote, Mètre et repères | Outil Mesurer |
 | Plusieurs éléments | Maj + clic, Maj + cadre, ou « En choisir plusieurs » au doigt |
 | Dupliquer, pièce extérieure, couper en deux | Panneau de la pièce, bouton Plus |
 
-**Où vivent les réglages** (demande d'Oscar) : les outils sont en colonne à gauche, les réglages dans un panneau à droite, à côté du plan et jamais dessus. Son titre et son contenu suivent l'outil ou l'élément choisi. On peut le passer à gauche, ou le détacher en le tirant par son titre ; il garde sa place d'une fois à l'autre. Sur téléphone et tablette, il se range sous le plan et se réduit à son titre. Dans l'app, le panneau de droite existe déjà : c'est lui qui recevrait ces réglages.
+**Où vivent les réglages** (demande d'Oscar) : les outils sont en colonne à gauche. Les réglages de dessin sont dans un petit menu flottant, posé sur le plan et jamais dans le volet de droite. Son titre et son contenu suivent l'outil ou l'élément choisi ; sans rien à régler, il disparaît. Il se place dans un coin libre et s'écarte de l'élément choisi. Pendant un geste ou entre deux clics d'un tracé, il devient transparent et laisse passer la souris. On le déplace par son titre, il garde alors sa place, et « Replacer » le remet en placement automatique. « Réduire » n'en laisse que le titre. Les choix secondaires (modèle, usage, travaux d'un mur) y sont repliés. Sur téléphone et tablette, il se range sous le plan.
+
+**Le volet de droite** ne contient plus aucun réglage de dessin : la surface de la maison et la liste des pièces, ou, pour la pièce choisie, ce qui est prévu, les travaux et les notes. Il se cache avec « Infos ». Dans l'app, les réglages de dessin du volet actuel passeraient donc dans le menu flottant.
 
 **Alignement** : au bout d'un mur, la face du nouveau mur se pose au ras de la face de l'ancien, pas son axe. Essayé avec quatre couples d'épaisseurs, dans les quatre sens, au centre et au ras de chaque face.
 
