@@ -28,6 +28,7 @@ import './styles/passe-5-destination.css';
 import './styles/passe-5-relier.css';
 import './styles/passe-5-chantier.css';
 import './styles/passe-5-retrouver.css';
+import './styles/passe-5-chercher.css';
 import { setAssetListener } from './platform/platform';
 import { start } from './account/gate';
 import { garderOutils } from './app/outils-pdf';

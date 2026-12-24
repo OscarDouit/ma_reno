@@ -72,7 +72,15 @@ function menu() {
 }
 const closeMenu = () => { document.getElementById('hmpop')?.remove(); $('#hmenu')?.setAttribute('aria-expanded', 'false'); };
 
+/** Recherche dans la maison (recherche.ts) : chargée à part, dès que l'application est au repos (audit passe 5, NO15 et NT19). */
+let rech;
+const charger = () => import('./recherche').then((m) => (rech = m));
+const chercher = () => { rech ? rech.ouvrir() : charger().then((m) => m.ouvrir(), () => toast("La recherche ne s'ouvre pas. Vérifiez votre connexion, puis réessayez.", false)); };
+
 export function initHeader() {
+  setTimeout(() => charger().catch(() => {}), 1500);
+  $('#hcher').onclick = chercher;
+  document.addEventListener('keydown', (e) => { if (S.ready && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); chercher(); } });
   const h = $('#hmenu'); if (h) h.onclick = (e) => { e.stopPropagation(); document.getElementById('hmpop') ? closeMenu() : menu(); };
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.getElementById('hmpop')) { e.preventDefault(); e.stopPropagation(); closeMenu(); $('#hmenu').focus(); } }, true);
   document.addEventListener('click', async (e) => {
