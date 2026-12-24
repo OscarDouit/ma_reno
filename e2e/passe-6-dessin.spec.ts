@@ -13,7 +13,7 @@ const boite = async (page: Page, i: number) => (await page.locator('#plan [data-
 const echelle = (page: Page) => page.evaluate(() => (document.querySelector('#plan') as any).viewBox.baseVal.width / document.querySelector('#stage')!.clientWidth);
 const L = (page: Page, k: string) => page.locator(`#rqpop [data-rqd=${k}]`);
 
-test('T7 : on tape largeur et profondeur juste après le tracé ; T6 : la barre ne cache pas la pièce', async ({ page }) => {
+test('T7 : on tape largeur et profondeur juste après le tracé ; T6 : la fenêtre s\'ouvre à côté de la pièce, sans la cacher', async ({ page }) => {
   const errs = erreurs(page);
   await depart(page);
   await glisser(page, 300, 220, 520, 400);
@@ -22,6 +22,8 @@ test('T7 : on tape largeur et profondeur juste après le tracé ; T6 : la barre 
   expect(Number(await L(page, 'w').inputValue()) % 5).toBe(0); expect(Number(await L(page, 'd').inputValue()) % 5).toBe(0);
   const p = (await page.locator('#rqpop').boundingBox())!, b = await boite(page, 0);
   expect(p.x >= b.x + b.width || p.x + p.width <= b.x || p.y >= b.y + b.height || p.y + p.height <= b.y).toBe(true);
+  // elle s'ouvre à côté, à hauteur de la pièce
+  expect(p.x - b.x - b.width).toBeLessThan(60); expect(p.y).toBeLessThan(b.y + b.height); expect(p.y + p.height).toBeGreaterThan(b.y);
   await page.keyboard.type('421'); await page.keyboard.press('Tab');
   await expect(L(page, 'd')).toBeFocused();
   await page.keyboard.type('545'); await page.keyboard.press('Enter');
