@@ -331,7 +331,7 @@ $('#plan').addEventListener('pointermove', (e) => { if (e.buttons && V.drag) E.c
 for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { if (E.classList.contains('geste')) { E.classList.remove('geste'); setTimeout(() => placer(true), 0); } }, true);
 addEventListener('resize', () => placer());
 // la barre d'après tracé vient ou s'en va : elle donne les mesures à la place du menu, qui s'en écarte
-new MutationObserver((L) => { if (L.some((m) => [...m.addedNodes, ...m.removedNodes].some((n) => n.id === 'rqpop'))) dessiner(); }).observe($('#stage'), { childList: true });
+new MutationObserver((L) => { if (L.some((m) => [...m.addedNodes, ...m.removedNodes].some((n) => n.id === 'rqpop'))) dessiner(); }).observe(document.body, { childList: true });
 E.addEventListener('pointerdown', () => { V.sheetPress = true; }, true);
 E.addEventListener('focusout', () => setTimeout(() => import('./panels').then((p) => p.settle()), 0));
 E.setAttribute('role', 'region');

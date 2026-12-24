@@ -26,9 +26,11 @@ test('T7 : on tape largeur et profondeur juste après le tracé ; T6 : la barre 
   await expect(L(page, 'd')).toBeFocused();
   await page.keyboard.type('545'); await page.keyboard.press('Enter');
   await expect(page.locator('#rqpop [data-rq]').first()).toBeFocused();
-  await expect(page.locator('[data-rf=w]')).toHaveValue('421'); await expect(page.locator('[data-rf=d]')).toHaveValue('545');
+  await expect(L(page, 'd')).toHaveJSProperty('defaultValue', '545'); // mesures appliquées à la pièce
   await page.keyboard.press('Enter');
   await expect(page.locator('#rqpop')).toHaveCount(0);
+  // la barre partie, le menu montre les mesures gardées
+  await expect(page.locator('[data-rf=w]')).toHaveValue('421'); await expect(page.locator('[data-rf=d]')).toHaveValue('545');
   await expect(page.locator('#r-n')).toHaveValue('Séjour');
   expect(errs).toEqual([]);
 });
@@ -39,10 +41,11 @@ test('T7 : la pièce collée à droite d\'une voisine grandit vers la gauche ; C
   await page.click('#tools [data-tool=draw]'); await glisser(page, 380, 250, 500, 400);
   await expect(L(page, 'w')).toBeFocused(); const v = await boite(page, 0);
   await page.keyboard.type('300'); await page.keyboard.press('Enter');
-  await expect(page.locator('[data-rf=w]')).toHaveValue('300');
+  await expect(L(page, 'w')).toHaveJSProperty('defaultValue', '300'); // mesure appliquée à la pièce
   const [a, b] = [await boite(page, 0), await boite(page, 1)];
   expect(Math.abs(a.x - v.x)).toBeLessThan(1); expect(Math.abs(b.x + b.width - a.x)).toBeLessThan(2);
   await page.keyboard.press('Escape');
+  await expect(page.locator('[data-rf=w]')).toHaveValue('300');
   await page.click('#tools [data-tool=draw]'); await glisser(page, 500, 480, 650, 600);
   await expect(L(page, 'w')).toBeFocused(); await page.keyboard.press('Control+z');
   await expect(page.locator('#plan [data-room]')).toHaveCount(2); await expect(page.locator('#rqpop')).toHaveCount(0);
