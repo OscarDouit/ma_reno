@@ -73,6 +73,7 @@ const CARRES: Record<string, string> = {
   niveaux: '<path d="m12 3 9 4.5-9 4.5-9-4.5ZM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5"/>',
   effacer: '<path d="M3 12h4M10 12h4M17 12h4M6 19 18 5"/>',
   retirer: '<path d="M8 5 4 9l4 4M4.5 9H15a5 5 0 0 1 0 10h-4"/>',
+  epaisseur: '<path d="M8 3v18M16 3v18" stroke-width="2.4"/><path d="M1.5 12H5M3.5 10 5.5 12l-2 2M22.5 12H19M20.5 10l-2 2 2 2" stroke-width="1.4"/>',
   plusieurs: '<path d="M3 3h11v11H3ZM10 17.5V21h11V10h-3.5"/>',
   fini: '<path d="M4 12.5 9.5 18 20 7"/>',
   porteDim: '<path d="M7 3h10v18H7ZM14 12v.6M3 21h18"/>',

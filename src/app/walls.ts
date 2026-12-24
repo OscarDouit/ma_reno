@@ -281,6 +281,48 @@ export function sideAt(lid, p, u) {
   const rids = [...new Set(m.all.filter(x => x.out === !!best.out && segD([(x.a[0] + x.b[0]) / 2, (x.a[1] + x.b[1]) / 2], best.a, best.b) < .01 && Math.abs(crs2(x.u, best)) < .02).map(x => x.rid).filter(Boolean))];
   return { k: 'side', lvl: lid, a: best.a.map(r3), b: best.b.map(r3), out: best.out, t: r3(best.t), rids, ...(best.sh ? { sh: best.sh } : {}) };
 }
+/** Côtés de pièce d'un niveau, sans mur tracé dessus, tels qu'un clic les prend. */
+export function sidesOf(lid) { const m = wallModel(lid); return [...m.fac.filter(s => !s.w).map(s => ({ a: s.a, b: s.b, out: 1, t: s.o1 - s.o0 })), ...m.inner.map(s => ({ a: s.a, b: s.b, out: 0, t: s.t }))].filter(s => wlen(s) > .01) }
+/** Repère d'un côté dans une sélection de plusieurs murs : ses deux bouts. */
+export const sideKey = s => [...s.a, ...s.b].map(r3).join(',');
+/** Ce qui se trouve aujourd'hui à la place d'un côté : { side } s'il est toujours là, { wall } si un mur tracé l'a remplacé, sinon null. */
+export function sideNow(key, lid) {
+  const [x0, y0, x1, y1] = key.split(',').map(Number), a = [x0, y0], b = [x1, y1], c = [(x0 + x1) / 2, (y0 + y1) / 2], m = wallModel(lid), l = wlen({ a, b }); if (!(l > .01)) return null;
+  const on = m.all.filter(s => Math.abs(crs2(s.u, { a, b })) < .02 && segD(c, s.a, s.b) < .01), s = on[0]; if (!s || s.gap) return null;
+  if (s.w) return { wall: s.w.id };
+  const i = !s.out && m.inner.find(q => segD(c, q.a, q.b) < .01 && Math.abs(crs2(q.u, { a, b })) < .02), t = s.out ? s.o1 - s.o0 : m.T.int;
+  return { side: { k: 'side', lvl: lid, a, b, out: s.out ? 1 : 0, t: r3(t), rids: [...new Set(m.all.filter(q => q.rid && Math.abs(crs2(q.u, { a, b })) < .02 && segD([(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2], a, b) < .01).map(q => q.rid))], ...(i && i.sh ? { sh: i.sh } : {}), mid: s.out ? [s.m[0] * t / 2, s.m[1] * t / 2] : i && i.sh || [0, 0] } };
+}
+/** Murs qui entourent une pièce : { w } mur tracé, ou { side } côté sans mur tracé ; out : il donne dehors. */
+export function mursDe(r) {
+  if (!r || r.type === 'exterieur') return [];
+  const m = wallModel(r.lvl), out = [], S0 = m.all.filter(s => s.rid === r.id && !s.gap);
+  for (const s of S0) {
+    if (s.w) { const x = out.find(q => q.w && q.w.id === s.w.id); if (x) x.out = x.out && s.out; else out.push({ w: s.w, out: s.out, t: +s.w.t || WT[s.w.k].t }); continue }
+    // un côté coupé en morceaux par une cloison d'à côté reste un seul mur
+    const p = out.find(q => q.side && q.out === s.out && near(q.side.b, s.a) && Math.abs(crs2(s.u, q.side)) < 1e-6), n = out.find(q => q !== p && q.side && q.out === s.out && near(q.side.a, s.b) && Math.abs(crs2(s.u, q.side)) < 1e-6);
+    if (p) { p.side.b = n ? n.side.b : s.b; if (n) out.splice(out.indexOf(n), 1) } else if (n) n.side.a = s.a;
+    else { const t = s.out ? s.o1 - s.o0 : m.T.int; out.push({ side: { k: 'side', lvl: r.lvl, a: s.a, b: s.b, out: s.out ? 1 : 0, t }, out: s.out, t }) }
+  }
+  return out;
+}
+/** Deux côtés posés l'un sur l'autre, en entier ou en partie. */
+export function memeCote(p, q) { const [s, l] = wlen(p) <= wlen(q) ? [p, q] : [q, p], L = wlen(s) || 1; return segD([(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2], l.a, l.b) < .01 && Math.abs(crs2([(s.b[0] - s.a[0]) / L, (s.b[1] - s.a[1]) / L], l)) < .02 }
+/** Murs de plusieurs pièces, chaque mur commun compté une fois (son plus long morceau). */
+export function mursDesPieces(rs) {
+  const out = [];
+  for (const q of rs.flatMap(mursDe).sort((p, q) => wlen(q.w || q.side) - wlen(p.w || p.side))) if (!out.some(o => q.w ? o.w && o.w.id === q.w.id : o.side && !o.out === !q.out && memeCote(o.side, q.side))) out.push(q);
+  return out;
+}
+/** Pièces voisines dont un mur est commun avec celles-ci. */
+export function voisinesDe(rs) { const ids = new Set(rs.map(r => r.id)); return [...new Set(rs.flatMap(r => wallModel(r.lvl).all.filter(s => s.rid === r.id && !s.out && s.v && s.v.rid && !ids.has(s.v.rid)).map(s => s.v.rid)))].map(id => C.rooms[id]).filter(Boolean) }
+/** Même épaisseur pour tous les murs de ces pièces (ou seulement ceux qui donnent dehors, ou dedans), en une annulation. */
+function murerPieces(rs, quoi, t) {
+  const V0 = mursDesPieces(rs).filter(q => quoi === 'tous' || (quoi === 'ext') === !!q.out), L = V0.filter(q => Math.abs(q.t - t) > 1e-4); if (!L.length) return;
+  const N = quoi === 'ext' ? [] : voisinesDe(rs).map(r => r.n).filter(Boolean);
+  const W = L.map(q => q.w ? { ...q.w, t: r3(t) } : sideWall(q.side, sideKind(q.side), t));
+  commit(`${V0.length > 1 ? V0.length + ' murs' : 'Mur'} à ${cm(t)}${N.length ? ` · ${N.length > 2 ? N.length + ' pièces voisines changent' : N.join(' et ') + (N.length > 1 ? ' changent' : ' change')} aussi` : ''}`, () => { for (const w of W) put('walls', w) }, { label: 'Épaisseur des murs' });
+}
 function crs2(u, s) { const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) || 1; return u[0] * (s.b[1] - s.a[1]) / L - u[1] * (s.b[0] - s.a[0]) / L }
 /** Surbrillance du côté sélectionné. */
 export function sideSvg(lid, u) {
@@ -453,12 +495,17 @@ export function sideDragEnd(dr) {
   if (sd) S.v = sd; sheet();
 }
 
-/** Le côté devient un mur tracé, puis sa fiche s'ouvre. */
-function sideToWall(v, k, t, ph) {
+/** Mur tracé qui prend la place d'un côté de pièce. */
+export function sideWall(v, k, t, ph) {
   // un mur tracé est déjà posé dans l'axe de ce côté : c'est lui qu'on convertit (jamais un second mur par-dessus)
   const L = wlen(v), ux = (v.b[0] - v.a[0]) / L, uy = (v.b[1] - v.a[1]) / L;
   const old = wallsOf(v.lvl).find(w => { const l = wlen(w); if (l < .05) return false; const par = Math.abs((w.b[0] - w.a[0]) / l * uy - (w.b[1] - w.a[1]) / l * ux) < .05, m = [(v.a[0] + v.b[0]) / 2, (v.a[1] + v.b[1]) / 2]; return par && segD(m, w.a, w.b) < Math.max(+w.t || .07, t) / 2 + .15 });
   const w = old ? { ...old, k, t: r3(t) } : { id: uid('w'), lvl: v.lvl, a: v.a, b: v.b, k, t: r3(t) }; if (ph) w.ph = ph;
+  return w;
+}
+/** Le côté devient un mur tracé, puis sa fiche s'ouvre. */
+function sideToWall(v, k, t, ph) {
+  const w = sideWall(v, k, t, ph);
   if (k === 'cloison') { const no = wallKindRule(w, k); if (no) { toast(no, false); return } }
   if (ph && !inState(ph)) { S.selW = null; S.v = { k: 'home' }; toast(ph === 'demol' ? 'Mur à démolir. Il s\'affiche en jaune dans « Après travaux ».' : 'Mur à construire. Il s\'affiche en rouge dans « Après travaux ».', true) }
   else { S.selW = w.id; S.sel = null; S.v = { k: 'wall', id: w.id } }
@@ -489,6 +536,10 @@ export function init() {
   });
   document.addEventListener('change', e => {
     const el = e.target;
+    if (el.dataset && el.dataset.rmur && !S.ro) {
+      const rs = (S.v.k === 'multi' && S.multi ? S.multi.rooms : [S.v.id]).map(id => C.rooms[id]).filter(Boolean), t = rs.length ? askLen(el, 'Épaisseur', .02, .8) : null;
+      if (t !== null) murerPieces(rs, el.dataset.rmur, t); return;
+    }
     if (el.dataset && el.dataset.sf && !S.ro && S.v.k === 'side') { const v = S.v, t = askLen(el, 'Épaisseur', .02, .8); if (t !== null && Math.abs(t - v.t) > 1e-4) sideToWall(v, sideKind(v), t); return }
     const k = el.dataset && el.dataset.wf, w = C.walls[S.selW]; if (!k || !w || S.ro) return;
     if (k === 't') { const t = askLen(el, 'Épaisseur', .02, .8); if (t !== null) commit('Mur modifié', () => put('walls', { ...w, t: r3(t) })); return }
