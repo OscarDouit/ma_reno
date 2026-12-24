@@ -40,6 +40,8 @@ describe('adresses des écrans', () => {
     expect(lire(segs('#depenses'), false).v.k).toBe('budget');
     expect(lire(segs('#depenses/t1/p1'), false).v).toMatchObject({ k: 'task', id: 't1' });
     expect(lire(segs('#plan/l1/electricite/r1'), false)).toMatchObject({ layer: 'elec', v: { k: 'home' } });
+    expect(lire(segs('#planning/toutes'), false).v).toEqual({ k: 'planning' });
+    expect(lire(segs('#planning/toutes'), true).v).toEqual({ k: 'ptasks', m: 'toutes' });
     expect(lire(segs('#taches'), true).v.k).toBe('ptasks');
   });
   it('dit ce qui manque et ouvre l\'onglet', () => {

@@ -122,9 +122,10 @@ export const accountsEnabled = !!sb;
 export function goHome() {
   location.assign(homeUrl());
 }
-function openById(h: { id: string }) {
+/** `ecran` : adresse d'écran voulue ; sinon, là où l'on en était. */
+function openById(h: { id: string }, ecran?: string) {
   try { localStorage.setItem('mareno-at-' + h.id, new Date().toISOString()); } catch {}
-  location.assign(houseUrl(h.id) + reprendreIci(h.id));
+  location.assign(houseUrl(h.id) + (ecran ?? reprendreIci(h.id)));
 }
 // « Commencer ma maison » change l'adresse sans recharger : « Précédent » et « Suivant » passent donc ici (audit passe 5, NO6).
 let ici = houseParam();
@@ -698,9 +699,10 @@ async function netAreas(ids: string[]) {
   return new Map([...by].map(([id, d]) => [id, netOf(d)]));
 }
 const jour = (d: string) => { const [y, m, j] = d.split('-').map(Number); return new Date(y, m - 1, j).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', ...(y === new Date().getFullYear() ? {} : { year: 'numeric' }) }).replace(/^1 /, '1er ').replace(/ /g, '\u00a0'); };
-/** Retards et prochaine échéance d'une maison, écrits en toutes lettres (audit passe 4, Q44). */
+/** Retards et prochaine échéance d'une maison, écrits en toutes lettres (audit passe 4, Q44). Chaque retard mène à l'écran qui le montre (audit passe 5, NT14). */
 function watchHtml(h: Watch) {
-  const late = [h.late_tasks ? `${plural(h.late_tasks, 'tâche')} en retard` : '', h.late_pays ? `${plural(h.late_pays, 'paiement')} en retard (${eur(+h.late_amount!)})` : ''].filter(Boolean).join(' · ');
+  const vers = (ou: string, t: string) => `<button type="button" class="lnk" data-voir="${ou}">${t}</button>`;
+  const late = [h.late_tasks ? vers('#planning/toutes', `${plural(h.late_tasks, 'tâche')} en retard`) : '', h.late_pays ? vers('#depenses', `${plural(h.late_pays, 'paiement')} en retard (${eur(+h.late_amount!)})`) : ''].filter(Boolean).join('<span class="hsep"> · </span>');
   const x = h.next, what = x && (x.k === 'pay' ? `${x.n || 'Paiement'}${x.t ? `, ${x.t}` : ''} (${eur(+x.m!)})` : `début de « ${x.t || 'Tâche'} »`);
   return (late ? `<p class="hfacts hlate" data-late>${late}</p>` : '') + (x ? `<p class="hfacts" data-next>Prochain : ${esc(what)}, le\u00a0${jour(x.d)}</p>` : '');
 }
@@ -733,7 +735,7 @@ function card(h: Summary, signedIn = true, main = false) {
     ${h.tasks ? `<div class="hprog" role="img" aria-label="${h.tasks_done} tâches terminées sur ${h.tasks}"><span style="width:${done}%"></span><span class="doing" style="width:${doing}%"></span></div>
     <p class="hfacts">${plural(h.tasks_done, 'tâche')} terminée${h.tasks_done > 1 ? 's' : ''} sur ${h.tasks}${h.budget ? ` · ${eur(h.budget)} prévus${h.role === 'artisan' ? ' pour vous' : ''}` : ''}${h.spent ? `, ${eur(h.spent)} payés` : ''}</p>` : '<p class="hfacts">Pas encore de travaux planifiés</p>'}
     ${watchHtml(h)}<p class="hfacts hnews" data-news hidden></p>
-    <p class="hgo"><button class="b s${main ? ' p' : ''}" data-open>${!main || h.role !== 'proprietaire' ? 'Ouvrir' : h.rooms ? 'Continuer' + (lieu(h.id) ? ' · ' + esc(lieu(h.id)) : '') : 'Commencer le plan'}</button></p>
+    <p class="hgo"><button class="b s${main ? ' p' : ''}" data-open>${!main || h.role !== 'proprietaire' ? 'Ouvrir' : h.rooms || h.tasks ? 'Continuer' + (lieu(h.id) ? ' · ' + esc(lieu(h.id)) : '') : 'Commencer le plan'}</button></p>
     <p class="hfoot">${dev ? `<span class="hrole">Sur cet appareil</span> sans sauvegarde en ligne ni partage${localAt(h.id) ? ' · ouverte ' + ago(localAt(h.id)) : ''}` : `${own ? '' : `<span class="hrole">${ROLES[h.role].n}</span>${h.owner_email ? ` chez ${esc(h.owner_email)} · ` : ' · '}`}${h.members > 1 ? plural(h.members, 'membre') + ' · ' : ''}modifiée ${ago(h.updated_at)}`}</p>
    </div>
    <div class="hmenu" hidden>
@@ -831,6 +833,7 @@ async function homeScreen(email: string | null, msg = '') {
     const h = list.find((x) => x.id === c.dataset.id)!;
     const menu = c.querySelector<HTMLElement>('.hmenu')!, ask = c.querySelector<HTMLElement>('.hask')!;
     c.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => (b.onclick = () => openById(h)));
+    c.querySelectorAll<HTMLElement>('[data-voir]').forEach((b) => (b.onclick = () => openById(h, b.dataset.voir)));
     c.querySelector<HTMLElement>('[data-more]')!.onclick = (e) => {
       e.stopPropagation();
       closeMenus(c);

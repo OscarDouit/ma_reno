@@ -54,13 +54,13 @@ test('NT4 : l\'artisan voit ses tâches d\'abord, le reste du chantier est repli
   await onglet(page, 'taches');
   await expect(page.getByRole('button', { name: 'Les miennes (1)' })).toHaveAttribute('aria-pressed', 'true');
   expect(await noms(page, '#sheet')).toEqual(['Escalier']);
-  await page.getByRole('button', { name: 'Toutes (18)' }).tap();
-  await expect(page.locator('#sheet .ptb')).toHaveCount(18);
+  await page.getByRole('button', { name: 'Toutes (19)' }).tap();
+  await expect(page.locator('#sheet .ptb')).toHaveCount(19);
   await expect(page.locator('#sheet .ptb', { hasText: 'Pour vous' })).toHaveCount(1);
   // le choix tient au retour d'une fiche
   await page.locator('.ptb[data-id=t-x5]').tap();
   await page.locator('.crumb button').tap();
-  await expect(page.locator('#sheet .ptb')).toHaveCount(18);
+  await expect(page.locator('#sheet .ptb')).toHaveCount(19);
   expect(errs).toEqual([]);
 });
 

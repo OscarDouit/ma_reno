@@ -475,6 +475,7 @@ export function phoneSheet(v) {
   const k = v.k;
   if (k === 'task') { S.v = { k: 'ptask', id: v.id }; return vTask(v.id); }
   if (k === 'chantier') return vChantier();
+  if (k === 'ptasks' && v.m) { toutes = true; S.v = { k }; }
   if (k === 'ptasks' || k === 'planning') return vTasks();
   if (k === 'ptask') return vTask(v.id);
   if (k === 'pou') { const p = !S.ro && aRanger().find((x) => x.id === v.id); if (p) return vOu(p); S.v = { k: 'chantier' }; return vChantier(); }

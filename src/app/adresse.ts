@@ -2,7 +2,7 @@
    Seul endroit qui écrit et qui lit ce qui suit # :
      #plan · #plan/<niveau> · #plan/<niveau>/<pièce ou élément> · #plan/<niveau>/electricite · #plan/toiture, pdf, situation, fiche
      #maison · #maison/<niveau>/<pièce> · #maison/visite
-     #planning · #planning/tache/<tâche> · #planning/poses · #planning/poses/etapes
+     #planning · #planning/toutes (artisan : pas seulement les siennes) · #planning/tache/<tâche> · #planning/poses · #planning/poses/etapes
      #budget · #budget/quantites · #dossier · #dossier/<étape>
      #chantier · #chantier/reprise · #depenses · #depenses/nouvelle · #depenses/<tâche>/<paiement> · #plus · #lexique
    Des identifiants, jamais un nom ni un montant. Les liens d'e-mail (#access_token=…) ne sont pas des adresses d'écran.
@@ -108,7 +108,7 @@ export function lire(s: string[], tel: boolean = !!App.phone): Place {
   if (o === 'planning' || o === 'taches') {
     if (a === 'tache' && b) return Data.tasks[b] ? page('planning', { k: 'task', id: b, from: { k: 'planning' } }, { k: 'ptask', id: b }) : { ...page('planning', { k: 'planning' }, { k: 'ptasks' }), manque: 'tache' };
     if (a === 'poses') return page('planning', b === 'etapes' ? { k: 'wfcfg', from: { k: 'board' } } : { k: 'board' }, { k: 'pbig' });
-    return page('planning', { k: 'planning' }, { k: 'ptasks' });
+    return page('planning', { k: 'planning' }, { k: 'ptasks', ...(a === 'toutes' ? { m: a } : {}) });
   }
   if (o === 'budget') return page('budget', a === 'quantites' ? { k: 'qty', from: { k: 'budget' } } : { k: 'budget' }, { k: 'pbud' });
   if (o === 'depenses' && a && b && a !== 'nouvelle') { // sur ordinateur, une dépense se lit dans la fiche de sa tâche
