@@ -99,9 +99,9 @@ export function panBy(dx,dy){Z.free=true;Z.cx+=dx;Z.cy+=dy;reframe()}
 function reframe(){const st=$('#stage');if(!st.clientWidth||!st.clientHeight)return;const D=V.drawn;if(!D){drawPlan();return}
  const vb=planVB(),q=vb[2]/D.vb[2];
  if(Math.abs(q-1)>1e-9&&(D.ms<8||q>1.5||q<1/1.5)||Math.hypot(vb[0]+vb[2]/2-D.vb[0]-D.vb[2]/2,vb[1]+vb[3]/2-D.vb[1]-D.vb[3]/2)>vb[2]){drawPlan();return}
- V.gl=null;V.vbP=vb;V.stale=true;const svg=$('#plan'),g=svg.querySelector('[data-bg]');svg.setAttribute('viewBox',vb.join(' '));
+ V.gl=null;V.vbP=vb;V.redessiner=true;const svg=$('#plan'),g=svg.querySelector('[data-bg]');svg.setAttribute('viewBox',vb.join(' '));
  if(g)['x','y','width','height'].forEach((k,i)=>g.setAttribute(k,vb[i]));
- clearTimeout(V.late);V.late=setTimeout(()=>{if(V.stale&&S.mode==='plan'&&!V.pinch&&V.drag?.mode!=='pan')drawPlan()},120)}
+ clearTimeout(V.late);V.late=setTimeout(()=>{if(V.redessiner&&S.mode==='plan'&&!V.pinch&&V.drag?.mode!=='pan')drawPlan()},120)}
 /** Niveaux affichés en calque par-dessus le niveau qu'on modifie (vue Plan). */
 export const pshow=()=>(S.planShow||[]).filter(id=>C.levels[id]&&id!==S.lvl);
 const OVC=['#2f6fd6','#d6402b','#17a589','#a55eea','#e3a400'];
@@ -128,7 +128,7 @@ export function drawGhost(){const u=pu();for(const g of $('#plan').querySelector
 export function drawPlan(){
  // Zone cachée (budget pleine largeur, onglet du téléphone) : rien à dessiner, l'observateur de taille redessinera (audit passe 2, N13).
  {const st=$('#stage');if(!st.clientWidth||!st.clientHeight)return}
- const t0=performance.now();clearTimeout(V.late);V.stale=false;
+ const t0=performance.now();clearTimeout(V.late);V.redessiner=false;
  // Nom du plan pour les lecteurs d'écran (audit passe 3, P5/P13)
  {const l=C.levels[S.lvl],n=l?roomsOf(l.id).filter(r=>r.type!=='exterieur').length:0;$('#plan').setAttribute('aria-label',l?`Plan : ${l.n}, ${n} pièce${n>1?'s':''}. ${{door:'Outil Porte. Entrée pour la poser par ses dimensions',win:'Outil Fenêtre. Entrée pour la poser par ses dimensions',wall:'Outil Mur. Entrée pour le tracer par ses dimensions',stair:'Outil Escalier. Entrée pour le poser par ses dimensions'}[S.tool]||'Touche A pour ajouter une pièce par ses dimensions'}`:'Plan')}
  const svg=$('#plan'),L=levels(),cur=C.levels[S.lvl];frame(svg,cur);V.drawn=null;
@@ -231,7 +231,7 @@ const omoveNo=d=>{const o=C.openings[d.id],n={...o,dir:d.r.dir,x:d.r.x,y:d.r.y};
 export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=null;
  lateRooms();
  // doigt posé puis levé sans glisser : c'est un clic, au même endroit
- if(d.mode==='pan'&&d.touch){if(!d.moved){press({target:document.elementFromPoint(d.c.x,d.c.y)||$('#plan'),clientX:d.c.x,clientY:d.c.y,button:0,pointerType:'mouse',preventDefault(){}});endDrag()}else toolsUI();if(V.stale)drawPlan();return}
+ if(d.mode==='pan'&&d.touch){if(!d.moved){press({target:document.elementFromPoint(d.c.x,d.c.y)||$('#plan'),clientX:d.c.x,clientY:d.c.y,button:0,pointerType:'mouse',preventDefault(){}});endDrag()}else toolsUI();if(V.redessiner)drawPlan();return}
  if(d.mode==='bg'){const l=C.levels[S.lvl];if(l&&l.bg&&(d.r.x!==d.o.x||d.r.y!==d.o.y)){const x=Math.round(d.r.x*100)/100,y=Math.round(d.r.y*100)/100;commit('Plan de fond déplacé',()=>put('levels',{...l,bg:{...l.bg,x,y}}))}else drawPlan();return}
  if(d.mode==='wall'){if(d.moved&&V.wc&&V.whov){addWall(V.whov);endChain()}toolsUI();drawPlan();return}
  if(d.mode==='wend'||d.mode==='wmove'){wDragEnd(d);return}
@@ -261,7 +261,7 @@ function isHeld(e,p){const t=e.target,on=(sel,k,id)=>{const x=t.closest(sel);ret
 /** Petite dérive avant de vraiment glisser un élément : 10 px au doigt, 3 px à la souris pour une pièce. */
 function jitter(e){const d=V.drag;if(!d||d.go||['new','wall','box'].includes(d.mode))return false;const m=e.pointerType!=='mouse'?10:d.mode==='move'?3:0;
  if(Math.hypot(e.clientX-V.down.x,e.clientY-V.down.y)<m)return true;d.go=true;return false}
-export const pUp=e=>{PTR.delete(e.pointerId);if(V.pinch){if(PTR.size<2){V.pinch=null;if(V.stale)drawPlan()}if(!PTR.size)toolsUI();return}if(V.drag&&V.drag.mode==='pan'&&!V.drag.touch)endDrag();else held(endDrag)};
+export const pUp=e=>{PTR.delete(e.pointerId);if(V.pinch){if(PTR.size<2){V.pinch=null;if(V.redessiner)drawPlan()}if(!PTR.size)toolsUI();return}if(V.drag&&V.drag.mode==='pan'&&!V.drag.touch)endDrag();else held(endDrag)};
 
 const TAP=['door','win','stair','dev','struct','metre','cote','cal'];
 /** Appui sur le plan : choisit l'outil ou l'élément visé et prépare le geste (V.drag). */

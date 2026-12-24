@@ -171,6 +171,22 @@ test('Q9 : droits retirés ou changés depuis la dernière ouverture, la base a 
   }, MAISON.id)).toBe(0);
 });
 
+test('Q9 : sur ordinateur, dessiner le plan ne fait pas passer la copie de l\'appareil pour à jour', async ({ base, browser }) => {
+  const page = await ordi(base, browser, 'proprietaire');
+  await page.click('nav [data-go=plan]');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => 0));
+  await page.reload(); // la page passe désormais par le service worker
+  await expect(page.locator('#plan')).toBeVisible();
+  await expect(etat(page)).toHaveAttribute('data-st', 'ok');
+  await base.couper();
+  await page.reload({ waitUntil: 'commit' });
+  await expect(page.locator('#plan')).toBeVisible({ timeout: 30_000 });
+  await expect(etat(page)).toHaveAttribute('data-st', 'offline');
+  await expect(etat(page)).toHaveAttribute('aria-label', /données du \d/);
+  await base.retablir();
+  await expect(etat(page)).toHaveAttribute('data-st', 'ok', { timeout: 40_000 });
+});
+
 test('Q9 : sans compte ouvert, la copie de l\'appareil ne se montre pas', async ({ base, browser }) => {
   const page = await tel(base, browser, 'artisan');
   await page.evaluate(() => localStorage.removeItem('sb-base-auth-token'));
