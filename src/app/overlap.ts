@@ -6,6 +6,7 @@
    Deux pièces ne se gênent que si elles existent en même temps : une pièce « à démolir »
    et une pièce « à créer » peuvent occuper la même place. */
 import { C, esc, isPoly, roomsOf } from './state';
+import { keepDims } from './thick';
 
 const ph = (r) => r.ph || 'garde';
 export const coexist = (a, b) => (ph(a) !== 'neuf' && ph(b) !== 'neuf') || (ph(a) !== 'demol' && ph(b) !== 'demol');
@@ -94,6 +95,6 @@ document.addEventListener('click', (e) => {
   const r = C.rooms[f.dataset.ovfix || f.dataset.ovkeep]; if (!r) return;
   Promise.all([import('./save'), import('./follow')]).then(([{ commit, put }, { putFollow }]) => {
     if (f.dataset.ovkeep) { commit('Chevauchement accepté', () => put('rooms', { ...r, okOver: true })); return; }
-    const q = slideOut(r) || snapOut(r); if (q) commit(`${r.n} collée contre sa voisine`, () => { const n = { ...r, x: q.x, y: q.y, w: q.w, d: q.d }; put('rooms', n); putFollow(r, n); });
+    const q = slideOut(r) || snapOut(r); if (q) commit(`${r.n} collée contre sa voisine`, () => { const n1 = { ...r, x: q.x, y: q.y, w: q.w, d: q.d }, n = q.w === r.w && q.d === r.d ? keepDims(r, n1) : n1; put('rooms', n); putFollow(r, n); });
   });
 });

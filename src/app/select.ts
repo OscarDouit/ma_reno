@@ -5,6 +5,7 @@
    - de gauche à droite : ce qui est entièrement dans le cadre ;
    - de droite à gauche : tout ce que le cadre touche.
    La sélection (S.multi) se supprime d'un coup (Suppr ou bouton de la fiche). */
+import { without } from './forme';
 import { show } from './display';
 import { inState, isStr, keepAsDemol, opPh } from './phase';
 import { commit, del, put } from './save';
@@ -77,7 +78,7 @@ export function delMulti() {
     // pièces : comme une suppression simple, murs qui les entouraient compris ; la façade reste où elle est
     const gonePts = roomPts(M.rooms.filter(id => C.rooms[id] && !keepAsDemol(C.rooms[id])));
     if (M.rooms.length) { freezeShell(lid, M.rooms.filter(id => C.rooms[id] && !keepAsDemol(C.rooms[id]))); for (const o of orphanOps(lid, M.rooms.filter(id => C.rooms[id] && !keepAsDemol(C.rooms[id])))) if (!M.openings.includes(o.id)) del('openings', o.id) }
-    for (const id of M.rooms) { const r = C.rooms[id]; if (!r) continue; if (keepAsDemol(r)) { put('rooms', { ...r, ph: 'demol' }); continue } const { gone, cut } = wallCuts(r); del('rooms', id); for (const w of gone) del('walls', w.id); for (const w of cut) put('walls', w) }
+    for (const id of M.rooms) { const r = C.rooms[id]; if (!r) continue; if (keepAsDemol(r)) { put('rooms', { ...r, ph: 'demol' }); continue } const { gone, cut } = wallCuts(r), H = without(r); if (H && !M.rooms.includes(H.id)) put('rooms', H); del('rooms', id); for (const w of gone) del('walls', w.id); for (const w of cut) put('walls', w) }
     pruneShell(lid, gonePts); // pièces isolées : leur façade part avec elles
     delAnnots(lid, M.guides, M.dims, true);
   });

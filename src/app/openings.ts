@@ -5,9 +5,9 @@ import { PH_O, Q_O, inState, newPh, opPh, phRow, wPh } from './phase';
 import { back } from './panels';
 import { commit, put, toast } from './save';
 import { box, mat, rbox } from './scene3d';
-import { netPts } from './thick';
+import { netPts, netSide } from './thick';
 import { inPoly } from './geom';
-import { $, C, S, axSides, esc, lvlName, r3, roomsOf, uid } from './state';
+import { $, C, S, axSides, esc, inRoom, lvlName, r3, roomsOf, uid } from './state';
 import { V } from './vars';
 import { WT, wallUnder } from './walls';
 import { onBearing } from './struct';
@@ -50,9 +50,11 @@ export const opCol=o=>o.col||defCol(o);
 export const shutCol=o=>o.colV||opCol(o);
 export const opens=lid=>Object.values(C.openings).filter(o=>o.lvl===lid&&inState(opPh(o)));
 // mur le plus proche d'un point : bords des pièces (hors terrasses)
+/** Outils Porte et Fenêtre : dans une pièce, le mur le plus proche est toujours à portée ; dehors, il faut en être près. */
+export const wallReach=p=>roomsOf(S.lvl).some(r=>r.type!=='exterieur'&&inRoom(r,p.x,p.y))?1e3:0;
 export function nearWall(p,w,lid=S.lvl,thr){thr=thr||Math.max(.35,18*V.vbP[2]/Math.max(1,$('#stage').clientWidth));let best=null;
  for(const r of roomsOf(lid)){if(r.type==='exterieur')continue;
-  for(const{dir,line,a0,a1}of axSides(r)){
+  for(const z of axSides(r)){const{dir,line}=z,{a0,a1}=netSide(r,z);
    const al=dir==='h'?p.x:p.y,pe=dir==='h'?p.y:p.x;if(al<a0-.05||al>a1+.05)continue;const dd=Math.abs(pe-line);
    if(dd<thr&&(!best||dd<best.dd))best={dd,dir,line,a0,a1,al,side:pe<line?-1:1}}}
  // murs tracés trait par trait (seulement les horizontaux et verticaux)
@@ -110,7 +112,7 @@ export function opSvg(o,u,T,mode){// mode : '', 'on', 'ghost', 'no' (place refus
 export function opIcon(k){const K=OK[k]||OK.porte,w=K.sym==='garage'||K.sym==='slidewin'||K.sym==='glass'?1.15:.9,u=.06,T=.26,X=.8;
  const wall=(a,b)=>`<path d="M${a} 0H${b}" stroke="currentColor" stroke-width="${T}" opacity=".35"/>`;
  return`<svg class="oki" viewBox="${-X} -.3 ${2*X} 1.3" aria-hidden="true">${wall(-X,-w/2)}${wall(w/2,X)}<g fill="none">${opSvg({id:'_i',dir:'h',x:0,y:0,w,kind:k,side:1,hinge:K.sym==='slide'||K.sym==='pocket'?0:1},u,T,'icon')}</g></svg>`}
-export function placeOpen(p){const kind=S.tool==='door'?S.lastDoor:S.lastWin,K=OK[kind],nw=nearWall(p,K.w);
+export function placeOpen(p){const kind=S.tool==='door'?S.lastDoor:S.lastWin,K=OK[kind],nw=nearWall(p,K.w,S.lvl,wallReach(p));
  if(!nw){toast('Touchez un mur pour y placer l\'ouverture',false);return}
  const no=whyNot({lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y,w:K.w,h:K.h,sill:K.s,ph:newPh()});if(no){toast(no,false);return}
  addOpen({kind,w:K.w,...nw})}
@@ -123,7 +125,7 @@ export function opGeo(o,rid){const rs=roomsOf(o.lvl).filter(r=>r.type!=='exterie
  const h=o.dir==='h',side=o.side||1;
  const r=rs.find(x=>x.id===rid)||rs.find(x=>wallSide(o,x).n===side)||rs[0],sd=wallSide(o,r);
  const fr=h?[0,-sd.n]:[-sd.n,0],left=[fr[1],-fr[0]],sg=-(h?left[0]:left[1]);
- const a0=sd.a0,a1=sd.a1,c=h?o.x:o.y,w=+o.w||.8;
+ const{a0,a1}=netSide(r,sd),c=h?o.x:o.y,w=+o.w||.8;
  const dL=r3(sg>0?(c-w/2)-a0:a1-(c+w/2)),dR=r3(sg>0?a1-(c+w/2):(c-w/2)-a0);
  return{r,rooms:rs,a0,a1,c,w,sg,dL,dR,other:rs.find(x=>x.id!==r.id)}}
 export function setDist(o,g,which,v){const w=g.w;let c;

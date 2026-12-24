@@ -4,6 +4,7 @@
 import { C, S, esc, fd, lvlName, pd, tasks } from './state';
 import { commit, put } from './save';
 import { measEffect } from './measfx';
+import { netDims } from './thick';
 import { ajouter, aRanger, mFmt, pending, pieces, sansRanger } from './phone';
 import { pl } from './typo';
 
@@ -16,7 +17,7 @@ function mesures() {
   if (!P.length) return '';
   if (!S.mprev || !P.some(({ r, m }) => r.id === S.mprev.rid && m.id === S.mprev.mid)) { S.mprev = { rid: P[0].r.id, mid: P[0].m.id }; requestAnimationFrame(() => import('./plan').then((x) => x.drawPlan())); }
   return `<section class="mrev" aria-label="Mesures relevées sur le chantier"><h3>📏 ${P.length} mesure${P.length > 1 ? 's' : ''} relevée${P.length > 1 ? 's' : ''} sur le chantier</h3>
-   ${P.map(({ r, m }) => { const d = m.v - r[m.k], on = S.mprev.rid === r.id && S.mprev.mid === m.id, e = measEffect(r, m);
+   ${P.map(({ r, m }) => { const d = m.v - netDims(r)[m.k], on = S.mprev.rid === r.id && S.mprev.mid === m.id, e = measEffect(r, m);
     return `<div class="mrw${on ? ' on' : ''}"><p><b>${esc(r.n)} · ${m.k === 'w' ? 'largeur' : 'profondeur'}</b> : ${mFmt(r[m.k])} → <b>${mFmt(m.v)}</b> <span class="mrd">(écart ${d >= 0 ? '+' : '−'}${Math.round(Math.abs(d) * 100)} cm)</span><small>${m.by ? 'par ' + esc(m.by) + ' · ' : ''}${fd(new Date(m.at), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${m.f ? ' · <button class="lnk" data-mphoto="' + esc(m.f.id) + '">photo du mètre</button>' : ''}</small></p>
     ${on && e ? `<div class="mfx"><b>Effet sur le plan</b>${e.bad ? `<p>Impossible d'appliquer automatiquement : ${esc(e.bad)}. Corrigez le plan à la main.</p>` : `<ul>${e.txt.map((t) => `<li>${t}</li>`).join('')}</ul><p class="note">Pointillés orange sur le plan : position des murs si la mesure est appliquée.</p>`}</div>` : `<button class="lnk" data-mprev="${esc(r.id)}|${esc(m.id)}">Voir l'effet sur le plan</button>`}
     ${S.ro ? '' : `<div class="row2"><button class="b s p" data-mapply="${esc(r.id)}|${esc(m.id)}"${e && e.bad ? ' disabled' : ''}>Appliquer au plan</button><button class="b s" data-mign="${esc(r.id)}|${esc(m.id)}">Ignorer</button></div>`}</div>`; }).join('')}

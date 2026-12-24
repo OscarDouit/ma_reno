@@ -8,6 +8,7 @@
      la mesure est proposée sur tablette ou ordinateur, à appliquer ou ignorer).
    - Toute fonction de conception affiche « Ceci se prépare sur un grand écran ».
    Téléphone : plus petit côté de l'écran < 600 px et pointeur tactile ; sortie « Afficher la version complète ». */
+import { netDims } from './thick';
 import { $, C, S, end, esc, eur, fd, fromU, levels, lvlName, meta, pd, roomIn, tasks, toU, uid, unit, ymd } from './state';
 import { DAY, LOTS, STL, TODAY, TYPES } from './ref';
 import { commit, hideToast, put, toast, downloadCopy } from './save';
@@ -334,10 +335,10 @@ function vRoom(id) {
   const r = C.rooms[id];
   if (!r) return '';
   const ici = tasks().filter((t) => (t.rooms || []).includes(id)).sort((a, b) => (secOf(a) === 'done') - (secOf(b) === 'done') || byStart(a, b));
-  const poly = Array.isArray(r.poly) && r.poly.length > 2, ms = (r.meas || []).slice(-3).reverse();
+  const poly = Array.isArray(r.poly) && r.poly.length > 2, N = poly ? null : netDims(r), ms = (r.meas || []).slice(-3).reverse();
   return `<div class="pcard"><p class="kick">${esc(lvlName(r.lvl))} · ${(TYPES[r.type] || TYPES.autre).n}</p><h2>${esc(r.n)}</h2>
-  <p class="note" style="margin-top:0">${(+area(r)).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} m²${poly ? ' · forme libre' : ` · ${mFmt(r.w)} × ${mFmt(r.d)}`}</p>
-  ${poly ? '<p class="note">Pièce de forme libre : ses mesures se reprennent sur grand écran.</p>' : S.ro ? '' : `<p class="plbl">Noter la mesure réelle</p><div class="row2"><button class="b" data-pmeas="w">Largeur · ${mFmt(r.w)}</button><button class="b" data-pmeas="d">Profondeur · ${mFmt(r.d)}</button></div>`}
+  <p class="note" style="margin-top:0">${(+area(r)).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} m²${poly ? ' · forme libre' : ` · ${mFmt(N.w)} × ${mFmt(N.d)}`}</p>
+  ${poly ? '<p class="note">Pièce de forme libre : ses mesures se reprennent sur grand écran.</p>' : S.ro ? '' : `<p class="plbl">Noter la mesure réelle</p><div class="row2"><button class="b" data-pmeas="w">Largeur · ${mFmt(N.w)}</button><button class="b" data-pmeas="d">Profondeur · ${mFmt(N.d)}</button></div>`}
   ${ms.length ? `<p class="plbl">Mesures relevées</p>${ms.map((m) => `<p class="note" style="margin:2px 0">${m.k === 'w' ? 'Largeur' : 'Profondeur'} : ${mFmt(m.plan)} → <b>${mFmt(m.v)}</b> · ${m.st === 'ok' ? 'appliquée' : m.st === 'ign' ? 'ignorée' : 'à revoir sur grand écran'}</p>`).join('')}` : ''}
   ${ici.length ? `<p class="plbl ptici">${ici.length} tâche${ici.length > 1 ? 's' : ''} ici</p>${liste(ici.map((t) => row(t, { when: true, moi: true })))}` : ''}
   ${S.ro && !(r.pics || []).length ? '' : `<p class="plbl">Photos</p><div class="ppics">${(r.pics || []).map(vignette).join('')}
@@ -347,7 +348,7 @@ function vRoom(id) {
 function vMeas(id, k) {
   const r = C.rooms[id];
   if (!r) return '';
-  const plan = k === 'w' ? r.w : r.d;
+  const plan = netDims(r)[k];
   return `<div class="pcard"><p class="kick">${esc(r.n)} · ${k === 'w' ? 'largeur' : 'profondeur'}</p><h2>Noter la mesure réelle</h2>
   <form class="pform" data-pmform data-id="${esc(id)}" data-k="${k}" data-plan="${plan}">
    <div class="pmes"><div><small>Sur le plan (${unit()})</small><b>${toU(plan).toLocaleString('fr-FR')}</b></div><span aria-hidden="true">→</span><label><small>Mesuré (${unit()})</small><input class="f" name="v" inputmode="decimal" placeholder="${toU(plan)}" autocomplete="off" required autofocus></label></div>

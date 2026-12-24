@@ -237,7 +237,7 @@ function finRoom(r,y,H,ops,floor,ceil){const P=netPts(r);if(P.length<3)return;
   const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;if(!inP(mx+n[0]*.03,mz+n[1]*.03))n=[-n[0],-n[1]];
   const A=[a[0]+n[0]*.004,a[1]+n[1]*.004],ax=Math.abs(u[1])<1e-6?'h':Math.abs(u[0])<1e-6?'v':null,line=ax==='h'?a[1]:a[0];
   // baies du côté : intervalles le long du côté (t de 0 à L), allège et linteau gardés
-  const iv=ax?ops.filter(o=>o.dir===ax&&Math.abs((ax==='h'?o.y:o.x)-line)<.2).map(o=>{const c=((ax==='h'?o.x-a[0]:o.y-a[1]))*(ax==='h'?u[0]:u[1]),s0=+o.sill||0;return{s:Math.max(0,c-o.w/2),e:Math.min(L,c+o.w/2),b:s0,top:s0+(+o.h||2),d:Math.min(.5,Math.abs((ax==='h'?o.y:o.x)-line))}}).filter(v=>v.e-v.s>.05).sort((p,q)=>p.s-q.s):[];
+  const iv=ax?ops.filter(o=>o.dir===ax&&Math.abs((ax==='h'?o.y:o.x)-line)<Math.max(.2,(opBand(o)?.T||0)+.01)).map(o=>{const c=((ax==='h'?o.x-a[0]:o.y-a[1]))*(ax==='h'?u[0]:u[1]),s0=+o.sill||0;return{s:Math.max(0,c-o.w/2),e:Math.min(L,c+o.w/2),b:s0,top:s0+(+o.h||2),d:Math.min(.5,Math.abs((ax==='h'?o.y:o.x)-line))}}).filter(v=>v.e-v.s>.05).sort((p,q)=>p.s-q.s):[];
   // quadrilatère orienté vers N (le revêtement n'est rendu que de face : son envers ne fait plus de liseré sur les arêtes)
   const quad=(V,UV,N)=>{const e1=[V[1][0]-V[0][0],V[1][1]-V[0][1],V[1][2]-V[0][2]],e2=[V[2][0]-V[0][0],V[2][1]-V[0][1],V[2][2]-V[0][2]],c=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],ord=c[0]*N[0]+c[1]*N[1]+c[2]*N[2]<0?[0,2,1,0,3,2]:[0,1,2,0,2,3];
    for(const k of ord){pos.push(V[k][0],V[k][1],V[k][2]);uv.push(UV[k][0],UV[k][1])}},NW=[n[0],0,n[1]];
@@ -351,7 +351,7 @@ export function construire(fit){
    // niveau quitté sur le plan : un liseré en bas et en haut de ses façades (audit passe 5, NO11)
    if(l.id===repere3())for(const s of WM.fac){const c=s.o1+.05,mx=s.u[1]*c,mz=-s.u[0]*c,a=[s.a[0]+mx-s.u[0]*c,s.a[1]+mz-s.u[1]*c],b=[s.b[0]+mx+s.u[0]*c,s.b[1]+mz+s.u[1]*c],L=Math.hypot(b[0]-a[0],b[1]-a[1]);
     if(L>.01)for(const h of[y+.06,y+H-.06])slab({a,b,L,n:[0,0]},.1,.12,0,h,mat('#ff5b1f'),s.rid)}
-   for(const s of WM.inner){const e=s.t/2;put3(s.a,s.b,s.u,s.t,0,[[s.a[0]-s.u[0]*e,s.a[1]-s.u[1]*e],[s.b[0]+s.u[0]*e,s.b[1]+s.u[1]*e]],s.rid)}
+   for(const s of WM.inner){const[e,f]=s.e||[s.t/2,s.t/2];put3(s.a,s.b,s.u,s.t,s.sh?s.sh[0]*s.u[1]-s.sh[1]*s.u[0]:0,[[s.a[0]-s.u[0]*e,s.a[1]-s.u[1]*e],[s.b[0]+s.u[0]*f,s.b[1]+s.u[1]*f]],s.rid)}
    for(const p of WM.outer){bb.x0=Math.min(bb.x0,p[0]);bb.z0=Math.min(bb.z0,p[1]);bb.x1=Math.max(bb.x1,p[0]);bb.z1=Math.max(bb.z1,p[1])}}
   walls3(l.id,y,H,cut,xr,tr,capM,wallM,bb,0,onF);if(ghost)walls3(l.id,y,HF,false,xr,tr,capM,ghost[0],bb,H,onF);
   // vue simple d'un niveau coupé : ni ouvertures ni structure ; vue détaillée : tout, à pleine hauteur
