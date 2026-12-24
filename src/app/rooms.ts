@@ -7,7 +7,7 @@ import { commit, del, put, toast } from './save';
 import { C, S, axSides, fromPoly, isPoly, inRoom, r3, rArea, roomsOf, rpts, uid } from './state';
 import { moveSide, wallsOf } from './walls';
 import { freezeShell, pruneShell, roomPts } from './shell';
-import { shellOf, bridges, netDims, netPts, rang, thick, wallModel } from './thick';
+import { shellOf, bridges, netDims, netPts, neuve, thick, wallModel } from './thick';
 import { newCond } from './suppose';
 import { without } from './forme';
 
@@ -59,7 +59,7 @@ export function autoRooms(lid) {
     const [x, y] = labelPt(P);
     if (roomsOf(lid).some(r => inRoom(r, x, y))) continue;
     const id = uid('r');
-    put('rooms', { id, lvl: lid, rk: rang(lid), n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', ...newCond(), ph: newPh(), notes: '', floor: '', ...fromPoly(P) });
+    put('rooms', { id, lvl: lid, ...neuve(lid), n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', ...newCond(), ph: newPh(), notes: '', floor: '', ...fromPoly(P) });
     made++;
   }
   // une façade contre laquelle une pièce vient de se fermer reste le mur porteur qu'elle était, avec son épaisseur : elle ne devient pas une cloison

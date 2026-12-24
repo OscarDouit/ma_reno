@@ -11,6 +11,7 @@ import { steps } from './steps';
 import { RPLAN, planOf, planSet, renderAll } from './panels';
 import { inState } from './phase';
 import { chosen, isSup } from './suppose';
+import { murCommun } from './releve';
 
 const MAIN = ['sejour', 'cuisine', 'chambre', 'sdb', 'wc', 'entree', 'bureau'];
 let cur = null;
@@ -31,9 +32,11 @@ export function askRoom(id, dims = false) {
   p.id = 'rqpop'; p.className = innerWidth > 760 && innerHeight > 600 ? 'rqpop rqcote' : 'rqpop rqbar'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-labelledby', 'rq-t');
   const pill = (k) => `<button type="button" class="rqp" data-rq="${k}" style="--c:${TYPES[k].c}"><i aria-hidden="true"></i>${esc(TYPES[k].n)}</button>`;
   const N = isPoly(r) ? null : netDims(r); // entre les murs : ce que donne le mètre
+  // l'épaisseur du mur partagé avec la voisine, dans la foulée : elle ne change aucune mesure
+  const MC = N && murCommun(r);
   const num = (k, n) => `<label>${n}<span class="uin"><input class="f" data-rqd="${k}" inputmode="decimal" autocomplete="off" value="${toU(N[k])}"><i>${unit()}</i></span></label>`;
   p.innerHTML = `<div class="rqtop"><h3 id="rq-t">Quelle pièce est-ce ?</h3><p class="rqok">✓ ${first ? 'Première pièce tracée' : 'Pièce tracée'} · <span data-rqm>${m2(area(r))}</span></p>
-   ${isPoly(r) ? '' : `<div class="rqd">${num('w', 'Largeur')}<span aria-hidden="true">×</span>${num('d', 'Profondeur')}</div>`}</div>
+   ${isPoly(r) ? '' : `<div class="rqd">${num('w', 'Largeur')}<span aria-hidden="true">×</span>${num('d', 'Profondeur')}</div>${MC ? `<label class="rqmur"><span>Mur avec ${esc(MC.avec.n)}</span><span class="uin"><input class="f" data-rqmur inputmode="decimal" autocomplete="off" value="${toU(MC.t)}"><i>${unit()}</i></span></label>` : ''}`}</div>
    <div class="rqps">${MAIN.map(pill).join('')}<button type="button" class="rqp" data-rqmore aria-expanded="false"><i aria-hidden="true" style="--c:#dcdcdc"></i>Autre…</button></div>
    <div class="rqps rqmore" hidden>${Object.keys(TYPES).filter((k) => !MAIN.includes(k)).map(pill).join('')}</div>
    <div class="rqfin"><label class="rqn"><span>Un autre nom ? (facultatif)</span><input class="f" id="rq-n" maxlength="60" autocomplete="off" placeholder="Chambre d'amis…"></label>
@@ -54,6 +57,12 @@ export function askRoom(id, dims = false) {
   });
   // mesures : appliquées en quittant le champ ; Entrée passe à la suivante, puis au type
   p.addEventListener('change', (e) => {
+    if (e.target.dataset.rqmur !== undefined) {
+      const v = murCommun(C.rooms[cur]), t = v && askLen(e.target, 'Mur', .02, .8), id = cur; if (!v || t === null || Math.abs(t - v.t) < 5e-4) return;
+      import('./releve-placer').then((m) => { if (!C.rooms[id]) return; m.poserMur(v, r3(t)); if (!p.isConnected) return; p.querySelector('[data-rqm]').textContent = m2(area(C.rooms[id])); e.target.defaultValue = toU(t); place(p, C.rooms[id]); })
+        .catch(() => toast('Épaisseur non enregistrée : vérifiez la connexion, puis retapez-la', false));
+      return;
+    }
     const el = e.target, k = el.dataset.rqd, q = C.rooms[cur]; if (!k || !q) return;
     const v = askLen(el, ...ROOM_LEN[k]); if (v === null || Math.abs(v - netDims(q)[k]) < 5e-4) return;
     import('./push').then((m) => {
@@ -63,8 +72,8 @@ export function askRoom(id, dims = false) {
     }).catch(() => toast('Mesure non enregistrée : vérifiez la connexion, puis retapez-la', false));
   });
   p.addEventListener('keydown', (e) => {
-    const k = e.target.dataset.rqd;
-    if (k && e.key === 'Enter') { e.preventDefault(); const n = p.querySelector(k === 'w' ? '[data-rqd=d]' : '[data-rq]'); n.focus(); n.select?.(); }
+    const k = e.target.dataset.rqd || (e.target.dataset.rqmur !== undefined ? 'mur' : '');
+    if (k && e.key === 'Enter') { e.preventDefault(); const n = p.querySelector(k === 'w' ? '[data-rqd=d]' : k === 'd' ? '[data-rqmur]' : '[data-rq]') || p.querySelector('[data-rq]'); n.focus(); n.select?.(); }
     // rien n'a été tapé : Ctrl+Z annule le tracé, comme sur le plan
     if (k && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && e.target.value === e.target.defaultValue) { e.preventDefault(); closeAsk(); undo(); return; }
     if (e.key === 'Escape') { e.preventDefault(); closeAsk(); }

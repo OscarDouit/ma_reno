@@ -1,6 +1,6 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
-import { rang } from './thick';
+import { neuve } from './thick';
 import { newPh } from './phase';
 import { getPdfjs } from '../platform/pdf';
 import { assetLoad } from '../platform/platform';
@@ -151,7 +151,7 @@ export function vCalque(){
  return h}
 
 export function newRoom(g){const id=uid('r'),n=roomsOf(S.lvl).length+1;S.sel=id;S.v={k:'room',id};S.tool='select';
- commit('Pièce créée',()=>put('rooms',{id,lvl:S.lvl,rk:rang(S.lvl),n:'Pièce '+n,type:'autre',...newCond(),notes:'',floor:'',ph:newPh(),...g}));$('#sheet').scrollTop=0;
+ commit('Pièce créée',()=>put('rooms',{id,lvl:S.lvl,...neuve(S.lvl),n:'Pièce '+n,type:'autre',...newCond(),notes:'',floor:'',ph:newPh(),...g}));$('#sheet').scrollTop=0;
  setTimeout(()=>{const i=$('#r-n');if(i){i.focus();i.select()}},60)}
 
 /* ---------- Plan déposé sur la page (audit passe 4, Q38) ---------- */
