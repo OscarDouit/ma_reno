@@ -12,7 +12,7 @@ import type { watch as WatchOf } from './echeances';
 import { newsLines, sinceTxt, type News } from './nouveautes';
 import { fr } from '../app/typo';
 import { lieu, oublierLieu, reprendreIci } from '../app/reprise';
-import { oublier, retenir, retenue } from './destination';
+import { lancement, oublier, retenir, retenue } from './destination';
 
 type House = { id: string; name: string; role: Role };
 const esc = (s: unknown) =>
@@ -153,6 +153,16 @@ export async function start() {
   if (!sb) return choose({ kind: 'local', id: isLocalId(houseParam()) ? houseParam()! : 'local' });
 
   const link = await authLink();
+  // Lancement à l'accueil : la dernière maison se rouvre là où on l'avait laissée (audit passe 5, NT9)
+  if (lancement && !link && !pref.invite && [...new URLSearchParams(location.search).keys()].every((k) => k === 'appareil' || k === 'debug')) {
+    const h = await derniere();
+    if (h) {
+      const url = houseUrl(h.id) + extra(), ou = reprendreIci(h.id);
+      if (ou) return location.replace(url + ou); // l'écran retenu se rend au chargement (reprise.ts)
+      history.replaceState(null, '', url + location.hash);
+      ici = h.id;
+    }
+  }
   // Maison déjà ouverte ici par ce compte : la copie de l'appareil s'affiche tout de suite, la base confirme ensuite (audit passe 4, Q9)
   const known = link || pref.invite ? null : opened()[houseParam() ?? ''];
   if (known && known.email === storedEmail()) {
@@ -176,6 +186,23 @@ export async function start() {
   return afterLogin(session.user.email ?? '');
 }
 
+/** Réglages de l'adresse à garder en ouvrant une maison (?appareil=…). */
+function extra() {
+  const qs = new URLSearchParams(location.search);
+  qs.delete('m');
+  return qs.size ? '&' + qs : '';
+}
+/** Dernière maison ouverte sur cet appareil, si elle y est encore et si elle est à la personne connectée. */
+async function derniere(): Promise<{ id: string; name: string } | null> {
+  const id = pref.house;
+  if (!id) return null;
+  if (isLocalId(id)) {
+    const l = await localHouse(id);
+    return l.length ? { id, name: String(l.find(([k]) => k === `house/${id}/meta/house`)?.[1]?.name || 'Ma maison') } : null;
+  }
+  const k = opened()[id], email = storedEmail();
+  return sb && k && (!email || email === k.email) ? k : null; // session expirée : l'écran de connexion nommera la maison
+}
 /** Lien reçu par e-mail : invitation (accès anticipé) ou mot de passe oublié. Ouvre la session et dit quel écran montrer.
     Accepte le lien conseillé (?token_hash=…&type=…), le lien par défaut de Supabase (#access_token=…&type=invite)
     et le retour du lien « mot de passe oublié » (?reset=1, la session est ouverte par le client). */
@@ -312,7 +339,7 @@ function opened(): Record<string, Opened> {
 function remember(id: string, h: Opened | null) {
   const all = opened();
   if (h) all[id] = { id: h.id, name: h.name, role: h.role, email: h.email, vu: new Date().toISOString() };
-  else delete all[id];
+  else { delete all[id]; if (pref.house === id) pref.house = null; } // le prochain lancement ne la cherche plus
   localStorage.setItem(OPENED, JSON.stringify(all));
 }
 // En quittant la maison : ce que les autres font ensuite sera une nouveauté dans « Mes maisons » (audit passe 4, Q63).
@@ -354,6 +381,7 @@ function open(h: House, email: string) {
   } catch { /* sans gravité */ }
 }
 function openLocal(id = 'local') {
+  pref.house = id;
   oublier();
   hide();
   choose({ kind: 'local', id });
@@ -453,6 +481,7 @@ async function loginScreen(_view: 'login' = 'login', msg = '') {
   $('[data-local]').onclick = () => {
     pref.local = true;
     pref.invite = null;
+    pref.house = null; // ne pas redemander cette connexion au prochain lancement
     oublier();
     homeScreen(null);
   };

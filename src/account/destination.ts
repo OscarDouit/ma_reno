@@ -16,3 +16,14 @@ export function retenue(): Destination | null {
 export function oublier(): void {
   try { localStorage.removeItem(CLE); } catch { /* rien à oublier */ }
 }
+
+/* Lancement (icône, nouvel onglet) ou page suivante du même onglet ? Tant que l'onglet vit, être sur l'accueil est voulu :
+   « Mes maisons », « Précédent », rechargement, déconnexion (audit passe 5, NT9). Lu une seule fois par page. */
+function premierePage(): boolean {
+  try {
+    const vu = sessionStorage.getItem('mareno.onglet');
+    sessionStorage.setItem('mareno.onglet', '1');
+    return !vu && !document.referrer.startsWith(location.origin + '/'); // lien de l'application ouvert dans un nouvel onglet
+  } catch { return false; }
+}
+export const lancement = premierePage();

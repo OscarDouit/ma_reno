@@ -104,3 +104,100 @@ test.describe('NT8 : le mot de passe ne fait pas perdre la maison', () => {
     await expect(c.locator('header nav [aria-current=true]')).toHaveText('Planning');
   });
 });
+
+test.describe('NT9 : la dernière maison au lancement', () => {
+  /** Ouvre la maison, puis ferme l'application : le prochain onglet est un lancement. */
+  async function dejaVenu(base: BaseSimulee, browser: Browser, compte: Compte, options = {}) {
+    const ctx = await base.contexte(browser, compte, options), p = await ctx.newPage();
+    await p.goto(base.url); await expect(p.locator('#bname')).toHaveText(MAISON.nom); await p.waitForTimeout(500);
+    await p.close();
+    return ctx;
+  }
+
+  test('au téléphone, le lancement rouvre la maison ; la flèche mène à « Mes maisons », et y reste', async ({ base, browser }) => {
+    const ctx = await dejaVenu(base, browser, 'proprietaire', telephone), page = await ctx.newPage(), errs = erreurs(page);
+    let pages = 0; page.on('request', (r) => { if (r.isNavigationRequest()) pages++; });
+    await page.goto('/');
+    await expect(page.locator('#bname')).toHaveText(MAISON.nom);
+    expect(params(page).get('m')).toBe(MAISON.id);
+    expect(pages).toBe(1); // sans chargement de plus
+    await page.click('#homeb');
+    await expect(accueil(page)).toBeVisible();
+    await page.reload();
+    await expect(accueil(page)).toBeVisible();
+    expect(errs).toEqual([]);
+  });
+
+  test("sur ordinateur, le lancement rouvre l'écran quitté", async ({ base, browser }) => {
+    const ctx = await base.contexte(browser, 'proprietaire'), p = await ctx.newPage();
+    await p.goto(base.url); await p.click('header nav [data-go=budget]'); await expect(p.locator('#sc .kpis')).toBeVisible();
+    await p.goto('about:blank'); await p.close();
+    const page = await ctx.newPage();
+    await page.goto('/');
+    await expect(page.locator('header nav [aria-current=true]')).toHaveText('Budget');
+    await page.click('#homeb');
+    await expect(accueil(page)).toBeVisible();
+  });
+
+  test('jamais après une déconnexion', async ({ base, browser }) => {
+    const ctx = await dejaVenu(base, browser, 'proprietaire'), page = await ctx.newPage();
+    await page.goto('/?m=' + MAISON.id); await expect(page.locator('#bname')).toHaveText(MAISON.nom);
+    await page.click('#homeb'); await page.click('[data-out]');
+    await expect(page.locator('[data-begin]')).toBeVisible();
+    await page.close();
+    const suite = await ctx.newPage();
+    await suite.goto('/');
+    await expect(suite.locator('[data-begin]')).toBeVisible();
+  });
+
+  test('une maison retirée : un message une fois, puis « Mes maisons », sans boucle', async ({ base, browser }) => {
+    const ctx = await dejaVenu(base, browser, 'artisan');
+    await base.sql('delete from public.members where user_id = $1', [COMPTES.artisan.id]);
+    const page = await ctx.newPage();
+    await page.goto('/');
+    await expect(accueil(page)).toBeVisible();
+    await expect(page.locator('.gmsg')).toBeVisible();
+    await page.close();
+    const suite = await ctx.newPage();
+    await suite.goto('/');
+    await expect(accueil(suite)).toBeVisible();
+    await expect(suite.locator('.gmsg')).toBeHidden();
+  });
+
+  test('un autre compte sur le même appareil arrive sur ses maisons', async ({ base, browser }) => {
+    const ctx = await dejaVenu(base, browser, 'proprietaire'), p = await ctx.newPage();
+    await p.goto('/?m=exemple');
+    await p.evaluate(() => localStorage.removeItem('sb-base-auth-token'));
+    await p.goto('/'); await p.click('[data-signin]'); await connecter(p, 'lecteur');
+    await expect(accueil(p)).toBeVisible();
+    await p.close();
+    const page = await ctx.newPage();
+    await page.goto('/');
+    await expect(accueil(page)).toBeVisible();
+  });
+
+  test('session expirée : la maison est nommée ; « Continuer sans compte » ne la redemande plus', async ({ base, browser }) => {
+    const ctx = await dejaVenu(base, browser, 'proprietaire'), p = await ctx.newPage();
+    await p.goto('/?m=exemple'); await p.evaluate(() => localStorage.removeItem('sb-base-auth-token')); await p.close();
+    const page = await ctx.newPage();
+    await page.goto('/');
+    await expect(page.locator('.banner')).toHaveText(`Connectez-vous pour rouvrir « ${MAISON.nom} ».`);
+    await page.click('[data-local]'); await expect(accueil(page)).toBeVisible(); await page.close();
+    const suite = await ctx.newPage();
+    await suite.goto('/');
+    await expect(accueil(suite)).toBeVisible();
+  });
+
+  test("maison de l'appareil : rouverte si quelque chose y est gardé, sinon le premier écran", async ({ context }) => {
+    const a = await context.newPage();
+    await a.goto('/'); await a.click('[data-begin]'); await a.locator('.how').waitFor(); await a.close();
+    const b = await context.newPage();
+    await b.goto('/'); await expect(accueil(b)).toBeVisible(); // rien n'a été dessiné
+    await b.click('[data-new]'); await b.fill('[name=n]', 'Chez nous'); await b.click('[type=submit]');
+    await expect(b.locator('#bname')).toHaveText('Chez nous'); await b.close();
+    const c = await context.newPage();
+    await c.goto('/');
+    await expect(c.locator('#bname')).toHaveText('Chez nous');
+    expect(params(c).get('m')).toBe('local');
+  });
+});
