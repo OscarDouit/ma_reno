@@ -40,7 +40,7 @@ import { G3, build3, init3, size3, vNet3 } from './scene3d';
 import { $, C, S, UNITS, end, esc, eur, fd, fmtN, isPoly, inRoom, levels, lvlName, m2, meta, mm, pd, rlabel, roomsOf, setUnit, tasks, toU, unit, ust } from './state';
 import { IC, toolsUI } from './tools';
 import { toast, histUi } from './save';
-import { loaderHtml } from './loader';
+import { loaderHtml, navCur } from './loader';
 import { seen, stepsBlock } from './steps';
 import { afterPhoneSheet, duTelephone, phoneSheet, sortieComplete } from './phone';
 import { vBudgetWide, vPlanningWide, widePage, planTitle } from './wide';
@@ -113,7 +113,7 @@ export function vPlanHome(){
  ${start}
  ${rs.length?`${liste(rs.map(r=>`<button data-room="${esc(r.id)}" style="--c:${(TYPES[r.type]||TYPES.autre).c}"><b>${esc(r.n)}</b><small>${esc((TYPES[r.type]||TYPES.autre).n)} · ${m2(area(r))}</small></button>`),'rooms')}
  ${!ro?`<div class="acts acts2" style="margin-top:10px">${act('data-picktool="draw"',HI.room,'#15803d','Tracer une pièce','')}${act('data-dimroom',HI.rect,'#0f766e','Pièce par dimensions','Au clavier · touche A')}${act('data-picktool="wall"',HI.wall,'#7b52d6','Tracer une cloison','')}</div>`:''}`:''}
- ${cl&&!ro&&sh.length?`<div class="facn"><span>${HI.fac}</span><div><b>Façades fixes</b> : supprimer ou redessiner les pièces ne les déplace pas.${rs.length?'<br><button class="lnk" data-shclear>Les faire suivre aux pièces</button>':''}</div></div>`:''}
+ ${cl&&!ro&&sh.length?`<div class="facn"><span>${HI.fac}</span><div><b>Façades fixes</b> : supprimer ou redessiner les pièces ne les déplace pas.${rs.length?'<br><button class="lnk" data-shclear>Les faire suivre aux pièces</button>':'<br><button class="lnk" data-shclear>Supprimer ces façades (aucune pièce dedans)</button>'}</div></div>`:''}
  <h3>La maison</h3>
  <div class="acts">${act('data-go="fiche"',HI.home,'#3b6fd8','Fiche de la maison',pl(L.length,'niveau')+', '+pl(Object.keys(C.rooms).length,'pièce'))}${act('data-calque',HI.img,'#0e8f8f',cl&&cl.bg?'Plan de fond':'Importer un plan','Une photo ou un PDF à décalquer')}${act('data-gopdf',HI.pdf,'#d8322a','Plans en PDF','Cotés, à l\'échelle, prêts à imprimer',' wide')}</div>
  ${none?'':facBlock()}
@@ -320,7 +320,7 @@ function drawSheet(){
  const cur=section(v);if(v.k==='room')V.piece=v.id;
  // « Chantier » arrive avec la première tâche (audit passe 5, NO8)
  document.querySelector('header nav [data-go=chantier]').hidden=!tasks().length&&cur!=='chantier';
- document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===cur));
+ navCur(cur);
  $('#bname').textContent=meta().name||'Ma maison';
  afterPhoneSheet();
 }

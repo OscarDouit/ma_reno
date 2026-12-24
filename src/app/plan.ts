@@ -29,7 +29,7 @@ import { V } from './vars';
 import { askRoom } from './roomask';
 import { measPrevSvg } from './measfx';
 import { newCond } from './suppose';
-import { followMap, followOpens, followTxt } from './follow';
+import { followMap, followOpens, followTxt, putWalls } from './follow';
 import { askOverlap, overlapSvg, overlaps, slideOut, snapOut } from './overlap';
 import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideSvg, sideDragMove, sideDragEnd, wallSide } from './walls';
 
@@ -247,7 +247,7 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=nu
     S.sel=id;S.v={k:'room',id};held(()=>commit('',()=>put('rooms',R)));askRoom(id)};
    const r={...d.r,ph:newPh()};delete r.id;
    if(overlaps({...r,id:'_new'}).length){V.ovPend={...r,id:'_new'};askOverlap({...r,id:'_new'},q=>{V.ovPend=null;const z={...q};delete z.id;make(z)},()=>{V.ovPend=null;drawPlan()});drawPlan()}else make(r)}else{drawPlan();if(d.r.w||d.r.d)toast(`Trop petit pour une pièce : glissez sur au moins ${toU(.5)} ${unit()} de chaque côté`,false)}}
- else{const ch=['x','y','w','d'].some(k=>d.r[k]!==d.o[k]);if(ch&&C.rooms[d.id]){const r={...C.rooms[d.id],x:d.r.x,y:d.r.y,w:d.r.w,d:d.r.d},ask=!r.okOver&&overlaps(r).length>0;{const n=d.mode==='move'?'Pièce déplacée':'Pièce redimensionnée',f=followOpens(C.rooms[d.id],r);if(ask)d.f={r0:C.rooms[d.id],all:{...C.openings}};commit(ask?'':n+followTxt(f),()=>{put('rooms',r);f.ops.forEach(o=>put('openings',o))},{label:n})}if(ask)askMoved(r,d.mode,d.f)}else renderAll()}}
+ else{const ch=['x','y','w','d'].some(k=>d.r[k]!==d.o[k]);if(ch&&C.rooms[d.id]){const r={...C.rooms[d.id],x:d.r.x,y:d.r.y,w:d.r.w,d:d.r.d},ask=!r.okOver&&overlaps(r).length>0;{const n=d.mode==='move'?'Pièce déplacée':'Pièce redimensionnée',f=followOpens(C.rooms[d.id],r);if(ask)d.f={r0:C.rooms[d.id],all:{...C.openings}};commit(ask?'':n+followTxt(f),()=>{putWalls(C.rooms[d.id],r);put('rooms',r);f.ops.forEach(o=>put('openings',o))},{label:n})}if(ask)askMoved(r,d.mode,d.f)}else renderAll()}}
 /** Le doigt est-il sur l'élément déjà sélectionné (ou sur une de ses poignées) ? Même ordre de priorité que `press`. */
 function isHeld(e,p){const t=e.target,on=(sel,k,id)=>{const x=t.closest(sel);return x&&x.dataset[k]===id};
  if(S.mpick)return false;if(t.closest('[data-h],[data-ih],[data-wh]'))return true;

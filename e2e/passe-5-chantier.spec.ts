@@ -1,4 +1,4 @@
-import type { Browser, Page } from '@playwright/test';
+import { devices, type Browser, type Page } from '@playwright/test';
 import { test, expect, MAISON, type Compte } from './base-simulee';
 import { contraste, erreurs } from './outils';
 
@@ -121,4 +121,15 @@ test('NO8 : une tâche qui devait commencer le dit, comme au téléphone (NT13)'
   const L = page1(page).locator('.wcard').first(), h = L.locator('h3', { hasText: 'Devait commencer' });
   await expect(h).toBeVisible(); await expect(h.locator('+ *')).toContainText('Électricité du séjour');
   expect(errs).toEqual([]);
+});
+
+test('NO8 : version complète sur un téléphone, avec un onglet de plus l\'onglet allumé reste visible en entier', async ({ browser }) => {
+  const { defaultBrowserType: _, ...tel } = devices['iPhone 13'], page = await (await browser.newContext({ ...tel, locale: 'fr-FR' })).newPage();
+  await page.goto('/?m=exemple&appareil=complet'); await expect(tab(page)).toBeVisible();
+  // clic envoyé à l'onglet lui-même : seule sa place ensuite compte, pas un défilement fait par le test
+  for (const k of ['dossier', 'planning', 'chantier', 'budget', 'plan']) {
+    await page.locator(`header nav [data-go=${k}]`).evaluate((b) => (b as HTMLElement).click());
+    await expect(allume(page)).toHaveAttribute('data-go', k);
+    await expect.poll(() => allume(page).evaluate((b) => { const B = b.getBoundingClientRect(), N = b.parentElement!.getBoundingClientRect(); return B.left >= N.left - 1 && B.right <= N.right + 1; }), { message: k }).toBe(true);
+  }
 });

@@ -6,7 +6,7 @@ import { onWall, opens } from './openings';
 import { commit, del, put, toast } from './save';
 import { C, S, fromPoly, inRoom, r3, rArea, roomsOf, rpts, uid } from './state';
 import { wallsOf } from './walls';
-import { freezeShell } from './shell';
+import { freezeShell, pruneShell, roomPts } from './shell';
 import { shellOf } from './thick';
 import { newCond } from './suppose';
 
@@ -105,11 +105,13 @@ export function delRoom(id) {
   S.sel = null; S.v = { k: 'home' };
   if (keepAsDemol(r)) { commit('Pièce à démolir (en jaune)', () => put('rooms', { ...r, ph: 'demol' })); return }
   commit((n > 0 ? `Pièce et ${n > 1 ? n + ' murs' : 'son mur'} supprimés` : 'Pièce supprimée') + (cut.length ? ' · murs voisins raccourcis' : ''), () => {
-    freezeShell(r.lvl); // la façade reste où elle est
+    const at = roomPts([id]);
+    freezeShell(r.lvl, [id]); // la façade reste où elle est (sauf pour la dernière pièce du niveau)
     for (const o of orphanOps(r.lvl, [id])) del('openings', o.id);
     del('rooms', id);
     for (const w of gone) del('walls', w.id);
     const used = new Set();
     for (const w of cut) { const nid = used.has(w.id) ? uid('w') : w.id; used.add(w.id); put('walls', { ...w, id: nid }) }
+    pruneShell(r.lvl, at); // une pièce isolée part avec sa façade
   });
 }
