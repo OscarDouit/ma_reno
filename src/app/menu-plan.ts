@@ -63,15 +63,17 @@ function mesurer() {
 }
 const modeles = (t, cur, attr) => Object.entries(OK).filter(([, x]) => x.t === t).map(([k, x]) => li(`${attr}="${k}"`, logo(k), esc(x.n), cur === k)).join('');
 const cotesDe = (r) => `<div class="fg fm-f">${champ('Largeur', `min="${toU(.5)}" data-rf="w" aria-label="Largeur"`, toU(r.w))}${champ('Profondeur', `min="${toU(.5)}" data-rf="d" aria-label="Profondeur"`, toU(r.d))}</div>`;
+const nomDe = (r) => `<label class="fm-nom">Nom<input class="f" id="r-n" data-rf="n" value="${esc(r.n)}" aria-label="Nom de la pièce"></label>`;
+const poserDe = (r) => r.type === 'exterieur' ? '' : plier('poser', logo('porte'), 'Porte ou fenêtre', li('data-picktool="door"', logo('porte'), 'Poser une porte') + li('data-picktool="win"', logo('fenetre'), 'Poser une fenêtre') + li('data-kbpose="door"', logo('porteDim'), 'Porte par dimensions') + li('data-kbpose="win"', logo('fenetreDim'), 'Fenêtre par dimensions'));
 function outil() {
   const t = S.tool;
   if (t === 'metre' || t === 'cote') return S.ro && t === 'cote' ? null : mesurer();
   if (S.ro) return null;
   if (t === 'wall' || t === 'struct') return murs();
   if (t === 'draw') {
-    // on enchaîne les pièces : seulement les mesures de la dernière, pour laisser la place de dessiner la suivante
-    const r = S.v.k === 'room' && C.rooms[S.v.id];
-    return { t: r ? esc(r.n) : 'Pièce', logo: tuile(r && TYPES[r.type] ? r.type : 'autre'), h: (r && !isPoly(r) ? cotesDe(r) : '') + li('data-dimroom', logo('dimensions'), r ? 'Pièce suivante par dimensions' : 'Taper ses dimensions') };
+    // on enchaîne les pièces : l'essentiel sur la dernière, pour laisser la place de dessiner la suivante ; rien tant que la barre d'après tracé (#rqpop) le demande
+    const r = !$('#rqpop') && S.v.k === 'room' && C.rooms[S.v.id];
+    return { t: r ? esc(r.n) : 'Pièce', logo: tuile(r && TYPES[r.type] ? r.type : 'autre'), h: (r ? (isPoly(r) ? '' : cotesDe(r)) + nomDe(r) + poserDe(r) : '') + li('data-dimroom', logo('dimensions'), r ? 'Pièce suivante par dimensions' : 'Taper ses dimensions') };
   }
   if (t !== 'door' && t !== 'win') return null;
   const k = t === 'door' ? S.lastDoor : S.lastWin;
@@ -98,11 +100,11 @@ function piece(r) {
     (ov.length ? `<div class="banner ovwarn" role="alert"><b>Chevauche ${esc([...new Set(ov.map((z) => z.o.n))].join(', '))}</b> : la surface et le dossier comptent deux fois la zone commune.${col ? li(`data-ovfix="${esc(r.id)}"`, logo('gauche'), `Coller contre ${esc(ov[0].o.n)}`) : ''}${li(`data-ovkeep="${esc(r.id)}"`, logo('voir'), "C'est voulu (mezzanine…)")}</div>` : '')
     + (isPoly(r) ? note(`Forme libre, ${m2(area(r))}. Glissez-la pour la déplacer.`) + li(`data-rrect="${esc(r.id)}"`, logo('rectangle'), 'Redevenir un rectangle')
       : cotesDe(r))
-    + `<label class="fm-nom">Nom<input class="f" id="r-n" data-rf="n" value="${esc(r.n)}" aria-label="Nom de la pièce"></label>`
+    + nomDe(r)
     + plier('usage', tuile(T), `Type : ${esc(TYPES[T].n.toLowerCase())}`, Object.entries(TYPES).map(([k, t]) => li(`data-fset="rf:type:${k}"`, tuile(k), esc(t.n), k === T)).join(''))
     + (h ? plier('hauteur', logo('hauteur'), 'Hauteur et plafond', h) : '')
     + plier('position', logo('position'), 'Position sur le plan', note("Du coin haut gauche de la pièce à l'origine du plan.") + champs(champ('Depuis la gauche', 'data-rf="x"', toU(r.x)), champ('Depuis le haut', 'data-rf="y"', toU(r.y))))
-    + (S.ro ? '' : (ext ? '' : plier('poser', logo('porte'), 'Porte ou fenêtre', li('data-picktool="door"', logo('porte'), 'Poser une porte') + li('data-picktool="win"', logo('fenetre'), 'Poser une fenêtre') + li('data-kbpose="door"', logo('porteDim'), 'Porte par dimensions') + li('data-kbpose="win"', logo('fenetreDim'), 'Fenêtre par dimensions')))
+    + (S.ro ? '' : poserDe(r)
       + plier('accoler', logo('autre'), 'Accoler une pièce', [['w', 'gauche', 'À gauche', 'Accoler à gauche'], ['n', 'haut', 'Au-dessus', 'Accoler au-dessus'], ['s', 'bas', 'En dessous', 'Accoler en dessous'], ['e', 'droite', 'À droite', 'Accoler à droite']].map(([k, d, n, a]) => li(`data-adj="${k}" aria-label="${a}"`, logo(d), n)).join(''))
       + (M.length === 1 ? li(`data-rmerge="${esc(M[0].id)}" title="Les deux ne font plus qu'une. « ${esc(r.n)} » garde son nom."`, logo('reunir'), `Fusionner avec ${esc(M[0].n || 'la pièce voisine')}`)
         : M.length ? plier('reunir', logo('reunir'), 'Fusionner', M.map((o) => li(`data-rmerge="${esc(o.id)}"`, tuile(o.type), esc(o.n || 'Pièce'))).join('') + note(`Les deux ne font plus qu'une. « ${esc(r.n)} » garde son nom.`)) : ''))

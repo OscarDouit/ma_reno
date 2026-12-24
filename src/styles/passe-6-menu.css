@@ -31,7 +31,7 @@
 .fmenu .fm-f{margin:2px 0 8px;gap:8px 10px;padding:0 4px}
 .fmenu label{font-size:13px}
 .fmenu input.f,.fmenu button.sx.f{min-height:40px;padding-top:4px;padding-bottom:4px;font-size:15.5px;font-weight:650}
-.fmenu .uin input.f{padding-right:34px}.fmenu .uin>i{right:10px;font-size:13px}
+.fmenu .uin input.f{padding-right:34px}.fmenu input.f::placeholder{font-size:13px;font-weight:500}.fmenu .uin>i{right:10px;font-size:13px}
 .fm-nom,.fm-len{display:grid;gap:4px;margin:2px 0 8px;padding:0 4px;font-weight:600;color:var(--mute)}
 .fmenu .note{margin:2px 4px 8px;font-size:13px;line-height:1.35}
 .fm-aide{display:flex;align-items:center;gap:6px;margin:8px 4px 0;font-size:13px;color:var(--mute)}
