@@ -246,6 +246,6 @@ export async function POST(req: Request) {
     if (a !== 'sent') return json({ code: 'error', message: "e-mail d'accès : " + a }, 500);
     await wait(2500); // que « Rejoindre la maison » arrive bien après
   }
-  const mail = await send(email, joinMail({ site, house, name: h?.name ?? 'Ma maison', from, email: me.email ?? '', role: role as Role, isNew: invited }));
+  const mail = await send(email, joinMail({ site, house, name: h?.name ?? 'Ma maison', from, email: me.email ?? '', to: email, role: role as Role, isNew: invited }));
   return json({ ok: true, invited, mail: mail === 'sent' || mail === 'off' ? mail : 'error', mail_error: mail === 'sent' || mail === 'off' ? undefined : mail });
 }

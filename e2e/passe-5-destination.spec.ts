@@ -176,6 +176,23 @@ test.describe('NT9 : la dernière maison au lancement', () => {
     await expect(accueil(page)).toBeVisible();
   });
 
+  test('« Changer de compte » ouvre la maison du lien, au même écran, et non la dernière maison', async ({ base, browser }) => {
+    await base.creerCompte('paul@exemple.fr', '10000000-0000-4000-8000-000000000009');
+    await base.sql('insert into public.houses (id, name, created_by) values ($1, $2, $3)', [AUTRE, 'Atelier', '10000000-0000-4000-8000-000000000009']);
+    const ctx = await base.contexte(browser, null), p = await ctx.newPage();
+    await p.goto('/?m=' + AUTRE); await p.fill('[name=email]', 'paul@exemple.fr'); await p.fill('[name=pw]', MOT_DE_PASSE); await p.keyboard.press('Enter');
+    await expect(p.locator('#bname')).toHaveText('Atelier'); await p.close();
+    const page = await ctx.newPage(); // lancement par le lien d'un e-mail destiné à un autre compte
+    await page.goto(base.url + '#planning');
+    await expect(page.getByRole('heading', { name: "Ce compte n'a pas accès à cette maison" })).toBeVisible();
+    await page.click('[data-switch]');
+    await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible();
+    await connecter(page, 'lecteur');
+    await expect(page.locator('#bname')).toHaveText(MAISON.nom);
+    expect(new URL(page.url()).hash).toBe('#planning');
+    await expect(page.locator('header nav [aria-current=true]')).toHaveText('Planning');
+  });
+
   test('session expirée : la maison est nommée ; « Continuer sans compte » ne la redemande plus', async ({ base, browser }) => {
     const ctx = await dejaVenu(base, browser, 'proprietaire'), p = await ctx.newPage();
     await p.goto('/?m=exemple'); await p.evaluate(() => localStorage.removeItem('sb-base-auth-token')); await p.close();

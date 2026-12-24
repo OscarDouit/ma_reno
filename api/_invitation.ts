@@ -5,8 +5,8 @@ import { fr, frHtml } from '../src/app/typo.js';
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** E-mail « Rejoindre la maison », aux couleurs des e-mails d'invitation (docs/emails). */
-export function joinMail(o: { site: string; house: string; name: string; from: string; email: string; role: Role; isNew: boolean }) {
+/** E-mail « Rejoindre la maison », aux couleurs des e-mails d'invitation (docs/emails). `email` : qui invite ; `to` : qui est invité. */
+export function joinMail(o: { site: string; house: string; name: string; from: string; email: string; to: string; role: Role; isNew: boolean }) {
   const url = `${o.site}/?m=${encodeURIComponent(o.house)}`, F = 'font-family:Helvetica,Arial,sans-serif;';
   const role = ROLES[o.role], who = o.email && o.email !== o.from ? `${o.from} (${o.email})` : o.from;
   const why = `Vous recevez cet e-mail parce que ${who} a saisi votre adresse. Si vous ne connaissez pas cette personne, ignorez ce message.`;
@@ -22,6 +22,7 @@ export function joinMail(o: { site: string; house: string; name: string; from: s
    <p style="margin:0 0 6px 0;font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#61646d;">Invitation</p>
    <h1 style="margin:0 0 10px 0;font-size:26px;line-height:1.2;font-weight:800;color:#16171b;">${esc(o.from)} vous invite sur «&nbsp;${esc(o.name)}&nbsp;»</h1>
    <p style="margin:0;font-size:16px;line-height:1.55;color:#3d4048;">Ma Réno sert à suivre les travaux d'une maison. Votre rôle : <b style="color:#16171b;">${esc(role.n)}</b>. ${esc(role.vous)}</p>
+   <p style="margin:12px 0 0 0;font-size:16px;line-height:1.55;color:#3d4048;">Cette invitation est pour le compte <b style="color:#16171b;">${esc(o.to)}</b> : connectez-vous avec cette adresse.</p>
   </td></tr>
   ${o.isNew ? `<tr><td style="padding:20px 36px 0 36px;${F}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:#fff6d6;border-radius:10px;padding:14px 16px;font-size:14px;line-height:1.5;color:#3d4048;">
    <b style="color:#16171b;">Première fois sur Ma Réno ?</b> Vous recevez aussi l'e-mail « Votre accès à Ma Réno » : commencez par lui pour choisir votre mot de passe. La maison sera déjà dans votre compte.</td></tr></table></td></tr>` : ''}
@@ -32,7 +33,7 @@ export function joinMail(o: { site: string; house: string; name: string; from: s
  </table></td></tr>
  <tr><td style="padding:20px 8px 0 8px;${F}font-size:12px;line-height:1.5;color:#8a8d95;text-align:center;">${esc(why)}<br>Ma Réno · le suivi des travaux de votre maison</td></tr>
 </table></td></tr></table></body></html>`;
-  const text = `${o.from} vous invite sur « ${o.name} ».\n\nMa Réno sert à suivre les travaux d'une maison. Votre rôle : ${role.n}. ${role.vous}\n\n`
+  const text = `${o.from} vous invite sur « ${o.name} ».\n\nMa Réno sert à suivre les travaux d'une maison. Votre rôle : ${role.n}. ${role.vous}\n\nCette invitation est pour le compte ${o.to} : connectez-vous avec cette adresse.\n\n`
     + (o.isNew ? `Première fois sur Ma Réno ? Commencez par l'e-mail « Votre accès à Ma Réno » pour choisir votre mot de passe.\n\n` : '')
     + `Ouvrir la maison : ${url}\n\n${why}\n`;
   return { subject: fr(`${o.from} vous invite sur la maison « ${o.name} »`), html: frHtml(html), text: fr(text) };
