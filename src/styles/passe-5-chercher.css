@@ -5,7 +5,7 @@
 /* la place prise par la loupe vient du nom de la maison, jamais des onglets */
 @media(min-width:861px){header nav{flex:none}header .brand{min-width:0;flex:0 1 auto}}
 @media(min-width:561px) and (max-width:620px){body:not(.bas):not(.phone) header .brand{display:none}}
-body.phone .hcher{width:44px;height:44px;padding:0;margin-left:auto}body.phone .hcher span{display:none}
+body.phone .hcher{width:48px;height:48px;padding:0;margin-left:auto}body.phone .hcher span{display:none}
 
 .rech{position:fixed;inset:0 0 auto;margin:min(12vh,96px) auto 0;width:min(640px,calc(100vw - 24px));max-width:none;max-height:min(620px,calc(100dvh - min(12vh,96px) - 16px));padding:0;box-sizing:border-box;flex-direction:column;overflow:hidden;border:1.5px solid var(--ink);border-radius:18px;background:var(--paper);color:var(--ink)}
 .rech[open]{display:flex}
