@@ -1,7 +1,8 @@
 // Terrain : géométrie du plan de masse (sans réseau).
 import { beforeEach, describe, expect, it } from 'vitest';
 import { C } from '../src/app/state';
-import { houseOnSite, limitDims, setLimitDist, mainAngle, proj, segSeg, selEdges, unionArea } from '../src/app/site';
+import { houseOnSite, limitDims, mainAngle, proj, segSeg, selEdges, unionArea } from '../src/app/site';
+import { setLimitDist } from '../src/app/site-fiche';
 
 const sq = (x: number, y: number, w: number, h: number) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
 const flat = (P: number[][]) => P.flat();

@@ -30,6 +30,7 @@ import './styles/passe-5-chantier.css';
 import './styles/passe-5-retrouver.css';
 import './styles/passe-5-chercher.css';
 import './styles/passe-5-appareils.css';
+import './styles/passe-6-plan.css';
 import { setAssetListener } from './platform/platform';
 import { start } from './account/gate';
 import { garderOutils } from './app/outils-pdf';
@@ -60,7 +61,6 @@ import * as items from './app/items';
 import * as struct from './app/struct';
 import * as rules from './app/rules';
 import * as rooms from './app/rooms';
-import * as site from './app/site';
 import * as qty from './app/qty';
 import * as pay from './app/pay';
 import * as guides from './app/guides';
@@ -79,7 +79,7 @@ import * as finish from './app/finish';
 import * as walk from './app/walk';
 
 setAssetListener(() => save.schedule());
-for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, site, qty, pay, guides, select, phase, display, wf, sx, dossierVue, menuis, photos, facade, finish, walk, hint, roofui, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
+for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, qty, pay, guides, select, phase, display, wf, sx, dossierVue, menuis, photos, facade, finish, walk, hint, roofui, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
 start();
 
 // Application installable et utilisable hors ligne (service worker généré au build).

@@ -23,15 +23,15 @@ import { chargee, inRooms, wallChoices } from './kbpose';
 const r3 = (n) => Math.round(n * 1000) / 1000;
 const SIDES = [['droite', 'à droite de'], ['dessous', 'en dessous de'], ['gauche', 'à gauche de'], ['dessus', 'au-dessus de']];
 
-/** Rectangle de la nouvelle pièce, collé au côté choisi d'une pièce voisine (ou à droite de l'ensemble). */
-export function placeRect(w, d, near, side, lvl = S.lvl) {
+/** Rectangle de la nouvelle pièce, collé au côté choisi d'une pièce voisine (ou à droite de l'ensemble). `fin` : alignée en bas (ou à droite) de la voisine, au lieu du haut (T12). */
+export function placeRect(w, d, near, side, fin = false, lvl = S.lvl) {
   const rs = roomsOf(lvl);
   const q = near && C.rooms[near];
   if (q) {
-    if (side === 'droite') return { x: r3(q.x + q.w), y: q.y, w, d };
-    if (side === 'gauche') return { x: r3(q.x - w), y: q.y, w, d };
-    if (side === 'dessous') return { x: q.x, y: r3(q.y + q.d), w, d };
-    return { x: q.x, y: r3(q.y - d), w, d };
+    if (side === 'droite') return { x: r3(q.x + q.w), y: fin ? r3(q.y + q.d - d) : q.y, w, d };
+    if (side === 'gauche') return { x: r3(q.x - w), y: fin ? r3(q.y + q.d - d) : q.y, w, d };
+    if (side === 'dessous') return { x: fin ? r3(q.x + q.w - w) : q.x, y: r3(q.y + q.d), w, d };
+    return { x: fin ? r3(q.x + q.w - w) : q.x, y: r3(q.y - d), w, d };
   }
   if (!rs.length) return { x: 0, y: 0, w, d };
   const x1 = Math.max(...rs.map((r) => r.x + r.w)), y0 = Math.min(...rs.map((r) => r.y));
@@ -103,11 +103,14 @@ export function openDim() {
     title: 'Ajouter une pièce par ses dimensions', ok: 'Ajouter la pièce',
     fields: `${lenField('w', 'Largeur', toU(4))}${lenField('d', 'Profondeur', toU(3.5))}
     ${rs.length ? `<label>Où ?<select class="f" name="s">${SIDES.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
-    <label>Pièce voisine<select class="f" name="n">${roomOpts(rs, last.id)}</select></label>` : '<p class="note full">Les pièces suivantes se colleront à celle-ci, du côté que vous choisirez.</p>'}`,
+    <label>Pièce voisine<select class="f" name="n">${roomOpts(rs, last.id)}</select></label>
+    <label>Aligner avec elle<select class="f" name="al"><option value="">en haut</option><option value="1"${S.dimFin ? ' selected' : ''}>en bas</option></select></label>` : '<p class="note full">Les pièces suivantes se colleront à celle-ci, du côté que vous choisirez.</p>'}`,
+    // l'alignement se dit dans le sens de la voisine, et reste choisi pour les pièces suivantes
+    init: (f) => { if (!f.s) return; const say = () => [...f.al.options].forEach((o, i) => { o.textContent = (/^dess/.test(f.s.value) ? ['à gauche', 'à droite'] : ['en haut', 'en bas'])[i]; }); say(); f.s.onchange = say; f.al.onchange = () => { S.dimFin = !!f.al.value; }; },
     submit: (f, bad) => {
       const w = readLen(f.w, 'Largeur', .5, 50, bad); if (w == null) return false;
       const d = readLen(f.d, 'Profondeur', .5, 50, bad); if (d == null) return false;
-      let r = { ...placeRect(w, d, f.n?.value, f.s?.value), id: '_new' };
+      let r = { ...placeRect(w, d, f.n?.value, f.s?.value, !!f.al?.value), id: '_new' };
       if (overlaps(r).length) { const s = snapOut(r); if (s && !overlaps({ ...s, id: '_new' }).length) r = { ...s, id: '_new' }; else return bad(f.s, 'À cet endroit, la pièce chevaucherait une autre pièce : choisissez un autre côté ou une autre voisine.'); }
       return () => {
         const id = uid('r'), n = roomsOf(S.lvl).length + 1;
