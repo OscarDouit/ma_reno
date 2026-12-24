@@ -612,12 +612,16 @@ export function initPhone() {
     if (d.pmore !== undefined) { const m = b.closest('form').querySelector('.rqmore'); m.hidden = !m.hidden; return; }
     if (d.ppic) { assetLoad('/_blob/' + d.ppic).then((u) => window.open(u, '_blank')).catch(() => toast('La photo ne s\'ouvre pas. Vérifiez votre connexion, puis réessayez.', false)); }
   });
-  document.addEventListener('change', (e) => {
-    const f = e.target.closest?.('.pfile input');
-    if (!f) return;
+  const fichierChoisi = (f) => {
     ticketName(f);
     if (f.form?.matches('[data-ppform]')) fiche.saisir('f', f.files?.length ? f.files : undefined);
     if (f.form?.matches('[data-pexpform]')) { ticket = f.files?.length ? f.files : null; saveDraft(f.form); }
+  };
+  document.addEventListener('change', (e) => { const f = e.target.closest?.('.pfile input'); if (f) fichierChoisi(f); });
+  // le panneau a pu se redessiner pendant que l'appareil photo était ouvert : la photo va au nouveau formulaire
+  document.addEventListener('click', (e) => {
+    const f = e.target.closest?.('.pfile input');
+    if (f) f.onchange = () => { if (!f.isConnected) { fichierChoisi(f); ticketBack(); fiche?.corrBack(); } };
   });
   document.addEventListener('click', (e) => {
     const s = e.target.closest?.('[data-psolde]');
