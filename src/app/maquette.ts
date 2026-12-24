@@ -13,7 +13,7 @@ import { calm } from './plan';
 import { PK, ROT, pBack, pCalc, pNear, pdevs, plive } from './plomb';
 import { $, C, S, elevs, inRoom, isPoly, levels, rlabel, roomsOf, rpts, rroom, rsides } from './state';
 import { segDist } from './geom';
-import { netPts, opBand, freeShift, wallModel, wallShift } from './thick';
+import { netPts, opBand, freeShift, wallEnds, wallModel, wallShift } from './thick';
 import { finMat, finNow } from './finish';
 import { ceilAt } from './elev';
 import { facNow, facTex } from './facade';
@@ -43,8 +43,8 @@ function walls3(lid,y,H,cut,xr,tr,capM,wallM,bb,h0=0,skip=null){
   const ux=(w.b[0]-w.a[0])/L,uy=(w.b[1]-w.a[1])/L,ang=-Math.atan2(uy,ux);
   const piece=(t0,t1,y0,y1)=>{y0=Math.max(y0,h0);if(t1-t0<.005||y1-y0<.005)return;const c=(t0+t1)/2;DUM.rotation.set(0,ang,0);DUM.scale.set(t1-t0,y1-y0,T);DUM.position.set(w.a[0]+ux*c,y+(y0+y1)/2,w.a[1]+uy*c);ibAdd(UBOX,M,null,null,true)};
   if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UBOX.userData.keep=1}
-  let cur=-T/2;for(const o of xr?[]:wallOpens(w0)){piece(cur,o.t0,0,H);piece(o.t0,o.t1,0,Math.min(H,o.sill));piece(o.t0,o.t1,Math.min(H,o.sill+o.h),H);cur=Math.max(cur,o.t1)}
-  piece(cur,L+T/2,0,H);
+  const[ea,eb]=wallEnds(w0,sh,lid).map(e=>e.x);let cur=-ea;for(const o of xr?[]:wallOpens(w0)){piece(cur,o.t0,0,H);piece(o.t0,o.t1,0,Math.min(H,o.sill));piece(o.t0,o.t1,Math.min(H,o.sill+o.h),H);cur=Math.max(cur,o.t1)}
+  piece(cur,L+eb,0,H);
   for(const p of[w.a,w.b]){bb.x0=Math.min(bb.x0,p[0]);bb.z0=Math.min(bb.z0,p[1]);bb.x1=Math.max(bb.x1,p[0]);bb.z1=Math.max(bb.z1,p[1])}bb.y0=Math.min(bb.y0,y);bb.y1=Math.max(bb.y1,y+H)}}
 
 const DIM={transparent:true,opacity:.07,depthWrite:false};

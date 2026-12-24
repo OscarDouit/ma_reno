@@ -11,7 +11,7 @@ import { NET } from './plomb';
 import { OCOL, OGLZ, OK, OMAT, OSHUT, defCol, opGeo, opWhere, pushLeft, wallSide as cote } from './openings';
 import { PMAT, PROF, SK, beamLen, beamW, beamWall, isStruct, onBearing, structName } from './struct';
 import { stairOf } from './items';
-import { WT, mergeBtn, mursDesPieces, setWallT, sideKind, voisinesDe, wallSide, wallT, wlen } from './walls';
+import { WT, flipSide, mergeBtn, mursDesPieces, setWallT, sideKind, voisinesDe, wallSide, wallT, wlen } from './walls';
 import { beamBtns, beamOverOf, issueBox, openWarn } from './rules';
 import { opPh, pillL } from './phase';
 import { area } from './derive';
@@ -45,15 +45,18 @@ const champ = (nom, attrs, v, u = unit()) => `<label>${nom}<span class="uin"><in
 const champs = (...L) => `<div class="fg fm-f">${L.join('')}</div>`;
 const note = (t) => `<p class="note">${t}</p>`;
 const suppr = (attrs, nom) => li(attrs, logo('supprimer'), nom);
+/** Une valeur sur la même ligne que les choix : logo, nom aligné, petite case à droite. */
+const ligne = (dessin, nom, attrs, titre) => `<label class="fm-v" title="${titre}"><i class="fm-lo" aria-hidden="true">${dessin}</i><span>${nom}</span><span class="uin"><input class="f" ${attrs}><i>${unit()}</i></span></label>`;
 /** Longueur tapée pendant un tracé. */
-const longueur = (attr, nom, v, ex) => `<label class="fm-len" title="${v}">${nom}<span class="uin"><input class="f" ${attr} type="text" inputmode="decimal" enterkeyhint="done" placeholder="${String(toU(ex)).replace('.', ',')}" autocomplete="off"><i>${unit()}</i></span></label>`;
+const longueur = (attr, nom, v, ex, plus = '') => `<div class="fm-len">${ligne(logo('cote'), nom, `${attr} type="text" inputmode="decimal" enterkeyhint="done" placeholder="${String(toU(ex)).replace('.', ',')}" autocomplete="off"`, v)}${plus}</div>`;
 
 // ------------------------------------------------------------------ outils
+const EPAIS = '<svg viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3V21M23 3V21" stroke-width="2.4"/><path d="M2 12H9M6 9l3 3-3 3M34 12H27M30 9l-3 3 3 3"/></svg>';
 function murs() {
   const sk = S.tool === 'struct' ? S.structKind || 'ipn' : '', wk = sk ? '' : S.wallKind || 'cloison';
-  return { t: 'Tracer', logo: logo(sk || wk), h: (V.wc ? longueur('data-wlen', 'Longueur du trait', 'Tapez la longueur du prochain trait, puis Entrée', 2.5) : '')
-    + groupe(`Murs ${tip('porteur')}`.replace(/ <.*/, ''), Object.entries(WT).map(([k, w]) => li(`data-wkind="${k}"`, logo(k), w.n, wk === k)).join(''))
-    + (wk && !S.ro ? champs(champ('Épaisseur', `min="${toU(.02)}" max="${toU(.8)}" data-wthk="${wk}" title="Retenue pour les prochains murs de ce type"`, toU(r3(wallT(wk))))) : '')
+  return { t: 'Tracer', logo: logo(sk || wk), h: (V.wc ? longueur('data-wlen', 'Longueur', 'Tapez la longueur du prochain trait, puis Entrée', 2.5, li('data-wcote title="L\'épaisseur part de l\'autre côté de votre ligne"', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12H21" stroke-dasharray="3 3"/><path d="M12 8V3M9.5 5.5L12 3l2.5 2.5M12 16v5M9.5 18.5L12 21l2.5-2.5"/></svg>', 'Changer de côté <kbd>X</kbd>')) : '')
+    + groupe(`Murs ${tip('porteur')}`.replace(/ <.*/, ''), Object.entries(WT).map(([k, w]) => li(`data-wkind="${k}"`, logo(k), w.n, wk === k)).join('')
+      + (wk && !S.ro ? ligne(EPAIS, 'Épaisseur', `type="number" inputmode="decimal" step="${ust()}" min="${toU(.02)}" max="${toU(.8)}" data-wthk="${wk}" value="${toU(r3(wallT(wk)))}"`, 'Retenue pour les prochains murs de ce type') : ''))
     + groupe('Structure', Object.entries(SK).map(([k, x]) => li(`data-skind="${k}"`, logo(k), esc(x.n), sk === k)).join(''))
     + `<p class="fm-aide">${wk ? `Mur porteur ou cloison ${tip('porteur')}` : `Poutre et linteau ${tip('ipn')}`}</p>` };
 }
@@ -233,7 +236,7 @@ export function dessiner(force = false) {
   if (!force && !E.hidden && (V.chg || V.typing && E.contains(V.typing))) { V.sheetDirty = true; return; }
   const cv = `${S.tool}|${cleVue()}`; if (cv !== vue) { vue = cv; repli = ''; }
   const m = contenu(), trace = !!(V.wc || V.sc || V.mt || V.ct), avait = E.contains(document.activeElement);
-  E.classList.toggle('suite', trace);
+  E.classList.toggle('trait', trace);
   if (!m) { if (!E.hidden) { E.hidden = true; E.innerHTML = dernier = cle = ''; if (avait && S.mode === 'plan') focusPlan(); } return; }
   const c = `${S.tool}|${cleVue()}|${m.t}`, plie = reduit && !trace;
   const h = `<div class="fm-h"><button type="button" class="fm-dp" data-fmgrip aria-label="Déplacer le menu (flèches du clavier)" title="Glissez pour déplacer le menu">${PTS}</button><i class="fm-lo" aria-hidden="true">${m.logo}</i><h2>${m.t}</h2>${posee ? `<button type="button" class="fm-b" data-fmauto aria-label="Replacer le menu" title="Le menu reprend sa place tout seul">${petit('M4 9a5 5 0 1 0 1.700-3.700M4 3v3.200h3.200')}</button>` : ''}<button type="button" class="fm-b" data-fmmin aria-expanded="${!plie}" aria-label="${plie ? 'Déplier' : 'Réduire'} le menu" title="${plie ? 'Déplier' : 'Réduire'}">${petit(plie ? 'M4 7l5 5 5-5' : 'M4 9h10')}</button>${m.ferme ? `<button type="button" class="fm-b" data-fmferme aria-label="Fermer" title="Fermer">${petit('M5 5l8 8M13 5l-8 8')}</button>` : ''}</div><div class="fm-c">${m.h}</div>`;
@@ -327,6 +330,7 @@ E.addEventListener('click', (e) => {
   if (d.fmmin !== undefined) { reduit = !reduit; garder(CLE_M, reduit ? '1' : null); dessiner(true); return; }
   if (d.fmauto !== undefined) { posee = null; garder(CLE_P, null); dessiner(true); return; }
   if (d.fmferme !== undefined) { niveau = false; dessiner(); return; }
+  if (d.wcote !== undefined) { flipSide(); if (e.detail) focusPlan(); return; }
   if (d.wkind) { S.wallKind = d.wkind; if (S.tool !== 'wall') prendreOutil('wall'); }
   else if (d.skind) { if (S.tool !== 'struct') prendreOutil('struct'); }
   else if (d.fmoutil) prendreOutil(d.fmoutil);

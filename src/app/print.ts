@@ -27,7 +27,7 @@ import { ATTRIB, altSol, baseBuilding, centroid, emprise, footprintPlan, houseOn
 import { alt, cutDef, cutMarkSvg, elevation, marksSvg, roofModel, section, sideName } from './elev';
 import { menuiseries, repMap, sideTab, tabFits, tabSheets } from './menuis';
 import { dimGeo, dimsOf } from './guides';
-import { bodySvg, netArea, netPts, opBand, placed, wallModel, wallShift } from './thick';
+import { bodySvg, freeShift, netArea, netPts, opBand, placed, wallEnds, wallModel, wallShift } from './thick';
 import { pl } from './typo';
 
 export const FMT = { A3: { w: 420, h: 297, col: 108, cart: 64 }, A4: { w: 297, h: 210, col: 84, cart: 56 } };
@@ -139,10 +139,14 @@ function levelSvg(l, k, opt) {
   // murs tracés : cloisons pochées, porteurs hachurés
   const ws = wallsOf(lid).filter(w => !wallShift(w)).map(placed).sort((a, b) => (a.k === 'porteur') - (b.k === 'porteur')); // ceux du bord de maison sont dessinés avec les façades
   // d'un seul tenant : tous les contours, puis les hachures par-dessus les contours qu'elles croisent
-  const D = ws.map(w => ({ w, t: Math.max(+w.t || WT[w.k]?.t || .07, .05), L: `x1="${w.a[0]}" y1="${w.a[1]}" x2="${w.b[0]}" y2="${w.b[1]}" stroke-linecap="square"` }));
+  const D = ws.map(w => {
+    const E = wallEnds(C.walls[w.id] || w, freeShift(w), lid), l = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1, v = [(w.b[0] - w.a[0]) / l, (w.b[1] - w.a[1]) / l], bout = d => [[w.a[0] - v[0] * (E[0].x + d(E[0])), w.a[1] - v[1] * (E[0].x + d(E[0]))], [w.b[0] + v[0] * (E[1].x + d(E[1])), w.b[1] + v[1] * (E[1].x + d(E[1]))]];
+    const [a, b] = bout(() => 0), [ha, hb] = bout(e => e.touch ? .5 * q : -.5 * q);
+    return { w, ha, hb, t: Math.max(+w.t || WT[w.k]?.t || .07, .05), L: `x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"` };
+  });
   for (const { w, t, L } of D) o += `<line ${L} stroke="#000" stroke-width="${w.k === 'porteur' ? t : Math.max(t, .07)}"/>`;
   if (D.length) for (const f of wallModel(lid).fac) if (!f.w || f.w.k === 'porteur') o += `<path d="M${f.q.map(p => p.join(' ')).join('L')}Z" fill="url(#hpp)"/>`;
-  for (const { w, t, L } of D) if (w.k === 'porteur') o += `<line ${L} stroke="#fff" stroke-width="${Math.max(t - 1 * q, t * .4)}"/>` + hatchRect(w.a, w.b, t - 1 * q, q);
+  for (const { w, t, ha, hb } of D) if (w.k === 'porteur') o += `<line x1="${ha[0]}" y1="${ha[1]}" x2="${hb[0]}" y2="${hb[1]}" stroke="#fff" stroke-width="${Math.max(t - 1 * q, t * .4)}"/>` + hatchRect(ha, hb, t - 1 * q, q);
   // escaliers
   for (const s of itemsOf(lid).filter(isStair)) {
     const g = stairOf(s); o += Rc(g.x0, g.y0, g.x1 - g.x0, g.y1 - g.y0, .35 * q, '#fff');
