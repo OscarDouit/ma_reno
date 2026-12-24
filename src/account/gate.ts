@@ -907,7 +907,7 @@ async function importLocal(house: string, local: [string, Record<string, unknown
   }
 }
 
-async function signOut() {
+export async function signOut() {
   pref.house = null;
   localStorage.removeItem('mareno.last');
   localStorage.removeItem(OPENED);

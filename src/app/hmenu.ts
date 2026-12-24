@@ -10,6 +10,8 @@ import { doux } from './liste';
 const THEME = 'mareno.theme';
 export function applyTheme(t = localStorage.getItem(THEME) || '') { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
 applyTheme();
+export const theme = () => localStorage.getItem(THEME) || '';
+export function setTheme(v) { v ? localStorage.setItem(THEME, v) : localStorage.removeItem(THEME); applyTheme(v); }
 
 export const canRename = () => !S.ro && mode?.kind !== 'sample' && (mode?.kind !== 'house' || ['proprietaire', 'coproprietaire'].includes(mode.role));
 
@@ -43,6 +45,7 @@ function menu() {
   const it = (a, n, s = '') => `<button role="menuitem" ${a}><b>${n}</b>${s ? `<small>${s}</small>` : ''}</button>`;
   const p = document.createElement('div'); p.id = 'hmpop'; p.className = 'hmpop'; p.setAttribute('role', 'menu');
   p.innerHTML = [
+    document.body.dataset.complet ? it('data-ptel', 'Revenir au mode téléphone', 'Les onglets Chantier, Plan, Tâches et Dépenses') : '',
     canRename() ? it('data-hm="ren"', 'Renommer la maison') : '',
     it('data-hm="acc"', mode?.kind === 'house' ? 'Partage et membres' : mode?.kind === 'sample' ? 'À propos de l\'exemple' : 'Compte et sauvegarde'),
     it('data-hm="pdf"', 'Plans en PDF', 'Cotés, à l\'échelle, à imprimer'),
@@ -76,7 +79,7 @@ export function initHeader() {
     const pop = document.getElementById('hmpop'); if (!pop) return;
     const b = e.target.closest('[data-hm],[data-hmt]');
     if (!b) { if (!pop.contains(e.target)) closeMenu(); return; }
-    if (b.dataset.hmt !== undefined) { const v = b.dataset.hmt; v ? localStorage.setItem(THEME, v) : localStorage.removeItem(THEME); applyTheme(v); pop.querySelectorAll('[data-hmt]').forEach((x) => { x.setAttribute('aria-checked', String(x === b)); }); return; }
+    if (b.dataset.hmt !== undefined) { setTheme(b.dataset.hmt); pop.querySelectorAll('[data-hmt]').forEach((x) => { x.setAttribute('aria-checked', String(x === b)); }); return; }
     closeMenu();
     const k = b.dataset.hm, nav = await import('./nav');
     if (k === 'ren') renameInline();

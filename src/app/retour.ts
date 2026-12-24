@@ -28,6 +28,25 @@ function ecrire(how: 'pushState' | 'replaceState') {
   try { history[how]({ tel }, '', location.pathname + location.search + hash()); } catch { /* trop d'entrées d'un coup : sans gravité */ }
 }
 
+/** Fiche, formulaire ou 3D : tout ce qui n'est pas l'un des cinq onglets (audit passe 5, NT2). */
+export const surFiche = () => App.mode === '3d' || !ONGLETS.includes(App.v.k);
+/** Étapes d'un geste, jamais nommées comme l'écran d'où l'on vient. */
+const ETAPES = ['pou', 'prep', 'pexp', 'pphoto', 'pmeas'];
+/** Écran d'où l'on vient, pour le fil d'Ariane ; null si la page vient de s'ouvrir ici. */
+export function dOu(): { mode: string; k: string; id: string } | null {
+  const moi = cle();
+  for (const key of [...(cur?.trail ?? [])].reverse()) {
+    const [mode, k, id] = JSON.parse(key);
+    if (key !== moi && !ETAPES.includes(k)) return { mode, k, id };
+  }
+  return null;
+}
+/** Même effet que le geste retour. Faux s'il n'y a rien derrière cette vue. */
+export function reculer(): boolean {
+  if (!cur || cur.trail.length < 2 || !etat()) return false;
+  history.back(); return true;
+}
+
 /** À appeler quand un formulaire vient d'être enregistré, avant de changer de vue. */
 export function formulaireFini() { ended = true; }
 
