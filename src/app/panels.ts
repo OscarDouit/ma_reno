@@ -41,7 +41,7 @@ import { $, C, S, UNITS, end, esc, eur, fd, fmtN, isPoly, inRoom, levels, lvlNam
 import { IC, toolsUI } from './tools';
 import { toast, histUi } from './save';
 import { loaderHtml } from './loader';
-import { seen, stepsBlock } from './steps';
+import { guider, seen, stepsBlock } from './steps';
 import { afterPhoneSheet, measReview, phoneSheet } from './phone';
 import { vBudgetWide, vPlanningWide, widePage, planTitle } from './wide';
 import { projLine, vFirst } from './first';
@@ -302,6 +302,7 @@ function drawSheet(){
  else h=S.mode==='plan'?vPlanHome():vHome();
  sc.innerHTML=banner()+multiBar()+h;
  if(S.ro)for(const e of sc.querySelectorAll(RO_OFF))if(!(moe()&&e.matches(MOE_OK)))e.disabled=true;
+ guider(sc);
  // onglet allumé : la section d'où l'on vient reste active pour ses vues filles (tâche, suivi, paiements…)
  const cur=v.k==='board'?'planning':v.k==='planning'||v.k==='budget'||v.k==='dossier'?v.k:v.k==='qty'?'budget':PLAN_EL.has(v.k)||!S.sec?(S.mode==='plan'?'plan':'maison'):S.sec;
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===cur));

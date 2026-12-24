@@ -4,3 +4,12 @@
 .raccourcis{width:min(620px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-sizing:border-box;overflow:auto;margin:auto;padding:18px 20px;border:1.5px solid var(--ink);border-radius:18px;background:var(--paper);color:var(--ink)}
 .raccourcis::backdrop{background:#0006}
 .racch{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}.racch h2{margin:0;font-size:22px}
+
+/* NO9 : la prochaine étape du débutant, en haut du panneau. */
+.gpas{display:flex;align-items:stretch;gap:4px;margin-bottom:14px;border:1.5px solid var(--ink);border-radius:12px;background:var(--paper)}
+.gpas button{border:0;background:none;font:inherit;color:var(--ink);cursor:pointer;min-height:44px;border-radius:10px}
+.gpas button:hover{background:var(--soft)}
+.gpn{flex:1;min-width:0;text-align:left;padding:8px 12px}.gpn small{color:var(--mute);font-weight:600}.gpn span{display:block;margin-bottom:2px}
+.gpx{flex:none;width:44px;font-size:20px}
+.app.wide #sc>.gpas:has(+ .wpage){max-width:1240px}
+.app.dos:not(.wide) #sc>.gpas{max-width:1120px;margin-inline:auto}
