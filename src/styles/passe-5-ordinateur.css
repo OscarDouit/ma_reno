@@ -13,3 +13,6 @@
 .gpx{flex:none;width:44px;font-size:20px}
 .app.wide #sc>.gpas:has(+ .wpage){max-width:1240px}
 .app.dos:not(.wide) #sc>.gpas{max-width:1120px;margin-inline:auto}
+
+/* NO13 : un bouton ne se centre pas comme un bloc, on l'aligne sur le bord de la colonne. */
+.app.wide #sc>.del{display:block;margin-left:max(0px,calc(50% - 380px));margin-right:0}

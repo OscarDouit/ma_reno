@@ -1,0 +1,144 @@
+import type { Page } from '@playwright/test';
+import { test, expect } from './base-simulee';
+import { erreurs } from './outils';
+
+// Audit de la navigation sur ordinateur (passe 5), étape 1 : supprimer les pièges.
+
+const onglet = (page: Page, k: string) => page.click(`header nav [data-go=${k}]`);
+const allume = (page: Page) => page.locator('header nav [aria-current=true]');
+const haut = (page: Page) => page.locator('#sheet').evaluate((e) => e.scrollTop);
+
+/** Maison de l'appareil, remplie avec la maison d'exemple, rouverte sur le Plan. */
+async function maison(page: Page) {
+  await page.goto('/?m=local&debug'); await page.locator('.how').waitFor();
+  await page.evaluate(() => (window as any).__app.nav.loadSample());
+  await page.waitForTimeout(1500);
+  await expect(page.locator('#svst')).toHaveAttribute('data-st', 'ok', { timeout: 20_000 });
+  await page.waitForTimeout(800);
+  await page.goto('/?m=local#plan'); await page.locator('#sc .lvh').waitFor();
+}
+/** Première maison, vide, comme quelqu'un qui découvre l'application. */
+async function commencer(page: Page) { await page.goto('/'); await page.click('[data-begin]'); await page.locator('.how').waitFor(); }
+async function piece(page: Page, l: string, p: string) {
+  await page.locator('#plan').focus(); await page.keyboard.press('a');
+  await page.fill('#dimpop [name=w]', l); await page.fill('#dimpop [name=d]', p); await page.click('#dimpop [type=submit]');
+  await page.locator('#rqpop [data-rq]').first().click(); await expect(page.locator('#rqpop')).toHaveCount(0);
+}
+
+test('NO1 : la toiture se quitte au premier clic, par le fil d\'Ariane ou avec Échap', async ({ page }) => {
+  const errs = erreurs(page); await maison(page);
+  const toit = page.locator('#sc h2', { hasText: /^Toiture$/ }), plan = page.locator('#sc .lvh');
+  const entrer = async () => { await page.click('#tools [data-roofed]'); await expect(toit).toBeVisible(); };
+  await entrer();
+  await page.click('#tools [data-lvl=l1]');
+  await expect(plan).toContainText('Rez-de-chaussée'); await expect(toit).toHaveCount(0);
+  await expect(page.locator('#tools [data-roofed]')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#plan')).toContainText('Séjour');
+  await entrer(); await page.click('#sc .crumb [data-back]'); await expect(plan).toBeVisible();
+  // un toit choisi : le premier Échap le lâche, le second sort
+  await entrer(); await page.locator('#sc [data-rsel]').first().click(); await expect(page.locator('#sc .rse [data-rsn]')).toBeVisible();
+  await page.keyboard.press('Escape'); await expect(page.locator('#sc .rse [data-rsn]')).toHaveCount(0); await expect(toit).toBeVisible();
+  await page.keyboard.press('Escape'); await expect(plan).toBeVisible();
+  expect(errs).toEqual([]);
+});
+
+test('NO2 : « Plans en PDF » et « Raccourcis » répondent avec un calque ou la toiture ouverts', async ({ page }) => {
+  await maison(page);
+  for (const reste of ['[data-layer=elec]', '[data-layer=plomb]', '[data-roofed]']) {
+    await onglet(page, 'plan'); await page.click(`#tools ${reste}`); await onglet(page, 'budget');
+    await page.click('#hmenu'); await page.click('[data-hm=keys]');
+    const d = page.getByRole('dialog', { name: 'Raccourcis clavier et souris' });
+    await expect(d).toBeVisible(); await expect(allume(page)).toHaveText('Budget');
+    await page.keyboard.press('Escape'); await expect(d).toHaveCount(0); await expect(allume(page)).toHaveText('Budget');
+    await page.click('#hmenu'); await page.click('[data-hm=pdf]');
+    await expect(page.locator('#sc h2', { hasText: 'Plans en PDF' })).toBeVisible(); await expect(page.locator('#sc [data-pdf]')).toBeVisible();
+    if (reste !== '[data-roofed]') { await onglet(page, 'plan'); await page.click('#tools [data-layer=archi]'); }
+  }
+  // la touche « ? », mais pas dans un champ
+  await onglet(page, 'planning'); await page.keyboard.press('?');
+  await expect(page.locator('dialog.raccourcis')).toBeVisible(); await page.click('[data-raccfin]');
+  await expect(page.locator('dialog.raccourcis')).toHaveCount(0);
+  await page.locator('#qa-t').focus(); await page.keyboard.press('?');
+  await expect(page.locator('dialog.raccourcis')).toHaveCount(0); await expect(page.locator('#qa-t')).toHaveValue('?');
+});
+
+for (const [quoi, bouton, titre] of [['Situer la maison', '[data-gosite]', 'Situation et cadastre'], ['Dessiner la toiture', '[data-roofgo]', 'Toiture']]) {
+  test(`NO3 : « ${quoi} » ramène au Dossier, à la même étape`, async ({ page }) => {
+    await maison(page); await onglet(page, 'dossier');
+    const b = page.locator(`#sc ${bouton}`).first(); await b.waitFor(); await page.waitForTimeout(800);
+    await b.scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
+    const y = (await b.boundingBox())!.y;
+    await b.click();
+    const fil = page.locator('#sc .crumb'); await expect(fil).toContainText('Dossier'); await expect(fil).toContainText(titre);
+    await fil.locator('[data-back]').click();
+    await expect(page.locator('#sc .dosc')).toBeVisible(); await expect(allume(page)).toHaveText(/Dossier/); expect(new URL(page.url()).hash).toBe('#dossier');
+    await expect.poll(async () => Math.abs((await b.boundingBox())!.y - y)).toBeLessThan(6);
+    await expect(b).toBeFocused();
+  });
+}
+test('NO3 : depuis « Plans en PDF », la situation y ramène comme avant', async ({ page }) => {
+  await maison(page); await page.click('#sc [data-gopdf]'); await page.locator('#sc [data-gosite]').click();
+  await expect(page.locator('#sc .back')).toHaveText('Plans en PDF'); await page.click('#sc .back');
+  await expect(page.locator('#sc [data-pdf]')).toBeVisible();
+});
+
+test('NO5 : « Continuer » rouvre l\'onglet, le niveau et la fiche', async ({ page }) => {
+  await maison(page);
+  const quitter = async () => { await page.click('#homeb'); await page.locator('.hcard[data-id=local]').waitFor(); };
+  const continuer = page.locator('.hcard[data-id=local] .hgo [data-open]');
+  await onglet(page, 'budget'); await quitter();
+  await expect(continuer).toHaveText('Continuer · Budget'); await continuer.click();
+  await expect(page.locator('#sc .kpis')).toBeVisible(); await expect(allume(page)).toHaveText('Budget');
+  // une pièce à l'étage
+  await onglet(page, 'plan'); await page.click('#tools [data-lvl=l2]'); await page.locator('#sc [data-room=r-sdb]').click(); await quitter();
+  await expect(continuer).toHaveText('Continuer · Salle de bain'); await continuer.click();
+  await expect(page.locator('#r-n')).toHaveValue('Salle de bain'); await expect(page.locator('#plan')).toContainText('Palier');
+  // une tâche ouverte depuis le planning : « Précédent » la ferme
+  await onglet(page, 'planning'); await page.locator('#sc [data-task]').first().click();
+  const t = await page.locator('#e-t').inputValue(); await quitter(); await continuer.click();
+  await expect(page.locator('#e-t')).toHaveValue(t); await expect(allume(page)).toHaveText('Planning');
+  await page.goBack(); await expect(page.locator('#e-t')).toHaveCount(0); await expect(allume(page)).toHaveText('Planning');
+});
+
+test('NO6 : première session, recharger garde la maison et « Précédent » ramène à l\'accueil', async ({ page }) => {
+  await commencer(page); expect(new URL(page.url()).search).toBe('?m=local');
+  await page.reload(); await expect(page.locator('.how')).toBeVisible();
+  await page.goBack(); await expect(page.locator('[data-begin]')).toBeVisible(); // rien de dessiné : le premier écran
+  await page.goForward(); await expect(page.locator('.how')).toBeVisible();
+  await page.click('[data-start]'); await piece(page, '500', '400');
+  await expect(page.locator('#svst')).toHaveAttribute('data-st', 'ok'); await page.waitForTimeout(500);
+  await page.reload(); await expect(page.locator('#sc .rooms [data-room]')).toHaveCount(1);
+  while (new URL(page.url()).search) await page.goBack();
+  await expect(page.locator('.hcard[data-id=local]')).toBeVisible();
+});
+
+test('NO9 : la prochaine étape reste affichée sur tous les écrans, jusqu\'à la première tâche', async ({ page }) => {
+  await commencer(page); await page.click('[data-start]');
+  const l = page.locator('#sc .gpas'); await expect(l).toHaveCount(0); // le guide complet est là
+  await piece(page, '500', '400'); await expect(l).toContainText('1 sur 5'); await expect(l).toContainText('Ajouter les pièces voisines');
+  await piece(page, '300', '400'); await expect(l).toContainText('Poser portes et fenêtres');
+  // depuis un autre écran, l'étape ramène à l'outil, même si un calque est resté ouvert
+  await page.click('#tools [data-layer=elec]'); await onglet(page, 'budget'); await expect(l).toBeVisible(); await l.locator('.gpn').click();
+  await expect(page.locator('#tools [data-tool=door]')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await page.locator('#sc .rooms [data-room]').first().click(); await page.click('#sc [data-kbpose=door]'); await page.click('#dimpop [type=submit]');
+  await expect(l).toContainText('Voir la maison en 3D'); await l.locator('.gpn').click();
+  await expect(l).toContainText('Votre maison est debout.', { timeout: 20_000 }); await expect(l).toContainText('4 sur 5');
+  for (const k of ['planning', 'dossier', 'budget']) { await onglet(page, k); await expect(l).toContainText('Noter une première tâche'); }
+  await l.locator('.gpn').click(); await expect(page.locator('#sc h2')).toHaveText('Que voulez-vous faire en premier ?');
+  await page.locator('[data-flot]').first().click(); await page.click('[data-firstf] [type=submit]');
+  await expect(allume(page)).toHaveText('Planning'); await expect(l).toHaveCount(0);
+});
+test('NO9 : « Masquer » le retire partout', async ({ page }) => {
+  await commencer(page); await page.click('[data-start]'); await piece(page, '500', '400');
+  await page.click('#sc .gpas [data-stepshide]'); await expect(page.locator('#sc .gpas')).toHaveCount(0);
+  await onglet(page, 'budget'); await expect(page.locator('#sc .gpas')).toHaveCount(0);
+});
+
+for (const l of [1024, 1440, 1920]) test(`NO13 : la fiche de tâche est alignée, à ${l} px`, async ({ page }) => {
+  await page.setViewportSize({ width: l, height: 900 }); await maison(page);
+  await onglet(page, 'planning'); await page.locator('#sc [data-task]').first().click(); await page.locator('#e-t').waitFor();
+  const bords = await page.locator('#sc > *').evaluateAll((L) => L.filter((e) => (e as HTMLElement).offsetWidth).map((e) => [Math.round(e.getBoundingClientRect().left), e.className + ' ' + e.textContent!.trim().slice(0, 30)] as const));
+  const x = await page.locator('#e-t').evaluate((e) => Math.round(e.getBoundingClientRect().left));
+  expect(bords.filter(([g]) => Math.abs(g - x) > 2)).toEqual([]);
+});
