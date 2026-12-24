@@ -27,6 +27,7 @@ import { setTheme, theme } from './hmenu';
 import { lienTache } from './lien-tache';
 import { adresse } from './adresse';
 import { fr } from './typo';
+import { V } from './vars';
 import { lateDays } from './etat';
 /** Le code QR se dessine quand on l'ouvre (qr.ts, chargé à ce moment). */
 document.addEventListener('toggle', (e) => { const b = e.target.matches?.('.pqr[open]') && e.target.querySelector('.pqrc'); if (b && !b.innerHTML) import('./qr').then((m) => { b.innerHTML = m.qrSvg(lien(b.dataset.h)); }, () => { b.textContent = 'Le code ne s\'affiche pas. Vérifiez votre connexion, puis réessayez.'; }); }, true);
@@ -181,6 +182,7 @@ function vChantier() {
   const L = late(), lateSum = L.reduce((a, { x }) => a + (+x.m || 0), 0);
   return `<p class="kick">${fd(TODAY, { weekday: 'long', day: 'numeric', month: 'long' })}</p><h2>Sur le chantier aujourd'hui</h2>
   ${gestes(T)}
+  ${V.nouveau?.() || ''}
   ${roT() ? '' : '<button class="b w prepb" data-pgo="prep"><span aria-hidden="true">⚠︎</span>Noter un point à reprendre</button>'}
   ${attenteTxt()}
   ${tri.length ? `<button class="plate ptri" data-pgo="pou" data-id="${esc(tri[0].id)}"><span class="ptrn"><b>${tri.length} photo${tri.length > 1 ? 's' : ''} à ranger</b> · c'est où ?</span><span aria-hidden="true">›</span></button>` : ''}

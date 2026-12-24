@@ -160,3 +160,76 @@ test('NT18 : téléphone couché, le plan garde plus de la moitié de l\'écran'
   expect(errs).toEqual([]);
 });
 
+// ------------------------------------------------------------------ NT20
+/** Ferme l'onglet comme si la visite datait d'il y a `heures`. */
+async function quitter(page: Page, heures: number) {
+  await expect(page.locator('#svst')).toHaveAttribute('data-st', 'ok');
+  await page.goto('/icon.svg');
+  await page.evaluate((h) => { for (const k of Object.keys(localStorage)) if (k.startsWith('mareno.visite.')) { const v = JSON.parse(localStorage.getItem(k)!); v.at = new Date(Date.now() - h * 36e5).toISOString(); localStorage.setItem(k, JSON.stringify(v)); } }, heures);
+}
+const rouvrir = async (page: Page, base: BaseSimulee, ou = '#chantier') => { await page.goto(base.url + ou); await expect(page.locator('#sheet h2, #sheet .tt, #sheet .pro').first()).toBeVisible(); };
+const nouv = (page: Page) => page.locator('.nouv [role=listitem]');
+
+test('NT20 : le propriétaire retrouve ce que les autres ont changé, et chaque ligne mène à sa tâche', async ({ base, browser }) => {
+  const { page, errs } = await ouvrir(base, browser, 'proprietaire', '#chantier');
+  await page.waitForTimeout(800);
+  await expect(page.locator('.nouv')).toHaveCount(0); // première visite
+  await quitter(page, 26);
+  await tache(base, 't-elec', { ...ELEC, d: '2027-01-11', pics: [{ id: 'x1', d: '2026-12-23' }, { id: 'x2', d: '2026-12-23' }] }, 'coproprietaire');
+  await tache(base, 't-peint', { ...PEINT, st: 'doing' }, 'maitre_oeuvre');
+  await tache(base, 't-rep', REPRISE, 'coproprietaire');
+  await tache(base, 't-neuve', { t: 'Carrelage', d: '2027-04-01' }, 'coproprietaire');
+  await tache(base, 't-demol', { ...DEMOL, w: 3 }); // lui-même, depuis l'ordinateur
+  await rouvrir(page, base);
+  await expect(page.locator('.nouv h3')).toContainText('Depuis votre dernière visite');
+  await expect(page.locator('.nouv h3 small')).toHaveText(/hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche/);
+  await expect(nouv(page)).toHaveCount(3);
+  await page.getByRole('button', { name: 'Voir la suite (1)' }).tap();
+  await expect(nouv(page)).toHaveCount(4);
+  await expect(page.locator('.nouv')).toContainText('nouvelle date : 11 janvier · 2 photos ajoutées');
+  await expect(page.locator('.nouv')).toContainText('commencée');
+  await expect(page.locator('.nouv')).toContainText('nouveau point à reprendre');
+  await expect(page.locator('.nouv')).not.toContainText(DEMOL.t);
+  expect(await page.evaluate(contraste)).toEqual([]);
+  // ouverte, donc lue ; les autres restent
+  await page.locator('.nouvl[data-id=t-elec]').tap();
+  await expect(page.locator('#sheet h2').first()).toHaveText(ELEC.t);
+  await page.locator('#homeb').tap();
+  await expect(nouv(page)).toHaveCount(3);
+  // une nouvelle tâche cochée ici est connue ; l'état qu'on change ici n'est pas une nouveauté
+  await page.locator('[data-pchk=t-rep]').first().tap();
+  await expect(nouv(page)).toHaveCount(2);
+  // une courte absence n'efface pas les autres
+  await quitter(page, 0.1); await rouvrir(page, base);
+  await expect(nouv(page)).toHaveCount(2);
+  await page.getByRole('button', { name: 'C\'est vu' }).tap();
+  await expect(page.locator('.nouv')).toHaveCount(0);
+  await quitter(page, 5); await rouvrir(page, base); await page.waitForTimeout(1000);
+  await expect(page.locator('.nouv')).toHaveCount(0);
+  expect(errs.filter((e) => !/status of 400/.test(e))).toEqual([]); // les fichiers des deux photos fictives n'existent pas
+});
+test('NT20 : l\'artisan apprend qu\'une tâche lui est confiée, pas ce qui concerne les autres', async ({ base, browser }) => {
+  const { page, errs } = await ouvrir(base, browser, 'artisan', '#chantier');
+  await page.waitForTimeout(800);
+  await quitter(page, 50);
+  await tache(base, 't-peint', { ...PEINT, mb: COMPTES.artisan.id });
+  await tache(base, 't-demol', { ...DEMOL, w: 4 });
+  await rouvrir(page, base);
+  await expect(nouv(page)).toHaveCount(1);
+  await expect(nouv(page)).toContainText('vous est confiée');
+  expect(await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('mareno.visite.')).map(([, v]) => v).join())).not.toMatch(/Peinture|1200|Acompte/);
+  expect(errs).toEqual([]);
+});
+test('NT20 : les nouvelles se voient aussi sur l\'ordinateur', async ({ base, browser }) => {
+  const { page, errs } = await ouvrir(base, browser, 'proprietaire', '#chantier', BUREAU);
+  await page.waitForTimeout(800);
+  await quitter(page, 26);
+  await tache(base, 't-peint', { ...PEINT, st: 'done' }, 'coproprietaire');
+  await rouvrir(page, base);
+  await expect(nouv(page)).toHaveText(/Peinture\s*terminée/);
+  await page.locator('.nouvl').click();
+  await expect(page.locator('#e-t')).toHaveValue(PEINT.t);
+  await page.goBack();
+  await expect(page.locator('#sc .chant')).toBeVisible(); await expect(page.locator('.nouv')).toHaveCount(0);
+  expect(errs).toEqual([]);
+});

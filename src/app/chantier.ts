@@ -13,6 +13,7 @@ import { planTitle } from './wide';
 import { voirAvancer } from './avancer';
 import { aReprendre } from './reprise';
 import { lire, morceaux } from './adresse';
+import { V } from './vars';
 import { duTelephone } from './phone';
 
 const PAIES = 5, SUITE = 3;
@@ -42,7 +43,7 @@ export function vChantierBureau() {
   const bloc = (n, L) => (L.length ? `<h3>${n}</h3>${liste(L.map((t) => row(t)))}` : '');
   return `<div class="wpage chant">${tete(cours ? pl(cours, 'tâche') + ' en cours' : planTitle(T), cours && end(T.at(-1)) ? `<p class="lead">${planTitle(T)}.</p>` : '')}
   <div class="kpis">${kpi('Avancement', `${finies} sur ${T.length}`, finies > 1 ? 'tâches terminées' : 'tâche terminée')}${kpi('En retard', retards, retards > 1 ? 'tâches à rattraper' : retards ? 'tâche à rattraper' : 'tout est dans les temps', mal(retards))}${argent ? kpi(S.art ? 'Vos montants : payé' : 'Payé à ce jour', eur(ts), `sur ${eur(tb)} prévus`) + kpi('Paiements dus', eur(somme(dus)), dus.length ? `${pl(dus.length, 'paiement')} en retard` : 'aucun retard', mal(dus.length)) : ''}</div>
-  ${duTelephone(true)}
+  ${V.nouveau?.() || ''}${duTelephone(true)}
   <div class="wcols"><section class="wcard" aria-label="Tâches">
    ${bloc('À reprendre', rep)}${bloc('En retard', tard)}${bloc('Devait commencer', du)}${bloc('À faire cette semaine', semaine)}${bloc('Ensuite', suite.slice(0, SUITE))}
    ${ouvertes.length ? '' : '<h3>Tâches</h3><p class="note">Toutes les tâches sont terminées.</p>'}

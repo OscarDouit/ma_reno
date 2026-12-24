@@ -29,3 +29,15 @@
  body.phone[data-ptab^=plan] main,body.phone[data-ptab='3d'] main{grid-template-rows:minmax(0,1fr)!important;grid-template-columns:minmax(0,1fr) minmax(260px,38%)!important}
  body.phone[data-ptab^=plan] .sheet,body.phone[data-ptab='3d'] .sheet{margin-top:0;border-radius:0;box-shadow:none;border-left:1px solid var(--rule);min-height:0;max-height:none;overflow:auto}
 }
+/* NT20 · depuis votre dernière visite */
+.nouv{border:1.5px solid var(--field);border-radius:14px;padding:10px 14px;margin:12px 0;background:var(--paper)}
+.nouvh{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.nouvh h3{margin:0;font-size:16px}.nouvh small{display:block;color:var(--mute);font-weight:500;font-size:13px}
+.nouvh small::first-letter{text-transform:uppercase}
+.nouvh .lnk{flex:none;min-height:44px}
+.nouv [role=listitem]+[role=listitem]{border-top:1px solid var(--rule)}
+.nouvl{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 0;border:0;background:none;font:inherit;text-align:left;color:var(--ink);cursor:pointer}
+.nouvl span{flex:1;min-width:0;overflow-wrap:anywhere}.nouvl b{display:block}.nouvl small{display:block;color:var(--mute);font-size:13px}
+.nouvl i{flex:none;font-style:normal;font-size:20px;color:var(--mute)}
+.nouvl:hover b{text-decoration:underline}
+
