@@ -252,16 +252,16 @@ test.describe('Q11 : « Annuler » dit vrai', () => {
     await expect(msg(page)).toContainText('Pièce déplacée de 1');
     await page.click('#undo');
     expect(await place(page, 'Cuisine')).toEqual(avant);
-    await expect(msg(page)).toHaveText(/^Annulé : Pièce déplacée/);
+    await expect(msg(page)).toHaveText(/^Annulé\u00a0: Pièce déplacée/);
     await expect(page.locator('#undo')).toHaveText('Rétablir');
     await expect(page.locator('#undo')).toBeFocused();
     await page.keyboard.press('Enter');
     expect(await place(page, 'Cuisine')).not.toEqual(avant);
-    await expect(msg(page)).toHaveText(/^Rétabli : Pièce déplacée/);
+    await expect(msg(page)).toHaveText(/^Rétabli\u00a0: Pièce déplacée/);
     await expect(page.locator('#undo')).toHaveText('Annuler');
     // la suppression est toujours là, à son tour
     await page.keyboard.press('Enter');
-    await expect(page.locator('#hundo')).toHaveAttribute('title', /Annuler : Pièce supprimée/);
+    await expect(page.locator('#hundo')).toHaveAttribute('title', /Annuler\u00a0: Pièce supprimée/);
     await page.click('#hundo');
     await expect(page.locator('#plan [data-room]')).toHaveCount(n);
     // plus rien à annuler : le focus ne se perd pas

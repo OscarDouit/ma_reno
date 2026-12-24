@@ -67,7 +67,7 @@ export function blocLiens(t) {
   const reste = possibles(T, t.id).filter((p) => !P.includes(p)).sort((x, y) => pd(C.tasks[x].d) - pd(C.tasks[y].d));
   return `<h3 class="lienh">Commence après</h3>
   ${P.length ? `<div class="liens">${P.map((p) => `<span class="lien"><span>${esc(C.tasks[p].t)}</span><button data-liendel="${esc(p)}" aria-label="Ne plus attendre ${esc(nom(p))}" title="Ne plus attendre cette tâche">×</button></span>`).join('')}</div>` : ''}
-  <p class="note">${pris ? (P.length ? 'Si l\'une d\'elles prend du retard, nous vous proposerons de décaler celle-ci.' : 'Cette tâche n\'attend aucune autre.') + ' <button class="lnk" data-lienauto>Reprendre l\'ordre des lots</button>' : P.length ? 'Proposé d\'après l\'ordre des lots et les dates. Si l\'une d\'elles prend du retard, nous vous proposerons de décaler celle-ci.' : 'Aucune tâche d\'un lot précédent ne finit avant celle-ci.'}</p>
+  <p class="note">${pris ? (P.length ? 'Si l\'une d\'elles prend du retard, nous vous proposerons de décaler celle-ci.' : 'Cette tâche n\'attend aucune autre.') + ' <button class="lnk" data-lienauto>Reprendre l\'ordre habituel</button>' : P.length ? 'Proposé d\'après l\'ordre habituel du chantier et les dates. Si l\'une d\'elles prend du retard, nous vous proposerons de décaler celle-ci.' : 'Aucune tâche d\'un corps de métier précédent ne finit avant celle-ci.'}</p>
   ${reste.length ? `<label class="lienadd"><span>Attendre une autre tâche</span><select class="f" data-lien><option value="">Choisir une tâche</option>${reste.map((p) => `<option value="${esc(p)}">${esc(C.tasks[p].t)}</option>`).join('')}</select></label>` : ''}`;
 }
 document.addEventListener('click', (e) => {
@@ -75,7 +75,7 @@ document.addEventListener('click', (e) => {
   if (d.suiteok !== undefined) repondre(true);
   else if (d.suiteno !== undefined) repondre(false);
   else if (d.liendel) changer(id, { after: avantElle(tasks(), id).filter((p) => p !== d.liendel) }, 'Lien retiré');
-  else changer(id, { after: null }, 'Ordre des lots repris');
+  else changer(id, { after: null }, 'Ordre habituel repris');
 });
 document.addEventListener('change', (e) => {
   const el = e.target, id = S.v.id; if (el.dataset?.lien === undefined || !el.value || S.v.k !== 'task' || !C.tasks[id]) return;

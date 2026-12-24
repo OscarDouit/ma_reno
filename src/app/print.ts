@@ -28,6 +28,7 @@ import { alt, cutDef, cutMarkSvg, elevation, marksSvg, roofModel, section, sideN
 import { menuiseries, repMap, sideTab, tabFits, tabSheets } from './menuis';
 import { dimGeo, dimsOf } from './guides';
 import { bodySvg, netArea, netPts, opBand, wallModel, wallShift } from './thick';
+import { pl } from './typo';
 
 export const FMT = { A3: { w: 420, h: 297, col: 108, cart: 64 }, A4: { w: 297, h: 210, col: 84, cart: 56 } };
 export const PHASES = { projet: 'Projet', existant: 'État existant', travaux: 'Plan de travaux' };
@@ -287,7 +288,7 @@ export function pageSvg(l, i, N, sc, opt) {
     y += 1.5; o += Ln(px, y, X1 - 5, y, .25);
     const list = [...ins, ...ext], show = list.slice(0, list.length > maxRows - 3 ? maxRows - 4 : maxRows);
     for (const r of show) { const R = roomSurf(r); y += rowH; o += T(px, y - 1, (r.type === 'exterieur' ? '(ext.) ' : '') + (r.n || ''), { fs: 2.1, c: r.type === 'exterieur' ? '#555' : '#000' }) + T(c1, y - 1, n2(R.net), { fs: 2.1, a: 'end' }) + T(c2, y - 1, R.why ? '—' : n2(R.hab), { fs: 2.1, a: 'end' }) }
-    if (show.length < list.length) { y += rowH; o += T(px, y - 1, `… et ${list.length - show.length} autre(s)`, { fs: 2, it: 1 }) }
+    if (show.length < list.length) { y += rowH; o += T(px, y - 1, `… et ${pl(list.length - show.length, 'autre')}`, { fs: 2, it: 1 }) }
     y += 1.5; o += Ln(px, y, X1 - 5, y, .25);
     const tot = (lbl, v, b = 1) => { y += rowH; o += T(px, y - .8, lbl, { fs: 2.1, b }) + T(c2, y - .8, n2(v), { fs: 2.1, b, a: 'end' }) };
     tot('Surface habitable du niveau', LS.hab); tot('Surface de plancher du niveau', LS.sdp);
@@ -496,7 +497,7 @@ function masseSheet(opt, F) {
     for (const t of ['Limites d\'après le plan cadastral (PCI), sans valeur', 'de bornage. Distances aux limites mesurées sur ce fond.', 'Altitude d\'après la BD TOPO (précision métrique).']) { y += 2.8; r += T(px, y, t, { fs: 1.6, it: 1, c: '#333' }) }
     return r;
   };
-  const leg = [[Ln(0, 1.7, 10, 1.7, .5, ' stroke-dasharray="3 .8 .5 .8"'), 'Limite du terrain (cadastre)'], [Rc(0, 0, 10, 3.4, .6, '#fff') + hatchRect([0, 1.7], [10, 1.7], 3.4, 1), 'Maison (d\'après la maquette)'], [Rc(0, 0, 10, 3.4, .2, '#d9d9d9'), 'Bâti voisin (BD TOPO)'], [Rc(0, .4, 10, 2.6, .3, '#efefef'), 'Voie'], [Ln(0, 1.7, 10, 1.7, .18) + Ln(-.6, 2.3, .6, 1.1, .35) + Ln(9.4, 2.3, 10.6, 1.1, .35), 'Distance à la limite (m)']];
+  const leg = [[Ln(0, 1.7, 10, 1.7, .5, ' stroke-dasharray="3 .8 .5 .8"'), 'Limite du terrain (cadastre)'], [Rc(0, 0, 10, 3.4, .6, '#fff') + hatchRect([0, 1.7], [10, 1.7], 3.4, 1), 'Maison (d\'après le plan)'], [Rc(0, 0, 10, 3.4, .2, '#d9d9d9'), 'Bâti voisin (BD TOPO)'], [Rc(0, .4, 10, 2.6, .3, '#efefef'), 'Voie'], [Ln(0, 1.7, 10, 1.7, .18) + Ln(-.6, 2.3, .6, 1.1, .35) + Ln(9.4, 2.3, 10.6, 1.1, .35), 'Distance à la limite (m)']];
   return { sc, p: { title: 'Plan de masse', view: '', body, mid, legend: leg, note: ATTRIB, north: 0 } };
 }
 
@@ -612,7 +613,7 @@ export function vPrint() {
   ${o.sect ? `<div class="fg"><label>Sens de la coupe${sel('cutDir', { auto: 'Automatique (par l\'escalier)', x: 'Trait vertical sur le plan', y: 'Trait horizontal sur le plan' }, o.cutDir || 'auto')}</label>
    <label>Position (m, vide = auto)<input class="f" type="number" step=".1" inputmode="decimal" data-pf="cutAt" placeholder="auto" value="${esc(o.cutAt ?? '')}"${ro}></label></div>` : ''}
   <p class="note">L'échelle est choisie pour que tous les niveaux tiennent sur la planche (1:50 si possible, sinon 1:100). Nord : 0 = vers le haut du plan, sens des aiguilles d'une montre.</p>
-  <p class="note">Cotes et surfaces sont prises aux faces des murs, d'après les épaisseurs du niveau (fiche du plan) : faites-les vérifier sur place avant de commander ou de construire. Façades et coupe sont déduites de la maquette (toiture schématique à deux pans, terrain supposé plat). Plan de situation et plan de masse viennent des données publiques de l'IGN.</p>`;
+  <p class="note">Cotes et surfaces sont prises aux faces des murs, d'après les épaisseurs du niveau (fiche du plan) : faites-les vérifier sur place avant de commander ou de construire. Façades et coupe sont déduites du plan (toiture schématique à deux pans, terrain supposé plat). Plan de situation et plan de masse viennent des données publiques de l'IGN.</p>`;
 }
 function setOpt(patch) { const M = meta(); commit('', () => put('meta', { ...M, id: 'house', print: { ...popt(), ...patch } })) }
 

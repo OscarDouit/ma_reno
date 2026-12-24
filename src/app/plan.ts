@@ -24,6 +24,7 @@ import { roofEdSvg } from './roofui';
 import { annotAt, coteDown, coteGhost, coteMove, dimsSvg, guideXY, guidesSvg, metreDown, metreGhost, metreMove } from './guides';
 import { alignBox, alignSvg } from './align';
 import { boxPick, emptyMulti, multiSvg, setMulti, toggleMulti } from './select';
+import { bas } from './zoom';
 import { V } from './vars';
 import { askRoom } from './roomask';
 import { measPrevSvg } from './measfx';
@@ -45,10 +46,11 @@ export function planVB(){
  // Téléphone, fiche d'une pièce ouverte : on cadre cette pièce (zoom au plus 3×) au-dessus de la fiche (audit passe 2, N10)
  {const f=phoneFocus();if(f){const W0=x1-x0,H0=y1-y0,cx=f.x+f.w/2,cy=f.y+f.d/2,hw=Math.max(f.w,W0/3)/2,hh=Math.max(f.d,H0/3)/2;x0=cx-hw;x1=cx+hw;y0=cy-hh;y1=cy+hh}}
  const el=$('#stage'),W=el.clientWidth||1,H=el.clientHeight||1;
- x0-=1.5;x1+=1.5;y0-=1.5;y1+=1.5;let w=Math.max(10,x1-x0),h=Math.max(8,y1-y0);
+ {const m=bas()?.6:1.5;x0-=m;x1+=m;y0-=m;y1+=m}let w=Math.max(10,x1-x0),h=Math.max(8,y1-y0);
  // réserver la place des outils (haut) et de l'aide (bas)
  // (téléphone : seul le bouton du niveau est en haut, rien en bas ; audit passe 2, N10)
- const top=(S.phone?56:110)/H,bot=(S.phone?8:60)/H;h=h/(1-top-bot);y0-=h*top;
+ // (fenêtre basse : les barres sont repliées ; audit passe 4, Q25)
+ const top=(S.phone?56:bas()?(H<240?46:58):110)/H,bot=(S.phone||bas()?8:60)/H;h=h/(1-top-bot);y0-=h*top;
  const A=W/H;if(w/h<A){const n=h*A;x0-=(n-w)/2;w=n}else{const n=w/A;y0-=(n-h)/2;h=n}
  // vue libre : elle garde son échelle quand la maison change d'emprise (Z.k se compte par rapport au cadrage d'ensemble)
  {const sz=W+'x'+H;if(Z.free&&!S.phone&&Z.fs===sz&&w!==Z.fw)Z.k*=w/Z.fw;Z.fs=sz;Z.fw=w}
@@ -230,7 +232,7 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=nu
  lateRooms();
  // doigt posé puis levé sans glisser : c'est un clic, au même endroit
  if(d.mode==='pan'&&d.touch){if(!d.moved){press({target:document.elementFromPoint(d.c.x,d.c.y)||$('#plan'),clientX:d.c.x,clientY:d.c.y,button:0,pointerType:'mouse',preventDefault(){}});endDrag()}else toolsUI();if(V.stale)drawPlan();return}
- if(d.mode==='bg'){const l=C.levels[S.lvl];if(l&&l.bg&&(d.r.x!==d.o.x||d.r.y!==d.o.y)){const x=Math.round(d.r.x*100)/100,y=Math.round(d.r.y*100)/100;commit('Calque déplacé',()=>put('levels',{...l,bg:{...l.bg,x,y}}))}else drawPlan();return}
+ if(d.mode==='bg'){const l=C.levels[S.lvl];if(l&&l.bg&&(d.r.x!==d.o.x||d.r.y!==d.o.y)){const x=Math.round(d.r.x*100)/100,y=Math.round(d.r.y*100)/100;commit('Plan de fond déplacé',()=>put('levels',{...l,bg:{...l.bg,x,y}}))}else drawPlan();return}
  if(d.mode==='wall'){if(d.moved&&V.wc&&V.whov){addWall(V.whov);endChain()}toolsUI();drawPlan();return}
  if(d.mode==='wend'||d.mode==='wmove'){wDragEnd(d);return}
  if(d.mode==='imove'){iDragEnd(d);return}
@@ -239,7 +241,7 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=nu
   const M=boxPick(S.lvl,d.a,d.b);if(d.add&&S.multi&&S.v.k==='multi')for(const k of Object.keys(M))M[k]=[...new Set([...S.multi[k],...M[k]])];setMulti(M);sheet();drawPlan();return}
  if(d.mode==='omove'){const o=C.openings[d.id],no=o&&d.moved&&omoveNo(d);if(no){toast(no,false);drawPlan();return}if(o&&d.moved&&['x','y','dir','side'].some(k=>d.r[k]!==d.o[k]))commit('Ouverture déplacée',()=>put('openings',{...o,dir:d.r.dir,x:d.r.x,y:d.r.y,side:d.r.side}));else drawPlan();return}
  if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(S.phone&&!d.moved){Z.free=false;S.sel=d.tap&&C.rooms[d.tap]?d.tap:null;S.v=S.sel?{k:'proom',id:S.sel}:{k:'home'};sheet();drawPlan();return}if(d.keep){drawPlan();toolsUI();return}if(!d.moved&&(S.sel||S.selD||S.selW||S.v.k==='item'||S.v.k==='side')){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
- if(d.mode==='dmove'){const q=C[DC()][d.id];if(q&&d.moved&&(d.r.x!==d.o.x||d.r.y!==d.o.y))commit('Appareil déplacé',()=>put(DC(),{...q,x:d.r.x,y:d.r.y,wd:d.r.wd}));else drawPlan();return}
+ if(d.mode==='dmove'){const q=C[DC()][d.id];if(q&&d.moved&&(d.r.x!==d.o.x||d.r.y!==d.o.y))commit('Équipement déplacé',()=>put(DC(),{...q,x:d.r.x,y:d.r.y,wd:d.r.wd}));else drawPlan();return}
  if(d.mode==='new'){d.r.w=r3(d.r.w);d.r.d=r3(d.r.d);if(d.r.w>=.5&&d.r.d>=.5){
    const make=r=>{const n=roomsOf(S.lvl).length+1,id=uid('r');const R={...r,id,n:'Pièce '+n,type:'autre',...newCond(),notes:'',floor:'',ph:newPh()};
     S.sel=id;S.v={k:'room',id};held(()=>commit('',()=>put('rooms',R)));askRoom(id)};

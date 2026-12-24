@@ -126,8 +126,8 @@ export function init() {
   });
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-rph]'); if (!b || S.ro || S.v.k !== 'room') return; const r = C.rooms[S.v.id], v = b.dataset.rph; if (!r || (r.ph || 'garde') === v) return;
-    import('./save').then(m => { m.commit('Pièce : ' + PH_R[v].toLowerCase(), () => put('rooms', { ...r, ph: v }));
-      if (!inState(v)) { S.sel = null; S.v = { k: 'home' }; m.toast(v === 'neuf' ? 'Pièce à créer : visible en mode Projet' : 'Pièce à démolir : visible en jaune en mode Projet', true) }
+    import('./save').then(m => { m.commit((r.n || 'Pièce') + (v === 'garde' ? ' : on la garde' : ' ' + PH_R[v].toLowerCase()), () => put('rooms', { ...r, ph: v }));
+      if (!inState(v)) { S.sel = null; S.v = { k: 'home' }; m.toast(v === 'neuf' ? 'Pièce à créer. Elle s\'affiche en rouge dans « Après travaux ».' : 'Pièce à démolir. Elle s\'affiche en jaune dans « Après travaux ».', true) }
       import('./panels').then(p => p.renderAll()) });
   });
   // choix d'une pastille relayé comme la saisie d'un champ : data-fset="attribut:clé:valeur"
@@ -144,7 +144,7 @@ export function init() {
     const b = e.target.closest('[data-phase]'); if (!b) return; const p = b.dataset.phase; if (p === phase()) return;
     setPhase(p); S.selO = null; S.selW = null; S.multi = null;
     if (['open', 'wall', 'multi', 'annot', 'side'].includes(S.v.k)) S.v = { k: 'home' };
-    import('./save').then(m => m.toast(p === 'projet' ? 'Projet : ce que vous ajoutez est « à créer », ce que vous supprimez passe « à supprimer »' : 'Existant : dessinez la maison telle qu\'elle est aujourd\'hui', false));
+    import('./save').then(m => m.toast(p === 'projet' ? 'Vous dessinez la maison après travaux : vos ajouts s\'affichent en rouge, vos suppressions en jaune.' : 'Vous dessinez la maison telle qu\'elle est aujourd\'hui.', false));
     import('./panels').then(m => m.renderAll());
   });
 }

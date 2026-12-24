@@ -58,7 +58,7 @@ export function ecrirePlanning(PDF: new (o: object) => Doc, taches: any[], maiso
   if (TODAY >= a && TODAY < b) { doc.setDrawColor(230, 80, 20).setLineWidth(.5).line(px(TODAY), haut - 1, px(TODAY), pied); }
   // légende
   let x = M; const ly = H - 9;
-  for (const [s, v] of [['À faire', .75], ['En cours', .35], ['Fait', 0]] as const) { doc.setFillColor(...vers([110, 110, 110], 255, v)).setDrawColor(70).setLineWidth(.25).roundedRect(x, ly - 2.6, 7, 3.2, .8, .8, 'FD'); x += 8.5 + ecris(s, x + 8.5, ly, 8) + 6; }
+  for (const [s, v] of [['À faire', .75], ['En cours', .35], ['Terminée', 0]] as const) { doc.setFillColor(...vers([110, 110, 110], 255, v)).setDrawColor(70).setLineWidth(.25).roundedRect(x, ly - 2.6, 7, 3.2, .8, .8, 'FD'); x += 8.5 + ecris(s, x + 8.5, ly, 8) + 6; }
   doc.setDrawColor(190, 20, 20).setLineWidth(.5).roundedRect(x, ly - 2.6, 7, 3.2, .8, .8, 'S'); x += 8.5 + ecris('En retard', x + 8.5, ly, 8) + 6;
   doc.setDrawColor(230, 80, 20).line(x, ly - 3, x, ly + .8); ecris('Aujourd\'hui', x + 2, ly, 8);
   doc.setProperties({ title: `${maison} — planning des travaux`, creator: 'Ma Réno' });

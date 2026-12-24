@@ -1,5 +1,6 @@
 // Écrans de compte : connexion, choix ou création de la maison, invitations, membres.
 // Ils s'affichent par-dessus l'application, qui attend le choix (session.ready) pour charger.
+import { titrer } from '../app/titres';
 import './account.css';
 import * as idb from '../platform/idb';
 import { pause, purgerCopies, sb, storedEmail, storedId } from '../platform/supabase';
@@ -9,6 +10,7 @@ import { loaderHtml } from '../app/loader';
 import type { HouseDocs, netOf as NetOf } from '../app/netsum';
 import type { watch as WatchOf } from './echeances';
 import { newsLines, sinceTxt, type News } from './nouveautes';
+import { fr } from '../app/typo';
 
 type House = { id: string; name: string; role: Role };
 const esc = (s: unknown) =>
@@ -53,6 +55,7 @@ function show(html: string, opts: { closable?: boolean; page?: boolean } = {}) {
     : `<div class="gcard">${opts.closable ? '<button class="gx" data-close aria-label="Fermer">×</button>' : ''}${html}</div>`;
   root.scrollTop = 0;
   const title = root.querySelector<HTMLElement>('h1, h2');
+  if (!opts.closable) titrer(title?.textContent);
   if (title) {
     title.id ||= 'gt' + ++gid;
     root.setAttribute('aria-labelledby', title.id);
@@ -70,6 +73,7 @@ function hide() {
   const r = root, back = r ? openers.get(r) : null;
   r?.remove();
   root = null;
+  titrer();
   syncInert();
   if (back instanceof HTMLElement && back.isConnected && !back.closest('[inert]')) back.focus({ preventScroll: true });
 }
@@ -95,9 +99,10 @@ function authError(e: any): string {
   if (/already registered|already exists/i.test(m)) return 'Un compte existe déjà avec cet e-mail : connectez-vous.';
   if (/password/i.test(m) && /(short|least|weak|characters)/i.test(m)) return 'Mot de passe trop faible : au moins 8 caractères.';
   if (st === 429 || /rate limit|too many/i.test(m)) return 'Trop de tentatives : réessayez dans quelques minutes.';
-  if (/invalid.*email|email.*invalid/i.test(m)) return 'Adresse e-mail invalide.';
-  if (/fetch|network/i.test(m)) return 'Pas de connexion internet.';
-  return 'Une erreur est survenue : ' + m;
+  if (/invalid.*email|email.*invalid/i.test(m)) return 'Cette adresse e-mail n\'est pas complète. Exemple : prenom@exemple.fr.';
+  if (/fetch|network/i.test(m)) return 'Pas de connexion internet. Réessayez une fois connecté.';
+  console.warn('compte', m);
+  return 'Quelque chose n\'a pas marché. Réessayez dans un instant.';
 }
 
 // ------------------------------------------------------------------ adresses
@@ -253,7 +258,7 @@ async function afterLogin(email: string) {
     // Hors ligne : on rouvre la maison avec la copie de l'appareil.
     const cached = JSON.parse(localStorage.getItem('mareno.last') || 'null');
     if (cached && cached.id === m) return open(cached, email);
-    show(`<p class="kick">Pas de connexion</p><h1>Impossible d'ouvrir la maison</h1><p class="lead">Vérifiez votre connexion internet puis réessayez.</p><button class="b p w" data-retry>Réessayer</button><button class="glink" data-home>Mes maisons</button>`);
+    show(`<p class="kick">Pas de connexion</p><h1>La maison ne s'ouvre pas</h1><p class="lead">Vérifiez votre connexion internet puis réessayez.</p><button class="b p w" data-retry>Réessayer</button><button class="glink" data-home>Mes maisons</button>`);
     $('[data-retry]').onclick = () => afterLogin(email);
     $('[data-home]').onclick = goHome;
     return;
@@ -423,7 +428,7 @@ async function loginScreen(_view: 'login' = 'login', msg = '') {
   root!.querySelector<HTMLButtonElement>('[data-ask]')?.addEventListener('click', async (e) => {
     const { email } = val();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      say(email ? 'Adresse e-mail invalide.' : 'Indiquez votre e-mail, puis demandez votre compte.');
+      say(email ? 'Cette adresse e-mail n\'est pas complète. Exemple : prenom@exemple.fr.' : 'Indiquez votre e-mail, puis demandez votre compte.');
       return (form.email as HTMLInputElement).focus();
     }
     const btn = e.currentTarget as HTMLButtonElement;
@@ -432,13 +437,13 @@ async function loginScreen(_view: 'login' = 'login', msg = '') {
     const { status, data: r } = await apiShare({ invite: pref.invite, email });
     busy(btn, false);
     if (r.code === 'asked') return askedScreen(email, r.mail === 'sent', !!r.kept);
-    say(status === 0 ? 'Pas de connexion internet.' : r.code === 'expired' ? "Ce lien d'invitation n'est plus valable : demandez-en un nouveau à la personne qui vous invite."
-      : r.code === 'email' ? 'Adresse e-mail invalide.' : "Votre demande n'a pas pu partir. Réessayez plus tard, ou prévenez la personne qui vous invite.");
+    say(status === 0 ? 'Pas de connexion internet. Réessayez une fois connecté.' : r.code === 'expired' ? "Ce lien d'invitation n'est plus valable : demandez-en un nouveau à la personne qui vous invite."
+      : r.code === 'email' ? 'Cette adresse e-mail n\'est pas complète. Exemple : prenom@exemple.fr.' : "Votre demande n'a pas pu partir. Réessayez plus tard, ou prévenez la personne qui vous invite.");
   });
   $('[data-magic]').onclick = async () => {
     const { email } = val();
     if (!email) {
-      say('Indiquez votre e-mail, puis cliquez à nouveau.');
+      say('Indiquez votre e-mail, puis touchez « Mot de passe oublié ? » à nouveau.');
       (form.email as HTMLInputElement).focus();
       return;
     }
@@ -611,7 +616,7 @@ function card(h: Summary, signedIn = true, main = false) {
     <div class="htop"><h3>${esc(h.name)}</h3>${!dev && (own || h.role === 'coproprietaire') ? `<button class="hshare" data-share aria-label="Partager ${esc(h.name)}" title="Partager"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2 17c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5M14 5v6M11 8h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>` : ''}<button class="hmore" data-more aria-label="Actions pour ${esc(h.name)}" aria-expanded="false">⋯</button></div>
     <p class="hfacts">${facts}</p>
     ${h.tasks ? `<div class="hprog" role="img" aria-label="${h.tasks_done} tâches terminées sur ${h.tasks}"><span style="width:${done}%"></span><span class="doing" style="width:${doing}%"></span></div>
-    <p class="hfacts">${plural(h.tasks_done, 'tâche')} terminée${h.tasks_done > 1 ? 's' : ''} sur ${h.tasks}${h.budget ? ` · ${eur(h.budget)} prévus${h.role === 'artisan' ? ' pour vous' : ''}` : ''}${h.spent ? `, ${eur(h.spent)} ${h.role === 'artisan' ? 'payés' : 'dépensés'}` : ''}</p>` : '<p class="hfacts">Pas encore de travaux planifiés</p>'}
+    <p class="hfacts">${plural(h.tasks_done, 'tâche')} terminée${h.tasks_done > 1 ? 's' : ''} sur ${h.tasks}${h.budget ? ` · ${eur(h.budget)} prévus${h.role === 'artisan' ? ' pour vous' : ''}` : ''}${h.spent ? `, ${eur(h.spent)} payés` : ''}</p>` : '<p class="hfacts">Pas encore de travaux planifiés</p>'}
     ${watchHtml(h)}<p class="hfacts hnews" data-news hidden></p>
     <p class="hgo"><button class="b s${main ? ' p' : ''}" data-open>${!main || h.role !== 'proprietaire' ? 'Ouvrir' : h.rooms ? 'Continuer' : 'Commencer le plan'}</button></p>
     <p class="hfoot">${dev ? `<span class="hrole">Sur cet appareil</span> sans sauvegarde en ligne ni partage${localAt(h.id) ? ' · ouverte ' + ago(localAt(h.id)) : ''}` : `${own ? '' : `<span class="hrole">${ROLES[h.role].n}</span>${h.owner_email ? ` chez ${esc(h.owner_email)} · ` : ' · '}`}${h.members > 1 ? plural(h.members, 'membre') + ' · ' : ''}modifiée ${ago(h.updated_at)}`}</p>
@@ -639,7 +644,7 @@ async function homeScreen(email: string | null, msg = '') {
       try {
         list = (await myHouses()).map((h) => ({ ...h, created_at: '', updated_at: new Date().toISOString(), owner_email: null, members: 1, levels: 0, rooms: 0, area: 0, tasks: 0, tasks_done: 0, tasks_doing: 0, budget: 0, spent: 0, plan: [] }));
       } catch {
-        msg ||= 'Impossible de charger vos maisons : vérifiez la connexion.';
+        msg ||= 'Vos maisons en ligne ne s\'affichent pas. Elles sont en sécurité : vérifiez votre connexion, puis rechargez la page.';
       }
     }
   }
@@ -747,11 +752,11 @@ async function homeScreen(email: string | null, msg = '') {
     c.querySelector<HTMLElement>('[data-wipe]')?.addEventListener('click', () =>
       confirm(`<p><b>Effacer « ${esc(h.name)} » de cet appareil ?</b> Elle n'existe nulle part ailleurs : le plan, les travaux et le budget seront perdus.</p>`,
         () => idb.clearPrefix('docs', `house/${h.id}/`).then(() => ({ error: null }), (error) => ({ error })),
-        "La maison n'a pas pu être effacée."));
+        "La maison n'a pas été effacée. Réessayez dans un instant."));
     c.querySelector<HTMLElement>('[data-ren]')?.addEventListener('click', () =>
       confirm(`<label>Nouveau nom<input class="f" maxlength="80" value="${esc(h.name)}"></label>`,
         () => sb!.rpc('rename_house', { h: h.id, new_name: ask.querySelector('input')!.value }),
-        "La maison n'a pas pu être renommée."));
+        "La maison n'a pas été renommée. Vérifiez votre connexion, puis réessayez."));
     c.querySelector<HTMLElement>('[data-del]')?.addEventListener('click', () =>
       confirm(`<p><b>Supprimer « ${esc(h.name)} » ?</b> Le plan, les travaux, le budget et les fichiers seront effacés pour ${h.members > 1 ? `ses ${h.members} membres` : 'de bon'}. C'est définitif.</p>
         <label>Tapez le nom de la maison pour confirmer<input class="f" data-must="${esc(h.name)}" autocomplete="off"></label>`,
@@ -760,11 +765,11 @@ async function homeScreen(email: string | null, msg = '') {
             data?.length ? sb!.storage.from('assets').remove(data.map((f) => `${h.id}/${f.name}`)) : null).catch(() => {});
           return sb!.from('houses').delete().eq('id', h.id);
         },
-        "La maison n'a pas pu être supprimée."));
+        "La maison n'a pas été supprimée. Vérifiez votre connexion, puis réessayez."));
     c.querySelector<HTMLElement>('[data-leave]')?.addEventListener('click', () =>
       confirm(`<p><b>Quitter « ${esc(h.name)} » ?</b> Elle disparaîtra de vos maisons. Pour y revenir, il faudra une nouvelle invitation.</p>`,
         () => sb!.rpc('leave_house', { h: h.id }),
-        'Impossible de quitter cette maison.'));
+        'Vous êtes toujours membre de cette maison. Réessayez dans un instant.'));
   });
   if (!list.length) root!.querySelector<HTMLElement>('[data-new]')?.focus();
 }
@@ -820,7 +825,7 @@ function localCreateScreen(others: boolean) {
       pref.local = true;
       openById({ id });
     } catch {
-      say("Ce fichier n'est pas une copie de maison Ma Réno.");
+      say("Ce fichier n'est pas une copie de maison Ma Réno. Choisissez un fichier .json téléchargé depuis Ma Réno.");
     }
   };
   form.onsubmit = async (e) => {
@@ -859,7 +864,8 @@ async function createScreen(email: string, first: boolean, importIt = true, from
     const { data, error } = await sb!.from('houses').insert({ name }).select('id,name').single();
     if (error || !data) {
       busy(btn, false);
-      return say('La maison n\'a pas pu être créée : ' + (error?.message ?? ''));
+      console.warn('maison', error?.message);
+      return say('La maison n\'a pas pu être créée. Vérifiez votre connexion, puis réessayez.');
     }
     try {
       if (imp) {
@@ -870,7 +876,8 @@ async function createScreen(email: string, first: boolean, importIt = true, from
       }
     } catch (err) {
       busy(btn, false);
-      return say("Une partie de la maison n'a pas pu être envoyée. Vous pouvez l'ouvrir et réessayer plus tard. " + String((err as Error)?.message ?? ''));
+      console.warn('envoi', err);
+      return say("Une partie de la maison n'est pas partie en ligne. Elle reste entière sur cet appareil. Vérifiez votre connexion, puis réessayez.");
     }
     if (imp) await idb.clearPrefix('docs', `house/${from}/`).catch(() => {}); // reprise faite : plus proposée
     openById(data);
@@ -956,13 +963,13 @@ async function adminInvite() {
   form.onsubmit = async (e) => {
     e.preventDefault();
     const inp = form.email as HTMLInputElement, email = inp.value.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return tell('Adresse e-mail invalide.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return tell('Cette adresse e-mail n\'est pas complète. Exemple : prenom@exemple.fr.');
     const btn = form.querySelector<HTMLButtonElement>('button')!;
     btn.disabled = true; btn.classList.add('wait'); tell('');
     const { status, data: r } = await apiInvite('POST', { email });
     btn.disabled = false; btn.classList.remove('wait');
     if (status === 200) { inp.value = ''; usersList(box.querySelector<HTMLElement>('[data-users]')!); return tell(`Invitation envoyée à ${email}.`, true); }
-    tell(r?.code === 'exists' ? 'Un compte existe déjà avec cette adresse.' : r?.code === 'rate' ? "Trop d'e-mails envoyés : réessayez dans une heure." : r?.code === 'email' ? 'Adresse e-mail invalide.' : status === 0 ? 'Pas de connexion internet.' : "L'invitation n'a pas pu être envoyée" + (r?.message ? ' : ' + r.message : '.'));
+    tell(r?.code === 'exists' ? 'Un compte existe déjà avec cette adresse.' : r?.code === 'rate' ? "Trop d'e-mails envoyés : réessayez dans une heure." : r?.code === 'email' ? 'Cette adresse e-mail n\'est pas complète. Exemple : prenom@exemple.fr.' : status === 0 ? 'Pas de connexion internet. Réessayez une fois connecté.' : (console.warn('invitation', r?.message), "L'invitation n'est pas partie. Réessayez dans un instant."));
   };
 }
 
@@ -974,7 +981,7 @@ const dateFr = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day:
 /** Liste des comptes pour l'administrateur : renvoyer l'invitation, modifier, suspendre, supprimer. */
 async function usersList(el: HTMLElement) {
   const { status, data } = await apiInvite('GET', undefined, '?users=1');
-  if (status !== 200) { el.innerHTML = `<p class="imsg">Impossible de charger les comptes${data?.message ? ' : ' + esc(data.message) : '.'}</p>`; return; }
+  if (status !== 200) { el.innerHTML = `<p class="imsg">Les comptes ne s'affichent pas. Vérifiez votre connexion, puis rechargez la page.</p>`; console.warn('comptes', data?.message); return; }
   const users: AdmUser[] = data.users ?? [];
   const row = (u: AdmUser) => `<div class="urow" data-uid="${u.id}">
     <span class="uav">${esc((u.name || u.email).charAt(0).toUpperCase())}</span>
@@ -1007,7 +1014,7 @@ async function usersList(el: HTMLElement) {
   el.querySelector<HTMLInputElement>('.usearch')!.oninput = (e) => { uQ = (e.target as HTMLInputElement).value; apply(); };
   el.querySelectorAll<HTMLElement>('[data-ufil]').forEach((b) => (b.onclick = () => { uF = b.dataset.ufil!; el.querySelectorAll('[data-ufil]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); apply(); }));
   apply();
-  const ERR: Record<string, string> = { exists: 'Cette adresse est déjà utilisée par un autre compte.', email: 'Adresse e-mail invalide.', rate: "Trop d'e-mails envoyés : réessayez dans une heure.", self: "Impossible sur un compte administrateur (son adresse se change dans ADMIN_EMAILS, sur Vercel).", active: 'Ce compte est déjà actif.', notfound: "Ce compte n'existe plus." };
+  const ERR: Record<string, string> = { exists: 'Cette adresse est déjà utilisée par un autre compte.', email: 'Cette adresse e-mail n\'est pas complète. Exemple : prenom@exemple.fr.', rate: "Trop d'e-mails envoyés : réessayez dans une heure.", self: "Ce compte est administrateur : il ne se modifie pas ici.", active: 'Ce compte est déjà actif.', notfound: "Ce compte n'existe plus." };
   const act = async (r: HTMLElement, body: object, okMsg: string) => {
     const msg = r.querySelector<HTMLElement>('.umsg')!;
     r.querySelectorAll('button').forEach((b) => (b.disabled = true));
@@ -1015,7 +1022,7 @@ async function usersList(el: HTMLElement) {
     if (st === 200) { await usersList(el); const m = el.querySelector<HTMLElement>(`[data-uid="${(body as any).id}"] .umsg`); if (m && okMsg) { m.textContent = okMsg; m.classList.add('ok'); m.hidden = false; } return; }
     r.querySelectorAll('button').forEach((b) => (b.disabled = false));
     msg.classList.remove('ok'); msg.hidden = false;
-    msg.textContent = ERR[d?.code] ?? (st === 0 ? 'Pas de connexion internet.' : 'Erreur' + (d?.message ? ' : ' + d.message : '.'));
+    msg.textContent = ERR[d?.code] ?? (st === 0 ? 'Pas de connexion internet. Réessayez une fois connecté.' : (console.warn('comptes', d?.message), 'Le compte n\'a pas changé. Réessayez dans un instant.'));
   };
   el.onclick = (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-u]'), r = b?.closest<HTMLElement>('[data-uid]');
@@ -1084,7 +1091,7 @@ const RDET: Record<string, { no: string; ex: string }> = {
   lecteur: { no: 'Ne modifie rien.', ex: 'Un proche, la banque, un futur acheteur' },
 };
 /** La base ne connaît pas encore un rôle : migration 0011 pas exécutée. */
-const MIGRATION = 'Le rôle « Maître d\'œuvre » n\'est pas encore disponible : la base de données doit être mise à jour (migration 0011).';
+const MIGRATION = 'Le rôle « Maître d\'œuvre » n\'est pas encore disponible. Choisissez un autre rôle en attendant.';
 /** Partage d'une maison : lien d'invitation et membres. Ouvert depuis l'accueil ou depuis la maison. */
 function shareScreen(m: { house: string; name: string; role: Role; email: string }, onClose: () => void, foot = '') {
   const canInvite = m.role === 'proprietaire' || m.role === 'coproprietaire';
@@ -1127,7 +1134,7 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
     e.preventDefault();
     const inp = mf.email as HTMLInputElement, email = inp.value.trim(), role = (root!.querySelector<HTMLInputElement>('[name=g-role]:checked')?.value || 'artisan') as Role;
     const out = $('#g-sent'), tell = (t: string, ok = false) => { out.textContent = t; out.classList.toggle('ok', ok); out.hidden = !t; };
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return tell('Adresse e-mail invalide.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return tell('Cette adresse e-mail n\'est pas complète. Exemple : prenom@exemple.fr.');
     const btn = $<HTMLButtonElement>('[data-send]');
     btn.disabled = true; btn.classList.add('wait'); tell('');
     const token = (await sb!.auth.getSession()).data.session?.access_token;
@@ -1139,9 +1146,9 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
       if (r.kept) { inp.value = ''; members(m.house, m.role); }
       return tell(r.kept
         ? `Invitation gardée : ${email} n'a pas encore de compte. ${sent ? "L'administrateur de Ma Réno est prévenu. Dès que le compte est ouvert, la maison s'y ajoute toute seule : vous n'avez rien à refaire."
-          : "L'administrateur de Ma Réno n'a pas pu être prévenu : contactez-le directement. Dès que le compte est ouvert, la maison s'y ajoute toute seule."}`
+          : "L'administrateur de Ma Réno n'a pas pu être prévenu : invitez cette personne à nouveau plus tard pour relancer la demande. Dès que le compte est ouvert, la maison s'y ajoute toute seule."}`
         : sent ? `Demande envoyée à l'administrateur : ${email} n'a pas encore de compte. Dès que ce compte existe, partagez à nouveau : la maison s'ajoutera à son compte.`
-        : `${email} n'a pas encore de compte, et la demande n'a pas pu partir. Contactez l'administrateur de Ma Réno directement.`, sent);
+        : `${email} n'a pas encore de compte, et la demande n'est pas partie. Réessayez plus tard.`, sent);
     }
     if (st === 200) {
       inp.value = '';
@@ -1150,18 +1157,17 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
         ? `${email} n'avait pas de compte : la personne reçoit l'e-mail pour créer son mot de passe, et « ${m.name} » est déjà dans son compte.`
         : `${email} a maintenant accès à « ${m.name} » : la maison apparaît dans ses maisons.`;
       const mail = r.mail === 'sent' ? ' Un e-mail l\'invite à rejoindre la maison.'
-        : r.mail === 'off' ? " (E-mail « Rejoindre la maison » non envoyé : l'envoi n'est pas configuré.)"
-        : ` (L'e-mail « Rejoindre la maison » n'a pas pu partir${r.mail_error ? ' : ' + r.mail_error : ''}.)`;
+        : (console.warn('e-mail', r.mail, r.mail_error), " L'e-mail n'est pas parti : prévenez cette personne vous-même.");
       const suite = role === 'artisan' ? ' Pour lui montrer ses montants, confiez-lui ses tâches : ouvrez une tâche du planning, puis « Confiée à ».' : '';
       return tell(base + mail + suite, r.mail === 'sent');
     }
-    tell({ email: 'Adresse e-mail invalide.', self: "C'est votre propre adresse.", member: `${email} fait déjà partie de cette maison${r.role ? ` (${ROLES[r.role as Role]?.n.toLowerCase()})` : ''}.`, role: 'Seul le propriétaire peut nommer un co-propriétaire.', migration: MIGRATION, rate: "Trop d'e-mails envoyés : réessayez dans une heure.", forbidden: 'Seuls le propriétaire et les co-propriétaires peuvent partager cette maison.' }[r.code as string]
-      ?? (st === 0 ? 'Pas de connexion internet.' : (console.warn('partage', r.message), 'Le partage a échoué. Réessayez dans un instant.')));
+    tell({ email: 'Cette adresse e-mail n\'est pas complète. Exemple : prenom@exemple.fr.', self: "C'est votre propre adresse.", member: `${email} fait déjà partie de cette maison${r.role ? ` (${ROLES[r.role as Role]?.n.toLowerCase()})` : ''}.`, role: 'Seul le propriétaire peut nommer un co-propriétaire.', migration: MIGRATION, rate: "Trop d'e-mails envoyés : réessayez dans une heure.", forbidden: 'Seuls le propriétaire et les co-propriétaires peuvent partager cette maison.' }[r.code as string]
+      ?? (st === 0 ? 'Pas de connexion internet. Réessayez une fois connecté.' : (console.warn('partage', r.message), 'Le partage a échoué. Réessayez dans un instant.')));
   };
   root!.querySelector<HTMLElement>('[data-inv]')?.addEventListener('click', async () => {
     const role = (root!.querySelector<HTMLInputElement>('[name=g-role]:checked')?.value || 'artisan');
     const { data, error } = await sb!.from('invites').insert({ house_id: m.house, role }).select('code').single();
-    if (error || !data) return say(error?.code === '23514' ? MIGRATION : "Le lien n'a pas pu être créé.");
+    if (error || !data) return say(error?.code === '23514' ? MIGRATION : "Le lien n'a pas pu être créé. Réessayez dans un instant.");
     const url = `${location.origin}${location.pathname}?invite=${data.code}`;
     $('#g-link').innerHTML = `<p class="note">Lien valable 14 jours. La personne aura le rôle « ${ROLES[role as Role].n} ». Envoyez-le à la personne : elle se connecte, et la maison s'ajoute à son compte. Sans compte, elle peut en demander un depuis ce lien.</p>
      <div class="ginv"><input class="f" readonly value="${esc(url)}" aria-label="Lien d'invitation"><button class="b s" data-copy>${'share' in navigator ? 'Partager' : 'Copier'}</button></div>`;
@@ -1181,7 +1187,7 @@ async function members(house: string, myRole: Role) {
   const ul = root?.querySelector('#g-mem');
   if (!ul) return;
   if (error) {
-    ul.innerHTML = '<li class="note">Liste indisponible.</li>';
+    ul.innerHTML = '<li class="note">La liste des membres ne s\'affiche pas. Rechargez la page.</li>';
     return;
   }
   // Invitations en attente d'un compte ; la table manque tant que la migration 0009 n'est pas exécutée.
@@ -1198,17 +1204,17 @@ async function members(house: string, myRole: Role) {
   ul.querySelectorAll<HTMLButtonElement>('[data-pdel]').forEach((b) => (b.onclick = async () => {
     b.disabled = true;
     const { error } = await sb!.from('pending_members').delete().eq('house_id', house).eq('email', b.dataset.pdel!);
-    if (error) { b.disabled = false; return say("L'invitation n'a pas pu être annulée."); }
+    if (error) { b.disabled = false; return say("L'invitation est toujours en attente. Réessayez dans un instant."); }
     say(`Invitation de ${b.dataset.pdel} annulée.`, true);
     members(house, myRole);
   }));
   ul.querySelectorAll<HTMLSelectElement>('[data-mrole]').forEach((s) => (s.onfocus = () => { s.dataset.was = s.value }, s.onchange = async () => {
     // Retirer des droits se confirme (audit passe 2, N11)
     const rank: Record<string, number> = { proprietaire: 3, coproprietaire: 2, maitre_oeuvre: 1.5, artisan: 1, lecteur: 0 }, was = s.dataset.was || s.value;
-    if (rank[s.value] < rank[was] && !confirm(`Changer son rôle : « ${ROLES[was as Role]?.n} » devient « ${ROLES[s.value as Role]?.n} » ? Cette personne perdra des droits tout de suite.`)) { s.value = was; return; }
+    if (rank[s.value] < rank[was] && !confirm(fr(`Changer son rôle : « ${ROLES[was as Role]?.n} » devient « ${ROLES[s.value as Role]?.n} » ? Cette personne perdra des droits tout de suite.`))) { s.value = was; return; }
     s.dataset.was = s.value;
     const { error } = await sb!.from('members').update({ role: s.value }).eq('house_id', house).eq('user_id', s.dataset.mrole!);
-    say(error ? (error.code === '23514' ? MIGRATION : "Le rôle n'a pas pu être changé.") : 'Rôle mis à jour.', !error);
+    say(error ? (error.code === '23514' ? MIGRATION : "Le rôle n'a pas changé. Réessayez dans un instant.") : 'Rôle mis à jour.', !error);
     if (error) members(house, myRole); // la liste remontre le rôle gardé par la base
   }));
   // Retirer quelqu'un : confirmation dans la ligne, avec son adresse
@@ -1224,8 +1230,8 @@ async function members(house: string, myRole: Role) {
     ok.onclick = async () => {
       ok.disabled = true;
       const { error } = await sb!.from('members').delete().eq('house_id', house).eq('user_id', b.dataset.mdel!);
-      if (error) { ok.disabled = false; return say("Ce membre n'a pas pu être retiré."); }
-      say(`${who} a été retiré de la maison.`, true);
+      if (error) { ok.disabled = false; return say("Cette personne a toujours accès à la maison. Réessayez dans un instant."); }
+      say(`${who} n'a plus accès à la maison.`, true);
       members(house, myRole);
     };
   }));

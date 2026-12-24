@@ -63,10 +63,10 @@ export function wfSvg(lid, u) {
 const cur = () => S.wfT || 'open';
 export function vBoard() {
   const t = cur(), L = steps(t), lv = S.wfL || '', all = tickets(t).filter(x => !lv || x.lvl === lv), n = all.length, nd = all.filter(isDone).length, nb = all.filter(x => x.blk).length;
-  let h = `<h2>Suivi des travaux</h2>
+  let h = `<h2>Suivi des poses</h2>
   <div class="rt wftabs">${Object.entries(WF_T).map(([k, v]) => { const c = tickets(k).length; return `<button data-wft="${k}" aria-pressed="${k === t}">${v}${c ? ` <small>${c}</small>` : ''}</button>` }).join('')}</div>
   <div class="wfbar">${n ? L.map(s => { const c = all.filter(x => stepOf(x).id === s.id).length; return c ? `<i style="background:${s.c};flex:${c}" title="${esc(s.n)} : ${c}"></i>` : '' }).join('') : '<i style="flex:1;background:var(--rule)"></i>'}</div>
-  <p class="note" style="margin-top:6px">${n ? `${nd} sur ${n} terminé${nd > 1 ? 's' : ''}${nb ? ` · <b style="color:#d8322a">${nb} bloqué${nb > 1 ? 's' : ''}</b>` : ''}` : 'Rien à suivre pour l\'instant : donnez un statut (à remplacer, à créer, à démolir…) aux éléments du plan.'}</p>
+  <p class="note" style="margin-top:6px">${n ? `${nd} sur ${n} terminé${nd > 1 ? 's' : ''}${nb ? ` · <b style="color:#d8322a">${nb} bloqué${nb > 1 ? 's' : ''}</b>` : ''}` : 'Rien à suivre pour l\'instant : dites ce que vous prévoyez (à remplacer, à créer, à démolir…) aux éléments du plan.'}</p>
   <div class="wffl"><select class="f" data-wfl><option value="">Tous les niveaux</option>${levels().map(l => `<option value="${l.id}"${l.id === lv ? ' selected' : ''}>${esc(l.n)}</option>`).join('')}</select><button class="b s" data-wfcfg>Configurer les étapes</button></div>`;
   L.forEach((s, i) => {
     const X = all.filter(x => stepOf(x).id === s.id).sort((a, b) => (b.blk ? 1 : 0) - (a.blk ? 1 : 0));
@@ -83,7 +83,7 @@ function card(x, L, i) {
 /* ── Réglages : étapes par type ── */
 export function vWfCfg() {
   const ro = S.ro ? ' disabled' : '';
-  let h = `<p class="kick">Réglages</p><h2>Étapes du suivi</h2><p class="lead">Chaque type d'élément a son propre workflow. La dernière étape compte comme terminée. Les éléments d'une étape supprimée reviennent à l'étape d'avant.</p>`;
+  let h = `<p class="kick">Réglages</p><h2>Étapes du suivi</h2><p class="lead">Choisissez les étapes à suivre pour chaque type d'élément. La dernière veut dire « terminé ». Si vous supprimez une étape, ses éléments reviennent à la précédente.</p>`;
   for (const [t, nm] of Object.entries(WF_T)) {
     const L = steps(t);
     h += `<h3>${nm}</h3><div class="wfcfg">${L.map((s, i) => `<div class="wfr"><input type="color" value="${s.c}" data-wfc="${t}|${i}" aria-label="Couleur"${ro}><input class="f" value="${esc(s.n)}" data-wfn="${t}|${i}" maxlength="24" aria-label="Nom de l'étape"${ro}>

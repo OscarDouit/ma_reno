@@ -23,7 +23,7 @@ export const PK={
  compteur:{n:'Arrivée d\'eau (compteur)',f:'prod',src:'ef',w:.3,dp:.2,sh:'tag',lab:'M'},
  ballon:{n:'Chauffe-eau / ballon',f:'prod',ef:1,src:'ec',d:13,w:.6,dp:.6,sh:'bal',vol:200},
  nourrice:{n:'Nourrice (collecteur)',f:'prod',hub:1,w:.5,dp:.16,sh:'nou'},
- chute:{n:'Chute EU/EV Ø100',f:'prod',sink:1,w:.16,dp:.16,sh:'chu'},
+ chute:{n:'Chute d\'eaux usées Ø100',f:'prod',sink:1,w:.16,dp:.16,sh:'chu'},
  robext:{n:'Robinet extérieur',f:'ext',ef:1,ec:0,d:12,ev:0,q:.33,w:.2,dp:.12,sh:'tag',lab:'R'}};
 // PER : diamètre extérieur → intérieur (mm)
 export const PER=[[12,9.8],[16,12.4],[20,16.2],[25,20.4],[32,26.2]],CU={10:'10/12',12:'12/14',13:'14/16'};
@@ -52,7 +52,7 @@ export function pCalc(d){const K=PK[d.kind];if(!K)return{};const o={w:[]},hot=K.
   if(!s)o.w.push('Pas d\'eau chaude : placez un chauffe-eau.');else{const b=pNear(d,x=>x.kind==='ballon'),L=b?(PK[s.kind]?.hub?runLen(b,s)+runLen(s,d):runLen(b,d)):o.ec.len,vol=L*Math.PI*Math.pow((PER.find(p=>p[0]===o.ec.per)||PER[1])[1]/2000,2)*1000;o.ec.dist=Math.round(L*10)/10;o.ec.vol=Math.round(vol*10)/10;
    if(L>8)o.w.push(`Eau chaude à ${fr(o.ec.dist)} m du ballon : ${fr(o.ec.vol)} L d'eau froide à tirer avant l'eau chaude. Rapprochez le ballon ou prévoyez un bouclage.`)}}
  if(K.ev){const s=sinkOf(d),sl=+d.slope||2;o.ev={src:s,dia:K.ev,slope:sl};
-  if(!s)o.w.push('Pas de chute d\'évacuation : placez une chute EU/EV.');
+  if(!s)o.w.push('Pas de chute d\'évacuation : placez une chute d\'eaux usées.');
   else{const L=Math.abs(pBack(d).x-s.x)+Math.abs(pBack(d).y-s.y),drop=L*sl;o.ev.len=Math.ceil(L*1.1+.5);o.ev.drop=Math.round(drop);
    if(s.lvl!==d.lvl&&s.lvl)o.ev.other=lvlName(s.lvl);
    if(sl<1||sl>3)o.w.push('Pente d\'évacuation conseillée entre 1 et 3 cm par mètre.');
@@ -64,9 +64,9 @@ export function pNet(){const F=plive().filter(d=>PK[d.kind]?.q),Q=F.reduce((a,d)
  return{n,Q,Qp,main,ef,ec}}
 export function pHouse(){const w=[],L=plive();if(!L.length)return w;
  if(!L.some(d=>d.kind==='compteur'))w.push('Placez l\'arrivée d\'eau (compteur) : les longueurs sont calculées depuis elle ou depuis la nourrice.');
- if(L.some(d=>PK[d.kind]?.ec||d.ec)&&!L.some(d=>d.kind==='ballon'))w.push('Des appareils demandent de l\'eau chaude : placez le chauffe-eau.');
- if(L.some(d=>PK[d.kind]?.ev)&&!L.some(d=>d.kind==='chute'))w.push('Placez au moins une chute EU/EV pour les évacuations.');
- if(!L.some(d=>PK[d.kind]?.hub)&&L.filter(d=>PK[d.kind]?.q).length>3)w.push('Conseil : une nourrice (distribution en pieuvre) donne un tuyau par appareil, sans raccord caché dans les murs.');
+ if(L.some(d=>PK[d.kind]?.ec||d.ec)&&!L.some(d=>d.kind==='ballon'))w.push('Des équipements demandent de l\'eau chaude : placez le chauffe-eau.');
+ if(L.some(d=>PK[d.kind]?.ev)&&!L.some(d=>d.kind==='chute'))w.push('Placez au moins une chute d\'eaux usées pour les évacuations.');
+ if(!L.some(d=>PK[d.kind]?.hub)&&L.filter(d=>PK[d.kind]?.q).length>3)w.push('Conseil : une nourrice (distribution en pieuvre) donne un tuyau par équipement, sans raccord caché dans les murs.');
  return w}
 export function pShape(K,u,col){const w=K.w,d=K.dp,x0=-w/2,y0=-d/2,sw=1.6*u,S=`stroke="${col}" stroke-width="${sw}"`,F='fill="#fff"';
  switch(K.sh){
@@ -100,22 +100,22 @@ export function pipesSvg(lid,u){if(!S.wires)return'';let o='',lb='';const mk=new
   if(c.ec&&c.ec.src){const s=c.ec.src;o+=`<path d="${path(s,b,3*u,3*u)}" fill="none" stroke="#e4572e" stroke-width="${2*u}" stroke-linejoin="round"/>`+riser(s,'#e4572e')}}
  return`<g pointer-events="none">${o}${lb}</g>`}
 export function placeP(p){const kind=S.pKind,K=PK[kind];if(!K)return;const lid=S.lvl,pos=pPos(kind,p,lid);
- if(!roomAt(lid,pos.x,pos.y)){toast('Placez l\'appareil dans une pièce',false);return}
+ if(!roomAt(lid,pos.x,pos.y)){toast('Placez l\'équipement dans une pièce',false);return}
  const id=uid('p');S.selD=id;S.v={k:'dev',id};
  commit('Ajouté : '+K.n,()=>put('plomb',{id,lvl:lid,kind,x:pos.x,y:pos.y,wd:pos.wd,st:'neuf',ec:0,slope:2,vol:K.vol||0,notes:''}))}
 export function vPlomb(){const cl=C.levels[S.lvl],L=plive(),N=pNet(),hw=pHouse(),here=pdevs(S.lvl);
  const pal=Object.entries(PF).map(([f,fn])=>`<p class="note" style="margin:12px 0 6px;font-weight:700;color:var(--ink)">${fn}</p><div class="pal">${Object.entries(PK).filter(([,k])=>k.f===f).map(([k,K])=>{const sc=22/Math.max(K.w,K.dp,.3)/1.15;return`<button data-pk="${k}" aria-pressed="${S.tool==='dev'&&S.pKind===k}"><svg viewBox="-12 -12 24 24" width="26" height="26" aria-hidden="true"><g transform="scale(${sc})">${pShape(K,1/sc,'#16171b')}</g></svg><span>${esc(K.n)}</span></button>`}).join('')}</div>`).join('');
  return`<p class="kick">Plomberie · ${esc(cl?cl.n:'')}</p><h2>Plomberie</h2>
- <p class="lead">Choisissez un appareil puis touchez le plan : il s'adosse au mur, à l'échelle. Les arrivées d'eau froide (bleu), d'eau chaude (rouge) et les évacuations (brun) se tracent toutes seules.</p>
+ <p class="lead">Choisissez un équipement puis touchez le plan : il s'adosse au mur, à l'échelle. Les arrivées d'eau froide (bleu), d'eau chaude (rouge) et les évacuations (brun) se tracent toutes seules.</p>
  ${S.ro?'':pal}
  <div class="row2" style="margin-top:20px"><button class="b" data-pmat>Liste de matériel</button></div>
  <label class="ck2"><input type="checkbox" data-wires${S.wires?' checked':''}> Afficher les canalisations</label>
  ${hw.length?`<div class="warnb">${hw.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`:''}
- ${N.n?`<div class="facts"><div>Appareils<b>${N.n}</b></div><div>Débit probable<b>${fr(N.Qp.toFixed(2))} L/s</b></div><div style="grid-column:1/-1">Alimentation générale<b>PER Ø${N.main} ou multicouche ${N.main===16?16:N.main===20?20:N.main===25?26:32}</b></div>${plive().some(d=>PK[d.kind]?.hub)?`<div style="grid-column:1/-1">Nourrices<b>${N.ef} départs eau froide · ${N.ec} eau chaude</b></div>`:''}</div>`:''}
- <h3>Appareils de ce niveau</h3>${here.length?here.map(d=>{const K=PK[d.kind]||{},c=pCalc(d);return`<button class="chk" data-pdev="${esc(d.id)}"><span class="ok${c.w&&c.w.length?' no':''}">${c.w&&c.w.length?'!':ckIc}</span><span><b>${esc(K.n||d.kind)}${roomAt(d.lvl,d.x,d.y)?' · '+esc(roomAt(d.lvl,d.x,d.y).n):''}</b><small>${esc(pSum(d,c))}</small></span></button>`}).join(''):'<p class="note">Aucun appareil sur ce niveau.</p>'}
+ ${N.n?`<div class="facts"><div>Équipements<b>${N.n}</b></div><div>Débit probable<b>${fr(N.Qp.toFixed(2))} L/s</b></div><div style="grid-column:1/-1">Alimentation générale<b>PER Ø${N.main} ou multicouche ${N.main===16?16:N.main===20?20:N.main===25?26:32}</b></div>${plive().some(d=>PK[d.kind]?.hub)?`<div style="grid-column:1/-1">Nourrices<b>${N.ef} départs d'eau froide · ${N.ec} d'eau chaude</b></div>`:''}</div>`:''}
+ <h3>Équipements de ce niveau</h3>${here.length?here.map(d=>{const K=PK[d.kind]||{},c=pCalc(d);return`<button class="chk" data-pdev="${esc(d.id)}"><span class="ok${c.w&&c.w.length?' no':''}">${c.w&&c.w.length?'!':ckIc}</span><span><b>${esc(K.n||d.kind)}${roomAt(d.lvl,d.x,d.y)?' · '+esc(roomAt(d.lvl,d.x,d.y).n):''}</b><small>${esc(pSum(d,c))}</small></span></button>`}).join(''):'<p class="note">Aucun équipement sur ce niveau.</p>'}
  <p class="note">Repères simplifiés du DTU 60.11 (diamètres mini, pente 1 à 3 cm/m, débit probable avec coefficient de simultanéité). Faites valider par un plombier, notamment le raccordement à l'égout ou à l'assainissement individuel.</p>`}
 export function pSum(d,c){const K=PK[d.kind]||{},a=[];if(K.sink)return'Collecte les eaux usées et vannes';if(K.hub)return'Distribution en pieuvre';if(K.src==='ef')return'Arrivée générale';
- if(c.ef)a.push(`EF PER ${c.ef.per}${c.ef.len?` · ${c.ef.len} m`:''}`);if(c.ec)a.push(`EC PER ${c.ec.per}${c.ec.len?` · ${c.ec.len} m`:''}`);if(c.ev)a.push(`Évac. Ø${c.ev.dia}${c.ev.len?` · ${c.ev.len} m`:''}`);
+ if(c.ef)a.push(`Eau froide PER ${c.ef.per}${c.ef.len?` · ${c.ef.len} m`:''}`);if(c.ec)a.push(`Eau chaude PER ${c.ec.per}${c.ec.len?` · ${c.ec.len} m`:''}`);if(c.ev)a.push(`Évac. Ø${c.ev.dia}${c.ev.len?` · ${c.ev.len} m`:''}`);
  if(c.w&&c.w.length)a.push(c.w[0]);return a.join(' · ')}
 export function vPdev(d){const K=PK[d.kind]||PK.lavabo,c=pCalc(d),r=roomAt(d.lvl,d.x,d.y);
  const L=(a,b)=>`<div class="lr"><span>${a}</span><span class="v">${b}</span></div>`;
@@ -139,9 +139,9 @@ export function vPMat(){const L=plive().filter(d=>d.st!=='garder'),per={ef:{},ec
  const N=pNet(),line=(a,b)=>`<div class="lr"><span>${a}</span><span class="v">${b}</span></div>`;
  return`${back('Plomberie')}<p class="kick">Plomberie</p><h2>Liste de matériel</h2><p class="lead">Quantités estimées d'après le plan, pour vos devis ou vos achats.</p>
  <h3>Alimentation</h3>${Object.entries(per.ef).map(([k,v])=>line(`PER Ø${k} bleu (eau froide)`,v+' m')).join('')}${Object.entries(per.ec).map(([k,v])=>line(`PER Ø${k} rouge (eau chaude)`,v+' m')).join('')}
- ${N.n?line(`Alimentation générale PER Ø${N.main}`,'selon distance au compteur'):''}${L.some(d=>PK[d.kind]?.hub)?line('Nourrices',`${N.ef} départs EF · ${N.ec} départs EC`):''}${stop?line("Robinets d'arrêt",stop):''}
+ ${N.n?line(`Alimentation générale PER Ø${N.main}`,'selon distance au compteur'):''}${L.some(d=>PK[d.kind]?.hub)?line('Nourrices',`${N.ef} départs d'eau froide · ${N.ec} d'eau chaude`):''}${stop?line("Robinets d'arrêt",stop):''}
  <h3>Évacuation</h3>${Object.entries(pvc).sort((a,b)=>a[0]-b[0]).map(([k,v])=>line(`PVC Ø${k}`,v+' m')).join('')||'<p class="note">Aucune évacuation.</p>'}${siph?line('Siphons',siph):''}${ch.length?line('Clapet aérateur ou ventilation primaire',ch.length):''}
- <h3>Appareils</h3>${Object.entries(cnt).map(([k,n])=>line(esc(PK[k].n),n)).join('')||'<p class="note">Aucun appareil.</p>'}
+ <h3>Équipements</h3>${Object.entries(cnt).map(([k,n])=>line(esc(PK[k].n),n)).join('')||'<p class="note">Aucun équipement.</p>'}
  ${line('Réducteur de pression (si plus de 3 bar)',1)}
  <p class="note">Existants conservés non comptés. Longueurs majorées de 10 % ; comptez les raccords et colliers selon le tracé réel.</p>`}
 // calque réseau actif (électricité ou plomberie)

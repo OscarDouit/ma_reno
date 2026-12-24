@@ -27,9 +27,10 @@ import { insOk, mountInsert, prepareInsert, vInsert } from './insert';
 import { pill } from './phase';
 import { tip } from './gloss';
 import { ensureUrba, fetchUrba, urba, urbaAns, urbaNote, urbaProts } from './urba';
+import { doux } from './liste';
+import { pl } from './typo';
 
 const m2 = v => (Math.round(v * 10) / 10).toLocaleString('fr-FR') + ' m²';
-const pl = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`;
 /** Réponses aux questions : celles données à la main, sinon la détection du Géoportail de l'urbanisme, sinon « je ne sais pas ». */
 export function dpAns() {
   const dp = meta().dp || {}, au = urbaAns(), A = { zoneU: 'nsp', prot: 'nsp', vue: 'oui', aspect: 'oui', toit: 'non', terrain: 'non', derog: 'non', ...dp }, auto = {}, guess = {};
@@ -72,7 +73,7 @@ export function dpVerdict(F = dpFacts(), A = dpAns()) {
   if (k === 'rien' && toit) { k = 'dp'; why.push('Vous modifiez la toiture (fenêtre de toit, matériau, couleur) : déclaration préalable.') }
   if (A.derog === 'oui') { if (k === 'rien') { k = 'dp'; why.push('L\'isolation par l\'extérieur change l\'aspect de la maison : déclaration préalable, avec la note de dérogation au PLU (DPC8-1).') } else if (k === 'dp') why.push('Vous dépassez une règle du PLU pour isoler : la note de dérogation (DPC8-1) est jointe au dossier.') }
   if (k === 'rien' && prot) { k = 'dp'; why.push('En secteur protégé, même des travaux légers (ravalement, menuiseries) demandent une déclaration.') }
-  if (k === 'rien') why.push(cree > 0 ? `Moins de 5 m² créés et rien ne change en façade : pas d'autorisation d'urbanisme.` : 'Rien ne change à l\'extérieur pour l\'instant : pas d\'autorisation d\'urbanisme. Passez le plan sur « Après travaux » pour dessiner les travaux.');
+  if (k === 'rien') why.push(cree > 0 ? `Moins de 5 m² créés et rien ne change en façade : pas d'autorisation d'urbanisme.` : 'Rien ne change à l\'extérieur pour l\'instant : pas d\'autorisation d\'urbanisme. Choisissez « Après travaux » sur le plan pour dessiner les travaux.');
   const archi = k === 'pc' && F.sdpE + cree > 150;
   if (archi) why.push(`Après travaux la maison ferait ${m2(F.sdpE + cree)} de surface de plancher : au-delà de 150 m², un architecte doit signer le projet.`);
   if (prot) why.push('Abords d\'un monument historique ou site protégé : l\'architecte des Bâtiments de France donne son avis, le délai passe à 2 mois.');
@@ -89,12 +90,12 @@ export function dpPieces(F = dpFacts(), A = dpAns(), V = dpVerdict(F, A)) {
     { c: 'DPC2', n: 'Plan de masse coté (avant / après)', req: vol, why: vol ? 'Le volume de la maison change.' : 'Seulement si le volume change (extension, démolition).', st: S0 ? 'ok' : 'todo', todo: 'Situez la maison sur le cadastre.', act: S0 ? '' : 'gosite' },
     { c: 'DPC3', n: 'Plan en coupe du terrain', req: A.terrain === 'oui', why: A.terrain === 'oui' ? 'Le profil du terrain change.' : 'Seulement si le profil du terrain change (terrassement, piscine…).', st: F.has ? 'part' : 'todo', todo: 'Coupe du bâtiment générée ; le terrain y est approché.' },
     { c: 'DPC4', n: 'Façades et toitures (avant / après)', req: V.facade || V.toit || vol, why: V.facade || V.toit || vol ? 'Les façades ou la toiture changent.' : 'Seulement si les façades ou la toiture changent.', st: !F.has ? 'todo' : mz || rt ? 'part' : 'ok', todo: !F.has ? 'Tracez les pièces et les ouvertures.' : [mz ? `Précisez le matériau et la couleur de ${pl(mz, 'menuiserie')} (section Menuiseries).` : '', rt ? 'Dessinez ce qui change en toiture.' : ''].filter(Boolean).join(' ') },
-    { c: 'DPC5', n: 'Représentation de l\'aspect extérieur', req: asp().on, why: asp().on ? 'Perspective 3D avant / après jointe.' : 'Facultative : si les façades ne suffisent pas à comprendre le projet.', st: asp().on ? aspectOk() : 'soon', todo: 'Vue 3D avant / après : à activer dans la section Aspect extérieur.' },
-    { c: 'DPC6', n: 'Insertion du projet dans son environnement', req: vue && (V.facade || vol), why: 'Si le projet se voit depuis la rue ou en secteur protégé.', st: insOk(), todo: insOk() === 'todo' ? 'Ajoutez la photo de loin ou de près : la maquette y sera incrustée.' : 'Calez la maquette sur la photo (section Insertion).' },
+    { c: 'DPC5', n: 'Représentation de l\'aspect extérieur', req: asp().on, why: asp().on ? 'Perspective 3D avant / après jointe.' : 'Facultative : si les façades ne suffisent pas à comprendre le projet.', st: asp().on ? aspectOk() : 'soon', todo: 'Images 3D avant / après : à activer dans la section Aspect extérieur.' },
+    { c: 'DPC6', n: 'Insertion du projet dans son environnement', req: vue && (V.facade || vol), why: 'Si le projet se voit depuis la rue ou en secteur protégé.', st: insOk(), todo: insOk() === 'todo' ? 'Ajoutez la photo de loin ou de près : la maison 3D y sera incrustée.' : 'Calez la maison 3D sur la photo (section Insertion).' },
     { c: 'DPC7', n: 'Photographie de près', req: vue, why: 'Situe le terrain dans son environnement proche.', st: photoOk('dpc7'), todo: photoOk('dpc7') === 'part' ? 'Placez le point de prise de vue.' : 'Ajoutez la photo (section Photographies).' },
     { c: 'DPC8', n: 'Photographie de loin', req: vue, why: 'Situe le terrain dans le paysage.', st: photoOk('dpc8'), todo: photoOk('dpc8') === 'part' ? 'Placez le point de prise de vue.' : 'Ajoutez la photo (section Photographies).' },
     { c: 'DPC8-1', n: 'Note de dérogation au PLU (isolation, protection solaire)', req: A.derog === 'oui', why: A.derog === 'oui' ? 'Vous demandez à dépasser une règle du PLU pour isoler la maison.' : 'Seulement pour dépasser une règle du PLU (recul, hauteur) afin d\'isoler par l\'extérieur.', st: derogOk(), todo: derogOk() === 'todo' ? 'Cochez les travaux concernés (section Note de dérogation).' : 'Indiquez l\'épaisseur, les façades et les règles dépassées.' },
-    { c: 'DPC11', n: 'Notice des matériaux et modalités d\'exécution', req: V.prot, why: 'En abords de monument historique, site patrimonial remarquable ou site classé.', st: noticeOk(F), todo: noticeOk(F) === 'todo' ? 'Décrivez les matériaux et teintes (section Notice).' : 'Précisez matériau et teinte de chaque menuiserie (section Notice).' },
+    { c: 'DPC11', n: 'Notice des matériaux et modalités d\'exécution', req: V.prot, why: 'Aux abords d\'un monument historique, site patrimonial remarquable ou site classé.', st: noticeOk(F), todo: noticeOk(F) === 'todo' ? 'Décrivez les matériaux et teintes (section Notice).' : 'Précisez matériau et teinte de chaque menuiserie (section Notice).' },
   ];
   return V.k === 'rien' ? P.map(p => ({ ...p, req: false })) : P;
 }
@@ -140,7 +141,7 @@ export function vDossier() {
   const sitOk = Q.every(([k]) => A[k] && A[k] !== 'nsp') && (!F.ouv.remplace.length || (A.aspect && A.aspect !== 'nsp'));
   DONE = { Situation: sitOk, Toiture: !!meta().roof, 'Démarche': sitOk, 'Pièces': req.length > 0 && ready === req.length, Planches: svgs.length > 0 && !req.some(p => p.c === 'DPC4' && p.st !== 'ok'), Cerfa: !!site() && !cerfaMissing().length };
   const row = p => `<li class="dpp" data-pst="${p.st}"><span class="dpc" title="Numéro de la pièce sur le formulaire cerfa">${p.c}</span><div><b>${esc(p.n)}</b><small>${esc(p.why)}</small>${p.st !== 'ok' ? `<small class="dpt">${esc(p.todo)}</small>` : ''}${p.act === 'gosite' && !ro ? '<button class="lnk" data-gosite>Situer la maison →</button>' : ''}</div><em class="dps" data-pst="${p.st}">${ST[p.st][0]}</em></li>`;
-  return `<div class="dosw"><aside class="dtoc" aria-label="Sommaire du dossier"></aside><div class="dosc"><p class="kick">Urbanisme</p><h2>Dossier d'autorisation</h2>
+  return `<div class="dosw"><aside class="dtoc" aria-label="Sommaire du dossier"></aside><div class="dosc"><p class="kick">Dossier de mairie</p><h2>Votre demande d'autorisation</h2>
   <p class="lead">D'après votre plan, « Aujourd'hui » et « Après travaux » : ce qu'il faut demander à la mairie, et les pièces à joindre.</p>
   <div class="facts f3"><div>Surface de plancher${tip('plancher')}<b>${m2(F.sdpE)}</b><small>existante</small></div><div>Créée<b>${m2(F.sdpCree)}</b><small>${F.sdpSupp ? 'supprimée ' + m2(F.sdpSupp) : 'extension'}</small></div><div>Emprise au sol${tip('emprise')}<b>${m2(F.empP)}</b><small>${F.empCree ? '+' + m2(F.empCree) : F.empSupp ? '−' + m2(F.empSupp) : 'inchangée'}</small></div></div>
   <p class="note">${nOuv ? `Façades : ${[F.ouv.neuf.length && pl(F.ouv.neuf.length, 'ouverture') + ' à créer', F.ouv.demol.length && pl(F.ouv.demol.length, 'ouverture') + ' à supprimer', F.ouv.remplace.length && pl(F.ouv.remplace.length, 'menuiserie') + ' à remplacer'].filter(Boolean).join(', ')}.` : 'Aucune ouverture de façade ne change pour l\'instant.'} Les extensions se dessinent dans « Après travaux » (pièce « à créer »).</p>
@@ -202,7 +203,7 @@ function mountToc() {
   });
   t.innerHTML = `<div class="dtt"><span>Votre dossier</span><small>${nd} / ${L.length} étapes complètes</small><small class="dtn">Elles se cochent seules, d'après votre plan et vos réponses.</small><i style="--p:${Math.round(nd / L.length * 100)}%"></i></div>
   <ol class="dst">${L.map((x, i) => `<li${x.ok ? ' class="ok"' : ''}${x.ok && L[i + 1] && L[i + 1].ok ? ' data-lk' : ''}><a href="#dsec${i}" data-dtoc="${i}" aria-label="Étape ${i + 1} : ${esc(x.lab)}${x.ok ? ', terminée' : ''}"><span class="dsn">${x.ok ? CHK : i + 1}</span><span class="dsl">${esc(x.lab)}</span></a></li>`).join('')}</ol>
-  <button class="b dtb" data-go="plan">← ${S.phone ? 'Retour' : '<span>Modifier la </span>maquette'}</button>`;
+  <button class="b dtb" data-go="plan">← ${S.phone ? 'Retour' : '<span>Modifier le </span>plan'}</button>`;
   spy();
 }
 function spy() {
@@ -211,13 +212,13 @@ function spy() {
   H.forEach((h, i) => { if (h.getBoundingClientRect().top <= top) cur = i });
   if (sh.scrollTop + sh.clientHeight >= sh.scrollHeight - 4) cur = H.length - 1;
   const bar = document.querySelector('.dst');
-  L.forEach((a, i) => { a.classList.toggle('on', i === cur); i === cur ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current'); if (i === cur && bar && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: a.parentElement.offsetLeft - bar.offsetLeft - 8, behavior: 'smooth' }) });
+  L.forEach((a, i) => { a.classList.toggle('on', i === cur); i === cur ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current'); if (i === cur && bar && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: a.parentElement.offsetLeft - bar.offsetLeft - 8, behavior: doux() }) });
 }
 
 export function init() {
   document.addEventListener('change', e => { if (e.target.closest('.dosc')) setTimeout(() => { if ('Cerfa' in DONE) DONE.Cerfa = !!site() && !cerfaMissing().length; mountToc() }, 50) });
   document.getElementById('sheet')?.addEventListener('scroll', () => { if (S.v.k === 'dossier') requestAnimationFrame(spy) }, { passive: true });
-  document.addEventListener('click', e => { const a = e.target.closest('[data-dtoc]'); if (!a) return; e.preventDefault(); const h = document.getElementById('dsec' + a.dataset.dtoc); if (h) { const r = h.querySelector(':scope > .rfd'); if (r) r.open = true; h.scrollIntoView({ behavior: 'smooth', block: 'start' }) } });
+  document.addEventListener('click', e => { const a = e.target.closest('[data-dtoc]'); if (!a) return; e.preventDefault(); const h = document.getElementById('dsec' + a.dataset.dtoc); if (h) { const r = h.querySelector(':scope > .rfd'); if (r) r.open = true; h.scrollIntoView({ behavior: doux(), block: 'start' }) } });
   document.addEventListener('click', e => {
     const q = e.target.closest('[data-dpq]'); if (q && !q.matches('.pill') && !S.ro) { const [k, v] = q.dataset.dpq.split(':'), M = meta(); commit('', () => put('meta', { ...M, id: 'house', dp: { ...(M.dp || {}), [k]: v } })); import('./panels').then(m => m.sheet()); return }
     const au = e.target.closest('[data-dpauto]'); if (au && !S.ro) { const M = meta(), dp = { ...(M.dp || {}) }; delete dp[au.dataset.dpauto]; commit('', () => put('meta', { ...M, id: 'house', dp })); import('./panels').then(m => m.sheet()); return }

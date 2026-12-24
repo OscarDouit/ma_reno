@@ -13,6 +13,7 @@ import { WT, wallUnder } from './walls';
 import { onBearing } from './struct';
 import { beamBtns, beamOverOf, issueBox, opAt, openWarn, whyNot } from './rules';
 import { guideCuts } from './guides';
+import { champTip, tip } from './gloss';
 
 // ouverture : {id,lvl,kind,dir:'h'|'v',x,y (milieu, sur la ligne du mur),w,h,sill,hinge:0|1,side:1|-1,cond,notes}
 // Catalogue. t : outil qui la pose (porte / fenêtre) ; sym : dessin sur le plan ; cat : nom dans les résumés ;
@@ -132,11 +133,11 @@ export const pushLeft=o=>{const s=o.side||1,hg=o.hinge?1:-1;return o.dir==='h'?h
 export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.sym==='glass'||+o.sill>0,G=opGeo(o,S.oview);
  return`${back('Plan')}<p class="kick">${esc(lvlName(o.lvl))} · ${esc(opWhere(o))}</p><h2>${esc(K.n)}</h2>${issueBox('open',o.id)}
  ${phBlock(o)}
- <div class="pills okp"><span class="oki" aria-hidden="true">${opIcon(o.kind)}</span>${pillL('Type','okind',['door','win'].flatMap(t=>[{g:t==='door'?'Portes':'Fenêtres et vitrages'},...Object.entries(OK).filter(([,x])=>x.t===t).map(([k,x])=>[k,esc(x.n)])]),o.kind)}</div>
+ <div class="pills okp"><span class="oki" aria-hidden="true">${opIcon(o.kind)}</span>${pillL('Type'+(o.kind==='galandage'?tip('galandage'):K.t==='win'?tip('vantail'):''),'okind',['door','win'].flatMap(t=>[{g:t==='door'?'Portes':'Fenêtres et vitrages'},...Object.entries(OK).filter(([,x])=>x.t===t).map(([k,x])=>[k,esc(x.n)])]),o.kind)}</div>
  <div class="fg f4">
   <label>Largeur<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.3)}" inputmode="decimal" data-of="w" value="${toU(o.w)}"><i>${unit()}</i></span></label>
   <label>Hauteur<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.3)}" inputmode="decimal" data-of="h" value="${toU(o.h)}"><i>${unit()}</i></span></label>
-  ${win?`<label>Allège<span class="uin"><input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-of="sill" value="${toU(o.sill||0)}"><i>${unit()}</i></span></label>`:''}
+  ${win?champTip('allege',`<label>Allège<span class="uin"><input class="f" type="number" step="${ust()}" min="0" inputmode="decimal" data-of="sill" value="${toU(o.sill||0)}"><i>${unit()}</i></span></label>`):''}
   ${G?'':`<label>Position<span class="uin"><input class="f" type="number" step="${ust()}" inputmode="decimal" data-of="pos" value="${toU(o.dir==='h'?o.x:o.y)}"><i>${unit()}</i></span></label>`}
  </div>
  ${G?`<p class="note" style="margin:18px 0 0;font-weight:600;color:var(--ink)">Position sur le mur <span style="font-weight:400;color:var(--mute)">· vue depuis ${esc(G.r.n)}, face au mur</span></p>
@@ -148,9 +149,9 @@ export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.
    return`<div class="pills">${K.swing?pillL(sl?'Coulisse côté':'S\'ouvre vers','oside',[1,-1].map(s=>[String(s),esc(to(s))]),String(o.side||1)):''}
    ${sl?pillL('Se range','ohinge',[['0','D\'un côté'],['1','De l\'autre']],o.hinge?'1':'0'):''}
    ${K.door&&K.hinge?`<div class="pl" title="Poussant gauche : en poussant la porte, ses gonds sont à votre gauche."><span>Gonds</span>${pill('opush',[['l','Poussant gauche'],['r','Poussant droit']],pushLeft(o)?'l':'r')}</div>`:''}</div>`})():''}
- <div class="pills">${pillL('Menuiserie','fset',Object.entries(OMAT).map(([k,v])=>['of:mat:'+k,v]),'of:mat:'+(o.mat||''))}
+ <div class="pills">${pillL('Menuiserie'+tip('menuiserie'),'fset',Object.entries(OMAT).map(([k,v])=>['of:mat:'+k,v]),'of:mat:'+(o.mat||''))}
  ${K.glass?pillL('Vitrage','fset',Object.entries(OGLZ).map(([k,v])=>['of:glz:'+k,v]),'of:glz:'+(o.glz||'')):''}
- ${K.glass&&!['verriere','baie','oeil'].includes(o.kind)?pillL('Petits bois','fset',[['of:pb:0','Aucun'],['of:pb:1','1 traverse'],['of:pb:2','2 traverses'],['of:pb:3','3 traverses']],'of:pb:'+(+o.pb||0)):''}
+ ${K.glass&&!['verriere','baie','oeil'].includes(o.kind)?pillL('Petits bois'+tip('petitsbois'),'fset',[['of:pb:0','Aucun'],['of:pb:1','1 traverse'],['of:pb:2','2 traverses'],['of:pb:3','3 traverses']],'of:pb:'+(+o.pb||0)):''}
  ${K.ext?pillL('Volets','fset',Object.entries(OSHUT).map(([k,v])=>['of:shut:'+k,v]),'of:shut:'+(o.shut||'')):''}
  ${o.kind==='passage'?'':colPill('Teinte','col',o.col,'Selon le matériau ('+(OCOL.find(x=>x[0]===defCol(o))||[])[1]+')')}
  ${K.ext&&['battants','persiennes','roulants'].includes(o.shut)?colPill('Teinte des volets','colV',o.colV,'Comme la menuiserie'):''}</div>
@@ -228,10 +229,10 @@ export function opMesh(o,y,H,det,ob){const b=+o.sill||0,top=Math.min(H,b+(+o.h||
 
 /** Statut de l'ouverture : existante (conservée, à reprendre, à remplacer, à supprimer) ou à créer. */
 function phBlock(o){const ph=opPh(o);
- return phRow('oph',Q_O,ph,wfBlock(o),!o.ph&&o.exist==null?'Déduit de l\'ancien état : choisissez pour confirmer':'')+(ph==='neuf'&&opAt(o).ext?'<p class="note" style="margin-top:6px">En façade, une déclaration préalable en mairie est en général nécessaire.</p>':'')}
+ return phRow('oph',Q_O,ph,wfBlock(o),!o.ph&&o.exist==null?'Déduit d\'une ancienne réponse : choisissez pour confirmer':'')+(ph==='neuf'&&opAt(o).ext?'<p class="note" style="margin-top:6px">En façade, une déclaration préalable en mairie est en général nécessaire.</p>':'')}
 export function init(){
  document.addEventListener('click',e=>{const b=e.target.closest('[data-oph]');if(!b||S.ro||S.v.k!=='open')return;const o=C.openings[S.v.id];if(!o)return;const v=b.dataset.oph;
-  if(opPh(o)===v&&o.ph)return;const n={...o,ph:v};delete n.exist;commit('Ouverture : '+PH_O[v].toLowerCase(),()=>put('openings',n));
-  if(!inState(v)){S.selO=null;S.v={k:'home'};toast(v==='neuf'?'Ouverture à créer : visible en mode Projet':'Ouverture à supprimer : visible en jaune en mode Projet',true)}
+  if(opPh(o)===v&&o.ph)return;const n={...o,ph:v};delete n.exist;commit((OK[o.kind]?.n||'Ouverture')+(v==='garde'?' : aucun changement':' '+PH_O[v].toLowerCase()),()=>put('openings',n));
+  if(!inState(v)){S.selO=null;S.v={k:'home'};toast(v==='neuf'?'Porte ou fenêtre à créer. Elle s\'affiche dans « Après travaux ».':'Porte ou fenêtre à supprimer. Elle s\'affiche en jaune dans « Après travaux ».',true)}
   import('./panels').then(m=>m.sheet());import('./plan').then(m=>m.drawPlan())});
 }

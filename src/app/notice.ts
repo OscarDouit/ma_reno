@@ -19,6 +19,7 @@ import { decl, parcels, autoDesc } from './cerfa';
 import { urba, PROT } from './urba';
 import { facAfter, facBefore, facChanges } from './facade';
 import { RMATS, matTxt, roofCfg, roofChanges, mainSec, secMatP, secTeiP, winLabel } from './roof';
+import { fr } from './typo';
 
 export const NOTE = () => ({ g: {}, p: {}, m: null, who: 'entreprise', start: '', dur: '', free: '', ...((meta().dp || {}).notice || {}) });
 const saveN = (fn, msg = '') => { const M = meta(), dp = M.dp || {}, n = NOTE(); fn(n); commit(msg, () => put('meta', { ...M, id: 'house', dp: { ...dp, notice: n } })) };
@@ -105,13 +106,13 @@ export function vNotice(F, need) {
   const prow = p => {
     const v = N.p[p.k] || {};
     return `<div class="ntp"><b>${p.n}</b>
-    ${p.ex.length ? `<label><span>Existant</span>${pill('nset', [['np:' + p.k + ':ex:', '—'], ...p.ex.map(t => ['np:' + p.k + ':ex:' + t, t])], 'np:' + p.k + ':ex:' + (v.ex || ''))}</label>` : ''}
-    <label><span>Projet</span>${pill('nset', [['np:' + p.k + ':pr:', '—'], ...p.pr.map(t => ['np:' + p.k + ':pr:' + t, t])], 'np:' + p.k + ':pr:' + (v.pr || ''))}</label>
+    ${p.ex.length ? `<label><span>Aujourd'hui</span>${pill('nset', [['np:' + p.k + ':ex:', '—'], ...p.ex.map(t => ['np:' + p.k + ':ex:' + t, t])], 'np:' + p.k + ':ex:' + (v.ex || ''))}</label>` : ''}
+    <label><span>Après travaux</span>${pill('nset', [['np:' + p.k + ':pr:', '—'], ...p.pr.map(t => ['np:' + p.k + ':pr:' + t, t])], 'np:' + p.k + ':pr:' + (v.pr || ''))}</label>
     ${p.ph !== '' ? `<input class="f" placeholder="Teinte, précision : ${esc(p.ph)}" data-ntx="p:${p.k}:col" value="${esc(v.col || '')}"${ro ? ' disabled' : ''}>` : ''}</div>`;
   };
   return `<h3>Notice des matériaux</h3><div class="pvc ntc0"><div class="pvh"><span class="dpc">DPC11</span><b>Matériaux et modalités d'exécution</b><em class="dps" data-pst="${st}">${st === 'ok' ? 'Prête' : st === 'part' ? 'À compléter' : 'À faire'}</em></div>
-  <p class="note" style="margin:6px 0 10px">L'architecte des Bâtiments de France lit ici, élément par élément, ce qui existe, ce qui est prévu et la teinte. Les menuiseries viennent de la maquette ; choisir un matériau ici le note aussi sur les ouvertures.</p>
-  ${G.length ? `<p class="ntl">Menuiseries extérieures</p><div class="ntgs">${G.map(gcard).join('')}</div>` : '<p class="note">Aucune menuiserie de façade à créer ou à remplacer dans la maquette.</p>'}
+  <p class="note" style="margin:6px 0 10px">L'architecte des Bâtiments de France lit ici, élément par élément, ce qui existe, ce qui est prévu et la teinte. Les menuiseries viennent du plan ; choisir un matériau ici le note aussi sur les ouvertures.</p>
+  ${G.length ? `<p class="ntl">Menuiseries extérieures</p><div class="ntgs">${G.map(gcard).join('')}</div>` : '<p class="note">Aucune menuiserie de façade à créer ou à remplacer sur le plan.</p>'}
   <p class="ntl" style="margin-top:14px">Autres éléments</p><div class="ntps">${P.map(prow).join('')}</div>
   <p class="ntl" style="margin-top:14px">Modalités d'exécution</p>
   <div class="ntm">${M.map(m => `<label><input type="checkbox" data-nmod="${m.k}"${m.on ? ' checked' : ''}${ro ? ' disabled' : ''}> ${esc(m.t)}</label>`).join('')}</div>
@@ -123,7 +124,7 @@ export function vNotice(F, need) {
 }
 
 // ------------------------------------------------------------------ PDF
-const clean = t => String(t ?? '').replace(/[\u202f\u00a0]/g, ' ').replace(/œ/g, 'oe').replace(/Œ/g, 'OE').replace(/[’‘]/g, '\'').replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/×/g, 'x').replace(/[^\x09\x0a\x20-\x7e\u00a0-\u00ff]/g, '');
+const clean = t => fr(String(t ?? '').replace(/[\u202f\u00a0]/g, ' ').replace(/œ/g, 'oe').replace(/Œ/g, 'OE').replace(/[’‘]/g, '\'').replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/×/g, 'x').replace(/[^\x09\x0a\x20-\x7e\u00a0-\u00ff]/g, ''));
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
 /** Lignes du tableau « matériaux et teintes » : [élément, existant, projet, teinte / précisions]. */
@@ -148,7 +149,7 @@ export async function downloadNotice(F, V) {
     writeNotice(doc, F, V, true);
     const name = meta().name || 'Ma maison';
     doc.setProperties({ title: `${name} — notice DPC11`, creator: 'Ma Réno' }); doc.save(`${name} - DPC11 notice materiaux.pdf`.replace(/[\\/:*?"<>|]+/g, '-'));
-  } catch (e) { console.error(e); toast(navigator.onLine ? 'La notice n\'a pas pu être créée.' : echecPdf(), false) }
+  } catch (e) { console.error(e); toast(navigator.onLine ? 'Le document n\'a pas pu être créé. Vos réponses sont gardées : réessayez.' : echecPdf(), false) }
 }
 
 /** Écrit la notice dans un document jsPDF (nouvelle page A4 portrait sauf si first). */

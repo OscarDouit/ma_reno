@@ -12,6 +12,7 @@ import { V } from './vars';
 import { opAt } from './rules';
 import { SIDES, opSides, sideName } from './elev';
 import { facAfter, facBefore, facChanges } from './facade';
+import { tip } from './gloss';
 
 const inPhase = (ph, fn) => { const o = S.phase; S.phase = ph; try { return fn() } finally { S.phase = o } };
 const CHANGE = ['neuf', 'demol', 'remplace'];
@@ -105,7 +106,7 @@ export function vMenuis(need) {
   const commun = k => { const s = new Set(L.filter(m => applies(m, k)).map(m => m[k])); return s.size > 1 ? '*' : [...s][0] || '' };
   const tous = (a, b) => L.some(m => applies(m, a)) ? `<div class="mzp">${choix('*', a, commun(a), 'Toutes')}${choix('*', b, commun(b), 'Toutes')}</div>` : '';
   const row = m => { const K = OK[m.o.kind] || OK.porte; return `<tr><th scope="row"><div><span class="mzn">${m.n}</span><span><b>${esc(K.n)}</b><small>${m.side ? 'Façade ' + esc(m.side) + ' · ' : ''}${esc(lvlName(m.o.lvl))} · ${{ neuf: 'à créer', demol: 'à supprimer', remplace: 'à remplacer' }[m.st]}</small></span></div></th><td data-c="Avant">${paire(m, 'mat0', 'col0')}</td><td data-c="Après">${paire(m, 'mat', 'col')}</td></tr>` };
-  return `<h3>Menuiseries</h3><div class="pvc mz"><div class="pvh"><span class="dpc">DPC4</span><b>Matériau et couleur, avant et après</b><em class="dps" data-pst="${miss ? 'part' : 'ok'}">${miss ? 'À compléter' : 'Prête'}</em></div>
+  return `<h3>Menuiseries${tip('menuiserie')}</h3><div class="pvc mz"><div class="pvh"><span class="dpc">DPC4</span><b>Matériau et couleur, avant et après</b><em class="dps" data-pst="${miss ? 'part' : 'ok'}">${miss ? 'À compléter' : 'Prête'}</em></div>
   <p class="note" style="margin:6px 0 10px">La mairie compare l'avant et l'après. Les numéros sont ceux des façades, et ce tableau est joint aux planches.${miss ? ` Il reste ${miss} menuiserie${miss > 1 ? 's' : ''} à préciser.` : ''}</p>
   <table class="mzt"><thead><tr><th scope="col">Menuiserie</th><th scope="col">Avant</th><th scope="col">Après</th></tr></thead><tbody>
   ${L.filter(m => applies(m, 'mat')).length > 1 && !ro ? `<tr class="mza"><th scope="row"><span><b>Toutes à la fois</b><small>Puis corrigez celles qui diffèrent.</small></span></th><td data-c="Avant">${tous('mat0', 'col0')}</td><td data-c="Après">${tous('mat', 'col')}</td></tr>` : ''}

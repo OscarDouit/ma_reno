@@ -26,6 +26,8 @@ import { start } from './account/gate';
 import { garderOutils } from './app/outils-pdf';
 
 // Modules de l'application, dans l'ordre où ils s'initialisent.
+import './app/typo-ecran';
+import './app/titres';
 import * as ref from './app/ref';
 import * as state from './app/state';
 import * as save from './app/save';

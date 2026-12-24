@@ -56,7 +56,7 @@ test('Q26 : la frise écrit l\'état et le retard sur chaque ligne', async ({ ba
   const ligne = (id: string) => page.locator(`.gtr[data-task=${id}] .gst`);
   await expect(ligne('t-elec')).toHaveText('En cours · en retard de 16 jours');
   await expect(ligne('t-peint')).toHaveText('À faire');
-  await expect(ligne('t-demol')).toHaveText('Fait');
+  await expect(ligne('t-demol')).toHaveText('Terminée');
   await expect(ligne('t-elec')).toBeVisible();
   // le retard se voit aussi sans la couleur
   expect(await page.locator('.gtr[data-task=t-elec] .gb').evaluate((e) => getComputedStyle(e, '::after').content)).toBe('"!"');
@@ -76,7 +76,7 @@ test('Q27 : aucun nom de bouton en double dans Budget, Maison et la fiche d\'une
   await page.click('nav [data-go=maison]');
   await page.locator('[data-cyc]').first().waitFor();
   L = await noms(page);
-  expect(L.filter((n) => /: (en cours|à faire)\. Changer le statut$/.test(n)).length).toBeGreaterThan(1);
+  expect(L.filter((n) => /: (en cours|à faire)\. Changer l'état$/.test(n)).length).toBeGreaterThan(1);
   expect(doubles(L)).toEqual([]);
   await page.click('nav [data-go=planning]');
   await page.click('.gtr[data-task="t-ex7"]');

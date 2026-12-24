@@ -136,7 +136,7 @@ function finish(t) {
   V.mtLast = t.d; V.mt = null;
   if (S.ro) { toast('Distance : ' + cm(t.d)); return }
   const o = [r3(t.a[0]), r3(t.a[1])], g = t.line ? { id: uid('g'), k: 'l', p: t.line.p, u: t.line.u.map(x => r3(x * 1e6) / 1e6), o } : { id: uid('g'), k: 'p', p: t.b, o };
-  saveG(S.lvl, [...guidesOf(S.lvl), g], (t.line ? 'Repère tracé à ' : 'Point de repère à ') + cm(t.d));
+  saveG(S.lvl, [...guidesOf(S.lvl), g], (t.line ? 'Repère tracé à ' : 'Repère posé à ') + cm(t.d));
 }
 /** Distance tapée au clavier : le repère se pose à cette distance, du côté du curseur. */
 export function typedMetre(v) {
@@ -304,7 +304,7 @@ export function vAnnot(v) {
   const d = v.g === 'd' && dimsOf(v.lvl).find(x => x.id === v.id), g = v.g === 'g' && guidesOf(v.lvl).find(x => x.id === v.id);
   if (!d && !g) return '';
   const back = `<button class="back" data-back><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>Plan</button>`;
-  return `${back}<p class="kick">${d ? 'Cote' : 'Repère'}</p><h2>${d ? cm(dimGeo(d).L) : g.k === 'l' ? 'Ligne de repère' : 'Point de repère'}</h2>
+  return `${back}<p class="kick">${d ? 'Cote' : 'Repère'}</p><h2>${d ? cm(dimGeo(d).L) : g.k === 'l' ? 'Repère en ligne' : 'Repère ponctuel'}</h2>
   <p class="note">${d ? 'Cote posée avec l\'outil Cote : elle mesure la distance entre ses deux points.' : 'Repère tracé avec le Mètre : les murs, poutres, pièces, portes et fenêtres s\'y accrochent.'} Suppr pour l'effacer.</p>
   ${S.ro ? '' : `<button class="del" data-annotdel>Supprimer ${d ? 'cette cote' : 'ce repère'}</button>`}`;
 }

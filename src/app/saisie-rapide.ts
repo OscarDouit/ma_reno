@@ -34,10 +34,10 @@ export function ligneAjout() {
    <label>Durée (semaines)<input class="f" id="qa-w" type="number" min="1" max="104" inputmode="numeric" value="${esc(Q.w)}"${bad('w')}></label>
    ${S.ro ? '' : `<label>Budget (€)<input class="f" id="qa-b" type="number" min="0" step="any" inputmode="decimal" placeholder="Facultatif" value="${esc(Q.b)}"${bad('b')}></label>`}
    <label>Début<input class="f" id="qa-d" type="date" value="${esc(Q.d || p.d)}"${bad('d')}></label>
-   <label>Lot<select class="f" id="qa-l" aria-label="Lot">${Object.entries(LOTS).map(([k, l]) => `<option value="${k}"${k === lot ? ' selected' : ''}>${esc(l.n)}</option>`).join('')}</select></label>
+   <label>Corps de métier<select class="f" id="qa-l" aria-label="Corps de métier">${Object.entries(LOTS).map(([k, l]) => `<option value="${k}"${k === lot ? ' selected' : ''}>${esc(l.n)}</option>`).join('')}</select></label>
    <button class="b p" type="submit">Ajouter</button></div>
    <p class="bad" id="qa-err" role="alert">${esc(Q.err)}</p>
-   <p class="note">Entrée ajoute la tâche et passe à la suivante. ${Q.d ? '' : esc(p.note) + ' '}Le lot est deviné d'après l'intitulé.</p></form>`;
+   <p class="note">Entrée ajoute la tâche et passe à la suivante. ${Q.d ? '' : esc(p.note) + ' '}Le corps de métier est deviné d'après l'intitulé.</p></form>`;
 }
 const el = (id) => document.getElementById(id);
 function refuser(champ, err) {

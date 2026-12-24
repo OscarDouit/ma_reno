@@ -10,6 +10,9 @@ import { LOTS } from './ref';
 import { commit, hist, histUi, put, toast } from './save';
 import { init as initDep, depButton, depForm } from './depense';
 import { agendaPaiements, agendaTache } from './planning-export';
+import { fr } from './typo';
+import { liste } from './liste';
+import { tip } from './gloss';
 
 const today = () => ymd(Date.now());
 const num = v => { const x = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return isFinite(x) ? Math.round(x * 100) / 100 : NaN };
@@ -75,11 +78,11 @@ export async function prepare(file) {
   } catch (_) { return file }
 }
 async function attach(tid, k, id, file) {
-  if (!file) return; if (!CAP.assets) { toast('Pièces jointes indisponibles pour l\'instant', false); return }
+  if (!file) return; if (!CAP.assets) { toast('Les pièces jointes ne sont pas disponibles ici. Le reste de la tâche fonctionne normalement.', false); return }
   if (!/^image\/|application\/pdf/.test(file.type) && !/\.pdf$/i.test(file.name)) { toast('Joignez un PDF ou une photo', false); return }
-  const blob = await prepare(file); if (blob.size > 20e6) { toast('Fichier trop lourd (20 Mo maximum)', false); return }
+  const blob = await prepare(file); if (blob.size > 20e6) { toast('Ce fichier est trop lourd (20 Mo maximum). Joignez plutôt une photo du document.', false); return }
   toast('Envoi du fichier…', false);
-  let a; try { a = await CAP.assets.upload(blob) } catch (e) { toast(e && e.code === 'too_large' ? 'Fichier trop lourd (20 Mo maximum)' : 'Le fichier n\'a pas pu être envoyé', false); return }
+  let a; try { a = await CAP.assets.upload(blob) } catch (e) { toast(e && e.code === 'too_large' ? 'Ce fichier est trop lourd (20 Mo maximum). Joignez plutôt une photo du document.' : 'Le fichier n\'est pas parti. Vérifiez votre connexion, puis joignez-le à nouveau.', false); return }
   const t = C.tasks[tid]; if (!t) return;
   const n = blob === file ? file.name : file.name.replace(/\.[^.]+$/, '') + '.jpg', f = { id: a.id, n: n.slice(0, 80), t: blob.type || file.type, z: blob.size };
   save({ ...t, [k]: (t[k] || []).map(x => x.id === id ? { ...x, f: [...(x.f || []), f] } : x) }, 'Fichier joint');
@@ -88,7 +91,7 @@ const dropFiles = fs => { for (const f of fs || []) CAP.assets && CAP.assets.del
 async function openFile(id) {
   const w = window.open('', '_blank');
   try { const u = await assetLoad('/_blob/' + id); if (w) w.location.href = u; else location.assign(u) }
-  catch (_) { if (w) w.close(); toast('Ce fichier n\'a pas pu être ouvert', false) }
+  catch (_) { if (w) w.close(); toast('Ce fichier ne s\'ouvre pas. Vérifiez votre connexion, puis réessayez.', false) }
 }
 
 // ------------------------------------------------------------------ fiche tâche
@@ -101,21 +104,21 @@ export function taskBlocks(t) {
   if (dv.length) h += `<div class="dvg">${dv.map(x => {
     const exp = x.v && x.v < td && !x.ok;
     return `<div class="pdv${x.ok ? ' on' : ''}"><button class="dvr${x.ok ? ' on' : ''}" data-tdvok="${esc(x.id)}" aria-pressed="${!!x.ok}"${ro}><span class="ck"></span><span class="n">${esc(x.a || 'Artisan')}<small>${dv.length > 1 ? (+x.m === lo ? 'Le moins cher' : '+' + eur(x.m - lo)) + ' · ' : ''}reçu ${fdl(x.d)}${x.v ? ` · ${exp ? 'expiré' : 'valable'} jusqu'au ${fdl(x.v)}` : ''}</small></span><span class="m">${eur(x.m)}</span></button><button class="px" data-tdvdel="${esc(x.id)}" title="Supprimer ce devis" aria-label="Supprimer le devis : ${esc(x.a || 'Artisan')}, ${eur(x.m)}"${ro}>×</button></div>${files(t, 'dv', x, 'Joindre le devis')}` }).join('')}</div>
-  <p class="note">${r ? `Devis retenu : ${esc(r.a)}. Le budget prévu de la tâche suit son montant.` : 'Cliquez sur un devis pour le retenir : il fixera le budget prévu et l\'artisan.'}</p>`;
+  <p class="note">${r ? `Devis retenu : ${esc(r.a)}. Le budget prévu de la tâche suit son montant.` : 'Touchez un devis pour le retenir : il fixera le budget prévu et l\'artisan.'}</p>`;
   else h += `<p class="note">Aucun devis. Ajoutez ceux que vous recevez pour les comparer.</p>`;
   if (!S.ro) h += `<details class="add"><summary>Ajouter un devis</summary><div class="fg"><label class="full">Artisan<input class="f" id="tdv-a" placeholder="Nom de l'entreprise" value="${dv.length ? '' : esc(t.a || '')}"></label><label>Montant TTC (€)<input class="f" id="tdv-m" type="number" min="0" step="any" inputmode="decimal"></label><label>Reçu le<input class="f" id="tdv-d" type="date" value="${td}"></label><label>Valable jusqu'au<input class="f" id="tdv-v" type="date"></label>${CAP.assets ? '<label class="full">Devis en PDF ou photo (facultatif)<input class="f" id="tdv-f" type="file" accept="application/pdf,image/*"></label>' : ''}</div><button class="b s" data-tdvadd style="margin-top:10px">Ajouter le devis</button></details>`;
   // paiements
   const tot = r ? +r.m || 0 : +t.b || 0, ps = paidSum(t), pl = planned(t);
   h += `<h3 style="font-size:16px">Paiements</h3>`;
   if (pay.length) {
-    h += `<div class="pays">${pay.map((x, i) => { const late = !x.p && x.d && x.d < td; return `<div class="pay pe${x.p ? ' ok' : ''}${late ? ' late' : ''}"><button class="pck" data-tpaytog="${esc(t.id + '|' + x.id)}" aria-pressed="${!!x.p}" title="${x.p ? 'Payé' : 'Marquer comme payé'}" aria-label="${x.p ? 'Payé' : 'Marquer comme payé'} : ${esc(payName(x))}"${S.art && !x.p ? '' : ro}></button><input class="f pn" data-tpf="${esc(x.id)}|n" value="${esc(x.n || '')}" aria-label="Libellé du paiement ${i + 1}"${ro}><button class="px" data-tpaydel="${esc(x.id)}" title="Supprimer ce paiement" aria-label="Supprimer : ${esc(payName(x))}"${ro}>×</button><small class="ps">${x.p ? 'Payé le ' + fdl(x.pd || x.d) + ' · échéance' : late ? 'En retard · échéance' : 'Échéance'}</small><input class="f pd" type="date" data-tpf="${esc(x.id)}|d" value="${esc(x.d || '')}" aria-label="Échéance : ${esc(x.n || 'Paiement')}"${ro}><span class="pm"><input class="f" type="number" min="0" step="any" inputmode="decimal" data-tpf="${esc(x.id)}|m" value="${+x.m || 0}" aria-label="Montant en euros : ${esc(x.n || 'Paiement')}"${ro}><em>€</em></span><div class="pf">${files(t, 'pay', x, 'Joindre la facture')}${x.p || !x.d ? '' : `<button class="lnk" data-agendap="${esc(x.id)}" aria-label="Ajouter à mon agenda : ${esc(payName(x))}">Ajouter à mon agenda</button>`}</div></div>` }).join('')}</div>`;
+    h += `${liste(pay.map((x, i) => { const late = !x.p && x.d && x.d < td; return `<div class="pay pe${x.p ? ' ok' : ''}${late ? ' late' : ''}"><button class="pck" data-tpaytog="${esc(t.id + '|' + x.id)}" aria-pressed="${!!x.p}" title="${x.p ? 'Payé' : 'Marquer comme payé'}" aria-label="${x.p ? 'Payé' : 'Marquer comme payé'} : ${esc(payName(x))}"${S.art && !x.p ? '' : ro}></button><input class="f pn" data-tpf="${esc(x.id)}|n" value="${esc(x.n || '')}" aria-label="Libellé du paiement ${i + 1}"${ro}><button class="px" data-tpaydel="${esc(x.id)}" title="Supprimer ce paiement" aria-label="Supprimer : ${esc(payName(x))}"${ro}>×</button><small class="ps">${x.p ? 'Payé le ' + fdl(x.pd || x.d) + ' · échéance' : late ? 'En retard · échéance' : 'Échéance'}</small><input class="f pd" type="date" data-tpf="${esc(x.id)}|d" value="${esc(x.d || '')}" aria-label="Échéance : ${esc(x.n || 'Paiement')}"${ro}><span class="pm"><input class="f" type="number" min="0" step="any" inputmode="decimal" data-tpf="${esc(x.id)}|m" value="${+x.m || 0}" aria-label="Montant en euros : ${esc(x.n || 'Paiement')}"${ro}><em>€</em></span><div class="pf">${files(t, 'pay', x, 'Joindre la facture')}${x.p || !x.d ? '' : `<button class="lnk" data-agendap="${esc(x.id)}" aria-label="Ajouter à mon agenda : ${esc(payName(x))}">Ajouter à mon agenda</button>`}</div></div>` }), 'pays')}`;
     h += `<div class="facts f3"><div><b>${eur(ps)}</b><span>Payé</span></div><div><b>${eur(Math.max(0, (tot || pl) - ps))}</b><span>Reste à payer</span></div><div><b>${eur(pl)}</b><span>Échéancier</span></div></div>`;
     if (tot && Math.abs(pl - tot) > 1) h += `<p class="note warn">L'échéancier fait ${eur(pl)} pour ${r ? 'un devis retenu' : 'un budget'} de ${eur(tot)} : ${pl > tot ? 'supplément ou avenant à vérifier' : 'il manque ' + eur(tot - pl)}.</p>`;
   } else h += `<p class="note">Aucun paiement prévu.${tot ? '' : ' Retenez un devis ou fixez un budget pour créer un échéancier type.'}</p>`;
   if (S.art) h += depForm() || `<div class="row2">${depButton('b')}</div>`;
   if (!S.ro) {
     h += `<div class="row2">${tot ? `<button class="b" data-tsched>${pay.length ? 'Refaire l\'échéancier' : 'Échéancier type'}</button>` : ''}<button class="b" data-tpaynew>+ Paiement</button></div>`;
-    if (tot) h += `<p class="note">Échéancier type : acompte de 30 % à la signature, 40 % à mi-chantier, solde de 30 % à la fin. Modifiez libellés, dates et montants à votre guise ; pour garder 5 % jusqu'à la levée des réserves, ajoutez une ligne « Retenue de garantie ».</p>`;
+    if (tot) h += `<p class="note">Échéancier type : acompte de 30 % à la signature, 40 % à mi-chantier, solde de 30 % à la fin. Modifiez libellés, dates et montants à votre guise ; pour garder 5 % jusqu'à la levée des réserves${tip('reserves')}, ajoutez une ligne « Retenue de garantie ».</p>`;
   }
   return h;
 }
@@ -130,7 +133,7 @@ export function budgetBlocks() {
   if (up.length) {
     const sum = up.reduce((a, y) => a + (+y.x.m || 0), 0), late = up.filter(y => y.x.d && y.x.d < td);
     h += `<p class="note">${up.length} paiement${up.length > 1 ? 's' : ''} à venir pour ${eur(sum)}${late.length ? `, dont <b>${late.length} en retard</b>` : ''}.</p>`;
-    h += up.slice(0, 8).map(({ t, x }) => { const lt = x.d && x.d < td; return `<div class="pay${lt ? ' late' : ''}"><button class="pck" data-tpaytog="${esc(t.id + '|' + x.id)}" aria-pressed="false" title="Marquer comme payé" aria-label="Marquer comme payé : ${esc([t.t, t.a, payName(x)].filter(Boolean).join(', '))}"${ro}></button><button class="pgo" data-task="${esc(t.id)}"><b>${esc(x.n || 'Paiement')} — ${esc(t.a || 'artisan')}</b><small>${esc(t.t)} · ${lt ? 'en retard, prévu le ' : ''}${fdl(x.d)}</small></button><span class="v">${eur(x.m)}</span></div>` }).join('');
+    h += liste(up.slice(0, 8).map(({ t, x }) => { const lt = x.d && x.d < td; return `<div class="pay${lt ? ' late' : ''}"><button class="pck" data-tpaytog="${esc(t.id + '|' + x.id)}" aria-pressed="false" title="Marquer comme payé" aria-label="Marquer comme payé : ${esc([t.t, t.a, payName(x)].filter(Boolean).join(', '))}"${ro}></button><button class="pgo" data-task="${esc(t.id)}"><b>${esc(x.n || 'Paiement')} — ${esc(t.a || 'artisan')}</b><small>${esc(t.t)} · ${lt ? 'en retard, prévu le ' : ''}${fdl(x.d)}</small></button><span class="v">${eur(x.m)}</span></div>` }));
     if (up.length > 8) h += `<p class="note">… et ${up.length - 8} autre${up.length > 9 ? 's' : ''} plus tard.</p>`;
     h += agendaPaiements();
   } else h += `<p class="note">Aucun paiement prévu. Créez l'échéancier depuis la fiche de chaque tâche (après avoir retenu un devis).</p>`;
@@ -138,10 +141,10 @@ export function budgetBlocks() {
   const A = {};
   for (const t of T) { const a = (t.a || '').trim(); if (!a || !(+t.b)) continue; (A[a] = A[a] || { b: 0, s: 0, n: 0 }); A[a].b += +t.b || 0; A[a].s += +t.s || 0; A[a].n++ }
   const AL = Object.entries(A).sort((a, b) => b[1].b - a[1].b);
-  if (AL.length) h += `<h3>Par artisan</h3>${AL.map(([a, x]) => `<div class="lr"><span>${esc(a)}<br><small>${x.n} tâche${x.n > 1 ? 's' : ''} · ${eur(x.s)} payés</small></span><span class="v">${x.b - x.s > 0 ? eur(x.b - x.s) + ' <small>restent</small>' : '<small>soldé</small>'}</span></div>`).join('')}`;
+  if (AL.length) h += `<h3>Par artisan</h3>${liste(AL.map(([a, x]) => `<div class="lr"><span>${esc(a)}<br><small>${x.n} tâche${x.n > 1 ? 's' : ''} · ${eur(x.s)} payés</small></span><span class="v">${x.b - x.s > 0 ? eur(x.b - x.s) + ' <small>restent</small>' : '<small>soldé</small>'}</span></div>`))}`;
   // devis en attente de décision
   const wait = T.filter(t => (t.dv || []).length && !retained(t));
-  if (wait.length) h += `<h3>Devis à départager</h3>${wait.map(t => { const ds = t.dv, lo = Math.min(...ds.map(x => +x.m || 0)), hi = Math.max(...ds.map(x => +x.m || 0)); return `<button class="lr pgo" data-task="${esc(t.id)}"><span>${esc(t.t)}<br><small>${ds.length} devis · de ${eur(lo)} à ${eur(hi)}</small></span><span class="v">Comparer ›</span></button>` }).join('')}`;
+  if (wait.length) h += `<h3>Devis à départager</h3>${liste(wait.map(t => { const ds = t.dv, lo = Math.min(...ds.map(x => +x.m || 0)), hi = Math.max(...ds.map(x => +x.m || 0)); return `<button class="lr pgo" data-task="${esc(t.id)}"><span>${esc(t.t)}<br><small>${ds.length} devis · de ${eur(lo)} à ${eur(hi)}</small></span><span class="v">Comparer ›</span></button>` }))}`;
   // anciens devis (avant le rattachement aux tâches)
   const old = M.devis || [];
   if (old.length && !S.ro) {
@@ -160,7 +163,7 @@ function schedule(t, past = 0) {
   const tot = Math.round(((retained(t) ? +retained(t).m : +t.b) - past) * 100) / 100, du = past ? ' du reste' : ''; if (!(tot > 0)) return null;
   const st = pd(t.d), sig = ymd(Math.max(Date.now(), st - 14 * 864e5)), mid = ymd(st + (+t.w || 1) * 7 * 864e5 / 2), fin = ymd(end(t));
   const a = Math.round(tot * .3), b2 = Math.round(tot * .4);
-  return [{ id: uid('p'), n: `Acompte à la signature (30 %${du})`, m: a, d: sig, p: 0 }, { id: uid('p'), n: `Situation de travaux (40 %${du})`, m: b2, d: mid, p: 0 }, { id: uid('p'), n: `Solde à la réception (30 %${du})`, m: Math.round((tot - a - b2) * 100) / 100, d: fin, p: 0 }];
+  return [{ id: uid('p'), n: `Acompte à la signature (30 %${du})`, m: a, d: sig, p: 0 }, { id: uid('p'), n: `Paiement à mi-chantier (40 %${du})`, m: b2, d: mid, p: 0 }, { id: uid('p'), n: `Solde à la réception (30 %${du})`, m: Math.round((tot - a - b2) * 100) / 100, d: fin, p: 0 }];
 }
 function cur() { return S.v.k === 'task' ? C.tasks[S.v.id] : null }
 
@@ -171,7 +174,7 @@ export function init() {
     if (d.pjopen) { openFile(d.pjopen); return }
     if (S.art && d.tpaytog) {
       const [tid, pid] = d.tpaytog.split('|'), t = C.tasks[tid], x = (t?.pay || []).find(y => y.id === pid); if (!x || x.p) return;
-      if (!confirm(`Marquer « ${x.n || 'Paiement'} » (${eur(+x.m || 0)}) comme payé ? Seul le propriétaire pourra revenir en arrière.`)) return;
+      if (!confirm(fr(`Marquer « ${x.n || 'Paiement'} » (${eur(+x.m || 0)}) comme payé ? Seul le propriétaire pourra revenir en arrière.`))) return;
       savePay({ ...t, pay: t.pay.map(y => y.id === pid ? { ...y, p: 1, pd: today() } : y) }, `Payé : ${eur(+x.m || 0)}`); return;
     }
     if (S.ro) return;
@@ -186,12 +189,12 @@ export function init() {
     } else if (d.tdvok) {
       const on = !(t.dv || []).find(x => x.id === d.tdvok)?.ok, dv = (t.dv || []).map(x => ({ ...x, ok: x.id === d.tdvok && on ? 1 : 0 }));
       save({ ...t, dv }, on ? 'Devis retenu : le budget prévu suit son montant' : 'Devis non retenu');
-    } else if (d.tdvdel) { if (!confirm('Supprimer ce devis ?')) return; const x = (t.dv || []).find(y => y.id === d.tdvdel); save({ ...t, dv: (t.dv || []).filter(y => y.id !== d.tdvdel) }, 'Devis supprimé'); if (x) dropFiles(x.f) }
-    else if (d.tpaydel) { const x = (t.pay || []).find(y => y.id === d.tpaydel); if (x && (x.f || []).length && !confirm('Supprimer ce paiement et sa facture jointe ?')) return; save({ ...t, pay: (t.pay || []).filter(y => y.id !== d.tpaydel) }, 'Paiement supprimé'); if (x) dropFiles(x.f) }
-    else if (d.pjdel) { const [k, id, fid] = d.pjdel.split('|'); if (!confirm('Retirer ce fichier ?')) return; save({ ...t, [k]: (t[k] || []).map(x => x.id === id ? { ...x, f: (x.f || []).filter(f => f.id !== fid) } : x) }, 'Fichier retiré'); CAP.assets && CAP.assets.delete(fid).catch(() => {}) }
+    } else if (d.tdvdel) { if (!confirm(fr('Supprimer ce devis ?'))) return; const x = (t.dv || []).find(y => y.id === d.tdvdel); save({ ...t, dv: (t.dv || []).filter(y => y.id !== d.tdvdel) }, 'Devis supprimé'); if (x) dropFiles(x.f) }
+    else if (d.tpaydel) { const x = (t.pay || []).find(y => y.id === d.tpaydel); if (x && (x.f || []).length && !confirm(fr('Supprimer ce paiement et sa facture jointe ?'))) return; save({ ...t, pay: (t.pay || []).filter(y => y.id !== d.tpaydel) }, 'Paiement supprimé'); if (x) dropFiles(x.f) }
+    else if (d.pjdel) { const [k, id, fid] = d.pjdel.split('|'); if (!confirm(fr('Retirer ce fichier ?'))) return; save({ ...t, [k]: (t[k] || []).map(x => x.id === id ? { ...x, f: (x.f || []).filter(f => f.id !== fid) } : x) }, 'Fichier retiré'); CAP.assets && CAP.assets.delete(fid).catch(() => {}) }
     else if (d.tpaynew !== undefined) { const P = withPast(t), rest = Math.max(0, (retained(t) ? +retained(t).m : +t.b || 0) - planned({ pay: P })); save({ ...t, pay: [...P, { id: uid('p'), n: P.length ? 'Paiement' : 'Acompte', m: rest, d: today(), p: 0 }] }, 'Paiement ajouté') }
     else if (d.tsched !== undefined) {
-      if ((t.pay || []).some(x => x.p) && !confirm('Des paiements sont déjà marqués payés. Remplacer tout l\'échéancier ?')) return;
+      if ((t.pay || []).some(x => x.p) && !confirm(fr('Des paiements sont déjà marqués payés. Remplacer tout l\'échéancier ?'))) return;
       const past = (t.pay || []).length ? [] : withPast(t), pay = schedule(t, paidSum({ pay: past })); if (pay) save({ ...t, pay: [...past, ...pay] }, 'Échéancier créé'); else if (past.length) toast('Tout est déjà payé : rien à répartir', false);
     }
   });

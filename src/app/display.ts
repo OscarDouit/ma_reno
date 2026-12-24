@@ -9,7 +9,7 @@ export const SHOW = {
   cotes: 'Cotes (outil Cote)',
   reperes: 'Repères du mètre',
   structure: 'Poutres et poteaux',
-  travaux: 'Couleurs des travaux (projet)',
+  travaux: 'Couleurs des travaux',
   anomalies: 'Alertes (à compléter, mal placé)',
   avancement: 'Avancement des travaux (pastilles)',
 };

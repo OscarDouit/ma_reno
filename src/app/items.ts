@@ -16,6 +16,7 @@ import { V } from './vars';
 import { wallsOf } from './walls';
 import { alignBox } from './align';
 import { isStruct, sDrag, sMove, structName, structSvg, vStruct } from './struct';
+import { tip } from './gloss';
 
 export const IK = { escalier: { n: 'Escalier' }, poutre: { n: 'Poutre' }, poteau: { n: 'Poteau' } };
 export const isStair = s => (s.kind || 'escalier') === 'escalier';
@@ -137,7 +138,7 @@ export function vItem(s) {
    <label>Largeur<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.4)}" max="${toU(3)}" inputmode="decimal" data-if="w" value="${toU(g.fw)}"><i>${unit()}</i></span></label>
    <label>Longueur au sol<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.5)}" max="${toU(12)}" inputmode="decimal" data-if="l" value="${toU(g.L)}"><i>${unit()}</i></span></label>
   </div>
-  <p class="note">Giron (profondeur d'une marche) : ${cm(g.td)} cm.${g.td < .21 ? ' C\'est court : un escalier confortable a des marches de 24 à 28 cm, allongez-le si la place le permet.' : ''} Glissez l'escalier pour le déplacer : il se colle aux murs. La touche R le fait tourner.${up ? ` Son arrivée est dessinée en pointillés sur le plan du niveau « ${esc(up.n)} ».` : ''}</p>
+  <p class="note">Giron${tip('giron')} (profondeur d'une marche) : ${cm(g.td)} cm.${g.td < .21 ? ' C\'est court : un escalier confortable a des marches de 24 à 28 cm, allongez-le si la place le permet.' : ''} Glissez l'escalier pour le déplacer : il se colle aux murs. La touche R le fait tourner.${up ? ` Son arrivée est dessinée en pointillés sur le plan du niveau « ${esc(up.n)} ».` : ''}</p>
   <button class="del" data-idel="${esc(s.id)}">Supprimer cet escalier</button>`;
 }
 

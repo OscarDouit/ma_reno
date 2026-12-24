@@ -5,7 +5,7 @@ export type News = { who: string | null; coll: string; added: number; changed: n
 /** Nom de chaque sorte d'élément (singulier, pluriel), les plus parlantes d'abord. */
 const NOUNS: [string, string, string][] = [
   ['tasks', 'tâche', 'tâches'], ['rooms', 'pièce', 'pièces'], ['walls', 'mur', 'murs'], ['openings', 'ouverture', 'ouvertures'],
-  ['items', 'objet', 'objets'], ['elec', 'appareil électrique', 'appareils électriques'], ['circuits', 'circuit', 'circuits'],
+  ['items', 'objet', 'objets'], ['elec', 'équipement électrique', 'équipements électriques'], ['circuits', 'circuit', 'circuits'],
   ['plomb', 'élément de plomberie', 'éléments de plomberie'], ['levels', 'niveau', 'niveaux'], ['meta', 'réglage de la maison', 'réglages de la maison'],
 ];
 const list = (a: string[]) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' et ' + a[a.length - 1] : a[0]);

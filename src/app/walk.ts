@@ -230,7 +230,7 @@ function help() {
   const st = document.getElementById('stage'); if (!st) return; document.getElementById('wkhelp')?.remove();
   const touch = matchMedia('(pointer:coarse)').matches;
   const d = document.createElement('div'); d.id = 'wkhelp'; d.className = 'wkhelp'; d.setAttribute('role', 'status');
-  d.innerHTML = `<b>Vous êtes dans la maison</b><ul><li><i>👆</i>Glissez pour regarder autour</li><li><i>👣</i>${touch ? 'Touchez le sol pour y aller' : 'Flèches ou Z Q S D pour avancer, ou cliquez sur le sol'}</li><li><i>🚪</i>Passez une porte, ou touchez une pièce sur le mini-plan</li></ul><small>Touchez l'écran pour commencer</small>`;
+  d.innerHTML = `<b>Vous êtes dans la maison</b><ul><li><i>👆</i>Glissez pour regarder autour</li><li><i>👣</i>${touch ? 'Touchez le sol pour y aller' : 'Flèches ou Z Q S D pour avancer, ou touchez le sol'}</li><li><i>🚪</i>Passez une porte, ou touchez une pièce sur le mini-plan</li></ul><small>Touchez l'écran pour commencer</small>`;
   st.append(d); document.body.classList.add('wkh');
   const off = () => { d.classList.add('out'); document.body.classList.remove('wkh'); setTimeout(() => d.remove(), 400); st.removeEventListener('pointerdown', off, true); removeEventListener('keydown', off, true) };
   st.addEventListener('pointerdown', off, true); addEventListener('keydown', off, true); setTimeout(off, 5000);

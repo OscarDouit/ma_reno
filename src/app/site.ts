@@ -6,6 +6,7 @@
 import { C, S, esc, levels, roomsOf, rpts, meta, toU, fromU, unit, UNITS } from './state';
 import { wallModel } from './thick';
 import { commit, put, toast } from './save';
+import { fr } from './typo';
 
 const GEO = 'https://data.geopf.fr/geocodage/search', WFS = 'https://data.geopf.fr/wfs/ows', WMTS = 'https://data.geopf.fr/wmts';
 export const ATTRIB = 'Sources : IGN — Plan IGN, BD TOPO®, Parcellaire Express (PCI). Licence Ouverte Etalab 2.0.';
@@ -235,7 +236,7 @@ export function vSite() {
   if (s) {
     const sel = s.data.parcels.filter(x => s.sel.includes(x.id)), tot = sel.reduce((a, x) => a + x.c, 0), E = emprise(), z = altSol(s);
     h += `<h3>${esc(s.label)}</h3>${miniMap(s)}
-    <p class="note">Cliquez sur une parcelle pour l'ajouter au terrain ou la retirer. Faites glisser la maison (en rouge) pour la placer.</p>
+    <p class="note">Touchez une parcelle pour l'ajouter au terrain ou la retirer. Faites glisser la maison (en rouge) pour la placer.</p>
     <h3>Placement précis</h3>
     ${(() => { const D = limitDims(s); return D.length ? `<div class="sdims">${D.map(d => `<label>Limite ${esc(d.dir)}<span class="sdi"><input class="f" type="number" inputmode="decimal" min="0" step="${UNITS[unit()].step}" data-sdist="${d.k}" value="${toU(d.d)}"${ro}><em>${unit()}</em><button class="b" data-spar="${d.k}" title="Rendre la maison parallèle à cette limite"${ro}>∥</button></span></label>`).join('')}</div>
     <p class="note">Tapez la distance voulue entre la maison et chaque limite : la maison se décale perpendiculairement à cette limite. ∥ la rend parallèle à la limite (réglez l'orientation avant les distances).</p>` : '<p class="note">Placez la maison dans le terrain pour afficher ses distances aux limites.</p>' })()}
@@ -263,7 +264,7 @@ async function pick(i) {
     const s = await fetchSite(a), al = alignOn(s), M = meta();
     if (al) { s.dx = al.dx; s.dy = al.dy }
     setSite({ site: s, print: { ...(M.print || {}), addr: a.label, ...(al ? { north: al.north } : {}) } }, al ? 'Parcelle trouvée, maison calée sur le bâti du cadastre' : 'Parcelle trouvée');
-  } catch (e) { console.error(e); err = e.message && /parcelle/.test(e.message) ? e.message : 'Le cadastre n\'a pas pu être chargé. Réessayez dans un instant.' }
+  } catch (e) { console.error(e); err = e.message && /parcelle/.test(e.message) ? e.message : 'Le cadastre ne répond pas. Réessayez dans un instant.' }
   busy = ''; rerender();
 }
 const rerender = () => import('./panels').then(m => m.sheet());
@@ -279,7 +280,7 @@ export function init() {
     else if (d.spar !== undefined) { const s = site(), n = s && parallelNorth(s, +d.spar); if (n == null) return; const M = meta(); setSite({ print: { ...(M.print || {}), north: n } }, 'Maison parallèle à la limite') }
     else if (d.srot !== undefined) { const M = meta(); setSite({ print: { ...(M.print || {}), north: Math.round((north() - +d.srot) * 100) / 100 } }) }
     else if (d.salign !== undefined) { const s = site(), al = s && alignOn(s); if (!al) { toast('Aucun bâtiment du cadastre sous la maison', false); return } const M = meta(); setSite({ site: { ...s, dx: al.dx, dy: al.dy }, print: { ...(M.print || {}), north: al.north } }, 'Maison calée sur le bâti') }
-    else if (d.sclear !== undefined) { if (confirm('Retirer le terrain (parcelles et placement) ?')) setSite({ site: null }, 'Terrain retiré') }
+    else if (d.sclear !== undefined) { if (confirm(fr('Retirer le terrain (parcelles et placement) ?'))) setSite({ site: null }, 'Terrain retiré') }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 's-q') find() });
   document.addEventListener('change', e => {

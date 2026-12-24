@@ -7,11 +7,14 @@ const FIELD = 'input,textarea,select';
 const GO = 'button:not(:disabled),a[href],summary,[tabindex="0"]';
 const seen = e => !!e.getClientRects().length;
 
+/** Texte sans égard aux espaces insécables, posées juste après le dessin (typo-ecran.ts). */
+const plat = t => (t || '').replace(/\s+/g, ' ').trim();
+
 /** Ce qui identifie un élément d'un dessin à l'autre : identifiant, sinon attributs data-*, sinon nom ou texte. */
 function sign(e) {
   if (e.id) return '#' + e.id;
   const d = [...e.attributes].filter(a => a.name.startsWith('data-')).map(a => a.name + '=' + a.value).sort().join('|');
-  return e.tagName + '|' + (d || e.getAttribute('aria-label') || e.getAttribute('name') || (e.matches(FIELD) ? '' : e.textContent.trim()));
+  return e.tagName + '|' + (d || plat(e.getAttribute('aria-label')) || e.getAttribute('name') || (e.matches(FIELD) ? '' : plat(e.textContent)));
 }
 const same = (root, k) => [...root.querySelectorAll(k.tag)].filter(e => sign(e) === k.sign);
 
@@ -57,7 +60,7 @@ function next(root, k, stay) {
 
 /** Blocs dépliés et brouillons des formulaires d'ajout (« Ajouter un devis »…) : gardés tant que la vue reste la même. */
 export function drafts(root, done) {
-  const lab = d => d.querySelector('summary')?.textContent.trim(), D = [...root.querySelectorAll('details[open]')].filter(d => !(done && d.matches('.add') && d.contains(done))).map(lab);
+  const lab = d => plat(d.querySelector('summary')?.textContent), D = [...root.querySelectorAll('details[open]')].filter(d => !(done && d.matches('.add') && d.contains(done))).map(lab);
   const F = [...root.querySelectorAll('details.add input[id]')].filter(i => i.type !== 'file' && i.value !== i.defaultValue && !(done && i.closest('details').contains(done))).map(i => [i.id, i.value]);
   return () => { for (const d of root.querySelectorAll('details')) if (D.includes(lab(d))) d.open = true; for (const [id, v] of F) { const i = document.getElementById(id); if (i) i.value = v } };
 }

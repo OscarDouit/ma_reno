@@ -15,10 +15,10 @@ import { opPh } from './phase';
 import { facAfter, facBefore, facCfg, facChanges } from './facade';
 import { OK } from './openings';
 import { OMAT } from './openings';
+import { pl } from './typo';
 
 export const CERFA_URL = '/cerfa/cerfa-16702-03.pdf';
 const n1 = v => (Math.round(v * 10) / 10).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-const pl = (n, s, p = s + 's') => `${n} ${n > 1 ? p : s}`;
 export const decl = () => ({ nom: '', prenom: '', naiss: '', ncom: '', ndep: '', npays: 'France', num: '', voie: '', lieudit: '', cp: '', loc: '', tel: '', email: '', mailok: false, same: true, lot: '', cu: '', cuDate: '', zac: '', afu: '', pup: '', clot: false, usage: 'principale', parkA: '', parkB: '', lieu: '', desc: '', ...((meta().dp || {}).decl || {}) });
 
 /** « 12 bis rue des Lilas 35000 Rennes » → numéro, voie, code postal, localité. */
@@ -180,7 +180,7 @@ export function vCerfa(F, A, V, P) {
   const D = decl(), s = site(), miss = cerfaMissing(), T = s ? splitAddr(s.label) : null, Pc = parcels();
   const { tx, ck } = cerfaValues(F, A, V, P), auto = Object.keys(tx).length + Object.keys(ck).length;
   return `<h3>Formulaire cerfa 16702*03</h3>
-  <p class="note" style="margin-top:0">Le formulaire officiel, prérempli : ${auto} champs remplis d'après la maquette et vos réponses. Il reste modifiable dans un lecteur PDF.</p>
+  <p class="note" style="margin-top:0">Le formulaire officiel, prérempli : ${auto} champs remplis d'après le plan et vos réponses. Il reste modifiable dans un lecteur PDF.</p>
   <div class="cfs">
    <div class="cfr"><span>Terrain</span><b>${s ? esc(T.num + ' ' + T.voie + ', ' + T.cp + ' ' + T.loc) : 'À situer'}</b>${Pc.length ? `<small>Parcelle${Pc.length > 1 ? 's' : ''} ${Pc.map(p => `${p.sec.replace(/^0/, '')} ${+p.num}`).join(', ')} · ${Pc.reduce((a, p) => a + p.c, 0).toLocaleString('fr-FR')} m²</small>` : ''}</div>
    <div class="cfr"><span>Surfaces</span><b>${n1(F.sdpE)} → ${n1(F.sdpE + F.sdpCree - F.sdpSupp)} m² de plancher</b><small>Emprise au sol ${n1(F.empE)} → ${n1(F.empP)} m²</small></div>
@@ -204,7 +204,7 @@ export function vCerfa(F, A, V, P) {
   <details class="dpo" data-cfo="proj"${isOpen('proj', false)}><summary>Projet</summary>
   <label class="chkl"><input type="checkbox" data-dpd="clot"${D.clot ? ' checked' : ''}${S.ro ? ' disabled' : ''}> Les travaux comprennent aussi une clôture (création ou modification)</label>
   <label class="full" style="display:grid;gap:4px;margin-top:10px;font-size:14px;color:var(--mute);font-weight:600">Courte description des travaux<textarea class="f" data-dpd="desc" rows="5"${S.ro ? ' disabled' : ''}>${esc(D.desc || autoDesc(F, V))}</textarea></label>
-  ${D.desc ? `<button class="lnk" data-dpdesc>Revenir au texte généré</button>` : '<p class="note" style="margin-top:4px">Texte généré d\'après la maquette : modifiez-le librement.</p>'}
+  ${D.desc ? `<button class="lnk" data-dpdesc>Revenir au texte proposé</button>` : '<p class="note" style="margin-top:4px">Texte écrit d\'après le plan : modifiez-le librement.</p>'}
   <div class="fg">${inp('parkA', D.parkA, 'Places de stationnement avant', ' inputmode="numeric"')}${inp('parkB', D.parkB, 'Après travaux', ' inputmode="numeric" placeholder="idem"')}
    <div class="pl"><span>Usage</span>${pillUsage(D.usage)}</div>${inp('lieu', D.lieu, 'Fait à', ` placeholder="${esc((D.same && T ? T.loc : D.loc) || 'Commune')}"`)}</div>
   </details>
