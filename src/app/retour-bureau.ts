@@ -47,6 +47,8 @@ function ecrire(comment: 'pushState' | 'replaceState'): void {
   try { history[comment]({ ecran: JSON.parse(JSON.stringify(ecran)) }, '', location.pathname + location.search + adresse(etapeLue())); } catch { /* trop d'entrées d'un coup : sans gravité */ }
 }
 function empiler(k: string): void { cur = { n: cur!.n + 1, trail: [...cur!.trail, k].slice(-40) }; ecrire('pushState'); }
+/** Même chose que « Précédent », si l'écran d'avant est bien celui-là (fin de sa clé). */
+export function remonter(fin: string): boolean { if (!cur || seul || !cur.trail.at(-2)?.endsWith(fin)) return false; history.back(); return true; }
 /** Revient de n entrées sans changer la vue. */
 function reculerDe(n: number): void {
   // sans réponse du navigateur, on garde l'entrée en cours

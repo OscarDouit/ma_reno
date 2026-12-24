@@ -65,6 +65,8 @@ import { section } from './adresse';
 import { placer } from './arrivee';
 import { lienTache } from './lien-tache';
 import { lienSortie } from '../account/sortie';
+import { piecesTache, tacheDOu, tachesDe, travauxPiece } from './relier';
+import { ecran } from './titres';
 
 export const roomsTxt=t=>(t.rooms||[]).length?(t.rooms.map(r=>C.rooms[r]?.n).filter(Boolean).join(', ')||'Pièce supprimée'):'Toute la maison';
 export const row=(t,track)=>{const d=pd(t.d),L=LOTS[t.lot]||LOTS.autre;return`<div class="tk"><button class="tkb" data-task="${esc(t.id)}"><span class="dt"><b>${new Date(d).getDate()}</b>${fd(d,{month:'short'})}</span><span class="tx"><b>${esc(t.t)}</b><small><span class="sw" style="--c:${L.c}"></span>${L.n} · ${esc(roomsTxt(t))}${lateTxt(t)?` · <span class="gst late">${lateTxt(t)}</span>`:''}</small></span></button><button class="st ${esc(t.st)}" data-cyc="${esc(t.id)}" aria-label="${esc(t.t)} : ${(STL[t.st]||'').toLowerCase()}. Changer l'état">${STL[t.st]||''}</button></div>${V.justDone===t.id?restNote(t):''}${track||''}`};
@@ -162,18 +164,20 @@ export const planSet=k=>k==='neuf'||k==='demol'?{ph:k}:{ph:'garde',cond:k==='rie
 function roomOpenList(r){if(r.type==='exterieur')return'';const L=roomOpens(r),W=wallChoices(r);
  const mur=o=>{const s=wallOf(o,r);return s?(W.find(w=>w.dir===s.dir&&w.line===s.line&&w.a0===s.a0)?.n||'').split(' (')[0]:''};
  return`<h3 class="roph">Portes et fenêtres</h3>${L.length?`<div class="rops">${L.map(o=>`<button data-chk="open:${esc(o.id)}"><b>${esc((OK[o.kind]||OK.porte).n)}</b> <small>${[mur(o),mm(+o.w||.8)].filter(Boolean).join(' · ')}</small></button>`).join('')}</div>`:'<p class="note" style="margin:4px 0 0">Aucune pour l\'instant.</p>'}${S.ro||S.phone?'':'<div class="row2" style="margin-top:8px"><button class="b s" data-kbpose="door">Porte par dimensions</button><button class="b s" data-kbpose="win">Fenêtre par dimensions</button></div>'}`}
-export function vRoomPlan(r){const pv=planOf(r);
- return`${back('Plan')}<p class="kick">${esc(lvlName(r.lvl))} · ${m2(area(r))}${tip('murs')}${inDim(r)?` · ${inDim(r)} entre murs`:''}</p>
+export function vRoomPlan(r){const pv=planOf(r),de=tacheDOu(),trav=travauxPiece(r),aFaire=tachesDe(r.id).length;
+ return`${de?back(esc(de.t||'Tâche')).replace('"back"','"back bret"'):back('Plan')}<p class="kick">${esc(lvlName(r.lvl))} · ${m2(area(r))}${tip('murs')}${inDim(r)?` · ${inDim(r)} entre murs`:''}</p>
  <input class="tt" id="r-n" data-rf="n" value="${esc(r.n)}" aria-label="Nom de la pièce">
  ${(()=>{if(r.okOver||S.ro)return'';const ov=overlaps(r);if(!ov.length)return'';const n=[...new Set(ov.map(z=>z.o.n))].join(', '),f=snapOut(r);return`<div class="banner ovwarn" role="alert"><b>Chevauche ${esc(n)}</b> : la surface et le dossier comptent deux fois la zone commune.<div class="row2" style="margin-top:8px">${f?`<button class="b s p" data-ovfix="${esc(r.id)}">Coller contre ${esc(ov[0].o.n)}</button>`:''}<button class="b s" data-ovkeep="${esc(r.id)}">C'est voulu (mezzanine…)</button></div></div>`})()}
  <div class="pills">${pillL('Type','fset',Object.entries(TYPES).map(([k,t])=>['rf:type:'+k,esc(t.n),t.c]),'rf:type:'+r.type)}</div>
  ${isPoly(r)?`<p class="note" style="margin:14px 0 0">Pièce de forme libre (${m2(area(r))}). Faites-la glisser pour la déplacer.</p><button class="b s" style="margin-top:8px" data-rrect="${esc(r.id)}">Redevenir un rectangle</button>`:`
  <div class="dimr"><label>Largeur${uin(`min="${toU(.5)}" data-rf="w" aria-label="Largeur"`,toU(r.w))}</label><span class="dimx" aria-hidden="true">×</span><label>Profondeur${uin(`min="${toU(.5)}" data-rf="d" aria-label="Profondeur"`,toU(r.d))}</label><span class="dimeq">= <b>${m2(area(r))}</b></span></div>`}
+ ${aFaire?trav:''}
  <h3 class="rplh">Que prévoyez-vous dans cette pièce ?</h3>
  <div class="rplan" role="group" aria-label="Que prévoyez-vous dans cette pièce ?">${RPLAN.map(([k,t,d])=>`<button data-rplan="${k}" aria-pressed="${pv===k&&!isSup(r)}"${S.ro?' disabled':''}><b>${t}${pv===k&&isSup(r)?' <em class="supt">supposé</em>':''}</b><small>${d}</small></button>`).join('')}</div>
  ${isSup(r)?`<p class="note supn">Pas encore de réponse. En attendant, l'estimation suppose « ${RPLAN.find(x=>x[0]===pv)[1]} » : touchez votre choix, ou celui-ci pour le confirmer.</p>`:''}
  <p class="note" style="margin:6px 0 0">Sert au budget, au planning et au dossier de mairie. « Créer » et « Démolir » se voient dans « Après travaux ».</p>
  <div class="row2" style="margin-top:14px">${S.ro?'':'<button class="b s" data-picktool="door" aria-label="Ajouter une porte ou une fenêtre">+ Porte ou fenêtre</button>'}<button class="b s" data-go="maison">Voir en 3D</button></div>
+ ${aFaire?'':trav}
  ${roomOpenList(r)}
  ${(r.meas||[]).length?`<h3 style="font-size:16px">Mesures relevées sur le chantier</h3><ul class="mhist">${r.meas.map(m=>`<li>${m.k==='w'?'Largeur':'Profondeur'} : ${(+m.plan).toFixed(2).replace('.',',')} → <b>${(+m.v).toFixed(2).replace('.',',')} m</b> <em>· ${m.st==='ok'?'appliquée':m.st==='ign'?'ignorée':'à revoir'} · ${new Date(m.at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}${m.by?' · '+esc(m.by):''}</em></li>`).join('')}</ul>`:''}
  <details class="add rmore"${S.rmore?' open':''}><summary>Plus de détails (position, hauteur, surfaces, quantités…)</summary>
@@ -225,12 +229,12 @@ export function vRoom3(r){const i=roomInfo(r.id),ts=tasks().filter(t=>(t.rooms||
  ${S.phone?'':`<div class="row2"><button class="b p" data-new="${esc(r.id)}" aria-label="Ajouter une tâche dans cette pièce">Ajouter une tâche</button><button class="b" data-editplan="${esc(r.id)}">Modifier sur le plan</button></div>`}
  ${r.type!=='exterieur'&&!(S.walk&&S.walk.rid===r.id)?`<button class="b" style="margin-top:8px;width:100%" data-walk="${esc(r.id)}">Visiter cette pièce à hauteur d'yeux</button>`:''}`}
 export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.from,
- lbl=f?.k==='room'?C.rooms[f.id]?.n||'Retour':f?.k==='planning'?'Planning':f?.k==='budget'?'Budget':'Maison 3D';
+ lbl=ecran(f&&(f.k!=='room'||C.rooms[f.id])?f:{k:'home'}),aP=(t.rooms||[]).some(r=>C.rooms[r]);// le nom de l'écran où ramène le lien
  const byL=levels().map(l=>({l,rs:roomsOf(l.id)})).filter(x=>x.rs.length);
  return`${crumb(esc(lbl),esc(t.t||'Tâche'))}<p class="kick">${(LOTS[t.lot]||LOTS.autre).n}</p>
  <textarea class="tt" id="e-t" data-f="t" rows="1" aria-label="Intitulé de la tâche"${roT()?' disabled':''}>${esc(t.t)}</textarea>
  <div class="seg3">${['todo','doing','done'].map(s=>`<button class="${s}" data-st="${s}" aria-pressed="${t.st===s}"${roT()&&!S.art?' disabled':''}>${STL[s]}</button>`).join('')}</div>
- ${lienTache(t)}${restNote(t)}
+ ${lienTache(t)}${restNote(t)}${piecesTache(t)}
  ${S.art?`<p class="note">Vous pouvez changer l'état de la tâche${voit(t)?' et noter un paiement fait':''}. Dates, durée, ${voit(t)?'budget, ':''}artisan et pièces sont fixés par le propriétaire.</p>`:moe()?'<p class="note">Vous modifiez la tâche, ses dates et ses liens. Budget, devis et paiements restent au propriétaire.</p>':''}
  <div class="fg">
   <label>Début<input class="f" type="date" data-f="d" value="${esc(t.d)}"></label>
@@ -242,8 +246,8 @@ ${voit(t)?`  <label>Budget prévu (€)<input class="f" type="number" data-f="b"
  ${blocSuite(t.id)}${blocLiens(t)}
  ${(t.pics||[]).length?`<h3 style="font-size:16px">Photos du chantier (${t.pics.length})</h3><div class="ppics">${t.pics.map(p=>`<button class="ppic" data-mphoto="${esc(p.id)}" aria-label="Ouvrir la photo"><img alt="" data-blob="${esc(p.id)}"></button>`).join('')}</div><p class="note">Prises depuis le téléphone.</p>`:''}
  ${voit(t)?taskBlocks(t):agendaTache(t)+secret()}
- <h3 style="font-size:16px">Pièces concernées</h3>
- ${byL.map(({l,rs})=>`<p class="note" style="margin-top:10px;margin-bottom:6px">${esc(l.n)}</p><div class="rt">${rs.map(r=>`<button data-rt="${esc(r.id)}" aria-pressed="${(t.rooms||[]).includes(r.id)}" aria-label="${esc(r.n)}, ${esc(l.n)}">${esc(r.n)}</button>`).join('')}</div>`).join('')||'<p class="note">Tracez des pièces sur le plan pour les rattacher.</p>'}
+ ${roT()?(aP?'':'<p class="note">Cette tâche concerne toute la maison.</p>'):`<h3 style="font-size:16px">Pièces concernées</h3>
+ ${byL.length?`<details class="add tpmod"${aP?'':' open'}><summary>Modifier les pièces</summary>${byL.map(({l,rs})=>`<p class="note" style="margin-top:10px;margin-bottom:6px">${esc(l.n)}</p><div class="rt">${rs.map(r=>`<button data-rt="${esc(r.id)}" aria-pressed="${(t.rooms||[]).includes(r.id)}" aria-label="${esc(r.n)}, ${esc(l.n)}">${esc(r.n)}</button>`).join('')}</div>`).join('')}</details>`:'<p class="note">Tracez des pièces sur le plan pour les rattacher.</p>'}`}
  <p class="note">Fin prévue le ${fd(end(t),{day:'numeric',month:'long',year:'numeric'})}. Chaque changement est enregistré tout de suite.</p>
  <button class="del" data-del="${esc(t.id)}"${moe()&&chiffree(t)?' disabled title="Seul le propriétaire peut supprimer une tâche chiffrée ou confiée"':''}>Supprimer cette tâche</button>`}
 const boardBtn=()=>{const T=tickets(),d=T.filter(isDone).length,b=T.filter(x=>x.blk).length,K=tasks(),kd=K.filter(x=>x.st==='done').length,kc=K.filter(x=>x.st==='doing').length;

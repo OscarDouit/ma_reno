@@ -1,7 +1,7 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
 import { isWide } from './wide';
-import { enHaut, poignee } from './zoom';
+import { defileur, enHaut, poignee } from './zoom';
 import { hideSteps } from './steps';
 import { mode } from '../account/session';
 import { delOp, newPh } from './phase';
@@ -38,6 +38,8 @@ import { enToiture, exitRoof, roofFrom } from './roofui';
 import { revenirAuDossier } from './retour-dossier';
 import { ouvrirRaccourcis } from './raccourcis';
 import { suivreNiveau } from './scene3d';
+import { remonter } from './retour-bureau';
+import { tacheDOu } from './relier';
 
 export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'},dossier:{mode:'plan',v:'dossier'}};
 /** Hauteur rendue au retour sur un écran déjà lu (audit passe 5, NO10). Au téléphone, voir retour.ts. */
@@ -71,6 +73,8 @@ export function backTo(){const v=S.v;S.confirm=null;
  if(v.k==='wall'||v.k==='item'||v.k==='side'){S.v={k:'home'};S.selW=null;drawPlan();sheet();rendre();return}
  if(v.k==='open'){S.v={k:'home'};S.selO=null;drawPlan();sheet();rendre();return}
  if(v.k==='calque'){S.v={k:'home'};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';renderAll();rendre();return}
+ // pièce ouverte depuis une tâche : retour à la tâche, telle qu'on l'a laissée (audit passe 5, NO7)
+ {const t=tacheDOu();if(t){if(!remonter(`|task|${t.id}`)){S.sel=null;S.sec='planning';S.v={k:'task',id:t.id,from:{k:'planning'}};renderAll();rendre()}return}}
  if(v.k==='task'&&v.from&&v.from.k!=='task'&&(v.from.k!=='room'||C.rooms[v.from.id])){S.v=v.from;
   // retour à l'écran d'origine : même hauteur, et le focus sur la tâche quittée (audit passe 4, Q17)
   if(!S.phone){reprendre(S.v);sheet();document.querySelector(`#sc [data-task="${CSS.escape(v.id)}"]`)?.focus({preventScroll:true});return}}
@@ -260,7 +264,9 @@ document.addEventListener('click',e=>{
   S.v={k:'task',id,from};commit('Tâche créée',()=>put('tasks',t0));
   $('#sheet').scrollTop=0;setTimeout(()=>{const i=$('#e-t');if(i){i.focus();i.select()}},50)}
  else if(d.st)setSt(S.v.id,d.st);
- else if(d.rt)commit('Pièces mises à jour',()=>{const t=C.tasks[S.v.id],rs=t.rooms||[];put('tasks',{...t,rooms:rs.includes(d.rt)?rs.filter(r=>r!==d.rt):[...rs,d.rt]})});
+ else if(d.rt){const y=g.getBoundingClientRect().top;commit('Pièces mises à jour',()=>{const t=C.tasks[S.v.id],rs=t.rooms||[];put('tasks',{...t,rooms:rs.includes(d.rt)?rs.filter(r=>r!==d.rt):[...rs,d.rt]})});
+  // le petit plan du haut change de taille : le bouton touché reste sous le doigt
+  setTimeout(()=>{const b=document.querySelector(`#sc [data-rt="${CSS.escape(d.rt)}"]`);if(b)defileur().scrollTop+=b.getBoundingClientRect().top-y},0)}
  else if(d.dv!==undefined){const M=meta(),i=+d.dv,dv=M.devis.map(x=>({...x}));const g0=dv[i].g,on=!dv[i].ok;dv.forEach((x,j)=>{if(x.g===g0)x.ok=j===i&&on?1:0});commit('Devis mis à jour',()=>put('meta',{...M,id:'house',devis:dv}))}
  else if(d.dvadd!==undefined){const G=$('#dv-g').value.trim(),A=$('#dv-a').value.trim(),Mo=+$('#dv-m').value||0;if(!G||!A){toast("Indiquez les travaux et l'artisan",false);return}const M=meta();commit('Devis ajouté',()=>put('meta',{...M,id:'house',devis:[...(M.devis||[]),{g:G,a:A,m:Mo,ok:0}]}))}
  else if(d.aiadd!==undefined){const N=$('#ai-n').value.trim();if(!N){toast("Indiquez le nom de l'aide",false);return}const M=meta();commit('Aide ajoutée',()=>put('meta',{...M,id:'house',aides:[...(M.aides||[]),{n:N,m:+$('#ai-m').value||0,s:$('#ai-s').value.trim()||'À demander'}]}))}

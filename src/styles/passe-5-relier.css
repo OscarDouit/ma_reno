@@ -1,0 +1,18 @@
+/* Le plan et les travaux se répondent (audit passe 5, NO7). */
+.ptrav h3 small{font-size:14px;font-weight:600;color:var(--mute)}
+.ptrav .prog{margin:6px 0 4px}.ptrav>.b{margin-top:10px}.ptrav .add{margin-top:4px}
+.tpie{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin:14px 0 4px}
+.tpv{flex:none;display:flex;flex-wrap:wrap;gap:12px;margin:0;max-width:100%}
+.tpv figure{margin:0}.tpv figcaption{font-size:12px;color:var(--mute);text-align:center;margin-top:2px}.tpv svg{display:block;height:92px;max-width:180px}
+.tpv polygon{fill:var(--soft);stroke:var(--mute)}.tpv polygon.ext{fill:none;stroke-dasharray:4 3}.tpv polygon.on{fill:var(--c);stroke:var(--ink)}
+.tpv polygon[data-piece]{cursor:pointer}.tpv polygon[data-piece]:hover{fill:color-mix(in srgb,var(--c) 70%,var(--ink))}
+.tpn{flex:1 1 220px;display:flex;flex-wrap:wrap;gap:6px}
+.tpn button,.lienn{display:inline-flex;align-items:center;gap:8px;min-height:40px;max-width:100%;padding:4px 12px;border:1.5px solid var(--field);border-radius:10px;background:var(--paper);font:inherit;font-size:14px;font-weight:600;color:inherit;text-align:left;cursor:pointer}
+.tpn small{color:var(--mute);font-weight:500}.tpn span{color:var(--mute)}
+.tpn button:hover,.lienn:hover{border-color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+/* « Commence après » : le nom ouvre la tâche, la croix retire le lien */
+.lien .lienn{flex:0 1 auto;min-width:0;padding:6px 0 6px 12px;border:0;font-size:14px;line-height:1.35}
+.liensl{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}
+.back.bret{max-width:100%;text-align:left}
+/* Pointeur tactile : cibles de 44 px */
+@media(pointer:coarse){.tpn button,.lienn{min-height:44px}}

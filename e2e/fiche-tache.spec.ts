@@ -74,14 +74,14 @@ test.describe('Q6 : la saisie n\'est jamais interrompue', () => {
     await page.keyboard.type('Pompe à chaleur');
     const vus: string[] = [];
     const tab = async () => { await page.keyboard.press('Tab'); await pose(page); vus.push(await actif(page)); };
-    for (let i = 0; i < 4; i++) await tab(); // les trois états, puis la date
+    for (let i = 0; i < 5; i++) await tab(); // les trois états, la pièce de la tâche (audit passe 5, NO7), puis la date
     await page.keyboard.type('03042027', { delay: 40 });
     await page.keyboard.press('Tab'); await pose(page); // bouton du calendrier
     if ((await actif(page)).includes('data-f=d')) await page.keyboard.press('Tab');
     await pose(page); vus.push(await actif(page));
     await page.keyboard.type('6');
     await tab();
-    expect(vus).toEqual(['data-st=todo', 'data-st=doing', 'data-st=done', 'data-f=d', 'data-f=w', 'BUTTON Chauffage']);
+    expect(vus).toEqual(['data-st=todo', 'data-st=doing', 'data-st=done', 'data-piece=r-chauff', 'data-f=d', 'data-f=w', 'BUTTON Chauffage']);
     await expect(page.locator('.crumb')).toContainText('Pompe à chaleur');
     await expect(page.locator('[data-f=d]')).toHaveValue('2027-03-04');
     await expect(page.locator('[data-f=w]')).toHaveValue('6');
@@ -133,6 +133,7 @@ test.describe('Q6 : la saisie n\'est jamais interrompue', () => {
     await agir('[data-f=a]', ['z', 'Shift+Tab']);
     await agir('[data-st=doing]', ['Enter'], /data-st=doing/);
     await agir('[data-st=done]', ['Space'], /data-st=done/);
+    await page.click('.tpmod summary');
     await agir('[data-rt=r-sejour]', ['Enter'], /data-rt=r-sejour/);
     await agir('[data-tpaytog="t-ex7|p-ex7-0"]', ['Enter'], /data-tpaytog=t-ex7\|p-ex7-0/);
     await agir('[data-tpf="p-ex7-1|n"]', ['s', 'Tab'], /data-tpaydel=p-ex7-1/);
@@ -272,11 +273,12 @@ test.describe('Q43a : ce que la base refuse est grisé', () => {
     await page.click('.gtr[data-task="t-elec"]');
     return page;
   };
-  const CHAMPS = ['#e-t', '[data-f=d]', '[data-f=w]', '[data-f=b]', '[data-f=a]', '[data-f=lot]', '[data-rt=r-sejour]', '[data-del]', '[data-tpf="p-solde|d"]', '[data-tpf="p-solde|m"]'];
+  const CHAMPS = ['#e-t', '[data-f=d]', '[data-f=w]', '[data-f=b]', '[data-f=a]', '[data-f=lot]', '[data-del]', '[data-tpf="p-solde|d"]', '[data-tpf="p-solde|m"]'];
 
   test('artisan : dates et budget inactifs, l\'état se change et part en base', async ({ base, browser }) => {
     const page = await ouvrir(base, browser, 'artisan');
     for (const c of CHAMPS) await expect(page.locator(c).first(), c).toBeDisabled();
+    await expect(page.locator('[data-rt]')).toHaveCount(0); // les pièces se lisent, sans cases (audit passe 5, NO7)
     await expect(page.locator('#sc')).toContainText('fixés par le propriétaire');
     await page.click('[data-st=done]');
     await expect.poll(async () => (await base.doc('tasks', 't-elec'))?.st).toBe('done');
@@ -287,6 +289,7 @@ test.describe('Q43a : ce que la base refuse est grisé', () => {
   test('lecteur : l\'état aussi est inactif ; sur le plan, la pièce ne se modifie pas', async ({ base, browser }) => {
     const page = await ouvrir(base, browser, 'lecteur');
     for (const c of [...CHAMPS, '[data-st=done]']) await expect(page.locator(c).first(), c).toBeDisabled();
+    await expect(page.locator('[data-rt]')).toHaveCount(0);
     await page.click('nav [data-go=plan]');
     await page.click('#sc [data-room=r-sejour]');
     for (const c of ['[data-rf=n]', '[data-rf=w]', '[data-rdel]']) await expect(page.locator(c).first(), c).toBeDisabled();
@@ -294,7 +297,7 @@ test.describe('Q43a : ce que la base refuse est grisé', () => {
 
   test('co-propriétaire : tout reste modifiable, et la date tapée est en base', async ({ base, browser }) => {
     const page = await ouvrir(base, browser, 'coproprietaire');
-    for (const c of [...CHAMPS, '[data-st=done]']) await expect(page.locator(c).first(), c).toBeEnabled();
+    for (const c of [...CHAMPS, '[data-rt=r-sejour]', '[data-st=done]']) await expect(page.locator(c).first(), c).toBeEnabled();
     await page.locator('[data-f=d]').focus();
     await page.keyboard.type('02012027', { delay: 40 });
     await page.keyboard.press('Enter');
