@@ -51,7 +51,8 @@ import * as tools from './app/tools';
 import * as calque from './app/calque';
 import * as frise from './app/frise';
 import * as panels from './app/panels';
-import './app/kbpose';
+import * as kbpose from './app/kbpose';
+import { V } from './app/vars';
 import * as nav from './app/nav';
 import * as boot from './app/boot';
 import * as walls from './app/walls';
@@ -95,4 +96,4 @@ if (new URLSearchParams(location.search).has('debug')) {
   (window as any).__app = { ref, state, save, roof, plan, elec, plomb, scene3d, nav, panels, walls, items, struct, rooms, guides };
 }
 // saisies par dimensions : gardées prêtes, pour que la première touche ne se perde pas
-setTimeout(() => { import('./app/kbroom').catch(() => {}); import('./app/push').catch(() => {}); }, 4000);
+setTimeout(() => { kbpose.prete().catch(() => {}); import('./app/push').then((m) => { V.pousser = m.push; }).catch(() => {}); }, 500);

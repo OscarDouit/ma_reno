@@ -8,7 +8,12 @@ import { NET } from './plomb';
 import { V } from './vars';
 
 const POSE = ['draw', 'door', 'win', 'wall', 'stair'];
-const pose = (t) => import('./kbroom').then((m) => m.POSE[t]?.()).catch(() => toast('Cette fenêtre n\'a pas pu se charger : vérifiez la connexion, puis réessayez', false));
+let K = null;
+/** Appelé par kbroom.ts dès qu'il est chargé, d'où que vienne la demande. */
+export const chargee = (m) => { K = m; };
+/** Charge les fenêtres de saisie ; une fois chargées, elles s'ouvrent dans le même geste. */
+export const prete = () => import('./kbroom');
+const pose = (t) => K ? K[t]?.() : prete().then((m) => m.POSE[t]?.()).catch(() => toast('Cette fenêtre n\'a pas pu se charger : vérifiez la connexion, puis réessayez', false));
 export const inRooms = () => roomsOf(S.lvl).filter((r) => r.type !== 'exterieur');
 const SIDE_N = { h1: 'du haut', 'h-1': 'du bas', v1: 'de gauche', 'v-1': 'de droite' };
 /** Murs d'une pièce où poser une ouverture : ses côtés droits, puis les murs tracés dedans. */
