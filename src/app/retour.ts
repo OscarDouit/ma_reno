@@ -1,6 +1,7 @@
 /* Téléphone : le geste retour (audit passe 4, Q17).
-   Chaque onglet et chaque fiche a son entrée dans l'historique du navigateur : le geste retour d'Android ou d'iPhone
-   ferme la fiche ou revient à l'onglet précédent, à la même hauteur de page, au lieu de quitter l'application.
+   Chaque fiche a son entrée dans l'historique du navigateur : le geste retour d'Android ou d'iPhone
+   ferme la fiche, à la même hauteur de page, au lieu de quitter l'application. Les onglets partagent une seule entrée,
+   au-dessus de l'onglet de départ : le geste y ramène, puis sort (audit passe 5, NT11).
    Tout passe par `retour()`, appelé après chaque dessin du panneau : peu importe qui a changé la vue. */
 import { $, C, S } from './state';
 import { busy } from './loader';
@@ -63,13 +64,17 @@ export function retour() {
   ended = false;
   const here = [...cur.trail.slice(0, -1), key];
   if (back) { cur.trail = here; ecrire('replaceState'); return; }
-  const fiche = !ONGLETS.includes(vueDe(was));
-  if (st && fiche && key === prev) { // « Fermer », fil d'Ariane, « Annuler » : la fiche quitte l'historique
-    cur = { n: cur.n - 1, trail: cur.trail.slice(0, -1) };
+  const fiche = !ONGLETS.includes(vueDe(was)), en3d = JSON.parse(was)[0] === '3d';
+  const depart = cur.trail.length === cur.n + 1 ? cur.trail[0] : ''; // premier écran de la visite
+  const n = !st ? 0 : (fiche || en3d) && key === prev ? 1 : key === depart && ONGLETS.includes(vueDe(key)) ? cur.n : 0;
+  if (n) { // « Fermer », fil d'Ariane, « Annuler », onglet de départ : ce qu'on quitte sort de l'historique
+    cur = { n: cur.n - n, trail: cur.trail.slice(0, -n) };
     top = tops.get(cur.n) ?? 0;
-    history.back(); return;
+    history.go(-n); return;
   }
   if (st && (end || (fiche && vueDe(was) === vueDe(key)))) { cur.trail = here; tops.delete(cur.n); ecrire('replaceState'); return; }
+  // d'un onglet à l'autre, sauf depuis celui de départ
+  if (st && cur.n && !fiche && !en3d && !surFiche()) { cur.trail = here; tops.delete(cur.n); ecrire('replaceState'); return; }
   cur = { n: cur.n + 1, trail: [...cur.trail, key].slice(-30) };
   tops.delete(cur.n);
   ecrire(st ? 'pushState' : 'replaceState'); // sans état : l'entrée vient d'une adresse changée à la main

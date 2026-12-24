@@ -150,6 +150,21 @@ for (const [hash, t, attendue] of [['#planning/tache/t-elec', 'Électricité du 
     expect(errs).toEqual([]);
   });
 
+test('NT11 : six changements d\'onglet, deux gestes pour sortir', async ({ base, browser }) => {
+  const { page } = await enLigne(base, browser, 'proprietaire', '', true); await expect(titre(page)).toHaveText("Sur le chantier aujourd'hui");
+  const long = await page.evaluate(() => history.length);
+  for (const t of ['plan', 'taches', 'depenses', 'plus', 'taches', 'depenses']) { await ptab(page, t); await expect(page.locator(`#ptabs [data-ptab=${t}]`)).toHaveAttribute('aria-current', 'true'); await page.waitForTimeout(100); }
+  expect(await page.evaluate(() => history.length)).toBe(long + 1);
+  await page.goBack(); await expect(titre(page)).toHaveText("Sur le chantier aujourd'hui");
+  // l'onglet de départ, touché : on y est revenu, le geste suivant sort
+  await ptab(page, 'taches'); await page.locator('.ptr .ptb').first().tap(); await expect(page.locator('.pseg')).toBeVisible();
+  await ptab(page, 'chantier'); await expect(titre(page)).toHaveText("Sur le chantier aujourd'hui"); await page.waitForTimeout(300);
+  expect(await page.evaluate(() => history.state.tel.n)).toBe(0);
+  // une fiche garde son entrée
+  await ptab(page, 'taches'); await page.locator('.ptr .ptb').first().tap(); await expect(page.locator('.pseg')).toBeVisible();
+  await page.goBack(); await expect(titre(page)).toHaveText('Tâches'); await page.goBack(); await expect(titre(page)).toHaveText("Sur le chantier aujourd'hui");
+});
+
 test('NO4 : l\'exemple rechargé garde l\'écran sur ordinateur', async ({ page }) => {
   await exemple(page); await onglet(page, 'planning'); await page.locator('.gtr[data-task=t-ex13]').click(); await expect(page.locator('#e-t')).toBeVisible();
   await page.reload(); await expect(page.locator('#e-t')).toHaveValue('Parquet chêne');
