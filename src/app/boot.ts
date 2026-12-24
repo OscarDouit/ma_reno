@@ -17,7 +17,7 @@ export const h0=location.hash.slice(1);
 let roW=-1;export const roP=new ResizeObserver(()=>{if(S.mode!=='plan')return;drawPlan();const w=$('#stage').clientWidth;if(w!==roW){roW=w;toolsUI()}});
 
 export function init(){
-if(VIEWS[h0]){S.mode=VIEWS[h0].mode;S.v={k:VIEWS[h0].v}}
+if(VIEWS[h0]){S.mode=VIEWS[h0].mode;S.v={k:VIEWS[h0].v};S.sec=h0}
 initPhone();
 renderAll();
 $('#brand').onclick=()=>{if(!S.phone&&canRename())renameInline();else accountMenu()};initHeader();

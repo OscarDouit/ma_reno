@@ -38,7 +38,10 @@ const choisir = async (page: Page, n: string) => {
 const enregistre = (page: Page) => expect(page.locator('#svst')).toHaveAttribute('data-st', 'ok');
 async function rouvrir(page: Page) {
   await enregistre(page);
+  // recharger garde la maison à l'écran (audit passe 5, NO6), puis elle se rouvre aussi depuis « Mes maisons »
   await page.reload();
+  await expect(page.locator('#plan')).toHaveAttribute('aria-label', /3 pièces/);
+  await page.click('#homeb');
   await page.locator('.hcard').getByText('Continuer').click();
   await expect(page.locator('#plan')).toHaveAttribute('aria-label', /3 pièces/);
   await expect(page.locator('#plan [data-room]')).toHaveCount(3);
