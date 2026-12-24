@@ -4,7 +4,7 @@ import { askMail, joinMail } from '../api/_invitation';
 import { fr } from '../src/app/typo';
 import { ROLES, type Role } from '../src/account/session';
 
-const mail = (role: Role, more = {}) => joinMail({ site: 'https://exemple.fr', house: 'm-1', name: 'Maison des Lilas', from: 'Léa', email: 'lea@exemple.fr', role, isNew: false, ...more });
+const mail = (role: Role, more = {}) => joinMail({ site: 'https://exemple.fr', house: 'm-1', name: 'Maison des Lilas', from: 'Léa', email: 'lea@exemple.fr', to: 'paul@exemple.fr', role, isNew: false, ...more });
 const PHRASES: Record<string, string> = {
   coproprietaire: "Votre rôle : Co-propriétaire. Vous pouvez tout modifier et inviter d'autres personnes.",
   maitre_oeuvre: "Votre rôle : Maître d'œuvre. Vous voyez tout et vous modifiez tout le planning : tâches, dates et liens.",
@@ -29,6 +29,11 @@ describe("e-mail d'invitation", () => {
     expect(m.text).toContain(fr('Ouvrir la maison : https://exemple.fr/?m=m-1'));
     expect(m.html).toContain('href="https://exemple.fr/?m=m-1"');
     expect(m.text).toContain('parce que Léa (lea@exemple.fr) a saisi votre adresse');
+  });
+  it('dit avec quelle adresse se connecter', () => {
+    const m = mail('lecteur'), phrase = fr('Cette invitation est pour le compte paul@exemple.fr : connectez-vous avec cette adresse.');
+    expect(m.text).toContain(phrase);
+    expect(lu(m.html)).toContain(phrase);
   });
   it("sans nom, l'adresse n'est pas répétée ; les noms saisis ne deviennent pas des balises", () => {
     expect(mail('lecteur', { from: 'lea@exemple.fr' }).text).toContain('parce que lea@exemple.fr a saisi');

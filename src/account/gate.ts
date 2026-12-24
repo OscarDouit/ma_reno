@@ -280,8 +280,34 @@ async function afterLogin(email: string) {
   if (h) return open(h, email);
   remember(m, null);
   await idb.clearPrefix('docs', `cache/${m}/`).catch(() => {}); // plus d'accès : la copie de l'appareil s'efface
+  if (sessionStorage.getItem(RETIREE) !== m) return wrongAccountScreen(email);
+  sessionStorage.removeItem(RETIREE);
   history.replaceState(null, '', homeUrl());
   homeScreen(email, "Cette maison n'existe plus ou ne vous est plus partagée.");
+}
+/** Maison que ce compte ouvrait jusqu'ici et dont l'accès vient d'être retiré : ce n'est pas une erreur de compte. */
+const RETIREE = 'mareno.retiree';
+
+/** Lien d'une maison ouvert avec un compte qui n'y a pas accès, souvent un autre que celui qui a été invité.
+    Ni le nom de la maison ni l'adresse invitée ne sont dits : ce compte n'y a pas droit. */
+function wrongAccountScreen(email: string) {
+  show(`<div class="glogo">${logo}<span>Ma Réno</span></div>
+  <h1>Ce compte n'a pas accès à cette maison</h1>
+  <p class="lead">Le compte ouvert ici est <b>${esc(email)}</b>. Si l'invitation est arrivée à une autre adresse, connectez-vous avec cette adresse : la maison s'ouvrira ensuite.</p>
+  <p class="gmsg" role="alert" hidden></p>
+  <button class="b p w" data-switch>Changer de compte</button>
+  <button class="b w" data-home>Rester sur ce compte</button>
+  <p class="note">C'est bien l'adresse invitée ? La maison a peut-être été supprimée, ou n'est plus partagée avec vous. Demandez une nouvelle invitation.</p>`);
+  const btn = $<HTMLButtonElement>('[data-switch]');
+  btn.onclick = async () => {
+    busy(btn, true);
+    say('');
+    const error = await signOut(true); // l'adresse garde la maison : elle s'ouvre après la connexion
+    if (!error) return;
+    busy(btn, false);
+    say(authError(error));
+  };
+  $('[data-home]').onclick = goHome;
 }
 
 /** Maisons en ligne déjà ouvertes sur cet appareil, avec le compte et le rôle du moment. */
@@ -314,6 +340,7 @@ async function confirmHouse(k: Opened) {
       if (h && h.role === k.role) return h.name === k.name ? undefined : remember(k.id, { ...h, email: k.email });
       // rôle changé, ou maison plus partagée : on repart de ce que dit la base
       remember(k.id, h ? { ...h, email: k.email } : null);
+      if (!h) sessionStorage.setItem(RETIREE, k.id);
       return location.reload();
     } catch {
       await pause(Math.min(30000, 1000 * 2 ** i));
@@ -719,7 +746,7 @@ async function homeScreen(email: string | null, msg = '') {
   }
   list = [...list, ...devs];
 
-  root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', signOut);
+  root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', () => signOut());
   root!.querySelectorAll<HTMLElement>('[data-login]').forEach((b) => (b.onclick = () => { pref.local = false; loginScreen(); }));
   $('[data-new]')?.addEventListener('click', () => (email ? createScreen(email, false, false) : localCreateScreen(devs.length > 0)));
   const closeMenus = (except?: Element) => root!.querySelectorAll('.hcard:not(.hex)').forEach((c) => {
@@ -871,7 +898,7 @@ async function createScreen(email: string, first: boolean, importIt = true, from
   </form>
   <button class="glink" data-back>Retour à mes maisons</button>`);
   const form = $<HTMLFormElement>('form');
-  root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', signOut);
+  root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', () => signOut());
   root!.querySelector<HTMLElement>('[data-back]')?.addEventListener('click', () => homeScreen(email));
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -925,12 +952,16 @@ async function importLocal(house: string, local: [string, Record<string, unknown
   }
 }
 
-export async function signOut() {
+/** `surPlace` : rester à la même adresse, pour se connecter avec un autre compte. Rend l'erreur si le compte est toujours ouvert. */
+export async function signOut(surPlace = false) {
   pref.house = null;
   localStorage.removeItem('mareno.last');
   localStorage.removeItem(OPENED);
-  await sb!.auth.signOut();
-  location.assign(homeUrl());
+  const { error } = await sb!.auth.signOut();
+  if (error && surPlace) return error;
+  if (surPlace) location.reload();
+  else location.assign(homeUrl());
+  return null;
 }
 
 // ------------------------------------------------------------------ accès anticipé : invitations (administrateurs)
@@ -963,7 +994,7 @@ async function adminScreen(email: string) {
   show(`<header class="hbar"><div class="glogo">${logo}<span>Ma Réno</span></div>
    <div class="hme"><button class="b s hback" data-homeb aria-label="Mes maisons"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Mes maisons</span></button><span>${esc(email)}</span><button class="glink" data-out>Se déconnecter</button></div></header>
   <div class="hwrap"><h1>Administration</h1><p class="lead">Accès anticipé : invitez des personnes et gérez leurs comptes.</p><div data-adm></div></div>`, { page: true });
-  root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', signOut);
+  root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', () => signOut());
   root!.querySelector<HTMLElement>('[data-homeb]')!.onclick = () => homeScreen(email);
   adminInvite();
 }
