@@ -25,9 +25,11 @@ import { DK, NET, PL, dIcon, dList } from './plomb';
 import { liste } from './liste';
 import { setTheme, theme } from './hmenu';
 import { lienTache } from './lien-tache';
+import { adresse } from './adresse';
+import { fr } from './typo';
 import { lateDays } from './etat';
 /** Le code QR se dessine quand on l'ouvre (qr.ts, chargé à ce moment). */
-document.addEventListener('toggle', (e) => { const b = e.target.matches?.('.pqr[open]') && e.target.querySelector('.pqrc'); if (b && !b.innerHTML) import('./qr').then((m) => { b.innerHTML = m.qrSvg(houseLink()); }, () => { b.textContent = 'Le code ne s\'affiche pas. Vérifiez votre connexion, puis réessayez.'; }); }, true);
+document.addEventListener('toggle', (e) => { const b = e.target.matches?.('.pqr[open]') && e.target.querySelector('.pqrc'); if (b && !b.innerHTML) import('./qr').then((m) => { b.innerHTML = m.qrSvg(lien(b.dataset.h)); }, () => { b.textContent = 'Le code ne s\'affiche pas. Vérifiez votre connexion, puis réessayez.'; }); }, true);
 
 const FULL = 'mareno.full';
 /** Téléphone : décidé une seule fois, par le court script en tête de index.html, avant le premier affichage
@@ -184,14 +186,14 @@ function vChantier() {
   ${tri.length ? `<button class="plate ptri" data-pgo="pou" data-id="${esc(tri[0].id)}"><span class="ptrn"><b>${tri.length} photo${tri.length > 1 ? 's' : ''} à ranger</b> · c'est où ?</span><span aria-hidden="true">›</span></button>` : ''}
   ${L.length ? `<button class="plate" data-pgo="pdep"><b>! ${L.length} paiement${L.length > 1 ? 's' : ''} en retard</b> · ${eur(lateSum)}<span aria-hidden="true">›</span></button>` : ''}
   ${S.art ? suiviArtisan(T) : suivi(T)}
-  ${!T.length ? `<p class="lead">Pas encore de tâches. Elles se planifient sur tablette ou ordinateur ; ici, vous les cochez, les photographiez et notez les dépenses.</p>${bigLinks()}` : ''}`;
+  ${!T.length ? `<p class="lead">Pas encore de tâches. Elles se planifient sur tablette ou ordinateur ; ici, vous les cochez, les photographiez et notez les dépenses.</p>${bigLinks('#planning')}` : ''}`;
 }
 function vTasks() {
   const A = tasks().sort(byStart), M = A.filter(aMoi), choix = M.length && M.length < A.length, T = choix && !toutes ? M : A, rep = aReprendre(T), g = (st) => T.filter((t) => !rep.includes(t) && secOf(t) === st);
   const sec = (st, n) => (g(st).length ? `<h3>${n} (${g(st).length})</h3>${liste(g(st).map((t) => row(t, { moi: choix && toutes })))}` : '');
   return `<p class="kick">Planning</p><h2>Tâches</h2>${choix ? `<div class="pseg pfil" role="group" aria-label="Tâches affichées">${[['', `Les miennes (${M.length})`], ['1', `Toutes (${A.length})`]].map(([k, n]) => `<button data-pfil="${k}" aria-pressed="${toutes === !!k}">${n}</button>`).join('')}</div>` : ''}${T.length ? (rep.length ? `<h3>À reprendre (${rep.length})</h3>${liste(rep.map((t) => row(t, { moi: choix && toutes })))}` : '') + sec('doing', 'En cours') + sec('todo', 'À faire') + sec('done', 'Terminées') : '<p class="lead">Aucune tâche pour l\'instant.</p>'}
   ${roT() ? '' : '<button class="b w prepb" data-pgo="prep"><span aria-hidden="true">⚠︎</span>Noter un point à reprendre</button>'}
-  <p class="note">Planifier une tâche, changer ses dates ou son budget : sur tablette ou ordinateur.</p>`;
+  ${roT() ? '' : `<p class="note">Planifier une tâche, changer ses dates${moe() ? '' : ' ou son budget'} : sur tablette ou ordinateur.</p>${envoi("M'envoyer le planning par e-mail", 'Planning')}`}`;
 }
 /** Calque du plan utile à un corps de métier (audit passe 5, NT10). */
 const CALQUE = { elec: ['elec', 'avec l\'électricité'], plomb: ['plomb', 'avec la plomberie'] };
@@ -213,7 +215,7 @@ function vTask(id) {
   ${!voit(t) ? '' : pays.length ? depenses(pays, t.id, 8) : '<p class="note">Aucune dépense notée.</p>'}
   ${S.ro && !S.art || !voit(t) ? '' : `<button class="b w" data-pgo="pexp" data-id="${esc(t.id)}">Noter une dépense</button>`}
   ${t.notes ? `<h3>Notes</h3><p class="pnotes">${esc(t.notes)}</p>` : ''}
-  <p class="note">Dates, budget, devis et échéancier se modifient sur tablette ou ordinateur.</p>`;
+  ${roT() ? '' : `<p class="note">${moe() ? 'Les dates et les liens' : 'Dates, budget, devis et échéancier'} se modifient sur tablette ou ordinateur.</p>${envoi("M'envoyer cette tâche par e-mail", t.t || 'Tâche')}`}`;
 }
 // ------------------------------------------------------------------ dépenses : liste entière et fiche (audit passe 5, NT6)
 const tout = new Set(); // listes dépliées : « dep », ou l'identifiant d'une tâche
@@ -375,22 +377,27 @@ function vBud() {
   return `<nav class="crumb"><button data-pgo="pplus">Plus</button><span aria-hidden="true">›</span><span aria-current="page">Budget</span></nav><h2>Budget</h2>
   <div class="facts f3"><div>Enveloppe<b>${env ? eur(env) : '—'}</b></div><div>Prévu<b>${eur(tb)}</b></div><div>Payé<b>${eur(ts)}</b></div></div>
   <div class="pbuds">${Object.entries(by).sort((a, b) => b[1].b - a[1].b).map(([k, v]) => `<div><span>${esc((LOTS[k] || LOTS.autre).n)}<small>${eur(v.s)} payés sur ${eur(v.b)}</small></span><i style="--c:${(LOTS[k] || LOTS.autre).c};--p:${v.b ? Math.min(100, (v.s / v.b) * 100) : 0}%"></i></div>`).join('')}</div>
-  <p class="note">Enveloppe, devis et export : sur tablette ou ordinateur.</p>`;
+  <p class="note">Enveloppe, devis et export : sur tablette ou ordinateur.</p>${envoi("M'envoyer le budget par e-mail", 'Budget')}`;
 }
-const houseLink = () => location.origin + location.pathname + (mode?.kind === 'house' ? '?m=' + encodeURIComponent(mode.house) : '') + '#plan';
-function bigLinks() {
+/** Lien vers un écran de cette maison : le même s'ouvre sur l'autre appareil (audit passe 5, NT16). */
+const lien = (h) => location.origin + location.pathname + (mode?.kind === 'house' ? '?m=' + encodeURIComponent(mode.house) : '') + h;
+/** E-mail à soi-même, avec le lien de l'écran. */
+const courrier = (h, quoi) => esc(`mailto:${mode?.kind === 'house' ? encodeURIComponent(mode.email) : ''}?subject=${encodeURIComponent('Ma Réno · ' + quoi)}&body=${encodeURIComponent(fr('À ouvrir sur tablette ou ordinateur : ') + lien(h))}`);
+/** Bouton sous « se modifie sur tablette ou ordinateur » ; sans compte, la maison n'est pas ailleurs. */
+const envoi = (txt, quoi) => (mode?.kind === 'house' ? `<a class="b w penv" href="${courrier(adresse(), quoi)}">${txt}</a>` : '');
+function bigLinks(h) {
   const loc = mode?.kind !== 'house';
   return `<div class="pbiga">
-   <a class="b p w" href="mailto:?subject=${encodeURIComponent('Ma Réno · ' + (meta().name || 'Ma maison'))}&body=${encodeURIComponent('À ouvrir sur tablette ou ordinateur : ' + houseLink())}">M'envoyer le lien par e-mail</a>
-   ${navigator.share ? '<button class="b w" data-pshare>Partager le lien…</button>' : ''}
-   ${loc && mode?.kind !== 'sample' ? '' : `<details class="pqr"><summary>Afficher un code QR à scanner</summary><div class="pqrc"></div><p class="note">Visez ce code avec l'appareil photo de la tablette ou de l'ordinateur portable.</p></details>`}
+   <a class="b p w" href="${courrier(h, meta().name || 'Ma maison')}">M'envoyer le lien par e-mail</a>
+   ${navigator.share ? `<button class="b w" data-pshare="${esc(h)}">Partager le lien…</button>` : ''}
+   ${loc && mode?.kind !== 'sample' ? '' : `<details class="pqr"><summary>Afficher un code QR à scanner</summary><div class="pqrc" data-h="${esc(h)}"></div><p class="note">Visez ce code avec l'appareil photo de la tablette. Depuis l'ordinateur, c'est l'inverse : menu ⋯, « Ouvrir sur mon téléphone ».</p></details>`}
    ${loc ? '<p class="note">Sans compte, la maison reste sur ce téléphone. Pour la reprendre ailleurs : Plus › Télécharger une copie, puis sur l\'ordinateur « Nouvelle maison › Rouvrir une copie ».</p>' : ''}
   </div>`;
 }
 function vBig() {
   return `<div class="pbig"><div class="pbigi" aria-hidden="true">💻</div><h2>Ceci se prépare sur un grand écran</h2>
   <p class="lead">Dessiner le plan, la toiture, les réseaux ou remplir le Cerfa demande de la précision. Sur ce téléphone, vous pouvez consulter la maison et suivre le chantier.</p>
-  ${bigLinks()}
+  ${bigLinks(adresse())}
   <button class="glink" data-go="maison">Voir la maison en 3D</button>
   <p class="pbign"><b>Fonctionne sur :</b> tablette (iPad, Android) et ordinateur. ${mode?.kind === 'house' ? 'Votre maison est la même partout.' : ''}</p>
   <button class="glink" data-pfull>Afficher quand même la version complète</button></div>`;
@@ -603,7 +610,7 @@ export function initPhone() {
       go({ k: 'home' }, 'plan'); toast('Touchez la pièce dont vous avez la mesure', false); return; }
     if (d.pmeas) { go({ k: 'pmeas', id: S.v.id, m: d.pmeas }, 'plan'); return; }
     if (d.pfull !== undefined) { localStorage.setItem(FULL, '1'); location.replace(location.pathname + location.search.replace(/([?&])appareil=telephone&?/, '$1').replace(/[?&]$/, '')); return; }
-    if (d.pshare !== undefined) { navigator.share?.({ title: 'Ma Réno · ' + (meta().name || 'Ma maison'), url: houseLink() }).catch(() => {}); return; }
+    if (d.pshare !== undefined) { navigator.share?.({ title: 'Ma Réno · ' + (meta().name || 'Ma maison'), url: lien(d.pshare) }).catch(() => {}); return; }
     if (d.pacc !== undefined) { import('../account/gate').then((g) => g.accountMenu()); return; }
     if (d.pdl !== undefined) { downloadCopy(); return; }
     if (d.pexpt) { const f = b.closest('form'); f.dataset.t = d.pexpt; delete f.dataset.solde; f.querySelector('.gmsg').hidden = true; f.querySelectorAll('[data-pexpt]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); saveDraft(f); return; }
@@ -745,4 +752,4 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest?.('[data-mphoto]');
   if (b) assetLoad('/_blob/' + b.dataset.mphoto).then((u) => window.open(u, '_blank')).catch(() => toast('La photo ne s\'ouvre pas. Vérifiez votre connexion, puis réessayez.', false));
 });
-document.addEventListener('click', (e) => { if (e.target.closest?.('[data-pbig]')) { S.v = { k: 'pbig' }; import('./panels').then((x) => x.sheet()); } });
+document.addEventListener('click', (e) => { if (e.target.closest?.('[data-pbig]')) { S.v = { k: 'pbig', id: adresse().slice(1) }; import('./panels').then((x) => x.sheet()); } });

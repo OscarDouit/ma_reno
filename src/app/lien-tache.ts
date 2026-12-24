@@ -10,9 +10,10 @@ const partage = () => !!App.phone && !!navigator.share;
 const lien = (id: string) => `${location.origin}${location.pathname}?m=${encodeURIComponent(mode?.kind === 'house' ? mode.house : '')}${versAdresse('planning', 'tache', id)}`;
 export const lienTache = (t: { id: string }): string => (mode?.kind !== 'house' ? '' : `<p class="ltache"><button type="button" class="b s" data-lient="${esc(t.id)}">${partage() ? 'Envoyer cette tâche' : 'Copier le lien'}</button></p>`);
 
-async function copier(texte: string): Promise<boolean> {
+/** `dans` : une fenêtre ouverte rend le reste de la page inerte, la copie à l'ancienne doit s'y faire. */
+export async function copier(texte: string, dans: HTMLElement = document.body): Promise<boolean> {
   try { await navigator.clipboard.writeText(texte); return true; } catch { /* presse-papiers refusé : à l'ancienne */ }
-  const z = document.createElement('textarea'); z.value = texte; z.style.cssText = 'position:fixed;opacity:0'; document.body.append(z); z.select();
+  const z = document.createElement('textarea'); z.value = texte; z.style.cssText = 'position:fixed;opacity:0'; dans.append(z); z.select();
   let ok = false; try { ok = document.execCommand('copy'); } catch { /* refusé aussi */ }
   z.remove(); return ok;
 }

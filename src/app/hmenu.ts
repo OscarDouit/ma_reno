@@ -48,6 +48,7 @@ function menu() {
     document.body.dataset.complet ? it('data-ptel', 'Revenir au mode téléphone', 'Les onglets Chantier, Plan, Tâches et Dépenses') : '',
     canRename() ? it('data-hm="ren"', 'Renommer la maison') : '',
     it('data-hm="acc"', mode?.kind === 'house' ? 'Partage et membres' : mode?.kind === 'sample' ? 'À propos de l\'exemple' : 'Compte et sauvegarde'),
+    mode?.kind === 'house' && !document.body.dataset.complet ? it('data-hm="tel"', 'Ouvrir sur mon téléphone', 'Un code à viser : le même écran s\'y ouvre') : '',
     it('data-hm="pdf"', 'Plans en PDF', 'Cotés, à l\'échelle, à imprimer'),
     loc ? it('data-hm="copy"', 'Télécharger une copie', 'Fichier à garder ou à rouvrir ailleurs') : '',
     Object.keys(C.rooms).length ? it('data-hm="keys"', 'Raccourcis clavier et souris') : '',
@@ -83,6 +84,7 @@ export function initHeader() {
     closeMenu();
     const k = b.dataset.hm, nav = await import('./nav');
     if (k === 'ren') renameInline();
+    else if (k === 'tel') import('./vers-telephone').then((m) => m.ouvrir(), () => toast('Le code ne s\'affiche pas. Vérifiez votre connexion, puis réessayez.', false));
     else if (k === 'acc') (await import('../account/gate')).accountMenu();
     else if (k === 'copy') downloadCopy();
     else if (k === 'gloss') nav.go('gloss');

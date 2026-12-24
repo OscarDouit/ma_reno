@@ -25,6 +25,73 @@ async function courrier(page: Page, nom: string) {
   return { a: decodeURIComponent(u.pathname), sujet: u.searchParams.get('subject'), lien: u.searchParams.get('body')!.split(' ').at(-1)! };
 }
 
+// ------------------------------------------------------------------ NT16
+test('NT16 : au téléphone, le lien envoyé mène à ce qu\'on faisait', async ({ base, browser }) => {
+  const { page, errs } = await ouvrir(base, browser, 'proprietaire', '#planning/tache/t-elec');
+  const c = await courrier(page, 'M\'envoyer cette tâche par e-mail');
+  expect(c.a).toBe(COMPTES.proprietaire.email);
+  expect(c.sujet).toContain(ELEC.t);
+  expect(c.lien).toBe(`http://localhost:4173${base.url}#planning/tache/t-elec`);
+  await page.locator('#ptabs [data-ptab=taches]').tap();
+  expect((await courrier(page, 'M\'envoyer le planning par e-mail')).lien).toContain('#planning');
+  // un écran réservé au grand écran : le lien y mène, et l'adresse tient au rechargement
+  await page.goto('/icon.svg'); await page.goto(base.url + '#plan/toiture');
+  await expect(page.locator('#sheet h2')).toHaveText('Ceci se prépare sur un grand écran');
+  expect((await courrier(page, 'M\'envoyer le lien par e-mail')).lien).toContain('#plan/toiture');
+  await adresse(page).toBe('#plan/toiture');
+  // depuis le plan : le même niveau, le même calque
+  await page.goto('/icon.svg'); await page.goto(base.url + '#plan/l1/electricite');
+  await page.locator('.pcalq [data-pcalq=archi]').tap();
+  await page.locator('[data-pbig]').tap();
+  expect((await courrier(page, 'M\'envoyer le lien par e-mail')).lien).toMatch(/#plan$/);
+  // le lien de la tâche, ouvert sur l'ordinateur
+  const o = await ouvrir(base, browser, 'proprietaire', new URL(c.lien).hash, BUREAU);
+  await expect(o.page.locator('#e-t')).toHaveValue(ELEC.t);
+  expect([...errs, ...o.errs]).toEqual([]);
+});
+test('NT16 : pas de fausse promesse à qui ne modifie pas le planning', async ({ base, browser }) => {
+  for (const compte of ['artisan', 'lecteur'] as Compte[]) {
+    const { page } = await ouvrir(base, browser, compte, '#planning/tache/t-elec');
+    await expect(page.locator('.penv')).toHaveCount(0);
+    await expect(page.locator('#sheet')).not.toContainText('se modifient sur tablette');
+  }
+  const { page } = await ouvrir(base, browser, 'maitre_oeuvre', '#planning/tache/t-elec');
+  await expect(page.locator('#sheet')).toContainText('Les dates et les liens se modifient sur tablette ou ordinateur.');
+  await expect(page.locator('.penv')).toHaveCount(1);
+});
+test('NT16 : sur ordinateur, « Ouvrir sur mon téléphone » montre un code vers le même écran', async ({ base, browser }) => {
+  const { ctx, page, errs } = await ouvrir(base, browser, 'proprietaire', '#planning/tache/t-elec', BUREAU);
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const montrer = async () => { await page.click('#hmenu'); await page.getByRole('menuitem', { name: 'Ouvrir sur mon téléphone' }).click(); await expect(page.locator('.vtel')).toBeVisible(); };
+  const lien = async () => { await page.locator('[data-vcop]').click(); await expect(page.locator('[data-vdit]')).toHaveText('Lien copié.'); return page.evaluate(() => navigator.clipboard.readText()); };
+  await montrer();
+  const d = page.locator('.vtel');
+  await expect(d).toContainText(`« ${ELEC.t} » s'y ouvre`);
+  await expect(d).toContainText(COMPTES.proprietaire.email);
+  await expect(d.locator('.pqrc svg')).toBeVisible();
+  const l = await lien();
+  expect(l).toBe(`http://localhost:4173${base.url}#planning/tache/t-elec`);
+  for (const [width, height] of [[720, 450], [360, 225]]) {
+    await page.setViewportSize({ width, height });
+    expect(await d.evaluate((e) => e.getBoundingClientRect().right <= innerWidth && e.getBoundingClientRect().bottom <= innerHeight && e.scrollWidth <= e.clientWidth)).toBe(true);
+  }
+  await page.setViewportSize(BUREAU.viewport);
+  await page.keyboard.press('Escape'); await expect(d).toHaveCount(0);
+  await expect(page.locator('#e-t')).toHaveValue(ELEC.t); // Échap n'a fermé que la fenêtre
+  // ce qui ne se prépare pas au téléphone mène à l'onglet
+  await page.goto('/icon.svg'); await page.goto(base.url + '#planning/poses'); await expect(page.locator('#sheet h2').first()).toBeVisible();
+  await montrer(); await expect(d).toContainText('« Tâches » s\'y ouvre'); expect(await lien()).toMatch(/#planning$/);
+  // au téléphone, la tâche s'ouvre
+  const t = await ouvrir(base, browser, 'proprietaire', new URL(l).hash);
+  await expect(t.page.locator('#sheet h2').first()).toHaveText(ELEC.t);
+  expect([...errs, ...t.errs]).toEqual([]);
+});
+test('NT16 : sans maison en ligne, l\'ordinateur ne propose pas de code', async ({ page }) => {
+  await page.goto('/?m=local'); await page.locator('.how').waitFor();
+  await page.click('#hmenu'); await expect(page.locator('#hmpop')).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Ouvrir sur mon téléphone' })).toHaveCount(0);
+});
+
 // ------------------------------------------------------------------ NT17
 test('NT17 : un point à reprendre garde son nom sur ordinateur', async ({ base, browser }) => {
   await tache(base, 't-rep', REPRISE);
