@@ -33,21 +33,21 @@ import { V } from './vars';
 import { restDue } from './pay';
 import { changer } from './decalage';
 import { devinerLot } from './devine';
-import { replacer, reprendre } from './retour-bureau';
+import { reprendre } from './retour-bureau';
 import { enToiture, exitRoof, roofFrom } from './roofui';
 import { revenirAuDossier } from './retour-dossier';
 import { ouvrirRaccourcis } from './raccourcis';
 
 export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'},dossier:{mode:'plan',v:'dossier'}};
-export function go(name,push=true){
+export function go(name){
  S.confirm=null;enHaut();
  // Le message de l'écran précédent ne suit pas l'utilisateur dans un autre onglet (audit passe 2, N6).
  if(Date.now()-(V.tAt||0)>400)$('#toast').classList.remove('on');
  if(name==='gloss'){document.getElementById('tippop')?.remove();S.v={k:'gloss',from:S.v.k==='gloss'?S.v.from:{...S.v}};sheet();$('#sheet').scrollTop=0;return}
  if(name==='fiche'){S.mode='plan';S.v={k:'fiche'};renderAll();$('#sheet').scrollTop=0;return}
+ exitRoof();
  const t=VIEWS[name]||VIEWS.plan,was=S.mode;S.sec=VIEWS[name]?name:'plan';S.mode=(name==='planning'||name==='budget')&&isWide()?S.mode:t.mode;S.v={k:t.v};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';
  if(t.v==='home'&&S.sel&&C.rooms[S.sel])S.v={k:'room',id:S.sel};
- if(push&&location.hash.slice(1)!==name){try{history.pushState(null,'','#'+name)}catch(e){}}
  if(was!==S.mode&&S.mode==='3d'){navCur(name);busy('Construction de la maison en 3D…',()=>{renderAll(true);$('#sheet').scrollTop=0});return}
  renderAll();$('#sheet').scrollTop=0}
 /** Plans en PDF, d'où que l'on vienne et quel que soit le calque resté ouvert (audit passe 5, NO2). */
@@ -133,11 +133,10 @@ export function loadSample(){
    put('tasks',o)});
   put('meta',{...DEFMETA,id:'house',name:'Maison de 1920 (exemple)',year:'1920',dpe:'F',dpeGoal:'C',heat:'Chaudière fioul',sewer:"Tout-à-l'égout",env:130000,marge:10,
    aides:[{n:"MaPrimeRénov' (PAC + isolation)",m:9000,s:'Demande déposée'},{n:"Certificats d'économie d'énergie",m:2500,s:'À demander'}]})});
- if(S.phone){S.mode='plan';S.v={k:'chantier'};renderAll()}else go('maison');
+ if(S.phone){S.mode='plan';S.v={k:'chantier'};renderAll()}else if(V.venu)V.venu=false;else go('maison');
 }
 
 export function init(){
-window.addEventListener('popstate',()=>{go(location.hash.slice(1)||'plan',false);if(!S.phone)replacer()});
 $('#grip').onclick=poignee;
 addEventListener('keyup',e=>{if(e.code==='Space'&&V.space){V.space=false;if(!V.drag||V.drag.mode!=='pan')$('#plan').style.cursor=''}});
 addEventListener('blur',()=>{V.space=false;$('#plan').style.cursor=''});
@@ -261,10 +260,10 @@ document.addEventListener('click',e=>{
  else if(d.dvadd!==undefined){const G=$('#dv-g').value.trim(),A=$('#dv-a').value.trim(),Mo=+$('#dv-m').value||0;if(!G||!A){toast("Indiquez les travaux et l'artisan",false);return}const M=meta();commit('Devis ajouté',()=>put('meta',{...M,id:'house',devis:[...(M.devis||[]),{g:G,a:A,m:Mo,ok:0}]}))}
  else if(d.aiadd!==undefined){const N=$('#ai-n').value.trim();if(!N){toast("Indiquez le nom de l'aide",false);return}const M=meta();commit('Aide ajoutée',()=>put('meta',{...M,id:'house',aides:[...(M.aides||[]),{n:N,m:+$('#ai-m').value||0,s:$('#ai-s').value.trim()||'À demander'}]}))}
  else if(d.del!==undefined){const id=d.del;backTo();commit('Tâche supprimée',()=>del('tasks',id))}
- else if(d.start!==undefined){S.mode='plan';try{history.pushState(null,'','#plan')}catch(_){}addLevel(1);
+ else if(d.start!==undefined){S.mode='plan';addLevel(1);
   // Clavier (audit passe 3, P5) : focus sur l'outil Pièce, ou fenêtre « par dimensions »
   setTimeout(()=>{if(g.hasAttribute('data-dimafter'))import('./kbroom').then(m=>m.openDim());else document.querySelector('#tools [data-tool=draw]')?.focus()},80)}
- else if(d.startcal!==undefined){S.mode='plan';try{history.pushState(null,'','#plan')}catch(_){}addLevel(1);setTimeout(openCalque,80)}
+ else if(d.startcal!==undefined){S.mode='plan';addLevel(1);setTimeout(openCalque,80)}
  else if(d.stepshide!==undefined){hideSteps();renderAll()}
  else if(d.sample!==undefined){if(mode&&mode.kind==='sample')loadSample();else location.assign(location.pathname+'?m=exemple')} // l'exemple s'ouvre à part : la maison de l'utilisateur reste intacte
  else if(d.addup!==undefined)addLevel(1);

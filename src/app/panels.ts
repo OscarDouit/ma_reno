@@ -61,6 +61,9 @@ import { liste } from './liste';
 import { pl } from './typo';
 import { listeRaccourcis } from './raccourcis';
 import { guider } from './steps';
+import { section } from './adresse';
+import { placer } from './arrivee';
+import { lienTache } from './lien-tache';
 
 export const roomsTxt=t=>(t.rooms||[]).length?(t.rooms.map(r=>C.rooms[r]?.n).filter(Boolean).join(', ')||'Pièce supprimée'):'Toute la maison';
 export const row=(t,track)=>{const d=pd(t.d),L=LOTS[t.lot]||LOTS.autre;return`<div class="tk"><button class="tkb" data-task="${esc(t.id)}"><span class="dt"><b>${new Date(d).getDate()}</b>${fd(d,{month:'short'})}</span><span class="tx"><b>${esc(t.t)}</b><small><span class="sw" style="--c:${L.c}"></span>${L.n} · ${esc(roomsTxt(t))}${lateTxt(t)?` · <span class="gst late">${lateTxt(t)}</span>`:''}</small></span></button><button class="st ${esc(t.st)}" data-cyc="${esc(t.id)}" aria-label="${esc(t.t)} : ${(STL[t.st]||'').toLowerCase()}. Changer l'état">${STL[t.st]||''}</button></div>${V.justDone===t.id?restNote(t):''}${track||''}`};
@@ -226,7 +229,7 @@ export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.f
  return`${crumb(esc(lbl),esc(t.t||'Tâche'))}<p class="kick">${(LOTS[t.lot]||LOTS.autre).n}</p>
  <textarea class="tt" id="e-t" data-f="t" rows="1" aria-label="Intitulé de la tâche"${roT()?' disabled':''}>${esc(t.t)}</textarea>
  <div class="seg3">${['todo','doing','done'].map(s=>`<button class="${s}" data-st="${s}" aria-pressed="${t.st===s}"${roT()&&!S.art?' disabled':''}>${STL[s]}</button>`).join('')}</div>
- ${restNote(t)}
+ ${lienTache(t)}${restNote(t)}
  ${S.art?`<p class="note">Vous pouvez changer l'état de la tâche${voit(t)?' et noter un paiement fait':''}. Dates, durée, ${voit(t)?'budget, ':''}artisan et pièces sont fixés par le propriétaire.</p>`:moe()?'<p class="note">Vous modifiez la tâche, ses dates et ses liens. Budget, devis et paiements restent au propriétaire.</p>':''}
  <div class="fg">
   <label>Début<input class="f" type="date" data-f="d" value="${esc(t.d)}"></label>
@@ -305,7 +308,7 @@ function drawSheet(){
  if(S.ro)for(const e of sc.querySelectorAll(RO_OFF))if(!(moe()&&e.matches(MOE_OK)))e.disabled=true;
  guider(sc);
  // onglet allumé : la section d'où l'on vient reste active pour ses vues filles (tâche, suivi, paiements…)
- const cur=v.k==='board'?'planning':v.k==='planning'||v.k==='budget'||v.k==='dossier'?v.k:v.k==='qty'?'budget':PLAN_EL.has(v.k)||!S.sec?(S.mode==='plan'?'plan':'maison'):S.sec;
+ const cur=section(v);
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===cur));
  $('#bname').textContent=meta().name||'Ma maison';
  afterPhoneSheet();
@@ -375,9 +378,8 @@ export function emptyUI(){const e=$('#empty');
  e.hidden=true;
 }
 /** b3 : true = recadrer la vue 3D, 'skip' = ne pas reconstruire la 3D (l'appelant s'en charge). */
-/** Vues d'un élément du plan ou de la maison : elles allument Plan ou Maison, pas la section d'origine. */
-const PLAN_EL=new Set(['home','room','wall','open','dev','circ','item','annot','multi','side','calque','mat','tab','net3','elev','roof','fac']);
 export function renderAll(b3?){
+ placer();
  if(V.freshT&&!(S.v.k==='task'&&S.v.id===V.freshT.id)){const f=V.freshT,t=C.tasks[f.id];V.freshT=null;if(t&&JSON.stringify(t)===f.snap){import('./save').then(m=>m.commit('Tâche vide retirée',()=>m.del('tasks',f.id))).catch(()=>{})}}
  histUi();if(S.mode==='3d'&&Object.keys(C.rooms).length)seen('d3');
  if(S.ready&&levels().length&&!C.levels[S.lvl]){const L=levels();S.lvl=(L.find(l=>l.ground)||L[0]).id}

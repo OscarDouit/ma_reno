@@ -11,14 +11,17 @@ import { connect, put } from './save';
 import { $, C, DEFMETA, S, meta } from './state';
 import { ready, ROLES } from '../account/session';
 import { accountMenu, accountsEnabled } from '../account/gate';
+import { adresse, morceaux } from './adresse';
+import { suivreEtape } from './retour-dossier';
 
-export const h0=location.hash.slice(1);
+export const h0=morceaux(location.hash)?.[0];
 // Taille de la zone du plan changée (ou zone de nouveau visible) : on redessine et on recalcule le repli de la barre d'outils (audit passe 2, N3).
 let roW=-1;export const roP=new ResizeObserver(()=>{if(S.mode!=='plan')return;drawPlan();const w=$('#stage').clientWidth;if(w!==roW){roW=w;toolsUI()}});
 
 export function init(){
 if(VIEWS[h0]){S.mode=VIEWS[h0].mode;S.v={k:VIEWS[h0].v};S.sec=h0}
 initPhone();
+suivreEtape(adresse);
 renderAll();
 $('#brand').onclick=()=>{if(!S.phone&&canRename())renameInline();else accountMenu()};initHeader();
 $('#homeb').hidden=!accountsEnabled;
