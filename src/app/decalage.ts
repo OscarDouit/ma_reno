@@ -59,14 +59,16 @@ export function blocSuite(id = null) {
    <p class="note">${a === b ? `La fin du chantier reste le ${jm(a)}.` : `Fin du chantier : ${jm(a)} → ${jm(b)}.`}${paie ? ' Les dates de paiement ne changent pas.' : ''}</p>
    <div class="suiteb"><button class="b p" data-suiteok>Décaler la suite</button><button class="b" data-suiteno>Garder les dates</button></div></section>`;
 }
+/** Le nom d'une tâche attendue l'ouvre (audit passe 5, NO7). */
+const ouvrirLien = (p) => `<button class="lienn" data-task="${esc(p)}">${esc(C.tasks[p].t)}</button>`;
 /** « Commence après » dans la fiche : liens choisis, ou proposés d'après les lots. */
 export function blocLiens(t) {
   if (t.st === 'done' || !t.d) return '';
   const T = tasks(), P = avantElle(T, t.id), pris = Array.isArray(t.after);
-  if (roT()) return P.length ? `<h3 class="lienh">Commence après</h3><p class="note">${P.map((p) => esc(C.tasks[p].t)).join(', ')}</p>` : '';
+  if (roT()) return P.length ? `<h3 class="lienh">Commence après</h3><div class="liensl">${P.map(ouvrirLien).join('')}</div>` : '';
   const reste = possibles(T, t.id).filter((p) => !P.includes(p)).sort((x, y) => pd(C.tasks[x].d) - pd(C.tasks[y].d));
   return `<h3 class="lienh">Commence après</h3>
-  ${P.length ? `<div class="liens">${P.map((p) => `<span class="lien"><span>${esc(C.tasks[p].t)}</span><button data-liendel="${esc(p)}" aria-label="Ne plus attendre ${esc(nom(p))}" title="Ne plus attendre cette tâche">×</button></span>`).join('')}</div>` : ''}
+  ${P.length ? `<div class="liens">${P.map((p) => `<span class="lien">${ouvrirLien(p)}<button data-liendel="${esc(p)}" aria-label="Ne plus attendre ${esc(nom(p))}" title="Ne plus attendre cette tâche">×</button></span>`).join('')}</div>` : ''}
   <p class="note">${pris ? (P.length ? 'Si l\'une d\'elles prend du retard, nous vous proposerons de décaler celle-ci.' : 'Cette tâche n\'attend aucune autre.') + ' <button class="lnk" data-lienauto>Reprendre l\'ordre habituel</button>' : P.length ? 'Proposé d\'après l\'ordre habituel du chantier et les dates. Si l\'une d\'elles prend du retard, nous vous proposerons de décaler celle-ci.' : 'Aucune tâche d\'un corps de métier précédent ne finit avant celle-ci.'}</p>
   ${reste.length ? `<label class="lienadd"><span>Attendre une autre tâche</span><select class="f" data-lien><option value="">Choisir une tâche</option>${reste.map((p) => `<option value="${esc(p)}">${esc(C.tasks[p].t)}</option>`).join('')}</select></label>` : ''}`;
 }

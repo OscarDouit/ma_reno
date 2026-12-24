@@ -5,7 +5,7 @@ import { erreurs, exemple } from './outils';
 // Lot 5A de la passe 4 : page zoomée à 200 et 400 % (Q25), titres de page et lien d'évitement (Q67).
 // Un écran de 1440 × 900 zoomé à 200 % donne une fenêtre de 720 × 450, et à 400 % de 360 × 225.
 const ZOOMS = [['200 %', 720, 450], ['400 %', 360, 225], ['200 % sur grand écran', 960, 430]] as const;
-const ONGLETS = ['plan', 'maison', 'planning', 'budget', 'dossier'] as const;
+const ONGLETS = ['chantier', 'plan', 'maison', 'planning', 'budget', 'dossier'] as const;
 
 /** Maison d'exemple dans une fenêtre très étroite : seul l'onglet courant s'y voit, l'attente de exemple() ne convient pas. */
 async function etroite(page: Page) {
@@ -123,7 +123,7 @@ test('Q25 : à 400 %, les onglets se replient et se manient au clavier', async (
   await expect(page.locator('header nav button:visible')).toHaveCount(1);
   await cur.focus(); await page.keyboard.press('Enter');
   await expect(cur).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.locator('header nav button:visible')).toHaveCount(5);
+  await expect(page.locator('header nav button:visible')).toHaveCount(6);
   await page.keyboard.press('Escape');
   await expect(page.locator('header nav button:visible')).toHaveCount(1);
   await expect(cur).toBeFocused();
@@ -138,7 +138,7 @@ test('Q25 : Planning et Budget en pleine page à toute largeur, et la barre des 
   await exemple(page);
   for (const width of [320, 480, 700, 900]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const k of ['planning', 'budget']) {
+    for (const k of ['chantier', 'planning', 'budget']) {
       await page.evaluate((v) => (document.querySelector(`header nav [data-go=${v}]`) as HTMLElement).click(), k);
       await expect(page.locator('.wpage')).toBeVisible();
       await expect(page.locator('#stage')).toBeHidden();
@@ -156,7 +156,7 @@ test('Q25 : Planning et Budget en pleine page à toute largeur, et la barre des 
 test('Q67 : chaque écran a son titre, avec le nom de la maison', async ({ page }) => {
   await exemple(page);
   const M = 'Maison de 1920 (exemple) · Ma Réno';
-  for (const [k, t] of [['plan', 'Plan'], ['maison', 'Maison 3D'], ['planning', 'Planning'], ['budget', 'Budget'], ['dossier', 'Dossier de mairie']]) {
+  for (const [k, t] of [['chantier', 'Chantier'], ['plan', 'Plan'], ['maison', 'Maison 3D'], ['planning', 'Planning'], ['budget', 'Budget'], ['dossier', 'Dossier de mairie']]) {
     await onglet(page, k);
     await expect(page).toHaveTitle(`${t} · ${M}`);
   }

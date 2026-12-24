@@ -99,7 +99,7 @@ test('Q64 : la maison partagée passe avant « Nouvelle maison »', async ({ bas
 
 test('Q51 : la même surface dans « Mes maisons » et dans la maison', async ({ base, browser }) => {
   const page = await (await base.contexte(browser, 'proprietaire')).newPage();
-  await page.goto(base.url);
+  await page.goto(base.url + '#plan'); // un chantier lancé s'ouvre sur « Chantier » (audit passe 5, NO8)
   const attendue = await nette(page);
   await page.goto('/');
   await expect(page.locator('.hcard [data-area]')).toHaveText(attendue);

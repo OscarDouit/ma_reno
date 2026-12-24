@@ -1,0 +1,10 @@
+/* Onglet « Chantier » sur ordinateur (audit passe 5, NO8). */
+.chant .mal{color:var(--bad)}
+.chant .chplus{margin-top:12px;min-height:32px}
+.chant .chrep{margin-top:14px}
+.chant .chpay{width:100%;min-height:52px}
+/* Six onglets : dans une fenêtre étroite, ils se resserrent avant de pousser le reste */
+@media(min-width:561px) and (max-width:860px){header:has([data-go=chantier]:not([hidden])) nav button,body.bas header:has([data-go=chantier]:not([hidden])) nav button{padding:0 4px;font-size:15px}
+ header:has([data-go=chantier]:not([hidden])) .hist #hredo{display:none}header:has([data-go=chantier]:not([hidden])){gap:6px}}
+.chant .chpay{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--rule)}.chant .chpay:hover{text-decoration:none}
+.chant .chpay .v{flex:none;margin:0}.chant .chpay small .mal{font-size:inherit}

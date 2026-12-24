@@ -17,11 +17,13 @@ export type Place = { mode: 'plan' | '3d'; sec: string; v: Vue; lvl?: string; vi
 // ------------------------------------------------------------------ écran affiché
 /** Vues d'un élément du plan ou de la maison : elles allument Plan ou Maison 3D, pas la section d'origine. */
 const ELEMENTS = new Set(['home', 'room', 'wall', 'open', 'dev', 'circ', 'item', 'annot', 'multi', 'side', 'calque', 'mat', 'tab', 'net3', 'elev', 'roof', 'fac']);
+/** Onglets qui sont des pages entières : leur vue porte le nom de l'onglet. */
+export const PAGES_ENTIERES = ['chantier', 'planning', 'budget', 'dossier'];
 /** Onglet allumé sur ordinateur. */
 export function section(v: Vue = App.v): string {
   if (v.k === 'board') return 'planning';
   if (v.k === 'qty') return 'budget';
-  if (['planning', 'budget', 'dossier'].includes(v.k)) return v.k;
+  if (PAGES_ENTIERES.includes(v.k)) return v.k;
   return ELEMENTS.has(v.k) || !App.sec ? (App.mode === 'plan' ? 'plan' : 'maison') : App.sec;
 }
 const reseau = () => App.layer === 'elec' || App.layer === 'plomb';
@@ -98,11 +100,11 @@ function lirePlan(s: string[], tel: boolean): Place {
 /** Écran d'une adresse, sur cet appareil. À appeler une fois la maison chargée. */
 export function lire(s: string[], tel: boolean = !!App.phone): Place {
   const [o, a, b] = s;
-  const page = (sec: string, v: Vue, vt: Vue = v): Place => ({ mode: tel || sec === 'dossier' || sec === 'plan' ? 'plan' : '3d', sec, v: tel ? vt : v });
+  const page = (sec: string, v: Vue, vt: Vue = v): Place => ({ mode: tel || ['dossier', 'plan', 'chantier'].includes(sec) ? 'plan' : '3d', sec, v: tel ? vt : v });
   if (o === 'plan') return lirePlan(s.slice(1), tel);
-  if (o === 'maison' || (o === 'chantier' && !tel)) {
+  if (o === 'maison') {
     const p: Place = { mode: '3d', sec: 'maison', v: { k: 'home' } };
-    if (o === 'maison') s.slice(1).forEach((x) => { if (x === 'visite') p.visite = true; else if (Data.levels[x]) p.view3 = x; else if (Data.rooms[x]) p.v = { k: 'room', id: x }; else p.manque = 'piece'; });
+    s.slice(1).forEach((x) => { if (x === 'visite') p.visite = true; else if (Data.levels[x]) p.view3 = x; else if (Data.rooms[x]) p.v = { k: 'room', id: x }; else p.manque = 'piece'; });
     return p;
   }
   if (o === 'planning' || o === 'taches') {
@@ -118,7 +120,7 @@ export function lire(s: string[], tel: boolean = !!App.phone): Place {
   if (o === 'depenses') return page('budget', { k: 'budget' }, a === 'nouvelle' ? { k: 'pexp', ...(b && Data.tasks[b] ? { id: b } : {}) } : { k: 'pdep' });
   if (o === 'dossier') return { ...page('dossier', { k: 'dossier' }), etape: Math.max(0, parseInt(a, 10) || 0) };
   if (o === 'lexique') return page('plan', { k: 'gloss', from: { k: 'home' } }, { k: 'gloss', from: { k: 'pplus' } });
-  if (o === 'chantier') return page('plan', { k: 'chantier' }, { k: a === 'reprise' ? 'prep' : 'chantier' });
+  if (o === 'chantier') return page(tel ? 'plan' : 'chantier', { k: 'chantier' }, { k: a === 'reprise' ? 'prep' : 'chantier' });
   return page('plan', { k: 'home' }, { k: 'pplus' });
 }
 /** Met l'état d'accord avec un écran, sans rien dessiner. La toiture et la visite s'ouvrent ensuite (retour-bureau.ts). */

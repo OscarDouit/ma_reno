@@ -28,6 +28,7 @@ import { setTheme, theme } from './hmenu';
 import { lienTache } from './lien-tache';
 import { fr } from './typo';
 import { V } from './vars';
+import { lateDays } from './etat';
 /** Le code QR se dessine quand on l'ouvre (qr.ts, chargé à ce moment). */
 document.addEventListener('toggle', (e) => { const b = e.target.matches?.('.pqr[open]') && e.target.querySelector('.pqrc'); if (b && !b.innerHTML) import('./qr').then((m) => { b.innerHTML = m.qrSvg(houseLink()); }, () => { b.textContent = 'Le code ne s\'affiche pas. Vérifiez votre connexion, puis réessayez.'; }); }, true);
 
@@ -131,7 +132,7 @@ function quand(t) {
 /** « C'est commencé » : à partir du jour prévu, pour qui peut changer l'avancement. */
 const commencer = (t) => (t.st === 'todo' && t.d && pd(t.d) <= TODAY && !stRo() ? `<button class="b s pcomm" data-pcomm="${esc(t.id)}" aria-label="C'est commencé : ${esc(t.t || 'Tâche')}">C'est commencé</button>` : '');
 function row(t, opts = {}) {
-  const ph = (t.pics || []).length, done = t.st === 'done', lj = done ? 0 : Math.round((TODAY - end(t)) / 864e5);
+  const ph = (t.pics || []).length, done = t.st === 'done', lj = lateDays(t);
   return `<div class="ptr${done ? ' done' : ''}"><button class="pchk" data-pchk="${esc(t.id)}" aria-pressed="${done}" aria-label="${done ? 'Rouvrir' : 'Marquer terminée'} : ${esc(t.t)}"${stRo()}>${done ? '✓' : ''}</button>
    <button class="ptb" data-pgo="ptask" data-id="${esc(t.id)}"><b>${esc(t.t || 'Tâche')}</b><small>${opts.moi && aMoi(t) ? '<strong>Pour vous</strong> · ' : ''}${lotDot(t)}${t.rep ? 'À reprendre' : esc((LOTS[t.lot] || LOTS.autre).n)}${t.a ? ' · ' + esc(t.a) : ''}${ph ? ` · ${ph} photo${ph > 1 ? 's' : ''}` : ''}${opts.when && quand(t) ? ' · ' + quand(t) : ''}</small></button>
    ${lj > 0 ? `<span class="pst late">En retard de ${lj} jour${lj > 1 ? 's' : ''}</span>` : t.st === 'doing' ? '<span class="pst doing">En cours</span>' : ''}${opts.when ? commencer(t) : ''}</div>`;

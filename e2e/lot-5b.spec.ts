@@ -26,7 +26,7 @@ async function relire(page: Page, ou: string) {
 test('Q29, Q72 : ordinateur, textes relus sur tous les écrans', async ({ page }) => {
   test.setTimeout(120_000); page.setDefaultTimeout(10_000);
   const errs = erreurs(page); await exemple(page);
-  for (const k of ['plan', 'maison', 'planning', 'budget', 'dossier']) {
+  for (const k of ['chantier', 'plan', 'maison', 'planning', 'budget', 'dossier']) {
     await page.click(`header nav [data-go=${k}]`); await page.waitForTimeout(k === 'maison' ? 2000 : 600);
     await relire(page, k);
   }
