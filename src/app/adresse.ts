@@ -56,6 +56,7 @@ export function adresse(etape = 0): string {
   if (v.k === 'task' || v.k === 'ptask') return versAdresse('planning', 'tache', v.id);
   if (v.k === 'pexp') return versAdresse('depenses', 'nouvelle', v.id);
   if (v.k === 'ppay') return versAdresse('depenses', v.id, v.m);
+  if (v.k === 'pbig' && v.id) return '#' + v.id; // l'écran demandé, à ouvrir sur un plus grand
   if (v.k === 'dossier') return versAdresse('dossier', etape > 1 ? etape : null);
   if (DE_VUE[v.k]) return versAdresse(...DE_VUE[v.k]);
   if (!ELEMENTS.has(v.k) && !['proom', 'pmeas'].includes(v.k)) return versAdresse(App.phone ? 'plan' : section());
@@ -82,7 +83,7 @@ const RESEAU: Record<string, [string, string][]> = { elec: [['elec', 'dev'], ['c
 const PAGES: Record<string, Vue> = { toiture: { k: 'home' }, fiche: { k: 'fiche' }, pdf: { k: 'print' }, situation: { k: 'site', from: { k: 'print' } } };
 function lirePlan(s: string[], tel: boolean): Place {
   const p: Place = { mode: 'plan', sec: 'plan', v: { k: 'home' }, layer: 'archi' }, seul = s.length === 1 ? PAGES[s[0]] : undefined;
-  if (seul && !Data.levels[s[0]]) return { ...p, v: tel ? { k: 'pbig' } : seul, toit: !tel && s[0] === 'toiture' };
+  if (seul && !Data.levels[s[0]]) return { ...p, v: tel ? { k: 'pbig', id: 'plan/' + s[0] } : seul, toit: !tel && s[0] === 'toiture' };
   s.forEach((x, i) => {
     if (Data.levels[x]) { p.lvl = x; return; }
     if (x === 'electricite') { p.layer = 'elec'; return; }
@@ -109,7 +110,7 @@ export function lire(s: string[], tel: boolean = !!App.phone): Place {
   }
   if (o === 'planning' || o === 'taches') {
     if (a === 'tache' && b) return Data.tasks[b] ? page('planning', { k: 'task', id: b, from: { k: 'planning' } }, { k: 'ptask', id: b }) : { ...page('planning', { k: 'planning' }, { k: 'ptasks' }), manque: 'tache' };
-    if (a === 'poses') return page('planning', b === 'etapes' ? { k: 'wfcfg', from: { k: 'board' } } : { k: 'board' }, { k: 'pbig' });
+    if (a === 'poses') return page('planning', b === 'etapes' ? { k: 'wfcfg', from: { k: 'board' } } : { k: 'board' }, { k: 'pbig', id: s.join('/') });
     return page('planning', { k: 'planning' }, { k: 'ptasks', ...(a === 'toutes' ? { m: a } : {}) });
   }
   if (o === 'budget') return page('budget', a === 'quantites' ? { k: 'qty', from: { k: 'budget' } } : { k: 'budget' }, { k: 'pbud' });

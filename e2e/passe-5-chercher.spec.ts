@@ -68,7 +68,7 @@ test('NO15 : les actions partent de la recherche', async ({ page }) => {
   await exemple(page);
   await ouvrir(page); await page.keyboard.type('nouvelle tache'); await page.keyboard.press('Enter'); await expect(page.locator('#e-t')).toBeFocused();
   await ouvrir(page); await page.keyboard.type('noter depense'); await page.keyboard.press('Enter'); await expect(page.locator('#dep-m')).toBeVisible(); await adresse(page).toBe('#budget');
-  await ouvrir(page); await page.keyboard.type('ajouter une piece'); await page.keyboard.press('Enter'); await expect(page.locator('#dimpop')).toBeVisible(); await page.keyboard.press('Escape');
+  await ouvrir(page); await page.keyboard.type('ajouter une piece'); await page.keyboard.press('Enter'); await expect(page.locator('#dimpop :focus')).toHaveCount(1); await page.keyboard.press('Escape'); await expect(page.locator('#dimpop')).toHaveCount(0);
   await ouvrir(page); await page.keyboard.type('raccourcis'); await page.keyboard.press('Enter'); await expect(page.locator('dialog.raccourcis')).toContainText('Ctrl+K');
   await page.keyboard.press('Control+k'); await expect(fenetre(page)).toHaveCount(0); // une autre fenêtre est ouverte
   await page.keyboard.press('Escape'); await ouvrir(page); await page.keyboard.type('theme sombre'); await page.keyboard.press('Enter'); await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -113,6 +113,20 @@ test('NT19 : au téléphone, la loupe trouve une tâche ; la flèche ramène à 
   // l'appareil photo s'ouvre pendant l'appui
   await page.locator('#hcher').tap(); await page.keyboard.type('photo'); const [f] = await Promise.all([page.waitForEvent('filechooser'), options(page).first().tap()]); expect(f).toBeTruthy();
   expect(errs).toEqual([]);
+});
+
+test('NT19 : téléphone couché, la loupe et les résultats tiennent', async ({ browser }) => {
+  const page = await (await browser.newContext({ ...TEL, viewport: { width: 750, height: 342 } })).newPage(); await exemple(page);
+  for (const t of ['chantier', 'plan']) {
+    await page.locator(`#ptabs [data-ptab=${t}]`).tap(); await page.locator('#hcher').tap(); await page.keyboard.type('elec');
+    expect(await fenetre(page).evaluate((e) => { const r = e.getBoundingClientRect(), l = e.querySelector('#rech-l')!; return r.width === innerWidth && r.bottom <= innerHeight && l.clientHeight > 200 && l.scrollWidth <= l.clientWidth; })).toBe(true);
+    await fenetre(page).locator('[data-refin]').tap(); await expect(fenetre(page)).toHaveCount(0);
+  }
+  await page.context().close();
+});
+
+test('NO15 : « Ouvrir sur mon téléphone » se trouve aussi par la recherche', async ({ base, browser }) => {
+  const { page, errs } = await enLigne(base, browser, 'proprietaire', '#budget'); await ouvrir(page); await page.keyboard.type('telephone'); await page.keyboard.press('Enter'); await expect(page.locator('.vtel')).toBeVisible(); expect(errs).toEqual([]);
 });
 
 test('NO15 : sans réseau au premier usage, l\'app le dit', async ({ browser }) => {

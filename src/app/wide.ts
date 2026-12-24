@@ -51,7 +51,7 @@ export function vBudgetWide() {
 }
 
 /** Tâches d'un lot, sous sa ligne du tableau (audit passe 4, Q38). */
-const lotTasks = (T, k) => `<tr class="lott"><td colspan="6">${T.filter(t => (t.lot || 'autre') === k).sort((x, y) => pd(x.d) - pd(y.d)).map(t => `<button data-task="${esc(t.id)}"><b>${esc(t.t)}</b><small>${stateTxt(t)} · ${fd(pd(t.d))} → ${fd(end(t))} · ${eur(t.b)}</small></button>`).join('')}</td></tr>`;
+const lotTasks = (T, k) => `<tr class="lott"><td colspan="6">${T.filter(t => (t.lot || 'autre') === k).sort((x, y) => pd(x.d) - pd(y.d)).map(t => `<button data-task="${esc(t.id)}"><b>${esc(t.t)}</b><small>${t.rep ? 'À reprendre · ' : ''}${stateTxt(t)} · ${fd(pd(t.d))} → ${fd(end(t))} · ${eur(t.b)}</small></button>`).join('')}</td></tr>`;
 document.addEventListener('click', (e) => {
   const tr = e.target.closest?.('.wtab tr[data-lot]'); if (!tr) return;
   V.lotOpen = V.lotOpen === tr.dataset.lot ? null : tr.dataset.lot; import('./panels').then(m => m.sheet());
@@ -94,7 +94,7 @@ export function vPlanningWide(boardBtn) {
   const months = []; for (const m = new Date(a); +m < b; m.setMonth(m.getMonth() + 1)) months.push(+m);
   const groups = Object.keys(LOTS).map(k => ({ k, t: T.filter(x => (x.lot || 'autre') === k) })).filter(g => g.t.length).sort((x, y) => pd(x.t[0].d) - pd(y.t[0].d));
   const bar = t0 => { const t = montree(t0), R1 = R.find(x => x.id === t.id), L = LOTS[t.lot] || LOTS.autre, x = pc(pd(t.d)), w = Math.max(.8, pc(end(t)) - x), late = lateDays(t) > 0;
-    return `<button class="gtr" data-task="${esc(t.id)}"${roT() ? '' : ' aria-describedby="gaide"'}><span class="gtl"><b>${esc(t.t)}</b><em class="gst${late ? ' late' : ''}">${stateTxt(t)}</em><small>${esc(t.a || '')}${t.a ? ' · ' : ''}${fd(pd(t.d), { day: 'numeric', month: 'short' })} → ${fd(end(t), { day: 'numeric', month: 'short' })}</small></span><span class="gtk" aria-hidden="true"><i class="gb ${esc(t.st)}${late ? ' late' : ''}" style="left:${x}%;width:${w}%;--c:${L.c}" title="${esc(t.t)} · ${stateTxt(t)}">${roT() ? '' : '<span class="gbe"></span>'}</i>${R1 ? fantome(t, R1.d, pc) : ''}</span></button>` };
+    return `<button class="gtr" data-task="${esc(t.id)}"${roT() ? '' : ' aria-describedby="gaide"'}><span class="gtl"><b>${esc(t.t)}</b>${t.rep ? '<em class="grep">À reprendre</em>' : ''}<em class="gst${late ? ' late' : ''}">${stateTxt(t)}</em><small>${esc(t.a || '')}${t.a ? ' · ' : ''}${fd(pd(t.d), { day: 'numeric', month: 'short' })} → ${fd(end(t), { day: 'numeric', month: 'short' })}</small></span><span class="gtk" aria-hidden="true"><i class="gb ${esc(t.st)}${late ? ' late' : ''}" style="left:${x}%;width:${w}%;--c:${L.c}" title="${esc(t.t)} · ${stateTxt(t)}">${roT() ? '' : '<span class="gbe"></span>'}</i>${R1 ? fantome(t, R1.d, pc) : ''}</span></button>` };
   return `<div class="wpage">${head(`Du ${fd(Math.min(...T.map(t => pd(t.d))), { day: 'numeric', month: 'long' })} au ${fd(last, { day: 'numeric', month: 'long', year: 'numeric' })}`, planTitle(T), '', (roT() ? '' : '<button class="b p s" data-new>Nouvelle tâche</button>') + sortiesPlanning())}
   <div class="wcols w2">${boardBtn()}</div>
   <section class="wcard gantt${roT() ? '' : ' gmv'}" aria-label="Frise des travaux" data-a="${a}" data-b="${b}">

@@ -8,7 +8,7 @@ import { adresse, lire, morceaux, poser } from './adresse';
 import { absent } from './arrivee';
 import { etapeLue } from './retour-dossier';
 import { busy } from './loader';
-import { downloadCopy } from './save';
+import { downloadCopy, toast } from './save';
 import { canRename, renameInline, setTheme, theme } from './hmenu';
 import { ouvrirRaccourcis } from './raccourcis';
 import { defileur } from './zoom';
@@ -68,6 +68,7 @@ async function faire(k: string): Promise<void> {
   if (k === 'theme') { setTheme(sombre() ? 'light' : 'dark'); return; }
   if (k === 'renommer') { renameInline(); return; }
   if (k === 'raccourcis') { ouvrirRaccourcis(); return; }
+  if (k === 'telephone') { (await import('./vers-telephone')).ouvrir(); return; }
   if (k === 'compte') { (await import('../account/gate')).accountMenu(); return; }
   if (k === 'depense') { await aller('#budget'); if (!document.querySelector('[data-depform]')) bouton('data-depnew'); return; }
   if (k === 'piece') { await aller('#plan'); (await import('./kbroom')).openDim(); }
@@ -121,7 +122,7 @@ function valider(j: number): void {
   const f = x.f!;
   if (f.a) { artisan = f.a; tout = ''; champ().value = f.a; dessiner(); champ().focus(); return; }
   fermer();
-  if (f.fais) void faire(f.fais); else if (f.h !== adresse(0)) void aller(f.h!);
+  if (f.fais) faire(f.fais).catch(() => toast('Cette action n\'a pas abouti. Vérifiez votre connexion, puis réessayez.', false)); else if (f.h !== adresse(0)) void aller(f.h!);
 }
 const fermer = () => d?.close();
 /** Au téléphone, la fenêtre s'arrête au-dessus du clavier. */

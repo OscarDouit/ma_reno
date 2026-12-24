@@ -105,6 +105,7 @@ function actions({ mode, partage, renommer, theme }: Contexte): Fiche[] {
     (!ro || App.art) && T && a('depense', 'Noter une dépense', 'nouvelle ajouter ticket facture achat payer', tel ? '#depenses/nouvelle' : undefined),
     tel && !roT() && a('reprise', 'Noter un point à reprendre', 'défaut réserve malfaçon', '#chantier/reprise'),
     mode === 'house' && a('compte', partage ? 'Partage et membres' : 'Membres et compte', 'inviter partager artisan compte déconnexion'),
+    mode === 'house' && !tel && a('telephone', 'Ouvrir sur mon téléphone', 'code QR viser appareil mobile'),
     !tel && ici && a('compte', 'Compte et sauvegarde', 'connexion partager'),
     !tel && renommer && a('renommer', 'Renommer la maison', 'nom changer'),
     ici && a('copie', 'Télécharger une copie', 'sauvegarde fichier exporter'),
