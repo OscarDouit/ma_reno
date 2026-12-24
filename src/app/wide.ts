@@ -17,7 +17,7 @@ import { sortiesPlanning } from './planning-export';
 import { encartEstimation } from './fourchette';
 import { voirAvancer } from './avancer';
 
-export const WIDE_V = ['planning', 'budget'];
+export const WIDE_V = ['planning', 'budget', 'chantier'];
 // Une seule mise en page de Budget et Planning : ordinateur, iPad et fenêtre étroite ou zoomée (audit passe 2, N7 ; passe 4, Q25).
 export const isWide = () => !S.phone;
 /** La vue courante s'affiche-t-elle en pleine page ? (planning, budget, et une tâche ouverte depuis l'un d'eux) */

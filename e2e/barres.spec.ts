@@ -135,7 +135,7 @@ for (const scheme of ['light', 'dark'] as const) {
     const errs = erreurs(page), faute: string[] = [];
     const voir = async (ou: string) => { for (const c of [...await page.evaluate(bordsPales), ...await page.evaluate(barresPales)]) faute.push(`${ou} · ${c}`); };
     await exemple(page);
-    for (const v of ['maison', 'plan', 'planning', 'budget', 'dossier']) {
+    for (const v of ['chantier', 'maison', 'plan', 'planning', 'budget', 'dossier']) {
       await page.click(`nav [data-go=${v}]`);
       await page.waitForTimeout(700);
       await voir(v);
@@ -238,6 +238,7 @@ test('chaque bouton réagit au survol et à l’appui', async ({ page }) => {
   await essai('.gtr');
   await page.locator('.gtr').first().click();
   await page.waitForTimeout(500);
+  await page.click('.tpmod summary'); // les cases des pièces sont repliées (audit passe 5, NO7)
   for (const q of ['.seg3 button[aria-pressed=false]', '.rt button[aria-pressed=false]']) await essai(q);
 });
 

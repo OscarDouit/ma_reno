@@ -1,0 +1,135 @@
+import { devices, type Browser, type Page } from '@playwright/test';
+import { test, expect, MAISON, type Compte } from './base-simulee';
+import { contraste, erreurs } from './outils';
+
+// Audit de la navigation (passe 5), étape 3 sur ordinateur, NO8 : l'onglet « Chantier ».
+
+const onglet = (page: Page, k: string) => page.click(`header nav [data-go=${k}]`);
+const allume = (page: Page) => page.locator('header nav [aria-current=true]');
+const tab = (page: Page) => page.locator('header nav [data-go=chantier]');
+const adresse = (page: Page) => expect.poll(() => decodeURIComponent(new URL(page.url()).hash));
+const page1 = (page: Page) => page.locator('#sc .chant');
+
+async function maison(page: Page, hash = '#chantier') {
+  await page.goto('/?m=local&debug'); await page.locator('.how').waitFor();
+  await page.evaluate(() => (window as any).__app.nav.loadSample());
+  await page.waitForTimeout(1500);
+  await expect(page.locator('#svst')).toHaveAttribute('data-st', 'ok', { timeout: 20_000 });
+  await page.waitForTimeout(800);
+  await page.goto('/?m=local' + hash); await page.locator('#sc h2, #sc .tt').first().waitFor();
+}
+async function enLigne(base: any, browser: Browser, compte: Compte, hash = '') {
+  const page: Page = await (await base.contexte(browser, compte, { viewport: { width: 1440, height: 900 } })).newPage(), errs = erreurs(page);
+  await page.goto(base.url + hash); return { page, errs };
+}
+
+test('NO8 : l\'onglet arrive avec la première tâche, en tête', async ({ page }) => {
+  await page.goto('/?m=local'); await page.locator('.how').waitFor(); await expect(tab(page)).toBeHidden(); await expect(allume(page)).toHaveText('Plan');
+  await onglet(page, 'planning'); await page.click('#sc .wph [data-new]'); await expect(page.locator('#e-t')).toBeFocused();
+  await page.keyboard.type('Peindre'); await page.keyboard.press('Enter');
+  await expect(page.locator('header nav button:visible').first()).toHaveText('Chantier');
+  await tab(page).click(); await expect(page1(page)).toContainText('Peindre'); await adresse(page).toBe('#chantier');
+});
+
+test('NO8 : retards, semaine et paiements ; chaque ligne mène à son objet, et le retour garde la place', async ({ page }) => {
+  const errs = erreurs(page); await maison(page);
+  await expect(allume(page)).toHaveText('Chantier'); await expect(page).toHaveTitle(/^Chantier · /);
+  await expect(page1(page).locator('.kpi').nth(0)).toContainText(/4\ssur 16/);
+  const L = page1(page).locator('.wcard').first();
+  await expect(L.locator('h3')).toHaveText(['En retard', 'À faire cette semaine', 'Ensuite'], { timeout: 3000 });
+  await expect(page1(page).locator('.chpay')).toHaveCount(5);
+  await page.locator('#sheet').evaluate((e) => { e.scrollTop = 90; });
+  await L.locator('[data-task=t-ex7]').click();
+  await expect(page.locator('#e-t')).toHaveValue('Pompe à chaleur et radiateurs'); await expect(allume(page)).toHaveText('Chantier');
+  await expect(page.locator('#sc .crumb [data-back]')).toHaveText('Chantier');
+  await page.click('#sc .crumb [data-back]'); await expect(page1(page)).toBeVisible(); expect(await page.locator('#sheet').evaluate((e) => e.scrollTop)).toBe(90);
+  await page.keyboard.press('Escape'); await expect(page1(page)).toBeVisible(); // onglet : Échap n'en sort pas
+  await page1(page).locator('.chpay').first().click(); await expect(page.locator('#e-t')).toHaveValue('Électricité RDC (mise aux normes)');
+  await page.waitForTimeout(300); await page.goBack(); await expect(page1(page)).toBeVisible();
+  await page1(page).locator('[data-go=budget]').click(); await expect(allume(page)).toHaveText('Budget');
+  await page.waitForTimeout(300); await page.reload(); await page.goBack(); await expect(page1(page)).toBeVisible();
+  expect(errs).toEqual([]);
+});
+
+test('NO8 : la dernière pièce ouverte se reprend en un clic', async ({ page }) => {
+  await maison(page, '#plan'); await page.click('#sc [data-room=r-cuisine]'); await expect(page.locator('#r-n')).toHaveValue('Cuisine');
+  await tab(page).click(); const r = page1(page).locator('.chrep'); await expect(r).toContainText('Reprendre : Cuisine');
+  await page.waitForTimeout(300); await page.reload(); await expect(r).toContainText('Reprendre : Cuisine');
+  await r.click(); await expect(page.locator('#r-n')).toHaveValue('Cuisine'); await adresse(page).toBe('#plan/l1/r-cuisine');
+});
+
+test('NO8 : la maison d\'un chantier lancé s\'ouvre sur « Chantier », sauf si l\'adresse demande autre chose', async ({ page }) => {
+  await maison(page, '#plan'); await expect(allume(page)).toHaveText('Plan');
+  await page.goto('/icon.svg'); await page.goto('/?m=local'); await expect(page1(page)).toBeVisible(); await adresse(page).toBe('#chantier');
+});
+
+test('NO8 : un onglet touché pendant le chargement n\'est pas remplacé par « Chantier »', async ({ base, browser }) => {
+  const { page } = await enLigne(base, browser, 'proprietaire'); await page.evaluate(() => (document.querySelector('header nav [data-go=planning]') as HTMLElement).click());
+  await expect(page.locator('.gtr[data-task]').first()).toBeVisible(); await expect(allume(page)).toHaveText('Planning');
+});
+
+test('NO8 : « Continuer » reprend l\'écran quitté, puis « Chantier » après quelques jours', async ({ page }) => {
+  await maison(page, '#dossier'); await page.locator('header nav [data-go=dossier][aria-current=true]').waitFor(); await page.waitForTimeout(500);
+  await page.goto('/icon.svg');
+  const lire = () => page.evaluate(() => JSON.parse(localStorage.getItem('mareno.place.local')!));
+  expect(await lire()).toMatchObject({ o: 'dossier', c: 1 });
+  await page.goto('/'); await expect(page.locator('.hgo [data-open]').first()).toHaveText('Continuer · Dossier');
+  await page.locator('.hgo [data-open]').first().click(); await expect(allume(page)).toHaveText('Dossier'); await page.waitForTimeout(500);
+  await page.goto('/icon.svg');
+  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('mareno.place.local')!); p.q -= 5 * 864e5; localStorage.setItem('mareno.place.local', JSON.stringify(p)); });
+  await page.goto('/'); await expect(page.locator('.hgo [data-open]').first()).toHaveText('Continuer · Chantier');
+  await page.locator('.hgo [data-open]').first().click(); await expect(page1(page)).toBeVisible();
+  await expect(page1(page).locator('.chrep')).toContainText('Reprendre : Dossier');
+  await page1(page).locator('.chrep').click(); await expect(allume(page)).toHaveText('Dossier');
+});
+
+test('NO8 : la 3D garde ses pièces et mène au chantier', async ({ page }) => {
+  await maison(page, '#maison'); const s = page.locator('#sc');
+  await expect(s.locator('.rooms [data-room]').first()).toBeVisible(); await expect(s.locator('.tk')).toHaveCount(0); await expect(s).not.toContainText('Payé à ce jour');
+  await s.locator('[data-go=chantier]').click(); await expect(page1(page)).toBeVisible();
+});
+
+test('NO8 : chaque rôle voit ce à quoi il a droit', async ({ base, browser }) => {
+  for (const compte of ['proprietaire', 'artisan', 'lecteur', 'maitre_oeuvre'] as Compte[]) {
+    const { page, errs } = await enLigne(base, browser, compte); await expect(page1(page)).toBeVisible();
+    await expect(page1(page).locator('[data-new]')).toHaveCount(['proprietaire', 'maitre_oeuvre'].includes(compte) ? 1 : 0);
+    await expect(page1(page).locator('.kpi').nth(2)).toContainText(compte === 'artisan' ? 'Vos montants' : 'Payé à ce jour');
+    if (compte === 'artisan') { await expect(page1(page)).toContainText(/sur 5\s000/); await expect(page1(page).locator('.chpay')).toHaveCount(1); }
+    expect(errs).toEqual([]); await page.context().close();
+  }
+});
+test('NO8 : l\'artisan sans tâche confiée ne voit aucun montant', async ({ base, browser }) => {
+  const t = (await base.doc('tasks', 't-elec'))!; await base.ecrire('proprietaire', 'tasks', 't-elec', { ...t, mb: undefined });
+  const { page } = await enLigne(base, browser, 'artisan'); await expect(page1(page)).toContainText('Aucune tâche ne vous est confiée');
+  await expect(page1(page)).not.toContainText('€');
+});
+
+for (const scheme of ['light', 'dark'] as const) test(`NO8 : contraste et débordement à 100, 200 et 400 % (${scheme})`, async ({ page }) => {
+  await page.emulateMedia({ colorScheme: scheme }); await maison(page);
+  for (const [w, h] of [[1440, 900], [1000, 700], [861, 700], [720, 450], [600, 900], [360, 225]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
+    expect(await page.evaluate(contraste), `${w}`).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('#sheet')!.scrollWidth <= document.querySelector('#sheet')!.clientWidth), `${w}`).toBe(true);
+    for (const b of await page.locator('header nav button:visible').all()) { const r = (await b.boundingBox())!; expect(r.x, `${w}`).toBeGreaterThanOrEqual(0); expect(r.x + r.width, `${w}`).toBeLessThanOrEqual(w + 1); }
+  }
+});
+
+test('NO8 : une tâche qui devait commencer le dit, comme au téléphone (NT13)', async ({ base, browser }) => {
+  const jour = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  await base.sql("update public.docs set data = data || $1::jsonb where house_id = $2 and coll = 'tasks' and id = 't-elec'", [JSON.stringify({ st: 'todo', d: jour(-10), w: 4 }), MAISON.id]);
+  const { page, errs } = await enLigne(base, browser, 'proprietaire', '#chantier');
+  const L = page1(page).locator('.wcard').first(), h = L.locator('h3', { hasText: 'Devait commencer' });
+  await expect(h).toBeVisible(); await expect(h.locator('+ *')).toContainText('Électricité du séjour');
+  expect(errs).toEqual([]);
+});
+
+test('NO8 : version complète sur un téléphone, avec un onglet de plus l\'onglet allumé reste visible en entier', async ({ browser }) => {
+  const { defaultBrowserType: _, ...tel } = devices['iPhone 13'], page = await (await browser.newContext({ ...tel, locale: 'fr-FR' })).newPage();
+  await page.goto('/?m=exemple&appareil=complet'); await expect(tab(page)).toBeVisible();
+  // clic envoyé à l'onglet lui-même : seule sa place ensuite compte, pas un défilement fait par le test
+  for (const k of ['dossier', 'planning', 'chantier', 'budget', 'plan']) {
+    await page.locator(`header nav [data-go=${k}]`).evaluate((b) => (b as HTMLElement).click());
+    await expect(allume(page)).toHaveAttribute('data-go', k);
+    await expect.poll(() => allume(page).evaluate((b) => { const B = b.getBoundingClientRect(), N = b.parentElement!.getBoundingClientRect(); return B.left >= N.left - 1 && B.right <= N.right + 1; }), { message: k }).toBe(true);
+  }
+});

@@ -74,6 +74,10 @@ test('Q27 : aucun nom de bouton en double dans Budget, Maison et la fiche d\'une
   expect(L).not.toContain('Marquer comme payé');
   expect(doubles(L)).toEqual([]);
   await page.click('nav [data-go=maison]');
+  await page.locator('#sc .rooms [data-room]').first().waitFor();
+  expect(doubles(await noms(page))).toEqual([]);
+  // les états des tâches ont quitté la 3D pour « Chantier » (audit passe 5, NO8)
+  await page.click('nav [data-go=chantier]');
   await page.locator('[data-cyc]').first().waitFor();
   L = await noms(page);
   expect(L.filter((n) => /: (en cours|à faire)\. Changer l'état$/.test(n)).length).toBeGreaterThan(1);

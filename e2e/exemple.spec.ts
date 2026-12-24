@@ -1,7 +1,7 @@
 import { test, expect, devices } from '@playwright/test';
 import { contraste, erreurs, exemple } from './outils';
 
-const VUES = ['maison', 'plan', 'planning', 'budget', 'dossier'];
+const VUES = ['chantier', 'maison', 'plan', 'planning', 'budget', 'dossier'];
 const ONGLETS = ['chantier', 'plan', 'taches', 'depenses', 'plus'];
 
 for (const scheme of ['light', 'dark'] as const) {

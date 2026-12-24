@@ -1,0 +1,44 @@
+/* Retrouver ses tâches et ses dépenses au téléphone (audit passe 5, étape 3) */
+
+/* NT13 · « C'est commencé », sous le nom de la tâche */
+.pcomm{justify-self:start;margin:4px 0}
+body.phone .ptr .pcomm{grid-column:2}
+body.phone .ptr:has(.pcomm) .pchk{grid-row:1/3}
+
+/* NT4 · artisan : ses tâches, puis le reste du chantier replié */
+.pfil{grid-template-columns:repeat(2,1fr)}
+.ptb small strong{color:var(--ink)}
+.preste{margin-top:18px;border-top:1px solid var(--rule)}
+.preste>summary{min-height:52px;display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer;list-style:none}
+.preste>summary::-webkit-details-marker{display:none}
+.preste>summary::after{content:'›';margin-left:auto;font-size:20px;transition:transform .15s}
+.preste[open]>summary::after{transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce){.preste>summary::after{transition:none}}
+
+/* NT6 · dépenses par mois, touchables, et leur fiche */
+.pdl h4{margin:16px 0 0;font-size:14px;color:var(--mute)}
+.pdl h4::first-letter{text-transform:uppercase}
+.pdb{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:52px;padding:6px 0;border:0;background:none;font:inherit;text-align:left;color:var(--ink);cursor:pointer}
+.pdb>span{flex:1;min-width:0;overflow-wrap:anywhere}.pdb>b{flex:none}
+.pdb::after{content:'›';flex:none;color:var(--mute);font-size:20px}
+.pdl .pdeps>div{padding:0}
+.pdl+.b{margin-top:12px}
+.pdeps.late>div>.pdb{grid-row:1/3}
+.pmont{margin:4px 0 14px;font-size:34px;font-weight:800;line-height:1.1}
+.pretard{color:var(--bad)}
+.pli[data-pgo=ptask],.ptick .pli{width:100%}
+.pbigbtn+.pli{margin-top:10px}
+.pcorr{margin-top:18px!important;border-top:1px solid var(--rule);padding-top:4px}
+.pcorr .glink{align-self:center}
+
+/* NT10 · d'une tâche à ses pièces, d'une pièce à ses tâches */
+.ppieces{margin:10px 0 4px}
+.ppieces .plbl{margin:0 0 8px}
+.ptici{margin-top:14px}
+
+/* NT14 · « Mes maisons » : chaque retard se touche */
+.hlate{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px}
+.hlate .hsep{position:absolute;opacity:0} /* lu et copié, pas affiché : il pendrait en fin de ligne */
+p.hlate .lnk,body.phone p.hlate .lnk{min-height:44px;padding:0;font:inherit;color:inherit;text-align:left}
+/* au téléphone, la zone de toucher ajoutée aux liens d'un texte couvrirait le retard d'à côté */
+body.phone p.hlate .lnk::after{content:none}

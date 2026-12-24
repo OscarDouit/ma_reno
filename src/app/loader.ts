@@ -94,4 +94,16 @@ export function busy(msg: string, fn: () => unknown): void {
   }, 0));
 }
 /** Onglet du haut mis à jour tout de suite, avant le chargement. */
-export function navCur(name: string): void { document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', String((b as HTMLElement).dataset.go === name))) }
+export function navCur(name: string): void { document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', String((b as HTMLElement).dataset.go === name)));
+  montrerOnglet();
+}
+let montre = ''; // onglet et largeur de la barre au dernier passage : on ne ramène pas une barre que la personne fait défiler
+/** Barre d'onglets trop étroite (version complète sur un téléphone) : l'onglet allumé y reste visible en entier. */
+function montrerOnglet(): void {
+  const n = document.querySelector<HTMLElement>('header nav'), b = n?.querySelector<HTMLElement>('[aria-current=true]');
+  if (!n || !b || n.scrollWidth <= n.clientWidth + 1) return;
+  const k = `${b.dataset.go}|${n.scrollWidth}|${n.clientWidth}`; if (k === montre) return;
+  montre = k;
+  const N = n.getBoundingClientRect(), B = b.getBoundingClientRect();
+  if (B.left < N.left || B.right > N.right) n.scrollLeft += B.left + B.width / 2 - (N.left + N.width / 2);
+}

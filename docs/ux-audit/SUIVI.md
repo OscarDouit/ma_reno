@@ -197,10 +197,10 @@ Audit de la navigation (24 décembre 2026, commit audité c525b8d). Ordinateur 6
 | NO2 | « Plans en PDF » et « Raccourcis » du menu ⋯ peuvent rester sans effet | Important | S | 1 | fait (74f738a) : les deux commandes marchent depuis tous les écrans ; la touche « ? » ouvre les raccourcis |
 | NO3 | « Situer la maison » ne ramène jamais au Dossier | Important | S | 1 | fait (74f738a) : retour à la même étape du Dossier, à la même hauteur, aussi depuis la toiture |
 | NO4 | « Précédent » et le rechargement ne connaissent que les onglets et les tâches | Important | M | 2 | fait (93e321c) : une adresse par écran, la même sur ordinateur et au téléphone ; « Copier le lien » sur une tâche |
-| NO5 | « Continuer » ne continue pas : toujours le plan du rez-de-chaussée | Important | S | 1 | fait (912e30e) : « Continuer » rouvre l'onglet, le niveau et la fiche ; reste : un résumé après quelques jours d'absence (avec NO8) |
+| NO5 | « Continuer » ne continue pas : toujours le plan du rez-de-chaussée | Important | S | 1 | fait (912e30e) : « Continuer » rouvre l'onglet, le niveau et la fiche ; après trois jours d'absence, il ouvre « Chantier » (NO8) |
 | NO6 | Première session : recharger fait sortir de la maison | Important | S | 1 | fait (912e30e) : recharger garde la maison, et l'écran exact depuis NO4 |
-| NO7 | Le plan et les travaux s'ignorent | Important | M | 3 | à faire |
-| NO8 | Le tableau de bord du chantier est caché dans « Maison 3D » | Important | M | 3 | à faire |
+| NO7 | Le plan et les travaux s'ignorent | Important | M | 3 | fait (0f970f4, 37b1bc1, ee12d33) : la pièce montre ses travaux, la tâche montre ses pièces sur un petit plan, avec un retour |
+| NO8 | Le tableau de bord du chantier est caché dans « Maison 3D » | Important | M | 3 | fait (3f78811) : onglet « Chantier » dès la première tâche ; un chantier lancé s'ouvre dessus. Ce commit seul suffit à le retirer |
 | NO9 | Le guide du débutant disparaît au moment où il sert | Important | S | 1 | fait (f779988) : la prochaine étape reste en haut du panneau jusqu'à la première tâche |
 | NO10 | Le retour et les onglets font perdre la hauteur de lecture | Confort | S | 2 | fait (030ea13) : chaque onglet reprend sa hauteur |
 | NO11 | Le niveau choisi ne suit pas entre le plan et la 3D | Confort | S | 2 | fait (cabb9f7) : le niveau suit entre le plan et la 3D |
@@ -211,17 +211,17 @@ Audit de la navigation (24 décembre 2026, commit audité c525b8d). Ordinateur 6
 | NT1 | « Afficher la version complète » ne permet plus de revenir au mode téléphone | Important | S | 1 | fait (48817a2) : « Revenir au mode téléphone » dans le menu ⋯ et en haut du panneau |
 | NT2 | Sur une fiche, la flèche en haut à gauche sort de la maison | Important | S | 1 | fait (48817a2) : sur une fiche, la flèche recule ; sur un onglet, une maison mène à « Mes maisons » |
 | NT3 | « Nouvelle tâche », sous la 3D, crée une tâche impossible à remplir | Important | S | 1 | fait (48817a2) : plus de « Nouvelle tâche » sous la 3D du téléphone. Reste : un formulaire court de tâche au téléphone |
-| NT4 | L'artisan doit chercher ses tâches parmi celles des autres | Important | M | 3 | à faire |
+| NT4 | L'artisan doit chercher ses tâches parmi celles des autres | Important | M | 3 | fait (cc05757) : « Vos tâches » en premier, puis le reste, replié ; onglet Tâches sur « Les miennes » |
 | NT5 | Maître d'œuvre et lecteur : les trois grands boutons de l'accueil sont grisés | Important | S | 1 | fait (48817a2) : seuls les gestes permis s'affichent ; le maître d'œuvre choisit la tâche avant la photo |
-| NT6 | Les dépenses au-delà des 30 dernières sont introuvables, et aucune ne s'ouvre | Important | M | 3 | à faire |
+| NT6 | Les dépenses au-delà des 30 dernières sont introuvables, et aucune ne s'ouvre | Important | M | 3 | fait (f044ab1, 9a795ff) : toutes les dépenses se retrouvent, s'ouvrent et se corrigent selon les droits |
 | NT7 | Un rechargement ou un lien ramène toujours au Chantier | Important | M | 2 | fait (93e321c) : même travail que NO4 : recharger ou suivre un lien rend l'écran |
 | NT8 | Choisir son mot de passe fait perdre la maison où l'on allait | Important | S | 2 | fait (d76b319) : la maison demandée s'ouvre après le mot de passe ; suppose l'adresse de retour du README dans Supabase, sinon retenue 7 jours sur l'appareil |
 | NT9 | Avec une seule maison, chaque lancement passe par « Mes maisons » | Important | S | 2 | fait (c12c05c) : la dernière maison se rouvre au lancement, jamais quand on revient à « Mes maisons » |
-| NT10 | Une tâche ne mène pas à ses pièces, ni une pièce à ses tâches | Confort | S | 3 | à faire |
+| NT10 | Une tâche ne mène pas à ses pièces, ni une pièce à ses tâches | Confort | S | 3 | fait (1495b80) : de la tâche au plan de sa pièce, et de la pièce à ses tâches |
 | NT11 | Le geste retour rejoue tous les onglets un par un | Confort | S | 2 | fait (b4d6bbf) : les onglets partagent une entrée : retour à l'onglet de départ, puis sortie |
 | NT12 | « Partager et compte · déconnexion » : il n'y a pas de déconnexion | Confort | S | 1 | fait (48817a2) : « Se déconnecter » et le thème sont dans « Plus » |
-| NT13 | Une tâche déjà commencée d'après ses dates reste « À venir » | Confort | S | 3 | à faire |
-| NT14 | « Mes maisons » signale un retard, mais n'y mène pas | Confort | S | 3 | à faire |
+| NT13 | Une tâche déjà commencée d'après ses dates reste « À venir » | Confort | S | 3 | fait (9feafeb) : « Devait commencer », avec « C'est commencé » au téléphone ; même règle sur ordinateur |
+| NT14 | « Mes maisons » signale un retard, mais n'y mène pas | Confort | S | 3 | fait (644318c) : chaque retard mène aux tâches ou aux paiements |
 | NT15 | Sans plan, « Mesure » demande de toucher une pièce qui n'existe pas | Confort | S | 1 | fait (48817a2) : bouton absent tant qu'aucune pièce ne se mesure |
 | NT16 | Le passage vers l'ordinateur envoie au plan, jamais à ce qu'on faisait | Confort | M | 4 | à faire |
 | NT17 | Sur ordinateur, les photos à ranger et les points à reprendre perdent leur statut | Confort | M | 4 | à faire |
