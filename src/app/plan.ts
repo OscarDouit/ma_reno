@@ -129,12 +129,12 @@ function overlaySvg(u){let o='';const EL=NET();
   if(EL)o+=`<g opacity=".4">${(PL()?pipesSvg:wiresSvg)(id,u)}${dList(id).map(q=>dSvg(q,u,false)).join('')}</g>`;
   o+='</g>'}
  return o.replace(/data-(room|dev|op|open|circ|pt|seg)="[^"]*"/g,'')}
-/** Distances d'une ouverture aux deux coins de sa pièce : choisie, ou en aperçu sous la souris (audit passe 6, T10). */
+/** Une cote : de t0 à t1 le long d'un mur horizontal (dir h) ou vertical, à la hauteur v, texte du côté inn. */
+function coteSvg(dir,v,t0,t1,inn,u){if(t1-t0<.01)return'';const h=dir==='h',P=(t,n)=>h?[t,v+n]:[v+n,t],L=(p,q)=>`M${p.join(' ')}L${q.join(' ')}`,tk=8*u,[x,y]=P((t0+t1)/2,0);
+ return`<path d="${L(P(t0,0),P(t1,0))+L(P(t0,-tk),P(t0,tk))+L(P(t1,-tk),P(t1,tk))}" stroke="var(--acc)" stroke-width="${1.3*u}" pointer-events="none"/><text data-ecart x="${x}" y="${y}" dy="${h?(inn>0?13*u:-5*u):4*u}" dx="${h?0:(inn>0?6*u:-6*u)}" text-anchor="${h?'middle':inn>0?'start':'end'}" font-size="${12*u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${3*u}" paint-order="stroke" pointer-events="none">${mm(t1-t0)}</text>`}
+/** Distances d'une ouverture aux deux murs qui l'encadrent : choisie, glissée, ou en aperçu sous la souris (audit passe 6, T10). */
 function distSvg(oo,u,rid){const g=opGeo(oo,rid);if(!g)return'';
-  const h=oo.dir==='h',ln=h?oo.y:oo.x,inn=(h?g.r.y+g.r.d/2:g.r.x+g.r.w/2)>ln?1:-1,off=inn*Math.max(.35,22*u),P=(t,n)=>h?[t,ln+n]:[ln+n,t];
-   const seg=(t0,t1,val)=>{if(t1-t0<.01)return'';const a=P(t0,off),b=P(t1,off),m=P((t0+t1)/2,off+inn*0),tk=4*u;const e0=P(t0,off-tk*inn*2),e1=P(t0,off+tk*inn*2),f0=P(t1,off-tk*inn*2),f1=P(t1,off+tk*inn*2);
-    return`<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}M${e0[0]} ${e0[1]}L${e1[0]} ${e1[1]}M${f0[0]} ${f0[1]}L${f1[0]} ${f1[1]}" stroke="var(--acc)" stroke-width="${1.3*u}" pointer-events="none"/><text x="${m[0]}" y="${m[1]}" dy="${h?(inn>0?13*u:-5*u):4*u}" dx="${h?0:(inn>0?6*u:-6*u)}" text-anchor="${h?'middle':inn>0?'start':'end'}" font-size="${12*u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${3*u}" paint-order="stroke" pointer-events="none">${mm(val)}</text>`};
-   const j0=g.c-g.w/2,j1=g.c+g.w/2;return seg(g.a0,j0,j0-g.a0)+seg(j1,g.a1,g.a1-j1)}
+ const v=(oo.dir==='h'?oo.y:oo.x)+g.n*Math.max(.35,22*u,g.f+14*u);return coteSvg(oo.dir,v,g.a0,g.c-g.w/2,g.n,u)+coteSvg(oo.dir,v,g.c+g.w/2,g.a1,g.n,u)}
 /** Aperçu de chaque outil, dans sa propre couche : le survol ne redessine qu'elle (audit passe 4, Q47). */
 const GHOST={
  stair:u=>stairGhost(u),struct:u=>structGhost(u),wall:u=>wallPreview(u),metre:u=>metreGhost(u,V.vbP),cote:u=>coteGhost(u),
@@ -191,6 +191,8 @@ export function drawPlan(){
  if(EL){o+=(PL()?pipesSvg:wiresSvg)(cur.id,u);for(const q of dList(cur.id)){const dd=V.drag&&V.drag.id===q.id?V.drag.r:q;o+=dSvg(dd,u,dd.id===S.selD)}
   o+=ghost('dev',u)}
  {const so=S.selO&&C.openings[S.selO];if(!EL&&so&&so.lvl===cur.id&&S.tool==='select')o+=distSvg(V.drag&&V.drag.id===so.id?V.drag.r:so,u,S.oview)}
+ // élément qu'on fait glisser : ses distances aux murs qui l'entourent, en direct
+ if(V.drag&&V.entre)for(const q of V.entre.autourDuGeste(V.drag,cur.id))o+=coteSvg(q.dir,q.v,q.a0,q.a1,1,u);
  o+=ghost('open',u);
  o+=measPrevSvg(u);
  if(V.drag&&V.drag.mode==='new'&&!lodge({...V.drag.r,ph:newPh()}))o+=overlapSvg({...V.drag.r,ph:newPh()},u);if(V.ovPend&&V.ovPend.lvl===cur.id)o+=overlapSvg(V.ovPend,u);
