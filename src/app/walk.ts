@@ -152,7 +152,7 @@ function prepPrograms(rid) {
   const g0 = { ...G3 }, s0 = Object.fromEntries(Object.keys(VIEW).map(k => [k, S[k]])), dirty = G3.r.shadowMap.needsUpdate, w0 = [wins, winRid], sc = new THREE.Scene(), grp = new THREE.Group(), dl = new THREE.DirectionalLight();
   dl.castShadow = true; sc.add(new THREE.HemisphereLight(), dl, dl.target, new THREE.PointLight(), new THREE.AmbientLight(), grp);
   try {
-    Object.assign(G3, { sc, grp, dl, hold: true, fitted: 1, marks: null }); Object.assign(S, VIEW, { walk: { rid } });
+    Object.assign(G3, { sc, grp, dl, hold: true, fitted: 1, marks: null }); Object.assign(S, VIEW, { walk: { rid, prep: true } }); // prep : rien de visible ne change, pas même le nom de la vue
     build3(); wins = []; winRid = null; daylight();
   } finally { [wins, winRid] = w0; S.walk = null; Object.assign(S, s0); Object.assign(G3, g0, { hold: false }); G3.r.shadowMap.needsUpdate = dirty }
   return G3.r.compileAsync(sc, G3.cam);

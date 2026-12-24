@@ -274,6 +274,12 @@ test.describe('NO11 : le niveau suit entre le plan et la 3D', () => {
     await expect(page.locator('#tools [data-lvl=l3]')).toHaveAttribute('aria-pressed', 'true');
   });
 
+  test('la visite préparée en arrière-plan ne renomme pas la vue 3D', async ({ page }) => {
+    await maison(page); await trois(page);
+    await expect.poll(() => page.evaluate(() => !!(window as any).__app.scene3d.G3.prep), { timeout: 60_000 }).toBe(true);
+    await expect(page.locator('#three canvas')).toHaveAttribute('aria-label', /^Maison en 3D/);
+  });
+
   test('du plan à la 3D : toute la maison, cadrée sur le niveau ; « Tout » rend la vue entière', async ({ page }) => {
     await maison(page);
     await page.click('#tools [data-lvl=l1]'); await trois(page);

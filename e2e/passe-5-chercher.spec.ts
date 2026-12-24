@@ -34,8 +34,12 @@ test('NO15 : Ctrl+K, trois lettres, Entrée ; « Précédent » ramène d\'où l
 
 test('NO15 : les derniers ouverts en premier ; Ctrl+K puis Entrée ramène au précédent', async ({ page }) => {
   await page.goto('/?m=local&debug'); await page.locator('.how').waitFor(); await page.evaluate(() => (window as any).__app.nav.loadSample());
-  await page.waitForTimeout(2500);
-  for (const h of ['#planning/tache/t-ex9', '#plan/l1/r-cuisine', '#budget']) { await page.goto('/?m=local' + h); await adresse(page).toBe(h); await page.waitForTimeout(2000); }
+  await page.waitForTimeout(2500); await expect(page.locator('#svst')).toHaveAttribute('data-st', 'ok', { timeout: 30_000 }); // maison enregistrée en entier
+  // chaque écran est noté avant de passer au suivant : la recherche se charge un peu après l'ouverture
+  for (const [h, c] of [['#planning/tache/t-ex9', 'tache:t-ex9'], ['#plan/l1/r-cuisine', 'piece:r-cuisine'], ['#budget', 'ecran:#budget']]) {
+    await page.goto('/?m=local' + h); await adresse(page).toBe(h);
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mareno.recents.local') || '[]')[0]), { timeout: 20_000 }).toBe(c);
+  }
   await ouvrir(page); expect((await groupes(page))[0]).toBe('Derniers ouverts');
   await expect(options(page).nth(0)).toContainText('Cuisine'); await expect(options(page).nth(1)).toContainText('Salle de bain complète');
   await page.reload(); await page.waitForTimeout(2500); await ouvrir(page); await expect(options(page).nth(0)).toContainText('Cuisine'); // gardés sur l'appareil
