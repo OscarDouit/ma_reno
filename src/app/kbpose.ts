@@ -5,6 +5,7 @@ import { toast } from './save';
 import { onPlan } from './plan';
 import { WT, wallsOf } from './walls';
 import { NET } from './plomb';
+import { netSide } from './thick';
 import { V } from './vars';
 
 const POSE = ['draw', 'door', 'win', 'wall', 'stair'];
@@ -18,7 +19,7 @@ export const inRooms = () => roomsOf(S.lvl).filter((r) => r.type !== 'exterieur'
 const SIDE_N = { h1: 'du haut', 'h-1': 'du bas', v1: 'de gauche', 'v-1': 'de droite' };
 /** Murs d'une pièce où poser une ouverture : ses côtés droits, puis les murs tracés dedans. */
 export function wallChoices(r) {
-  const S0 = axSides(r).filter((s) => s.a1 - s.a0 >= .3), len = (s) => ` · ${toU(s.a1 - s.a0).toLocaleString('fr-FR')} ${unit()}`;
+  const S0 = axSides(r).map((s) => ({ ...s, ...netSide(r, s) })).filter((s) => s.a1 - s.a0 >= .3), len = (s) => ` · ${toU(s.a1 - s.a0).toLocaleString('fr-FR')} ${unit()}`;
   const out = S0.map((s) => {
     const nb = roomsOf(r.lvl).filter((q) => q.id !== r.id && q.type !== 'exterieur' && axSides(q).some((z) => z.dir === s.dir && z.n === -s.n && Math.abs(z.line - s.line) < .2 && Math.min(z.a1, s.a1) - Math.max(z.a0, s.a0) > .05)).map((q) => q.n);
     return { dir: s.dir, line: s.line, a0: s.a0, a1: s.a1, side: s.n, nb, n: `Mur ${SIDE_N[s.dir + s.n]} (${nb.length ? 'vers ' + nb.join(', ') : 'façade'})${len(s)}` };

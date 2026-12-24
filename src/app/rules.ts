@@ -4,6 +4,7 @@
    est une façade, porteuse ; un bord entre deux pièces sans mur tracé dessus est de type inconnu (rien n'est refusé dessus). */
 import { inState, opPh, sPh } from './phase';
 import { C, S, inRoom, roomsOf, rsides } from './state';
+import { commit, put } from './save';
 import { segDist } from './geom';
 import { wallsOf } from './walls';
 import { wallModel } from './thick';
@@ -109,10 +110,24 @@ export function beamOverOf(o) {
 // en façade, une baie a toujours son linteau (comme sur les façades non tracées) : l'alerte ne vise que les porteurs intérieurs
 const inDrawnPorteur = o => { const W = opAt(o); return !!W.wall && W.wall.k === 'porteur' && !W.ext };
 
+/** Murs extérieurs de deux pièces voisines presque en face, à moins de 15 cm : deux mesures qui ne tombent pas juste entre elles.
+    Seulement pour les pièces dessinées par leurs mesures entre murs (`rk`), et tant qu'on n'a pas dit que c'est voulu. */
+function ecarts(lid) {
+  const A = wallModel(lid).all.filter(s => s.out && s.rid && C.rooms[s.rid]), out = [], seen = new Set();
+  for (const s of A) for (const t of A) {
+    if (s.rid === t.rid || s.u[0] * t.u[0] + s.u[1] * t.u[1] < .999) continue;
+    const dx = t.a[0] - s.b[0], dy = t.a[1] - s.b[1], e = Math.abs(dx * s.n[0] + dy * s.n[1]); if (e < .008 || e > .151 || Math.abs(dx * s.u[0] + dy * s.u[1]) > .02) continue;
+    const [a, b] = [C.rooms[s.rid], C.rooms[t.rid]].sort((p, q) => (+q.rk || 0) - (+p.rk || 0)); if (a.rk == null || b.rk == null || (a.ecok || []).includes(b.id)) continue;
+    const c = Math.round(e * 100), k = a.id + b.id + c + (Math.abs(s.u[0]) > .5); if (seen.has(k)) continue; seen.add(k);
+    out.push({ lvl: lid, k: 'warn', ec: b.id, ref: { k: 'room', id: a.id }, x: s.b[0], y: s.b[1], msg: `« ${a.n} » et « ${b.n} » ne tombent pas en face : ${c} cm d'écart sur le mur extérieur. Une mesure est sans doute à reprendre, ou le mur a vraiment ce décalage.` });
+  }
+  return out;
+}
+
 /** Vérification de tout ce qui est posé : [{ lvl, k:'err'|'warn', ref:{k:'open'|'item', id}, x, y, msg }].
     err : contraire aux règles de pose ; warn : possible, mais il manque quelque chose (souvent l'IPN). */
 export function checkAll() {
-  const out = [];
+  const out = Object.keys(C.levels || {}).flatMap(ecarts);
   for (const o of Object.values(C.openings)) {
     if (!inState(opPh(o))) continue; // masquée dans ce mode (à créer en existant, supprimée en projet)
     const e = openRule(o);
@@ -140,7 +155,7 @@ export const LINTEAU_MAX = 1.2;
 export function issueBox(k, id) {
   const A = checkAll().filter(c => c.ref.k === k && c.ref.id === id); if (!A.length) return '';
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  return `<div class="chk iss">${A.map(c => `<div class="${c.k}"><i aria-hidden="true">!</i><span><b>${c.k === 'err' ? 'Mal placé' : 'À compléter'}</b>${esc(c.msg)}</span></div>`).join('')}</div>${A.some(c => c.k === 'warn') && k === 'open' && !S.ro ? beamBtns(id) : ''}`;
+  return `<div class="chk iss">${A.map(c => `<div class="${c.k}"><i aria-hidden="true">!</i><span><b>${c.ec ? 'Écart de mesure' : c.k === 'err' ? 'Mal placé' : 'À compléter'}</b>${esc(c.msg)}${c.ec && !S.ro ? ` <button type="button" class="lnk" data-ecok="${esc(c.ref.id + ':' + c.ec)}">C'est voulu</button>` : ''}</span></div>`).join('')}</div>${A.some(c => c.k === 'warn') && k === 'open' && !S.ro ? beamBtns(id) : ''}`;
 }
 export function checkSvg(lid, u) {
   return checkAll().filter(c => c.lvl === lid).map(c => { const col = c.k === 'err' ? '#d8322a' : '#b45309', r = 16 * u;
@@ -150,10 +165,12 @@ export function checkSvg(lid, u) {
 /** Toucher une ligne de la vérification : on va au niveau de l'élément et on le sélectionne. */
 export function init() {
   document.addEventListener('click', e => {
+    const z = e.target.closest('[data-ecok]');
+    if (z && !S.ro) { const [i, o] = z.dataset.ecok.split(':'), r = C.rooms[i]; if (r) commit('Écart noté comme voulu', () => put('rooms', { ...r, ecok: [...(r.ecok || []), o] })); return }
     const b = e.target.closest('[data-chk]'); if (!b) return;
-    const [k, id] = b.dataset.chk.split(':'), x = k === 'open' ? C.openings[id] : C.items[id]; if (!x) return;
+    const [k, id] = b.dataset.chk.split(':'), x = k === 'open' ? C.openings[id] : k === 'room' ? C.rooms[id] : C.items[id]; if (!x) return;
     S.lvl = x.lvl; S.mode = 'plan'; S.tool = 'select'; S.sel = null; S.selW = null;
-    if (k === 'open') { S.selO = id; S.v = { k: 'open', id } } else { S.selO = null; S.v = { k: 'item', id } }
+    if (k === 'open') { S.selO = id; S.v = { k: 'open', id } } else if (k === 'room') { S.selO = null; S.sel = id; S.v = { k: 'room', id } } else { S.selO = null; S.v = { k: 'item', id } }
     import('./panels').then(m => m.renderAll());
   });
 }

@@ -16,6 +16,7 @@ import { lenCheck } from './saisie';
 import { WT, addWall, endChain, wallsOf } from './walls';
 import { newStair } from './items';
 import { segDist } from './geom';
+import { fitNet, netPts, rang } from './thick';
 import { toolsUI } from './tools';
 import { V } from './vars';
 import { chargee, inRooms, wallChoices } from './kbpose';
@@ -110,11 +111,13 @@ export function openDim() {
     submit: (f, bad) => {
       const w = readLen(f.w, 'Largeur', .5, 50, bad); if (w == null) return false;
       const d = readLen(f.d, 'Profondeur', .5, 50, bad); if (d == null) return false;
-      let r = { ...placeRect(w, d, f.n?.value, f.s?.value, !!f.al?.value), id: '_new' };
-      if (overlaps(r).length) { const s = snapOut(r); if (s && !overlaps({ ...s, id: '_new' }).length) r = { ...s, id: '_new' }; else return bad(f.s, 'À cet endroit, la pièce chevaucherait une autre pièce : choisissez un autre côté ou une autre voisine.'); }
+      // les mesures tapées sont celles entre les murs : l'épaisseur du mur commun s'y ajoute (T2)
+      const base = { id: '_new', lvl: S.lvl, type: 'autre', rk: rang(S.lvl) };
+      let r = fitNet(w, d, (a, b) => ({ ...placeRect(a, b, f.n?.value, f.s?.value, !!f.al?.value), ...base }));
+      if (overlaps(r).length) { const s = snapOut(r); const z = s && [fitNet(w, d, (a, b) => ({ ...s, ...base, w: a, d: b })), { ...s, ...base }].find((q) => !overlaps(q).length); if (z) r = z; else return bad(f.s, 'À cet endroit, la pièce chevaucherait une autre pièce : choisissez un autre côté ou une autre voisine.'); }
       return () => {
         const id = uid('r'), n = roomsOf(S.lvl).length + 1;
-        const R = { x: r.x, y: r.y, w: r.w, d: r.d, id, lvl: S.lvl, n: 'Pièce ' + n, type: 'autre', ...newCond(), notes: '', floor: '', ph: newPh() };
+        const R = { x: r.x, y: r.y, w: r.w, d: r.d, id, lvl: S.lvl, rk: r.rk, n: 'Pièce ' + n, type: 'autre', ...newCond(), notes: '', floor: '', ph: newPh() };
         S.sel = id; S.v = { k: 'room', id };
         held(() => commit('', () => put('rooms', R)));
         reveal([R]);
@@ -184,9 +187,10 @@ export function openWall() {
      <label>En partant<select class="f" name="b"><option value="0"></option><option value="1"></option></select></label>`,
     init: (f) => { names(f); f.s.onchange = () => names(f); },
     submit: (f, bad) => {
-      const r = C.rooms[f.r.value], v = f.s.value === 'v', o = v ? r.x : r.y, L = v ? r.w : r.d;
+      const r = C.rooms[f.r.value], v = f.s.value === 'v', q = netPts(r).map((p) => p[v ? 0 : 1]), o = Math.min(...q), t = WT[f.k.value].t, L = r3(Math.max(...q) - o - t);
+      // de la face du mur existant à celle du nouveau : ce qu'on mesure au mètre
       const c = readLen(f.c, 'Distance au mur', .1, r3(L - .1), bad, r3(L / 2)); if (c == null) return false;
-      const ln = r3(o + c), I = across(r, f.s.value, ln); if (!I) return bad(f.c, 'À cette distance, le mur ne traverse pas la pièce.');
+      const ln = r3(o + c + t / 2), I = across(r, f.s.value, ln); if (!I) return bad(f.c, 'À cette distance, le mur ne traverse pas la pièce.');
       const M = r3(I[1] - I[0]), l = readLen(f.l, 'Longueur', .1, M, bad, M); if (l == null) return false;
       const a = f.b.value === '1' ? r3(I[1] - l) : I[0], b = r3(a + l), P = (t) => v ? [ln, t] : [t, ln];
       if (wallsOf(S.lvl).some((w) => segDist(P(a), w.a, w.b) < .02 && segDist(P(b), w.a, w.b) < .02)) return bad(f.c, 'Il y a déjà un mur à cet endroit.');

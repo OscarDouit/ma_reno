@@ -222,7 +222,7 @@ export function section(cut, q) {
     for (const s of m.fac) for (const [t0, t1] of cross(s.q, ax, at)) { const line = (ax === 'x' ? s.a[1] : s.a[0]); wallCut(t0, t1, line, (s.o1 - s.o0) + .05, s.w && s.w.k !== 'porteur' ? poche : hatch) }
     for (const s of m.inner) {
       const k = ax === 'x' ? 0 : 1; if ((s.a[k] - at) * (s.b[k] - at) > 0 || Math.abs(s.a[k] - s.b[k]) < 1e-6) continue;
-      const t = s.a[1 - k] + (s.b[1 - k] - s.a[1 - k]) * (at - s.a[k]) / (s.b[k] - s.a[k]); wallCut(t - s.t / 2, t + s.t / 2, s.a[1 - k], .05, poche);
+      const t = s.a[1 - k] + (s.b[1 - k] - s.a[1 - k]) * (at - s.a[k]) / (s.b[k] - s.a[k]) + (s.sh ? s.sh[1 - k] : 0); wallCut(t - s.t / 2, t + s.t / 2, s.a[1 - k], .05, poche);
     }
     for (const w0 of wallsOf(lid)) {
       if (wallShift(w0)) continue; const w = placed(w0); const k = ax === 'x' ? 0 : 1; if ((w.a[k] - at) * (w.b[k] - at) > 0 || Math.abs(w.a[k] - w.b[k]) < 1e-6) continue;

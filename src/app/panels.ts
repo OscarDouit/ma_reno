@@ -12,14 +12,12 @@ import { chiffree, moe, roT, voit } from './droits';
 import { secret, vMontants } from './montants-artisan';
 import { agendaTache } from './planning-export';
 import { blocConfier } from './confier';
-import { netPts, shellOf, thick } from './thick';
-/** Dimensions entre murs d'une pièce rectangulaire (murs communs déduits), ou '' si elles égalent les cotes tracées. */
-const inDim=r=>{if(isPoly(r)||r.type==='exterieur')return'';const P=netPts(r),X=P.map(p=>p[0]),Y=P.map(p=>p[1]),w=Math.max(...X)-Math.min(...X),d=Math.max(...Y)-Math.min(...Y);return Math.abs(w-r.w)<.005&&Math.abs(d-r.d)<.005?'':`${fmtN(w)} × ${mm(d)}`};
+import { netDims, shellOf, thick } from './thick';
 import { shellBelow } from './shell';
 import { houseSurf, hsp, lowH, roofOut, roomSurf } from './surfaces';
 import { isAttic, underRoof } from './roof';
 import { finBlock } from './finish';
-import { checkAll } from './rules';
+import { checkAll, issueBox } from './rules';
 import { vCalque } from './calque';
 import { area, roomInfo, roomState, span } from './derive';
 import { vCirc, vDev, vElec, vMat, vTab } from './elec';
@@ -70,7 +68,7 @@ export const roomsTxt=t=>(t.rooms||[]).length?(t.rooms.map(r=>C.rooms[r]?.n).fil
 export const row=(t,track)=>{const d=pd(t.d),L=LOTS[t.lot]||LOTS.autre;return`<div class="tk"><button class="tkb" data-task="${esc(t.id)}"><span class="dt"><b>${new Date(d).getDate()}</b>${fd(d,{month:'short'})}</span><span class="tx"><b>${esc(t.t)}</b><small><span class="sw" style="--c:${L.c}"></span>${t.rep?'<em class="grep">À reprendre</em>':L.n} · ${esc(roomsTxt(t))}${lateTxt(t)?` · <span class="gst late">${lateTxt(t)}</span>`:''}</small></span></button><button class="st ${esc(t.st)}" data-cyc="${esc(t.id)}" aria-label="${esc(t.t)} : ${(STL[t.st]||'').toLowerCase()}. Changer l'état">${STL[t.st]||''}</button></div>${V.justDone===t.id?restNote(t):''}${track||''}`};
 /** Bloc « Vérification » de la fiche du plan : éléments posés contre les règles (rouge) ou à compléter (orange). */
 function checkBlock(){const A=checkAll();if(!A.length)return`<h3>Vérification</h3><p class="note chk-ok">Aucun élément mal placé : portes, fenêtres et poutres respectent les règles de pose.</p>`;
- const ne=A.filter(c=>c.k==='err').length,nw=A.length-ne,nm=c=>c.ref.k==='open'?(OK[C.openings[c.ref.id]?.kind]?.n||'Ouverture'):structName(C.items[c.ref.id]);
+ const ne=A.filter(c=>c.k==='err').length,nw=A.length-ne,nm=c=>c.ref.k==='room'?C.rooms[c.ref.id]?.n||'Pièce':c.ref.k==='open'?(OK[C.openings[c.ref.id]?.kind]?.n||'Ouverture'):structName(C.items[c.ref.id]);
  return`<h3>Vérification</h3><p class="note">${ne?pl(ne,'élément')+' à déplacer ou changer':''}${ne&&nw?' · ':''}${nw?pl(nw,'point')+' à compléter':''}. Touchez une ligne pour y aller.</p>
  <div class="chk">${A.sort((a,b)=>(a.k==='err'?0:1)-(b.k==='err'?0:1)).map(c=>`<button data-chk="${c.ref.k}:${esc(c.ref.id)}" class="${c.k}"><i aria-hidden="true">!</i><span><b>${esc(nm(c))}</b> <small>${esc(lvlName(c.lvl))}</small><br>${esc(c.msg)}</span></button>`).join('')}</div>`}
 /** Fil d'Ariane cliquable : « Planning › Démolition des cloisons ». Le premier maillon ramène en arrière. */
@@ -135,6 +133,9 @@ const HI={
 /** Champ numérique avec son unité dans le champ. */
 const uin=(attrs,v)=>`<span class="uin"><input class="f" type="number" inputmode="decimal" step="${ust()}" ${attrs} value="${v}"${S.ro?' disabled':''}><i>${unit()}</i></span>`;
 export const COND_C={bon:'#15803d',rafraichir:'#b45309',renover:'#d8322a'};
+/** Surface notée sur le relevé, comparée à celle du plan (audit passe 6) : un écart trahit une mesure fausse ou un coin oublié. */
+function relevee(r){const s=+r.surfR,a=area(r),e=s>0?a-s:0,bad=Math.abs(e)>Math.max(.3,s*.03),f=x=>x.toFixed(2).replace('.',',');
+ return`<div class="fg"><label class="full">Surface relevée sur place (m²)<input class="f" data-rf="surfR" inputmode="decimal" autocomplete="off" value="${s>0?String(s).replace('.',','):''}" placeholder="facultatif"${S.ro?' disabled':''}></label></div>${s>0?`<p class="note${bad?' warn':''}" data-surfr>${bad?`Le plan donne ${f(a)} m², soit ${f(Math.abs(e))} m² de ${e>0?'plus':'moins'} : vérifiez les mesures, ou un coin oublié.`:`Le plan donne ${f(a)} m² : c'est cohérent.`}</p>`:''}`}
 function surfBlock(r){if(r.type==='exterieur')return'';const S0=roomSurf(r),f2=x=>x.toFixed(2).replace('.',','),ur=underRoof(r),out=ur?roofOut(r):0;
  return`<h3>Surfaces</h3>
  ${ur?`<div class="facts f2"><div>Sous la toiture<b>${f2(lowH(r))} à ${f2(hsp(r))} m</b></div><div>Plafond plat${+r.plafH>0?'':tip('rampant')}<b>${+r.plafH>0?'à '+f2(+r.plafH)+' m':'non, rampants'}</b></div></div>
@@ -154,8 +155,8 @@ function roomOpenList(r){if(r.type==='exterieur')return'';const L=roomOpens(r),W
  const mur=o=>{const s=wallOf(o,r);return s?(W.find(w=>w.dir===s.dir&&w.line===s.line&&w.a0===s.a0)?.n||'').split(' (')[0]:''};
  return`<h3 class="roph">Portes et fenêtres</h3>${L.length?`<div class="rops">${L.map(o=>`<button data-chk="open:${esc(o.id)}"><b>${esc((OK[o.kind]||OK.porte).n)}</b> <small>${[mur(o),mm(+o.w||.8)].filter(Boolean).join(' · ')}</small></button>`).join('')}</div>`:'<p class="note" style="margin:4px 0 0">Aucune pour l\'instant.</p>'}`}
 export function vRoomPlan(r){const pv=planOf(r),de=tacheDOu(),trav=travauxPiece(r),aFaire=tachesDe(r.id).length;
- return`${de?back(esc(de.t||'Tâche')).replace('"back"','"back bret"'):back('Plan')}<p class="kick">${esc(lvlName(r.lvl))} · ${m2(area(r))}${tip('murs')}${inDim(r)?` · ${inDim(r)} entre murs`:''}</p>
- <h2>${esc(r.n)}</h2>${r.n===(TYPES[r.type]||TYPES.autre).n?'':`<p class="note" style="margin:2px 0 0">${esc((TYPES[r.type]||TYPES.autre).n)}</p>`}
+ return`${de?back(esc(de.t||'Tâche')).replace('"back"','"back bret"'):back('Plan')}<p class="kick">${esc(lvlName(r.lvl))} · ${m2(area(r))}${tip('murs')}${isPoly(r)?'':` · ${fmtN(netDims(r).w)} × ${mm(netDims(r).d)} entre murs`}</p>
+ <h2>${esc(r.n)}</h2>${issueBox('room',r.id)}${r.n===(TYPES[r.type]||TYPES.autre).n?'':`<p class="note" style="margin:2px 0 0">${esc((TYPES[r.type]||TYPES.autre).n)}</p>`}
  ${aFaire?trav:''}
  <h3 class="rplh">Que prévoyez-vous dans cette pièce ?</h3>
  <div class="rplan" role="group" aria-label="Que prévoyez-vous dans cette pièce ?">${RPLAN.map(([k,t,d])=>`<button data-rplan="${k}" aria-pressed="${pv===k&&!isSup(r)}"${S.ro?' disabled':''}><b>${t}${pv===k&&isSup(r)?' <em class="supt">supposé</em>':''}</b><small>${d}</small></button>`).join('')}</div>
@@ -169,6 +170,7 @@ export function vRoomPlan(r){const pv=planOf(r),de=tacheDOu(),trav=travauxPiece(
  ${surfBlock(r)}
  ${qtyBlock(r)}
  ${r.type!=='exterieur'?finBlock(r):''}
+ ${r.type!=='exterieur'?relevee(r):''}
  <div class="fg"><label class="full">Sol actuel<input class="f" data-rf="floor" value="${esc(r.floor||'')}" placeholder="Parquet, carrelage, moquette…"></label>
  <label class="full">Notes<textarea class="f" data-rf="notes" placeholder="Fissures, humidité, ce qu'il faut garder…">${esc(r.notes||'')}</textarea></label></div>
  </details>`;
@@ -214,7 +216,7 @@ export function vRoom3(r){const i=roomInfo(r.id),ts=tasks().filter(t=>(t.rooms||
  return`${back('Toute la maison')}<p class="kick">${esc(lvlName(r.lvl))} · ${esc((TYPES[r.type]||TYPES.autre).n)}</p><h2>${esc(r.n)}</h2>
  <p class="lead">${esc(roomState(r))}${i.n?` · ${dn} sur ${pl(i.n,'tâche')} ${dn>1?'terminées':'terminée'}`:''}</p>
  ${i.n?`<div class="prog"><i style="width:${i.p*100}%"></i></div>`:''}
- <div class="facts"><div>Surface${tip('murs')}<b>${m2(area(r))}</b></div><div>Dimensions<b>${isPoly(r)?'Forme libre':inDim(r)?`${inDim(r)}`:`${fmtN(r.w)} × ${mm(r.d)}`}</b>${inDim(r)?`<small>entre murs · tracée ${fmtN(r.w)} × ${mm(r.d)}</small>`:''}</div><div>Hauteur sous plafond<b>${mm(+C.levels[r.lvl]?.h||2.5)}</b></div>${i.n?`<div>Prévu<b>${esc((RPLAN.find(x=>x[0]===planOf(r))||[0,'—'])[1])}${isSup(r)?' (supposé)':''}</b></div>`:''}${roomOpens(r).length?`<div style="grid-column:1/-1">Portes et fenêtres<b>${esc(opSummary(roomOpens(r)))}</b></div>`:''}${r.floor?`<div>Sol actuel<b>${esc(r.floor)}</b></div>`:''}</div>
+ <div class="facts"><div>Surface${tip('murs')}<b>${m2(area(r))}</b></div><div>Dimensions<b>${isPoly(r)?'Forme libre':`${fmtN(netDims(r).w)} × ${mm(netDims(r).d)}`}</b>${isPoly(r)?'':'<small>entre les murs</small>'}</div><div>Hauteur sous plafond<b>${mm(+C.levels[r.lvl]?.h||2.5)}</b></div>${i.n?`<div>Prévu<b>${esc((RPLAN.find(x=>x[0]===planOf(r))||[0,'—'])[1])}${isSup(r)?' (supposé)':''}</b></div>`:''}${roomOpens(r).length?`<div style="grid-column:1/-1">Portes et fenêtres<b>${esc(opSummary(roomOpens(r)))}</b></div>`:''}${r.floor?`<div>Sol actuel<b>${esc(r.floor)}</b></div>`:''}</div>
  ${r.notes?`<p style="margin:12px 0 0">${esc(r.notes)}</p>`:''}
  <h3>Travaux</h3>${liste(ts.map(t=>row(t)))||'<p class="note">Aucune tâche pour cette pièce.</p>'}
  ${S.phone?'':`<div class="row2"><button class="b p" data-new="${esc(r.id)}" aria-label="Ajouter une tâche dans cette pièce">Ajouter une tâche</button><button class="b" data-editplan="${esc(r.id)}">Modifier sur le plan</button></div>`}

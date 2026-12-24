@@ -4,10 +4,10 @@ import { keepAsDemol, newPh } from './phase';
 import { faces, labelPt, polyArea, segDist, union } from './geom';
 import { onWall, opens } from './openings';
 import { commit, del, put, toast } from './save';
-import { C, S, fromPoly, inRoom, r3, rArea, roomsOf, rpts, uid } from './state';
-import { wallsOf } from './walls';
+import { C, S, axSides, fromPoly, isPoly, inRoom, r3, rArea, roomsOf, rpts, uid } from './state';
+import { moveSide, wallsOf } from './walls';
 import { freezeShell, pruneShell, roomPts } from './shell';
-import { shellOf, bridges } from './thick';
+import { shellOf, bridges, netDims, netPts, rang } from './thick';
 import { newCond } from './suppose';
 
 /** Pièces du même niveau qui touchent celle-ci par un côté (fusion possible). */
@@ -48,7 +48,7 @@ export function autoRooms(lid) {
     if (parts.length < 2 || parts.some(P => polyArea(P) < .8) || !parts.some(onWall)) continue;
     parts.sort((p, q) => polyArea(q) - polyArea(p));
     put('rooms', { ...r, ...fromPoly(parts[0]) });
-    for (const P of parts.slice(1)) { put('rooms', { id: uid('r'), lvl: lid, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', cond: r.cond || 'renover', ...(r.sup ? { sup: 1 } : {}), notes: '', floor: '', ph: r.ph, ...fromPoly(P) }); made++ }
+    for (const P of parts.slice(1)) { put('rooms', { id: uid('r'), lvl: lid, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', cond: r.cond || 'renover', ...(r.sup ? { sup: 1 } : {}), ...(r.rk ? { rk: r.rk } : {}), notes: '', floor: '', ph: r.ph, ...fromPoly(P) }); made++ }
   }
   for (const P of F) {
     if (polyArea(P) < .8) continue; // un placard de moins de 0,8 m² ne devient pas une pièce
@@ -57,7 +57,7 @@ export function autoRooms(lid) {
     const [x, y] = labelPt(P);
     if (roomsOf(lid).some(r => inRoom(r, x, y))) continue;
     const id = uid('r');
-    put('rooms', { id, lvl: lid, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', ...newCond(), ph: newPh(), notes: '', floor: '', ...fromPoly(P) });
+    put('rooms', { id, lvl: lid, rk: rang(lid), n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', ...newCond(), ph: newPh(), notes: '', floor: '', ...fromPoly(P) });
     made++;
   }
   return made;
@@ -98,12 +98,25 @@ export function orphanOps(lid, gone) {
   const onSh = o => SH.some(P => P.some((a, i) => segDist([o.x, o.y], a, P[(i + 1) % P.length]) < .03)) || W.some(w => segDist([o.x, o.y], w.a, w.b) < .05);
   return opens(lid).filter(o => gone.some(id => C.rooms[id] && onWall(o, C.rooms[id])) && !left.some(r => onWall(o, r)) && !onSh(o));
 }
+/** La voisine partie, le mur commun ne se prend plus sur la pièce qui reste : son côté recule d'autant, elle garde sa mesure (T2). */
+function holdDims(was) {
+  for (const [q0, n0] of was) for (const [k, dir] of [['w', 'v'], ['d', 'h']]) {
+    const q = C.rooms[q0.id], e = r3(netDims(q)[k] - n0[k]); if (e < .005 || q[k] - e < .3) continue;
+    const i = k === 'w' ? 0 : 1, nw = netPts(q).map(p => p[i]);
+    // le côté où la face du mur touche maintenant le bord de la pièce
+    const s = axSides(q).filter(x => x.dir === dir && !roomsOf(q.lvl).some(o => o.id !== q.id && o.type !== 'exterieur' && axSides(o).some(y => y.dir === dir && y.n === -x.n && Math.abs(y.line - x.line) < .005 && Math.min(y.a1, x.a1) - Math.max(y.a0, x.a0) > .02)) && Math.min(...nw.map(v => Math.abs(v - x.line))) < .002 && was.touch(q0, x))[0]; if (!s) continue;
+    const v = { lvl: q.lvl, a: dir === 'v' ? [s.line, s.a0] : [s.a0, s.line], b: dir === 'v' ? [s.line, s.a1] : [s.a1, s.line] }, sg = dir === 'v' ? -1 : 1, m = moveSide(v, sg * s.n * e);
+    if (!m.err) { for (const c of ['rooms', 'walls', 'openings', 'items']) for (const o of m[c]) put(c, o); if (m.shell) put('levels', { ...C.levels[q.lvl], shell: m.shell }) }
+  }
+}
 /** Supprime une pièce et les murs tracés qui l'entouraient (ceux partagés avec une voisine restent, raccourcis s'il le faut). */
 export function delRoom(id) {
   const r = C.rooms[id]; if (!r) return;
   const { gone, cut } = wallCuts(r), n = gone.filter(g => !cut.some(c => c.id === g.id)).length;
   S.sel = null; S.v = { k: 'home' };
   if (keepAsDemol(r)) { commit('Pièce à démolir (en jaune)', () => put('rooms', { ...r, ph: 'demol' })); return }
+  const was = roomsOf(r.lvl).filter(q => q.id !== id && q.rk != null && !isPoly(q) && q.type !== 'exterieur').map(q => [q, netDims(q)]);
+  was.touch = (q, x) => axSides(r).some(y => y.dir === x.dir && y.n === -x.n && Math.abs(y.line - x.line) < .005 && Math.min(y.a1, x.a1) - Math.max(y.a0, x.a0) > .02); // côté qu'elle partageait avec la pièce supprimée
   commit((n > 0 ? `Pièce et ${n > 1 ? n + ' murs' : 'son mur'} supprimés` : 'Pièce supprimée') + (cut.length ? ' · murs voisins raccourcis' : ''), () => {
     const at = roomPts([id]);
     freezeShell(r.lvl, [id]); // la façade reste où elle est (sauf pour la dernière pièce du niveau)
@@ -113,5 +126,6 @@ export function delRoom(id) {
     const used = new Set();
     for (const w of cut) { const nid = used.has(w.id) ? uid('w') : w.id; used.add(w.id); put('walls', { ...w, id: nid }) }
     pruneShell(r.lvl, at); // une pièce isolée part avec sa façade
+    holdDims(was);
   });
 }

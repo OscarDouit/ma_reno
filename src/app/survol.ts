@@ -32,7 +32,7 @@ function aim(t, p, u) {
   const s = sideAt(S.lvl, p, u);
   // façade : le contour suit la bande dessinée, décalée vers l'extérieur
   const F = s?.out && wallModel(S.lvl).fac.find((f) => !f.w && Math.hypot(f.a[0] - s.a[0], f.a[1] - s.a[1], f.b[0] - s.b[0], f.b[1] - s.b[1]) < .01);
-  if (s) return S.v.k === 'side' && S.v.a + '' === s.a + '' && S.v.b + '' === s.b + '' ? null : ['s' + s.a + s.b, `<polygon points="${F ? F.q.map((q) => q.join(',')).join(' ') : band(s.a, s.b, s.t + 5 * u)}" ${at}/>`];
+  if (s) return S.v.k === 'side' && S.v.a + '' === s.a + '' && S.v.b + '' === s.b + '' ? null : ['s' + s.a + s.b, `<polygon points="${F ? F.q.map((q) => q.join(',')).join(' ') : band(...(s.sh ? [s.a, s.b].map((q) => [q[0] + s.sh[0], q[1] + s.sh[1]]) : [s.a, s.b]), s.t + 5 * u)}" ${at}/>`];
   const r = C.rooms[t.closest('[data-room]')?.dataset.room];
   return r && !(S.v.k === 'room' && S.sel === r.id) ? ['r' + r.id, shapeSvg(r, at)] : null;
 }

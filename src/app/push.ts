@@ -4,12 +4,14 @@
    suivent aussi ; leurs propres mesures ne changent jamais. Un espace libre se remplit d'abord : la pièce suivante n'est
    poussée que de ce qui dépasse. Une pièce qu'une autre retient reste à sa place : le vide qui s'ouvre est annoncé.
    Suivent dans la même annulation : murs tracés, portes, fenêtres, poutres, escaliers, prises, appareils et façades. */
-import { C, axSides, inRoom, isPoly, mm, r3, uid } from './state';
+import { C, roomsOf, axSides, inRoom, isPoly, mm, r3, uid } from './state';
 import { followOpens } from './follow';
 import { commit, put } from './save';
 import { coexist, overlaps } from './overlap';
 import { wallSide } from './openings';
 import { inPoly, simplify } from './geom';
+import { fitNet, netDims } from './thick';
+import { wallsOf } from './walls';
 
 const E = .02;
 const sum = (o, i, s) => (i ? { ...o, y: r3(o.y + s) } : { ...o, x: r3(o.x + s) });
@@ -126,15 +128,22 @@ export function pushTxt({ moved: L, M, apart: A }) {
   const n = L.length, s = n === 1 ? ` · ${L[0].n} se décale de ${mm(M[L[0].id])}, ses mesures ne changent pas` : n ? ` · ${n} pièces se décalent, leurs mesures ne changent pas` : '';
   return s + (A.length ? ` · un vide s'ouvre entre ${A[0][0]} et ${A[0][1]}` : '');
 }
-/** La mesure k de la pièce r vaut maintenant v. */
-export function push(r, k, v) { const P = pushPlan(r, k, v); commit('Pièce modifiée' + pushTxt(P), () => putPush(P), { label: 'Pièce modifiée' }); }
+/** Même chose, v étant la mesure entre les murs, celle qu'on lit et qu'on tape (T2) ; pushPlan compte d'un côté de pièce à l'autre. */
+export function pushNet(r, k, v) {
+  let t = r3(r[k] + v - netDims(r)[k]), P;
+  const now = (c, L) => L.map((q) => P[c].find((z) => z.id === q.id) || q);
+  for (let n = 0; n < 3; n++) { P = pushPlan(r, k, t); const e = r3(v - netDims(P.r1, now('rooms', roomsOf(r.lvl)), now('walls', wallsOf(r.lvl)))[k]); if (!e) break; t = r3(t + e); }
+  return P;
+}
+/** La mesure k de la pièce r, entre ses murs, vaut maintenant v. */
+export function push(r, k, v) { const P = pushNet(r, k, v); commit('Pièce modifiée' + pushTxt(P), () => putPush(P), { label: 'Pièce modifiée' }); }
 /** Mesure tapée juste après le tracé (T7) : le côté collé à une voisine reste en place, la pièce grandit de l'autre côté. */
 export function fit(r, k, v) {
   const i = k === 'w' ? 0 : 1, dir = i ? 'h' : 'v', s0 = i ? r.y : r.x, lo = i ? r.x : r.y, hi = lo + (i ? r.w : r.d);
   const glued = (line, n) => Object.values(C.rooms).some((q) => q.lvl === r.lvl && q.id !== r.id && coexist(q, r) && axSides(q).some((s) => s.dir === dir && s.n === n && Math.abs(s.line - line) < E && Math.min(s.a1, hi) - Math.max(s.a0, lo) > E));
   if (glued(s0 + r[k], 1) && !glued(s0, -1)) {
-    const n = { ...r, [k]: v, [i ? 'y' : 'x']: r3(s0 + r[k] - v) };
+    const at = (a) => ({ ...r, [k]: a, [i ? 'y' : 'x']: r3(s0 + r[k] - a) }), n = i ? fitNet(null, v, (a, b) => at(b)) : fitNet(v, null, at);
     if (!overlaps(n).length) { commit('', () => put('rooms', n), { label: 'Pièce redimensionnée' }); return; }
   }
-  const P = pushPlan(r, k, v), t = pushTxt(P); commit(t && 'Pièce redimensionnée' + t, () => putPush(P), { label: 'Pièce redimensionnée' });
+  const P = pushNet(r, k, v), t = pushTxt(P); commit(t && 'Pièce redimensionnée' + t, () => putPush(P), { label: 'Pièce redimensionnée' });
 }

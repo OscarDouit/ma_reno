@@ -4,6 +4,7 @@
 import { C, S, esc, isPoly, m2, r3, rpts, roomsOf, toU, unit } from './state';
 import { TYPES } from './ref';
 import { area } from './derive';
+import { netDims } from './thick';
 import { commit, put, toast, undo } from './save';
 import { ROOM_LEN, askLen } from './saisie';
 import { steps } from './steps';
@@ -29,7 +30,8 @@ export function askRoom(id, dims = false) {
   const p = document.createElement('div');
   p.id = 'rqpop'; p.className = 'rqpop rqbar'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-labelledby', 'rq-t');
   const pill = (k) => `<button type="button" class="rqp" data-rq="${k}" style="--c:${TYPES[k].c}"><i aria-hidden="true"></i>${esc(TYPES[k].n)}</button>`;
-  const num = (k, n) => `<label>${n}<span class="uin"><input class="f" data-rqd="${k}" inputmode="decimal" autocomplete="off" value="${toU(r[k])}"><i>${unit()}</i></span></label>`;
+  const N = isPoly(r) ? null : netDims(r); // entre les murs : ce que donne le mètre
+  const num = (k, n) => `<label>${n}<span class="uin"><input class="f" data-rqd="${k}" inputmode="decimal" autocomplete="off" value="${toU(N[k])}"><i>${unit()}</i></span></label>`;
   p.innerHTML = `<div class="rqtop"><h3 id="rq-t">Quelle pièce est-ce ?</h3><p class="rqok">✓ ${first ? 'Première pièce tracée' : 'Pièce tracée'} · <span data-rqm>${m2(area(r))}</span></p>
    ${isPoly(r) ? '' : `<div class="rqd">${num('w', 'Largeur')}<span aria-hidden="true">×</span>${num('d', 'Profondeur')}</div>`}</div>
    <div class="rqps">${MAIN.map(pill).join('')}<button type="button" class="rqp" data-rqmore aria-expanded="false"><i aria-hidden="true" style="--c:#dcdcdc"></i>Autre…</button></div>
@@ -53,11 +55,11 @@ export function askRoom(id, dims = false) {
   // mesures : appliquées en quittant le champ ; Entrée passe à la suivante, puis au type
   p.addEventListener('change', (e) => {
     const el = e.target, k = el.dataset.rqd, q = C.rooms[cur]; if (!k || !q) return;
-    const v = askLen(el, ...ROOM_LEN[k]); if (v === null || Math.abs(v - q[k]) < 5e-4) return;
+    const v = askLen(el, ...ROOM_LEN[k]); if (v === null || Math.abs(v - netDims(q)[k]) < 5e-4) return;
     import('./push').then((m) => {
       // la barre a pu se fermer entre-temps (Entrée, Entrée) : la mesure s'applique quand même
       if (!C.rooms[q.id]) return; m.fit(C.rooms[q.id], k, r3(v)); if (!p.isConnected) return;
-      p.querySelector('[data-rqm]').textContent = m2(area(C.rooms[q.id])); p.querySelectorAll('[data-rqd]').forEach((x) => { if (x !== document.activeElement) x.value = toU(C.rooms[q.id][x.dataset.rqd]); x.defaultValue = toU(C.rooms[q.id][x.dataset.rqd]); }); place(p, C.rooms[q.id]);
+      p.querySelector('[data-rqm]').textContent = m2(area(C.rooms[q.id])); const M = netDims(C.rooms[q.id]); p.querySelectorAll('[data-rqd]').forEach((x) => { const t = toU(M[x.dataset.rqd]); if (x !== document.activeElement) x.value = t; x.defaultValue = t; }); place(p, C.rooms[q.id]);
     }).catch(() => toast('Mesure non enregistrée : vérifiez la connexion, puis retapez-la', false));
   });
   p.addEventListener('keydown', (e) => {

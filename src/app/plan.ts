@@ -5,7 +5,7 @@ import { show } from './display';
 import { newPh, phaseSvg } from './phase';
 import { assetSrc } from '../platform/platform';
 import { area } from './derive';
-import { bodySvg, opBand, wallModel } from './thick';
+import { bodySvg, keepDims, netDims, opBand, rang, wallModel } from './thick';
 import { iDragEnd, iDragMove, iDragStart, itemsSvg, placeItem, hoverItem, stairGhost } from './items';
 import { structClick, structGhost, structHover } from './struct';
 import { checkSvg, newClash, openRule, whyNot } from './rules';
@@ -168,7 +168,7 @@ export function drawPlan(){
   const[lx,ly]=rlabel(r),lw=isPoly(r)?rroom(r)*2:r.w,ld=isPoly(r)?rroom(r)*2:r.d;
   if(!show('noms')||(phoneFocus()&&r.id!==S.v.id)){}else if(r.n){const f=Math.max(9*u,Math.min(fs,lw/Math.max(4,r.n.length*.62),ld/3.2));
   o+=`<text x="${lx}" y="${ly-f*.15}" text-anchor="middle" font-size="${f}" font-weight="700" fill="#16171b" pointer-events="none">${esc(r.n)}</text><text x="${lx}" y="${ly+f*1.05}" text-anchor="middle" font-size="${f*.82}" fill="#16171b" fill-opacity=".7" pointer-events="none">${m2(area(r))}${r.plaf?' · rampants':''}</text>`}
-  else if(r.w>0)o+=`<text x="${r.x+r.w/2}" y="${r.y+r.d/2+5*u}" text-anchor="middle" font-size="${14*u}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(r.w)} × ${mm(r.d)}</text>`;
+  else if(r.w>0){const N=r.w>.3&&r.d>.3?netDims(r,rs):r;o+=`<text x="${r.x+r.w/2}" y="${r.y+r.d/2+5*u}" text-anchor="middle" font-size="${14*u}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(N.w)} × ${mm(N.d)}</text>`}
   o+='</g>';
  }
  // murs dans leur épaisseur réelle : façades vers l'extérieur, murs intérieurs centrés
@@ -193,8 +193,8 @@ export function drawPlan(){
  if(s&&S.tool==='select'&&S.layer!=='elec'&&isPoly(s))o+=shapeSvg(s,`fill="none" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"`);
  if(s&&S.tool==='select'&&S.layer!=='elec'&&!isPoly(s)){
   o+=`<rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.d}" fill="none" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"/>`;
-  const ft=13*u;
-  o+=`<text x="${s.x+s.w/2}" y="${s.y-9*u}" text-anchor="middle" font-size="${ft}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(s.w)}</text><text transform="translate(${s.x-9*u} ${s.y+s.d/2}) rotate(-90)" text-anchor="middle" font-size="${ft}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(s.d)}</text>`;
+  const ft=13*u,N=s.type==='exterieur'?s:netDims(s,rs); // entre les murs (T2)
+  o+=`<text x="${s.x+s.w/2}" y="${s.y-9*u}" text-anchor="middle" font-size="${ft}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(N.w)}</text><text transform="translate(${s.x-9*u} ${s.y+s.d/2}) rotate(-90)" text-anchor="middle" font-size="${ft}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(N.d)}</text>`;
   const hs=12*u,H=[['nw',s.x,s.y],['n',s.x+s.w/2,s.y],['ne',s.x+s.w,s.y],['e',s.x+s.w,s.y+s.d/2],['se',s.x+s.w,s.y+s.d],['s',s.x+s.w/2,s.y+s.d],['sw',s.x,s.y+s.d],['w',s.x,s.y+s.d/2]];
   const cu={nw:'nwse',se:'nwse',ne:'nesw',sw:'nesw',n:'ns',s:'ns',e:'ew',w:'ew'};
   if(!S.phone&&!S.ro)o+=H.map(([k,x,y])=>`<g data-h="${k}" style="cursor:${cu[k]}-resize"><circle cx="${x}" cy="${y}" r="${hs*1.7}" fill="transparent"/><rect x="${x-hs/2}" y="${y-hs/2}" width="${hs}" height="${hs}" fill="#fff" stroke="var(--acc)" stroke-width="${2.5*u}"/></g>`).join('');
@@ -252,11 +252,11 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=nu
  if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(S.phone&&!d.moved){Z.free=false;S.sel=d.tap&&C.rooms[d.tap]?d.tap:null;S.v=S.sel?{k:'proom',id:S.sel}:{k:'home'};sheet();drawPlan();return}if(d.keep){drawPlan();toolsUI();return}if(!d.moved&&(S.sel||S.selD||S.selW||S.v.k==='item'||S.v.k==='side')){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
  if(d.mode==='dmove'){const q=C[DC()][d.id];if(q&&d.moved&&(d.r.x!==d.o.x||d.r.y!==d.o.y))commit('Équipement déplacé',()=>put(DC(),{...q,x:d.r.x,y:d.r.y,wd:d.r.wd}));else drawPlan();return}
  if(d.mode==='new'){d.r.w=r3(d.r.w);d.r.d=r3(d.r.d);if(d.r.w>=.5&&d.r.d>=.5){
-   const make=r=>{const n=roomsOf(S.lvl).length+1,id=uid('r');const R={...r,id,n:'Pièce '+n,type:'autre',...newCond(),notes:'',floor:'',ph:newPh()};
+   const make=r=>{const n=roomsOf(S.lvl).length+1,id=uid('r');const R={...r,id,rk:rang(S.lvl),n:'Pièce '+n,type:'autre',...newCond(),notes:'',floor:'',ph:newPh()};
     S.sel=id;S.v={k:'room',id};held(()=>commit('',()=>put('rooms',R)));askRoom(id,!d.doigt)};
    const r={...d.r,ph:newPh()};delete r.id;
    if(overlaps({...r,id:'_new'}).length){V.ovPend={...r,id:'_new'};askOverlap({...r,id:'_new'},q=>{V.ovPend=null;const z={...q};delete z.id;make(z)},()=>{V.ovPend=null;drawPlan()});drawPlan()}else make(r)}else if(d.r.w<.05&&d.r.d<.05&&d.cible&&C.rooms[d.cible]){S.tool='select';S.sel=d.cible;S.v={k:'room',id:d.cible};toolsUI();sheet();drawPlan()/* un simple clic choisit la pièce (T9) */}else{drawPlan();if(d.r.w<.05&&d.r.d<.05)toast('Pour tracer une pièce, glissez d\'un angle à l\'autre. Entrée : taper ses dimensions',false);else toast(`Trop petit pour une pièce : glissez sur au moins ${toU(.5)} ${unit()} de chaque côté`,false)}}
- else{const ch=['x','y','w','d'].some(k=>d.r[k]!==d.o[k]);if(ch&&C.rooms[d.id]){const r={...C.rooms[d.id],x:d.r.x,y:d.r.y,w:d.r.w,d:d.r.d},ask=!r.okOver&&overlaps(r).length>0;{const n='Pièce déplacée',f=followOpens(C.rooms[d.id],r);if(ask)d.f={r0:C.rooms[d.id],all:{...C.openings}};commit(ask?'':n+followTxt(f),()=>{putWalls(C.rooms[d.id],r);put('rooms',r);f.ops.forEach(o=>put('openings',o))},{label:n})}if(ask)askMoved(r,d.f)}else renderAll()}}
+ else{const ch=['x','y','w','d'].some(k=>d.r[k]!==d.o[k]);if(ch&&C.rooms[d.id]){const r1={...C.rooms[d.id],x:d.r.x,y:d.r.y,w:d.r.w,d:d.r.d},r=ch&&d.r.w===d.o.w&&d.r.d===d.o.d?keepDims(C.rooms[d.id],r1):r1,ask=!r.okOver&&overlaps(r).length>0;{const n='Pièce déplacée',f=followOpens(C.rooms[d.id],r);if(ask)d.f={r0:C.rooms[d.id],all:{...C.openings}};commit(ask?'':n+followTxt(f),()=>{putWalls(C.rooms[d.id],r);put('rooms',r);f.ops.forEach(o=>put('openings',o))},{label:n})}if(ask)askMoved(r,d.f)}else renderAll()}}
 /** Le doigt est-il sur l'élément déjà sélectionné (ou sur une de ses poignées) ? Même ordre de priorité que `press`. */
 function isHeld(e,p){const t=e.target,on=(sel,k,id)=>{const x=t.closest(sel);return x&&x.dataset[k]===id};
  if(S.mpick)return false;if(t.closest('[data-h],[data-ih],[data-wh]'))return true;
@@ -323,7 +323,7 @@ function press(e){
  if(S.v.k==='side'){S.v={k:'home'};sheet()}
  if(S.tool==='cal'){S.cal=S.cal.length>=2?[p]:[...S.cal,p];drawPlan();sheet();if(S.cal.length===2)setTimeout(()=>{const i=$('#cal-d');if(i)i.focus()},60);return}
  if(S.tool==='bg'){const B=curBg();if(!B)return;V.drag={mode:'bg',id:'_bg',o:{x:B.x,y:B.y},r:{x:B.x,y:B.y},p}}
- else if(S.tool==='draw'){const[x,y]=corner(p,edges());V.drag={mode:'new',doigt:e.pointerType!=='mouse',cible:g&&g.dataset.room,id:'_new',sx:x,sy:y,r:{id:'_new',lvl:S.lvl,n:'',type:'autre',x,y,w:0,d:0}}}
+ else if(S.tool==='draw'){const[x,y]=corner(p,edges());V.drag={mode:'new',doigt:e.pointerType!=='mouse',cible:g&&g.dataset.room,id:'_new',sx:x,sy:y,r:{id:'_new',lvl:S.lvl,rk:rang(S.lvl),n:'',type:'autre',x,y,w:0,d:0}}}
  else if(h&&S.sel&&C.rooms[S.sel]){V.drag={...gripStart(C.rooms[S.sel],h.dataset.h,p),c:{x:e.clientX,y:e.clientY}}}
  // glisser une pièce la déplace, choisie ou non, comme un mur ou une porte (audit passe 6, T9) ; le cadre de sélection part du vide, ou d'une pièce avec Maj ou « Plusieurs »
  else if(g){const id=g.dataset.room;if(S.sel!==id||S.v.k!=='room'){S.sel=id;S.v={k:'room',id};sheet()}const r=C.rooms[id];V.drag={mode:'move',id,o:{...r},r:{...r},p}}

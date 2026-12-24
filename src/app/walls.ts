@@ -140,8 +140,8 @@ function turnCap(p, from) {
 /** Point posé dans l'épaisseur d'un mur, ramené sur son trait ; sinon null. */
 function bandAt(P) {
   const m = wallModel(S.lvl);
-  for (const s of [...m.fac, ...m.inner, ...wallsOf(S.lvl).filter(w => !m.onFac.has(w.id)).map(w => ({ a: w.a, b: w.b, t: +w.t || .07 }))]) {
-    const q = proj(P, s.a, s.b), d = Math.hypot(P[0] - q[0], P[1] - q[1]);
+  for (const s of [...m.fac, ...m.inner, ...wallsOf(S.lvl).filter(w => !m.onFac.has(w.id)).map(w => ({ a: w.a, b: w.b, t: +w.t || .07, sh: m.free.get(w.id) }))]) {
+    const q = proj(P, s.a, s.b), [x, y] = s.sh || [0, 0], d = Math.hypot(P[0] - q[0] - x, P[1] - q[1] - y);
     if (s.m ? d < s.o1 && (P[0] - q[0]) * s.m[0] + (P[1] - q[1]) * s.m[1] >= 0 : d < s.t / 2) return q;
   }
   return null;
@@ -273,18 +273,19 @@ export function sideAt(lid, p, u) {
     const d = Math.abs(o - (s.o0 + s.o1) / 2); if (d < bd) { bd = d; best = { a: s.a, b: s.b, out: 1, t: s.o1 - s.o0 } }
   }
   for (const s of m.inner) {
-    const d = segD(P, s.a, s.b); if (d > s.t / 2 + tol || d >= bd) continue;
-    bd = d; best = { a: s.a, b: s.b, out: 0, t: s.t };
+    const [x, y] = s.sh || [0, 0], d = segD([P[0] - x, P[1] - y], s.a, s.b); if (d > s.t / 2 + tol || d >= bd) continue;
+    bd = d; best = { a: s.a, b: s.b, out: 0, t: s.t, sh: s.sh };
   }
   if (!best) return null;
   // pièces bordées par ce côté
   const rids = [...new Set(m.all.filter(x => x.out === !!best.out && segD([(x.a[0] + x.b[0]) / 2, (x.a[1] + x.b[1]) / 2], best.a, best.b) < .01 && Math.abs(crs2(x.u, best)) < .02).map(x => x.rid).filter(Boolean))];
-  return { k: 'side', lvl: lid, a: best.a.map(r3), b: best.b.map(r3), out: best.out, t: r3(best.t), rids };
+  return { k: 'side', lvl: lid, a: best.a.map(r3), b: best.b.map(r3), out: best.out, t: r3(best.t), rids, ...(best.sh ? { sh: best.sh } : {}) };
 }
 function crs2(u, s) { const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) || 1; return u[0] * (s.b[1] - s.a[1]) / L - u[1] * (s.b[0] - s.a[0]) / L }
 /** Surbrillance du côté sélectionné. */
 export function sideSvg(lid, u) {
-  const v = S.v; if (v.k !== 'side' || v.lvl !== lid) return '';
+  let v = S.v; if (v.k !== 'side' || v.lvl !== lid) return '';
+  if (v.sh) v = { ...v, a: [v.a[0] + v.sh[0], v.a[1] + v.sh[1]], b: [v.b[0] + v.sh[0], v.b[1] + v.sh[1]] }; // là où le mur se voit
   if (V.drag && V.drag.mode === 'side' && V.drag.off) {
     const L = wlen(v), n = [-(v.b[1] - v.a[1]) / L, (v.b[0] - v.a[0]) / L], f = V.drag.off, A = [v.a[0] + n[0] * f, v.a[1] + n[1] * f], B = [v.b[0] + n[0] * f, v.b[1] + n[1] * f], c = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], col = V.drag.bad ? '#d8322a' : 'var(--acc)';
     return `<g pointer-events="none"><line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="${col}" stroke-opacity=".7" stroke-width="${Math.max(v.t, 2 * u) + 5 * u}"/><text x="${c[0]}" y="${c[1]}" dy="${-12 * u}" text-anchor="middle" font-size="${13 * u}" font-weight="800" fill="${col}" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke">${f > 0 ? '+' : '−'}${cm(Math.abs(f))}</text></g>`;
@@ -468,7 +469,7 @@ function sideToWall(v, k, t, ph) {
 export function wallSide(w) {
   const m = wallModel(w.lvl), S0 = m.all.filter(s => s.w && s.w.id === w.id); if (!S0.length) return null;
   const on = S0.reduce((a, s) => a + Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), 0); if (on < .5 * wlen(w)) return null;
-  return { k: 'side', lvl: w.lvl, a: w.a, b: w.b, out: S0.some(s => s.out) ? 1 : 0, t: +w.t || WT[w.k].t, rids: [...new Set(S0.map(s => s.rid))], wid: w.id };
+  return { k: 'side', lvl: w.lvl, a: w.a, b: w.b, out: S0.some(s => s.out) ? 1 : 0, t: +w.t || WT[w.k].t, rids: [...new Set(S0.map(s => s.rid))], wid: w.id, ...(m.free.has(w.id) ? { sh: m.free.get(w.id) } : {}) };
 }
 export function delWall(id) { const w = C.walls[id]; S.selW = null; S.v = { k: 'home' }; if (w && keepAsDemol(w)) { commit('Mur à démolir (en jaune)', () => put('walls', { ...w, ph: 'demol' })); return } commit('Mur supprimé', () => del('walls', id)) }
 

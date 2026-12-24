@@ -20,7 +20,7 @@ import { atticH, underRoof } from './roof';
 import { mergeable } from './rooms';
 import { overlaps, snapOut } from './overlap';
 import { champTip, tip } from './gloss';
-import { shellOf, thick } from './thick';
+import { netDims, shellOf, thick } from './thick';
 import { emptyLoops, loopNear } from './shell';
 import { clearGuides, dimGeo, dimsOf, dropLastGuide, guidesOf } from './guides';
 import { groupes } from './menu-groupe';
@@ -62,7 +62,7 @@ function mesurer() {
     + (n && !S.ro && !V.mt ? groupe(`${n} repère${n > 1 ? 's' : ''}`, li('data-gundo', logo('retirer'), 'Retirer le dernier') + li('data-gclear', logo('effacer'), 'Tout effacer')) : '') };
 }
 const modeles = (t, cur, attr) => Object.entries(OK).filter(([, x]) => x.t === t).map(([k, x]) => li(`${attr}="${k}"`, logo(k), esc(x.n), cur === k)).join('');
-const cotesDe = (r) => `<div class="fg fm-f">${champ('Largeur', `min="${toU(.5)}" data-rf="w" aria-label="Largeur"`, toU(r.w))}${champ('Profondeur', `min="${toU(.5)}" data-rf="d" aria-label="Profondeur"`, toU(r.d))}</div>`;
+const cotesDe = (r) => `<div class="fg fm-f">${champ('Largeur', `min="${toU(.5)}" data-rf="w" aria-label="Largeur"`, toU(netDims(r).w))}${champ('Profondeur', `min="${toU(.5)}" data-rf="d" aria-label="Profondeur"`, toU(netDims(r).d))}</div>`;
 const nomDe = (r) => `<label class="fm-nom">Nom<input class="f" id="r-n" data-rf="n" value="${esc(r.n)}" aria-label="Nom de la pièce"></label>`;
 const poserDe = (r) => r.type === 'exterieur' ? '' : plier('poser', logo('porte'), 'Porte ou fenêtre', li('data-picktool="door"', logo('porte'), 'Poser une porte') + li('data-picktool="win"', logo('fenetre'), 'Poser une fenêtre') + li('data-kbpose="door"', logo('porteDim'), 'Porte par dimensions') + li('data-kbpose="win"', logo('fenetreDim'), 'Fenêtre par dimensions'));
 function outil() {

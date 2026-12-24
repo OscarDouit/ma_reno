@@ -5,7 +5,7 @@ import { PH_O, Q_O, inState, newPh, opPh, phRow, wPh } from './phase';
 import { back } from './panels';
 import { commit, put, toast } from './save';
 import { box, mat, rbox } from './scene3d';
-import { netPts } from './thick';
+import { netPts, netSide } from './thick';
 import { inPoly } from './geom';
 import { $, C, S, axSides, esc, lvlName, r3, roomsOf, uid } from './state';
 import { V } from './vars';
@@ -52,7 +52,7 @@ export const opens=lid=>Object.values(C.openings).filter(o=>o.lvl===lid&&inState
 // mur le plus proche d'un point : bords des pièces (hors terrasses)
 export function nearWall(p,w,lid=S.lvl,thr){thr=thr||Math.max(.35,18*V.vbP[2]/Math.max(1,$('#stage').clientWidth));let best=null;
  for(const r of roomsOf(lid)){if(r.type==='exterieur')continue;
-  for(const{dir,line,a0,a1}of axSides(r)){
+  for(const z of axSides(r)){const{dir,line}=z,{a0,a1}=netSide(r,z);
    const al=dir==='h'?p.x:p.y,pe=dir==='h'?p.y:p.x;if(al<a0-.05||al>a1+.05)continue;const dd=Math.abs(pe-line);
    if(dd<thr&&(!best||dd<best.dd))best={dd,dir,line,a0,a1,al,side:pe<line?-1:1}}}
  // murs tracés trait par trait (seulement les horizontaux et verticaux)
@@ -123,7 +123,7 @@ export function opGeo(o,rid){const rs=roomsOf(o.lvl).filter(r=>r.type!=='exterie
  const h=o.dir==='h',side=o.side||1;
  const r=rs.find(x=>x.id===rid)||rs.find(x=>wallSide(o,x).n===side)||rs[0],sd=wallSide(o,r);
  const fr=h?[0,-sd.n]:[-sd.n,0],left=[fr[1],-fr[0]],sg=-(h?left[0]:left[1]);
- const a0=sd.a0,a1=sd.a1,c=h?o.x:o.y,w=+o.w||.8;
+ const{a0,a1}=netSide(r,sd),c=h?o.x:o.y,w=+o.w||.8;
  const dL=r3(sg>0?(c-w/2)-a0:a1-(c+w/2)),dR=r3(sg>0?a1-(c+w/2):(c-w/2)-a0);
  return{r,rooms:rs,a0,a1,c,w,sg,dL,dR,other:rs.find(x=>x.id!==r.id)}}
 export function setDist(o,g,which,v){const w=g.w;let c;
