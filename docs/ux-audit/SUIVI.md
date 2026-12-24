@@ -193,19 +193,19 @@ Audit de la navigation (24 décembre 2026, commit audité c525b8d). Ordinateur 6
 
 | N | Constat | Gravité | Effort | Étape | Statut |
 |---|---|---|---|---|---|
-| NO1 | Le plan de toiture ne se quitte qu'au second clic | Important | S | 1 | à faire |
-| NO2 | « Plans en PDF » et « Raccourcis » du menu ⋯ peuvent rester sans effet | Important | S | 1 | à faire |
-| NO3 | « Situer la maison » ne ramène jamais au Dossier | Important | S | 1 | à faire |
+| NO1 | Le plan de toiture ne se quitte qu'au second clic | Important | S | 1 | fait (74f738a) : un clic sur un niveau ou Échap quitte la toiture |
+| NO2 | « Plans en PDF » et « Raccourcis » du menu ⋯ peuvent rester sans effet | Important | S | 1 | fait (74f738a) : les deux commandes marchent depuis tous les écrans ; la touche « ? » ouvre les raccourcis |
+| NO3 | « Situer la maison » ne ramène jamais au Dossier | Important | S | 1 | fait (74f738a) : retour à la même étape du Dossier, à la même hauteur, aussi depuis la toiture |
 | NO4 | « Précédent » et le rechargement ne connaissent que les onglets et les tâches | Important | M | 2 | à faire |
-| NO5 | « Continuer » ne continue pas : toujours le plan du rez-de-chaussée | Important | S | 1 | à faire |
-| NO6 | Première session : recharger fait sortir de la maison | Important | S | 1 | à faire |
+| NO5 | « Continuer » ne continue pas : toujours le plan du rez-de-chaussée | Important | S | 1 | fait (912e30e) : « Continuer » rouvre l'onglet, le niveau et la fiche ; reste : un résumé après quelques jours d'absence (avec NO8) |
+| NO6 | Première session : recharger fait sortir de la maison | Important | S | 1 | fait (912e30e) : recharger garde la maison ; l'onglet revient, pas encore le niveau ni la fiche (NO4) |
 | NO7 | Le plan et les travaux s'ignorent | Important | M | 3 | à faire |
 | NO8 | Le tableau de bord du chantier est caché dans « Maison 3D » | Important | M | 3 | à faire |
-| NO9 | Le guide du débutant disparaît au moment où il sert | Important | S | 1 | à faire |
+| NO9 | Le guide du débutant disparaît au moment où il sert | Important | S | 1 | fait (f779988) : la prochaine étape reste en haut du panneau jusqu'à la première tâche |
 | NO10 | Le retour et les onglets font perdre la hauteur de lecture | Confort | S | 2 | à faire |
 | NO11 | Le niveau choisi ne suit pas entre le plan et la 3D | Confort | S | 2 | à faire |
 | NO12 | Sortie de l'exemple : « Créer ma maison » ramène à la case départ | Confort | S | 2 | à faire |
-| NO13 | Fiche tâche : niveaux et « Supprimer » hors de la colonne | Confort | S | 1 | à faire |
+| NO13 | Fiche tâche : niveaux et « Supprimer » hors de la colonne | Confort | S | 1 | fait (bc800a2) : alignés sur la colonne |
 | NO14 | Recliquer sur « Plan » ne ramène pas à la vue d'ensemble | Confort | S | 2 | à faire |
 | NO15 | Aller partout au clavier (complète Q78) | Excellence | M | 4 | à faire |
 | NT1 | « Afficher la version complète » ne permet plus de revenir au mode téléphone | Important | S | 1 | fait (48817a2) : « Revenir au mode téléphone » dans le menu ⋯ et en haut du panneau |
