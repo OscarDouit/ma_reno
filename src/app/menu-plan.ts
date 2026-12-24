@@ -287,7 +287,7 @@ export function placer(meme = false) {
     for (const h of [plein, ...courts]) {
       const y = enBas ? bout - h : y0, b = { left: x, right: x + W, top: y, bottom: y + h };
       // jamais sur l'élément choisi ni sur les barres, tant qu'une autre place existe ; une autre pièce ne disparaît pas dessous
-      const s = recouvre(b, sel) * 100 + pieces.reduce((a, q) => { const c = recouvre(b, q); return a + c + (c > .6 * (q.right - q.left) * (q.bottom - q.top) ? 4e4 : 0); }, 0) + [k === 'hdl' ? null : leg, lvl, zoom, aide, barre].reduce((a, q) => a + recouvre(b, q) * 100, 0) + (k === 'hdl' ? 3000 : 0) + (H - h) * W * coupe - (k === coin ? (meme ? 1e5 : 4000) : 0);
+      const s = recouvre(b, sel) * 100 + pieces.reduce((a, q) => a + recouvre(b, q), 0) + (regle && pieces.some((q) => recouvre(b, q) > .85 * (q.right - q.left) * (q.bottom - q.top)) ? 4e4 : 0) + [k === 'hdl' ? null : leg, lvl, zoom, aide, barre].reduce((a, q) => a + recouvre(b, q) * 100, 0) + (k === 'hdl' ? 3000 : 0) + (H - h) * W * coupe - (k === coin ? (meme ? 1e5 : 4000) : 0);
       if (!best || s < best.s - 1) best = { k, x, y, h: h < plein ? h : enBas ? place : fin - y, s };
     }
   }
