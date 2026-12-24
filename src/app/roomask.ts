@@ -55,7 +55,8 @@ export function askRoom(id, dims = false) {
     const el = e.target, k = el.dataset.rqd, q = C.rooms[cur]; if (!k || !q) return;
     const v = askLen(el, ...ROOM_LEN[k]); if (v === null || Math.abs(v - q[k]) < 5e-4) return;
     import('./push').then((m) => {
-      if (!C.rooms[q.id] || !p.isConnected) return; m.fit(C.rooms[q.id], k, r3(v));
+      // la barre a pu se fermer entre-temps (Entrée, Entrée) : la mesure s'applique quand même
+      if (!C.rooms[q.id]) return; m.fit(C.rooms[q.id], k, r3(v)); if (!p.isConnected) return;
       p.querySelector('[data-rqm]').textContent = m2(area(C.rooms[q.id])); p.querySelectorAll('[data-rqd]').forEach((x) => { if (x !== document.activeElement) x.value = toU(C.rooms[q.id][x.dataset.rqd]); x.defaultValue = toU(C.rooms[q.id][x.dataset.rqd]); }); place(p, C.rooms[q.id]);
     }).catch(() => toast('Mesure non enregistrée : vérifiez la connexion, puis retapez-la', false));
   });

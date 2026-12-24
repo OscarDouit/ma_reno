@@ -114,3 +114,18 @@ test('accroche : au survol d\'un mur, son nom ; loin de lui, une ligne montre l\
   const x = await page.locator('#plan [data-room] rect').first().evaluate((r) => +r.getAttribute('x')!);
   expect(Math.abs(w - x)).toBeLessThan(.002);
 });
+
+test('T7 : mesures tapées d\'une traite et validées aussitôt : aucune n\'est perdue', async ({ page }) => {
+  const errs = erreurs(page);
+  await depart(page);
+  await glisser(page, 300, 220, 520, 400);
+  await expect(L(page, 'w')).toBeFocused();
+  for (const c of '421') await page.keyboard.press(c);
+  await page.keyboard.press('Tab');
+  for (const c of '545') await page.keyboard.press(c);
+  await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+  await expect(page.locator('#rqpop')).toHaveCount(0);
+  await expect(page.locator('[data-rf=w]')).toHaveValue('421'); await expect(page.locator('[data-rf=d]')).toHaveValue('545');
+  await expect(page.locator('#r-n')).toHaveValue('Séjour');
+  expect(errs).toEqual([]);
+});
