@@ -4,7 +4,7 @@
      #maison · #maison/<niveau>/<pièce> · #maison/visite
      #planning · #planning/tache/<tâche> · #planning/poses · #planning/poses/etapes
      #budget · #budget/quantites · #dossier · #dossier/<étape>
-     #chantier · #chantier/reprise · #depenses · #depenses/nouvelle · #plus · #lexique
+     #chantier · #chantier/reprise · #depenses · #depenses/nouvelle · #depenses/<tâche>/<paiement> · #plus · #lexique
    Des identifiants, jamais un nom ni un montant. Les liens d'e-mail (#access_token=…) ne sont pas des adresses d'écran.
    Calcul seul : rien ici ne touche la page. */
 import { C, S, levels } from './state';
@@ -12,7 +12,7 @@ import { C, S, levels } from './state';
 const App = S as any, Data = C as any;
 export type Vue = { k: string; id?: string; m?: string; from?: any };
 /** Où mène une adresse. `manque` : ce qu'elle montrait n'existe pas (ou pas encore ici) ; on ouvre alors l'onglet. */
-export type Place = { mode: 'plan' | '3d'; sec: string; v: Vue; lvl?: string; view3?: string; layer?: string; toit?: boolean; visite?: boolean; etape?: number; manque?: 'tache' | 'piece' | 'element' | 'niveau' };
+export type Place = { mode: 'plan' | '3d'; sec: string; v: Vue; lvl?: string; view3?: string; layer?: string; toit?: boolean; visite?: boolean; etape?: number; manque?: 'tache' | 'depense' | 'piece' | 'element' | 'niveau' };
 
 // ------------------------------------------------------------------ écran affiché
 /** Vues d'un élément du plan ou de la maison : elles allument Plan ou Maison 3D, pas la section d'origine. */
@@ -53,6 +53,7 @@ export function adresse(etape = 0): string {
   if (enToit()) return versAdresse('plan', 'toiture');
   if (v.k === 'task' || v.k === 'ptask') return versAdresse('planning', 'tache', v.id);
   if (v.k === 'pexp') return versAdresse('depenses', 'nouvelle', v.id);
+  if (v.k === 'ppay') return versAdresse('depenses', v.id, v.m);
   if (v.k === 'dossier') return versAdresse('dossier', etape > 1 ? etape : null);
   if (DE_VUE[v.k]) return versAdresse(...DE_VUE[v.k]);
   if (!ELEMENTS.has(v.k) && !['proom', 'pmeas'].includes(v.k)) return versAdresse(App.phone ? 'plan' : section());
@@ -108,6 +109,10 @@ export function lire(s: string[], tel: boolean = !!App.phone): Place {
     return page('planning', { k: 'planning' }, { k: 'ptasks' });
   }
   if (o === 'budget') return page('budget', a === 'quantites' ? { k: 'qty', from: { k: 'budget' } } : { k: 'budget' }, { k: 'pbud' });
+  if (o === 'depenses' && a && b && a !== 'nouvelle') { // sur ordinateur, une dépense se lit dans la fiche de sa tâche
+    const la = (Data.tasks[a]?.pay || []).some((x: any) => x.id === b);
+    return la ? page('budget', { k: 'task', id: a, from: { k: 'budget' } }, { k: 'ppay', id: a, m: b }) : { ...page('budget', { k: 'budget' }, { k: 'pdep' }), manque: 'depense' };
+  }
   if (o === 'depenses') return page('budget', { k: 'budget' }, a === 'nouvelle' ? { k: 'pexp', ...(b && Data.tasks[b] ? { id: b } : {}) } : { k: 'pdep' });
   if (o === 'dossier') return { ...page('dossier', { k: 'dossier' }), etape: Math.max(0, parseInt(a, 10) || 0) };
   if (o === 'lexique') return page('plan', { k: 'gloss', from: { k: 'home' } }, { k: 'gloss', from: { k: 'pplus' } });
@@ -126,6 +131,6 @@ export function poser(p: Place): void {
 }
 /** Ce que montre cette vue existe-t-il encore ? */
 export function existe(v: Vue): boolean {
-  const c: Record<string, string[]> = { task: ['tasks'], ptask: ['tasks'], room: ['rooms'], proom: ['rooms'], pmeas: ['rooms'], open: ['openings'], wall: ['walls'], item: ['items'], dev: ['elec', 'plomb'], circ: ['circuits'] };
+  const c: Record<string, string[]> = { task: ['tasks'], ptask: ['tasks'], ppay: ['tasks'], room: ['rooms'], proom: ['rooms'], pmeas: ['rooms'], open: ['openings'], wall: ['walls'], item: ['items'], dev: ['elec', 'plomb'], circ: ['circuits'] };
   return v.k !== 'multi' && (!c[v.k] || c[v.k].some((x) => !!Data[x]?.[v.id!]));
 }

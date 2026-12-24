@@ -136,13 +136,14 @@ test('NT6 : le propriétaire corrige une dépense, joint le ticket, le revoit, a
   await f.locator('[name=m]').fill('zéro'); await f.locator('[type=submit]').tap();
   await expect(f.locator('.gmsg')).toHaveText('Indiquez le montant.');
   await f.locator('[name=m]').fill('1 620,50');
+  await f.locator('[name=m]').blur();
   // quelqu'un change le libellé pendant la saisie : sa modification reste, la saisie aussi
   await tache(base, 't-elec', { ...ELEC, pay: [{ ...ELEC.pay[0], n: 'Acompte signé' }, ELEC.pay[1]] });
   await f.locator('[name=f]').setInputFiles(PHOTO);
   await expect(titre(page)).toHaveText('Acompte signé');
   await expect(f.locator('[name=m]')).toHaveValue('1 620,50');
   await f.locator('[type=submit]').tap();
-  await expect(page.locator('.pmont')).toHaveText('1 621 €');
+  await expect(page.locator('.pmont')).toHaveText('1 620,50 €');
   await expect(page.locator('.pcorr')).not.toHaveAttribute('open');
   await expect(page.locator('.ptick .ppic')).toHaveCount(1);
   await expect.poll(async () => (await base.doc('tasks', 't-elec'))!.pay[0].f?.length).toBe(1);

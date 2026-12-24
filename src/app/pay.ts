@@ -87,7 +87,7 @@ async function attach(tid, k, id, file) {
   const n = blob === file ? file.name : file.name.replace(/\.[^.]+$/, '') + '.jpg', f = { id: a.id, n: n.slice(0, 80), t: blob.type || file.type, z: blob.size };
   save({ ...t, [k]: (t[k] || []).map(x => x.id === id ? { ...x, f: [...(x.f || []), f] } : x) }, 'Fichier joint');
 }
-const dropFiles = fs => { for (const f of fs || []) CAP.assets && CAP.assets.delete(f.id).catch(() => {}) };
+export const dropFiles = fs => { for (const f of fs || []) CAP.assets && CAP.assets.delete(f.id).catch(() => {}) };
 async function openFile(id) {
   const w = window.open('', '_blank');
   try { const u = await assetLoad('/_blob/' + id); if (w) w.location.href = u; else location.assign(u) }

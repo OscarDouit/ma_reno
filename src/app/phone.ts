@@ -11,7 +11,7 @@
 import { $, C, S, end, esc, eur, fd, fromU, levels, lvlName, meta, pd, roomIn, tasks, toU, uid, unit, ymd } from './state';
 import { DAY, LOTS, STL, TODAY, TYPES } from './ref';
 import { commit, hideToast, put, toast, downloadCopy } from './save';
-import { prepare, savePay, withPast } from './pay';
+import { dropFiles, prepare, savePay, sync, withPast } from './pay';
 import { moe, roT, voit } from './droits';
 import { secret } from './montants-artisan';
 import { area } from './derive';
@@ -26,6 +26,8 @@ import { DK, NET, PL, dIcon, dList } from './plomb';
 import { liste } from './liste';
 import { setTheme, theme } from './hmenu';
 import { lienTache } from './lien-tache';
+import { fr } from './typo';
+import { V } from './vars';
 /** Le code QR se dessine quand on l'ouvre (qr.ts, chargé à ce moment). */
 document.addEventListener('toggle', (e) => { const b = e.target.matches?.('.pqr[open]') && e.target.querySelector('.pqrc'); if (b && !b.innerHTML) import('./qr').then((m) => { b.innerHTML = m.qrSvg(houseLink()); }, () => { b.textContent = 'Le code ne s\'affiche pas. Vérifiez votre connexion, puis réessayez.'; }); }, true);
 
@@ -39,7 +41,7 @@ function tabOf() {
   const k = S.v.k;
   if (['chantier', 'pou', 'prep', 'pphoto'].includes(k)) return 'chantier';
   if (k === 'ptasks' || k === 'ptask') return 'taches';
-  if (k === 'pdep' || k === 'pexp') return 'depenses';
+  if (k === 'pdep' || k === 'pexp' || k === 'ppay') return 'depenses';
   if (S.mode === '3d' || ['pplus', 'pbud', 'gloss', 'dossier', 'pbig'].includes(k)) return 'plus';
   return 'plan';
 }
@@ -47,7 +49,7 @@ function tabOf() {
 export function phoneLayout() {
   if (!S.phone) return;
   const t = tabOf(), b = document.body, was = b.dataset.ptab;
-  b.dataset.ptab = S.mode === '3d' && !['pplus', 'pbud', 'gloss', 'dossier', 'pbig', 'chantier', 'ptasks', 'ptask', 'pdep', 'pexp', 'pou', 'prep', 'pphoto'].includes(S.v.k) ? '3d' : t === 'plan' ? (['proom', 'pmeas'].includes(S.v.k) ? 'plansheet' : 'plan') : 'page';
+  b.dataset.ptab = S.mode === '3d' && !['pplus', 'pbud', 'gloss', 'dossier', 'pbig', 'chantier', 'ptasks', 'ptask', 'pdep', 'pexp', 'ppay', 'pou', 'prep', 'pphoto'].includes(S.v.k) ? '3d' : t === 'plan' ? (['proom', 'pmeas'].includes(S.v.k) ? 'plansheet' : 'plan') : 'page';
   if (was !== b.dataset.ptab && S.mode === 'plan') requestAnimationFrame(() => import('./plan').then((p) => p.drawPlan()));
   document.querySelectorAll('#ptabs [data-ptab]').forEach((x) => x.setAttribute('aria-current', String(x.dataset.ptab === t)));
 }
@@ -105,7 +107,7 @@ function reculerOuParent() {
   formulaireFini();
   const k = S.v.k;
   S.sel = null;
-  go({ k: k === 'ptask' ? 'ptasks' : k === 'pexp' ? 'pdep' : k === 'pmeas' || k === 'proom' ? 'home' : ['pou', 'prep', 'pphoto'].includes(k) ? 'chantier' : 'pplus' }, 'plan');
+  go({ k: k === 'ptask' ? 'ptasks' : k === 'pexp' || k === 'ppay' ? 'pdep' : k === 'pmeas' || k === 'proom' ? 'home' : ['pou', 'prep', 'pphoto'].includes(k) ? 'chantier' : 'pplus' }, 'plan');
 }
 
 // ------------------------------------------------------------------ vues
@@ -170,7 +172,7 @@ function suiviArtisan(T) {
   const M = T.filter(aMoi), L = M.filter((t) => secOf(t) !== 'done').sort((a, b) => (secOf(b) === 'doing') - (secOf(a) === 'doing') || byStart(a, b)), R = T.filter((t) => !aMoi(t)), n = R.filter(open).length;
   if (!M.length) return `${T.length ? '<p class="note pwarn">Aucune tâche ne vous est confiée pour l\'instant. Demandez au propriétaire de vous confier les vôtres : elles s\'afficheront ici en premier.</p>' : ''}${suivi(T)}`;
   return `<section class="pvos"><h3>Vos tâches (${L.length})</h3>${L.length ? liste(L.map((t) => row(t, { when: true }))) : `<p class="note">${M.length > 1 ? 'Toutes vos tâches sont terminées.' : 'Votre tâche est terminée.'}</p>`}</section>
-  ${R.length ? `<details class="preste"${reste ? ' open' : ''}><summary>Le reste du chantier (${n})</summary>${suivi(R)}</details>` : ''}`;
+  ${R.length ? `<details class="preste"${reste ? ' open' : ''}><summary>Le reste du chantier (${n})</summary>${suivi(R)}<button class="glink" data-pfil="1">Toutes les tâches</button></details>` : ''}`;
 }
 function vChantier() {
   const T = tasks(), tri = S.ro ? [] : aRanger();
@@ -194,7 +196,7 @@ function vTasks() {
 function vTask(id) {
   const t = C.tasks[id];
   if (!t) return vTasks();
-  const rs = (t.rooms || []).map((r) => C.rooms[r]?.n).filter(Boolean), pays = (t.pay || []).filter((x) => x.p).sort((a, b) => (b.pd || '').localeCompare(a.pd || ''));
+  const rs = (t.rooms || []).map((r) => C.rooms[r]?.n).filter(Boolean), pays = (t.pay || []).filter((x) => x.p).map((x) => ({ t, x })).sort(parDate);
   return `${fil(esc(t.t), 'ptasks')}
   <p class="kick">${lotDot(t)}${t.rep ? 'À reprendre' : esc((LOTS[t.lot] || LOTS.autre).n)}</p><h2>${esc(t.t || 'Tâche')}</h2>
   <p class="note" style="margin-top:0">${t.d ? `Du ${fd(pd(t.d))} au ${fd(end(t))}` : 'Pas de date'}${t.a ? ' · ' + esc(t.a) : ''}${rs.length ? ' · ' + esc(rs.join(', ')) : ''}</p>
@@ -205,19 +207,92 @@ function vTask(id) {
    ${roT() ? '' : `<button class="ppadd" data-pact="photo" data-id="${esc(t.id)}"><span aria-hidden="true">📷</span>Prendre une photo</button>`}</div>
   ${(t.pics || []).some((p) => photosBloquees().has(p.id)) ? attenteTxt() : ''}
   ${voit(t) ? '<h3>Dépenses</h3>' : secret()}
-  ${!voit(t) ? '' : pays.length ? `<div class="pdeps">${pays.slice(0, 8).map((x) => `<div><span>${esc(x.n || 'Dépense')}<small>${x.pd ? fd(pd(x.pd)) : ''}</small></span><b>${eur(+x.m || 0)}</b></div>`).join('')}</div>` : '<p class="note">Aucune dépense notée.</p>'}
+  ${!voit(t) ? '' : pays.length ? depenses(pays, t.id, 8) : '<p class="note">Aucune dépense notée.</p>'}
   ${S.ro && !S.art || !voit(t) ? '' : `<button class="b w" data-pgo="pexp" data-id="${esc(t.id)}">Noter une dépense</button>`}
   ${t.notes ? `<h3>Notes</h3><p class="pnotes">${esc(t.notes)}</p>` : ''}
   <p class="note">Dates, budget, devis et échéancier se modifient sur tablette ou ordinateur.</p>`;
 }
+// ------------------------------------------------------------------ dépenses : liste entière et fiche (audit passe 5, NT6)
+const tout = new Set(); // listes dépliées : « dep », ou l'identifiant d'une tâche
+const jourLong = (s) => fd(pd(s), { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ');
+/** Au centime près : eur() arrondit les grands montants. */
+const exact = (n) => (Math.round(n * 100) % 100 ? n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : eur(n));
+const parDate = (a, b) => (b.x.pd || '').localeCompare(a.x.pd || '');
+/** Dépenses touchables, les n premières puis « Voir les N plus anciennes ». `mois` : rangées par mois, avec le nom de la tâche. */
+function depenses(L, cle, n, mois = false) {
+  const V = tout.has(cle) ? L : L.slice(0, n), G = [];
+  for (const y of V) { const m = !mois ? '' : y.x.pd ? fd(pd(y.x.pd), { month: 'long', year: 'numeric' }) : 'Sans date'; if (G.at(-1)?.m !== m) G.push({ m, L: [] }); G.at(-1).L.push(y); }
+  const ligne = ({ t, x }) => `<div role="listitem"><button class="pdb" data-pgo="ppay" data-id="${esc(t.id)}" data-m="${esc(x.id)}"><span>${esc(x.n || 'Dépense')}<small>${[mois ? esc(t.t) : '', x.pd ? fd(pd(x.pd)) : '', (x.f || []).length ? 'ticket' : ''].filter(Boolean).join(' · ')}</small></span><b>${eur(+x.m || 0)}</b></button></div>`;
+  const r = L.length - V.length;
+  return `<div class="pdl">${G.map((g) => `${g.m ? `<h4>${g.m}</h4>` : ''}<div class="pdeps" role="list">${g.L.map(ligne).join('')}</div>`).join('')}</div>${r ? `<button class="b w" data-ptout="${esc(cle)}" data-n="${n}">${r > 1 ? `Voir les ${r} plus anciennes` : 'Voir la plus ancienne'}</button>` : ''}`;
+}
+/** Paiement affiché par une fiche, s'il existe et si le rôle le voit. */
+const paiement = (v) => { const t = C.tasks[v.id]; return t && voit(t) ? (t.pay || []).find((x) => x.id === v.m) : null; };
+// Correction en cours : seulement les champs touchés, pour ne pas effacer ce qu'un autre change en même temps.
+let corr = null;
+document.addEventListener('toggle', (e) => { if (e.target.matches?.('.pcorr')) corr = e.target.open ? corr || {} : null; }, true);
+function corrBack() {
+  if (S.v.k !== 'ppay') { corr = null; return; }
+  const i = corr?.f && document.querySelector('[data-ppform] input[type=file]');
+  if (i && !i.files.length) { i.files = corr.f; ticketName(i); }
+}
+function vPay(t, x) {
+  const auj = ymd(TODAY), retard = !x.p && x.d && x.d < auj, F = x.f || [], jour = x.p ? x.pd : x.d, nom = x.p ? 'cette dépense' : 'ce paiement';
+  const img = F.filter((f) => /^image\//.test(f.t)), doc = F.filter((f) => !img.includes(f));
+  return `${fil(x.p ? 'Dépense' : 'Paiement', 'pdep')}
+  <p class="kick">${x.p ? (x.pd ? 'Payé le ' + jourLong(x.pd) : 'Payé, sans date') : x.d ? `Prévu le ${jourLong(x.d)}${retard ? ' · <b class="pretard">en retard</b>' : ''}` : 'À payer, sans date'}</p><h2>${esc(x.n || (x.p ? 'Dépense' : 'Paiement'))}</h2>
+  <p class="pmont">${exact(+x.m || 0)}</p>
+  ${x.p || S.ro && !S.art ? '' : `<button class="b p w pbigbtn" data-ppaid="${esc(t.id)}|${esc(x.id)}">Marquer payé</button>`}
+  <button class="pli" data-pgo="ptask" data-id="${esc(t.id)}"><b>${lotDot(t)}${esc(t.t || 'Tâche')}</b><small>Voir la tâche${t.a ? ' · ' + esc(t.a) : ''}</small></button>
+  <h3>Ticket ou facture</h3>${F.length ? `<div class="ptick">${img.length ? `<div class="ppics">${img.map((f, i) => `<button class="ppic" data-pjopen="${esc(f.id)}" aria-label="Ouvrir le ticket${img.length > 1 ? ' ' + (i + 1) : ''}"><img alt="" data-blob="${esc(f.id)}"></button>`).join('')}</div>` : ''}${doc.map((f) => `<button class="pli" data-pjopen="${esc(f.id)}"><b>${esc(f.n || 'Document')}</b><small>Ouvrir le document</small></button>`).join('')}</div>` : '<p class="note">Aucun ticket joint.</p>'}
+  ${S.art && x.p ? '<p class="note">Seul le propriétaire peut corriger une dépense déjà notée.</p>' : ''}
+  ${S.ro ? '' : `<details class="add pcorr"${corr ? ' open' : ''}><summary>Corriger ${nom}</summary>
+   <form class="pform" data-ppform>
+    <label>Montant<input class="f pamount" name="m" inputmode="decimal" autocomplete="off" required value="${esc(corr?.m ?? String(Math.round(x.m * 100) % 100 ? (+x.m).toFixed(2) : +x.m || 0).replace('.', ','))}"></label>
+    <label>Note<input class="f" name="n" maxlength="80" value="${esc(corr?.n ?? (x.n || ''))}"></label>
+    <label>${x.p ? 'Payé le' : 'Prévu le'}<input class="f" name="d" type="date" value="${esc(corr?.d ?? (jour || ''))}"></label>
+    <label class="pfile"><span aria-hidden="true">📷</span><span><b>${F.length ? 'Ajouter un autre ticket' : 'Photo du ticket'}</b><small>Facultatif</small></span><input type="file" name="f" accept="image/*,application/pdf" hidden></label>
+    <p class="gmsg" role="alert" hidden></p>
+    <button class="b p w pbigbtn" type="submit">Enregistrer</button>
+    <button class="glink" type="button" data-ppdel>Supprimer ${nom}</button>
+   </form></details>`}`;
+}
+const montant = (s) => parseFloat(String(s).replace(/[\s€]/g, '').replace(',', '.'));
+async function corriger(f) {
+  const { id, m: pid } = S.v, d = { ...corr }, msg = f.querySelector('.gmsg');
+  if (S.ro) return;
+  const m = d.m === undefined ? null : montant(d.m);
+  if (m !== null && !(m > 0)) { msg.textContent = 'Indiquez le montant.'; msg.hidden = false; f.m.focus(); return; }
+  f.querySelector('[type=submit]').disabled = true;
+  let pj = null;
+  try { pj = d.f?.length ? await upload(d.f[0]) : null; } catch (_) { toast('Le ticket n\'a pas pu être gardé. Gardez-le, puis réessayez.', false); f.querySelector('[type=submit]').disabled = false; return; }
+  const t = C.tasks[id], x = (t?.pay || []).find((y) => y.id === pid);
+  if (!x) { toast('Cette dépense n\'existe plus.', false); return; }
+  const n = { ...x };
+  if (m !== null) n.m = Math.round(m * 100) / 100;
+  if (d.n !== undefined) n.n = d.n.trim() || (x.p ? 'Dépense' : 'Paiement');
+  if (d.d !== undefined) n[x.p ? 'pd' : 'd'] = d.d;
+  if (pj) n.f = [...(x.f || []), pj];
+  corr = null;
+  document.activeElement?.blur?.();
+  V.added = f.querySelector('[type=submit]'); // le panneau redessiné referme « Corriger » et oublie la saisie (panels.ts)
+  if (Object.keys(d).length) savePay({ ...t, pay: t.pay.map((y) => (y.id === pid ? n : y)) }, `${x.p ? 'Dépense corrigée' : 'Paiement corrigé'} · ${exact(+n.m || 0)}`);
+  import('./panels').then((p) => { p.sheet(); $('#sheet').scrollTop = 0; });
+}
+function supprimer() {
+  const { id, m: pid } = S.v, t = C.tasks[id], x = paiement(S.v);
+  if (S.ro || !x || ((x.f || []).length && !confirm(fr(`Supprimer ${x.p ? 'cette dépense' : 'ce paiement'} et son ticket ?`)))) return;
+  ranger(dOu()?.k === 'ptask' ? { k: 'ptask', id } : { k: 'pdep' }, x.p ? 'Dépense supprimée' : 'Paiement supprimé', () => put('tasks', sync({ ...t, pay: t.pay.filter((y) => y.id !== pid) })));
+  dropFiles(x.f);
+}
 function vDep() {
-  const T = tasks(), paid = T.flatMap((t) => (t.pay || []).filter((x) => x.p).map((x) => ({ t, x }))).sort((a, b) => (b.x.pd || '').localeCompare(a.x.pd || ''));
+  const T = tasks(), paid = T.flatMap((t) => (t.pay || []).filter((x) => x.p).map((x) => ({ t, x }))).sort(parDate);
   const L = late(), tb = T.reduce((a, t) => a + (+t.b || 0), 0), ts = T.reduce((a, t) => a + (+t.s || 0), 0);
   return `<p class="kick">Budget</p><h2>${S.art ? 'Vos montants' : 'Dépenses'}</h2>${S.art ? `<p class="note">${T.some(voit) ? 'Seulement ceux des tâches qui vous sont confiées.' : 'Aucune tâche ne vous est confiée pour l\'instant. Demandez au propriétaire de vous confier les vôtres, depuis leur fiche.'}</p>` : ''}
   <div class="facts f3"><div>Payé<b>${eur(ts)}</b></div><div>Prévu<b>${eur(tb)}</b></div><div>Reste<b>${eur(Math.max(0, tb - ts))}</b></div></div>
   ${S.ro && !S.art ? '' : '<button class="b p w pbigbtn" data-pgo="pexp">Noter une dépense</button>'}
-  ${L.length ? `<h3>En retard</h3><div class="pdeps late">${L.map(({ t, x }) => `<div><span>${esc(x.n || 'Paiement')}<small>${esc(t.t)} · prévu le ${fd(pd(x.d))}</small></span><b>${eur(+x.m || 0)}</b>${S.ro && !S.art ? '' : `<button class="b s ppaid" data-ppaid="${esc(t.id)}|${esc(x.id)}">Marquer payé</button>`}</div>`).join('')}</div>` : ''}
-  <h3>Dernières dépenses</h3>${paid.length ? `<div class="pdeps">${paid.slice(0, 30).map(({ t, x }) => `<div><span>${esc(x.n || 'Dépense')}<small>${esc(t.t)}${x.pd ? ' · ' + fd(pd(x.pd)) : ''}</small></span><b>${eur(+x.m || 0)}</b></div>`).join('')}</div>` : '<p class="note">Aucune dépense pour l\'instant.</p>'}`;
+  ${L.length ? `<h3>En retard</h3><div class="pdeps late">${L.map(({ t, x }) => `<div><button class="pdb" data-pgo="ppay" data-id="${esc(t.id)}" data-m="${esc(x.id)}"><span>${esc(x.n || 'Paiement')}<small>${esc(t.t)} · prévu le ${fd(pd(x.d))}</small></span></button><b>${eur(+x.m || 0)}</b>${S.ro && !S.art ? '' : `<button class="b s ppaid" data-ppaid="${esc(t.id)}|${esc(x.id)}">Marquer payé</button>`}</div>`).join('')}</div>` : ''}
+  <h3>Dépenses notées${paid.length ? ` (${paid.length})` : ''}</h3>${paid.length ? depenses(paid, 'dep', 30, true) : '<p class="note">Aucune dépense pour l\'instant.</p>'}`;
 }
 // Brouillon de la dépense (audit passe 4, Q17) : gardé quand on change d'onglet, et si le téléphone recharge la page
 // (l'appareil photo peut l'y pousser). La photo, elle, n'est gardée qu'en mémoire.
@@ -401,6 +476,7 @@ export function phoneSheet(v) {
   if (k === 'pphoto') { if (moe()) return vPhotoTache(); S.v = { k: 'chantier' }; return vChantier(); }
   if (k === 'pdep') return vDep();
   if (k === 'pexp') return vExp(v.id);
+  if (k === 'ppay') { const x = paiement(v); if (x) return vPay(C.tasks[v.id], x); S.v = { k: 'pdep' }; return vDep(); }
   if (k === 'pplus') return vPlus();
   if (k === 'pbud' || k === 'budget') return S.art ? vDep() : vBud();
   if (k === 'proom') return vRoom(v.id);
@@ -460,7 +536,7 @@ function loadThumbs() {
     assetLoad('/_blob/' + im.dataset.blob).then((u) => (im.src = u)).catch(() => {});
   });
 }
-export function afterPhoneSheet() { loadThumbs(); syncMeasBar(); if (S.phone) { ticketBack(); phoneLayout(); fleche(); retour(); } }
+export function afterPhoneSheet() { loadThumbs(); syncMeasBar(); if (S.phone) { ticketBack(); corrBack(); phoneLayout(); fleche(); retour(); } }
 
 /** Téléphone en version complète : de quoi revenir, en haut du panneau, jusqu'à ce qu'on le ferme (audit passe 5, NT1). */
 const VU = 'mareno.complet.vu';
@@ -503,13 +579,13 @@ export function initPhone() {
     go(t === 'chantier' ? { k: 'chantier' } : t === 'plan' ? { k: 'home' } : t === 'taches' ? { k: 'ptasks' } : t === 'depenses' ? { k: 'pdep' } : { k: 'pplus' }, 'plan');
   });
   document.addEventListener('click', (e) => {
-    const b = e.target.closest?.('[data-pgo],[data-pchk],[data-pst],[data-pact],[data-pmeas],[data-pfull],[data-pshare],[data-pacc],[data-pdl],[data-pexpt],[data-pmore],[data-ppic],[data-pdraft],[data-pcalq],[data-pautre],[data-pout],[data-poup],[data-poux],[data-prr],[data-pret],[data-pphoto],[data-psortie],[data-pth],[data-pcomm],[data-pfil]');
+    const b = e.target.closest?.('[data-pgo],[data-pchk],[data-pst],[data-pact],[data-pmeas],[data-pfull],[data-pshare],[data-pacc],[data-pdl],[data-pexpt],[data-pmore],[data-ppic],[data-pdraft],[data-pcalq],[data-pautre],[data-pout],[data-poup],[data-poux],[data-prr],[data-pret],[data-pphoto],[data-psortie],[data-pth],[data-pcomm],[data-pfil],[data-ptout],[data-ppdel]');
     if (!b || !$('#app').contains(b)) return;
     const d = b.dataset;
     if (d.pgo) {
       if (d.pgo === 'plan') { S.sel = null; go({ k: 'home' }, 'plan'); return; }
       if (d.pgo === 'prep' && S.v.k === 'pou') formulaireFini(); // le geste retour ramène au chantier, pas à la question
-      go({ k: d.pgo, id: d.id }, 'plan'); return;
+      go({ k: d.pgo, id: d.id, ...(d.m ? { m: d.m } : {}) }, 'plan'); return;
     }
     if (d.pret !== undefined) { reculerOuParent(); return; }
     if (d.pphoto) { prendrePhoto({ task: d.pphoto, fiche: true }); return; }
@@ -522,7 +598,13 @@ export function initPhone() {
       commit(st === 'done' ? '« ' + t.t + ' » terminée' : '« ' + t.t + ' » rouverte', () => put('tasks', { ...t, st }));
       return;
     }
-    if (d.pfil !== undefined) { toutes = !!d.pfil; import('./panels').then((p) => p.sheet()); return; }
+    if (d.pfil !== undefined) { toutes = !!d.pfil; if (['ptasks', 'planning'].includes(S.v.k)) import('./panels').then((p) => p.sheet()); else go({ k: 'ptasks' }, 'plan'); return; }
+    if (d.ptout) { // la première ligne ajoutée prend le focus, à la place du bouton
+      tout.add(d.ptout);
+      import('./panels').then((p) => { p.sheet(); document.querySelectorAll('.pdl .pdb')[+d.n]?.focus({ preventScroll: true }); });
+      return;
+    }
+    if (d.ppdel !== undefined) { supprimer(); return; }
     if (d.pcomm) {
       const t = C.tasks[d.pcomm]; if (!t || stRo() || t.st !== 'todo') return;
       hold(t);
@@ -570,6 +652,7 @@ export function initPhone() {
     const f = e.target.closest?.('.pfile input');
     if (!f) return;
     ticketName(f);
+    if (f.form?.matches('[data-ppform]')) corr = { ...corr, f: f.files?.length ? f.files : undefined };
     if (f.form?.matches('[data-pexpform]')) { ticket = f.files?.length ? f.files : null; saveDraft(f.form); }
   });
   document.addEventListener('click', (e) => {
@@ -590,6 +673,7 @@ export function initPhone() {
   document.addEventListener('input', (e) => {
     const xf = e.target.closest?.('[data-pexpform]'); if (xf) { delete xf.dataset.solde; xf.querySelector('.gmsg').hidden = true; saveDraft(xf); }
     const rf = e.target.closest?.('[data-prform]'); if (rf) { rf.querySelector('.gmsg').hidden = true; saveReprise(lireReprise(rf)); }
+    const cf = e.target.closest?.('[data-ppform]'); if (cf && e.target.type !== 'file') { cf.querySelector('.gmsg').hidden = true; corr = { ...corr, [e.target.name]: e.target.value }; }
     const i = e.target.closest?.('[data-pmform] input[name=v]');
     if (!i) return;
     const f = i.form, v = fromU(i.value), plan = +f.dataset.plan, o = f.querySelector('.pdiff');
@@ -598,9 +682,10 @@ export function initPhone() {
   });
   document.addEventListener('submit', async (e) => {
     const f = e.target;
+    if (f.matches('[data-ppform]')) { e.preventDefault(); void corriger(f); return; }
     if (f.matches('[data-pexpform]')) {
       e.preventDefault();
-      const m = parseFloat(String(f.m.value).replace(/[\s€]/g, '').replace(',', '.')), t = C.tasks[f.dataset.t], msg = f.querySelector('.gmsg');
+      const m = montant(f.m.value), t = C.tasks[f.dataset.t], msg = f.querySelector('.gmsg');
       const say = (x) => { msg.textContent = x; msg.hidden = !x; };
       if (!isFinite(m) || m <= 0) return say('Indiquez le montant.');
       if (!t) return say('Choisissez la tâche.');
