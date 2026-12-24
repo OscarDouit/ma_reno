@@ -637,6 +637,12 @@ function sideToWall(v, k, t, ph) {
   commit(ph ? 'Mur ' + PH_W[ph].toLowerCase() : k === 'porteur' ? 'Mur porteur créé sur le côté' : 'Cloison créée sur le côté', () => put('walls', w));
 }
 
+/** Épaisseur tapée d'un mur entre deux pièces : leurs mesures ne changent pas, un côté de la maison se décale. Sinon (façade, maison d'avant, place prise), `sinon`. */
+function gardant(v, t, sinon) {
+  if (!v || v.out || v.rids.some(id => C.rooms[id]?.rk == null)) { sinon(); return }
+  import('./releve-placer').then(m => m.poserEpaisseur(v, r3(t)), () => false).then(ok => { if (!ok) sinon() });
+}
+
 /** Le mur tracé est posé sur un côté de pièce (il en fixe le type et l'épaisseur) : le côté correspondant, sinon null. */
 export function wallSide(w) {
   const m = wallModel(w.lvl), S0 = m.all.filter(s => s.w && s.w.id === w.id); if (!S0.length) return null;
@@ -665,9 +671,9 @@ export function init() {
       const rs = (S.v.k === 'multi' && S.multi ? S.multi.rooms : [S.v.id]).map(id => C.rooms[id]).filter(Boolean), t = rs.length ? askLen(el, 'Épaisseur', .02, .8) : null;
       if (t !== null) murerPieces(rs, el.dataset.rmur, t); return;
     }
-    if (el.dataset && el.dataset.sf && !S.ro && S.v.k === 'side') { const v = S.v, t = askLen(el, 'Épaisseur', .02, .8); if (t !== null && Math.abs(t - v.t) > 1e-4) sideToWall(v, sideKind(v), t); return }
+    if (el.dataset && el.dataset.sf && !S.ro && S.v.k === 'side') { const v = S.v, t = askLen(el, 'Épaisseur', .02, .8); if (t !== null && Math.abs(t - v.t) > 1e-4) gardant(v, t, () => sideToWall(v, sideKind(v), t)); return }
     const k = el.dataset && el.dataset.wf, w = C.walls[S.selW]; if (!k || !w || S.ro) return;
-    if (k === 't') { const t = askLen(el, 'Épaisseur', .02, .8); if (t !== null) commit('Mur modifié', () => put('walls', { ...w, t: r3(t) })); return }
+    if (k === 't') { const t = askLen(el, 'Épaisseur', .02, .8); if (t !== null) gardant(wallSide(w), t, () => commit('Mur modifié', () => put('walls', { ...C.walls[w.id], t: r3(t) }))); return }
     const L = askLen(el, 'Longueur', .01, 50); if (L === null) return; const l0 = wlen(w) || 1, ux = (w.b[0] - w.a[0]) / l0, uy = (w.b[1] - w.a[1]) / l0, nb = [r3(w.a[0] + ux * L), r3(w.a[1] + uy * L)];
     // les murs accrochés à l'extrémité qui bouge suivent
     // les murs accrochés à l'extrémité qui bouge suivent : décalés tels quels si leur autre bout est libre, sinon étirés

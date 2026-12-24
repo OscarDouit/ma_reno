@@ -16,10 +16,13 @@ import { lenCheck } from './saisie';
 import { WT, addWall, endChain, wallT, wallsOf } from './walls';
 import { newStair } from './items';
 import { segDist } from './geom';
-import { fitNet, netPts, rang } from './thick';
+import { fitNet, netPts, neuve, thick } from './thick';
 import { toolsUI } from './tools';
 import { V } from './vars';
 import { chargee, inRooms, wallChoices } from './kbpose';
+import { murCommun } from './releve';
+import { poserMur } from './releve-placer';
+import { hist } from './save';
 
 const r3 = (n) => Math.round(n * 1000) / 1000;
 const SIDES = [['droite', 'à droite de'], ['dessous', 'en dessous de'], ['gauche', 'à gauche de'], ['dessus', 'au-dessus de']];
@@ -105,14 +108,16 @@ export function openDim() {
     fields: `${lenField('w', 'Largeur', toU(4))}${lenField('d', 'Profondeur', toU(3.5))}
     ${rs.length ? `<label>Où ?<select class="f" name="s">${SIDES.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
     <label>Pièce voisine<select class="f" name="n">${roomOpts(rs, last.id)}</select></label>
-    <label>Aligner avec elle<select class="f" name="al"><option value="">en haut</option><option value="1"${S.dimFin ? ' selected' : ''}>en bas</option></select></label>` : '<p class="note full">Les pièces suivantes se colleront à celle-ci, du côté que vous choisirez.</p>'}`,
+    <label>Aligner avec elle<select class="f" name="al"><option value="">en haut</option><option value="1"${S.dimFin ? ' selected' : ''}>en bas</option></select></label>
+    ${lenField('t', 'Mur commun', toU(thick(C.levels[S.lvl]).int))}` : '<p class="note full">Les pièces suivantes se colleront à celle-ci, du côté que vous choisirez.</p>'}`,
     // l'alignement se dit dans le sens de la voisine, et reste choisi pour les pièces suivantes
     init: (f) => { if (!f.s) return; const say = () => [...f.al.options].forEach((o, i) => { o.textContent = (/^dess/.test(f.s.value) ? ['à gauche', 'à droite'] : ['en haut', 'en bas'])[i]; }); say(); f.s.onchange = () => { say(); f.dataset.choisi = 1; }; f.n.onchange = () => { f.dataset.choisi = 1; }; f.al.onchange = () => { S.dimFin = !!f.al.value; }; },
     submit: (f, bad) => {
       const w = readLen(f.w, 'Largeur', .5, 50, bad); if (w == null) return false;
       const d = readLen(f.d, 'Profondeur', .5, 50, bad); if (d == null) return false;
+      const t = f.t ? readLen(f.t, 'Mur commun', .02, .8, bad, 0) : 0; if (t == null) return false;
       // les mesures tapées sont celles entre les murs : l'épaisseur du mur commun s'y ajoute (T2)
-      const base = { id: '_new', lvl: S.lvl, type: 'autre', rk: rang(S.lvl) };
+      const base = { id: '_new', lvl: S.lvl, type: 'autre', ...neuve(S.lvl) };
       const at = (n, c) => fitNet(w, d, (a, b) => ({ ...placeRect(a, b, n, c, !!f.al?.value), ...base }));
       let r = at(f.n?.value, f.s?.value);
       // côté proposé d'office et déjà pris : la première place libre autour de la maison
@@ -120,10 +125,12 @@ export function openDim() {
       if (overlaps(r).length) { const s = snapOut(r); const z = s && [fitNet(w, d, (a, b) => ({ ...s, ...base, w: a, d: b })), { ...s, ...base }].find((q) => !overlaps(q).length); if (z) r = z; else return bad(f.s, 'À cet endroit, la pièce chevaucherait une autre pièce : choisissez un autre côté ou une autre voisine.'); }
       return () => {
         const id = uid('r'), n = roomsOf(S.lvl).length + 1;
-        const R = { x: r.x, y: r.y, w: r.w, d: r.d, id, lvl: S.lvl, rk: r.rk, n: 'Pièce ' + n, type: 'autre', ...newCond(), notes: '', floor: '', ph: newPh() };
+        const R = { x: r.x, y: r.y, w: r.w, d: r.d, id, lvl: S.lvl, rk: r.rk, dr: r.dr, n: 'Pièce ' + n, type: 'autre', ...newCond(), notes: '', floor: '', ph: newPh() };
         S.sel = id; S.v = { k: 'room', id };
         held(() => commit('', () => put('rooms', R)));
-        reveal([R]);
+        // l'épaisseur du mur, dans la même annulation
+        const h = hist[hist.length - 1], v = t && murCommun(C.rooms[id]); if (v && Math.abs(v.t - t) > 5e-4) { held(() => poserMur(v, t)); if (hist[hist.length - 2] === h) h.push(...hist.pop()); }
+        reveal([C.rooms[id]]);
         askRoom(id);
       };
     },

@@ -6,7 +6,7 @@ import { newPh, phaseSvg } from './phase';
 import { assetSrc } from '../platform/platform';
 import { area } from './derive';
 import { lodge, moveLodged } from './forme';
-import { bodySvg, keepDims, netDims, opBand, rang, wallModel } from './thick';
+import { bodySvg, keepDims, netDims, opBand, neuve, wallModel } from './thick';
 import { iDragEnd, iDragMove, iDragStart, itemsSvg, placeItem, hoverItem, stairGhost } from './items';
 import { structClick, structGhost, structHover } from './struct';
 import { checkSvg, newClash, openRule, whyNot } from './rules';
@@ -33,6 +33,7 @@ import { newCond } from './suppose';
 import { followMap, followOpens, followTxt, putWalls } from './follow';
 import { askOverlap, overlapSvg, overlaps, slideOut } from './overlap';
 import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideKey, sideSvg, sideDragMove, sideDragEnd, wallSide, gripStart } from './walls';
+import { epaisSvg, etiquettesVisibles } from './releve';
 
 V.drag=null,V.vbP=[-2,-2,16,12];export const Z={k:1,cx:0,cy:0,free:false},PTR=new Map();V.pinch=null,V.space=false,V.overPlan=false;export const ZMIN=.25,ZMAX=40;
 // calque : image de fond du niveau, positionnée en mètres
@@ -192,6 +193,7 @@ export function drawPlan(){
  o+=ghost('open',u);
  o+=measPrevSvg(u);
  if(V.drag&&V.drag.mode==='new'&&!lodge({...V.drag.r,ph:newPh()}))o+=overlapSvg({...V.drag.r,ph:newPh()},u);if(V.ovPend&&V.ovPend.lvl===cur.id)o+=overlapSvg(V.ovPend,u);
+ if(!EL&&!V.drag&&etiquettesVisibles())o+=epaisSvg(cur.id,u);
  const s=rs.find(r=>r.id===S.sel);
  if(s&&S.tool==='select'&&S.layer!=='elec'&&isPoly(s))o+=shapeSvg(s,`fill="none" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"`);
  if(s&&S.tool==='select'&&S.layer!=='elec'&&!isPoly(s)){
@@ -255,7 +257,7 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=nu
  if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(S.phone&&!d.moved){Z.free=false;S.sel=d.tap&&C.rooms[d.tap]?d.tap:null;S.v=S.sel?{k:'proom',id:S.sel}:{k:'home'};sheet();drawPlan();return}if(d.keep){drawPlan();toolsUI();return}if(!d.moved&&(S.sel||S.selD||S.selW||S.v.k==='item'||S.v.k==='side')){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
  if(d.mode==='dmove'){const q=C[DC()][d.id];if(q&&d.moved&&(d.r.x!==d.o.x||d.r.y!==d.o.y))commit('Équipement déplacé',()=>put(DC(),{...q,x:d.r.x,y:d.r.y,wd:d.r.wd}));else drawPlan();return}
  if(d.mode==='new'){d.r.w=r3(d.r.w);d.r.d=r3(d.r.d);if(d.r.w>=.5&&d.r.d>=.5){
-   const make=(r,host)=>{const n=roomsOf(S.lvl).length+1,id=uid('r');const R={...r,id,rk:rang(S.lvl),n:'Pièce '+n,type:'autre',...newCond(),notes:'',floor:'',ph:newPh()};
+   const make=(r,host)=>{const n=roomsOf(S.lvl).length+1,id=uid('r');const R={...r,id,...neuve(S.lvl),n:'Pièce '+n,type:'autre',...newCond(),notes:'',floor:'',ph:newPh()};
     S.sel=id;S.v={k:'room',id};held(()=>commit('',()=>{put('rooms',R);if(host)put('rooms',host)}));askRoom(id,!d.doigt)};
    const r={...d.r,ph:newPh()};delete r.id;
    // tracée dans une pièce : elle s'y loge, la grande lui cède la place (T5)
@@ -330,7 +332,7 @@ function press(e){
  if(S.v.k==='side'){S.v={k:'home'};sheet()}
  if(S.tool==='cal'){S.cal=S.cal.length>=2?[p]:[...S.cal,p];drawPlan();sheet();if(S.cal.length===2)setTimeout(()=>{const i=$('#cal-d');if(i)i.focus()},60);return}
  if(S.tool==='bg'){const B=curBg();if(!B)return;V.drag={mode:'bg',id:'_bg',o:{x:B.x,y:B.y},r:{x:B.x,y:B.y},p}}
- else if(S.tool==='draw'){const[x,y]=corner(p,edges());V.drag={mode:'new',doigt:e.pointerType!=='mouse',cible:g&&g.dataset.room,id:'_new',sx:x,sy:y,r:{id:'_new',lvl:S.lvl,rk:rang(S.lvl),n:'',type:'autre',x,y,w:0,d:0}}}
+ else if(S.tool==='draw'){const[x,y]=corner(p,edges());V.drag={mode:'new',doigt:e.pointerType!=='mouse',cible:g&&g.dataset.room,id:'_new',sx:x,sy:y,r:{id:'_new',lvl:S.lvl,...neuve(S.lvl),n:'',type:'autre',x,y,w:0,d:0}}}
  else if(h&&S.sel&&C.rooms[S.sel]){V.drag={...gripStart(C.rooms[S.sel],h.dataset.h,p),c:{x:e.clientX,y:e.clientY}}}
  // glisser une pièce la déplace, choisie ou non, comme un mur ou une porte (audit passe 6, T9) ; le cadre de sélection part du vide, ou d'une pièce avec Maj ou « Plusieurs »
  else if(g){const id=g.dataset.room;if(S.sel!==id||S.v.k!=='room'){S.sel=id;S.v={k:'room',id};sheet()}const r=C.rooms[id];V.drag={mode:'move',id,o:{...r},r:{...r},p}}

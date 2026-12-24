@@ -63,7 +63,7 @@ export function wallModel(lid, rs = roomsOf(lid), ws = wallsOf(lid), sh = shellO
   const hidR = sh.length ? Object.values(C.rooms).filter(r => r.lvl === lid && !roomIn(r) && r.type !== 'exterieur').map(rpts) : [];
   // murs tracés absents de l'état affiché (démolis en projet, à construire en existant) : sur un côté de pièce, il n'y a pas de mur
   const hid = Object.values(C.walls || {}).filter(w => w.lvl === lid && !inState(wPh(w)));
-  const key = JSON.stringify([T, rs.map(r => [r.id, r.type === 'exterieur', rpts(r), r.rk]), ws.map(w => [w.id, w.a, w.b, w.t, w.k, w.cal]), hid.map(w => [w.id, w.a, w.b]), sh, hidR]);
+  const key = JSON.stringify([T, rs.map(r => [r.id, r.type === 'exterieur', rpts(r), r.rk, r.dr]), ws.map(w => [w.id, w.a, w.b, w.t, w.k, w.cal]), hid.map(w => [w.id, w.a, w.b]), sh, hidR]);
   const hit = memo.get(lid); if (hit && hit.key === key) return hit.m;
   let m; try { m = build(rs, ws, T, hid, sh, hidR); m.free = new Map([...m.free, ...freeShifts(m, rs, ws)]) } catch (e) { console.warn('Calcul des murs impossible', lid, e); m = plain(rs, T) }
   memo.set(lid, { key, m }); return m;
@@ -89,6 +89,8 @@ function plain(rs, T) {
 const part = (a, b) => a === b ? .5 : a == null ? 0 : b == null ? 1 : a < b ? 0 : 1;
 /** Rang d'une pièce qu'on crée : après toutes celles du niveau. */
 export const rang = lid => Math.max(0, ...roomsOf(lid).map(r => +r.rk || 0)) + 1;
+/** Ce qu'on note sur toute pièce qu'on crée : son rang, et `dr` (ses murs restent droits quand elle dépasse d'une voisine). */
+export const neuve = lid => ({ rk: rang(lid), dr: 1 });
 
 function build(rs, ws, T, hid = [], sh = [], hidR = []) {
   const ins = rs.filter(r => r.type !== 'exterieur').map(r => ({ r, P: orient(simplify(rpts(r))) })).filter(x => x.P.length >= 3 && polyArea(x.P) > 1e-4);
@@ -126,6 +128,13 @@ function build(rs, ws, T, hid = [], sh = [], hidR = []) {
   const fac0 = all.filter(s => s.out);
   // en bord de maison, tout mur part vers l'extérieur depuis le bord de la pièce : le mur tracé avec son épaisseur, sinon celle des façades
   for (const s of fac0) { s.o0 = 0; s.o1 = s.w ? wt(s.w) : T.ext }
+  // pièce qui dépasse de sa voisine : son mur de façade continue droit, au ras du mur commun, et la mesure tapée vaut sur toute la pièce.
+  // Seulement pour les pièces créées depuis (`dr`) : celles d'avant gardent leur dessin et leurs mesures.
+  const dr = new Set(ins.filter(x => x.r.dr).map(x => x.r.id));
+  for (const s of fac0) if (dr.has(s.rid)) {
+    const L = all.filter(p => p.rid === s.rid && !p.out && p.d > 0 && p.u[0] * s.u[0] + p.u[1] * s.u[1] > .999 && Math.abs(crs(sub(p.a, s.a), s.u)) < EPS).sort((p, q) => Math.min(Math.hypot(...sub(p.b, s.a)), Math.hypot(...sub(p.a, s.b))) - Math.min(Math.hypot(...sub(q.b, s.a)), Math.hypot(...sub(q.a, s.b))));
+    if (L.length) { s.o0 = -L[0].d; s.o1 = r3(s.o1 - L[0].d) }
+  }
   // morceaux alignés de même épaisseur : un seul tronçon (pas de couture dans les hachures)
   const nxt = new Map(), prv = new Map(); for (const s of fac0) { nxt.set(K(s.a), s) }
   const joinable = (p, s) => p && s && p !== s && Math.abs(crs(p.u, s.u)) < 1e-6 && p.u[0] * s.u[0] + p.u[1] * s.u[1] > 0 && Math.abs(p.o0 - s.o0) < 1e-6 && Math.abs(p.o1 - s.o1) < 1e-6 && p.w === s.w;
@@ -298,7 +307,7 @@ export function wallShift(w, rs, ws) {
   const m = wallModel(w.lvl, rs, ws), S = m.fac.filter(s => s.w && s.w.id === w.id); if (!S.length) return null;
   const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]), on = S.reduce((a, s) => a + Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), 0);
   if (on < .9 * L) return null;
-  const t = wt(w); return [S[0].m[0] * t / 2, S[0].m[1] * t / 2];
+  const c = (S[0].o0 + S[0].o1) / 2; return [S[0].m[0] * c, S[0].m[1] * c];
 }
 /** Mur tracé qui prolonge une façade sans fermer de pièce : son décalage, sinon null. Il se dessine lui-même, contrairement à ceux du bord. */
 export const freeShift = (w, rs, ws) => wallModel(w.lvl, rs, ws).free.get(w.id) || null;

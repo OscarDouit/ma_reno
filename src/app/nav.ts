@@ -27,7 +27,7 @@ import { delRoom } from './rooms';
 import { facLoops, loopNear, putShell, shellBelow, shellRect, shellRooms } from './shell';
 import { isAttic } from './roof';
 import { base, moveLodged } from './forme';
-import { fitNet, netDims, rang, shellOf } from './thick';
+import { fitNet, netDims, neuve, shellOf } from './thick';
 import { newClash, openRule, whyNot } from './rules';
 import { ROOM_LEN, askLen, refuse } from './saisie';
 import { V } from './vars';
@@ -168,7 +168,7 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
   if(mod&&(k==='='||k==='+')){e.preventDefault();zoomAt(1.4);return}
   if(mod&&k==='-'){e.preventDefault();zoomAt(1/1.4);return}
   if(mod&&k==='0'||k==='Home'||(e.shiftKey&&(e.code==='Digit1'))){e.preventDefault();fitPlan();return}
-  if(mod&&k.toLowerCase()==='d'&&S.sel&&C.rooms[S.sel]&&!S.ro){e.preventDefault();const r=C.rooms[S.sel],id=uid('r');commit('Pièce dupliquée',()=>put('rooms',{...r,id,dans:null,rk:rang(r.lvl),n:r.n+' (copie)',x:r3(r.x+.5),y:r3(r.y+.5),ph:newPh()}));selectRoom(id);return}
+  if(mod&&k.toLowerCase()==='d'&&S.sel&&C.rooms[S.sel]&&!S.ro){e.preventDefault();const r=C.rooms[S.sel],id=uid('r');commit('Pièce dupliquée',()=>put('rooms',{...r,id,dans:null,...neuve(r.lvl),n:r.n+' (copie)',x:r3(r.x+.5),y:r3(r.y+.5),ph:newPh()}));selectRoom(id);return}
   if(!mod&&!e.shiftKey&&k.toLowerCase()==='r'&&!NET()&&selItem()&&!S.ro){rotItem(selItem());return}
   }
   if(letters&&!mod&&!e.shiftKey){let t={v:'select',r:'draw',p:'draw',m:'wall',h:'pan',d:'door',f:'win',g:'stair',i:'struct',t:'metre',k:'cote'}[k.toLowerCase()];if(NET()&&t&&!['select','pan'].includes(t))t=null;
@@ -257,7 +257,7 @@ document.addEventListener('click',e=>{
  else if(d.odel){const o=C.openings[d.odel];S.selO=null;S.v={k:'home'};if(o)commit(...delOp(o))}
  else if(d.odup){const o=C.openings[d.odup];if(!o)return;const id=uid('o'),off=(+o.w||.8)+.3,at=s=>o.dir==='h'?{...o,id,x:r3(o.x+s*off)}:{...o,id,y:r3(o.y+s*off)},g=opGeo(o,S.oview),fit=q=>{const c=o.dir==='h'?q.x:q.y,w=(+o.w||.8)/2-.005;return!g||c-w>=g.a0&&c+w<=g.a1},n=[1,-1].map(at).find(q=>fit(q)&&!whyNot(q)),no=n?null:openRule(at(1))||'Pas la place de la dupliquer sur ce mur : il manque de la longueur, ou une autre ouverture est à côté.';if(no){toast(no,false);return}S.selO=id;S.v={k:'open',id};commit('Ouverture dupliquée',()=>put('openings',n))}
  else if(d.adj){const r=C.rooms[S.v.id];if(!r)return;const W=3,D=3,id=uid('r'),n={e:{x:r.x+r.w,y:r.y,w:W,d:r.d},w:{x:r.x-W,y:r.y,w:W,d:r.d},s:{x:r.x,y:r.y+r.d,w:r.w,d:D},n:{x:r.x,y:r.y-D,w:r.w,d:D}}[d.adj];
-  const h=/[ew]/.test(d.adj),v={lvl:r.lvl,type:'autre',id:'_new',rk:rang(r.lvl)},g=fitNet(h?W:null,h?null:D,(a,b)=>({...v,x:d.adj==='w'?r3(n.x+W-a):r3(n.x),y:d.adj==='n'?r3(n.y+D-b):r3(n.y),w:h?a:r.w,d:h?r.d:b}));
+  const h=/[ew]/.test(d.adj),v={lvl:r.lvl,type:'autre',id:'_new',...neuve(r.lvl)},g=fitNet(h?W:null,h?null:D,(a,b)=>({...v,x:d.adj==='w'?r3(n.x+W-a):r3(n.x),y:d.adj==='n'?r3(n.y+D-b):r3(n.y),w:h?a:r.w,d:h?r.d:b}));
   newRoom({x:g.x,y:g.y,w:r3(g.w),d:r3(g.d)})}
  else if(d.cyc!==undefined)setSt(d.cyc,NXT[C.tasks[d.cyc]?.st]||'todo');
  else if(d.new!==undefined){const id=uid('t'),room=d.new||(S.v.k==='room'?S.v.id:''),from={...S.v};
@@ -295,7 +295,7 @@ document.addEventListener('click',e=>{
  else if(d.lvldel){S.confirm={k:'lvl',id:d.lvldel};sheet()}
  else if(d.lvldel2){delLevel(d.lvldel2)}
  else if(d.rdel)delRoom(d.rdel)
- else if(d.dup){const r=C.rooms[d.dup],id=uid('r');commit('Pièce dupliquée',()=>put('rooms',{...r,id,dans:null,rk:rang(r.lvl),n:r.n+' (copie)',x:r.x+.5,y:r.y+.5,ph:newPh()}));selectRoom(id)}
+ else if(d.dup){const r=C.rooms[d.dup],id=uid('r');commit('Pièce dupliquée',()=>put('rooms',{...r,id,dans:null,...neuve(r.lvl),n:r.n+' (copie)',x:r.x+.5,y:r.y+.5,ph:newPh()}));selectRoom(id)}
  else if(d.editplan){const r=C.rooms[d.editplan];if(!r)return;S.lvl=r.lvl;S.sel=r.id;S.tool='select';go('plan');S.v={k:'room',id:r.id};sheet()}
  else if(d.wipe!==undefined){S.confirm={k:'wipe'};sheet()}
  else if(d.wipe2!==undefined){S.confirm=null;S.v={k:'home'};S.sel=null;commit('Maison effacée',()=>{Object.keys(C.tasks).forEach(id=>del('tasks',id));Object.keys(C.openings).forEach(id=>del('openings',id));Object.keys(C.elec).forEach(id=>del('elec',id));Object.keys(C.circuits).forEach(id=>del('circuits',id));Object.keys(C.plomb).forEach(id=>del('plomb',id));Object.keys(C.walls).forEach(id=>del('walls',id));Object.keys(C.items||{}).forEach(id=>del('items',id));Object.keys(C.rooms).forEach(id=>del('rooms',id));Object.keys(C.levels).forEach(id=>del('levels',id));if(C.meta){V.ops.push({col:'meta',id:'house',before:clone(C.meta)});C.meta=null;wq('meta/house',null)}})}
