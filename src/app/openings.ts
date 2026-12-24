@@ -61,12 +61,14 @@ export function nearWall(p,w,lid=S.lvl,thr){thr=thr||Math.max(.35,18*V.vbP[2]/Ma
  for(const w of Object.values(C.walls||{}).filter(x=>x.lvl===lid&&inState(wPh(x)))){const h=Math.abs(w.a[1]-w.b[1])<.002,v=Math.abs(w.a[0]-w.b[0])<.002;if(!h&&!v)continue;
   const dir=h?'h':'v',line=h?w.a[1]:w.a[0],a0=Math.min(h?w.a[0]:w.a[1],h?w.b[0]:w.b[1]),a1=Math.max(h?w.a[0]:w.a[1],h?w.b[0]:w.b[1]);
   const al=dir==='h'?p.x:p.y,pe=dir==='h'?p.y:p.x;if(al<a0-.05||al>a1+.05)continue;const dd=Math.abs(pe-line);
-  if(dd<thr&&(!best||dd<best.dd-.01))best={dd,dir,line,a0,a1,al,side:pe<line?-1:1}}
+  if(dd<thr&&(!best||dd<best.dd-.01))best={dd,dir,line,a0,a1,al,side:pe<line?-1:1,mur:1}}
  if(!best)return null;const{dir,line,a0,a1}=best;
  // au centimètre, compté depuis le début du mur : les distances aux angles tombent juste
  let c=a1-a0>=w?Math.min(a1-w/2,Math.max(a0+w/2,a0+Math.round((best.al-w/2-a0)*100)/100+w/2)):(a0+a1)/2;
  // repères (outil Mètre) : le milieu ou un bord de l'ouverture s'y accroche
- if(a1-a0>=w){const tol=10*V.vbP[2]/Math.max(1,$('#stage').clientWidth);let bc=null,bd=tol;for(const g of guideCuts(lid,dir,line))for(const k of[g,g-w/2,g+w/2]){const dd=Math.abs(k-best.al);if(dd<bd&&k>=a0+w/2-1e-6&&k<=a1-w/2+1e-6){bd=dd;bc=k}}if(bc!=null)c=bc}
+ if(a1-a0>=w){const tol=10*V.vbP[2]/Math.max(1,$('#stage').clientWidth);let bc=null,bd=tol;for(const g of guideCuts(lid,dir,line))for(const k of[g,g-w/2,g+w/2]){const dd=Math.abs(k-best.al);if(dd<bd&&k>=a0+w/2-1e-6&&k<=a1-w/2+1e-6){bd=dd;bc=k}}if(bc!=null)c=bc;
+  // mur tracé : au centimètre depuis le mur voisin, pas depuis le bout du trait
+  else if(best.mur){const g=opGeo({lvl:lid,dir,x:dir==='h'?c:line,y:dir==='h'?line:c,w,side:best.side});if(g){const q=g.a0+Math.round((c-w/2-g.a0)*100)/100+w/2;if(q>=a0+w/2-1e-6&&q<=a1-w/2+1e-6)c=q}}}
  return{dir,x:r3(dir==='h'?c:line),y:r3(dir==='h'?line:c),side:best.side}}
 /** Côté de la pièce sur lequel est posée l'ouverture (le plus proche), ou null. */
 export function wallSide(o,r){if(o.lvl!==r.lvl)return null;const c=o.dir==='h'?o.x:o.y,ln=o.dir==='h'?o.y:o.x;
@@ -121,13 +123,18 @@ export function addOpen(nw){const kind=nw.kind,K=OK[kind],id=uid('o');S.selO=id;
  const ph=newPh(),wn=ph==='neuf'&&openWarn({lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y});
  commit(K.n+' ajoutée'+(wn?' · mur porteur : prévoir l\'IPN sur la porte et sa poche':''),()=>put('openings',{id,lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y,w:nw.w,h:K.h,sill:K.s,hinge:0,side:nw.side,ph,notes:''}))}
 // repères « gauche / droite » : vus depuis l'intérieur de la pièce, face au mur
-export function opGeo(o,rid){const rs=roomsOf(o.lvl).filter(r=>r.type!=='exterieur'&&onWall(o,r));if(!rs.length)return null;
+// mur tracé seul : aucune pièce d'où le regarder, gauche et droite (ou haut et bas) sont celles du plan
+export function opGeo(o,rid){const rs=roomsOf(o.lvl).filter(r=>r.type!=='exterieur'&&onWall(o,r));
  const h=o.dir==='h',side=o.side||1;
+ if(!rs.length){const V2=V.entre?V.entre.vues(o):[],q=V2.find(x=>'cote'+x.n===rid)||V2[0],z=V2.find(x=>x!==q);if(!q)return null;
+  return{...marges(o,q.a0,q.a1,q.n,1),r:null,rooms:rs,m0:q.m0,m1:q.m1,f:q.f,other:z&&{id:'cote'+z.n}}}
  const r=rs.find(x=>x.id===rid)||rs.find(x=>wallSide(o,x).n===side)||rs[0],sd=wallSide(o,r);
- const fr=h?[0,-sd.n]:[-sd.n,0],left=[fr[1],-fr[0]],sg=-(h?left[0]:left[1]);
- const{a0,a1}=netSide(r,sd),c=h?o.x:o.y,w=+o.w||.8;
+ // un mur tracé qui bute contre celui-ci, dans la pièce, borne aussi la place
+ let{a0,a1}=netSide(r,sd);const p=V.entre&&V.entre.portion(o,sd.n);if(p){if(p.m0&&p.a0>a0+.005)a0=p.a0;if(p.m1&&p.a1<a1-.005)a1=p.a1}
+ return{...marges(o,a0,a1,sd.n),r,rooms:rs,f:p?p.f:0,other:rs.find(x=>x.id!==r.id)}}
+function marges(o,a0,a1,n,sg){const h=o.dir==='h',c=h?o.x:o.y,w=+o.w||.8;sg=sg||(h?n:-n);
  const dL=r3(sg>0?(c-w/2)-a0:a1-(c+w/2)),dR=r3(sg>0?a1-(c+w/2):(c-w/2)-a0);
- return{r,rooms:rs,a0,a1,c,w,sg,dL,dR,other:rs.find(x=>x.id!==r.id)}}
+ return{a0,a1,c,w,sg,n,dL,dR}}
 export function setDist(o,g,which,v){const w=g.w;let c;
  if(which==='l')c=g.sg>0?g.a0+v+w/2:g.a1-v-w/2;else c=g.sg>0?g.a1-v-w/2:g.a0+v+w/2;
  c=r3(c);return o.dir==='h'?{...o,x:c}:{...o,y:c}}
