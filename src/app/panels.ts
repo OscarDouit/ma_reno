@@ -61,6 +61,10 @@ import { liste } from './liste';
 import { pl } from './typo';
 import { listeRaccourcis } from './raccourcis';
 import { guider } from './steps';
+import { section } from './adresse';
+import { placer } from './arrivee';
+import { lienTache } from './lien-tache';
+import { lienSortie } from '../account/sortie';
 
 export const roomsTxt=t=>(t.rooms||[]).length?(t.rooms.map(r=>C.rooms[r]?.n).filter(Boolean).join(', ')||'Pièce supprimée'):'Toute la maison';
 export const row=(t,track)=>{const d=pd(t.d),L=LOTS[t.lot]||LOTS.autre;return`<div class="tk"><button class="tkb" data-task="${esc(t.id)}"><span class="dt"><b>${new Date(d).getDate()}</b>${fd(d,{month:'short'})}</span><span class="tx"><b>${esc(t.t)}</b><small><span class="sw" style="--c:${L.c}"></span>${L.n} · ${esc(roomsTxt(t))}${lateTxt(t)?` · <span class="gst late">${lateTxt(t)}</span>`:''}</small></span></button><button class="st ${esc(t.st)}" data-cyc="${esc(t.id)}" aria-label="${esc(t.t)} : ${(STL[t.st]||'').toLowerCase()}. Changer l'état">${STL[t.st]||''}</button></div>${V.justDone===t.id?restNote(t):''}${track||''}`};
@@ -74,7 +78,7 @@ export const crumb=(up,here)=>`<nav class="crumb" aria-label="Fil d'Ariane"><but
 export const back=lbl=>`<button class="back" data-back><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>${lbl}</button>`;
 export const totals=()=>({tb:tasks().reduce((a,t)=>a+(+t.b||0),0),ts:tasks().reduce((a,t)=>a+(+t.s||0),0)});
 export const opt=(o,v)=>Object.entries(o).map(([k,x])=>`<option value="${k}"${k===v?' selected':''}>${esc(x.n||x)}</option>`).join('');
-export const banner=()=>mode&&mode.kind==='sample'?'<p class="banner exb"><span>'+(S.phone?'<b>Exemple</b> · rien n\'est gardé':'<b>Maison d\'exemple</b> · essayez tout : rien n\'est gardé.')+'</span><a class="b s p" href="/">Créer ma maison</a></p>':S.art?'<p class="banner">Accès artisan : vous mettez à jour l\'avancement des tâches et notez vos dépenses. Vous voyez les montants des tâches qui vous sont confiées.</p>':moe()?'<p class="banner">Accès maître d\'œuvre : vous modifiez tout le planning ; le plan et les montants restent en lecture.'+(S.phone?' Les dates se changent sur tablette ou ordinateur.':'')+'</p>':S.ro?'<p class="banner">Lecture seule : vous pouvez consulter la maison mais pas la modifier.</p>':S.local?'<p class="banner">Aperçu : les modifications ne sont pas enregistrées ici.</p>':S.slow?'<p class="banner">Connexion lente : les données affichées ne sont peut-être pas à jour.</p>':'';
+export const banner=()=>mode&&mode.kind==='sample'?'<p class="banner exb"><span>'+(S.phone?'<b>Exemple</b> · rien n\'est gardé':'<b>Maison d\'exemple</b> · essayez tout : rien n\'est gardé.')+'</span>'+lienSortie('b s p')+'</p>':S.art?'<p class="banner">Accès artisan : vous mettez à jour l\'avancement des tâches et notez vos dépenses. Vous voyez les montants des tâches qui vous sont confiées.</p>':moe()?'<p class="banner">Accès maître d\'œuvre : vous modifiez tout le planning ; le plan et les montants restent en lecture.'+(S.phone?' Les dates se changent sur tablette ou ordinateur.':'')+'</p>':S.ro?'<p class="banner">Lecture seule : vous pouvez consulter la maison mais pas la modifier.</p>':S.local?'<p class="banner">Aperçu : les modifications ne sont pas enregistrées ici.</p>':S.slow?'<p class="banner">Connexion lente : les données affichées ne sont peut-être pas à jour.</p>':'';
 
 export function vStart(){return`<p class="kick">Bienvenue</p><h2>Vos premiers pas</h2>
  <p class="lead">Dessinez la maison pièce par pièce, voyez-la en 3D, puis notez vos travaux : le planning et le budget se remplissent tout seuls.</p>
@@ -226,7 +230,7 @@ export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.f
  return`${crumb(esc(lbl),esc(t.t||'Tâche'))}<p class="kick">${(LOTS[t.lot]||LOTS.autre).n}</p>
  <textarea class="tt" id="e-t" data-f="t" rows="1" aria-label="Intitulé de la tâche"${roT()?' disabled':''}>${esc(t.t)}</textarea>
  <div class="seg3">${['todo','doing','done'].map(s=>`<button class="${s}" data-st="${s}" aria-pressed="${t.st===s}"${roT()&&!S.art?' disabled':''}>${STL[s]}</button>`).join('')}</div>
- ${restNote(t)}
+ ${lienTache(t)}${restNote(t)}
  ${S.art?`<p class="note">Vous pouvez changer l'état de la tâche${voit(t)?' et noter un paiement fait':''}. Dates, durée, ${voit(t)?'budget, ':''}artisan et pièces sont fixés par le propriétaire.</p>`:moe()?'<p class="note">Vous modifiez la tâche, ses dates et ses liens. Budget, devis et paiements restent au propriétaire.</p>':''}
  <div class="fg">
   <label>Début<input class="f" type="date" data-f="d" value="${esc(t.d)}"></label>
@@ -305,7 +309,7 @@ function drawSheet(){
  if(S.ro)for(const e of sc.querySelectorAll(RO_OFF))if(!(moe()&&e.matches(MOE_OK)))e.disabled=true;
  guider(sc);
  // onglet allumé : la section d'où l'on vient reste active pour ses vues filles (tâche, suivi, paiements…)
- const cur=v.k==='board'?'planning':v.k==='planning'||v.k==='budget'||v.k==='dossier'?v.k:v.k==='qty'?'budget':PLAN_EL.has(v.k)||!S.sec?(S.mode==='plan'?'plan':'maison'):S.sec;
+ const cur=section(v);
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===cur));
  $('#bname').textContent=meta().name||'Ma maison';
  afterPhoneSheet();
@@ -375,9 +379,8 @@ export function emptyUI(){const e=$('#empty');
  e.hidden=true;
 }
 /** b3 : true = recadrer la vue 3D, 'skip' = ne pas reconstruire la 3D (l'appelant s'en charge). */
-/** Vues d'un élément du plan ou de la maison : elles allument Plan ou Maison, pas la section d'origine. */
-const PLAN_EL=new Set(['home','room','wall','open','dev','circ','item','annot','multi','side','calque','mat','tab','net3','elev','roof','fac']);
 export function renderAll(b3?){
+ placer();
  if(V.freshT&&!(S.v.k==='task'&&S.v.id===V.freshT.id)){const f=V.freshT,t=C.tasks[f.id];V.freshT=null;if(t&&JSON.stringify(t)===f.snap){import('./save').then(m=>m.commit('Tâche vide retirée',()=>m.del('tasks',f.id))).catch(()=>{})}}
  histUi();if(S.mode==='3d'&&Object.keys(C.rooms).length)seen('d3');
  if(S.ready&&levels().length&&!C.levels[S.lvl]){const L=levels();S.lvl=(L.find(l=>l.ground)||L[0]).id}

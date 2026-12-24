@@ -161,9 +161,8 @@ test('Q45 : « À reprendre » : phrase, photo et pièce deviennent une tâche',
   await expect(page.locator('[data-prform] .ppic')).toBeVisible();
   await expect(page.locator('[data-prform] [name=x]')).toHaveValue('Prise oubliée derrière la porte');
   await expect(page.locator('[data-prr=r-chambre]')).toHaveAttribute('aria-pressed', 'true');
-  // ni un rechargement de la page
+  // ni un rechargement de la page, qui rend le même écran (audit passe 5, NT7)
   await page.reload();
-  await page.locator('.prepb').tap();
   await expect(page.locator('[data-prform] [name=x]')).toHaveValue('Prise oubliée derrière la porte');
   await expect(page.locator('[data-prform] .ppic')).toBeVisible();
   await page.locator('[data-prform] [type=submit]').tap();

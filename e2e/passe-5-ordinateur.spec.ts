@@ -20,6 +20,9 @@ async function maison(page: Page) {
 /** Première maison, vide, comme quelqu'un qui découvre l'application. */
 async function commencer(page: Page) { await page.goto('/'); await page.click('[data-begin]'); await page.locator('.how').waitFor(); }
 async function piece(page: Page, l: string, p: string) {
+  // « Commencer le dessin » pose le focus sur l'outil Pièce un instant plus tard : on attend que ce soit fait
+  const outil = page.locator('#tools [data-tool=draw]');
+  if (await page.locator('#plan [data-room]').count() === 0) await expect(outil).toBeFocused();
   await page.locator('#plan').focus(); await page.keyboard.press('a');
   await page.fill('#dimpop [name=w]', l); await page.fill('#dimpop [name=d]', p); await page.click('#dimpop [type=submit]');
   await page.locator('#rqpop [data-rq]').first().click(); await expect(page.locator('#rqpop')).toHaveCount(0);
@@ -71,7 +74,7 @@ for (const [quoi, bouton, titre] of [['Situer la maison', '[data-gosite]', 'Situ
     await b.click();
     const fil = page.locator('#sc .crumb'); await expect(fil).toContainText('Dossier'); await expect(fil).toContainText(titre);
     await fil.locator('[data-back]').click();
-    await expect(page.locator('#sc .dosc')).toBeVisible(); await expect(allume(page)).toHaveText(/Dossier/); expect(new URL(page.url()).hash).toBe('#dossier');
+    await expect(page.locator('#sc .dosc')).toBeVisible(); await expect(allume(page)).toHaveText(/Dossier/); await expect.poll(() => new URL(page.url()).hash).toMatch(/^#dossier(\/\d+)?$/);
     await expect.poll(async () => Math.abs((await b.boundingBox())!.y - y)).toBeLessThan(6);
     await expect(b).toBeFocused();
   });
@@ -103,11 +106,19 @@ test('NO5 : « Continuer » rouvre l\'onglet, le niveau et la fiche', async ({ p
 test('NO6 : première session, recharger garde la maison et « Précédent » ramène à l\'accueil', async ({ page }) => {
   await commencer(page); expect(new URL(page.url()).search).toBe('?m=local');
   await page.reload(); await expect(page.locator('.how')).toBeVisible();
-  await page.goBack(); await expect(page.locator('[data-begin]')).toBeVisible(); // rien de dessiné : le premier écran
-  await page.goForward(); await expect(page.locator('.how')).toBeVisible();
+  // en changeant de maison, l'application recharge la page elle-même : Playwright y voit parfois une navigation interrompue
+  // (« ERR_ABORTED »). On passe donc par l'historique de la page, et c'est l'écran obtenu qui compte.
+  const historique = (n: number) => page.evaluate((x) => { setTimeout(() => history.go(x)); }, n);
+  await historique(-1); await expect(page.locator('[data-begin]')).toBeVisible(); // rien de dessiné : le premier écran
+  expect(new URL(page.url()).search).toBe('');
+  await historique(1); await expect(page.locator('.how')).toBeVisible();
+  expect(new URL(page.url()).search).toBe('?m=local');
   await page.click('[data-start]'); await piece(page, '500', '400');
   await expect(page.locator('#svst')).toHaveAttribute('data-st', 'ok'); await page.waitForTimeout(500);
-  await page.reload(); await expect(page.locator('#sc .rooms [data-room]')).toHaveCount(1);
+  // depuis NO4, la pièce restée ouverte l'est encore après le rechargement
+  const nom = await page.locator('#r-n').inputValue();
+  await page.reload(); await expect(page.locator('#r-n')).toHaveValue(nom);
+  await page.goBack(); await expect(page.locator('#sc .rooms [data-room]')).toHaveCount(1);
   while (new URL(page.url()).search) await page.goBack();
   await expect(page.locator('.hcard[data-id=local]')).toBeVisible();
 });

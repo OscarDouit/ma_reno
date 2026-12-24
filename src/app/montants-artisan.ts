@@ -7,6 +7,7 @@ import { depButton, depForm } from './depense';
 import { stateTxt } from './etat';
 import { voit } from './droits';
 import { liste } from './liste';
+import { voirAvancer } from './avancer';
 
 /** Dans la fiche d'une tâche qui ne lui est pas confiée. */
 export const secret = () => `<p class="note mbno" data-mbno>Les montants de cette tâche ne sont pas affichés : elle ne vous est pas confiée. Si vous faites ce travail, demandez au propriétaire de vous la confier depuis cette fiche.</p>`;
@@ -22,6 +23,6 @@ export function vMontants(wide = false) {
    ${wide ? '</section><section class="wcard">' : ''}<h3>Prochains paiements</h3>${liste(P.map(({ t, x }) => { const l = x.d && x.d < td; return `<div class="pay${l ? ' late' : ''}"><button class="pck" data-tpaytog="${esc(t.id + '|' + x.id)}" aria-pressed="false" title="Marquer comme payé" aria-label="Marquer comme payé : ${esc(x.n || 'Paiement')}, ${esc(t.t)}, ${eur(+x.m || 0)}"></button><button class="pgo" data-task="${esc(t.id)}"><b>${esc(x.n || 'Paiement')}</b><small>${esc(t.t)}${x.d ? ` · ${l ? 'en retard, prévu le ' : ''}${fd(pd(x.d), { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}</small></button><span class="v">${eur(+x.m || 0)}</span></div>`; })) || '<p class="note">Aucun paiement prévu.</p>'}
    ${wide ? '</section></div>' : ''}<p class="note">Seules les tâches que le propriétaire vous a confiées apparaissent ici. Les autres montants du chantier ne vous sont pas envoyés.</p>`;
   const act = T.length ? depButton(wide ? 'b p s' : 'b p w') : '';
-  return wide ? `<div class="wpage"><div class="wph"><div><p class="kick">Budget</p><h2>Vos montants</h2></div><div class="wpa">${act}<button class="b s" data-go="maison">Voir la maison en 3D</button></div></div>${h}</div>`
+  return wide ? `<div class="wpage"><div class="wph"><div><p class="kick">Budget</p><h2>Vos montants</h2></div><div class="wpa">${act}${voirAvancer()}</div></div>${h}</div>`
     : `<p class="kick">Budget</p><h2>Vos montants</h2>${h}${act}`;
 }

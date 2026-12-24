@@ -5,7 +5,7 @@ import { EK, cdevs, devs, fr, live, roomAt, tab } from './elec';
 import { back, emptyUI, pl, renderAll, sheet } from './panels';
 import { calm, drawPlan } from './plan';
 import { PK, pCalc, pNet, pipe, plive } from './plomb';
-import { $, C, S, elevs, esc, levels, lvlName, r3, rlabel, roomsOf, rroom } from './state';
+import { $, C, S, elevs, esc, levels, lvlName, r3, rlabel, roomsOf, rpts, rroom } from './state';
 import { MQ, THREE, load3, pret3 } from './trois';
 import { busy } from './loader';
 import { toolsUI } from './tools';
@@ -68,6 +68,19 @@ export const roomOf=h=>h.object.userData.room||(h.object.userData.rooms&&h.insta
 /** Niveaux choisis en vue Maison : 'all' ou une liste d'identifiants (on en ajoute ou retire un par clic). */
 export const v3set=()=>Array.isArray(S.view3)?S.view3.filter(id=>C.levels[id]):[];
 export function visLevels(){const L=levels(),s=v3set();return s.length?L.filter(l=>s.includes(l.id)):L}
+/** Niveau quitté sur le plan : la 3D garde toute la maison, l'entoure et se cadre dessus (audit passe 5, NO11).
+    Pas pour le niveau de l'entrée, d'où l'on voit déjà la maison entière. */
+let niv3=null;
+export const repere3=()=>niv3&&S.view3==='all'&&!S.walk&&!N3()&&C.levels[niv3]&&levels().length>1?niv3:null;
+/** Changement de vue (nav.ts) : le niveau suit, dans les deux sens. */
+export function suivreNiveau(avant){if(avant===S.mode)return;
+ if(S.mode==='3d'){niv3=C.levels[S.lvl]&&!C.levels[S.lvl].ground?S.lvl:null;return}
+ const r=S.sel&&C.rooms[S.sel],s=v3set();if(r)S.lvl=r.lvl;else if(s.length===1)S.lvl=s[0]}
+/** Rapproche la vue du niveau repéré ; Y et HH : hauteur du sol et des murs de chaque niveau affiché. */
+export function viser3(bb,Y,HH){const id=repere3();if(!id)return;const P=roomsOf(id).filter(r=>r.type!=='exterieur').flatMap(rpts);if(!P.length)return;
+ const xs=P.map(p=>p[0]),zs=P.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs),R=(a,b,c)=>Math.hypot(a,b,c)/2;
+ const k=Math.max(.82,Math.min(1,R(x1-x0,HH[id],z1-z0)/R(bb.x1-bb.x0,bb.y1-bb.y0,bb.z1-bb.z0)*1.1)),d=G3.cam.position.clone().sub(G3.ctl.target).multiplyScalar(k);
+ G3.ctl.target.set((x0+x1)/2,Y[id]+HH[id]/2,(z0+z1)/2);G3.cam.position.copy(G3.ctl.target).add(d);G3.ctl.update()}
 /* ---------- réseaux en 3D (vue « rayons X ») ---------- */
 export const N3=()=>S.n3.e||S.n3.p;
 // conducteurs (couleurs NF C 15-100)
@@ -152,7 +165,7 @@ const plu=(n,un,des)=>n+' '+(n>1?des:un);
 function nommer3(){const cv=G3.r.domElement;if(cv.parentElement!==$('#three')||G3.hold&&!S.walk)return;
  const L=visLevels(),R=L.flatMap(l=>roomsOf(l.id)).filter(r=>r.type!=='exterieur'),n=k=>R.filter(r=>roomCat(r)===k).length,d=n('doing'),t=n('todo'),r=S.walk&&C.rooms[S.walk.rid];
  cv.setAttribute('role','img');cv.tabIndex=0;
- cv.setAttribute('aria-label',r?`Visite de la maison en 3D : ${r.n}`:`Maison en 3D : ${plu(L.length,'niveau','niveaux')}, ${plu(R.length,'pièce','pièces')}${d?`, ${d} en travaux`:''}${t?`, ${d?t:plu(t,'pièce','pièces')} avec des travaux à venir`:''}`);
+ cv.setAttribute('aria-label',r?`Visite de la maison en 3D : ${r.n}`:`Maison en 3D : ${plu(L.length,'niveau','niveaux')}, ${plu(R.length,'pièce','pièces')}${d?`, ${d} en travaux`:''}${t?`, ${d?t:plu(t,'pièce','pièces')} avec des travaux à venir`:''}${repere3()?`. ${lvlName(repere3())} mis en évidence`:''}`);
  cv.setAttribute('aria-description',r?'Flèches pour avancer et se décaler, plus et moins pour zoomer, Échap pour quitter la visite.':'Flèches pour tourner et incliner la vue, plus et moins pour zoomer, Origine pour voir toute la maison.')}
 /** Tourne (da), incline (dp) et rapproche (z) la vue autour de la maison, dans les limites de la souris ; doux : avec une transition. */
 export function turn3(da,dp,z,doux=true){if(!G3.r||S.walk||S.mode!=='3d')return;stop3();
@@ -162,7 +175,7 @@ export function turn3(da,dp,z,doux=true){if(!G3.r||S.walk||S.mode!=='3d')return;
  if(doux&&!calm())play3(G3,{pos,tgt},[],0,render3,shadows3);else render3()}
 /** Boutons de la vue (tools.ts) et touches : même effet. */
 const V3D={left:[-Math.PI/6,0,1],right:[Math.PI/6,0,1],up:[0,-Math.PI/18,1],down:[0,Math.PI/18,1],in:[0,0,1/1.3],out:[0,0,1.3]};
-export function view3(k,doux){if(k==='fit')build3(true);else turn3(...V3D[k],doux)}
+export function view3(k,doux){if(k==='fit'){niv3=null;build3(true)}else turn3(...V3D[k],doux)}
 const KEY3={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down','+':'in','=':'in','-':'out',Home:'fit'};
 /** Vue de dessus : caméra à la verticale, nord en haut comme sur le plan (pas de perspective : un carré reste carré). */
 export function render3(){if(!G3.r||S.mode!=='3d'||G3.hold)return;faceMarks();markShadows();G3.r.render(G3.sc,G3.cam);labels3();REST.f?.()}
@@ -195,6 +208,8 @@ export function selectRoom(id){if(!C.rooms[id])return;S.sel=id;S.selO=null;S.v={
 
 export function init(){
 $('#three').addEventListener('keydown',e=>{const k=KEY3[e.key];if(!k||S.walk||e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();e.stopPropagation();view3(k,!e.repeat)});
+// un niveau choisi dans la 3D remplace celui du plan
+$('#tools').addEventListener('click',e=>{if(e.target.closest('[data-v3]'))niv3=null},true);
 $('#labels').addEventListener('click',e=>{const b=e.target.closest('[data-lab]');if(b)selectRoom(b.dataset.lab)});
 const encore=()=>{if(!G3.net)return;G3.net=false;if(S.mode==='3d')renderAll(true)};
 document.addEventListener('click',e=>{if(e.target.closest('[data-re3]'))encore()});addEventListener('online',encore);
