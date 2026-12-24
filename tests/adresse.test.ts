@@ -20,11 +20,11 @@ describe('adresses des écrans', () => {
     for (const h of ['', '#', '#access_token=abc&type=recovery', '#error=access_denied&error_code=403', '#sheet', '#%E0%A4%A']) expect(morceaux(h)).toBeNull();
   });
   it('lit encore les adresses d\'avant', () => {
-    for (const o of ['plan', 'maison', 'planning', 'budget', 'dossier']) { const p = lire(segs('#' + o)); expect(p.sec).toBe(o); expect(p.manque).toBeUndefined(); }
+    for (const o of ['chantier', 'plan', 'maison', 'planning', 'budget', 'dossier']) { const p = lire(segs('#' + o)); expect(p.sec).toBe(o); expect(p.manque).toBeUndefined(); }
   });
   it('écrit la même adresse que celle qu\'il lit, sur ordinateur', () => {
     for (const h of ['#plan', '#plan/l2', '#plan/l1/r1', '#plan/l2/r2', '#plan/l2/o1', '#plan/l1/electricite', '#plan/l2/plomberie', '#plan/pdf', '#plan/situation', '#plan/fiche', '#plan/l1/fond',
-      '#maison', '#maison/l2', '#maison/r1', '#planning', '#planning/tache/t1', '#planning/poses', '#planning/poses/etapes', '#budget', '#budget/quantites', '#lexique']) {
+      '#chantier', '#maison', '#maison/l2', '#maison/r1', '#planning', '#planning/tache/t1', '#planning/poses', '#planning/poses/etapes', '#budget', '#budget/quantites', '#lexique']) {
       Object.assign(App, { view3: 'all', layer: 'archi', lvl: 'l1' }); poser(lire(segs(h))); expect(adresse()).toBe(h);
     }
   });

@@ -5,7 +5,7 @@
    la vue. Au téléphone, voir retour.ts. */
 import { $, C, S } from './state';
 import { bas, defileur, ecouter } from './zoom';
-import { adresse, cle, existe, genre, lire, morceaux, ongletDe, poser, type Place } from './adresse';
+import { PAGES_ENTIERES, adresse, cle, existe, genre, lire, morceaux, ongletDe, poser, type Place } from './adresse';
 import { allerEtape, etapeLue } from './retour-dossier';
 import { absent } from './arrivee';
 import { busy, navCur } from './loader';
@@ -14,6 +14,8 @@ import { enterRoof, exitRoof, roofFrom } from './roofui';
 import { inState, setPhase } from './phase';
 import { exitWalk } from './walk';
 import { V } from './vars';
+import { mode } from '../account/session';
+import { lance } from './chantier';
 
 const App = S as any, Data = C as any;
 /** Ce que retient une entrée. n : son rang · trail : les clés des derniers écrans, le sien compris. */
@@ -109,14 +111,14 @@ function poserPlace(p: Place): void {
 /** Page rechargée, ou « Précédent » et « Suivant » : même chose d'après l'historique. */
 function poserEntree(st: Entree): void {
   quitterDessus();
-  const v = existe(st.v) ? st.v : { k: ['planning', 'budget', 'dossier'].includes(st.sec) ? st.sec : 'home' };
+  const v = existe(st.v) ? st.v : { k: PAGES_ENTIERES.includes(st.sec) ? st.sec : 'home' };
   poser({ mode: st.mode, sec: st.sec, v, lvl: st.lvl, layer: st.layer });
   const L = Array.isArray(st.view3) ? st.view3.filter((id: string) => Data.levels[id]) : [];
   App.view3 = L.length ? L : 'all';
   remplace = true;
   if (st.toit != null) enterRoof(st.toit);
 }
-const racine = (p: Place): Place => ({ ...p, toit: false, visite: false, v: { k: ['planning', 'budget', 'dossier'].includes(p.sec) ? p.sec : 'home' } });
+const racine = (p: Place): Place => ({ ...p, toit: false, visite: false, v: { k: PAGES_ENTIERES.includes(p.sec) ? p.sec : 'home' } });
 /** Écran d'arrivée, d'après l'historique (page rechargée) ou l'adresse (lien, « Continuer »). Appelé une fois, juste avant le
     premier dessin. Rend l'écran demandé, ou rien si l'adresse n'en demande pas. */
 export function arriver(): Place | null {
@@ -128,7 +130,12 @@ export function arriver(): Place | null {
     if (st.visite != null) { App.mode = 'plan'; visiter(st.visite); }
     return p ?? { mode: st.mode, sec: st.sec, v: st.v };
   }
-  if (!p) return null;
+  if (!p) {
+    // rien de demandé : la maison d'un chantier lancé s'ouvre sur ce qui presse (audit passe 5, NO8)
+    // sauf si l'on a déjà touché un onglet pendant le chargement
+    if (mode?.kind === 'sample' || App.sec || App.mode !== 'plan' || App.v.k !== 'home' || !lance()) return null;
+    const c = lire(['chantier']); poser(c); return c;
+  }
   // écran ouvert directement : « Précédent » mène à son onglet
   const url = location.href;
   poser(racine(p)); cur = { n: 0, trail: [cle()] }; ecrire('replaceState');

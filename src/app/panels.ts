@@ -67,6 +67,7 @@ import { lienTache } from './lien-tache';
 import { lienSortie } from '../account/sortie';
 import { piecesTache, tacheDOu, tachesDe, travauxPiece } from './relier';
 import { ecran } from './noms-ecrans';
+import { vChantierBureau, versChantier } from './chantier';
 
 export const roomsTxt=t=>(t.rooms||[]).length?(t.rooms.map(r=>C.rooms[r]?.n).filter(Boolean).join(', ')||'Pièce supprimée'):'Toute la maison';
 export const row=(t,track)=>{const d=pd(t.d),L=LOTS[t.lot]||LOTS.autre;return`<div class="tk"><button class="tkb" data-task="${esc(t.id)}"><span class="dt"><b>${new Date(d).getDate()}</b>${fd(d,{month:'short'})}</span><span class="tx"><b>${esc(t.t)}</b><small><span class="sw" style="--c:${L.c}"></span>${L.n} · ${esc(roomsTxt(t))}${lateTxt(t)?` · <span class="gst late">${lateTxt(t)}</span>`:''}</small></span></button><button class="st ${esc(t.st)}" data-cyc="${esc(t.id)}" aria-label="${esc(t.t)} : ${(STL[t.st]||'').toLowerCase()}. Changer l'état">${STL[t.st]||''}</button></div>${V.justDone===t.id?restNote(t):''}${track||''}`};
@@ -209,14 +210,16 @@ export function vFiche(){const M=meta();
  <h3>Repartir de zéro</h3><p class="note" style="margin-top:0">Efface tous les niveaux, pièces, tâches et le budget, pour tout le monde.</p>
  ${S.confirm?.k==='wipe'?'<button class="b" data-wipe2 style="border-color:var(--acc);color:var(--acc-t)">Oui, tout effacer</button>':'<button class="del" data-wipe style="margin-top:4px">Effacer toute la maison</button>'}`}
 export function vHome(){
+ // Ordinateur : tâches et paiements sont dans l'onglet « Chantier », la 3D garde la maison et ses pièces (audit passe 5, NO8)
+ const suivi=tasks().length&&!S.phone;
  const by=(a,b)=>pd(a.d)-pd(b.d),T=tasks(),doing=T.filter(t=>t.st==='doing').sort(by),next=T.filter(t=>t.st==='todo').sort(by),{tb,ts}=totals(),n=next[0],M=meta();
  return`<p class="kick">${fd(TODAY,{weekday:'long',day:'numeric',month:'long'})}</p>
- <h2>${doing.length?pl(doing.length,'tâche')+' en cours':T.length?'Aucune tâche en cours':esc(M.name)}</h2>
- ${n?`<p class="lead">Ensuite : <b>${esc(n.t.toLowerCase())}</b>, à partir du ${fd(pd(n.d),{day:'numeric',month:'long'})}.</p>`:T.length?'':'<p class="lead">Touchez une pièce de la maison pour lui ajouter des travaux. Faites glisser pour tourner autour de la maison.</p>'}
+ <h2>${suivi?esc(M.name):doing.length?pl(doing.length,'tâche')+' en cours':T.length?'Aucune tâche en cours':esc(M.name)}</h2>
+ ${suivi?versChantier():n?`<p class="lead">Ensuite : <b>${esc(n.t.toLowerCase())}</b>, à partir du ${fd(pd(n.d),{day:'numeric',month:'long'})}.</p>`:T.length?'':'<p class="lead">Touchez une pièce de la maison pour lui ajouter des travaux. Faites glisser pour tourner autour de la maison.</p>'}
  ${M.year||M.dpe?`<div class="facts">${M.year?`<div>Construite en<b>${esc(M.year)}</b></div>`:''}${M.dpe?`<div>DPE<b>${esc(M.dpe)}${M.dpeGoal?' → '+esc(M.dpeGoal):''}</b></div>`:''}</div>`:''}
- ${T.length&&(!S.art||tb||ts)?`<button class="big" data-go="budget"><span>${S.art?'Vos montants : payé à ce jour':'Payé à ce jour'}</span><b>${eur(ts)}</b><div class="prog"><i style="width:${tb?Math.min(100,ts/tb*100):0}%"></i></div><span style="display:block;margin-top:8px">sur ${eur(tb)} ${S.art?'prévus pour vos tâches':'de travaux prévus'}</span></button>`:''}
- ${doing.length?`<h3>En ce moment</h3>${liste(doing.map(t=>row(t)))}`:''}
- ${next.length?`<h3>À venir</h3>${liste(next.slice(0,3).map(t=>row(t)))}<button class="back" data-go="planning" style="margin-top:4px">Tout le planning →</button>`:''}
+ ${!suivi&&T.length&&(!S.art||tb||ts)?`<button class="big" data-go="budget"><span>${S.art?'Vos montants : payé à ce jour':'Payé à ce jour'}</span><b>${eur(ts)}</b><div class="prog"><i style="width:${tb?Math.min(100,ts/tb*100):0}%"></i></div><span style="display:block;margin-top:8px">sur ${eur(tb)} ${S.art?'prévus pour vos tâches':'de travaux prévus'}</span></button>`:''}
+ ${!suivi&&doing.length?`<h3>En ce moment</h3>${liste(doing.map(t=>row(t)))}`:''}
+ ${!suivi&&next.length?`<h3>À venir</h3>${liste(next.slice(0,3).map(t=>row(t)))}<button class="back" data-go="planning" style="margin-top:4px">Tout le planning →</button>`:''}
  ${levels().slice().reverse().map(l=>{const rs=roomsOf(l.id);return rs.length?`<h3>${esc(l.n)}</h3>${liste(rs.map(r=>{const i=roomInfo(r.id);return`<button data-room="${esc(r.id)}" aria-label="${esc(r.n)} ${esc(roomState(r))}, ${esc(l.n)}"><b>${esc(r.n)}</b><small>${esc(roomState(r))}</small>${i.n?`<div class="prog"><i style="width:${i.p*100}%"></i></div>`:''}</button>`}),'rooms')}`:''}).join('')}
  ${S.phone?'':'<button class="b p w" data-new>Nouvelle tâche</button>'}`}
 export function vRoom3(r){const i=roomInfo(r.id),ts=tasks().filter(t=>(t.rooms||[]).includes(r.id)).sort((a,b)=>pd(a.d)-pd(b.d)),dn=ts.filter(t=>t.st==='done').length;
@@ -282,7 +285,8 @@ function drawSheet(){
  prechargerDossier();
  const v=S.v;let h;const WP=widePage(v);$('#app').classList.toggle('dos',v.k==='dossier'||WP);$('#app').classList.toggle('wide',WP);
  {const ph=phoneSheet(v);if(ph!=null){sc.innerHTML=banner()+ph;$('#bname').textContent=meta().name||'Ma maison';afterPhoneSheet();return}}
- if(!levels().length&&v.k!=='planning'&&v.k!=='budget'&&v.k!=='task')h=vStart();
+ if(!levels().length&&v.k!=='planning'&&v.k!=='budget'&&v.k!=='chantier'&&v.k!=='task')h=vStart();
+ else if(v.k==='chantier')h=vChantierBureau();
  else if(v.k==='first')h=back('Retour')+vFirst();
  else if(v.k==='task')h=vTask(v.id);
  else if(v.k==='planning')h=WP?vPlanningWide(boardBtn):vPlanning();
@@ -313,7 +317,9 @@ function drawSheet(){
  if(S.ro)for(const e of sc.querySelectorAll(RO_OFF))if(!(moe()&&e.matches(MOE_OK)))e.disabled=true;
  guider(sc);
  // onglet allumé : la section d'où l'on vient reste active pour ses vues filles (tâche, suivi, paiements…)
- const cur=section(v);
+ const cur=section(v);if(v.k==='room')V.piece=v.id;
+ // « Chantier » arrive avec la première tâche (audit passe 5, NO8)
+ document.querySelector('header nav [data-go=chantier]').hidden=!tasks().length&&cur!=='chantier';
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===cur));
  $('#bname').textContent=meta().name||'Ma maison';
  afterPhoneSheet();

@@ -40,8 +40,9 @@ import { ouvrirRaccourcis } from './raccourcis';
 import { suivreNiveau } from './scene3d';
 import { remonter } from './retour-bureau';
 import { tacheDOu } from './relier';
+import { PAGES_ENTIERES } from './adresse';
 
-export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'},dossier:{mode:'plan',v:'dossier'}};
+export const VIEWS={chantier:{mode:'plan',v:'chantier'},plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'},dossier:{mode:'plan',v:'dossier'}};
 /** Hauteur rendue au retour sur un écran déjà lu (audit passe 5, NO10). Au téléphone, voir retour.ts. */
 const rendre=()=>{if(S.phone)$('#sheet').scrollTop=0;else reprendre(S.v)};
 /** Ouvre un onglet, là où on l'avait laissé. `encore` : c'est déjà l'onglet courant ; il revient à sa vue d'ensemble, en haut (audit passe 5, NO14). */
@@ -52,7 +53,7 @@ export function go(name,encore=false){
  if(name==='gloss'){document.getElementById('tippop')?.remove();S.v={k:'gloss',from:S.v.k==='gloss'?S.v.from:{...S.v}};sheet();$('#sheet').scrollTop=0;return}
  if(name==='fiche'){S.mode='plan';S.v={k:'fiche'};renderAll();$('#sheet').scrollTop=0;return}
  exitRoof();if(encore){S.sel=S.selO=S.selW=S.selD=null;if(name==='plan')S.layer='archi'}
- const t=VIEWS[name]||VIEWS.plan,was=S.mode;S.sec=VIEWS[name]?name:'plan';S.mode=(name==='planning'||name==='budget')&&isWide()?S.mode:t.mode;S.v={k:t.v};suivreNiveau(was);S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';
+ const t=VIEWS[name]||VIEWS.plan,was=S.mode;S.sec=VIEWS[name]?name:'plan';S.mode=['planning','budget','chantier'].includes(name)&&isWide()?S.mode:t.mode;S.v={k:t.v};suivreNiveau(was);S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';
  if(t.v==='home'&&S.sel&&C.rooms[S.sel])S.v={k:'room',id:S.sel};
  if(S.phone)$('#sheet').scrollTop=0;else encore?repartirDuHaut(S.v):reprendreOnglet(S.v);
  if(was!==S.mode&&S.mode==='3d'){navCur(name);busy('Construction de la maison en 3D…',()=>{renderAll(true);if(S.phone)$('#sheet').scrollTop=0});return}
@@ -186,7 +187,7 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
  if(e.key==='Escape'&&(S.tool==='wall'||S.tool==='cal'||S.tool==='bg'||S.tool==='pan'||S.tool==='draw'||S.tool==='door'||S.tool==='win'||S.tool==='stair'||S.tool==='struct'||S.tool==='metre'||S.tool==='cote'||S.tool==='dev')){V.mth=null;V.ct=null;S.hov=null;V.sc=null;V.shov=null;V.whov=null;$('#plan').style.cursor='';S.tool='select';S.cal=[];renderAll();return}
  if(e.key==='Escape'&&(S.mpick||S.mback)){S.mpick=false;S.mback=null}
  // Échap remonte d'une sous-page, jamais d'une page de premier niveau (audit passe 3, P4)
- if(e.key==='Escape'&&S.v.k!=='home'&&!['planning','budget','dossier'].includes(S.v.k)){backTo();return}
+ if(e.key==='Escape'&&S.v.k!=='home'&&!PAGES_ENTIERES.includes(S.v.k)){backTo();return}
  if(S.mode==='plan'&&NET()&&S.selD&&C[DC()][S.selD]&&!S.ro){const q=C[DC()][S.selD],col=DC();
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();S.selD=null;S.v={k:'home'};commit('Équipement supprimé',()=>del(col,q.id));return}
   const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:GRID;if(mv){e.preventDefault();commit('',()=>put(col,{...q,x:r3(q.x+mv[0]*st),y:r3(q.y+mv[1]*st)}),{g:col+q.id,say:moved('Équipement déplacé')});return}}
