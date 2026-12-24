@@ -126,11 +126,11 @@ test('sans réponse, le déplacement est gardé et la question se ferme', async 
   await page.mouse.click(b.x + b.width / 2, b.y + b.height * .85);
   await expect(page.locator('#r-n')).toHaveValue('Chambre');
   await expect(page.locator('.ovwarn')).toBeVisible();
+  const cotes = () => page.locator('#fmenu [data-rf=w], #fmenu [data-rf=d]').evaluateAll((L) => L.map((i: any) => i.value)), avant = await cotes(); expect(avant.length).toBe(2);
   // le bouton de la fiche fait comme la question : la pièce glisse sans changer de taille
   await page.click('.ovwarn [data-ovfix]');
   await expect(page.locator('.ovwarn')).toHaveCount(0);
-  const c = await boite(page, 'Chambre');
-  expect(Math.abs(c.width - b.width) + Math.abs(c.height - b.height)).toBeLessThan(2);
+  expect(await cotes()).toEqual(avant); // les mesures entre les murs, celles qu'on lit au mètre
   expect(errs).toEqual([]);
 });
 

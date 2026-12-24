@@ -117,7 +117,7 @@ test("après un survol, le clic pose la fenêtre là où l'aperçu la montrait",
   for (let k = .1; k < 1 && !a; k += .05) {
     await page.mouse.move(b.x + b.width * k, b.y + 3);
     if (!(await page.locator('#plan [data-ghost=open]').innerHTML()).includes('acc')) continue;
-    a = milieu((await page.locator('#plan [data-ghost=open]').boundingBox())!);
+    a = milieu((await page.locator('#plan [data-ghost=open] > g').boundingBox())!); // la fenêtre, sans ses distances aux coins
     await page.mouse.click(b.x + b.width * k, b.y + 3);
     await page.waitForTimeout(300);
     if ((await noms()).length === avant.length) a = null;

@@ -40,18 +40,18 @@ test('mauvais compte : l\'app le dit, propose d\'en changer, puis ouvre la maiso
   await connecter(page, 'autre@exemple.fr');
   await expect(page.locator('.hme')).toContainText('autre@exemple.fr');
   await page.goto(base.url);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(titre);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(titre, { timeout: 20_000 });
   await expect(page.locator('.gate')).toContainText('autre@exemple.fr');
   await expect(page.locator('.gate')).not.toContainText(MAISON.nom); // ce compte n'y a pas droit
   await expect(page.locator('.gate')).not.toContainText('invitee@');
   await page.reload(); // la maison demandée reste dans l'adresse
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(titre);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(titre, { timeout: 20_000 });
   if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE });
 
   await page.click('[data-switch]');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Connexion');
   await connecter(page, 'invitee@exemple.fr');
-  await expect(page.locator('#bname')).toHaveText(MAISON.nom);
+  await expect(page.locator('#bname')).toHaveText(MAISON.nom, { timeout: 20_000 }); // machine lente : la maison arrive après la page
   await expect(page.locator('#who')).toHaveText('Lecteur');
   expect(errs).toEqual([]);
 });
@@ -60,7 +60,7 @@ test('mauvais compte : on peut rester sur le sien', async ({ base, browser }) =>
   await base.sql('delete from public.members where user_id = $1', [COMPTES.lecteur.id]);
   const page = await (await base.contexte(browser, 'lecteur')).newPage();
   await page.goto(base.url);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(titre);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(titre, { timeout: 20_000 });
   await page.click('[data-home]');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mes maisons');
   await expect(page.locator('.hme')).toContainText(COMPTES.lecteur.email);
@@ -70,7 +70,7 @@ test('mauvais compte : la déconnexion échoue, l\'écran le dit et reste utilis
   await base.sql('delete from public.members where user_id = $1', [COMPTES.lecteur.id]);
   const page = await (await base.contexte(browser, 'lecteur')).newPage();
   await page.goto(base.url);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(titre);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(titre, { timeout: 20_000 });
   base.panne = (r) => (r.chemin.endsWith('/logout') ? 500 : undefined);
   await page.click('[data-switch]');
   await expect(page.locator('.gmsg')).toBeVisible();

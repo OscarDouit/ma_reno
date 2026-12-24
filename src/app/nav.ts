@@ -26,6 +26,7 @@ import { delItem, moveItem, rotItem, selItem } from './items';
 import { delRoom } from './rooms';
 import { facLoops, loopNear, putShell, shellBelow, shellRect, shellRooms } from './shell';
 import { isAttic } from './roof';
+import { base, moveLodged } from './forme';
 import { fitNet, netDims, rang, shellOf } from './thick';
 import { newClash, openRule, whyNot } from './rules';
 import { ROOM_LEN, askLen, refuse } from './saisie';
@@ -167,7 +168,7 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
   if(mod&&(k==='='||k==='+')){e.preventDefault();zoomAt(1.4);return}
   if(mod&&k==='-'){e.preventDefault();zoomAt(1/1.4);return}
   if(mod&&k==='0'||k==='Home'||(e.shiftKey&&(e.code==='Digit1'))){e.preventDefault();fitPlan();return}
-  if(mod&&k.toLowerCase()==='d'&&S.sel&&C.rooms[S.sel]&&!S.ro){e.preventDefault();const r=C.rooms[S.sel],id=uid('r');commit('Pièce dupliquée',()=>put('rooms',{...r,id,rk:rang(r.lvl),n:r.n+' (copie)',x:r3(r.x+.5),y:r3(r.y+.5),ph:newPh()}));selectRoom(id);return}
+  if(mod&&k.toLowerCase()==='d'&&S.sel&&C.rooms[S.sel]&&!S.ro){e.preventDefault();const r=C.rooms[S.sel],id=uid('r');commit('Pièce dupliquée',()=>put('rooms',{...r,id,dans:null,rk:rang(r.lvl),n:r.n+' (copie)',x:r3(r.x+.5),y:r3(r.y+.5),ph:newPh()}));selectRoom(id);return}
   if(!mod&&!e.shiftKey&&k.toLowerCase()==='r'&&!NET()&&selItem()&&!S.ro){rotItem(selItem());return}
   }
   if(letters&&!mod&&!e.shiftKey){let t={v:'select',r:'draw',p:'draw',m:'wall',h:'pan',d:'door',f:'win',g:'stair',i:'struct',t:'metre',k:'cote'}[k.toLowerCase()];if(NET()&&t&&!['select','pan'].includes(t))t=null;
@@ -202,7 +203,7 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
  if(S.mode==='plan'&&S.sel&&C.rooms[S.sel]&&!S.ro){
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();delRoom(S.sel)}
   const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:.01;
-  if(mv){e.preventDefault();const r=C.rooms[S.sel];held(()=>commit('',()=>{const n={...r,x:r3(r.x+mv[0]*st),y:r3(r.y+mv[1]*st)};putWalls(r,n);put('rooms',n);putFollow(r,n)},{g:r.id,say:moved('Pièce déplacée')}))}}
+  if(mv){e.preventDefault();const r=C.rooms[S.sel];held(()=>commit('',()=>{const n={...r,x:r3(r.x+mv[0]*st),y:r3(r.y+mv[1]*st)};const lo=moveLodged(r,n,.005);if(lo){for(const q of lo.rooms)put('rooms',q);for(const o of lo.openings)put('openings',o);return}putWalls(r,n);put('rooms',n);putFollow(r,n)},{g:r.id,say:moved('Pièce déplacée')}))}}
  if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&(e.key==='+'||e.key==='='))zoomAt(1.4);if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&e.key==='-')zoomAt(1/1.4)});
 document.addEventListener('click',e=>{
  const g=e.target.closest('[data-go],[data-task],[data-cyc],[data-new],[data-back],[data-st],[data-rt],[data-dv],[data-del],[data-room],[data-start],[data-startcal],[data-stepshide],[data-sample],[data-addup],[data-adddown],[data-copybelow],[data-picktool],[data-shbelow],[data-shrect],[data-shclear],[data-shdel],[data-shroom],[data-shfreeze],[data-lvlgo],[data-lvldel],[data-lvldel2],[data-rdel],[data-dup],[data-editplan],[data-wipe],[data-wipe2],[data-dvadd],[data-aiadd],[data-calque],[data-tool2],[data-calok],[data-bghide],[data-bgdel],[data-bgdel2],[data-detect],[data-detstop],[data-adj],[data-okind],[data-oflip],[data-devk],[data-etab],[data-emat],[data-circ],[data-dst],[data-ddup],[data-ddel],[data-cfocus],[data-cdel],[data-cdel2],[data-csug],[data-idt],[data-eauto],[data-ephbal],[data-gotoelec],[data-pk],[data-pdev],[data-gotoplomb],[data-pmat],[data-oside],[data-opush],[data-ohinge],[data-oview],[data-ocenter],[data-ocorner],[data-odel],[data-odup],[data-pdev3]');
@@ -282,7 +283,7 @@ document.addEventListener('click',e=>{
  else if(d.addup!==undefined)addLevel(1);
  else if(d.adddown!==undefined)addLevel(-1);
  else if(d.copybelow!==undefined){const L=levels(),i=L.indexOf(C.levels[S.lvl]),b=L[i-1];if(!b)return;const rs=roomsOf(b.id);if(!rs.length){toast("Le niveau du dessous n'a pas de pièces",false);return}
-  S.tool='select';commit(`${pl(rs.length,'pièce')} copiée${rs.length>1?'s':''}`,()=>{if(!shellOf(S.lvl).length&&!roomsOf(S.lvl).length)putShell(S.lvl,shellBelow(S.lvl));rs.forEach(r=>put('rooms',{...r,id:uid('r')+Math.random().toString(36).slice(2,5),lvl:S.lvl,notes:'',floor:'',ph:newPh()}))})}
+  S.tool='select';commit(`${pl(rs.length,'pièce')} copiée${rs.length>1?'s':''}`,()=>{if(!shellOf(S.lvl).length&&!roomsOf(S.lvl).length)putShell(S.lvl,shellBelow(S.lvl));rs.forEach(r=>put('rooms',{...r,dans:null,id:uid('r')+Math.random().toString(36).slice(2,5),lvl:S.lvl,notes:'',floor:'',ph:newPh()}))})}
  else if(d.picktool){const b=document.querySelector(`#tools [data-tool="${d.picktool}"]`);if(b)b.click()}
  else if(d.shbelow!==undefined){const sh=shellBelow(S.lvl);if(!sh.length){toast("Pas de façades à reprendre",false);return}const at=isAttic(C.levels[S.lvl]);commit(at?'Façades reprises · pièce « Combles » créée':'Façades reprises',()=>{putShell(S.lvl,sh);if(at&&!roomsOf(S.lvl).length)shellRooms(S.lvl,true)})}
  else if(d.shroom!==undefined){let n=0;commit('',()=>{n=shellRooms(S.lvl,isAttic(C.levels[S.lvl]))});toast(n?(n>1?n+' pièces créées':'Pièce créée'):'Il y a déjà une pièce dans les façades',!!n)}
@@ -294,7 +295,7 @@ document.addEventListener('click',e=>{
  else if(d.lvldel){S.confirm={k:'lvl',id:d.lvldel};sheet()}
  else if(d.lvldel2){delLevel(d.lvldel2)}
  else if(d.rdel)delRoom(d.rdel)
- else if(d.dup){const r=C.rooms[d.dup],id=uid('r');commit('Pièce dupliquée',()=>put('rooms',{...r,id,rk:rang(r.lvl),n:r.n+' (copie)',x:r.x+.5,y:r.y+.5,ph:newPh()}));selectRoom(id)}
+ else if(d.dup){const r=C.rooms[d.dup],id=uid('r');commit('Pièce dupliquée',()=>put('rooms',{...r,id,dans:null,rk:rang(r.lvl),n:r.n+' (copie)',x:r.x+.5,y:r.y+.5,ph:newPh()}));selectRoom(id)}
  else if(d.editplan){const r=C.rooms[d.editplan];if(!r)return;S.lvl=r.lvl;S.sel=r.id;S.tool='select';go('plan');S.v={k:'room',id:r.id};sheet()}
  else if(d.wipe!==undefined){S.confirm={k:'wipe'};sheet()}
  else if(d.wipe2!==undefined){S.confirm=null;S.v={k:'home'};S.sel=null;commit('Maison effacée',()=>{Object.keys(C.tasks).forEach(id=>del('tasks',id));Object.keys(C.openings).forEach(id=>del('openings',id));Object.keys(C.elec).forEach(id=>del('elec',id));Object.keys(C.circuits).forEach(id=>del('circuits',id));Object.keys(C.plomb).forEach(id=>del('plomb',id));Object.keys(C.walls).forEach(id=>del('walls',id));Object.keys(C.items||{}).forEach(id=>del('items',id));Object.keys(C.rooms).forEach(id=>del('rooms',id));Object.keys(C.levels).forEach(id=>del('levels',id));if(C.meta){V.ops.push({col:'meta',id:'house',before:clone(C.meta)});C.meta=null;wq('meta/house',null)}})}
@@ -314,7 +315,7 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.r
   commit('Tâche modifiée'+(lot!==t.lot?' · lot : '+LOTS[lot].n:''),()=>put('tasks',{...t,[k]:v,...(lot!==t.lot?{lot}:{})}))}
  else if(d.rf&&S.v.k==='room'&&C.rooms[S.v.id]){const k=d.rf,r=C.rooms[S.v.id];let v=el.value;if(ROOM_LEN[k]&&!(k==='plafH'&&!v.trim()&&!el.validity.badInput)){v=askLen(el,...ROOM_LEN[k]);if(v===null)return}if(k==='n')v=v.trim()||'Pièce';
   if(k==='surfR'){const n=parseFloat(v.replace(/\s/g,'').replace(',','.'));if(v.trim()&&!(n>0&&n<2000)){toast('Surface à noter en m², par exemple 14,5',false);sheet();return}v=v.trim()?n:null}
-  if(k==='type'&&/^Pièce \d+$/.test(r.n))commit('Pièce modifiée',()=>put('rooms',{...r,type:v,n:TYPES[v].n.split(' /')[0]}));else if((k==='w'||k==='d')&&!isPoly(r)&&r.type!=='exterieur'){if(Math.abs(v-netDims(r)[k])<5e-4)return;
+  if(k==='type'&&/^Pièce \d+$/.test(r.n))commit('Pièce modifiée',()=>put('rooms',{...r,type:v,n:TYPES[v].n.split(' /')[0]}));else if((k==='w'||k==='d')&&(!isPoly(r)||base(r))&&r.type!=='exterieur'){if(Math.abs(v-netDims(r)[k])<5e-4)return;
    // la suite de la maison se décale, les mesures des voisines ne changent pas (audit passe 6, T1)
    if(V.pousser)V.pousser(r,k,v);else import('./push').then(m=>{const q=C.rooms[r.id];if(q)m.push(q,k,v)}).catch(()=>{toast('Mesure non enregistrée : vérifiez la connexion, puis retapez-la',false);sheet()})}else{const n={...r,[k]:v},f=followOpens(r,n);commit('Pièce modifiée'+followTxt(f),()=>{putWalls(r,n);put('rooms',n);f.ops.forEach(o=>put('openings',o))})}}
  else if(d.pf&&PL()&&S.v.k==='dev'&&C.plomb[S.v.id]){const q=C.plomb[S.v.id],k=d.pf;let v=el.type==='checkbox'?(el.checked?1:0):el.value;

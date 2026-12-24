@@ -30,6 +30,8 @@ import { prendreOutil, toolsUI } from './tools';
 import { drawPlan, focusPlan } from './plan';
 import { bas } from './zoom';
 import { logo, tuile } from './logos';
+import { base } from './forme';
+import { coinsBloc, panOf } from './coins';
 
 // ------------------------------------------------------------------ présentation
 /** Une ligne : logo, nom, coche. `on` absent : une action, pas un choix. */
@@ -73,7 +75,7 @@ function outil() {
   if (t === 'draw') {
     // on enchaîne les pièces : l'essentiel sur la dernière, pour laisser la place de dessiner la suivante ; rien tant que la barre d'après tracé (#rqpop) le demande
     const r = !$('#rqpop') && S.v.k === 'room' && C.rooms[S.v.id];
-    return { t: r ? esc(r.n) : 'Pièce', logo: tuile(r && TYPES[r.type] ? r.type : 'autre'), h: (r ? (isPoly(r) ? '' : cotesDe(r)) + nomDe(r) + poserDe(r) : '') + li('data-dimroom', logo('dimensions'), r ? 'Pièce suivante par dimensions' : 'Taper ses dimensions') };
+    return { t: r ? esc(r.n) : 'Pièce', logo: tuile(r && TYPES[r.type] ? r.type : 'autre'), h: (r ? (isPoly(r) && !base(r) ? '' : cotesDe(r)) + nomDe(r) + poserDe(r) : '') + li('data-dimroom', logo('dimensions'), r ? 'Pièce suivante par dimensions' : 'Taper ses dimensions') };
   }
   if (t !== 'door' && t !== 'win') return null;
   const k = t === 'door' ? S.lastDoor : S.lastWin;
@@ -98,12 +100,13 @@ function piece(r) {
   const col = ov.length && snapOut(r), M = S.ro ? [] : mergeable(r);
   return { t: esc(r.n), logo: tuile(T), h:
     (ov.length ? `<div class="banner ovwarn" role="alert"><b>Chevauche ${esc([...new Set(ov.map((z) => z.o.n))].join(', '))}</b> : la surface et le dossier comptent deux fois la zone commune.${col ? li(`data-ovfix="${esc(r.id)}"`, logo('gauche'), `Coller contre ${esc(ov[0].o.n)}`) : ''}${li(`data-ovkeep="${esc(r.id)}"`, logo('voir'), "C'est voulu (mezzanine…)")}</div>` : '')
-    + (isPoly(r) ? note(`Forme libre, ${m2(area(r))}. Glissez-la pour la déplacer.`) + li(`data-rrect="${esc(r.id)}"`, logo('rectangle'), 'Redevenir un rectangle')
+    + (isPoly(r) && !base(r) ? note(`Forme libre, ${m2(area(r))}. Glissez-la pour la déplacer.`) + li(`data-rrect="${esc(r.id)}"`, logo('rectangle'), 'Redevenir un rectangle')
       : cotesDe(r))
     + nomDe(r)
     + plier('usage', tuile(T), `Type : ${esc(TYPES[T].n.toLowerCase())}`, Object.entries(TYPES).map(([k, t]) => li(`data-fset="rf:type:${k}"`, tuile(k), esc(t.n), k === T)).join(''))
     + (h ? plier('hauteur', logo('hauteur'), 'Hauteur et plafond', h) : '')
     + plier('position', logo('position'), 'Position sur le plan', note("Du coin haut gauche de la pièce à l'origine du plan.") + champs(champ('Depuis la gauche', 'data-rf="x"', toU(r.x)), champ('Depuis le haut', 'data-rf="y"', toU(r.y))))
+    + coinsBloc(r, { li, plier, champ, champs, note })
     + (S.ro ? '' : poserDe(r)
       + plier('accoler', logo('autre'), 'Accoler une pièce', [['w', 'gauche', 'À gauche', 'Accoler à gauche'], ['n', 'haut', 'Au-dessus', 'Accoler au-dessus'], ['s', 'bas', 'En dessous', 'Accoler en dessous'], ['e', 'droite', 'À droite', 'Accoler à droite']].map(([k, d, n, a]) => li(`data-adj="${k}" aria-label="${a}"`, logo(d), n)).join(''))
       + (M.length === 1 ? li(`data-rmerge="${esc(M[0].id)}" title="Les deux ne font plus qu'une. « ${esc(r.n)} » garde son nom."`, logo('reunir'), `Fusionner avec ${esc(M[0].n || 'la pièce voisine')}`)
@@ -146,7 +149,7 @@ function mur(w) {
 }
 function coteDePiece(v) {
   const k = sideKind(v), seul = v.out && !v.rids.some((id) => C.rooms[id]), m = [(v.a[0] + v.b[0]) / 2, (v.a[1] + v.b[1]) / 2], b = seul ? loopNear(v.lvl, m) : -1;
-  return { t: v.out ? 'Mur de façade' : 'Mur intérieur', logo: logo(k), h: types('data-sk', k) + champs(champ('Longueur', 'disabled', toU(wlen(v))), champ('Épaisseur', `min="${toU(.02)}" max="${toU(.8)}" data-sf="t"`, toU(v.t)))
+  return { t: v.out ? 'Mur de façade' : 'Mur intérieur', logo: logo(k), h: types('data-sk', k) + champs(champ(panOf(v) ? 'Longueur du biais' : 'Longueur', panOf(v) && !S.ro ? 'data-panl min="0"' : 'disabled', toU(wlen(v))), champ('Épaisseur', `min="${toU(.02)}" max="${toU(.8)}" data-sf="t"`, toU(v.t)))
     + (b >= 0 && !S.ro && emptyLoops(v.lvl).some(([, i]) => i === b) ? note("Ces façades n'entourent plus aucune pièce.") + suppr(`data-shdel="${m[0]},${m[1]}"`, 'Supprimer ces façades') : '') + mergeBtn(v) };
 }
 const FL = { 270: ['haut', 'Vers le haut du plan'], 0: ['droite', 'Vers la droite'], 90: ['bas', 'Vers le bas du plan'], 180: ['gauche', 'Vers la gauche'] };

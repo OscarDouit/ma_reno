@@ -5,12 +5,13 @@ import { show } from './display';
 import { newPh, phaseSvg } from './phase';
 import { assetSrc } from '../platform/platform';
 import { area } from './derive';
+import { lodge, moveLodged } from './forme';
 import { bodySvg, keepDims, netDims, opBand, rang, wallModel } from './thick';
 import { iDragEnd, iDragMove, iDragStart, itemsSvg, placeItem, hoverItem, stairGhost } from './items';
 import { structClick, structGhost, structHover } from './struct';
 import { checkSvg, newClash, openRule, whyNot } from './rules';
 import { placeDev, wiresSvg } from './elec';
-import { OK, nearWall, opGeo, opSvg, opens, placeOpen } from './openings';
+import { OK, nearWall, wallReach, opGeo, opSvg, opens, placeOpen } from './openings';
 import { renderAll, sheet } from './panels';
 import { DC, NET, PL, dKind, dList, dPos, dSvg, pipesSvg, placeP } from './plomb';
 import { TYPES } from './ref';
@@ -126,11 +127,17 @@ function overlaySvg(u){let o='';const EL=NET();
   if(EL)o+=`<g opacity=".4">${(PL()?pipesSvg:wiresSvg)(id,u)}${dList(id).map(q=>dSvg(q,u,false)).join('')}</g>`;
   o+='</g>'}
  return o.replace(/data-(room|dev|op|open|circ|pt|seg)="[^"]*"/g,'')}
+/** Distances d'une ouverture aux deux coins de sa pièce : choisie, ou en aperçu sous la souris (audit passe 6, T10). */
+function distSvg(oo,u,rid){const g=opGeo(oo,rid);if(!g)return'';
+  const h=oo.dir==='h',ln=h?oo.y:oo.x,inn=(h?g.r.y+g.r.d/2:g.r.x+g.r.w/2)>ln?1:-1,off=inn*Math.max(.35,22*u),P=(t,n)=>h?[t,ln+n]:[ln+n,t];
+   const seg=(t0,t1,val)=>{if(t1-t0<.01)return'';const a=P(t0,off),b=P(t1,off),m=P((t0+t1)/2,off+inn*0),tk=4*u;const e0=P(t0,off-tk*inn*2),e1=P(t0,off+tk*inn*2),f0=P(t1,off-tk*inn*2),f1=P(t1,off+tk*inn*2);
+    return`<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}M${e0[0]} ${e0[1]}L${e1[0]} ${e1[1]}M${f0[0]} ${f0[1]}L${f1[0]} ${f1[1]}" stroke="var(--acc)" stroke-width="${1.3*u}" pointer-events="none"/><text x="${m[0]}" y="${m[1]}" dy="${h?(inn>0?13*u:-5*u):4*u}" dx="${h?0:(inn>0?6*u:-6*u)}" text-anchor="${h?'middle':inn>0?'start':'end'}" font-size="${12*u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${3*u}" paint-order="stroke" pointer-events="none">${mm(val)}</text>`};
+   const j0=g.c-g.w/2,j1=g.c+g.w/2;return seg(g.a0,j0,j0-g.a0)+seg(j1,g.a1,g.a1-j1)}
 /** Aperçu de chaque outil, dans sa propre couche : le survol ne redessine qu'elle (audit passe 4, Q47). */
 const GHOST={
  stair:u=>stairGhost(u),struct:u=>structGhost(u),wall:u=>wallPreview(u),metre:u=>metreGhost(u,V.vbP),cote:u=>coteGhost(u),
  dev:u=>S.hov&&S.tool==='dev'&&!V.drag?`<g opacity=".6" pointer-events="none">${dSvg({id:'_g',kind:dKind(),x:S.hov.x,y:S.hov.y,wd:S.hov.wd,st:'neuf'},u,false).replace(/data-dev="[^"]*"/,'')}</g>`:'',
- open:u=>{if(!(S.hov&&(S.tool==='door'||S.tool==='win')&&!V.drag))return'';const k=S.tool==='door'?S.lastDoor:S.lastWin,K=OK[k],gh={...S.hov,lvl:S.lvl,id:'_g',kind:k,w:K.w,h:K.h,sill:K.s,ph:newPh()};return opSvg(gh,u,Math.max(.1,5*u),whyNot(gh)?'no':'ghost')}};
+ open:u=>{if(!(S.hov&&(S.tool==='door'||S.tool==='win')&&!V.drag))return'';const k=S.tool==='door'?S.lastDoor:S.lastWin,K=OK[k],gh={...S.hov,lvl:S.lvl,id:'_g',kind:k,w:K.w,h:K.h,sill:K.s,ph:newPh()};const no=whyNot(gh);return opSvg(gh,u,Math.max(.1,5*u),no?'no':'ghost')+(no?'':distSvg(gh,u))}};
 const ghost=(k,u)=>`<g data-ghost="${k}">${GHOST[k](u)}</g>`;
 /** Redessine l'aperçu de l'outil, et lui seul. */
 export function drawGhost(){const u=pu();for(const g of $('#plan').querySelectorAll('[data-ghost]')){const h=GHOST[g.dataset.ghost](u);if(h||g.firstChild)g.innerHTML=h}}
@@ -181,14 +188,10 @@ export function drawPlan(){
  if(!EL&&show('avancement'))o+=wfSvg(cur.id,u);
  if(EL){o+=(PL()?pipesSvg:wiresSvg)(cur.id,u);for(const q of dList(cur.id)){const dd=V.drag&&V.drag.id===q.id?V.drag.r:q;o+=dSvg(dd,u,dd.id===S.selD)}
   o+=ghost('dev',u)}
- {const so=S.selO&&C.openings[S.selO];if(!EL&&so&&so.lvl===cur.id&&S.tool==='select'){const oo=V.drag&&V.drag.id===so.id?V.drag.r:so,g=opGeo(oo,S.oview);
-  if(g){const h=oo.dir==='h',ln=h?oo.y:oo.x,inn=(h?g.r.y+g.r.d/2:g.r.x+g.r.w/2)>ln?1:-1,off=inn*Math.max(.35,22*u),P=(t,n)=>h?[t,ln+n]:[ln+n,t];
-   const seg=(t0,t1,val)=>{if(t1-t0<.01)return'';const a=P(t0,off),b=P(t1,off),m=P((t0+t1)/2,off+inn*0),tk=4*u;const e0=P(t0,off-tk*inn*2),e1=P(t0,off+tk*inn*2),f0=P(t1,off-tk*inn*2),f1=P(t1,off+tk*inn*2);
-    return`<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}M${e0[0]} ${e0[1]}L${e1[0]} ${e1[1]}M${f0[0]} ${f0[1]}L${f1[0]} ${f1[1]}" stroke="var(--acc)" stroke-width="${1.3*u}" pointer-events="none"/><text x="${m[0]}" y="${m[1]}" dy="${h?(inn>0?13*u:-5*u):4*u}" dx="${h?0:(inn>0?6*u:-6*u)}" text-anchor="${h?'middle':inn>0?'start':'end'}" font-size="${12*u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${3*u}" paint-order="stroke" pointer-events="none">${mm(val)}</text>`};
-   const j0=g.c-g.w/2,j1=g.c+g.w/2;o+=seg(g.a0,j0,j0-g.a0)+seg(j1,g.a1,g.a1-j1)}}}
+ {const so=S.selO&&C.openings[S.selO];if(!EL&&so&&so.lvl===cur.id&&S.tool==='select')o+=distSvg(V.drag&&V.drag.id===so.id?V.drag.r:so,u,S.oview)}
  o+=ghost('open',u);
  o+=measPrevSvg(u);
- if(V.drag&&V.drag.mode==='new')o+=overlapSvg({...V.drag.r,ph:newPh()},u);if(V.ovPend&&V.ovPend.lvl===cur.id)o+=overlapSvg(V.ovPend,u);
+ if(V.drag&&V.drag.mode==='new'&&!lodge({...V.drag.r,ph:newPh()}))o+=overlapSvg({...V.drag.r,ph:newPh()},u);if(V.ovPend&&V.ovPend.lvl===cur.id)o+=overlapSvg(V.ovPend,u);
  const s=rs.find(r=>r.id===S.sel);
  if(s&&S.tool==='select'&&S.layer!=='elec'&&isPoly(s))o+=shapeSvg(s,`fill="none" stroke="var(--acc)" stroke-width="${3*u}" pointer-events="none"`);
  if(s&&S.tool==='select'&&S.layer!=='elec'&&!isPoly(s)){
@@ -218,7 +221,7 @@ function wallsNote(lid){let p=$('#wfail');if(V.drag)return;if(!wallModel(lid).fa
  p.querySelector('button')?.addEventListener('click',()=>{undo();focusPlan()});$('#stage').append(p)}
 /** Pièce déplacée sur une voisine : le geste est déjà enregistré ; la réponse le complète, dans la même annulation (audit passe 4, Q1). */
 function askMoved(r,f){const h=hist[hist.length-1];
- askOverlap(r,q=>held(()=>{const c=C.rooms[r.id];if(!c)return;const n={...c,x:q.x,y:q.y,w:q.w,d:q.d,...(q.okOver?{okOver:true}:{})};
+ askOverlap(r,q=>held(()=>{const c=C.rooms[r.id];if(!c)return;const n1={...c,x:q.x,y:q.y,w:q.w,d:q.d,...(q.okOver?{okOver:true}:{})},n=q.okOver||q.w!==r.w||q.d!==r.d?n1:keepDims(f.r0,n1);
    // les ouvertures repartent de leur place d'avant le geste : sur la voisine chevauchée, elles changeraient de mur
    const to={...f.all,...Object.fromEntries(followOpens(f.r0,n,f.all).ops.map(o=>[o.id,o]))};
    commit('',()=>{put('rooms',n);for(const o of Object.values(to)){const z=C.openings[o.id];if(z&&f.all[o.id]&&(z.x!==o.x||z.y!==o.y))put('openings',{...z,x:o.x,y:o.y})}});
@@ -252,11 +255,15 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=nu
  if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(S.phone&&!d.moved){Z.free=false;S.sel=d.tap&&C.rooms[d.tap]?d.tap:null;S.v=S.sel?{k:'proom',id:S.sel}:{k:'home'};sheet();drawPlan();return}if(d.keep){drawPlan();toolsUI();return}if(!d.moved&&(S.sel||S.selD||S.selW||S.v.k==='item'||S.v.k==='side')){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
  if(d.mode==='dmove'){const q=C[DC()][d.id];if(q&&d.moved&&(d.r.x!==d.o.x||d.r.y!==d.o.y))commit('Équipement déplacé',()=>put(DC(),{...q,x:d.r.x,y:d.r.y,wd:d.r.wd}));else drawPlan();return}
  if(d.mode==='new'){d.r.w=r3(d.r.w);d.r.d=r3(d.r.d);if(d.r.w>=.5&&d.r.d>=.5){
-   const make=r=>{const n=roomsOf(S.lvl).length+1,id=uid('r');const R={...r,id,rk:rang(S.lvl),n:'Pièce '+n,type:'autre',...newCond(),notes:'',floor:'',ph:newPh()};
-    S.sel=id;S.v={k:'room',id};held(()=>commit('',()=>put('rooms',R)));askRoom(id,!d.doigt)};
+   const make=(r,host)=>{const n=roomsOf(S.lvl).length+1,id=uid('r');const R={...r,id,rk:rang(S.lvl),n:'Pièce '+n,type:'autre',...newCond(),notes:'',floor:'',ph:newPh()};
+    S.sel=id;S.v={k:'room',id};held(()=>commit('',()=>{put('rooms',R);if(host)put('rooms',host)}));askRoom(id,!d.doigt)};
    const r={...d.r,ph:newPh()};delete r.id;
-   if(overlaps({...r,id:'_new'}).length){V.ovPend={...r,id:'_new'};askOverlap({...r,id:'_new'},q=>{V.ovPend=null;const z={...q};delete z.id;make(z)},()=>{V.ovPend=null;drawPlan()});drawPlan()}else make(r)}else if(d.r.w<.05&&d.r.d<.05&&d.cible&&C.rooms[d.cible]){S.tool='select';S.sel=d.cible;S.v={k:'room',id:d.cible};toolsUI();sheet();drawPlan()/* un simple clic choisit la pièce (T9) */}else{drawPlan();if(d.r.w<.05&&d.r.d<.05)toast('Pour tracer une pièce, glissez d\'un angle à l\'autre. Entrée : taper ses dimensions',false);else toast(`Trop petit pour une pièce : glissez sur au moins ${toU(.5)} ${unit()} de chaque côté`,false)}}
- else{const ch=['x','y','w','d'].some(k=>d.r[k]!==d.o[k]);if(ch&&C.rooms[d.id]){const r1={...C.rooms[d.id],x:d.r.x,y:d.r.y,w:d.r.w,d:d.r.d},r=ch&&d.r.w===d.o.w&&d.r.d===d.o.d?keepDims(C.rooms[d.id],r1):r1,ask=!r.okOver&&overlaps(r).length>0;{const n='Pièce déplacée',f=followOpens(C.rooms[d.id],r);if(ask)d.f={r0:C.rooms[d.id],all:{...C.openings}};commit(ask?'':n+followTxt(f),()=>{putWalls(C.rooms[d.id],r);put('rooms',r);f.ops.forEach(o=>put('openings',o))},{label:n})}if(ask)askMoved(r,d.f)}else renderAll()}}
+   // tracée dans une pièce : elle s'y loge, la grande lui cède la place (T5)
+   const lo=lodge({...r,id:'_new'});
+   if(lo){const z={...lo.r};delete z.id;make(z,lo.host)}else if(overlaps({...r,id:'_new'}).length){V.ovPend={...r,id:'_new'};askOverlap({...r,id:'_new'},q=>{V.ovPend=null;const z={...q};delete z.id;make(z)},()=>{V.ovPend=null;drawPlan()});drawPlan()}else make(r)}else if(d.r.w<.05&&d.r.d<.05&&d.cible&&C.rooms[d.cible]){S.tool='select';S.sel=d.cible;S.v={k:'room',id:d.cible};toolsUI();sheet();drawPlan()/* un simple clic choisit la pièce (T9) */}else{drawPlan();if(d.r.w<.05&&d.r.d<.05)toast('Pour tracer une pièce, glissez d\'un angle à l\'autre. Entrée : taper ses dimensions',false);else toast(`Trop petit pour une pièce : glissez sur au moins ${toU(.5)} ${unit()} de chaque côté`,false)}}
+ else{const ch=['x','y','w','d'].some(k=>d.r[k]!==d.o[k]),lo=ch&&C.rooms[d.id]&&moveLodged(C.rooms[d.id],{...C.rooms[d.id],x:d.r.x,y:d.r.y});
+  if(lo){commit('Pièce déplacée',()=>{for(const q of lo.rooms)put('rooms',q);for(const o of lo.openings)put('openings',o)})}
+  else if(ch&&C.rooms[d.id]){const r1={...C.rooms[d.id],x:d.r.x,y:d.r.y,w:d.r.w,d:d.r.d},r=ch&&d.r.w===d.o.w&&d.r.d===d.o.d?keepDims(C.rooms[d.id],r1):r1,ask=!r.okOver&&overlaps(r).length>0;{const n='Pièce déplacée',f=followOpens(C.rooms[d.id],r);if(ask)d.f={r0:C.rooms[d.id],all:{...C.openings}};commit(ask?'':n+followTxt(f),()=>{putWalls(C.rooms[d.id],r);put('rooms',r);f.ops.forEach(o=>put('openings',o))},{label:n})}if(ask)askMoved(r,d.f)}else renderAll()}}
 /** Le doigt est-il sur l'élément déjà sélectionné (ou sur une de ses poignées) ? Même ordre de priorité que `press`. */
 function isHeld(e,p){const t=e.target,on=(sel,k,id)=>{const x=t.closest(sel);return x&&x.dataset[k]===id};
  if(S.mpick)return false;if(t.closest('[data-h],[data-ih],[data-wh]'))return true;
@@ -360,7 +367,7 @@ $('#plan').addEventListener('pointermove',e=>{
  if(jitter(e))return;
  if(!V.drag&&S.tool==='dev'&&NET()&&S.ready&&C.levels[S.lvl]){S.hov=dPos(dKind(),pt(e),S.lvl);drawGhost();return}
  if(V.drag&&V.drag.mode==='dmove'){const p=pt(e);if(!V.drag.moved&&Math.hypot(p.x-V.drag.p.x,p.y-V.drag.p.y)<.04)return;V.drag.moved=true;const q=dPos(V.drag.o.kind,p,S.lvl);V.drag.r={...V.drag.r,...q};drawPlan();return}
- if(!V.drag&&(S.tool==='door'||S.tool==='win')&&S.ready&&C.levels[S.lvl]){const K=OK[S.tool==='door'?S.lastDoor:S.lastWin];S.hov=nearWall(pt(e),K.w);drawGhost();return}
+ if(!V.drag&&(S.tool==='door'||S.tool==='win')&&S.ready&&C.levels[S.lvl]){const K=OK[S.tool==='door'?S.lastDoor:S.lastWin];S.hov=nearWall(pt(e),K.w,S.lvl,wallReach(pt(e)));drawGhost();return}
  if(S.tool==='wall'&&S.ready&&C.levels[S.lvl]&&!NET()&&(!V.drag||V.drag.mode==='wall')){const q=wSnap(pt(e),pu(),V.wc&&V.wc.a,e.shiftKey);
   if(V.drag&&!V.drag.moved&&Math.hypot(e.clientX-V.drag.c.x,e.clientY-V.drag.c.y)>8)V.drag.moved=true;
   if(!V.whov||q.x!==V.whov.x||q.y!==V.whov.y||q.k!==V.whov.k||q.n!==V.whov.n){V.whov=q;drawGhost()}return}

@@ -192,13 +192,13 @@ export function fitNet(w, d, at) {
     Son rang change si cela évite de prendre le mur sur la voisine. Les pièces sans rang gardent leur ancien calcul. */
 export function keepDims(r0, r) {
   if (r.rk == null || isPoly(r) || r.type === 'exterieur') return r;
-  const O = roomsOf(r.lvl).filter(q => q.id !== r.id && q.type !== 'exterieur' && !isPoly(q)), n0 = netDims(r0), was = O.map(q => netDims(q));
+  const O = roomsOf(r.lvl).filter(q => q.id !== r.id && q.type !== 'exterieur'), rs0 = [...O, r0], n0 = netDims(r0, rs0), was = O.map(q => netDims(q, rs0));
   const lost = x => { const rs = [...O, x]; return O.reduce((a, q, i) => { const n = netDims(q, rs); return a + Math.abs(n.w - was[i].w) + Math.abs(n.d - was[i].d) }, 0) };
   const z = { ...r, rk: rang(r.lvl) }, s = lost(z) < lost(r) - .001 ? z : r;
   const on = (line, dir, n) => O.some(q => axSides(q).some(e => e.dir === dir && e.n === n && Math.abs(e.line - line) < .005 && Math.min(e.a1, dir === 'v' ? s.y + s.d : s.x + s.w) - Math.max(e.a0, dir === 'v' ? s.y : s.x) > .02));
   const R = on(s.x + s.w, 'v', 1) && !on(s.x, 'v', -1), B = on(s.y + s.d, 'h', 1) && !on(s.y, 'h', -1);
   const f = fitNet(n0.w, n0.d, (a, b) => ({ ...s, w: a, d: b, x: R ? r3(s.x + s.w - a) : s.x, y: B ? r3(s.y + s.d - b) : s.y }));
-  const over = x => O.reduce((a, q) => a + Math.max(0, Math.min(x.x + x.w, q.x + q.w) - Math.max(x.x, q.x)) * Math.max(0, Math.min(x.y + x.d, q.y + q.d) - Math.max(x.y, q.y)), 0);
+  const over = x => O.filter(q => !isPoly(q)).reduce((a, q) => a + Math.max(0, Math.min(x.x + x.w, q.x + q.w) - Math.max(x.x, q.x)) * Math.max(0, Math.min(x.y + x.d, q.y + q.d) - Math.max(x.y, q.y)), 0);
   return over(f) > over(s) + .001 ? s : f; // pas la place : la pièce remplit l'espace entre ses voisines
 }
 /** Côté d'une pièce (axSides) entre les faces des murs qui le bornent : { a0, a1 }. */

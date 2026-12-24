@@ -17,7 +17,7 @@ test('T2 : une pièce garde la mesure tapée et sa surface quand on lui colle un
   await page.locator('#plan').focus(); await page.keyboard.press('a'); await piece('300', '540', 'cuisine', 'droite');
   await ouvre('Séjour');
   await expect(page.locator('[data-rf=w]')).toHaveValue('421'); await expect(page.locator('[data-rf=d]')).toHaveValue('545');
-  await expect(page.locator('.dimeq').first()).toContainText('22,9');
+  await expect(page.locator('#sc .kick').first()).toContainText('22,9');
   await ouvre('Cuisine');
   await expect(page.locator('.iss')).toContainText("5 cm d'écart");
   await page.click('[data-ecok]'); await expect(page.locator('.iss')).toHaveCount(0);

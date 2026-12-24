@@ -12,6 +12,7 @@ import { chiffree, moe, roT, voit } from './droits';
 import { secret, vMontants } from './montants-artisan';
 import { agendaTache } from './planning-export';
 import { blocConfier } from './confier';
+import { base } from './forme';
 import { netDims, shellOf, thick } from './thick';
 import { shellBelow } from './shell';
 import { houseSurf, hsp, lowH, roofOut, roomSurf } from './surfaces';
@@ -155,7 +156,7 @@ function roomOpenList(r){if(r.type==='exterieur')return'';const L=roomOpens(r),W
  const mur=o=>{const s=wallOf(o,r);return s?(W.find(w=>w.dir===s.dir&&w.line===s.line&&w.a0===s.a0)?.n||'').split(' (')[0]:''};
  return`<h3 class="roph">Portes et fenêtres</h3>${L.length?`<div class="rops">${L.map(o=>`<button data-chk="open:${esc(o.id)}"><b>${esc((OK[o.kind]||OK.porte).n)}</b> <small>${[mur(o),mm(+o.w||.8)].filter(Boolean).join(' · ')}</small></button>`).join('')}</div>`:'<p class="note" style="margin:4px 0 0">Aucune pour l\'instant.</p>'}`}
 export function vRoomPlan(r){const pv=planOf(r),de=tacheDOu(),trav=travauxPiece(r),aFaire=tachesDe(r.id).length;
- return`${de?back(esc(de.t||'Tâche')).replace('"back"','"back bret"'):back('Plan')}<p class="kick">${esc(lvlName(r.lvl))} · ${m2(area(r))}${tip('murs')}${isPoly(r)?'':` · ${fmtN(netDims(r).w)} × ${mm(netDims(r).d)} entre murs`}</p>
+ return`${de?back(esc(de.t||'Tâche')).replace('"back"','"back bret"'):back('Plan')}<p class="kick">${esc(lvlName(r.lvl))} · ${m2(area(r))}${tip('murs')}${isPoly(r)&&!base(r)?'':` · ${fmtN(netDims(r).w)} × ${mm(netDims(r).d)} entre murs`}</p>
  <h2>${esc(r.n)}</h2>${issueBox('room',r.id)}${r.n===(TYPES[r.type]||TYPES.autre).n?'':`<p class="note" style="margin:2px 0 0">${esc((TYPES[r.type]||TYPES.autre).n)}</p>`}
  ${aFaire?trav:''}
  <h3 class="rplh">Que prévoyez-vous dans cette pièce ?</h3>

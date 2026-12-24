@@ -7,7 +7,7 @@ import { commit, put, toast } from './save';
 import { box, mat, rbox } from './scene3d';
 import { netPts, netSide } from './thick';
 import { inPoly } from './geom';
-import { $, C, S, axSides, esc, lvlName, r3, roomsOf, uid } from './state';
+import { $, C, S, axSides, esc, inRoom, lvlName, r3, roomsOf, uid } from './state';
 import { V } from './vars';
 import { WT, wallUnder } from './walls';
 import { onBearing } from './struct';
@@ -50,6 +50,8 @@ export const opCol=o=>o.col||defCol(o);
 export const shutCol=o=>o.colV||opCol(o);
 export const opens=lid=>Object.values(C.openings).filter(o=>o.lvl===lid&&inState(opPh(o)));
 // mur le plus proche d'un point : bords des pièces (hors terrasses)
+/** Outils Porte et Fenêtre : dans une pièce, le mur le plus proche est toujours à portée ; dehors, il faut en être près. */
+export const wallReach=p=>roomsOf(S.lvl).some(r=>r.type!=='exterieur'&&inRoom(r,p.x,p.y))?1e3:0;
 export function nearWall(p,w,lid=S.lvl,thr){thr=thr||Math.max(.35,18*V.vbP[2]/Math.max(1,$('#stage').clientWidth));let best=null;
  for(const r of roomsOf(lid)){if(r.type==='exterieur')continue;
   for(const z of axSides(r)){const{dir,line}=z,{a0,a1}=netSide(r,z);
@@ -110,7 +112,7 @@ export function opSvg(o,u,T,mode){// mode : '', 'on', 'ghost', 'no' (place refus
 export function opIcon(k){const K=OK[k]||OK.porte,w=K.sym==='garage'||K.sym==='slidewin'||K.sym==='glass'?1.15:.9,u=.06,T=.26,X=.8;
  const wall=(a,b)=>`<path d="M${a} 0H${b}" stroke="currentColor" stroke-width="${T}" opacity=".35"/>`;
  return`<svg class="oki" viewBox="${-X} -.3 ${2*X} 1.3" aria-hidden="true">${wall(-X,-w/2)}${wall(w/2,X)}<g fill="none">${opSvg({id:'_i',dir:'h',x:0,y:0,w,kind:k,side:1,hinge:K.sym==='slide'||K.sym==='pocket'?0:1},u,T,'icon')}</g></svg>`}
-export function placeOpen(p){const kind=S.tool==='door'?S.lastDoor:S.lastWin,K=OK[kind],nw=nearWall(p,K.w);
+export function placeOpen(p){const kind=S.tool==='door'?S.lastDoor:S.lastWin,K=OK[kind],nw=nearWall(p,K.w,S.lvl,wallReach(p));
  if(!nw){toast('Touchez un mur pour y placer l\'ouverture',false);return}
  const no=whyNot({lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y,w:K.w,h:K.h,sill:K.s,ph:newPh()});if(no){toast(no,false);return}
  addOpen({kind,w:K.w,...nw})}

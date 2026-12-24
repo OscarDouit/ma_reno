@@ -107,13 +107,16 @@ export function openDim() {
     <label>Pièce voisine<select class="f" name="n">${roomOpts(rs, last.id)}</select></label>
     <label>Aligner avec elle<select class="f" name="al"><option value="">en haut</option><option value="1"${S.dimFin ? ' selected' : ''}>en bas</option></select></label>` : '<p class="note full">Les pièces suivantes se colleront à celle-ci, du côté que vous choisirez.</p>'}`,
     // l'alignement se dit dans le sens de la voisine, et reste choisi pour les pièces suivantes
-    init: (f) => { if (!f.s) return; const say = () => [...f.al.options].forEach((o, i) => { o.textContent = (/^dess/.test(f.s.value) ? ['à gauche', 'à droite'] : ['en haut', 'en bas'])[i]; }); say(); f.s.onchange = say; f.al.onchange = () => { S.dimFin = !!f.al.value; }; },
+    init: (f) => { if (!f.s) return; const say = () => [...f.al.options].forEach((o, i) => { o.textContent = (/^dess/.test(f.s.value) ? ['à gauche', 'à droite'] : ['en haut', 'en bas'])[i]; }); say(); f.s.onchange = () => { say(); f.dataset.choisi = 1; }; f.n.onchange = () => { f.dataset.choisi = 1; }; f.al.onchange = () => { S.dimFin = !!f.al.value; }; },
     submit: (f, bad) => {
       const w = readLen(f.w, 'Largeur', .5, 50, bad); if (w == null) return false;
       const d = readLen(f.d, 'Profondeur', .5, 50, bad); if (d == null) return false;
       // les mesures tapées sont celles entre les murs : l'épaisseur du mur commun s'y ajoute (T2)
       const base = { id: '_new', lvl: S.lvl, type: 'autre', rk: rang(S.lvl) };
-      let r = fitNet(w, d, (a, b) => ({ ...placeRect(a, b, f.n?.value, f.s?.value, !!f.al?.value), ...base }));
+      const at = (n, c) => fitNet(w, d, (a, b) => ({ ...placeRect(a, b, n, c, !!f.al?.value), ...base }));
+      let r = at(f.n?.value, f.s?.value);
+      // côté proposé d'office et déjà pris : la première place libre autour de la maison
+      if (f.s && !f.dataset.choisi && overlaps(r).length) for (const q of [last, ...rs.filter((x) => x !== last)]) { const z = SIDES.map(([c]) => at(q.id, c)).find((x) => !overlaps(x).length); if (z) { r = z; break; } }
       if (overlaps(r).length) { const s = snapOut(r); const z = s && [fitNet(w, d, (a, b) => ({ ...s, ...base, w: a, d: b })), { ...s, ...base }].find((q) => !overlaps(q).length); if (z) r = z; else return bad(f.s, 'À cet endroit, la pièce chevaucherait une autre pièce : choisissez un autre côté ou une autre voisine.'); }
       return () => {
         const id = uid('r'), n = roomsOf(S.lvl).length + 1;

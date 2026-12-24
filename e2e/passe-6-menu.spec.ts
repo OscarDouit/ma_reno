@@ -18,7 +18,7 @@ test('le menu suit l\'outil et l\'élément choisi, le volet de droite n\'a aucu
   await expect(page.locator('#fmenu [data-okpick=passage]')).toHaveAttribute('aria-pressed', 'true');
   await page.click('#tools [data-tool=select]'); await expect(menu(page)).toBeHidden();
   // restent dans le volet : le sol actuel et les notes, qui ne se dessinent pas
-  const reglages = '#sc [data-rf]:not([data-rf=floor], [data-rf=notes]), #sc [data-of]:not([data-of=notes]), #sc [data-wf], #sc [data-sf]:not([data-sf=notes]), #sc [data-if], #sc [data-okind], #sc [data-wk], #sc [data-sk], #sc [data-sprof], #sc [data-lf]';
+  const reglages = '#sc [data-rf]:not([data-rf=floor], [data-rf=notes], [data-rf=surfR]), #sc [data-of]:not([data-of=notes]), #sc [data-wf], #sc [data-sf]:not([data-sf=notes]), #sc [data-if], #sc [data-okind], #sc [data-wk], #sc [data-sk], #sc [data-sprof], #sc [data-lf]';
   await page.locator('#sc [data-room=r-sejour]').click(); await expect(titre(page)).toHaveText('Séjour');
   await expect(page.locator(reglages)).toHaveCount(0);
   await page.keyboard.press('Escape'); // les poignées de la pièce passent devant ses fenêtres

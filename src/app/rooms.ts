@@ -9,6 +9,7 @@ import { moveSide, wallsOf } from './walls';
 import { freezeShell, pruneShell, roomPts } from './shell';
 import { shellOf, bridges, netDims, netPts, rang } from './thick';
 import { newCond } from './suppose';
+import { without } from './forme';
 
 /** Pièces du même niveau qui touchent celle-ci par un côté (fusion possible). */
 export const mergeable = r => roomsOf(r.lvl).filter(o => o.id !== r.id && union(rpts(r), rpts(o)));
@@ -115,6 +116,9 @@ export function delRoom(id) {
   const { gone, cut } = wallCuts(r), n = gone.filter(g => !cut.some(c => c.id === g.id)).length;
   S.sel = null; S.v = { k: 'home' };
   if (keepAsDemol(r)) { commit('Pièce à démolir (en jaune)', () => put('rooms', { ...r, ph: 'demol' })); return }
+  // pièce logée : sa place revient à celle qui l'entoure (T5)
+  const H = without(r);
+  if (H) { const own = opens(r.lvl).filter(o => onWall(o, r) && !onWall(o, H)); commit(`Pièce supprimée, sa place revient à « ${H.n} »`, () => { for (const o of own) del('openings', o.id); del('rooms', id); put('rooms', H); for (const w of gone) del('walls', w.id) }); return }
   const was = roomsOf(r.lvl).filter(q => q.id !== id && q.rk != null && !isPoly(q) && q.type !== 'exterieur').map(q => [q, netDims(q)]);
   was.touch = (q, x) => axSides(r).some(y => y.dir === x.dir && y.n === -x.n && Math.abs(y.line - x.line) < .005 && Math.min(y.a1, x.a1) - Math.max(y.a0, x.a0) > .02); // côté qu'elle partageait avec la pièce supprimée
   commit((n > 0 ? `Pièce et ${n > 1 ? n + ' murs' : 'son mur'} supprimés` : 'Pièce supprimée') + (cut.length ? ' · murs voisins raccourcis' : ''), () => {

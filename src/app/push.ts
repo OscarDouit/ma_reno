@@ -10,20 +10,29 @@ import { commit, put } from './save';
 import { coexist, overlaps } from './overlap';
 import { wallSide } from './openings';
 import { inPoly, simplify } from './geom';
+import { drawPlan } from './plan';
+import { sheet } from './panels';
 import { fitNet, netDims } from './thick';
-import { wallsOf } from './walls';
+import { base, lodgedSide, nested, reshape } from './forme';
+import { moveSide, wallsOf } from './walls';
+import { toast } from './save';
 
 const E = .02;
 const sum = (o, i, s) => (i ? { ...o, y: r3(o.y + s) } : { ...o, x: r3(o.x + s) });
 const add = (p, i, s) => (i ? [p[0], r3(p[1] + s)] : [r3(p[0] + s), p[1]]);
 
 /** Ce qui change quand la mesure k ('w' ou 'd') de la pièce rectangulaire r passe à v. Rien n'est écrit. */
-export function pushPlan(r, k, v) {
+export function pushPlan(r0, k, v) {
+  // coins coupés et pièces logées (T5) : on raisonne sur le rectangle de la pièce, sa forme lui est rendue à la fin
+  const B = isPoly(r0) ? base(r0) : null, r = B ? { ...r0, x: B.x, y: B.y, w: B.w, d: B.d, poly: null } : r0, kids = B ? B.N : [], kid = new Set(kids.map((q) => q.id));
   const i = k === 'w' ? 0 : 1, dir = i ? 'h' : 'v', d = r3(v - r[k]), r1 = { ...r, [k]: v }, edge = r3((i ? r.y : r.x) + r[k]);
   const lo = i ? r.x : r.y, hi = lo + (i ? r.w : r.d), D = Math.abs(d), up = d > 0;
-  const all = Object.values(C.rooms).filter((q) => q.lvl === r.lvl && q.id !== r.id);
+  const full = (q) => { const b = isPoly(q) && nested(q).length ? base(q) : null; return b ? { ...q, x: b.x, y: b.y, w: b.w, d: b.d, poly: null } : q; };
+  const all = Object.values(C.rooms).filter((q) => q.lvl === r.lvl && q.id !== r.id && !kid.has(q.id)).map(full);
+  // une pièce logée contre le mur qui bouge le suit, avec ce qu'elle porte
+  const go = kids.filter((q) => Math.abs((i ? q.y + q.d : q.x + q.w) - edge) < E);
   // un placard gardé dans une pièce suit la pièce qui le contient
-  const host = (q) => q.okOver && [r, ...all].find((p) => p !== q && !p.okOver && p.x <= q.x + E && p.y <= q.y + E && p.x + p.w >= q.x + q.w - E && p.y + p.d >= q.y + q.d - E);
+  const host = (q) => q.dans && all.find((p) => p.id === q.dans && !isPoly(p)) || q.okOver && [r, ...all].find((p) => p !== q && !p.okOver && p.x <= q.x + E && p.y <= q.y + E && p.x + p.w >= q.x + q.w - E && p.y + p.d >= q.y + q.d - E);
   const R = all.filter((q) => !host(q));
   const cache = new Map(), sd = (q, n) => { const c = q.id + n; if (!cache.has(c)) cache.set(c, axSides(q).filter((s) => s.dir === dir && s.n === n)); return cache.get(c); };
   /** Écart entre p et la pièce q qui la suit, ou null si elles ne sont pas face à face. */
@@ -51,7 +60,7 @@ export function pushPlan(r, k, v) {
   const onEdge = (c, t, tol = E) => Math.abs(c - edge) < tol && t > lo - E && t < hi + E;
   /** Décalage (signé) de ce qui est posé en (x, y). */
   const at = (x, y) => {
-    if (onEdge(i ? y : x, i ? x : y)) return d;
+    if (onEdge(i ? y : x, i ? x : y) || go.some((q) => inRoom(q, x, y, E))) return d;
     const m = moved.filter((q) => inRoom(q, x, y, E)); if (!m.length || still.some((q) => inRoom(q, x, y, E))) return 0;
     return sg * Math.min(...m.map((q) => M[q.id]));
   };
@@ -64,7 +73,8 @@ export function pushPlan(r, k, v) {
     return out;
   };
   const perp = (a, b) => Math.abs(a[i] - b[i]) < .002;
-  const out = { r1, moved, M, rooms: [r1, ...moved.map((q) => sum(q, i, sg * M[q.id]))], walls: [], openings: [], items: [], elec: [], plomb: [], shell: null, apart: [] };
+  const K1 = kids.map((q) => (go.includes(q) ? sum(q, i, d) : q)), fin = B ? reshape(r0, r1, K1, B.coins) : r1;
+  const out = { r1: fin || r1, bad: !fin, moved, M, rooms: [fin || r1, ...K1.filter((q) => !kids.includes(q)), ...moved.map((q) => sum(C.rooms[q.id] || q, i, sg * M[q.id]))], walls: [], openings: [], items: [], elec: [], plomb: [], shell: null, apart: [] };
   if (!D) return out;
   const L = (c) => Object.values(C[c] || {}).filter((o) => o.lvl === r.lvl);
   for (const w of L('walls')) {
@@ -130,20 +140,22 @@ export function pushTxt({ moved: L, M, apart: A }) {
 }
 /** Même chose, v étant la mesure entre les murs, celle qu'on lit et qu'on tape (T2) ; pushPlan compte d'un côté de pièce à l'autre. */
 export function pushNet(r, k, v) {
+  const S0 = lodgedSide(r, k, v); if (S0) { const m = moveSide(S0.v, S0.off); return { ...m, r1: r, moved: [], M: {}, apart: [], elec: [], plomb: [], bad: m.err }; }
   let t = r3(r[k] + v - netDims(r)[k]), P;
   const now = (c, L) => L.map((q) => P[c].find((z) => z.id === q.id) || q);
   for (let n = 0; n < 3; n++) { P = pushPlan(r, k, t); const e = r3(v - netDims(P.r1, now('rooms', roomsOf(r.lvl)), now('walls', wallsOf(r.lvl)))[k]); if (!e) break; t = r3(t + e); }
   return P;
 }
+const no = (P) => { toast(typeof P.bad === 'string' ? P.bad : 'Pas assez de place : un coin coupé ou une pièce logée dedans ne tiendrait plus.', false); drawPlan(); sheet(); };
 /** La mesure k de la pièce r, entre ses murs, vaut maintenant v. */
-export function push(r, k, v) { const P = pushNet(r, k, v); commit('Pièce modifiée' + pushTxt(P), () => putPush(P), { label: 'Pièce modifiée' }); }
+export function push(r, k, v) { const P = pushNet(r, k, v); if (P.bad) { no(P); return; } commit('Pièce modifiée' + pushTxt(P), () => putPush(P), { label: 'Pièce modifiée' }); }
 /** Mesure tapée juste après le tracé (T7) : le côté collé à une voisine reste en place, la pièce grandit de l'autre côté. */
 export function fit(r, k, v) {
   const i = k === 'w' ? 0 : 1, dir = i ? 'h' : 'v', s0 = i ? r.y : r.x, lo = i ? r.x : r.y, hi = lo + (i ? r.w : r.d);
   const glued = (line, n) => Object.values(C.rooms).some((q) => q.lvl === r.lvl && q.id !== r.id && coexist(q, r) && axSides(q).some((s) => s.dir === dir && s.n === n && Math.abs(s.line - line) < E && Math.min(s.a1, hi) - Math.max(s.a0, lo) > E));
-  if (glued(s0 + r[k], 1) && !glued(s0, -1)) {
+  if (!r.dans && glued(s0 + r[k], 1) && !glued(s0, -1)) {
     const at = (a) => ({ ...r, [k]: a, [i ? 'y' : 'x']: r3(s0 + r[k] - a) }), n = i ? fitNet(null, v, (a, b) => at(b)) : fitNet(v, null, at);
     if (!overlaps(n).length) { commit('', () => put('rooms', n), { label: 'Pièce redimensionnée' }); return; }
   }
-  const P = pushNet(r, k, v), t = pushTxt(P); commit(t && 'Pièce redimensionnée' + t, () => putPush(P), { label: 'Pièce redimensionnée' });
+  const P = pushNet(r, k, v), t = pushTxt(P); if (P.bad) { no(P); return; } commit(t && 'Pièce redimensionnée' + t, () => putPush(P), { label: 'Pièce redimensionnée' });
 }
