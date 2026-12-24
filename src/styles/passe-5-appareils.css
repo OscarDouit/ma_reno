@@ -1,0 +1,14 @@
+/* D'un appareil à l'autre (audit passe 5, étape 4) */
+
+/* NT17 · statut gardé sur ordinateur, photos à ranger */
+.grep{font-style:normal;font-weight:700;font-size:12px;color:var(--warn-t)}
+.gtl .grep{display:block;line-height:1.35}
+.kick .grep{margin-right:6px}
+.prang{border:1.5px solid var(--field);border-radius:14px;padding:12px 14px;margin:12px 0 16px;background:var(--paper)}
+.prang h3{margin:0}.prang>.note{margin:4px 0 8px}
+.prang>[role=list]{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.prg{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;align-items:start}
+.prg .ppic{width:104px}
+.prg label{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:14px}
+.prg .lnk{min-height:32px;margin-top:6px}
+

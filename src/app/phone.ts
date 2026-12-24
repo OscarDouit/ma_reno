@@ -17,7 +17,6 @@ import { secret } from './montants-artisan';
 import { area } from './derive';
 import { mode } from '../account/session';
 import { assetLoad } from '../platform/platform';
-import { measEffect } from './measfx';
 import { dOu, formulaireFini, reculer, retour, surFiche } from './retour';
 import { garderPhoto, photosBloquees, reprendrePhotos } from './attente-photos';
 import { setLayer } from './calque';
@@ -57,7 +56,7 @@ const go = (v, m) => { if (m && S.mode !== m) { S.mode = m; } S.v = v; import('.
 const open = (t) => t.st !== 'done';
 const byStart = (a, b) => pd(a.d) - pd(b.d);
 const late = () => tasks().flatMap((t) => (t.pay || []).filter((x) => !x.p && x.d && pd(x.d) < TODAY).map((x) => ({ t, x })));
-const mFmt = (n) => (+n).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' m';
+export const mFmt = (n) => (+n).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' m';
 export const lotDot = (t) => `<i class="pdot" style="--c:${(LOTS[t.lot] || LOTS.autre).c}"></i>`;
 /** Avancement d'une tâche : inactif pour le lecteur seulement, l'artisan le met à jour (audit passe 4, Q5). */
 const stRo = () => (roT() && !S.art ? ' disabled' : '');
@@ -139,7 +138,7 @@ function row(t, opts = {}) {
 /** Défauts notés sur place, tant qu'ils ne sont pas repris. */
 const aReprendre = (T) => T.filter((t) => t.rep && secOf(t) !== 'done').sort(byStart);
 /** Photos prises sans dire où, à ranger dans une tâche ou une pièce. */
-const aRanger = () => meta().ranger || [];
+export const aRanger = () => meta().ranger || [];
 /** Photos gardées sur le téléphone, faute de réseau. */
 function attenteTxt() {
   const n = photosBloquees().size;
@@ -281,13 +280,13 @@ function vExp(tid) {
   </form>`;
 }
 // ------------------------------------------------------------------ photo prise : « C'est où ? », puis « À reprendre »
-const pieces = () => { const L = levels().map((l) => l.id); return Object.values(C.rooms).filter((r) => roomIn(r) && r.n).sort((a, b) => L.indexOf(a.lvl) - L.indexOf(b.lvl) || a.n.localeCompare(b.n, 'fr')); };
+export const pieces = () => { const L = levels().map((l) => l.id); return Object.values(C.rooms).filter((r) => roomIn(r) && r.n).sort((a, b) => L.indexOf(a.lvl) - L.indexOf(b.lvl) || a.n.localeCompare(b.n, 'fr')); };
 /** Pastilles de choix : les premières, le reste derrière « Autre… ». Un choix déjà fait reste visible. */
 function pastilles(L, pill, n, sel) {
   const a = L.slice(0, n), b = L.slice(n);
   return `<div class="rqps">${a.map(pill).join('')}${b.length ? '<button type="button" class="rqp" data-pautre aria-expanded="false">Autre…</button>' : ''}</div>${b.length ? `<div class="rqps rqmore"${b.some((x) => x.id === sel) ? '' : ' hidden'}>${b.map(pill).join('')}</div>` : ''}`;
 }
-const nomPiece = (r) => esc(r.n) + (pieces().some((x) => x !== r && x.n === r.n) ? ` <small>${esc(lvlName(r.lvl))}</small>` : '');
+export const nomPiece = (r) => esc(r.n) + (pieces().some((x) => x !== r && x.n === r.n) ? ` <small>${esc(lvlName(r.lvl))}</small>` : '');
 const pointPiece = (r) => `style="--c:${(TYPES[r.type] || TYPES.autre).c}"><i aria-hidden="true"></i>${nomPiece(r)}`;
 function vOu(p) {
   const T = tasks().filter((t) => t.st !== 'done').sort((a, b) => (b.st === 'doing') - (a.st === 'doing') || byStart(a, b)), doing = T.filter((t) => t.st === 'doing').length;
@@ -461,8 +460,8 @@ export function ranger(v, msg, fn) {
   commit(msg, fn);
   $('#sheet').scrollTop = 0;
 }
-const sansRanger = (id) => put('meta', { ...meta(), id: 'house', ranger: aRanger().filter((x) => x.id !== id) });
-const ajouter = (coll, o, p) => put(coll, { ...o, pics: [...(o.pics || []), p] });
+export const sansRanger = (id) => put('meta', { ...meta(), id: 'house', ranger: aRanger().filter((x) => x.id !== id) });
+export const ajouter = (coll, o, p) => put(coll, { ...o, pics: [...(o.pics || []), p] });
 /** Ouvre l'appareil photo tout de suite. La photo va dans la tâche ou la pièce d'où l'on vient ; sinon on demande « C'est où ? ». */
 function prendrePhoto({ task, room, fiche }) {
   const i = document.createElement('input');
@@ -711,25 +710,17 @@ export function initPhone() {
 }
 
 // ------------------------------------------------------------------ revue des mesures (tablette, ordinateur)
-const pending = () => Object.values(C.rooms).flatMap((r) => (r.meas || []).filter((m) => m.st === 'new').map((m) => ({ r, m })));
-/** Bandeau « N mesures relevées sur le chantier » : écart, effet sur le plan (pointillés), Appliquer au plan / Ignorer. */
-export function measReview() {
+export const pending = () => Object.values(C.rooms).flatMap((r) => (r.meas || []).filter((m) => m.st === 'new').map((m) => ({ r, m })));
+/** Ce que le téléphone a envoyé et qui attend ici : mesures, photos. `chantier` : seulement les photos à ranger.
+    Le détail est dans du-telephone.ts, chargé quand il y a quelque chose à montrer. */
+let recu = null, manque = false;
+export function duTelephone(chantier = false) {
   if (S.phone) return '';
-  const P = pending();
-  if (!P.length) { S.mprev = null; return photosPrises(); }
-  if (!S.mprev || !P.some(({ r, m }) => r.id === S.mprev.rid && m.id === S.mprev.mid)) { S.mprev = { rid: P[0].r.id, mid: P[0].m.id }; requestAnimationFrame(() => import('./plan').then((x) => x.drawPlan())); }
-  return `<section class="mrev" aria-label="Mesures relevées sur le chantier"><h3>📏 ${P.length} mesure${P.length > 1 ? 's' : ''} relevée${P.length > 1 ? 's' : ''} sur le chantier</h3>
-   ${P.map(({ r, m }) => { const d = m.v - r[m.k], on = S.mprev.rid === r.id && S.mprev.mid === m.id, e = measEffect(r, m);
-    return `<div class="mrw${on ? ' on' : ''}"><p><b>${esc(r.n)} · ${m.k === 'w' ? 'largeur' : 'profondeur'}</b> : ${mFmt(r[m.k])} → <b>${mFmt(m.v)}</b> <span class="mrd">(écart ${d >= 0 ? '+' : '−'}${Math.round(Math.abs(d) * 100)} cm)</span><small>${m.by ? 'par ' + esc(m.by) + ' · ' : ''}${fd(new Date(m.at), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${m.f ? ' · <button class="lnk" data-mphoto="' + esc(m.f.id) + '">photo du mètre</button>' : ''}</small></p>
-    ${on && e ? `<div class="mfx"><b>Effet sur le plan</b>${e.bad ? `<p>Impossible d'appliquer automatiquement : ${esc(e.bad)}. Corrigez le plan à la main.</p>` : `<ul>${e.txt.map((t) => `<li>${t}</li>`).join('')}</ul><p class="note">Pointillés orange sur le plan : position des murs si la mesure est appliquée.</p>`}</div>` : `<button class="lnk" data-mprev="${esc(r.id)}|${esc(m.id)}">Voir l'effet sur le plan</button>`}
-    ${S.ro ? '' : `<div class="row2"><button class="b s p" data-mapply="${esc(r.id)}|${esc(m.id)}"${e && e.bad ? ' disabled' : ''}>Appliquer au plan</button><button class="b s" data-mign="${esc(r.id)}|${esc(m.id)}">Ignorer</button></div>`}</div>`; }).join('')}
-   <p class="note">« Appliquer » s'annule comme toute modification. « Ignorer » garde la mesure dans l'historique de la pièce.</p></section>${photosPrises()}`;
-}
-/** Photos prises au téléphone hors d'une tâche : à ranger, puis pièce par pièce. */
-function photosPrises() {
-  const G = [['À ranger', aRanger()], ...pieces().map((r) => [r.n, r.pics || []])].filter(([, L]) => L.length), n = G.reduce((a, [, L]) => a + L.length, 0);
-  if (!n) return '';
-  return `<details class="pprises"><summary>📷 ${n} photo${n > 1 ? 's' : ''} du chantier</summary>${G.map(([nom, L]) => `<p class="plbl">${esc(nom)}</p><div class="ppics">${L.map((p) => `<button class="ppic" data-mphoto="${esc(p.id)}" aria-label="Ouvrir la photo, ${esc(nom)}, ${fd(pd(p.d))}"><img alt="" data-blob="${esc(p.id)}"></button>`).join('')}</div>`).join('')}<p class="note">Prises au téléphone. Celles « à ranger » se rangent au téléphone, onglet Chantier.</p></details>`;
+  if (!pending().length) S.mprev = null;
+  if (chantier ? S.ro || !aRanger().length : !pending().length && !aRanger().length && !pieces().some((r) => r.pics?.length)) return '';
+  if (recu) return recu.bloc(chantier);
+  if (!manque) import('./du-telephone').then((m) => { recu = m; import('./panels').then((p) => p.safeSheet()); }, () => { manque = true; addEventListener('online', () => { manque = false; }, { once: true }); });
+  return '';
 }
 /** Bandeau sur le plan (tablette, ordinateur) quand des mesures attendent. */
 export function syncMeasBar() {
@@ -751,16 +742,7 @@ document.addEventListener('click', (e) => {
   import('./panels').then((x) => x.renderAll());
 });
 document.addEventListener('click', (e) => {
-  const b = e.target.closest?.('[data-mapply],[data-mign],[data-mphoto]');
-  if (!b) return;
-  if (b.dataset.mphoto) { assetLoad('/_blob/' + b.dataset.mphoto).then((u) => window.open(u, '_blank')).catch(() => toast('La photo ne s\'ouvre pas. Vérifiez votre connexion, puis réessayez.', false)); return; }
-  const [rid, mid] = (b.dataset.mapply || b.dataset.mign).split('|'), r = C.rooms[rid], m = r && (r.meas || []).find((x) => x.id === mid);
-  if (!m || S.ro) return;
-  const meas = r.meas.map((x) => (x.id === mid ? { ...x, st: b.dataset.mapply ? 'ok' : 'ign', done: Date.now() } : x));
-  S.mprev = null;
-  if (b.dataset.mapply) {
-    const fx = measEffect(r, m); if (!fx || fx.bad) return;
-    commit(`${r.n} : ${m.k === 'w' ? 'largeur' : 'profondeur'} ${mFmt(m.v)}`, () => { fx.rooms.forEach((q, i) => put('rooms', i ? q : { ...q, meas })); fx.ops.forEach((o) => put('openings', o)); });
-  } else commit('Mesure ignorée', () => put('rooms', { ...r, meas }));
+  const b = e.target.closest?.('[data-mphoto]');
+  if (b) assetLoad('/_blob/' + b.dataset.mphoto).then((u) => window.open(u, '_blank')).catch(() => toast('La photo ne s\'ouvre pas. Vérifiez votre connexion, puis réessayez.', false));
 });
 document.addEventListener('click', (e) => { if (e.target.closest?.('[data-pbig]')) { S.v = { k: 'pbig' }; import('./panels').then((x) => x.sheet()); } });
