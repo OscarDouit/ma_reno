@@ -29,7 +29,7 @@ import { area, roomInfo, roomState, span } from './derive';
 import { vCirc, vDev, vElec, vMat, vTab } from './elec';
 import { scrub } from './frise';
 import { OK, opSummary, roomOpens, vOpen, wallSide as wallOf } from './openings';
-import { wallChoices } from './kbroom';
+import { wallChoices } from './kbpose';
 import { structName } from './struct';
 import { drawPlan } from './plan';
 import { DC, NET, PL, vPMat, vPdev, vPlomb } from './plomb';
