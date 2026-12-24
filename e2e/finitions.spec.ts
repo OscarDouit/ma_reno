@@ -117,3 +117,50 @@ test('un côté épaissi suit sa pièce quand on la déplace', async ({ page }) 
   await expect(page.locator(T)).toHaveValue('50');
   expect(errs).toEqual([]);
 });
+
+test('ouverture sans fenêtre : un trou dans le mur, sans menuiserie ni vitrage', async ({ page }) => {
+  const errs = erreurs(page);
+  await page.goto('/');
+  await page.click('[data-begin]');
+  await page.click('.how [data-start].p');
+  await page.locator('#tools [data-tool=draw][aria-pressed=true]').waitFor();
+  await page.mouse.move(300, 250); await page.mouse.down(); await page.mouse.move(600, 450, { steps: 6 }); await page.mouse.up();
+  await page.click('[data-rq=sejour]');
+  await page.click('#tools [data-tool=win]');
+  await page.click('[data-okpick=trou]');
+  const b = (await page.locator('#plan [data-room]').first().boundingBox())!;
+  await page.mouse.click(b.x + b.width / 2, b.y + 3);
+  await page.locator('#plan [data-open]').first().waitFor();
+  await page.click('#tools [data-tool=select]');
+  await page.locator('#plan [data-open]').first().click();
+  await expect(page.locator('#sc')).toContainText('Ouverture sans fenêtre');
+  await expect(page.locator('#sc')).not.toContainText('Vitrage');
+  await expect(page.locator('#sc')).not.toContainText('Menuiserie');
+  await expect(page.locator('#sc [data-odel]')).toContainText('cette ouverture');
+  await page.click('nav [data-go=maison]');
+  await page.locator('canvas').first().waitFor();
+  await page.waitForTimeout(800);
+  expect(errs).toEqual([]);
+});
+
+test('tirer un côté vers une pièce voisine : il s\'y colle, et la fusion est proposée', async ({ page }) => {
+  const errs = erreurs(page);
+  await page.goto('/');
+  await page.click('[data-begin]');
+  await page.click('.how [data-start].p');
+  await page.locator('#tools [data-tool=draw][aria-pressed=true]').waitFor();
+  const rect = async (x0: number, y0: number, x1: number, y1: number, q: string) => { await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move(x1, y1, { steps: 6 }); await page.mouse.up(); await page.click(`[data-rq=${q}]`); };
+  await rect(300, 200, 600, 330, 'sdb');
+  await page.click('#tools [data-tool=draw]'); await rect(300, 360, 650, 560, 'chambre');
+  await page.click('#tools [data-tool=select]'); await page.keyboard.press('Escape');
+  const bb = (await page.locator('#plan [data-room]').first().boundingBox())!;
+  const y = bb.y + bb.height + 8;
+  // on tire un peu trop loin : l'aimant ramène le côté sur le bord de la chambre
+  await page.mouse.move(450, y); await page.mouse.down(); await page.mouse.move(450, y + 36, { steps: 12 }); await page.mouse.up();
+  await expect(page.locator('#toast')).toContainText('Mur collé à « Chambre »');
+  await page.keyboard.press('Escape');
+  await page.mouse.click(450, bb.y + 40);
+  await page.locator('[data-rmerge]').click();
+  await expect(page.locator('#plan')).toHaveAttribute('aria-label', /1 pièce/);
+  expect(errs).toEqual([]);
+});

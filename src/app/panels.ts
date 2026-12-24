@@ -181,6 +181,7 @@ export function vRoomPlan(r){const pv=planOf(r),de=tacheDOu(),trav=travauxPiece(
  ${aFaire?'':trav}
  ${roomOpenList(r)}
  ${(r.meas||[]).length?`<h3 style="font-size:16px">Mesures relevées sur le chantier</h3><ul class="mhist">${r.meas.map(m=>`<li>${m.k==='w'?'Largeur':'Profondeur'} : ${(+m.plan).toFixed(2).replace('.',',')} → <b>${(+m.v).toFixed(2).replace('.',',')} m</b> <em>· ${m.st==='ok'?'appliquée':m.st==='ign'?'ignorée':'à revoir'} · ${new Date(m.at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}${m.by?' · '+esc(m.by):''}</em></li>`).join('')}</ul>`:''}
+ ${S.ro?'':(()=>{const M=mergeable(r);return M.length?`<p class="note" style="margin:14px 0 0;font-weight:600;color:var(--ink)">Fusionner avec une pièce voisine</p><p class="note" style="margin:2px 0 0">Les deux ne font plus qu'une, quelle que soit la forme ; « ${esc(r.n)} » garde son nom.</p><div class="mrg">${M.map(o=>`<button class="b s" data-rmerge="${esc(o.id)}">${esc(o.n||'Pièce')}</button>`).join('')}</div>`:''})()}
  <details class="add rmore"${S.rmore?' open':''}><summary>Plus de détails (position, hauteur, surfaces, quantités…)</summary>
  <details class="dpos"><summary>Position précise sur le plan</summary><p class="note" style="margin:6px 0 0">Distance du coin haut-gauche de la pièce à l'origine du plan. Le plus simple reste de la faire glisser sur le plan.</p>
   <div class="fg" style="margin-top:8px"><label>Depuis la gauche (X)${uin('data-rf="x"',toU(r.x))}</label><label>Depuis le haut (Y)${uin('data-rf="y"',toU(r.y))}</label></div></details>
@@ -189,7 +190,6 @@ export function vRoomPlan(r){const pv=planOf(r),de=tacheDOu(),trav=travauxPiece(
  ${r.type!=='exterieur'?finBlock(r):''}
  <div class="fg"><label class="full">Sol actuel<input class="f" data-rf="floor" value="${esc(r.floor||'')}" placeholder="Parquet, carrelage, moquette…"></label>
  <label class="full">Notes<textarea class="f" data-rf="notes" placeholder="Fissures, humidité, ce qu'il faut garder…">${esc(r.notes||'')}</textarea></label></div>
- ${S.ro?'':(()=>{const M=mergeable(r);return M.length?`<p class="note" style="margin:16px 0 0;font-weight:600;color:var(--ink)">Fusionner avec une pièce voisine</p><p class="note" style="margin:2px 0 0">Les deux ne font plus qu'une, quelle que soit la forme ; « ${esc(r.n)} » garde son nom.</p><div class="mrg">${M.map(o=>`<button class="b s" data-rmerge="${esc(o.id)}">${esc(o.n||'Pièce')}</button>`).join('')}</div>`:''})()}
  <p class="note" style="margin:16px 0 0;font-weight:600;color:var(--ink)">Accoler une nouvelle pièce</p>
  <div class="adj"><button class="b s" data-adj="w" aria-label="Accoler à gauche">←</button><button class="b s" data-adj="n" aria-label="Accoler au-dessus">↑</button><button class="b s" data-adj="s" aria-label="Accoler en dessous">↓</button><button class="b s" data-adj="e" aria-label="Accoler à droite">→</button></div>
  <div class="row2" style="margin-top:12px"><button class="b s" data-dup="${esc(r.id)}">Dupliquer</button></div>${r.type!=='exterieur'?`<button class="b s" style="margin-top:8px;width:100%" data-walk="${esc(r.id)}">Visiter en 3D à hauteur d'yeux</button>`:''}

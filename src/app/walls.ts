@@ -11,7 +11,7 @@ import { GRID } from './ref';
 import { commit, del, put } from './save';
 import { $, C, S, esc, fromU, lvlName, mm, r3, rArea, roomsOf, rpts, rsides, toU, uid, unit, ust } from './state';
 import { toast } from './save';
-import { drawPlan } from './plan';
+import { drawPlan, pu } from './plan';
 import { toolsUI } from './tools';
 import { V } from './vars';
 import { autoRooms, delRoom, mergeRooms } from './rooms';
@@ -319,9 +319,26 @@ export function moveSide(v, off) {
   if (SH.some(P => P.some(onSeg))) shell = SH.map(P => { const Q = []; for (let i = 0; i < P.length; i++) { const V0 = P[i]; if (!onSeg(V0)) { Q.push(V0); continue } const pr = P[(i + P.length - 1) % P.length], nx = P[(i + 1) % P.length]; if (onLine(pr) && !onSeg(pr)) Q.push(V0); Q.push(mv(V0)); if (onLine(nx) && !onSeg(nx)) Q.push(V0) } return simplify(Q) }).filter(P => P.length >= 3 && polyArea(P) > .25);
   return { rooms, walls, openings, items, shell };
 }
+/** Bords de pièces voisines parallèles au côté v, qui le chevauchent : le décalage le plus proche de off (à tol près), ou null. */
+function sideSnap(v, off, tol) {
+  const L = wlen(v), u = [(v.b[0] - v.a[0]) / L, (v.b[1] - v.a[1]) / L], n = [-u[1], u[0]], E = .002;
+  const c = q => (q[0] - v.a[0]) * n[0] + (q[1] - v.a[1]) * n[1], t = q => (q[0] - v.a[0]) * u[0] + (q[1] - v.a[1]) * u[1];
+  let best = null;
+  for (const r of roomsOf(v.lvl)) {
+    const P = rpts(r); if (P.some(q => Math.abs(c(q)) < E && t(q) > -E && t(q) < L + E)) continue; // pièce portée par ce côté
+    for (let i = 0; i < P.length; i++) {
+      const A = P[i], B = P[(i + 1) % P.length], ca = c(A); if (Math.abs(ca - c(B)) > E || Math.abs(ca) < E) continue;
+      if (Math.max(t(A), t(B)) < E || Math.min(t(A), t(B)) > L - E) continue;
+      const d = Math.abs(ca - off); if (d <= tol && (!best || d < best.d)) best = { d, off: r3(ca), n: r.n || 'la pièce voisine' };
+    }
+  }
+  return best;
+}
 export const sideDragMove = (dr, p) => {
   const L = wlen(dr.v), n = [-(dr.v.b[1] - dr.v.a[1]) / L, (dr.v.b[0] - dr.v.a[0]) / L];
-  const off = Math.round(((p.x - dr.p.x) * n[0] + (p.y - dr.p.y) * n[1]) * 100) / 100;
+  let off = Math.round(((p.x - dr.p.x) * n[0] + (p.y - dr.p.y) * n[1]) * 100) / 100;
+  // aimant : le côté vient se poser sur le bord d'une pièce voisine (mur commun, fusion possible ensuite)
+  const sn = sideSnap(dr.v, off, 14 * pu()); dr.snap = sn ? sn.n : null; if (sn) off = sn.off;
   if (off === dr.off) return false;
   const m = moveSide(dr.v, off); dr.off = off;
   if (m.err) { dr.bad = m.err; return true }
@@ -333,9 +350,9 @@ export function sideDragEnd(dr) {
   if (dr.bad) { toast(dr.bad, false); drawPlan(); return }
   const m = moveSide(dr.v, dr.off); if (m.err) { toast(m.err, false); drawPlan(); return }
   const L = wlen(dr.v), n = [-(dr.v.b[1] - dr.v.a[1]) / L, (dr.v.b[0] - dr.v.a[0]) / L], sh = q => [r3(q[0] + n[0] * dr.off), r3(q[1] + n[1] * dr.off)];
-  if (dr.v.wid) { S.selW = dr.v.wid; S.v = { k: 'wall', id: dr.v.wid }; commit('Mur déplacé de ' + cm(Math.abs(dr.off)), () => { for (const r of m.rooms) put('rooms', r); for (const w of m.walls) put('walls', w); for (const o of m.openings) put('openings', o); for (const x of m.items) put('items', x); if (m.shell) { const l = C.levels[dr.v.lvl]; put('levels', { ...l, shell: m.shell }) } }); return }
+  if (dr.v.wid) { S.selW = dr.v.wid; S.v = { k: 'wall', id: dr.v.wid }; commit(dr.snap ? 'Mur collé à « ' + dr.snap + ' » : les deux pièces partagent ce mur' : 'Mur déplacé de ' + cm(Math.abs(dr.off)), () => { for (const r of m.rooms) put('rooms', r); for (const w of m.walls) put('walls', w); for (const o of m.openings) put('openings', o); for (const x of m.items) put('items', x); if (m.shell) { const l = C.levels[dr.v.lvl]; put('levels', { ...l, shell: m.shell }) } }); return }
   S.v = { ...dr.v, a: sh(dr.v.a), b: sh(dr.v.b) };
-  commit('Mur déplacé de ' + cm(Math.abs(dr.off)), () => { for (const r of m.rooms) put('rooms', r); for (const w of m.walls) put('walls', w); for (const o of m.openings) put('openings', o); for (const x of m.items) put('items', x); if (m.shell) { const l = C.levels[dr.v.lvl]; put('levels', { ...l, shell: m.shell }) } });
+  commit(dr.snap ? 'Mur collé à « ' + dr.snap + ' » : les deux pièces partagent ce mur' : 'Mur déplacé de ' + cm(Math.abs(dr.off)), () => { for (const r of m.rooms) put('rooms', r); for (const w of m.walls) put('walls', w); for (const o of m.openings) put('openings', o); for (const x of m.items) put('items', x); if (m.shell) { const l = C.levels[dr.v.lvl]; put('levels', { ...l, shell: m.shell }) } });
   // le côté a pu changer d'étendue (décroché) : on le relit au même endroit
   const c = [(S.v.a[0] + S.v.b[0]) / 2, (S.v.a[1] + S.v.b[1]) / 2], sd = sideAt(dr.v.lvl, { x: c[0] - n[0] * (dr.v.out ? dr.v.t / 2 : 0), y: c[1] - n[1] * (dr.v.out ? dr.v.t / 2 : 0) }, .001);
   if (sd) S.v = sd; sheet();

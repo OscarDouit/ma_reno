@@ -24,7 +24,7 @@ export const OK={
  entree:{n:'Porte d\'entrée',w:.9,h:2.15,s:0,t:'door',sym:'leaf1',cat:'porte',door:1,swing:1,hinge:1,thick:1},
  coulissante:{n:'Porte coulissante',w:.83,h:2.04,s:0,t:'door',sym:'slide',cat:'porte',swing:1,hinge:1},
  galandage:{n:'Porte à galandage',w:.83,h:2.04,s:0,t:'door',sym:'pocket',cat:'porte',hinge:1},
- passage:{n:'Passage sans porte',w:.9,h:2.04,s:0,t:'door',sym:'none',cat:'passage'},
+ passage:{n:'Passage sans porte',w:.9,h:2.04,s:0,t:'door',sym:'none',cat:'passage',bare:1},
  garage:{n:'Porte de garage',w:2.4,h:2,s:0,t:'door',sym:'garage',cat:'porte de garage',swing:1},
  fenetre:{n:'Fenêtre 2 vantaux',w:1,h:1.15,s:.95,t:'win',sym:'win2',cat:'fenêtre',glass:1,ext:1},
  fen1:{n:'Fenêtre 1 vantail',w:.6,h:1.15,s:.95,t:'win',sym:'win1',cat:'fenêtre',glass:1,ext:1},
@@ -33,7 +33,9 @@ export const OK={
  fixe:{n:'Châssis fixe',w:.6,h:1.15,s:.95,t:'win',sym:'fixed',cat:'fenêtre',glass:1,ext:1},
  oeil:{n:'Œil-de-bœuf',w:.6,h:.6,s:1.5,t:'win',sym:'round',cat:'fenêtre',glass:1,ext:1},
  soupirail:{n:'Soupirail',w:.6,h:.35,s:1.7,t:'win',sym:'high',cat:'soupirail',glass:1,ext:1},
- verriere:{n:'Verrière intérieure',w:1.5,h:1.1,s:1,t:'win',sym:'glass',cat:'verrière',glass:1}};
+ verriere:{n:'Verrière intérieure',w:1.5,h:1.1,s:1,t:'win',sym:'glass',cat:'verrière',glass:1},
+ // ancienne maison : baie ouverte, sans châssis ni vitre (grange, fenil, jour d'aération)
+ trou:{n:'Ouverture sans fenêtre',w:.8,h:1,s:1,t:'win',sym:'none',cat:'ouverture',bare:1}};
 // caractéristiques (pour chiffrer le remplacement)
 export const OMAT={'':'Non précisé',bois:'Bois',pvc:'PVC',alu:'Aluminium',acier:'Acier',mixte:'Bois-alu'};
 export const OGLZ={'':'Non précisé',simple:'Simple vitrage',double:'Double vitrage',triple:'Triple vitrage'};
@@ -149,18 +151,18 @@ export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.
    return`<div class="pills">${K.swing?pillL(sl?'Coulisse côté':'S\'ouvre vers','oside',[1,-1].map(s=>[String(s),esc(to(s))]),String(o.side||1)):''}
    ${sl?pillL('Se range','ohinge',[['0','D\'un côté'],['1','De l\'autre']],o.hinge?'1':'0'):''}
    ${K.door&&K.hinge?`<div class="pl" title="Poussant gauche : en poussant la porte, ses gonds sont à votre gauche."><span>Gonds</span>${pill('opush',[['l','Poussant gauche'],['r','Poussant droit']],pushLeft(o)?'l':'r')}</div>`:''}</div>`})():''}
- <div class="pills">${pillL('Menuiserie'+tip('menuiserie'),'fset',Object.entries(OMAT).map(([k,v])=>['of:mat:'+k,v]),'of:mat:'+(o.mat||''))}
+ <div class="pills">${K.bare?'':pillL('Menuiserie'+tip('menuiserie'),'fset',Object.entries(OMAT).map(([k,v])=>['of:mat:'+k,v]),'of:mat:'+(o.mat||''))}
  ${K.glass?pillL('Vitrage','fset',Object.entries(OGLZ).map(([k,v])=>['of:glz:'+k,v]),'of:glz:'+(o.glz||'')):''}
  ${K.glass&&!['verriere','baie','oeil'].includes(o.kind)?pillL('Petits bois'+tip('petitsbois'),'fset',[['of:pb:0','Aucun'],['of:pb:1','1 traverse'],['of:pb:2','2 traverses'],['of:pb:3','3 traverses']],'of:pb:'+(+o.pb||0)):''}
- ${K.ext?pillL('Volets','fset',Object.entries(OSHUT).map(([k,v])=>['of:shut:'+k,v]),'of:shut:'+(o.shut||'')):''}
- ${o.kind==='passage'?'':colPill('Teinte','col',o.col,'Selon le matériau ('+(OCOL.find(x=>x[0]===defCol(o))||[])[1]+')')}
+ ${K.ext&&!K.bare?pillL('Volets','fset',Object.entries(OSHUT).map(([k,v])=>['of:shut:'+k,v]),'of:shut:'+(o.shut||'')):''}
+ ${K.bare?'':colPill('Teinte','col',o.col,'Selon le matériau ('+(OCOL.find(x=>x[0]===defCol(o))||[])[1]+')')}
  ${K.ext&&['battants','persiennes','roulants'].includes(o.shut)?colPill('Teinte des volets','colV',o.colV,'Comme la menuiserie'):''}</div>
 
  <div class="fg">
- <label class="full">Notes<textarea class="f" data-of="notes" placeholder="${win?'Simple vitrage bois, volets battants, à motoriser…':'Porte isoplane, serrure 3 points, à décaler…'}">${esc(o.notes||'')}</textarea></label></div>
+ <label class="full">Notes<textarea class="f" data-of="notes" placeholder="${K.bare?'Encadrement en pierre, linteau bois, barreaux…':win?'Simple vitrage bois, volets battants, à motoriser…':'Porte isoplane, serrure 3 points, à décaler…'}">${esc(o.notes||'')}</textarea></label></div>
  <div class="row2" style="margin-top:12px"><button class="b s" data-odup="${esc(o.id)}">Dupliquer</button>${(()=>{const bm=beamOverOf(o);const nm=bm&&(bm.p==='beton'?'le linteau':bm.p==='bois'?'la poutre':"l'IPN");return bm?`<button class="b s" data-iview="${esc(bm.id)}">Voir ${nm}</button>${S.ro?'':`<button class="b s" data-idel="${esc(bm.id)}">Supprimer ${nm}</button>`}`:''})()}</div>${!beamOverOf(o)&&opPh(o)==='neuf'&&(onBearing(o)||openWarn(o))&&!S.ro&&!issueBox('open',o.id).includes('data-ipnover')?beamBtns(o.id,'b s'):''}
  ${opPh(o)!=='neuf'&&!beamOverOf(o)?'':openWarn(o)?`<p class="note" style="color:var(--ink)"><b>Structure :</b> ${esc(openWarn(o))}</p>`:onBearing(o)?'<p class="note">Ouverture dans un mur porteur : il faut un linteau (porte, petite fenêtre) ou un IPN / une poutre (grande ouverture) au-dessus, dimensionné par un maçon ou un bureau d\'études.</p>':''}
- <button class="del" data-odel="${esc(o.id)}">Supprimer ${K.cat==='passage'?'ce passage':K.t==='door'?'cette porte':'cette fenêtre'}</button>
+ <button class="del" data-odel="${esc(o.id)}">Supprimer ${K.cat==='passage'?'ce passage':K.bare?'cette ouverture':K.t==='door'?'cette porte':'cette fenêtre'}</button>
  <p class="note">Glissez l'ouverture le long des murs pour la déplacer ; les flèches la décalent de 1 cm (Maj : 10 cm).</p>${wfHist(o)}`}
 // 3D : mur découpé autour des ouvertures
 /** h0 : ne construire que la partie du mur au-dessus de h0 (haut de mur montré en transparence, vue détaillée). */
@@ -183,7 +185,7 @@ export function opMesh(o,y,H,det,ob){const b=+o.sill||0,top=Math.min(H,b+(+o.h||
  const glass=(t0,t1,y0,y1)=>B((t0+t1)/2,t1-t0,(y0+y1)/2,y1-y0,fd,.012,GL);
  if(k==='verriere'){const n=Math.max(1,Math.round(w/.35)),fm=mat('#1d1f24');glass(-w/2,w/2,y+b,y+top);for(let i=0;i<=n;i++)B(-w/2+i*w/n,.04,yc,hh,0,.05,fm);B(0,w,y+b+.02,.04,0,.05,fm);B(0,w,y+top-.02,.04,0,.05,fm);B(0,w,yc,.035,0,.05,fm);return}
  if(k==='coulissante'){const hg=o.hinge?1:-1,n=(o.side||1)*.09;B(hg*w*.5,w,yc,hh,n,.03,mat('#d9cbb0'));return}
- if(k==='passage'||k==='galandage'&&!ext)return;
+ if(K.bare||k==='galandage'&&!ext)return;
  // appui de fenêtre côté extérieur
  if(ext&&b>.1&&K.glass){const d0=fd-fz/2,d1=T/2+.04;B(0,w+.08,y+b-.025,.05,(d0+d1)/2,d1-d0,ST)}
  if(K.glass){

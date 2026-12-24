@@ -33,7 +33,7 @@ export function menuiseries() {
     .map((m, i) => ({ ...m, n: i + 1, same: m.st === 'remplace' && same(), mat0: m.o.mat0 || '', col0: m.o.col0 || '', mat: m.o.mat || '', col: colAfter(m.o) }));
 }
 /** Données à préciser pour une menuiserie. */
-export const manque = m => m.same || m.o.kind === 'passage' ? [] : (m.st === 'remplace' ? ['mat0', 'col0', 'mat', 'col'] : m.st === 'neuf' ? ['mat', 'col'] : []).filter(k => !m[k]);
+export const manque = m => m.same || (OK[m.o.kind] || {}).bare ? [] : (m.st === 'remplace' ? ['mat0', 'col0', 'mat', 'col'] : m.st === 'neuf' ? ['mat', 'col'] : []).filter(k => !m[k]);
 export const menuManque = (L = menuiseries()) => L.filter(m => manque(m).length).length;
 
 const colTxt = c => { const t = OCOL.find(x => x[0] === c); return !c ? '' : t ? t[1] + (/^\d/.test(c) ? ` (RAL ${c})` : '') : c };
@@ -44,14 +44,14 @@ function cell(m, after) {
   if (!after && m.st === 'neuf') return ['Mur plein', ''];
   if (after && m.st === 'demol') return ['Supprimée,', 'mur rebouché'];
   if (after && m.same) return ['À l\'identique', ''];
-  if (m.o.kind === 'passage') return ['Sans menuiserie', ''];
+  if ((OK[m.o.kind] || {}).bare) return ['Sans menuiserie', ''];
   const a = after ? [m.mat, m.col] : [m.mat0, m.col0], opt = m.same || m.st === 'demol' ? '' : PREC;
   return [a[0] ? OMAT[a[0]] || a[0] : opt, colTxt(a[1]) || opt];
 }
 
 // ------------------------------------------------------------------ planches
 /** Repères à dessiner sur une façade dans l'état ph : { id: { n, hex, after } }. */
-export const repMap = (L, ph) => Object.fromEntries(L.map(m => [m.o.id, { n: m.n, hex: m.same || m.o.kind === 'passage' ? '' : hex(ph === 'existant' ? m.col0 : m.col), after: ph !== 'existant' }]));
+export const repMap = (L, ph) => Object.fromEntries(L.map(m => [m.o.id, { n: m.n, hex: m.same || (OK[m.o.kind] || {}).bare ? '' : hex(ph === 'existant' ? m.col0 : m.col), after: ph !== 'existant' }]));
 
 const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-family="Helvetica, Arial, sans-serif" font-size="${o.fs}"${o.b ? ' font-weight="bold"' : ''}${o.it ? ' font-style="italic"' : ''}${o.a ? ` text-anchor="${o.a}"` : ''} fill="${o.c || '#000'}">${esc(s)}</text>`;
 const Ln = (x1, y, x2, w) => `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="#000" stroke-width="${w}"/>`;
@@ -90,7 +90,7 @@ export function tabSheets(L, { X0, Y0, X1, Y1 }) {
 // ------------------------------------------------------------------ vue (section de l'onglet Dossier)
 const LAB = { mat0: 'avant, matériau', col0: 'avant, couleur', mat: 'après, matériau', col: 'après, couleur' };
 let FREE = ''; // case où l'on tape une autre teinte
-const applies = (m, k) => !m.same && m.o.kind !== 'passage' && (m.st === 'remplace' || (m.st === 'neuf' && !k.endsWith('0')));
+const applies = (m, k) => !m.same && !(OK[m.o.kind] || {}).bare && (m.st === 'remplace' || (m.st === 'neuf' && !k.endsWith('0')));
 export function vMenuis(need) {
   const L = need.dpc4 ? menuiseries() : []; if (!L.length) return '';
   const ro = S.ro, miss = menuManque(L);
