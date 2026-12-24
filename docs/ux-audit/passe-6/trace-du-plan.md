@@ -91,11 +91,15 @@ Complété après la remarque d'Oscar : la première maquette ne montrait ni mur
 | Poutre, poteau | Outil Murs ; au-dessus d'une ouverture dans un porteur, un bouton pose la poutre |
 | Réunir deux pièces | Supprimer leur mur ; « Remettre le mur » revient en arrière |
 | Garder, démolir, construire | Sur chaque mur, en jaune et en rouge |
-| Modèles de portes et de fenêtres, allège, sens | Au moment de poser, puis dans la barre du bas |
+| Modèles de portes et de fenêtres, allège, sens | Au moment de poser, puis dans le panneau |
 | Escalier | Outil Escalier, ou glisser dans une pièce |
 | Cote, Mètre et repères | Outil Mesurer |
 | Plusieurs éléments | Maj + clic, Maj + cadre, ou « En choisir plusieurs » au doigt |
-| Dupliquer, pièce extérieure, couper en deux | Barre de la pièce, bouton Plus |
+| Dupliquer, pièce extérieure, couper en deux | Panneau de la pièce, bouton Plus |
+
+**Où vivent les réglages** (demande d'Oscar) : les outils sont en colonne à gauche, les réglages dans un panneau à droite, à côté du plan et jamais dessus. Son titre et son contenu suivent l'outil ou l'élément choisi. On peut le passer à gauche, ou le détacher en le tirant par son titre ; il garde sa place d'une fois à l'autre. Sur téléphone et tablette, il se range sous le plan et se réduit à son titre. Dans l'app, le panneau de droite existe déjà : c'est lui qui recevrait ces réglages.
+
+**Alignement** : au bout d'un mur, la face du nouveau mur se pose au ras de la face de l'ancien, pas son axe. Essayé avec quatre couples d'épaisseurs, dans les quatre sens, au centre et au ras de chaque face.
 
 Non refait dans la maquette, à garder tel quel dans l'app : niveaux et transparence, toit et rampants, Aujourd'hui / Après travaux, décalque d'un plan, électricité, plomberie, vitrage, volets et teintes, fiche de la pièce, contrôle des règles, affichage, légende, unités, impression, 3D et visite.
 
