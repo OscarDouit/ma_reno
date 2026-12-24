@@ -65,6 +65,7 @@ export function wSnap(p, u, from, free, skip, beam) {
   for (const [a, b, m] of FA) pts.push([a], [b], [m]);
   const mur = S.tool === 'wall' && !beam && !skip;
   // bout de mur ou angle de façade : le nouveau mur le prolonge, au centre ou au ras d'une face (audit passe 6)
+  if (mur && from && V.wc) { V.wc.p = p; if (V.wc.ang != null) { if (V.wc.cap && !V.wc.last) from = axeCap(p, from); return angSnap(p, from, u) } }
   if (mur && !free) { if (!from) { const c = capAt(p, u) || faceAt([p.x, p.y], u); if (c) return c } else { if (V.wc?.cap && !V.wc.last) from = axeCap(p, from); const c = arrive(p, from, u); if (c) return c } }
   let best = null, bd = tol;
   for (const [q, j] of pts) { const d = Math.hypot(q[0] - p.x, q[1] - p.y); if (d < bd - 1e-9 || (j && d <= bd + 1e-9 && best && !best.j)) { bd = d; best = { x: r3(q[0]), y: r3(q[1]), k: 'pt', j: !!j } } }
@@ -175,6 +176,45 @@ function arrive(p, from, u) {
     return { x: D[z][0], y: D[z][1], k: 'pt', j: true, n: capPts(c.cap.L)[k].n, D, z };
   }
   const f = faceAt(P, u); return f && f.fac && dehors(f.D[0], f.fac, Math.hypot(f.D[2][0] - f.D[0][0], f.D[2][1] - f.D[0][1])) && f.D.every(axe) ? f : null;
+}
+// ---------- outil angle : le trait suivant fait l'angle demandé avec le mur d'où il part ----------
+/** Directions, vues du départ, des murs avec lesquels se compte l'angle : le mur qu'on vient de tracer, sinon ceux de l'accroche, sinon l'horizontale. */
+function refs() {
+  const W = V.wc; if (W.last && W.dir) return [[-W.dir[0], -W.dir[1]]];
+  if (W.cap) return W.cap.L.map(c => [-c.u[0], -c.u[1]]);
+  const v = W.face?.v || [1, 0]; return [v, [-v[0], -v[1]]];
+}
+/** Directions possibles pour l'angle demandé : de part et d'autre de chaque mur de référence. */
+function dirs() {
+  const r = V.wc.ang * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+  return refs().flatMap(v => [1, -1].map(k => [v[0] * c - k * v[1] * s, k * v[0] * s + v[1] * c]));
+}
+/** Point du trait à l'angle demandé, le plus près du curseur : le curseur choisit le côté et la longueur, un mur rencontré l'arrête. */
+function angSnap(p, from, u) {
+  const dx = p.x - from[0], dy = p.y - from[1], d = dirs().reduce((a, c) => c[0] * dx + c[1] * dy > a[0] * dx + a[1] * dy + 1e-9 ? c : a), t = Math.max(0, d[0] * dx + d[1] * dy);
+  const at = (l, o = {}) => ({ x: r3(from[0] + d[0] * l), y: r3(from[1] + d[1] * l), k: 'grid', ...o });
+  let best = null, bd = 14 * u;
+  for (const [a, b] of [...wallsOf(S.lvl).map(w => [w.a, w.b]), ...roomSegs(S.lvl).filter(s => s[2]), ...wallModel(S.lvl).fac.filter(f => !f.w).map(f => [f.q[3], f.q[2]])]) {
+    const ex = b[0] - a[0], ey = b[1] - a[1], den = d[0] * ey - d[1] * ex; if (Math.abs(den) < 1e-6) continue;
+    const l = ((a[0] - from[0]) * ey - (a[1] - from[1]) * ex) / den, k = ((a[0] - from[0]) * d[1] - (a[1] - from[1]) * d[0]) / den; if (l < .05 || k < -.001 || k > 1.001) continue;
+    if (Math.abs(l - t) < bd) { bd = Math.abs(l - t); best = l }
+  }
+  return best != null ? at(best, { k: 'on', j: true, n: 'Mur' }) : at(gs(t, wStep(u)));
+}
+/** Angle demandé pour le prochain trait, en degrés ; vide : à main levée. */
+export function setAngle(v) {
+  const W = V.wc; if (!W) return true; const n = parseFloat(String(v).replace(',', '.')); if (String(v).trim() && !(n > 0 && n < 360)) return false;
+  W.ang = Number.isNaN(n) ? null : n > 180 ? 360 - n : n;
+  const p = W.p || { x: W.a[0], y: W.a[1] };
+  if (W.ang != null && Math.hypot(p.x - W.a[0], p.y - W.a[1]) < .05) { const d = dirs()[0]; W.p = { x: W.a[0] + d[0], y: W.a[1] + d[1] } } // au doigt : pas de curseur, on montre une direction
+  V.whov = wSnap(W.p || p, pu(), W.a, false); drawPlan(); return true;
+}
+/** Arc et valeur de l'angle, au départ du trait : toujours si on l'a demandé, sinon dès qu'il n'est pas droit. */
+function angSvg(a, v, u) {
+  const deg = r => Math.acos(Math.max(-1, Math.min(1, r[0] * v[0] + r[1] * v[1]))) * 180 / Math.PI, L = refs(), W = V.wc;
+  const r = L.reduce((x, y) => (W.ang != null ? Math.abs(deg(y) - W.ang) < Math.abs(deg(x) - W.ang) - 1e-6 : deg(y) < deg(x) - 1e-6) ? y : x), g = deg(r); if (g < .5 || W.ang == null && (Math.abs(g - 90) < .3 || g > 179.7)) return '';
+  const R0 = 30 * u, p = k => [a[0] + k[0] * R0, a[1] + k[1] * R0], [A, B] = [p(r), p(v)], sw = r[0] * v[1] - r[1] * v[0] > 0 ? 1 : 0; let m = [r[0] + v[0], r[1] + v[1]]; const l = Math.hypot(...m); m = l < .05 ? [-v[1], v[0]] : [m[0] / l, m[1] / l];
+  return `<path d="M${A[0]} ${A[1]}A${R0} ${R0} 0 0 ${sw} ${B[0]} ${B[1]}" fill="none" stroke="var(--acc)" stroke-width="${1.8 * u}" pointer-events="none"/><text data-angle="1" x="${a[0] + m[0] * 52 * u}" y="${a[1] + m[1] * 52 * u}" text-anchor="middle" dominant-baseline="middle" font-size="${14 * u}" font-weight="800" fill="var(--acc-t)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke" pointer-events="none">${String(Math.round(g * 10) / 10).replace('.', ',')}°</text>`;
 }
 /** Côté où part l'épaisseur d'un trait de a vers b : 1 (à droite), -1 (à gauche), 0 (centré). La ligne tracée est la face intérieure :
     l'épaisseur va vers l'extérieur de la maison. V.wc.cote : le côté demandé pendant le tracé passe avant. */
@@ -295,6 +335,7 @@ export function wallPreview(u) {
     const v = L > .02 ? [(q[0] - a[0]) / L, (q[1] - a[1]) / L] : [0, 0], [ea, eb] = L > .02 ? wallEnds({ id: '_', a, b: q, t }, sh, S.lvl).map(e => e.x) : [0, 0];
     o += `<line x1="${a[0] + sh[0] - v[0] * ea}" y1="${a[1] + sh[1] - v[1] * ea}" x2="${h.x + sh[0] + v[0] * eb}" y2="${h.y + sh[1] + v[1] * eb}" stroke="#26282e" stroke-opacity=".7" stroke-width="${Math.max(t, 5 * u)}" pointer-events="none"/>
     <line x1="${a[0]}" y1="${a[1]}" x2="${h.x}" y2="${h.y}" stroke="var(--acc)" stroke-width="${1.5 * u}" stroke-dasharray="${6 * u} ${4 * u}" pointer-events="none"/>`;
+    if (L > .02) o += angSvg(a, v, u);
     // la cote part du point choisi, comme la longueur tapée
     if (L > .02) o += `<text data-cote-trait="1" x="${m[0]}" y="${m[1]}" dy="${-12 * u}" text-anchor="middle" font-size="${14 * u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke" pointer-events="none">${cm(L)}</text>`;
     o += `<circle cx="${a[0]}" cy="${a[1]}" r="${4 * u}" fill="var(--acc)" pointer-events="none"/>`;
@@ -319,7 +360,7 @@ export function addWall(q) {
   const joined = !!q.j; // rejoint un autre mur ou le point de départ : la chaîne s'arrête
   wcommit(k === 'porteur' ? 'Mur porteur ajouté' : 'Cloison ajoutée', () => { for (const w of avant) put('walls', { ...w, cal }); put('walls', { id, lvl: S.lvl, a: [r3(a[0]), r3(a[1])], b: [r3(b[0]), r3(b[1])], k, t: wallT(k), cal, ph: newPh() }) });
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (W.last) W.libre = false;
-  W.cal = cal; W.dir = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; W.ids = [...(W.ids || []), id];
+  W.cal = cal; W.ang = null; W.p = null; W.dir = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; W.ids = [...(W.ids || []), id];
   V.wc.a = b; V.wc.last = id;
   return joined;
 }
@@ -635,6 +676,7 @@ export function init() {
       const oe = en === 'a' ? 'b' : 'a', tied = all.some(y => y.id !== x.id && y.id !== w.id && (near(y.a, x[oe]) || near(y.b, x[oe])));
       put('walls', tied ? { ...C.walls[x.id], [en]: nb } : { ...C.walls[x.id], [en]: nb, [oe]: [r3(x[oe][0] + dx), r3(x[oe][1] + dy)] }) } } put('walls', { ...w, b: nb }) });
   });
+  document.addEventListener('input', e => { if (e.target.dataset?.wang !== undefined) setAngle(e.target.value) });
   document.addEventListener('keydown', e => {
     const t = e.target, ds = t.dataset || {};
     if (e.key === 'Enter' && (ds.wf || ds.sf)) { e.preventDefault(); t.blur(); return }
@@ -644,6 +686,13 @@ export function init() {
       else if (e.key === 'Escape') { e.preventDefault(); t.blur(); endChain(); toolsUI(); drawPlan() }
       return;
     }
+    if (ds.wang !== undefined) {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); if (setAngle(t.value)) $('[data-wlen]')?.focus(); else toast('Tapez un angle entre 1 et 359 degrés', false) }
+      else if (e.key === 'Escape') { e.preventDefault(); t.value = ''; setAngle(''); t.blur() }
+      return;
+    }
+    if (S.tool === 'wall' && V.wc && e.key.toLowerCase() === 'a' && !e.ctrlKey && !e.metaKey && !e.altKey && !t.matches('input,select,textarea')) { const i = $('[data-wang]'); if (i) { e.preventDefault(); e.stopPropagation(); i.focus(); i.select() } return }
     if (S.tool === 'wall' && V.wc && e.key.toLowerCase() === 'x' && !e.ctrlKey && !e.metaKey && !e.altKey && !t.matches('input,select,textarea')) { e.preventDefault(); e.stopPropagation(); flipSide(); return }
     // pendant un tracé, taper un chiffre ouvre la saisie de longueur
     if (S.tool === 'wall' && V.wc && /^[0-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !t.matches('input,select,textarea')) {

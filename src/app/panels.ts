@@ -328,7 +328,7 @@ export const RO_OFF='[data-f],[data-rf],[data-mf],[data-lf],[data-of],[data-df],
 V.sheetDirty=false;V.sheetPress=false;
 V.chg=false;V.force=false;V.typing=null;V.ptr=false;V.added=null;
 let VK='';const vkey=()=>JSON.stringify([S.v,S.mode,S.layer]);
-const isField=a=>!!a&&!!a.closest('#sheet,#fmenu')&&a.matches('input:not([data-wlen],[data-mlen]),textarea,select');
+const isField=a=>!!a&&!!a.closest('#sheet,#fmenu')&&a.matches('input:not([data-wlen],[data-wang],[data-mlen]),textarea,select');
 const hold=()=>{const a=document.activeElement;return !!document.querySelector('.pk.open,body>.pmenu')||isField(a)&&(V.typing===a||V.ptr||matchMedia('(pointer:coarse)').matches)};
 export function settle(){V.chg=false;if(!V.sheetDirty||V.sheetPress||!V.force&&hold())return;sheet()}
 export function sheet(){
@@ -346,7 +346,7 @@ function sendDate(){const el=DK,p=DP;DK=null;DP=false;if(!el||!p)return;const y=
  if(el.validity.badInput||el.value&&(y<1900||y>2100)){el.value=el.defaultValue;toast('Date incomplète ou impossible : la date précédente est gardée',false);return}
  if(el.value!==el.defaultValue)el.dispatchEvent(new Event('change',{bubbles:true}))}
 function initTyping(){
- const inS=e=>e.target.closest&&e.target.closest('#sheet,#fmenu')&&!e.target.matches('[data-wlen],[data-mlen]');
+ const inS=e=>e.target.closest&&e.target.closest('#sheet,#fmenu')&&!e.target.matches('[data-wlen],[data-wang],[data-mlen]');
  document.addEventListener('pointerdown',()=>{V.ptr=true},true);
  document.addEventListener('input',e=>{if(inS(e)&&isField(e.target)){V.typing=e.target;V.added=null}},true);
  document.addEventListener('click',e=>{const b=inS(e)&&e.target.closest('[data-tdvadd],[data-aiadd],[data-dvadd]');if(b)V.added=b},true);
