@@ -13,6 +13,7 @@ import * as idb from '../platform/idb';
 import { pause, storedId } from '../platform/supabase';
 import { epurer } from '../platform/montants';
 import { moe } from './droits';
+import { lienSortie } from '../account/sortie';
 
 V.DB=null;export const pend=new Map();V.flushing=false;
 /* ---------- file d'attente ----------
@@ -241,7 +242,7 @@ function svPop(){let p=document.getElementById('svpop');if(p){p.remove();return}
  p.addEventListener('focusout',e=>{const t=e.relatedTarget;if(t&&!p.contains(t)&&t.id!=='svst')p.remove()});
  p.innerHTML=`<p><b>${b.querySelector('#svtxt').textContent}</b></p><p>${b.title}</p>
  ${st==='err'?'<button class="b s p w" data-svretry>Réessayer maintenant</button>':''}
- ${isEx()?'<a class="b s p w" href="/">Créer ma maison</a>':`<button class="b s w" data-svdl>Télécharger une copie</button><p class="note">Un fichier avec le plan, les travaux et le budget (sans les photos), à garder en lieu sûr.${loc?' Il se rouvre depuis « Mes maisons › Nouvelle maison ».':''}</p>`}
+ ${isEx()?lienSortie('b s p w'):`<button class="b s w" data-svdl>Télécharger une copie</button><p class="note">Un fichier avec le plan, les travaux et le budget (sans les photos), à garder en lieu sûr.${loc?' Il se rouvre depuis « Mes maisons › Nouvelle maison ».':''}</p>`}
  ${loc?'<button class="b s w" data-svacc>J\'ai un compte</button>':''}`;
  document.body.append(p);const r=b.getBoundingClientRect();p.style.top=(r.bottom+8)+'px';p.style.left=Math.max(8,Math.min(r.left,innerWidth-p.offsetWidth-8))+'px';
  p.querySelector('[data-svretry]')?.addEventListener('click',()=>{for(const e of pend.values())e.told=false;svState('saving');flush();p.remove()});

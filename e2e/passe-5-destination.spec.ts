@@ -201,3 +201,37 @@ test.describe('NT9 : la dernière maison au lancement', () => {
     expect(params(c).get('m')).toBe('local');
   });
 });
+
+test.describe("NO12 : sortir de l'exemple", () => {
+  test('sans maison, le bouton ouvre directement le choix du départ', async ({ page }) => {
+    await page.goto('/'); await page.click('.welgo a[href="?m=exemple"]');
+    const sortir = page.locator('.exb .b');
+    await expect(sortir).toHaveText('Créer ma maison');
+    await sortir.click();
+    await expect(page.getByRole('heading', { name: 'Comment voulez-vous commencer ?' })).toBeVisible();
+  });
+
+  test('avec une maison, il la nomme et y ramène ; le menu du compte aussi', async ({ page }) => {
+    await page.goto('/?m=local'); await page.locator('.how').waitFor();
+    await page.click('#homeb'); await page.click('[data-new]'); await page.fill('[name=n]', 'Chez nous'); await page.click('[type=submit]');
+    await expect(page.locator('#bname')).toHaveText('Chez nous');
+    await page.goto('/?m=exemple');
+    const sortir = page.locator('.exb .b');
+    await expect(sortir).toHaveText('Revenir à « Chez nous »');
+    await page.click('#brand');
+    await expect(page.locator('.gcard .b.p')).toHaveText('Revenir à « Chez nous »');
+    await page.click('[data-close]');
+    await sortir.click();
+    await expect(page.locator('#bname')).toHaveText('Chez nous');
+  });
+
+  test('connecté : la dernière maison en ligne, ou « Mes maisons » si aucune n\'a été ouverte ici', async ({ base, browser }) => {
+    const page = await (await base.contexte(browser, 'artisan', telephone)).newPage();
+    await page.goto('/?m=exemple');
+    await expect(page.locator('.exb .b')).toHaveText('Mes maisons');
+    await page.goto(base.url); await expect(page.locator('#bname')).toHaveText(MAISON.nom);
+    await page.goto('/?m=exemple');
+    await page.getByRole('link', { name: `Revenir à « ${MAISON.nom} »` }).click();
+    await expect(page.locator('#bname')).toHaveText(MAISON.nom);
+  });
+});

@@ -13,6 +13,7 @@ import { newsLines, sinceTxt, type News } from './nouveautes';
 import { fr } from '../app/typo';
 import { lieu, oublierLieu, reprendreIci } from '../app/reprise';
 import { lancement, oublier, retenir, retenue } from './destination';
+import { lienSortie, sortie } from './sortie';
 
 type House = { id: string; name: string; role: Role };
 const esc = (s: unknown) =>
@@ -147,6 +148,7 @@ export async function start() {
   // Maison d'exemple : bac à sable régénéré à chaque ouverture, avec ou sans compte
   if (houseParam() === 'exemple') {
     await idb.clearPrefix('docs', 'house/exemple/').catch(() => {});
+    await reglerSortie();
     hide();
     return choose({ kind: 'sample' });
   }
@@ -203,6 +205,19 @@ async function derniere(): Promise<{ id: string; name: string } | null> {
   const k = opened()[id], email = storedEmail();
   return sb && k && (!email || email === k.email) ? k : null; // session expirée : l'écran de connexion nommera la maison
 }
+/** Où mène le bouton qui sort de l'exemple (audit passe 5, NO12) : la dernière maison, « Mes maisons », ou le choix du départ. */
+async function reglerSortie() {
+  const h = await derniere();
+  if (h) return Object.assign(sortie, { href: houseUrl(h.id), txt: `Revenir à « ${h.name} »`, maison: h.id });
+  if ((sb && storedEmail()) || (await localHouses()).length) sortie.txt = 'Mes maisons';
+  else if (!document.body.classList.contains('phone')) sortie.href = houseUrl('local'); // au téléphone, l'accueil dit d'abord où dessiner
+}
+document.addEventListener('click', (e) => {
+  if (!sortie.maison || e.ctrlKey || e.metaKey || e.shiftKey || !(e.target as Element).closest?.('[data-sortie]')) return;
+  e.preventDefault();
+  openById({ id: sortie.maison });
+});
+
 /** Lien reçu par e-mail : invitation (accès anticipé) ou mot de passe oublié. Ouvre la session et dit quel écran montrer.
     Accepte le lien conseillé (?token_hash=…&type=…), le lien par défaut de Supabase (#access_token=…&type=invite)
     et le retour du lien « mot de passe oublié » (?reset=1, la session est ouverte par le client). */
@@ -1139,9 +1154,9 @@ export async function accountMenu() {
   if (mode?.kind === 'sample') {
     show(`<div class="glogo">${logo}<span>Ma Réno</span></div><h1>Maison d'exemple</h1>
     <p class="lead">Une maison complète pour découvrir Ma Réno : modifiez tout librement, rien n'est gardé. À chaque visite, l'exemple repart de zéro.</p>
-    <button class="b p w" data-mine>Créer ma maison</button>`, { closable: true });
+    ${lienSortie('b p w')}`, { closable: true });
     $('[data-close]').onclick = hide;
-    $('[data-mine]').onclick = goHome;
+    $('[data-sortie]').onclick = (e) => { if (sortie.maison) { e.preventDefault(); openById({ id: sortie.maison }); } }; // les clics de la fenêtre ne remontent pas
     return;
   }
   if (!mode || mode.kind === 'local') {
