@@ -11,7 +11,7 @@ import { GRID } from './ref';
 import { commit, del, put } from './save';
 import { $, C, S, esc, fromU, lvlName, mm, r3, rArea, roomsOf, rpts, rsides, toU, uid, unit, ust } from './state';
 import { toast } from './save';
-import { drawPlan, pu } from './plan';
+import { drawPlan, mag, pu } from './plan';
 import { toolsUI } from './tools';
 import { V } from './vars';
 import { autoRooms, delRoom, mergeRooms } from './rooms';
@@ -20,7 +20,8 @@ import { askLen } from './saisie';
 import { shellOf, wallShift, wallModel } from './thick';
 import { emptyLoops, freezeShell, loopNear } from './shell';
 import { guideSnap } from './guides';
-import { fromPoly } from './state';
+import { fromPoly, isPoly } from './state';
+import { followOpens } from './follow';
 import { polyArea, signedArea, simplify } from './geom';
 /** Changement de murs : si des murs se referment, la pièce qu'ils entourent est créée dans le même geste (une seule annulation). */
 function wcommit(msg, fn, lid = S.lvl) { let made = 0; commit('', () => { fn(); made = autoRooms(lid) }); toast(made ? `${msg} · ${made > 1 ? made + ' pièces créées' : 'pièce créée'}` : msg) }
@@ -38,7 +39,7 @@ function proj(p, a, b) {
   const t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0;
   return [a[0] + t * dx, a[1] + t * dy];
 }
-const roomSegs = lid => roomsOf(lid).flatMap(r => rsides(r).map(sd => [sd.a, sd.b]));
+const roomSegs = lid => roomsOf(lid).flatMap(r => rsides(r).map(sd => [sd.a, sd.b, r.type !== 'exterieur']));
 
 /** Point accroché : bout de mur / angle de pièce, sinon point sur un mur, sinon pas de 1 cm.
     `from` : point de départ du trait (pour garder l'horizontale / la verticale), `free` : Maj enfoncée, `skip` : murs ignorés. */
@@ -51,7 +52,9 @@ export function wSnap(p, u, from, free, skip, beam) {
   // j : le point appartient à un mur (ou au départ de la chaîne) : y arriver termine la chaîne
   const pts = [];
   for (const w of ws) pts.push([w.a, 1], [w.b, 1]);
-  for (const r of roomsOf(S.lvl)) for (const q of rpts(r)) pts.push([q]);
+  // angle de pièce : y arriver termine aussi la chaîne (audit passe 6, T3), sauf en longeant un côté pour tourner à l'angle
+  const RS = roomSegs(S.lvl), joins = q => !from || !RS.some(([a, b, j]) => j && segD(from, a, b) < .002 && segD(q, a, b) < .002);
+  for (const r of roomsOf(S.lvl)) for (const q of rpts(r)) pts.push([q, r.type !== 'exterieur' && joins(q)]);
   if (V.wc) pts.push([V.wc.s, 1]);
   const GS = guideSnap(S.lvl); for (const q of GS.pts) pts.push([q]);
   const FA = beam ? facAxes(S.lvl) : [];
@@ -79,12 +82,12 @@ export function wSnap(p, u, from, free, skip, beam) {
     const dx = x - from[0], dy = y - from[1], a = Math.abs(Math.atan2(dy, dx) * 180 / Math.PI) % 90;
     if (a < 8 || a > 82) { if (Math.abs(dx) > Math.abs(dy)) { y = from[1]; lock = 'h' } else { x = from[0]; lock = 'v' } }
   }
-  let on = null, od = tol, oj = false;
-  for (const [a, b, j] of [...ws.map(w => [w.a, w.b, 1]), ...FA.map(([a, b]) => [a, b]), ...roomSegs(S.lvl), ...GS.lines]) {
+  let on = null, od = tol, oj = false, onW = false;
+  for (const [a, b, j] of [...ws.map(w => [w.a, w.b, 1]), ...FA.map(([a, b]) => [a, b]), ...RS, ...GS.lines]) {
     const q = proj([x, y], a, b), d = Math.hypot(q[0] - x, q[1] - y);
-    if (d < od) { od = d; on = q; oj = !!j }
+    if (d < od) { od = d; on = q; oj = !!j; onW = j === 1 }
   }
-  if (on) return { x: r3(lock === 'v' ? x : on[0]), y: r3(lock === 'h' ? y : on[1]), k: 'on', j: oj };
+  if (on) { const x1 = r3(lock === 'v' ? x : on[0]), y1 = r3(lock === 'h' ? y : on[1]); return { x: x1, y: y1, k: 'on', j: oj && (onW || joins([x1, y1])) } }
   // longueur arrondie au pas depuis le point de départ (une cloison de 2,37 m reste à 2,37 m même si le départ est hors grille)
   const st = wStep(u);
   if (lock === 'h') return { x: r3(from[0] + gs(x - from[0], st)), y: r3(y), k: 'grid' };
@@ -183,7 +186,7 @@ export function typedLen(v) {
   const a = V.wc.a, h = V.whov, d = h ? Math.hypot(h.x - a[0], h.y - a[1]) : 0, last = V.wc.last && C.walls[V.wc.last];
   if (d > .02) {
     const b = [r3(a[0] + (h.x - a[0]) / d * L), r3(a[1] + (h.y - a[1]) / d * L)];
-    const j = wallsOf(S.lvl).some(w => near(w.a, b) || near(w.b, b)) || near(b, V.wc.s);
+    const j = wallsOf(S.lvl).some(w => segD(b, w.a, w.b) < .005) || near(b, V.wc.s) || roomSegs(S.lvl).some(([p, q, x]) => x && segD(b, p, q) < .005 && segD(a, p, q) >= .005);
     if (addWall({ x: b[0], y: b[1], k: 'grid', j })) endChain();
     V.whov = { x: b[0], y: b[1], k: 'grid' };
   } else if (last && near(last.b, a)) {
@@ -279,8 +282,10 @@ export function vSide(v) {
 
 /** Déplacer un côté de pièce de `off` (m) le long de sa normale : les sommets posés dessus suivent, dans toutes les pièces du niveau.
     Une pièce dont le côté ne coïncide qu'en partie reçoit un décroché. Suivent aussi les ouvertures du côté et les murs tracés accrochés.
-    Renvoie { rooms, walls, openings } (objets modifiés) ou { err }. */
-export function moveSide(v, off) {
+    Renvoie { rooms, walls, openings } (objets modifiés) ou { err }.
+    `src` : résultat d'un premier côté déjà déplacé (coin d'une pièce), à compléter. */
+export function moveSide(v, off, src = null) {
+  const cur = (k, L) => src && src[k].length ? L.map(x => src[k].find(y => y.id === x.id) || x) : L, merge = (k, L) => src ? [...src[k].filter(x => !L.some(y => y.id === x.id)), ...L] : L;
   const L = wlen(v); if (L < .01) return { err: 'Mur trop court.' };
   const u = [(v.b[0] - v.a[0]) / L, (v.b[1] - v.a[1]) / L], n = [-u[1], u[0]], d = [n[0] * off, n[1] * off], E = .002;
   const mv = q => [r3(q[0] + d[0]), r3(q[1] + d[1])];
@@ -288,9 +293,10 @@ export function moveSide(v, off) {
   const tOf = q => (q[0] - v.a[0]) * u[0] + (q[1] - v.a[1]) * u[1];
   const onSeg = q => onLine(q) && tOf(q) > -E && tOf(q) < L + E;
   const rooms = [], walls = [], openings = [];
-  for (const r of roomsOf(v.lvl)) {
+  for (const r of cur('rooms', roomsOf(v.lvl))) {
     const P0 = rpts(r);
-    if (!P0.some(onSeg)) continue;
+    // un angle sur le côté, ou un côté plus long qui le longe (audit passe 6, T4)
+    if (!carried(P0, v)) continue;
     // 1. les bouts du côté qui tombent au milieu d'une arête alignée deviennent des sommets
     const P = [];
     for (let i = 0; i < P0.length; i++) {
@@ -308,16 +314,39 @@ export function moveSide(v, off) {
     }
     const R = simplify(Q);
     if (R.length < 3 || polyArea(R) < .25 || Math.sign(signedArea(R)) !== Math.sign(signedArea(P0))) return { err: `${r.n || 'Une pièce'} deviendrait trop petite.` };
-    rooms.push({ ...r, ...fromPoly(R) });
+    const n1 = { ...r, ...fromPoly(R) }; if (!isPoly(n1) && Math.min(n1.w, n1.d) < .3) return { err: `${r.n || 'Une pièce'} deviendrait trop petite.` };
+    rooms.push(n1);
   }
-  for (const w of wallsOf(v.lvl)) { const a = onSeg(w.a), b = onSeg(w.b); if (a || b) walls.push({ ...w, a: a ? mv(w.a) : w.a, b: b ? mv(w.b) : w.b }) }
-  for (const o of Object.values(C.openings || {})) if (o.lvl === v.lvl && inState(opPh(o)) && onSeg([o.x, o.y]) && (o.dir === 'h') === (Math.abs(u[0]) > Math.abs(u[1]))) { const q = mv([o.x, o.y]); openings.push({ ...o, x: q[0], y: q[1] }) }
+  for (const w of cur('walls', wallsOf(v.lvl))) { const a = onSeg(w.a), b = onSeg(w.b); if (a || b) walls.push({ ...w, a: a ? mv(w.a) : w.a, b: b ? mv(w.b) : w.b }) }
+  for (const o of cur('openings', Object.values(C.openings || {}))) if (o.lvl === v.lvl && inState(opPh(o)) && onSeg([o.x, o.y]) && (o.dir === 'h') === (Math.abs(u[0]) > Math.abs(u[1]))) { const q = mv([o.x, o.y]); openings.push({ ...o, x: q[0], y: q[1] }) }
+  // mur voisin raccourci : ses portes et fenêtres restent dedans
+  for (const r of rooms) { const r0 = cur('rooms', [C.rooms[r.id]])[0]; for (const o of followOpens(r0, r, Object.fromEntries(cur('openings', Object.values(C.openings || {})).map(o => [o.id, o]))).ops) if (!openings.some(x => x.id === o.id)) openings.push(o) }
   // poutre logée dans ce mur : elle suit
-  const items = Object.values(C.items || {}).filter(x => x.lvl === v.lvl && x.kind === 'poutre' && x.a && onLine(x.a) && onLine(x.b) && Math.min(tOf(x.a), tOf(x.b)) < L && Math.max(tOf(x.a), tOf(x.b)) > 0).map(x => ({ ...x, a: mv(x.a), b: mv(x.b) }));
+  const items = cur('items', Object.values(C.items || {})).filter(x => x.lvl === v.lvl && x.kind === 'poutre' && x.a && onLine(x.a) && onLine(x.b) && Math.min(tOf(x.a), tOf(x.b)) < L && Math.max(tOf(x.a), tOf(x.b)) > 0).map(x => ({ ...x, a: mv(x.a), b: mv(x.b) }));
   // enveloppe de façades : ses sommets posés sur le côté suivent aussi
-  const SH = shellOf(v.lvl); let shell = null;
+  const SH = src?.shell || shellOf(v.lvl); let shell = src?.shell || null;
   if (SH.some(P => P.some(onSeg))) shell = SH.map(P => { const Q = []; for (let i = 0; i < P.length; i++) { const V0 = P[i]; if (!onSeg(V0)) { Q.push(V0); continue } const pr = P[(i + P.length - 1) % P.length], nx = P[(i + 1) % P.length]; if (onLine(pr) && !onSeg(pr)) Q.push(V0); Q.push(mv(V0)); if (onLine(nx) && !onSeg(nx)) Q.push(V0) } return simplify(Q) }).filter(P => P.length >= 3 && polyArea(P) > .25);
-  return { rooms, walls, openings, items, shell };
+  return { rooms: merge('rooms', rooms), walls: merge('walls', walls), openings: merge('openings', openings), items: merge('items', items), shell };
+}
+/** Le contour P est-il porté par le côté v : un angle dessus, ou un côté qui le recouvre ? */
+function carried(P, v) {
+  const L = wlen(v), u = [(v.b[0] - v.a[0]) / L, (v.b[1] - v.a[1]) / L], E = .002, c = q => Math.abs((q[0] - v.a[0]) * u[1] - (q[1] - v.a[1]) * u[0]) < E, t = q => (q[0] - v.a[0]) * u[0] + (q[1] - v.a[1]) * u[1];
+  return P.some((A, i) => { const B = P[(i + 1) % P.length]; return c(A) && (t(A) > -E && t(A) < L + E || c(B) && Math.min(t(A), t(B)) < L - E && Math.max(t(A), t(B)) > E) });
+}
+/** Premier bord de pièce rencontré par le côté v sur son chemin : le mur s'y arrête au lieu de passer par-dessus (audit passe 6, T4). */
+function sideStop(v, off) {
+  const L = wlen(v), u = [(v.b[0] - v.a[0]) / L, (v.b[1] - v.a[1]) / L], n = [-u[1], u[0]], E = .002;
+  const c = q => (q[0] - v.a[0]) * n[0] + (q[1] - v.a[1]) * n[1], t = q => (q[0] - v.a[0]) * u[0] + (q[1] - v.a[1]) * u[1], on = Math.sign(off);
+  let best = null;
+  for (const r of roomsOf(v.lvl)) {
+    if (r.okOver || carried(rpts(r), v)) continue;
+    for (const s of rsides(r)) {
+      const ca = c(s.a); if (Math.abs(ca - c(s.b)) > E || ca * on < -E || Math.abs(ca) > Math.abs(off) || (s.n[0] * n[0] + s.n[1] * n[1]) * on < 0) continue;
+      if (Math.max(t(s.a), t(s.b)) < E || Math.min(t(s.a), t(s.b)) > L - E) continue;
+      if (!best || Math.abs(ca) < Math.abs(best.off)) best = { off: r3(ca), n: r.n || 'la pièce voisine' };
+    }
+  }
+  return best;
 }
 /** Bords de pièces voisines parallèles au côté v, qui le chevauchent : le décalage le plus proche de off (à tol près), ou null. */
 function sideSnap(v, off, tol) {
@@ -325,7 +354,7 @@ function sideSnap(v, off, tol) {
   const c = q => (q[0] - v.a[0]) * n[0] + (q[1] - v.a[1]) * n[1], t = q => (q[0] - v.a[0]) * u[0] + (q[1] - v.a[1]) * u[1];
   let best = null;
   for (const r of roomsOf(v.lvl)) {
-    const P = rpts(r); if (P.some(q => Math.abs(c(q)) < E && t(q) > -E && t(q) < L + E)) continue; // pièce portée par ce côté
+    const P = rpts(r); if (carried(P, v)) continue; // pièce portée par ce côté
     for (let i = 0; i < P.length; i++) {
       const A = P[i], B = P[(i + 1) % P.length], ca = c(A); if (Math.abs(ca - c(B)) > E || Math.abs(ca) < E) continue;
       if (Math.max(t(A), t(B)) < E || Math.min(t(A), t(B)) > L - E) continue;
@@ -334,25 +363,58 @@ function sideSnap(v, off, tol) {
   }
   return best;
 }
+/** Poignée d'une pièce : le même geste que saisir son mur, sur le côté entier ; un angle déplace ses deux côtés (audit passe 6, T4). */
+export function gripStart(r, h, p) {
+  const P = { n: [[r.x, r.y], [r.x + r.w, r.y]], s: [[r.x, r.y + r.d], [r.x + r.w, r.y + r.d]], w: [[r.x, r.y], [r.x, r.y + r.d]], e: [[r.x + r.w, r.y], [r.x + r.w, r.y + r.d]] };
+  return { mode: 'side', room: r.id, vs: [...h].map(k => ({ lvl: r.lvl, a: P[k][0], b: P[k][1], k })), p, off: 0 };
+}
+/** Décalage du côté v : au centimètre, aimanté sur les bords proches, arrêté par la première pièce rencontrée. */
+function sideOff(v, dx, dy, G = null) {
+  const L = wlen(v), n = [-(v.b[1] - v.a[1]) / L, (v.b[0] - v.a[0]) / L];
+  let off = Math.round((dx * n[0] + dy * n[1]) * 100) / 100, sn = sideSnap(v, off, 14 * pu()); if (sn) off = sn.off;
+  // poignée : aussi les bords alignés plus loin et les repères
+  if (!sn && G) { const h = Math.abs(n[1]) > .5, l = h ? v.a[1] : v.a[0], s = h ? n[1] : n[0], m = mag(l + off * s, (h ? G.ys : G.xs).filter(x => Math.abs(x - l) > .002)); if (m != null) off = r3((m - l) * s) }
+  const st = off && sideStop(v, off); if (st) { off = st.off; sn = st }
+  return { off, d: [n[0] * off, n[1] * off], n: sn ? sn.n : null };
+}
+function gripMove(dr, p) {
+  const O = dr.vs.map(v => sideOff(v, p.x - dr.p.x, p.y - dr.p.y, dr.E)), key = O.map(o => o.off).join();
+  if (key === dr.key) return false; dr.key = key;
+  let m = null;
+  for (let i = 0; i < O.length; i++) {
+    if (!O[i].off) continue; let v = dr.vs[i];
+    if (i && O[0].off) { const w = dr.vs[0], e = near(v.a, w.a) || near(v.a, w.b) ? 'a' : 'b'; v = { ...v, [e]: [r3(v[e][0] + O[0].d[0]), r3(v[e][1] + O[0].d[1])] } }
+    m = moveSide(v, O[i].off, m); if (m.err) break;
+  }
+  dr.off = O.some(o => o.off) ? 1 : 0; dr.bad = m?.err || null; dr.snap = O.map(o => o.n).find(Boolean) || null;
+  if (!dr.bad) setLive(dr, dr.m = m || { rooms: [], walls: [], openings: [], items: [], shell: null });
+  return true;
+}
+/** Aperçu pendant le geste : ce que drawPlan dessine à la place des objets enregistrés. */
+const setLive = (dr, m) => { dr.rs = Object.fromEntries(m.rooms.map(r => [r.id, r])); dr.ws = Object.fromEntries(m.walls.map(w => [w.id, w])); dr.os = Object.fromEntries(m.openings.map(o => [o.id, o])); dr.is = Object.fromEntries(m.items.map(o => [o.id, o])); dr.sh = m.shell };
+const putSide = (m, lid) => { for (const r of m.rooms) put('rooms', r); for (const w of m.walls) put('walls', w); for (const o of m.openings) put('openings', o); for (const x of m.items) put('items', x); if (m.shell) put('levels', { ...C.levels[lid], shell: m.shell }) };
 export const sideDragMove = (dr, p) => {
-  const L = wlen(dr.v), n = [-(dr.v.b[1] - dr.v.a[1]) / L, (dr.v.b[0] - dr.v.a[0]) / L];
-  let off = Math.round(((p.x - dr.p.x) * n[0] + (p.y - dr.p.y) * n[1]) * 100) / 100;
+  if (dr.vs) return gripMove(dr, p);
   // aimant : le côté vient se poser sur le bord d'une pièce voisine (mur commun, fusion possible ensuite)
-  const sn = sideSnap(dr.v, off, 14 * pu()); dr.snap = sn ? sn.n : null; if (sn) off = sn.off;
+  const { off, n: sn } = sideOff(dr.v, p.x - dr.p.x, p.y - dr.p.y); dr.snap = sn;
   if (off === dr.off) return false;
   const m = moveSide(dr.v, off); dr.off = off;
   if (m.err) { dr.bad = m.err; return true }
-  dr.bad = null; dr.rs = Object.fromEntries(m.rooms.map(r => [r.id, r])); dr.ws = Object.fromEntries(m.walls.map(w => [w.id, w])); dr.os = Object.fromEntries(m.openings.map(o => [o.id, o])); dr.is = Object.fromEntries(m.items.map(o => [o.id, o])); dr.sh = m.shell;
+  dr.bad = null; setLive(dr, m);
   return true;
 };
 export function sideDragEnd(dr) {
   if (!dr.off) { drawPlan(); return }
   if (dr.bad) { toast(dr.bad, false); drawPlan(); return }
+  if (dr.vs) {
+    const nb = dr.m.rooms.filter(r => r.id !== dr.room).map(r => r.n).filter(Boolean);
+    commit(dr.snap ? `Pièce redimensionnée, collée à « ${dr.snap} »` : 'Pièce redimensionnée' + (nb.length ? ` · ${nb.length > 2 ? nb.length + ' pièces voisines suivent' : nb.join(' et ') + (nb.length > 1 ? ' suivent' : ' suit')}` : ''), () => putSide(dr.m, dr.vs[0].lvl), { label: 'Pièce redimensionnée' }); return
+  }
   const m = moveSide(dr.v, dr.off); if (m.err) { toast(m.err, false); drawPlan(); return }
   const L = wlen(dr.v), n = [-(dr.v.b[1] - dr.v.a[1]) / L, (dr.v.b[0] - dr.v.a[0]) / L], sh = q => [r3(q[0] + n[0] * dr.off), r3(q[1] + n[1] * dr.off)];
-  if (dr.v.wid) { S.selW = dr.v.wid; S.v = { k: 'wall', id: dr.v.wid }; commit(dr.snap ? 'Mur collé à « ' + dr.snap + ' » : les deux pièces partagent ce mur' : 'Mur déplacé de ' + cm(Math.abs(dr.off)), () => { for (const r of m.rooms) put('rooms', r); for (const w of m.walls) put('walls', w); for (const o of m.openings) put('openings', o); for (const x of m.items) put('items', x); if (m.shell) { const l = C.levels[dr.v.lvl]; put('levels', { ...l, shell: m.shell }) } }); return }
+  if (dr.v.wid) { S.selW = dr.v.wid; S.v = { k: 'wall', id: dr.v.wid }; commit(dr.snap ? 'Mur collé à « ' + dr.snap + ' » : les deux pièces partagent ce mur' : 'Mur déplacé de ' + cm(Math.abs(dr.off)), () => putSide(m, dr.v.lvl)); return }
   S.v = { ...dr.v, a: sh(dr.v.a), b: sh(dr.v.b) };
-  commit(dr.snap ? 'Mur collé à « ' + dr.snap + ' » : les deux pièces partagent ce mur' : 'Mur déplacé de ' + cm(Math.abs(dr.off)), () => { for (const r of m.rooms) put('rooms', r); for (const w of m.walls) put('walls', w); for (const o of m.openings) put('openings', o); for (const x of m.items) put('items', x); if (m.shell) { const l = C.levels[dr.v.lvl]; put('levels', { ...l, shell: m.shell }) } });
+  commit(dr.snap ? 'Mur collé à « ' + dr.snap + ' » : les deux pièces partagent ce mur' : 'Mur déplacé de ' + cm(Math.abs(dr.off)), () => putSide(m, dr.v.lvl));
   // le côté a pu changer d'étendue (décroché) : on le relit au même endroit
   const c = [(S.v.a[0] + S.v.b[0]) / 2, (S.v.a[1] + S.v.b[1]) / 2], sd = sideAt(dr.v.lvl, { x: c[0] - n[0] * (dr.v.out ? dr.v.t / 2 : 0), y: c[1] - n[1] * (dr.v.out ? dr.v.t / 2 : 0) }, .001);
   if (sd) S.v = sd; sheet();

@@ -30,8 +30,8 @@ import { askRoom } from './roomask';
 import { measPrevSvg } from './measfx';
 import { newCond } from './suppose';
 import { followMap, followOpens, followTxt, putWalls } from './follow';
-import { askOverlap, overlapSvg, overlaps, slideOut, snapOut } from './overlap';
-import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideSvg, sideDragMove, sideDragEnd, wallSide } from './walls';
+import { askOverlap, overlapSvg, overlaps, slideOut } from './overlap';
+import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideSvg, sideDragMove, sideDragEnd, wallSide, gripStart } from './walls';
 
 V.drag=null,V.vbP=[-2,-2,16,12];export const Z={k:1,cx:0,cy:0,free:false},PTR=new Map();V.pinch=null,V.space=false,V.overPlan=false;export const ZMIN=.25,ZMAX=40;
 // calque : image de fond du niveau, positionnée en mètres
@@ -68,6 +68,15 @@ export function edges(skip){const L=levels(),cur=C.levels[S.lvl],b=L[L.indexOf(c
  for(const r of [...roomsOf(S.lvl),...(b?roomsOf(b.id):[])])if(r.id!==skip){if(isPoly(r))for(const[x,y]of rpts(r)){xs.push(x);ys.push(y)}else{xs.push(r.x,r.x+r.w);ys.push(r.y,r.y+r.d)}}
  {const g=guideXY(S.lvl);xs.push(...g.xs);ys.push(...g.ys)}return{xs,ys}}
 export function mag(v,list){const t=9*V.vbP[2]/Math.max(1,$('#stage').clientWidth);let best=null,bd=t;for(const c of list){const d=Math.abs(c-v);if(d<bd){bd=d;best=c}}return best}
+/** Point posé dans l'épaisseur d'une façade, ou juste à côté : la nouvelle pièce part du bord de la pièce, pas du milieu du mur
+    ni de son bord extérieur, qui donnerait un mur double (audit passe 6, T8). */
+function inWall(p){const t=9*pu(),q={};
+ for(const f of wallModel(S.lvl).fac){const h=Math.abs(f.u[1])<1e-6;if(!h&&Math.abs(f.u[0])>1e-6)continue;
+  const a=(p.x-f.a[0])*f.u[0]+(p.y-f.a[1])*f.u[1],o=(p.x-f.a[0])*f.m[0]+(p.y-f.a[1])*f.m[1],L=Math.hypot(f.b[0]-f.a[0],f.b[1]-f.a[1]);
+  if(a<-f.o1-t||a>L+f.o1+t||o<-t||o>f.o1+t)continue;if(h)q.y=r3(f.a[1]);else q.x=r3(f.a[0])}
+ return q}
+/** Coin d'une nouvelle pièce : bord du mur visé, sinon l'aimant des bords, sinon le centimètre. */
+const corner=(p,E)=>{const q=inWall(p);return[q.x??sx(p.x,E),q.y??sy(p.y,E)]};
 const cs=v=>r3(Math.round(v*100)/100);
 export const sx=(v,E)=>{const m=mag(v,E.xs);return m!=null?r3(m):cs(v)},sy=(v,E)=>{const m=mag(v,E.ys);return m!=null?r3(m):cs(v)};
 export function snapMove(o,dx,dy,E){let x=o.x+dx,y=o.y+dy;
@@ -207,14 +216,14 @@ function wallsNote(lid){let p=$('#wfail');if(V.drag)return;if(!wallModel(lid).fa
  p.innerHTML=`<p><b>Les murs de ce niveau ne peuvent pas être calculés.</b> Vos pièces sont toujours là, dessinées sans épaisseur de mur. ${can?'La dernière modification est sans doute en cause.':S.ro?'':'Déplacez ou redimensionnez la dernière pièce modifiée pour les retrouver.'}</p>${can?'<div class="ovb"><button class="b p">Annuler la dernière modification</button></div>':''}`;
  const st=$('#stage').getBoundingClientRect();p.style.left=st.left+st.width/2+'px';p.style.top=st.top+70+'px';
  p.querySelector('button')?.addEventListener('click',()=>{undo();focusPlan()});$('#stage').append(p)}
-/** Pièce déplacée ou agrandie sur une voisine : le geste est déjà enregistré ; la réponse le complète, dans la même annulation (audit passe 4, Q1). */
-function askMoved(r,mode,f){const h=hist[hist.length-1];
+/** Pièce déplacée sur une voisine : le geste est déjà enregistré ; la réponse le complète, dans la même annulation (audit passe 4, Q1). */
+function askMoved(r,f){const h=hist[hist.length-1];
  askOverlap(r,q=>held(()=>{const c=C.rooms[r.id];if(!c)return;const n={...c,x:q.x,y:q.y,w:q.w,d:q.d,...(q.okOver?{okOver:true}:{})};
    // les ouvertures repartent de leur place d'avant le geste : sur la voisine chevauchée, elles changeraient de mur
    const to={...f.all,...Object.fromEntries(followOpens(f.r0,n,f.all).ops.map(o=>[o.id,o]))};
    commit('',()=>{put('rooms',n);for(const o of Object.values(to)){const z=C.openings[o.id];if(z&&f.all[o.id]&&(z.x!==o.x||z.y!==o.y))put('openings',{...z,x:o.x,y:o.y})}});
    if(hist[hist.length-2]===h)h.push(...hist.pop())}),
-  ()=>{if(hist[hist.length-1]===h)undo()},{fix:mode==='move'?slideOut(r):snapOut(r),later:true})}
+  ()=>{if(hist[hist.length-1]===h)undo()},{fix:slideOut(r),later:true})}
 /** Mètres par pixel écran. */
 export const pu=()=>V.vbP[2]/Math.max(1,$('#stage').clientWidth);
 export function pt(e){const svg=$('#plan'),p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return{x:q.x,y:q.y}}
@@ -247,7 +256,7 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=nu
     S.sel=id;S.v={k:'room',id};held(()=>commit('',()=>put('rooms',R)));askRoom(id)};
    const r={...d.r,ph:newPh()};delete r.id;
    if(overlaps({...r,id:'_new'}).length){V.ovPend={...r,id:'_new'};askOverlap({...r,id:'_new'},q=>{V.ovPend=null;const z={...q};delete z.id;make(z)},()=>{V.ovPend=null;drawPlan()});drawPlan()}else make(r)}else{drawPlan();if(d.r.w||d.r.d)toast(`Trop petit pour une pièce : glissez sur au moins ${toU(.5)} ${unit()} de chaque côté`,false)}}
- else{const ch=['x','y','w','d'].some(k=>d.r[k]!==d.o[k]);if(ch&&C.rooms[d.id]){const r={...C.rooms[d.id],x:d.r.x,y:d.r.y,w:d.r.w,d:d.r.d},ask=!r.okOver&&overlaps(r).length>0;{const n=d.mode==='move'?'Pièce déplacée':'Pièce redimensionnée',f=followOpens(C.rooms[d.id],r);if(ask)d.f={r0:C.rooms[d.id],all:{...C.openings}};commit(ask?'':n+followTxt(f),()=>{putWalls(C.rooms[d.id],r);put('rooms',r);f.ops.forEach(o=>put('openings',o))},{label:n})}if(ask)askMoved(r,d.mode,d.f)}else renderAll()}}
+ else{const ch=['x','y','w','d'].some(k=>d.r[k]!==d.o[k]);if(ch&&C.rooms[d.id]){const r={...C.rooms[d.id],x:d.r.x,y:d.r.y,w:d.r.w,d:d.r.d},ask=!r.okOver&&overlaps(r).length>0;{const n='Pièce déplacée',f=followOpens(C.rooms[d.id],r);if(ask)d.f={r0:C.rooms[d.id],all:{...C.openings}};commit(ask?'':n+followTxt(f),()=>{putWalls(C.rooms[d.id],r);put('rooms',r);f.ops.forEach(o=>put('openings',o))},{label:n})}if(ask)askMoved(r,d.f)}else renderAll()}}
 /** Le doigt est-il sur l'élément déjà sélectionné (ou sur une de ses poignées) ? Même ordre de priorité que `press`. */
 function isHeld(e,p){const t=e.target,on=(sel,k,id)=>{const x=t.closest(sel);return x&&x.dataset[k]===id};
  if(S.mpick)return false;if(t.closest('[data-h],[data-ih],[data-wh]'))return true;
@@ -312,8 +321,8 @@ function press(e){
  if(S.v.k==='side'){S.v={k:'home'};sheet()}
  if(S.tool==='cal'){S.cal=S.cal.length>=2?[p]:[...S.cal,p];drawPlan();sheet();if(S.cal.length===2)setTimeout(()=>{const i=$('#cal-d');if(i)i.focus()},60);return}
  if(S.tool==='bg'){const B=curBg();if(!B)return;V.drag={mode:'bg',id:'_bg',o:{x:B.x,y:B.y},r:{x:B.x,y:B.y},p}}
- else if(S.tool==='draw'){const E=edges(),x=sx(p.x,E),y=sy(p.y,E);V.drag={mode:'new',id:'_new',sx:x,sy:y,r:{id:'_new',lvl:S.lvl,n:'',type:'autre',x,y,w:0,d:0}}}
- else if(h&&S.sel&&C.rooms[S.sel]){const r=C.rooms[S.sel];V.drag={mode:'resize',h:h.dataset.h,id:r.id,o:{...r},r:{...r},p}}
+ else if(S.tool==='draw'){const[x,y]=corner(p,edges());V.drag={mode:'new',id:'_new',sx:x,sy:y,r:{id:'_new',lvl:S.lvl,n:'',type:'autre',x,y,w:0,d:0}}}
+ else if(h&&S.sel&&C.rooms[S.sel]){V.drag={...gripStart(C.rooms[S.sel],h.dataset.h,p),c:{x:e.clientX,y:e.clientY}}}
  // à la souris, glisser depuis une pièce non sélectionnée trace un cadre de sélection ; un simple clic la sélectionne
  else if(g&&S.tool==='select'&&e.pointerType==='mouse'&&!S.ro&&!(S.sel===g.dataset.room&&S.v.k==='room')){V.drag={mode:'box',a:p,b:p,c:{x:e.clientX,y:e.clientY},moved:false,add:e.shiftKey,room:g.dataset.room}}
  else if(g){const id=g.dataset.room;if(S.sel!==id||S.v.k!=='room'){S.sel=id;S.v={k:'room',id};sheet()}const r=C.rooms[id];V.drag={mode:'move',id,o:{...r},r:{...r},p}}
@@ -371,14 +380,9 @@ $('#plan').addEventListener('pointermove',e=>{
  if(V.drag.mode==='pan'){const dx=e.clientX-V.drag.c.x,dy=e.clientY-V.drag.c.y;if(!V.drag.moved&&Math.hypot(dx,dy)<5)return;V.drag.moved=true;
   Z.free=true;const m=V.vbP[2]/Math.max(1,$('#plan').getBoundingClientRect().width);Z.cx=V.drag.z.cx-dx*m;Z.cy=V.drag.z.cy-dy*m;reframe();return}
  const p=pt(e),r=V.drag.r;
- if(V.drag.mode==='new'){const x=sx(p.x,V.drag.E),y=sy(p.y,V.drag.E);r.x=Math.min(x,V.drag.sx);r.y=Math.min(y,V.drag.sy);r.w=Math.abs(x-V.drag.sx);r.d=Math.abs(y-V.drag.sy)}
+ if(V.drag.mode==='new'){const[x,y]=corner(p,V.drag.E);r.x=Math.min(x,V.drag.sx);r.y=Math.min(y,V.drag.sy);r.w=Math.abs(x-V.drag.sx);r.d=Math.abs(y-V.drag.sy)}
  else if(V.drag.mode==='bg'){r.x=V.drag.o.x+(p.x-V.drag.p.x);r.y=V.drag.o.y+(p.y-V.drag.p.y)}
  else if(V.drag.mode==='move'){const q=snapMove(V.drag.o,p.x-V.drag.p.x,p.y-V.drag.p.y,V.drag.E);r.x=q.x;r.y=q.y}
- else{const o=V.drag.o,k=V.drag.h,x=sx(p.x,V.drag.E),y=sy(p.y,V.drag.E),M=.5;
-  if(k.includes('w')){const nx=Math.min(x,o.x+o.w-M);r.x=nx;r.w=r3(o.x+o.w-nx)}
-  if(k.includes('e'))r.w=r3(Math.max(M,x-o.x));
-  if(k.includes('n')){const ny=Math.min(y,o.y+o.d-M);r.y=ny;r.d=r3(o.y+o.d-ny)}
-  if(k.includes('s'))r.d=r3(Math.max(M,y-o.y))}
  if(C.rooms[V.drag.id])V.drag.os=followMap(C.rooms[V.drag.id],{...C.rooms[V.drag.id],x:r.x,y:r.y,w:r.w,d:r.d});
  drawPlan()});
 $('#plan').addEventListener('pointerup',pUp);
