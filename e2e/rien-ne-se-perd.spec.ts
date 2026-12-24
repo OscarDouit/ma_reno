@@ -122,7 +122,7 @@ test('Q2 : les modifications en attente d\'un compte ne partent pas avec un autr
   await base.retablir();
   const autre = await tel(base, browser, 'coproprietaire');
   const p2 = await page.context().newPage();
-  await p2.goto('/');
+  await p2.goto('/icon.svg'); // l'accueil rouvrirait la maison avec l'ancien compte, qui enverrait lui-même sa dépense (audit passe 5, NT9)
   // le même appareil passe au compte de Karim
   await p2.evaluate((s) => localStorage.setItem('sb-base-auth-token', s), await autre.evaluate(() => localStorage.getItem('sb-base-auth-token')!));
   await p2.goto(base.url);

@@ -1,5 +1,5 @@
 import { devices, type Browser, type Page } from '@playwright/test';
-import { test, expect, type Compte } from './base-simulee';
+import { test, expect, COMPTES, type Compte } from './base-simulee';
 import { erreurs, exemple } from './outils';
 
 // Audit de la navigation (passe 5), étape 2, lot 2A : une adresse par écran (NO4, NT7), les onglets du téléphone (NT11),
@@ -196,7 +196,9 @@ test('NO14 : « Voir le chantier avancer » ouvre la 3D et lance les dates', asy
   const errs = erreurs(page); await maison(page);
   for (const o of ['planning', 'budget']) {
     await onglet(page, o); await expect(page.locator('#sc [data-go=maison]')).toHaveCount(0); await page.click('#sc [data-avancer]');
-    await expect(allume(page)).toHaveText('Maison 3D'); await expect(page.locator('#atl')).toContainText('retour en arrière', { timeout: 40_000 });
+    await expect(allume(page)).toHaveText('Maison 3D'); 
+    // la lecture dure deux secondes : on la guette à chaque image, sans quoi une machine chargée la manque
+    await page.waitForFunction(() => /retour en arrière|projection/.test(document.querySelector('#atl')?.textContent || ''), null, { polling: 'raf', timeout: 40_000 });
   }
   expect(errs).toEqual([]);
 });
@@ -205,4 +207,29 @@ test('NO4 : l\'exemple rechargé garde l\'écran sur ordinateur', async ({ page 
   await exemple(page); await onglet(page, 'planning'); await page.locator('.gtr[data-task=t-ex13]').click(); await expect(page.locator('#e-t')).toBeVisible();
   await page.reload(); await expect(page.locator('#e-t')).toHaveValue('Parquet chêne');
   await page.goBack(); await expect(page.locator('.gantt')).toBeVisible();
+});
+
+// ------------------------------------------------------------------ avec le lot 2B : lancement, mot de passe, niveau
+test('NO4 et NT9 : au lancement, l\'ordinateur rouvre la tâche quittée', async ({ base, browser }) => {
+  const { page, ctx } = await enLigne(base, browser, 'proprietaire', '#planning/tache/t-elec');
+  await expect(page.locator('#e-t')).toHaveValue('Électricité du séjour'); await page.goto('about:blank'); await page.close();
+  const suite = await ctx.newPage(), errs = erreurs(suite); await suite.goto('/');
+  await expect(suite.locator('#e-t')).toHaveValue('Électricité du séjour'); await adresse(suite).toBe('#planning/tache/t-elec');
+  expect(errs).toEqual([]);
+});
+for (const tel of [false, true]) test(`NT7 et NT8 : après le mot de passe oublié, la tâche du lien s'ouvre (${tel ? 'téléphone' : 'ordinateur'})`, async ({ base, browser }) => {
+  const ctx = await base.contexte(browser, null, tel ? TEL : { viewport: { width: 1440, height: 900 } }), page: Page = await ctx.newPage();
+  await page.goto(base.url + '#planning/tache/t-elec'); await page.fill('[name=email]', COMPTES.artisan.email); await page.click('[data-magic]');
+  await expect(page.getByRole('heading', { name: 'Regardez vos e-mails' })).toBeVisible();
+  const lien: Page = await ctx.newPage(), errs = erreurs(lien);
+  await lien.goto(`/?token_hash=lien-${COMPTES.artisan.email}&type=recovery`); await lien.click('[data-golink]');
+  await lien.fill('[name=pw]', 'nouveau-mot-de-passe'); await lien.fill('[name=pw2]', 'nouveau-mot-de-passe'); await lien.keyboard.press('Enter');
+  if (tel) await expect(titre(lien)).toHaveText('Électricité du séjour'); else await expect(lien.locator('#e-t')).toHaveValue('Électricité du séjour');
+  await adresse(lien).toBe('#planning/tache/t-elec'); expect(errs).toEqual([]);
+});
+test('NO4 et NO11 : une adresse avec un niveau garde ce niveau, du plan à la 3D et retour', async ({ page }) => {
+  await maison(page); await page.goto('/?m=local#plan/l2'); await expect(page.locator('#plan')).toHaveAttribute('aria-label', /Étage/);
+  await onglet(page, 'maison'); await expect(page.locator('#busy')).toBeHidden({ timeout: 30_000 });
+  await onglet(page, 'plan'); await adresse(page).toBe('#plan/l2');
+  await page.goBack(); await expect(allume(page)).toHaveText('Maison 3D'); await page.goBack(); await adresse(page).toBe('#plan/l2');
 });
