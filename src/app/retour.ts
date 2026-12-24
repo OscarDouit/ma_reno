@@ -85,7 +85,7 @@ function garderHauteur() { if (cur) tops.set(cur.n, ($('#sheet') as HTMLElement)
 function fermerDessus() {
   // question avant d'annuler (save.ts) : Échap la ferme sans rien choisir
   if (document.getElementById('undoask')) { dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })); return true; }
-  const x = document.querySelector<HTMLElement>('.gate [data-close]');
+  const x = document.querySelector<HTMLElement>('.rech [data-refin],.gate [data-close]');
   if (x) { x.click(); return true; }
   if (App.walk) { import('./walk').then((w) => w.exitWalk()); return true; }
   return false;

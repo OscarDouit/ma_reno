@@ -162,7 +162,7 @@ export function build3(fit){return roofOnce(()=>{
  MQ.construire(fit);nommer3()})}
 /** Nom de la vue 3D pour un lecteur d'écran : ce qu'elle montre, et les touches (audit passe 4, Q68). */
 const plu=(n,un,des)=>n+' '+(n>1?des:un);
-function nommer3(){const cv=G3.r.domElement;if(cv.parentElement!==$('#three')||G3.hold&&!S.walk)return;
+function nommer3(){const cv=G3.r.domElement;if(cv.parentElement!==$('#three')||G3.hold&&!S.walk||S.walk?.prep)return;
  const L=visLevels(),R=L.flatMap(l=>roomsOf(l.id)).filter(r=>r.type!=='exterieur'),n=k=>R.filter(r=>roomCat(r)===k).length,d=n('doing'),t=n('todo'),r=S.walk&&C.rooms[S.walk.rid];
  cv.setAttribute('role','img');cv.tabIndex=0;
  cv.setAttribute('aria-label',r?`Visite de la maison en 3D : ${r.n}`:`Maison en 3D : ${plu(L.length,'niveau','niveaux')}, ${plu(R.length,'pièce','pièces')}${d?`, ${d} en travaux`:''}${t?`, ${d?t:plu(t,'pièce','pièces')} avec des travaux à venir`:''}${repere3()?`. ${lvlName(repere3())} mis en évidence`:''}`);

@@ -1,0 +1,43 @@
+/* D'un appareil à l'autre (audit passe 5, étape 4) */
+
+/* NT16 · le même écran, sur l'autre appareil */
+.penv{color:var(--ink);text-decoration:none;display:flex;justify-content:center;align-items:center;margin-top:8px}
+.vtel{width:min(420px,calc(100vw - 24px))}
+.vtel p{margin:0 0 10px;line-height:1.45}
+.vtel .pqrc{width:min(240px,60vw);margin:12px auto}
+
+/* NT17 · statut gardé sur ordinateur, photos à ranger */
+.grep{font-style:normal;font-weight:700;font-size:12px;color:var(--warn-t)}
+.gtl .grep{display:block;line-height:1.35}
+.kick .grep{margin-right:6px}
+.prang{border:1.5px solid var(--field);border-radius:14px;padding:12px 14px;margin:12px 0 16px;background:var(--paper)}
+.prang h3{margin:0}.prang>.note{margin:4px 0 8px}
+.prang>[role=list]{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.prg{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;align-items:start}
+.prg .ppic{width:104px}
+.prg label{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:14px}
+.prg .lnk{min-height:32px;margin-top:6px}
+
+/* NT18 · téléphone couché : la carte à droite du plan, les onglets sur une ligne */
+@media (orientation:landscape) and (max-height:500px){
+ body.phone .ptabs{padding-top:2px;padding-bottom:max(2px,env(safe-area-inset-bottom,0px))}
+ body.phone .ptabs button{flex-direction:row;gap:8px;min-height:44px}
+ body.phone .app{padding-bottom:calc(49px + env(safe-area-inset-bottom,0px))}
+ body.phone #toast{bottom:calc(60px + env(safe-area-inset-bottom,0px))!important}
+ .pro span{flex:none}
+ body.phone[data-ptab^=plan] .grip,body.phone[data-ptab='3d'] .grip{display:none}
+ body.phone[data-ptab^=plan] main,body.phone[data-ptab='3d'] main{grid-template-rows:minmax(0,1fr)!important;grid-template-columns:minmax(0,1fr) minmax(260px,38%)!important}
+ body.phone[data-ptab^=plan] .sheet,body.phone[data-ptab='3d'] .sheet{margin-top:0;border-radius:0;box-shadow:none;border-left:1px solid var(--rule);min-height:0;max-height:none;overflow:auto}
+}
+/* NT20 · depuis votre dernière visite */
+.nouv{border:1.5px solid var(--field);border-radius:14px;padding:10px 14px;margin:12px 0;background:var(--paper)}
+.nouvh{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.nouvh h3{margin:0;font-size:16px}.nouvh small{display:block;color:var(--mute);font-weight:500;font-size:13px}
+.nouvh small::first-letter{text-transform:uppercase}
+.nouvh .lnk{flex:none;min-height:44px}
+.nouv [role=listitem]+[role=listitem]{border-top:1px solid var(--rule)}
+.nouvl{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 0;border:0;background:none;font:inherit;text-align:left;color:var(--ink);cursor:pointer}
+.nouvl span{flex:1;min-width:0;overflow-wrap:anywhere}.nouvl b{display:block}.nouvl small{display:block;color:var(--mute);font-size:13px}
+.nouvl i{flex:none;font-style:normal;font-size:20px;color:var(--mute)}
+.nouvl:hover b{text-decoration:underline}
+
