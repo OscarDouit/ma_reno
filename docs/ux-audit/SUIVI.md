@@ -118,7 +118,7 @@ Quatrième passe d'audit (23 décembre 2026, commit audité 13703f5) : `passe-4/
 | Q14 | Au clavier, les touches du plan agissent même quand le focus est ailleurs | Important | S | 2 | fait (f840f9f) |
 | Q15 | Des boutons du plan passent sous d'autres panneaux | Important | S | 2 | fait (8d528a5, dca89ff, 196f7fd) |
 | Q16 | Téléphone : le message couvre les outils pendant 9 secondes | Important | S | 2 | fait (323b685) |
-| Q17 | On perd sa place à chaque aller-retour | Important | M | 2 | en partie : geste retour et brouillon de dépense au téléphone (bde080b) ; reste l'ordinateur (lot 4A) |
+| Q17 | On perd sa place à chaque aller-retour | Important | M | 2 | fait : geste retour et brouillon au téléphone (bde080b), « Précédent » et défilement rendus sur ordinateur (392abcc) |
 | Q18 | Téléphone : décocher une tâche la passe « En cours » | Important | S | 2 | fait (cb0850e). Limite : l'état d'origine est perdu si la page est rechargée |
 | Q19 | « Rénover » est coché sans question posée, et chiffre le budget | Important | S | 2 | fait (43d5c78) |
 | Q20 | Le métré reporté crée toutes les tâches le même jour | Important | S | 2 | fait (0683245) |
@@ -140,15 +140,15 @@ Quatrième passe d'audit (23 décembre 2026, commit audité 13703f5) : `passe-4/
 | Q36 | L'artisan ouvre le lien de l'e-mail et arrive sur l'accueil général | Important | S | 3 | fait (abbcbb7). Limite : sans compte ouvert, la maison n'est pas nommée (il faudrait une migration, voir lot 3E) |
 | Q37 | Un retard ne décale rien et n'alerte pas | Important | M | 4 | fait (4c9ccc2). Limites : les dates de paiement ne bougent pas ; un lot « Autre » ne reçoit pas de lien proposé |
 | Q38 | Les barres du planning ne se glissent pas | Important | M | 4 | fait (f09085b, 0cdf572). Limite : sur ordinateur et tablette ; le planning du téléphone n'a pas de barres à glisser |
-| Q39 | Créer cinq tâches demande environ 50 clics | Important | M | 4 | à faire |
-| Q40 | Le planning ne s'exporte pas | Important | M | 4 | à faire |
+| Q39 | Créer cinq tâches demande environ 50 clics | Important | M | 4 | fait : ligne « Ajouter une tâche » sous la frise, lot deviné (c40ef9c) ; pas sous 768 px |
+| Q40 | Le planning ne s'exporte pas | Important | M | 4 | fait : planning en PDF d'une page et ajout à l'agenda (297c56d) ; pas dans les fiches du téléphone |
 | Q41 | Un artisan sans compte reste bloqué | Important | M | 4 | fait (18136d7), après exécution de la migration 0009. Limite : envoi réel des e-mails non essayé |
-| Q42 | L'artisan voit et peut solder les paiements des autres artisans | Important | M | 4 | à faire |
-| Q43 | Un maître d'œuvre croit replanifier, rien n'est enregistré | Important | M | 4 | en partie : champs grisés quand la base les refuse (92ca82f) ; reste le rôle « Maître d'œuvre » (lot 4C, à trancher par Oscar) |
+| Q42 | L'artisan voit et peut solder les paiements des autres artisans | Important | M | 4 | fait : l'artisan ne reçoit que ses montants (d54fa31, 85424f2, 4b212aa) ; migration 0011 à exécuter une fois la vague 4 en ligne, tâches à confier (« Confiée à ») |
+| Q43 | Un maître d'œuvre croit replanifier, rien n'est enregistré | Important | M | 4 | fait : rôle « Maître d'œuvre » (38770d8) ; migration 0011 à exécuter une fois la vague 4 en ligne |
 | Q44 | Aucune vue d'ensemble des retards sur plusieurs maisons | Important | M | 4 | fait (17e9371), après exécution de la migration 0010. Reste une idée : tableau des maisons à exporter |
 | Q45 | Téléphone : une photo exige une tâche, et aucune tâche ne se crée | Important | M | 4 | fait (e73f79a). Limite : la pastille d'enregistrement ne compte pas les photos en attente |
 | Q46 | Pas de plan électrique ni de plomberie sur téléphone | Important | M | 4 | fait (ef44404), en lecture seule |
-| Q47 | Déplacer la vue ou survoler avec un outil redessine tout le plan | Important | M | 4 | à faire |
+| Q47 | Déplacer la vue ou survoler avec un outil redessine tout le plan | Important | M | 4 | fait : déplacer la vue ou survoler ne redessine plus le plan (2e2f430) ; glisser une pièce le redessine encore |
 | Q48 | L'accueil télécharge toute la 3D et les outils PDF | Important | M | 4 | fait (221a9c5, ad8f2c6) : 323 Ko au démarrage. Limite : hors ligne, un PDF demande d'en avoir déjà créé un en ligne sur cet appareil |
 | Q49 | Pas de relevé guidé de la maison au téléphone | Important | L | 5 | à faire |
 | Q50 | Dossier : des affirmations sans données (« Détecté… », toiture inventée, réponses déjà remplies) | Confort | S | 3 | fait (3855185, voir P11) |
@@ -159,7 +159,7 @@ Quatrième passe d'audit (23 décembre 2026, commit audité 13703f5) : `passe-4/
 | Q55 | La vue saute : recadrage pendant le tracé et au relâchement, aucune transition | Confort | M | 2 | fait (66232b7) |
 | Q56 | Peu de retour au survol, aucun à l'appui | Confort | S | 3 | fait (88e66be, 8297756) |
 | Q57 | Bouton « Reporter dans le budget » décalé de 308 px | Confort | S | 3 | fait (cb83935) |
-| Q58 | Le métré, meilleur atout, est caché | Confort | S | 4 | à faire |
+| Q58 | Le métré, meilleur atout, est caché | Confort | S | 4 | fait : première fourchette dans le Budget vide (38ece57) |
 | Q59 | L'import de plan ne dit pas que la détection automatique existe | Confort | S | 3 | fait (0cdf572) |
 | Q60 | Aucun meuble pour vérifier qu'une pièce fonctionne | Confort | M | 5 | à faire |
 | Q61 | Type de pièce : deux clics au lieu d'un | Confort | S | 2 | fait (5d410a9) |
