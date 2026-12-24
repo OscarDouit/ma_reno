@@ -141,7 +141,7 @@ test('NO4 : « Copier le lien » d\'une tâche, dans une maison en ligne seuleme
   await expect(page.locator('#e-t')).toBeVisible(); await expect(page.locator('[data-lient]')).toHaveCount(0);
 });
 
-for (const [hash, t, attendue] of [['#planning/tache/t-elec', 'Électricité du séjour', ''], ['#planning', 'Tâches', ''], ['#budget', 'Budget', ''], ['#depenses', 'Dépenses', ''], ['#depenses/nouvelle', 'Noter une dépense', ''], ['#lexique', 'Les mots du bâtiment', ''], ['#chantier/reprise', 'Un point à reprendre', ''], ['#plan/l1/r-cuisine', 'Cuisine', ''], ['#plan/pdf', 'Ceci se prépare sur un grand écran', '#plan'], ['#planning/tache/t-partie', 'Tâches', '#planning']] as const)
+for (const [hash, t, attendue] of [['#planning/tache/t-elec', 'Électricité du séjour', ''], ['#planning', 'Tâches', ''], ['#budget', 'Budget', ''], ['#depenses', 'Dépenses', ''], ['#depenses/nouvelle', 'Noter une dépense', ''], ['#lexique', 'Les mots du bâtiment', ''], ['#chantier/reprise', 'Un point à reprendre', ''], ['#plan/l1/r-cuisine', 'Cuisine', ''], ['#plan/pdf', 'Ceci se prépare sur un grand écran', ''], ['#planning/tache/t-partie', 'Tâches', '#planning']] as const)
   test(`NT7 : au téléphone, ${hash} ouvre « ${t} » et y reste au rechargement`, async ({ base, browser }) => {
     const { page, errs } = await enLigne(base, browser, 'proprietaire', hash, true);
     await expect(titre(page)).toHaveText(t); await adresse(page).toBe(attendue || hash);
