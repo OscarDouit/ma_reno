@@ -153,6 +153,7 @@ for (const jeton of ['valable', 'expiré'] as const)
     await expect.poll(() => depense(base, 'Rail'), { timeout: 40_000 }).toBe(15);
     await expect(etat(page)).toHaveAttribute('data-st', 'ok', { timeout: 40_000 });
     await page.click('#ptabs [data-ptab=taches]');
+    await page.getByRole('button', { name: /^Toutes/ }).click(); // l'artisan voit d'abord les siennes (audit passe 5, NT4)
     await expect(page.locator('main')).toContainText('Peinture blanche');
   });
 

@@ -6,7 +6,7 @@ const App = S as any, Data = C as any;
 const VUES: Record<string, string> = {
   planning: 'Planning', ptasks: 'Tâches', budget: 'Budget', pbud: 'Budget', dossier: 'Dossier de mairie', board: 'Suivi des poses', wfcfg: 'Étapes du suivi',
   qty: 'Quantités et estimation', gloss: 'Les mots du bâtiment', print: 'Plans en PDF', site: 'Situation et cadastre', calque: 'Plan de fond',
-  fiche: 'Fiche de la maison', first: 'Premiers pas', chantier: 'Chantier', pdep: 'Dépenses', pexp: 'Dépense', pplus: 'Plus', prep: 'À reprendre', pou: 'Photo à ranger', pphoto: 'Photo du chantier',
+  fiche: 'Fiche de la maison', first: 'Premiers pas', chantier: 'Chantier', pdep: 'Dépenses', pexp: 'Dépense', ppay: 'Dépense', pplus: 'Plus', prep: 'À reprendre', pou: 'Photo à ranger', pphoto: 'Photo du chantier',
 };
 /** Nom de l'écran affiché. */
 export function ecran(v = App.v, mode = App.mode): string {

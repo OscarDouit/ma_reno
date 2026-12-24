@@ -9,16 +9,21 @@ const etat = async (base: any, id: string) => (await base.doc('tasks', id))?.st;
 const ligne = (page: Page, id: string) => page.locator('.ptr', { has: page.locator(`[data-pchk=${id}]`) });
 const coche = (page: Page, id: string) => page.locator(`[data-pchk=${id}]`);
 
+/** L'artisan voit d'abord les siennes (audit passe 5, NT4). */
+const toutes = (page: Page) => page.getByRole('button', { name: /^Toutes/ }).tap();
+
 async function taches(base: any, browser: Browser, compte: Compte) {
   const page = await (await base.contexte(browser, compte, TEL)).newPage();
   await page.goto(base.url);
   await page.locator('#ptabs [data-ptab=taches]').click();
+  if (compte === 'artisan') await toutes(page);
   await expect(page.locator('[data-pchk]')).toHaveCount(3);
   return page as Page;
 }
 const relire = async (page: Page) => {
   await page.reload();
   await page.locator('#ptabs [data-ptab=taches]').click();
+  await toutes(page);
   await expect(page.locator('[data-pchk]')).toHaveCount(3);
 };
 

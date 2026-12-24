@@ -7,7 +7,7 @@ import { mode } from '../account/session';
 import { cle, lire, morceaux, poser, type Place } from './adresse';
 
 const App = S as any, Data = C as any;
-const TEXTE = { tache: ['Cette tâche n\'existe plus.', 'Cette tâche'], piece: ['Cette pièce n\'existe plus.', 'Cette pièce'], niveau: ['Ce niveau n\'existe plus.', 'Ce niveau'], element: ['Cet élément du plan n\'existe plus.', 'Cet élément du plan'] };
+const TEXTE = { tache: ['Cette tâche n\'existe plus.', 'Cette tâche'], depense: ['Cette dépense n\'existe plus.', 'Cette dépense'], piece: ['Cette pièce n\'existe plus.', 'Cette pièce'], niveau: ['Ce niveau n\'existe plus.', 'Ce niveau'], element: ['Cet élément du plan n\'existe plus.', 'Cet élément du plan'] };
 /** La base n'a pas encore répondu : la maison affichée est une copie. */
 const copie = () => !!(V.stale || App.slow);
 const dire = (m: string) => void import('./save').then((s) => s.toast(m, false));

@@ -22,7 +22,7 @@ async function ouvrir(base: BaseSimulee, browser: Browser, compte: Compte, tel =
   return page;
 }
 const fiche = async (page: Page, id: string) => { await page.click('nav [data-go=planning]'); await page.locator(`.gtr[data-task=${id}]`).click(); await expect(page.locator('#e-t')).toBeVisible(); };
-const taches = async (page: Page) => { await page.locator('#ptabs [data-ptab=taches]').click(); await expect(page.locator('[data-pchk]')).toHaveCount(3); };
+const taches = async (page: Page) => { await page.locator('#ptabs [data-ptab=taches]').click(); await expect(page.locator('[data-pchk]').first()).toBeVisible(); const T = page.getByRole('button', { name: /^Toutes/ }); if (await T.count()) await T.tap(); /* l'artisan voit d'abord les siennes (NT4) */ await expect(page.locator('[data-pchk]')).toHaveCount(3); };
 const peindre = (base: BaseSimulee, plus = {}) => base.ecrire('proprietaire', 'tasks', 't-peint', { ...PEINT, ...plus });
 /** Tout ce que l'appareil garde de la maison, en texte. */
 const appareil = (page: Page) => page.evaluate(async () => {
