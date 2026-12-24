@@ -212,18 +212,18 @@ export async function POST(req: Request) {
     // Avec Gmail configuré, le site envoie lui-même les deux e-mails, dans l'ordre (Supabase enverrait le sien en décalé).
     if (smtp) {
       const { data, error } = await sb.auth.admin.generateLink({
-        type: 'invite', email, options: { redirectTo: `${site}/?welcome=1`, data: { invited_by: me.email, house_name: h?.name ?? '' } },
+        type: 'invite', email, options: { redirectTo: `${site}/?welcome=1&m=${encodeURIComponent(house)}`, data: { invited_by: me.email, house_name: h?.name ?? '' } },
       });
       if (!error && data.user && data.properties?.hashed_token) {
         user = data.user;
-        access = `${site}/?token_hash=${data.properties.hashed_token}&type=invite`;
+        access = `${site}/?token_hash=${data.properties.hashed_token}&type=invite&m=${encodeURIComponent(house)}`; // la maison s'ouvre après le mot de passe (audit passe 5, NT8)
         invited = true;
       }
     }
   }
   if (!invited && (!user || (!user.last_sign_in_at && !user.email_confirmed_at))) {
     const { data, error } = await sb.auth.admin.inviteUserByEmail(email, {
-      redirectTo: `${site}/?welcome=1`,
+      redirectTo: `${site}/?welcome=1&m=${encodeURIComponent(house)}`,
       data: { invited_by: me.email, house_name: h?.name ?? '' },
     });
     if (error) {

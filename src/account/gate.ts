@@ -12,6 +12,7 @@ import type { watch as WatchOf } from './echeances';
 import { newsLines, sinceTxt, type News } from './nouveautes';
 import { fr } from '../app/typo';
 import { lieu, oublierLieu, reprendreIci } from '../app/reprise';
+import { oublier, retenir, retenue } from './destination';
 
 type House = { id: string; name: string; role: Role };
 const esc = (s: unknown) =>
@@ -245,9 +246,27 @@ function passwordScreen(email: string, kind: 'invite' | 'recovery') {
     const { error } = await sb!.auth.updateUser({ password: pw });
     busy(btn, false);
     if (error) return say(/different from the old|same/i.test(error.message) ? "Choisissez un mot de passe différent de l'ancien." : authError(error));
-    afterLogin(email);
+    arriver(email, inv);
   };
 }
+
+/** Mot de passe choisi : on reprend le chemin vers la maison (audit passe 5, NT8). Dans l'ordre : l'invitation ou la maison de
+    l'adresse, celle que l'appareil a retenue, la seule maison partagée avec la personne ; sinon « Mes maisons ». */
+async function arriver(email: string, nouveau: boolean) {
+  if (nouveau) try { sessionStorage.setItem(ACCUEIL, '1'); } catch { /* la phrase d'accueil manquera */ }
+  const d = retenue();
+  if (!pref.invite && !houseParam()) {
+    const houses = await myHouses().catch(() => [] as House[]);
+    const h = houses.find((x) => x.id === d?.m) ?? (houses.length === 1 && houses[0].role !== 'proprietaire' ? houses[0] : null);
+    if (h) history.replaceState(null, '', houseUrl(ici = h.id));
+  }
+  if (d?.h && d.m === houseParam() && !location.hash) { // l'écran demandé se lit au chargement de la page
+    history.replaceState(null, '', location.pathname + location.search + d.h);
+    return location.reload();
+  }
+  afterLogin(email);
+}
+const ACCUEIL = 'mareno.accueil';
 
 async function afterLogin(email: string) {
   pref.local = false;
@@ -325,10 +344,17 @@ function open(h: House, email: string) {
   pref.house = h.id;
   remember(h.id, { ...h, email });
   localStorage.setItem('mareno.last', JSON.stringify(h));
+  oublier();
   hide();
   choose({ kind: 'house', house: h.id, name: h.name, role: h.role, email });
+  try {
+    if (!sessionStorage.getItem(ACCUEIL)) return;
+    sessionStorage.removeItem(ACCUEIL);
+    if (h.role !== 'proprietaire') import('./bienvenue').then((b) => b.accueillir(h.id, h.name)).catch(() => {});
+  } catch { /* sans gravité */ }
 }
 function openLocal(id = 'local') {
+  oublier();
   hide();
   choose({ kind: 'local', id });
 }
@@ -402,6 +428,7 @@ async function loginScreen(_view: 'login' = 'login', msg = '') {
       : `<p class="banner">Ce lien d'invitation n'est plus valable : demandez-en un nouveau.</p>`;
     if (!i && !error) pref.invite = null;
   } else if (onlineParam()) {
+    retenir(onlineParam()!, location.hash); // le mot de passe se choisit parfois depuis un e-mail, dans un autre onglet
     const k = opened()[onlineParam()!]; // déjà ouverte ici : on peut la nommer
     invite = `<p class="banner">${k ? `Connectez-vous pour rouvrir <b>« ${esc(k.name)} »</b>.` : `<b>Connectez-vous pour ouvrir la maison qu'on partage avec vous.</b> Première visite ? Choisissez d'abord votre mot de passe avec l'e-mail « Votre accès à Ma Réno ».`}</p>`;
   }
@@ -426,6 +453,7 @@ async function loginScreen(_view: 'login' = 'login', msg = '') {
   $('[data-local]').onclick = () => {
     pref.local = true;
     pref.invite = null;
+    oublier();
     homeScreen(null);
   };
   form.onsubmit = async (e) => {
@@ -465,7 +493,7 @@ async function loginScreen(_view: 'login' = 'login', msg = '') {
     }
     busy(null, true);
     // lien vers l'écran « Nouveau mot de passe » ; rien n'est créé pour une adresse inconnue
-    const { error } = await sb!.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + '?reset=1' });
+    const { error } = await sb!.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + '?reset=1' + (pref.invite ? '&invite=' + encodeURIComponent(pref.invite) : onlineParam() ? '&m=' + encodeURIComponent(onlineParam()!) : '') });
     busy(null, false);
     if (error) return say(authError(error));
     mailScreen(email, 'choisir un nouveau mot de passe');
@@ -927,6 +955,7 @@ async function importLocal(house: string, local: [string, Record<string, unknown
 
 export async function signOut() {
   pref.house = null;
+  oublier();
   localStorage.removeItem('mareno.last');
   localStorage.removeItem(OPENED);
   await sb!.auth.signOut();
