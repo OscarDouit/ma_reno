@@ -76,10 +76,9 @@ import * as roof from './app/roof';
 import * as facade from './app/facade';
 import * as finish from './app/finish';
 import * as walk from './app/walk';
-import * as diag from './app/diag';
 
 setAssetListener(() => save.schedule());
-for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, site, qty, pay, guides, select, phase, display, wf, sx, dossierVue, menuis, photos, facade, finish, walk, hint, diag, roofui, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
+for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, site, qty, pay, guides, select, phase, display, wf, sx, dossierVue, menuis, photos, facade, finish, walk, hint, roofui, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
 start();
 
 // Application installable et utilisable hors ligne (service worker généré au build).
@@ -87,6 +86,9 @@ if (import.meta.env.PROD) {
   navigator.serviceWorker?.addEventListener('controllerchange', () => { void garderOutils(); });
   import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true }));
 }
+
+// Bouton de diagnostic pour le support (?diag), chargé à part pour alléger le démarrage.
+if (new URLSearchParams(location.search).has('diag')) void import('./app/diag').then((m) => m.init());
 
 // Outils de diagnostic : ouvrir l'app avec ?debug expose l'état dans la console (window.__app).
 if (new URLSearchParams(location.search).has('debug')) {

@@ -154,3 +154,7 @@ for (const scheme of ['light', 'dark'] as const) test(`NO15 et NT19 : contraste,
   expect(await t.evaluate(() => { const l = document.querySelector('#rech-l')!; return l.scrollWidth <= l.clientWidth && [...l.querySelectorAll('[role=option]')].every((o) => o.getBoundingClientRect().height >= 48) && document.querySelector('header')!.scrollWidth <= innerWidth; })).toBe(true);
   await t.context().close();
 });
+
+test('le bouton de diagnostic, chargé à part, marche toujours', async ({ page }) => {
+  await page.goto('/?m=exemple&diag'); await page.waitForTimeout(3000); await page.getByRole('button', { name: 'Diagnostic' }).click(); await expect(page.locator('textarea[readonly]')).toHaveValue(/niveau l1 « Rez-de-chaussée »/);
+});
