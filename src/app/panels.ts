@@ -40,7 +40,7 @@ import { G3, build3, init3, size3, vNet3 } from './scene3d';
 import { $, C, S, UNITS, end, esc, eur, fd, fmtN, isPoly, inRoom, levels, lvlName, m2, meta, mm, pd, rlabel, roomsOf, setUnit, tasks, toU, unit, ust } from './state';
 import { IC, toolsUI } from './tools';
 import { toast, histUi } from './save';
-import { loaderHtml } from './loader';
+import { loaderHtml, navCur } from './loader';
 import { seen, stepsBlock } from './steps';
 import { afterPhoneSheet, measReview, phoneSheet, sortieComplete } from './phone';
 import { vBudgetWide, vPlanningWide, widePage, planTitle } from './wide';
@@ -320,7 +320,7 @@ function drawSheet(){
  const cur=section(v);if(v.k==='room')V.piece=v.id;
  // « Chantier » arrive avec la première tâche (audit passe 5, NO8)
  document.querySelector('header nav [data-go=chantier]').hidden=!tasks().length&&cur!=='chantier';
- document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===cur));
+ navCur(cur);
  $('#bname').textContent=meta().name||'Ma maison';
  afterPhoneSheet();
 }
