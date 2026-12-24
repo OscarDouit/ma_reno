@@ -4,7 +4,7 @@ import { hintBox } from './hint';
 import { kbHint } from './kbroom';
 import { walkBar } from './walk';
 import { precharger3 } from './trois';
-import { roofBtn, roofDock, roofHint, roofOkp } from './roofui';
+import { exitRoof, roofBtn, roofDock, roofHint, roofOkp } from './roofui';
 import { dispUI, show } from './display';
 import { phase } from './phase';
 import { openCalque, setLayer } from './calque';
@@ -221,7 +221,7 @@ $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!
  if(d.lvlsolo!==undefined){S.planShow=[];S.lvlOpen=false;toolsUI();drawPlan();return}
  // plan : un clic change de niveau (sans calque) ; Maj+clic ou appui long ajoute / retire un niveau en calque
  if(d.lvl&&d.lvl!==S.lvl)S.planShow=[];
- if(d.lvl){S.lvl=d.lvl;S.sel=null;S.selO=null;if(S.v.k==='item')S.v={k:'home'};endChain();if(S.selW){S.selW=null;if(S.v.k==='wall')S.v={k:'home'}}if(S.v.k==='open'||S.v.k==='side')S.v={k:'home'};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';if(S.v.k==='room')S.v={k:'home'};renderAll()}
+ if(d.lvl){exitRoof();S.lvl=d.lvl;S.sel=null;S.selO=null;if(S.v.k==='item')S.v={k:'home'};endChain();if(S.selW){S.selW=null;if(S.v.k==='wall')S.v={k:'home'}}if(S.v.k==='open'||S.v.k==='side')S.v={k:'home'};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';if(S.v.k==='room')S.v={k:'home'};renderAll()}
  else if(d.addlvl!==undefined)addLevel(+d.addlvl<0?-1:1);
  else if(d.calque!==undefined){openCalque()}
  else if(d.layer){setLayer(d.layer)}
