@@ -186,3 +186,45 @@ Quatrième passe d'audit (23 décembre 2026, commit audité 13703f5) : `passe-4/
 | Q82 | Le point du lundi, prêt à envoyer | Excellence | M | 5 | à faire |
 | Q83 | Décrire la maison en texte | Excellence | M | 5 | à faire |
 | Q84 | Garder ces acquis par des tests | Excellence | S | 2 | en partie : base simulée et mesures dans e2e/ (lot 0B) ; restent axe-core, le focus jamais perdu (après Q6) et le plafond de gestes |
+
+## Cinquième passe, navigation (rapports : passe-5/navigation-ordinateur.md et passe-5/navigation-telephone.md)
+
+Audit de la navigation (24 décembre 2026, commit audité c525b8d). Ordinateur 6,5/10, constats NO1 à NO15 ; téléphone 7/10, constats NT1 à NT20. Corrections en quatre étapes, une mise en ligne par étape.
+
+| N | Constat | Gravité | Effort | Étape | Statut |
+|---|---|---|---|---|---|
+| NO1 | Le plan de toiture ne se quitte qu'au second clic | Important | S | 1 | à faire |
+| NO2 | « Plans en PDF » et « Raccourcis » du menu ⋯ peuvent rester sans effet | Important | S | 1 | à faire |
+| NO3 | « Situer la maison » ne ramène jamais au Dossier | Important | S | 1 | à faire |
+| NO4 | « Précédent » et le rechargement ne connaissent que les onglets et les tâches | Important | M | 2 | à faire |
+| NO5 | « Continuer » ne continue pas : toujours le plan du rez-de-chaussée | Important | S | 1 | à faire |
+| NO6 | Première session : recharger fait sortir de la maison | Important | S | 1 | à faire |
+| NO7 | Le plan et les travaux s'ignorent | Important | M | 3 | à faire |
+| NO8 | Le tableau de bord du chantier est caché dans « Maison 3D » | Important | M | 3 | à faire |
+| NO9 | Le guide du débutant disparaît au moment où il sert | Important | S | 1 | à faire |
+| NO10 | Le retour et les onglets font perdre la hauteur de lecture | Confort | S | 2 | à faire |
+| NO11 | Le niveau choisi ne suit pas entre le plan et la 3D | Confort | S | 2 | à faire |
+| NO12 | Sortie de l'exemple : « Créer ma maison » ramène à la case départ | Confort | S | 2 | à faire |
+| NO13 | Fiche tâche : niveaux et « Supprimer » hors de la colonne | Confort | S | 1 | à faire |
+| NO14 | Recliquer sur « Plan » ne ramène pas à la vue d'ensemble | Confort | S | 2 | à faire |
+| NO15 | Aller partout au clavier (complète Q78) | Excellence | M | 4 | à faire |
+| NT1 | « Afficher la version complète » ne permet plus de revenir au mode téléphone | Important | S | 1 | fait (48817a2) : « Revenir au mode téléphone » dans le menu ⋯ et en haut du panneau |
+| NT2 | Sur une fiche, la flèche en haut à gauche sort de la maison | Important | S | 1 | fait (48817a2) : sur une fiche, la flèche recule ; sur un onglet, une maison mène à « Mes maisons » |
+| NT3 | « Nouvelle tâche », sous la 3D, crée une tâche impossible à remplir | Important | S | 1 | fait (48817a2) : plus de « Nouvelle tâche » sous la 3D du téléphone. Reste : un formulaire court de tâche au téléphone |
+| NT4 | L'artisan doit chercher ses tâches parmi celles des autres | Important | M | 3 | à faire |
+| NT5 | Maître d'œuvre et lecteur : les trois grands boutons de l'accueil sont grisés | Important | S | 1 | fait (48817a2) : seuls les gestes permis s'affichent ; le maître d'œuvre choisit la tâche avant la photo |
+| NT6 | Les dépenses au-delà des 30 dernières sont introuvables, et aucune ne s'ouvre | Important | M | 3 | à faire |
+| NT7 | Un rechargement ou un lien ramène toujours au Chantier | Important | M | 2 | à faire |
+| NT8 | Choisir son mot de passe fait perdre la maison où l'on allait | Important | S | 2 | à faire |
+| NT9 | Avec une seule maison, chaque lancement passe par « Mes maisons » | Important | S | 2 | à faire |
+| NT10 | Une tâche ne mène pas à ses pièces, ni une pièce à ses tâches | Confort | S | 3 | à faire |
+| NT11 | Le geste retour rejoue tous les onglets un par un | Confort | S | 2 | à faire |
+| NT12 | « Partager et compte · déconnexion » : il n'y a pas de déconnexion | Confort | S | 1 | fait (48817a2) : « Se déconnecter » et le thème sont dans « Plus » |
+| NT13 | Une tâche déjà commencée d'après ses dates reste « À venir » | Confort | S | 3 | à faire |
+| NT14 | « Mes maisons » signale un retard, mais n'y mène pas | Confort | S | 3 | à faire |
+| NT15 | Sans plan, « Mesure » demande de toucher une pièce qui n'existe pas | Confort | S | 1 | fait (48817a2) : bouton absent tant qu'aucune pièce ne se mesure |
+| NT16 | Le passage vers l'ordinateur envoie au plan, jamais à ce qu'on faisait | Confort | M | 4 | à faire |
+| NT17 | Sur ordinateur, les photos à ranger et les points à reprendre perdent leur statut | Confort | M | 4 | à faire |
+| NT18 | Téléphone couché : il reste 71 px de plan | Confort | S | 4 | à faire |
+| NT19 | Chercher une tâche, une pièce ou une dépense au téléphone | Excellence | M | 4 | à faire |
+| NT20 | « Depuis votre dernière visite », en tête du Chantier | Excellence | M | 4 | à faire |
