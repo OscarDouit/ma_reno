@@ -17,6 +17,7 @@ import { GRID, NXT, TODAY, TYPES } from './ref';
 import { clone, commit, del, moved, put, toast, undo, redo, wq } from './save';
 import { build3, selectRoom } from './scene3d';
 import { $, BLOBS, C, CAP, DEFMETA, S, fu, fromU, eur, levels, meta, pd, r3, roomsOf, uid, ymd } from './state';
+import { followOpens, followTxt, putFollow } from './follow';
 import { addLevel, delLevel, toolsUI } from './tools';
 import { delWall, endChain } from './walls';
 import { delItem, moveItem, rotItem, selItem } from './items';
@@ -24,9 +25,11 @@ import { delRoom } from './rooms';
 import { facLoops, putShell, shellBelow, shellRect, shellRooms } from './shell';
 import { isAttic } from './roof';
 import { shellOf } from './thick';
-import { openRule } from './rules';
+import { newClash, openRule, whyNot } from './rules';
+import { ROOM_LEN, askLen, refuse } from './saisie';
 import { V } from './vars';
 import { restDue } from './pay';
+import { changer } from './decalage';
 
 export const VIEWS={plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'},dossier:{mode:'plan',v:'dossier'}};
 export function go(name,push=true){
@@ -171,11 +174,11 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
  if(S.mode==='plan'&&S.selO&&C.openings[S.selO]&&!S.ro){const o=C.openings[S.selO];
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();S.selO=null;S.v={k:'home'};commit(...delOp(o));return}
   const mv={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key],ok=o.dir==='h'?/Left|Right/.test(e.key):/Up|Down/.test(e.key);
-  if(mv&&ok){e.preventDefault();const st=(e.shiftKey?.1:.01)*mv;commit('',()=>put('openings',o.dir==='h'?{...o,x:r3(o.x+st)}:{...o,y:r3(o.y+st)}),{g:o.id,say:moved('Ouverture déplacée')});return}}
+  if(mv&&ok){e.preventDefault();const st=(e.shiftKey?.1:.01)*mv,g=opGeo(o,S.oview),n=o.dir==='h'?{...o,x:r3(o.x+st)}:{...o,y:r3(o.y+st)},c=o.dir==='h'?n.x:n.y,no=newClash(o,n)||(g&&g.dL>=0&&g.dR>=0&&(c-g.w/2<g.a0-.0005||c+g.w/2>g.a1+.0005)?'Elle est au bout du mur.':null);if(no){toast(no,false);return}commit('',()=>put('openings',n),{g:o.id,say:moved('Ouverture déplacée')});return}}
  if(S.mode==='plan'&&S.sel&&C.rooms[S.sel]&&!S.ro){
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();delRoom(S.sel)}
   const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:.01;
-  if(mv){e.preventDefault();const r=C.rooms[S.sel];held(()=>commit('',()=>put('rooms',{...r,x:r3(r.x+mv[0]*st),y:r3(r.y+mv[1]*st)}),{g:r.id,say:moved('Pièce déplacée')}))}}
+  if(mv){e.preventDefault();const r=C.rooms[S.sel];held(()=>commit('',()=>{const n={...r,x:r3(r.x+mv[0]*st),y:r3(r.y+mv[1]*st)};put('rooms',n);putFollow(r,n)},{g:r.id,say:moved('Pièce déplacée')}))}}
  if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&(e.key==='+'||e.key==='='))zoomAt(1.4);if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&e.key==='-')zoomAt(1/1.4)});
 document.addEventListener('click',e=>{
  const g=e.target.closest('[data-go],[data-task],[data-cyc],[data-new],[data-back],[data-st],[data-rt],[data-dv],[data-del],[data-room],[data-start],[data-startcal],[data-stepshide],[data-sample],[data-addup],[data-adddown],[data-copybelow],[data-picktool],[data-shbelow],[data-shrect],[data-shclear],[data-shroom],[data-shfreeze],[data-lvlgo],[data-lvldel],[data-lvldel2],[data-rdel],[data-dup],[data-editplan],[data-wipe],[data-wipe2],[data-dvadd],[data-aiadd],[data-calque],[data-tool2],[data-calok],[data-bghide],[data-bgdel],[data-bgdel2],[data-detect],[data-detstop],[data-adj],[data-okind],[data-oflip],[data-devk],[data-etab],[data-emat],[data-circ],[data-dst],[data-ddup],[data-ddel],[data-cfocus],[data-cdel],[data-cdel2],[data-csug],[data-idt],[data-eauto],[data-gotoelec],[data-pk],[data-pdev],[data-gotoplomb],[data-pmat],[data-oside],[data-opush],[data-ohinge],[data-oview],[data-ocenter],[data-ocorner],[data-odel],[data-odup],[data-pdev3]');
@@ -215,7 +218,7 @@ document.addEventListener('click',e=>{
  else if(d.csug!==undefined){const c=C.circuits[S.v.id];if(!c)return;const sg=suggest(c);commit('Circuit mis à jour',()=>put('circuits',{...c,sec:sg.sec,A:sg.A}))}
  else if(d.idt){const M=meta(),T={...(M.idTypes||{})},g=d.idt;T[g]=grpType(g)==='A'?'AC':'A';commit('Différentiel modifié',()=>put('meta',{...M,id:'house',idTypes:T}))}
  else if(d.eauto!==undefined){const a=autoGroups();commit('Circuits répartis',()=>a.forEach(([c,g])=>{if(+c.grp!==g)put('circuits',{...c,grp:g})}))}
- else if(d.okind){const o=C.openings[S.v.id],K=OK[d.okind];if(!o||!K)return;const no=openRule({...o,kind:d.okind});if(no){toast(no,false);return}if(K.t==='door')S.lastDoor=d.okind;else S.lastWin=d.okind;commit('Ouverture modifiée',()=>put('openings',{...o,kind:d.okind,w:K.w,h:K.h,sill:K.s}))}
+ else if(d.okind){const o=C.openings[S.v.id],K=OK[d.okind];if(!o||!K)return;const nk={...o,kind:d.okind,w:K.w,h:K.h,sill:K.s},no=openRule(nk)||newClash(o,nk);if(no){toast(no,false);return}if(K.t==='door')S.lastDoor=d.okind;else S.lastWin=d.okind;commit('Ouverture modifiée',()=>put('openings',{...o,kind:d.okind,w:K.w,h:K.h,sill:K.s}))}
  else if(d.oflip){const o=C.openings[S.v.id];if(!o)return;commit('Ouverture modifiée',()=>put('openings',d.oflip==='side'?{...o,side:-(o.side||1)}:{...o,hinge:o.hinge?0:1}))}
  else if(d.oview){S.oview=d.oview;sheet();drawPlan()}
  else if(d.oside){const o=C.openings[S.v.id];if(!o)return;const s2=+d.oside;if((o.side||1)===s2)return;const pl0=pushLeft(o);
@@ -224,9 +227,9 @@ document.addEventListener('click',e=>{
  else if(d.ohinge!==undefined){const o=C.openings[S.v.id];if(!o||+!!o.hinge===+d.ohinge)return;commit('Ouverture modifiée',()=>put('openings',{...o,hinge:+d.ohinge}))}
  else if(d.opush){const o=C.openings[S.v.id];if(!o)return;if(pushLeft(o)===(d.opush==='l'))return;commit('Sens d\'ouverture modifié',()=>put('openings',{...o,hinge:o.hinge?0:1}))}
  else if(d.ocenter!==undefined||d.ocorner){const o=C.openings[S.v.id],g=o&&opGeo(o,S.oview);if(!g)return;
-  const n=d.ocorner?setDist(o,g,d.ocorner,0):setDist(o,g,'l',r3((g.a1-g.a0-g.w)/2));commit('Ouverture déplacée',()=>put('openings',n))}
+  const n=d.ocorner?setDist(o,g,d.ocorner,0):setDist(o,g,'l',r3((g.a1-g.a0-g.w)/2)),no=newClash(o,n);if(no){toast(no,false);return}commit('Ouverture déplacée',()=>put('openings',n))}
  else if(d.odel){const o=C.openings[d.odel];S.selO=null;S.v={k:'home'};if(o)commit(...delOp(o))}
- else if(d.odup){const o=C.openings[d.odup];if(!o)return;const id=uid('o'),off=(+o.w||.8)+.3,n=o.dir==='h'?{...o,id,x:r3(o.x+off)}:{...o,id,y:r3(o.y+off)},no=openRule(n);if(no){toast(no,false);return}S.selO=id;S.v={k:'open',id};commit('Ouverture dupliquée',()=>put('openings',o.dir==='h'?{...o,id,x:r3(o.x+off)}:{...o,id,y:r3(o.y+off)}))}
+ else if(d.odup){const o=C.openings[d.odup];if(!o)return;const id=uid('o'),off=(+o.w||.8)+.3,at=s=>o.dir==='h'?{...o,id,x:r3(o.x+s*off)}:{...o,id,y:r3(o.y+s*off)},g=opGeo(o,S.oview),fit=q=>{const c=o.dir==='h'?q.x:q.y,w=(+o.w||.8)/2-.005;return!g||c-w>=g.a0&&c+w<=g.a1},n=[1,-1].map(at).find(q=>fit(q)&&!whyNot(q)),no=n?null:openRule(at(1))||'Pas la place de la dupliquer sur ce mur : il manque de la longueur, ou une autre ouverture est à côté.';if(no){toast(no,false);return}S.selO=id;S.v={k:'open',id};commit('Ouverture dupliquée',()=>put('openings',n))}
  else if(d.adj){const r=C.rooms[S.v.id];if(!r)return;const W=3,D=3,id=uid('r'),n={e:{x:r.x+r.w,y:r.y,w:W,d:r.d},w:{x:r.x-W,y:r.y,w:W,d:r.d},s:{x:r.x,y:r.y+r.d,w:r.w,d:D},n:{x:r.x,y:r.y-D,w:r.w,d:D}}[d.adj];
   for(const k in n)n[k]=r3(n[k]);newRoom(n)}
  else if(d.cyc!==undefined)setSt(d.cyc,NXT[C.tasks[d.cyc]?.st]||'todo');
@@ -276,9 +279,10 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.r
  if(el.id==='bgfile'){const f=el.files&&el.files[0];el.value='';importBg(f);return}
  if(d.bgop!==undefined){const l=C.levels[S.lvl];if(l&&l.bg)put('levels',{...l,bg:{...l.bg,op:+el.value}});return}
  if(d.f&&S.v.k==='task'&&C.tasks[S.v.id]){const k=d.f;let v=el.value;if(['w','b','s'].includes(k))v=Math.max(k==='w'?1:0,+v||0);if(k==='t')v=v.trim()||'Sans titre';if(k==='d'&&!v){sheet();return}
+  if(k==='d'||k==='w'){changer(S.v.id,{[k]:v},'Tâche modifiée');return}// propose de décaler la suite (audit passe 4, Q37)
   commit('Tâche modifiée',()=>put('tasks',{...C.tasks[S.v.id],[k]:v}))}
- else if(d.rf&&S.v.k==='room'&&C.rooms[S.v.id]){const k=d.rf,r=C.rooms[S.v.id];let v=el.value;if(['x','y','w','d'].includes(k)){v=r3(fu(v));if((k==='w'||k==='d')&&v<.5)v=.5}if(k==='hsp'||k==='lo'){const x=fu(v);if(!(x>=0)){sheet();return}v=r3(Math.min(8,x));if(k==='hsp'&&v<1)v=1}if(k==='plafH'){if(String(v).trim()==='')v='';else{const x=fu(v);if(!(x>=1)){sheet();return}v=r3(Math.min(8,x))}}if(k==='n')v=v.trim()||'Pièce';
-  if(k==='type'&&/^Pièce \d+$/.test(r.n))commit('Pièce modifiée',()=>put('rooms',{...r,type:v,n:TYPES[v].n.split(' /')[0]}));else commit('Pièce modifiée',()=>put('rooms',{...r,[k]:v}))}
+ else if(d.rf&&S.v.k==='room'&&C.rooms[S.v.id]){const k=d.rf,r=C.rooms[S.v.id];let v=el.value;if(ROOM_LEN[k]&&!(k==='plafH'&&!v.trim()&&!el.validity.badInput)){v=askLen(el,...ROOM_LEN[k]);if(v===null)return}if(k==='n')v=v.trim()||'Pièce';
+  if(k==='type'&&/^Pièce \d+$/.test(r.n))commit('Pièce modifiée',()=>put('rooms',{...r,type:v,n:TYPES[v].n.split(' /')[0]}));else{const n={...r,[k]:v},f=followOpens(r,n);commit('Pièce modifiée'+followTxt(f),()=>{put('rooms',n);f.ops.forEach(o=>put('openings',o))})}}
  else if(d.pf&&PL()&&S.v.k==='dev'&&C.plomb[S.v.id]){const q=C.plomb[S.v.id],k=d.pf;let v=el.type==='checkbox'?(el.checked?1:0):el.value;
   if(k==='slope')v=Math.min(5,Math.max(.5,+v||2));if(k==='vol')v=Math.max(0,Math.round(+v||0));commit('Appareil modifié',()=>put('plomb',{...q,[k]:v}))}
  else if(d.df&&S.layer==='elec'&&S.v.k==='dev'&&C.elec[S.v.id]){const q=C.elec[S.v.id],k=d.df;let v=el.value;
@@ -288,11 +292,15 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.r
   if(k==='type'){const t=CT[v];commit('Circuit modifié',()=>put('circuits',{...c,type:v,sec:t.sec,A:t.A}));return}
   commit('Circuit modifié',()=>put('circuits',{...c,[k]:v}))}
  else if(d.of&&S.v.k==='open'&&C.openings[S.v.id]){const o=C.openings[S.v.id],k=d.of;let v=el.type==='checkbox'?el.checked:el.value;
-  if(k==='w'||k==='h')v=Math.max(.3,fu(v));if(k==='sill')v=Math.max(0,fu(v));
-  if(k==='dl'||k==='dr'){const g=opGeo(o,S.oview);if(!g)return;const n=setDist(o,g,k==='dl'?'l':'r',Math.max(0,fu(v)));commit('Ouverture déplacée',()=>put('openings',n));return}
-  if(k==='pos'){const n=fu(v);commit('Ouverture déplacée',()=>put('openings',o.dir==='h'?{...o,x:n}:{...o,y:n}));return}
+  const g=opGeo(o,S.oview),L=g?r3(g.a1-g.a0):20;let q=null;
+  if(k==='w'||k==='h'||k==='sill'){v=k==='w'?askLen(el,'Largeur',.3,Math.max(.3,L)):k==='h'?askLen(el,'Hauteur',.3,6):askLen(el,'Allège',0,6);if(v===null)return;q={...o,[k]:v};
+   // plus large : elle glisse le long du mur pour y tenir
+   if(k==='w'&&g&&v>g.w){const c=r3(Math.min(g.a1-v/2,Math.max(g.a0+v/2,g.c)));q=o.dir==='h'?{...q,x:c}:{...q,y:c}}
+   const no=newClash(o,q);if(no){refuse(el,no);return}commit('Ouverture modifiée',()=>put('openings',q));return}
+  if(k==='dl'||k==='dr'){if(!g)return;v=askLen(el,k==='dl'?'Distance à gauche':'Distance à droite',0,Math.max(0,r3(L-g.w)));if(v===null)return;const n=setDist(o,g,k==='dl'?'l':'r',v),no=newClash(o,n);if(no){refuse(el,no);return}commit('Ouverture déplacée',()=>put('openings',n));return}
+  if(k==='pos'){const n=askLen(el,'Position',-200,200);if(n===null)return;commit('Ouverture déplacée',()=>put('openings',o.dir==='h'?{...o,x:n}:{...o,y:n}));return}
   commit(k==='exist'?(v?'Ouverture existante : linteau en place':'Ouverture à créer'):'Ouverture modifiée',()=>put('openings',{...o,[k]:v}));if(k==='exist'){sheet();drawPlan()}}
  else if(d.mf){const M=meta();let v=el.value;if(d.mf==='env'||d.mf==='marge')v=Math.max(0,+v||0);commit('Fiche mise à jour',()=>put('meta',{...M,id:'house',[d.mf]:v}))}
- else if(d.lf&&C.levels[d.id]){const l=C.levels[d.id];let v=el.value;if(d.lf==='h')v=Math.min(6,Math.max(1.5,fu(v)||2.5));else if(d.lf==='ext'||d.lf==='int'){const x=fu(v);if(!(x>0)){sheet();return}v=Math.round(Math.min(d.lf==='ext'?1.2:.6,Math.max(.03,x))*1000)/1000}else v=v.trim()||l.n;commit('Niveau modifié',()=>put('levels',{...l,[d.lf]:v}))}
+ else if(d.lf&&C.levels[d.id]){const l=C.levels[d.id];let v=el.value;if(d.lf==='h'){v=askLen(el,'Hauteur du niveau',1.5,6);if(v===null)return}else if(d.lf==='ext'||d.lf==='int'){v=askLen(el,'Épaisseur',.03,d.lf==='ext'?1.2:.6);if(v===null)return}else v=v.trim()||l.n;commit('Niveau modifié',()=>put('levels',{...l,[d.lf]:v}))}
 });
 }

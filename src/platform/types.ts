@@ -32,7 +32,8 @@ export interface Database {
 }
 
 export interface Assets {
-  upload(blob: Blob): Promise<{ id: string }>;
+  /** `id` : identifiant déjà donné au fichier (photo prise hors ligne) ; le renvoyer deux fois est sans effet. */
+  upload(blob: Blob, id?: string): Promise<{ id: string }>;
   delete(id: string): Promise<void>;
 }
 

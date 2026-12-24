@@ -17,7 +17,7 @@ async function troisPieces(page: Page) {
   await page.goto('/');
   await page.click('[data-begin]');
   await page.locator('.how [data-picktool=draw], .how .b.p').first().click();
-  const nommer = async (k: string) => { await page.click(`[data-rq=${k}]`); await page.click('[data-rqok]'); await expect(page.locator('#rqpop')).toHaveCount(0); };
+  const nommer = async (k: string) => { await page.click(`[data-rq=${k}]`); await expect(page.locator('#rqpop')).toHaveCount(0); };
   await glisser(page, 300, 250, 480, 380);
   await nommer('sejour');
   await page.keyboard.press('r');

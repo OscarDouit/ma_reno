@@ -1,7 +1,7 @@
 import { test as base0, type Browser, type BrowserContext, type BrowserContextOptions, type Route, type WebSocketRoute } from '@playwright/test';
 import { PGlite, type Transaction } from '@electric-sql/pglite';
 import { readFileSync, readdirSync } from 'node:fs';
-import { ADRESSE_FICTIVE, CLE_FICTIVE } from './preparation';
+import { ADRESSE_FICTIVE, CLE_FICTIVE, CLE_SECRETE_FICTIVE } from './preparation';
 
 // Base simulée : comptes et partage, sans jamais joindre la vraie base.
 // Un vrai PostgreSQL embarqué (PGlite) reçoit toutes les migrations du dépôt, donc les vraies règles d'accès.
@@ -16,7 +16,8 @@ import { ADRESSE_FICTIVE, CLE_FICTIVE } from './preparation';
 //
 // Aussi : base.ecrire('coproprietaire', …) (l'autre personne modifie), base.couper() et base.retablir() (réseau),
 // base.panne (erreurs choisies), base.avantReponse (agir pendant un envoi), base.requetes (journal des envois), base.sql(…) (accès direct, sans règles).
-// Imités et non réels : mots de passe, jetons, stockage des fichiers. Pas servis : e-mails et fonctions de api/.
+// Imités et non réels : mots de passe, jetons, stockage des fichiers. Pas servis : e-mails et fonctions de api/ ;
+// base.requeteServeur(…) répond à une fonction de api/ exécutée dans le test (exemple : e2e/lot-3e.spec.ts).
 
 export type Compte = 'proprietaire' | 'coproprietaire' | 'artisan' | 'lecteur';
 export type Json = Record<string, any>;
@@ -204,6 +205,16 @@ export class BaseSimulee {
     await this.db.query('insert into auth.users (id, email, encrypted_password) values ($1, $2, $3)', [id, email, MOT_DE_PASSE]);
     return id;
   }
+  /** Requête d'une fonction de api/ exécutée dans le test : à mettre à la place de `fetch`. Accepte la clé secrète fictive. */
+  async requeteServeur(entree: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    const r = new Request(entree, init), u = new URL(r.url);
+    if (u.origin !== ADRESSE_FICTIVE) { this.sorties.push(r.url); throw new TypeError('fetch failed'); }
+    const texte = await r.text(), entetes = Object.fromEntries(r.headers), jeton = (entetes.authorization ?? '').replace(/^Bearer /, '');
+    const rep = await this.repondre({ methode: r.method, chemin: u.pathname, q: u.searchParams, corps: texte ? JSON.parse(texte) : null, brut: null, entetes,
+      uid: this.jetons.get(jeton) ?? null, jeton: jeton || null });
+    if (r.method !== 'GET') await this.diffuser();
+    return new Response(rep.corps === undefined ? null : JSON.stringify(rep.corps), { status: rep.statut, headers: { 'content-type': 'application/json' } });
+  }
 
   // ---------------------------------------------------------------- comptes
   private session(id: string, email: string) {
@@ -232,6 +243,10 @@ export class BaseSimulee {
         return u ? { statut: 200, corps: this.session(u.id, u.email) } : refus(400, 'refresh_token_not_found', 'Invalid Refresh Token');
       }
     }
+    if (chemin === '/admin/users' && a.methode === 'GET' && a.jeton === CLE_SECRETE_FICTIVE) {
+      const { rows } = await this.db.query<Json>('select id, email, email_confirmed_at, last_sign_in_at from auth.users order by created_at');
+      return { statut: 200, corps: { users: +(a.q.get('page') || 1) > 1 ? [] : rows, aud: 'authenticated' } };
+    }
     if (chemin === '/user' && ['GET', 'PUT'].includes(a.methode)) {
       const u = await this.compteDe(a.uid);
       if (!u) return refus(403, 'bad_jwt', 'invalid JWT');
@@ -244,8 +259,7 @@ export class BaseSimulee {
   }
 
   // ---------------------------------------------------------------- données (API REST de Supabase)
-  private enTant<T>(uid: string | null, fn: (tx: Transaction) => Promise<T>): Promise<T> {
-    const role = uid ? 'authenticated' : 'anon';
+  private enTant<T>(uid: string | null, fn: (tx: Transaction) => Promise<T>, role = uid ? 'authenticated' : 'anon'): Promise<T> {
     return this.db.transaction(async (tx) => {
       await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: uid ?? '', role })]);
       await tx.exec('set local role ' + role);
@@ -321,7 +335,7 @@ export class BaseSimulee {
     const lignes = await this.enTant(a.uid, async (tx) => {
       if (!rendre) { await tx.query(sql, params as any[]); return []; }
       return (await tx.query<{ r: Json }>(`with q as (${sql}) select to_jsonb(q) r from q`, params as any[])).rows.map((x) => x.r);
-    });
+    }, a.jeton === CLE_SECRETE_FICTIVE ? 'service_role' : undefined);
     const ok = a.methode === 'POST' ? 201 : 200;
     if (!rendre) return { statut: a.methode === 'POST' ? 201 : 204 };
     if ((a.entetes.accept ?? '').includes('vnd.pgrst.object'))

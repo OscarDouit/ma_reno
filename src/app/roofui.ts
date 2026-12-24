@@ -14,6 +14,7 @@ import { RMATS, RTEI, RSHUT, rwColIn, matCol, matTxt, roofTeis, secMatP, secTeiP
 import { wallModel } from './thick';
 import { OCOL, OGLZ, OMAT } from './openings';
 import { footprintPlan } from './site';
+import { newCond } from './suppose';
 import { show } from './display';
 const pl = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
@@ -273,7 +274,7 @@ function makeAttic() {
   const h = Math.max(1.5, Math.round((G.top - G.th - baseZ0() + .2) * 20) / 20);
   S.lvl = id; S.roofEd = false; S.sel = null; S.v = { k: 'room', id: rid };
   commit('Combles créés', () => { put('levels', { id, n: 'Combles', h, o: L[L.length - 1].o + 1, ground: false });
-    put('rooms', { id: rid, lvl: id, n: 'Combles', type: 'combles', cmb: 'able', lo: 0, cond: 'renover', notes: '', floor: '', ph: newPh(), x, y, w: Math.round((Math.max(...xs) - x) * 100) / 100, d: Math.round((Math.max(...ys) - y) * 100) / 100 }) });
+    put('rooms', { id: rid, lvl: id, n: 'Combles', type: 'combles', cmb: 'able', lo: 0, ...newCond(), notes: '', floor: '', ph: newPh(), x, y, w: Math.round((Math.max(...xs) - x) * 100) / 100, d: Math.round((Math.max(...ys) - y) * 100) / 100 }) });
   both();
 }
 const LOW = { auto: ['Automatique (adossé)', 'auto', false], n: ['En haut du plan', 'x', false], s: ['En bas du plan', 'x', true], w: ['À gauche', 'y', false], e: ['À droite', 'y', true] };

@@ -9,6 +9,7 @@ import { C, S, esc, levels, meta, roomsOf } from './state';
 import { commit, put, toast } from './save';
 import { V } from './vars';
 import { site } from './site';
+import { garderOutils } from './outils-pdf';
 import { RMATS, RTYPES, matTxt, roofCfg, roofChanges, secMatP, secTeiP, winLabel } from './roof';
 import { opPh } from './phase';
 import { facAfter, facBefore, facCfg, facChanges } from './facade';
@@ -124,24 +125,24 @@ export function cerfaMissing() {
 // caractères hors de la police standard du PDF (WinAnsi) remplacés
 const clean = t => String(t).replace(/[\u202f\u00a0]/g, ' ').replace(/[≈]/g, '~').replace(/[^\x09\x0a\x0d\x20-\x7e\u00a0-\u00ff\u0152\u0153\u0160\u0161\u0178\u017d\u017e\u2013\u2014\u2018\u2019\u201a\u201c\u201d\u201e\u2020\u2021\u2022\u2026\u2030\u2039\u203a\u20ac\u2122]/g, '');
 
-/** Formulaire officiel gardé sur l'appareil dès la première ouverture du Dossier : le cerfa se crée ensuite sans réseau. */
+/** Formulaire officiel et outil PDF gardés sur l'appareil dès la première ouverture du Dossier : le cerfa se crée ensuite sans réseau. */
 const BOITE = 'mareno-cerfa';
-let garde = false, enCours = null;
+let garde = false, forme = false, enCours = null;
 const boite = () => typeof caches === 'undefined' ? Promise.resolve(null) : caches.open(BOITE).catch(() => null);
 const HORS = 'Le formulaire officiel demande une connexion la première fois.';
 async function formulaire() {
   const b = await boite(), deja = b && await b.match(CERFA_URL);
-  if (deja) { garde = true; return deja.arrayBuffer() }
+  if (deja) { forme = true; return deja.arrayBuffer() }
   const res = await fetch(CERFA_URL).catch(() => { throw new Error(HORS) }); if (!res.ok) throw new Error('cerfa ' + res.status);
   const copie = res.clone(), octets = await res.arrayBuffer();
   if (String.fromCharCode(...new Uint8Array(octets, 0, 4)) !== '%PDF') throw new Error('cerfa : réponse inattendue');
-  if (b) await b.put(CERFA_URL, copie).then(() => { garde = true }, () => {});
+  if (b) await b.put(CERFA_URL, copie).then(() => { forme = true }, () => {});
   return octets;
 }
 /** À l'ouverture du Dossier. Rien n'est téléchargé si l'appareil demande d'économiser les données. */
 function preparerCerfa() {
   if (garde || enCours || navigator.connection?.saveData) return;
-  enCours = formulaire().catch(() => {}).then(() => { enCours = null; const e = document.getElementById('cfoff'); if (e) e.textContent = offTxt() });
+  enCours = Promise.all([formulaire(), import('pdf-lib').then(garderOutils)]).then(([, outil]) => { garde = forme && outil }, () => {}).then(() => { enCours = null; const e = document.getElementById('cfoff'); if (e) e.textContent = offTxt() });
 }
 const offTxt = () => garde ? 'Formulaire officiel gardé sur cet appareil : le cerfa se crée aussi sans connexion.' : HORS;
 

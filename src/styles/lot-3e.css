@@ -1,1 +1,13 @@
 /* Correctifs de la passe 4, lot 3E : vos règles de style ici, pas dans styles.css. */
+/* Mes maisons : retards, nouveautés, ordre (Q44, Q63). */
+.hfacts.hlate{color:var(--acc-t);font-weight:700}
+.hfacts.hnews{padding:8px 10px;border-radius:10px;background:var(--soft);font-size:13.5px;overflow-wrap:anywhere}
+.hnews[hidden]{display:none}
+.hsort{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.hsort .ufb{min-height:44px;padding:0 16px}
+/* Pas encore de compte, depuis un lien d'invitation (Q41). */
+.gask{margin:14px 0;padding:14px 16px;border-radius:12px;background:var(--soft)}
+.gask .note{margin:4px 0 10px}
+.gask .b{margin:0}
+.glist.mem [data-pdel]{white-space:nowrap}
+.gnews{margin:0;padding-left:18px;display:grid;gap:4px;font-size:14px;overflow-wrap:anywhere}

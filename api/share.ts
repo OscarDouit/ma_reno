@@ -4,13 +4,16 @@
 //  - sinon (administrateurs seulement, accès anticipé) : elle reçoit l'e-mail d'invitation (choix du mot de passe),
 //    et la maison est déjà dans son compte.
 // Dans les deux cas, un e-mail « Rejoindre la maison » part depuis le Gmail de Ma Réno.
+//  - pas de compte et { ask: true } : l'invitation est gardée (table pending_members, migration 0009), le compte est
+//    demandé aux administrateurs, et la maison s'ajoute au compte dès qu'il est ouvert.
+// POST /api/share { invite, email } : sans connexion, la personne qui a reçu un lien d'invitation demande son compte.
 // Réservé aux propriétaires et co-propriétaires de la maison (un co-propriétaire ne peut pas nommer de co-propriétaire).
 // Variables Vercel (secrètes, jamais dans le code) : SUPABASE_SERVICE_ROLE_KEY ; pour l'e-mail, SMTP_USER (adresse Gmail)
 // et SMTP_PASS (mot de passe d'application Google) ; facultatives : SMTP_HOST (smtp.gmail.com), SMTP_PORT (587).
 import { createClient } from '@supabase/supabase-js';
 import nodemailer from 'nodemailer';
-import { esc, joinMail } from './_invitation.js';
-import { ROLES as ROLE, type Role } from '../src/account/session.js'; // « .js » : exigé par Node une fois compilé
+import { askMail, esc, joinMail } from './_invitation.js';
+import type { Role } from '../src/account/session.js'; // « .js » : exigé par Node une fois compilé
 // Adresse et clé PUBLIQUE de Supabase (déjà visibles dans le site ; jamais la clé secrète ici).
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://bkvveacjpioyghyvzjlq.supabase.co';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_-4EivxWzJ-WmulNX_8JbwA_KGaNNT8e';
@@ -109,21 +112,74 @@ async function send(to: string, m: { subject: string; html: string; text: string
   }
 }
 
+const ADMINS = () => (process.env.ADMIN_EMAILS ?? '').split(/[,;\s]+/).map((x) => x.trim().replace(/^["']|["']$/g, '').toLowerCase()).filter(Boolean);
+const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 254;
+const service = () => createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY!, opts);
+type Service = ReturnType<typeof service>;
+
+async function findUser(sb: Service, email: string) {
+  for (let page = 1; page <= 50; page++) {
+    const { data, error } = await sb.auth.admin.listUsers({ page, perPage: 200 });
+    if (error) throw error;
+    const u = data.users.find((x) => x.email?.toLowerCase() === email);
+    if (u || data.users.length < 200) return u ?? null;
+  }
+  return null;
+}
+
+/** Garde l'invitation jusqu'à l'ouverture du compte (audit passe 4, Q41) ; faux si la migration 0009 n'est pas exécutée. */
+async function keep(sb: Service, p: { house: string; email: string; role: string; by: string }) {
+  const { error } = await sb.from('pending_members').upsert(
+    { house_id: p.house, email: p.email, role: p.role, invited_by: p.by, expires_at: new Date(Date.now() + 90 * 864e5).toISOString() },
+    { onConflict: 'house_id,email' });
+  if (error) console.warn('invitation en attente', error.message);
+  return !error;
+}
+
+/** Demande de compte par la personne qui a reçu un lien d'invitation. Le lien suffit : il donne déjà ce rôle à qui l'ouvre. */
+async function askByLink(req: Request, code: string, email: string) {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return json({ code: 'forbidden' }, 403);
+  if (!validEmail(email)) return json({ code: 'email' }, 400);
+  const sb = service();
+  const { data: inv, error } = await sb.from('invites').select('house_id,role,created_by').eq('code', code).gt('expires_at', new Date().toISOString()).maybeSingle();
+  if (error) return json({ code: 'error' }, 500);
+  if (!inv) return json({ code: 'expired' }, 404);
+  // Déjà demandé : pas de nouvel e-mail aux administrateurs, et pas plus de 30 demandes par maison.
+  const { data: waiting, error: wErr } = await sb.from('pending_members').select('email').eq('house_id', inv.house_id).gt('expires_at', new Date().toISOString()).limit(30);
+  const admins = ADMINS(), ready = admins.length && process.env.SMTP_USER && process.env.SMTP_PASS ? 'sent' : 'off'; // ce que répond une demande déjà faite
+  if (waiting?.some((w) => w.email === email)) return json({ code: 'asked', mail: ready, kept: true });
+  if (waiting && waiting.length >= 30) return json({ code: 'rate' }, 429);
+  let user;
+  try { user = await findUser(sb, email); } catch { return json({ code: 'error' }, 500); }
+  // Un compte existe déjà : même réponse, pour ne pas dire à un inconnu qui a un compte ; l'écran rappelle de se connecter.
+  if (user?.email_confirmed_at || user?.last_sign_in_at) return json({ code: 'asked', mail: ready, kept: !wErr });
+  const kept = await keep(sb, { house: inv.house_id, email, role: inv.role, by: inv.created_by });
+  const { data: h } = await sb.from('houses').select('name').eq('id', inv.house_id).maybeSingle();
+  const site = req.headers.get('origin') || new URL(req.url).origin;
+  const mail = admins.length ? await send(admins.join(','), askMail({ site, house: h?.name ?? 'une maison', from: '', email, role: inv.role as Role, kept, byLink: true })) : 'off';
+  if (mail === 'sent' || mail === 'off') return json({ code: 'asked', mail, kept });
+  // L'e-mail n'est pas parti : rien n'est gardé, pour que la personne puisse redemander.
+  if (kept) await sb.from('pending_members').delete().eq('house_id', inv.house_id).eq('email', email);
+  return json({ code: 'error' }, 500);
+}
+
 export async function POST(req: Request) {
+  let body: any = {};
+  try { body = await req.json(); } catch { /* corps invalide */ }
+  const email = String(body?.email ?? '').trim().toLowerCase();
+  if (typeof body?.invite === 'string') return askByLink(req, body.invite, email);
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!token || !process.env.SUPABASE_SERVICE_ROLE_KEY) return json({ code: 'forbidden' }, 403);
   const { data: who } = await createClient(SUPABASE_URL, SUPABASE_ANON_KEY, opts).auth.getUser(token);
   const me = who.user;
   if (!me) return json({ code: 'forbidden' }, 403);
 
-  let body: any = {};
-  try { body = await req.json(); } catch { /* corps invalide */ }
-  const house = String(body?.house ?? ''), role = String(body?.role ?? ''), email = String(body?.email ?? '').trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return json({ code: 'email' }, 400);
+  const house = String(body?.house ?? ''), role = String(body?.role ?? '');
+  if (!validEmail(email)) return json({ code: 'email' }, 400);
   if (!ROLES.includes(role)) return json({ code: 'role' }, 400);
   if (email === me.email?.toLowerCase()) return json({ code: 'self' }, 400);
 
-  const sb = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, opts);
+  const sb = service();
   // Rôle de la personne qui partage : lu avec ses propres droits (comme dans l'application).
   const asMe = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { ...opts, global: { headers: { Authorization: `Bearer ${token}` } } });
   const { data: mine, error: rErr } = await asMe.from('members').select('role').eq('house_id', house).eq('user_id', me.id).maybeSingle();
@@ -133,26 +189,17 @@ export async function POST(req: Request) {
   const { data: h } = await asMe.from('houses').select('name').eq('id', house).single();
 
   // Compte existant ?
-  let user: any = null;
-  for (let page = 1; page <= 50 && !user; page++) {
-    const { data, error } = await sb.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) return json({ code: 'error', message: error.message }, 500);
-    user = data.users.find((u) => u.email?.toLowerCase() === email) ?? null;
-    if (data.users.length < 200) break;
-  }
+  let user: any;
+  try { user = await findUser(sb, email); } catch (e: any) { return json({ code: 'error', message: e?.message }, 500); }
   // Accès anticipé : seuls les administrateurs (ADMIN_EMAILS) peuvent faire entrer une personne sans compte.
-  const admins = (process.env.ADMIN_EMAILS ?? '').split(/[,;\s]+/).map((x) => x.trim().replace(/^["']|["']$/g, '').toLowerCase()).filter(Boolean);
+  const admins = ADMINS();
   if (!user && !admins.includes((me.email ?? '').toLowerCase())) {
-    // Demande de compte transmise aux administrateurs (audit passe 3, P8) : ils ouvrent le compte depuis l'administration.
+    // Invitation gardée jusqu'à l'ouverture du compte (audit passe 4, Q41), et compte demandé aux administrateurs.
     if (body?.ask !== true) return json({ code: 'noaccount' }, 403);
-    if (!admins.length) return json({ code: 'asked', mail: 'off' });
-    const site = req.headers.get('origin') || new URL(req.url).origin, hn = h?.name ?? 'sa maison', rn = ROLE[role as Role].n;
-    const mail = await send(admins.join(','), {
-      subject: 'Ma Réno · demande de compte',
-      text: `${me.email} souhaite partager « ${hn} » avec ${email} (rôle : ${rn}), qui n'a pas encore de compte.\nCréez le compte depuis l'administration : ${site}/?admin=1\nLa personne qui partage devra ensuite partager à nouveau.`,
-      html: `<p><b>${esc(me.email ?? '')}</b> souhaite partager « ${esc(hn)} » avec <b>${esc(email)}</b> (rôle : ${esc(rn)}), qui n'a pas encore de compte.</p><p>Créez le compte depuis <a href="${esc(site)}/?admin=1">l'administration</a>. La personne qui partage devra ensuite partager à nouveau.</p>`,
-    });
-    return json({ code: 'asked', mail });
+    const kept = await keep(sb, { house, email, role, by: me.id });
+    const site = req.headers.get('origin') || new URL(req.url).origin;
+    const mail = admins.length ? await send(admins.join(','), askMail({ site, house: h?.name ?? 'sa maison', from: me.email ?? '', email, role: role as Role, kept, byLink: false })) : 'off';
+    return json({ code: 'asked', mail: mail === 'sent' || mail === 'off' ? mail : 'error', kept });
   }
   let invited = false, access: string | null = null; // lien de création du mot de passe, envoyé par le site
   const site = req.headers.get('origin') || new URL(req.url).origin;
@@ -189,6 +236,7 @@ export async function POST(req: Request) {
   if (already) return json({ code: 'member', role: already.role }, 409);
   const { error } = await sb.from('members').insert({ house_id: house, user_id: user!.id, role, email });
   if (error) return json({ code: 'error', message: error.message }, 500);
+  await sb.from('pending_members').delete().eq('house_id', house).eq('email', email); // déjà membre : plus rien à attendre
   const from = (me.user_metadata?.name as string) || me.email || "Quelqu'un";
   if (access) {
     const a = await send(email, accessMail({ site, link: access, email }));

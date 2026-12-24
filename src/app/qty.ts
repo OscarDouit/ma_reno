@@ -17,6 +17,7 @@ import { PK } from './plomb';
 import { commit, put, toast } from './save';
 import { inPoly } from './site';
 import { enchainer } from './enchainement';
+import { isSup, supBox, supRooms } from './suppose';
 
 const HAB = ['sejour', 'cuisine', 'chambre', 'sdb', 'wc', 'entree', 'escalier', 'bureau', 'buanderie', 'combles', 'autre'];
 const WET = ['sdb', 'wc', 'cuisine', 'buanderie', 'entree'];
@@ -203,7 +204,7 @@ export function vQty() {
   const usedLots = [...new Set(L.map(x => x.P.lot))];
   let h = `<h2>Quantités et estimation</h2>
   <p class="lead">Les surfaces et quantités sont mesurées sur la maquette, pièce par pièce, et les ouvertures d'après leur état. Cochez les travaux prévus et dites qui les fait : vous-même (matériaux seulement) ou un artisan (matériaux et pose).</p>
-  <div class="qtot"><span>Estimation selon vos choix (TTC)</span><b>${e0(total)}</b></div>
+  ${supBox()}<div class="qtot"><span>${supRooms().length ? 'Estimation provisoire (TTC)' : 'Estimation selon vos choix (TTC)'}</span><b>${e0(total)}</b></div>
   <div class="qcmp"><span>Tout par des artisans <b>${e0(tPro)}</b></span><span>Tout moi-même <b>${e0(tMoi)}</b></span>${tPro > total + 1 ? `<span class="sv">Économie en faisant vous-même <b>${e0(tPro - total)}</b></span>` : ''}</div>
   <div class="qlots">${Object.entries(lots).sort((a, b) => b[1].tot - a[1].tot).map(([k, x]) => `<div><i style="background:${(LOTS[k] || LOTS.autre).c};width:${total ? Math.max(2, x.tot / total * 100) : 0}%"></i><span>${esc((LOTS[k] || LOTS.autre).n)}</span><b>${e0(x.tot)}</b></div>`).join('')}</div>
   <button class="b p w" data-qbud${ro}${total ? '' : ' disabled'}>Reporter dans le budget (une tâche par lot)</button>
@@ -217,7 +218,7 @@ export function vQty() {
     h += `<h3>${esc(l.n)}</h3>`;
     for (const r of rs) {
       const m = measure(r), my = L.filter(x => x.r === r), t = my.filter(x => x.on).reduce((a, x) => a + x.tot, 0);
-      h += `<details class="qroom" data-qr="${esc(r.id)}"${openQ.has(r.id) ? ' open' : ''}><summary><span>${esc(r.n || (TYPES[r.type] || {}).n || 'Pièce')}<small>${f2(m.sol)} m² · ${{ renover: 'à rénover', rafraichir: 'à rafraîchir', bon: 'bon état' }[r.cond] || ''}</small></span><b>${t ? e0(t) : '—'}</b></summary>
+      h += `<details class="qroom" data-qr="${esc(r.id)}"${openQ.has(r.id) ? ' open' : ''}><summary><span>${esc(r.n || (TYPES[r.type] || {}).n || 'Pièce')}<small>${f2(m.sol)} m² · ${{ renover: 'à rénover', rafraichir: 'à rafraîchir', bon: 'bon état' }[r.cond] || ''}${isSup(r) ? ' (supposé)' : ''}</small></span><b>${t ? e0(t) : '—'}</b></summary>
       <div class="qm"><span>Sol <b>${f2(m.sol)} m²</b></span><span>Murs <b>${f2(m.murs)} m²</b></span><span>Plafond <b>${f2(m.plaf)} m²</b></span><span>Plinthes <b>${f2(m.plint)} ml</b></span><span>Périmètre <b>${f2(m.per)} ml</b></span><span>Ouvertures <b>${m.portes + m.fen}</b></span></div>
       ${my.map(x => lineRow(x, ro)).join('')}</details>`;
     }
@@ -236,7 +237,7 @@ export function qtyBlock(r) {
   if (r.type === 'exterieur') return '';
   const m = measure(r), t = lines().filter(x => x.r && x.r.id === r.id && x.on).reduce((a, x) => a + x.tot, 0);
   return `<h3>Quantités</h3><div class="qm"><span>Sol <b>${f2(m.sol)} m²</b></span><span>Murs <b>${f2(m.murs)} m²</b></span><span>Plafond <b>${f2(m.plaf)} m²</b></span><span>Plinthes <b>${f2(m.plint)} ml</b></span></div>
-  <button class="b w" data-goqty>Estimation dans le budget${t ? ' : ' + eur(t) : ''}</button>`;
+  <button class="b w" data-goqty>Estimation dans le budget${t ? ' : ' + eur(t) + (isSup(r) ? ' (à confirmer)' : '') : ''}</button>`;
 }
 
 // ------------------------------------------------------------------ budget et export
@@ -279,7 +280,10 @@ export function init() {
     if (d.qcsv !== undefined) { csv(); return }
     if (d.qpxgo !== undefined) { const x = document.getElementById('qpx'); if (x) { x.open = true; openQ.add('#px'); x.scrollIntoView({ behavior: 'smooth', block: 'start' }) } return }
     if (S.ro) return;
-    if (d.qbud !== undefined) { toBudget(); return }
+    if (d.qbud !== undefined) {
+      const n = supRooms().length; if (!n) { toBudget(); return }
+      const q = document.getElementById('qsup'); q?.scrollIntoView({ block: 'center' }); q?.querySelector('[data-supok]')?.focus({ preventScroll: true });
+      toast(`${n > 1 ? `${n} pièces sont supposées` : '1 pièce est supposée'} à rénover ou à rafraîchir : confirmez-${n > 1 ? 'les' : 'la'}, puis reportez dans le budget`, false); return }
     const w = e.target.closest('[data-qwho],[data-qwdef],[data-qwlot]'); if (!w) return; const W = w.dataset, c = qcfg();
     if (W.qwdef) setCfg({ who: { ...c.who, def: W.qwdef } });
     else if (W.qwlot) { const lot = { ...c.who.lot, [W.qwlot]: W.qw }; if (W.qw === (c.who.def || 'pro')) delete lot[W.qwlot]; setCfg({ who: { ...c.who, lot } }) }

@@ -7,6 +7,8 @@ import { choose, mode, pref, ROLES, type Role } from './session';
 import { TYPES } from '../app/ref';
 import { loaderHtml } from '../app/loader';
 import type { HouseDocs, netOf as NetOf } from '../app/netsum';
+import type { watch as WatchOf } from './echeances';
+import { newsLines, sinceTxt, type News } from './nouveautes';
 
 type House = { id: string; name: string; role: Role };
 const esc = (s: unknown) =>
@@ -265,17 +267,24 @@ async function afterLogin(email: string) {
 }
 
 /** Maisons en ligne déjà ouvertes sur cet appareil, avec le compte et le rôle du moment. */
-type Opened = House & { email: string };
+type Opened = House & { email: string; vu?: string }; // vu : dernière fois que ce compte a eu la maison sous les yeux, ici
 const OPENED = 'mareno.ouvertes';
 function opened(): Record<string, Opened> {
   try { return JSON.parse(localStorage.getItem(OPENED) || '{}'); } catch { return {}; }
 }
 function remember(id: string, h: Opened | null) {
   const all = opened();
-  if (h) all[id] = { id: h.id, name: h.name, role: h.role, email: h.email };
+  if (h) all[id] = { id: h.id, name: h.name, role: h.role, email: h.email, vu: new Date().toISOString() };
   else delete all[id];
   localStorage.setItem(OPENED, JSON.stringify(all));
 }
+// En quittant la maison : ce que les autres font ensuite sera une nouveauté dans « Mes maisons » (audit passe 4, Q63).
+const seen = () => {
+  const k = mode?.kind === 'house' && opened()[mode.house];
+  if (k) remember(k.id, k);
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) seen(); });
+addEventListener('pagehide', seen);
 /** Maison ouverte depuis la copie de l'appareil : droits vérifiés dès que le réseau le permet. */
 async function confirmHouse(k: Opened) {
   for (let i = 0; ; i++) {
@@ -366,9 +375,9 @@ async function loginScreen(_view: 'login' = 'login', msg = '') {
     const { data, error } = await sb!.rpc('invite_info', { invite_code: pref.invite });
     const i = Array.isArray(data) ? data[0] : null;
     invite = i
-      ? `<p class="banner">Vous avez une invitation pour <b>« ${esc(i.house_name)} »</b>. Votre rôle : ${esc(ROLES[i.role as Role]?.n)}. ${esc(ROLES[i.role as Role]?.vous)} Connectez-vous pour l'ouvrir. Pas encore de compte ? Demandez à la personne qui vous invite de vous en faire ouvrir un.</p>`
+      ? `<p class="banner">Vous avez une invitation pour <b>« ${esc(i.house_name)} »</b>. Votre rôle : ${esc(ROLES[i.role as Role]?.n)}. ${esc(ROLES[i.role as Role]?.vous)} Connectez-vous pour l'ouvrir.</p>`
       // Sans compte ouvert, la base peut refuser de lire l'invitation : elle n'est pas perdue, la connexion la validera.
-      : error ? `<p class="banner"><b>Connectez-vous pour ouvrir la maison qu'on partage avec vous.</b> Pas encore de compte ? Demandez à la personne qui vous invite de vous en faire ouvrir un.</p>`
+      : error ? `<p class="banner"><b>Connectez-vous pour ouvrir la maison qu'on partage avec vous.</b></p>`
       : `<p class="banner">Ce lien d'invitation n'est plus valable : demandez-en un nouveau.</p>`;
     if (!i && !error) pref.invite = null;
   } else if (onlineParam()) {
@@ -385,6 +394,7 @@ async function loginScreen(_view: 'login' = 'login', msg = '') {
    <button class="b p w" type="submit">Se connecter</button>
   </form>
   <button class="glink" data-magic>Mot de passe oublié ?</button>
+  ${pref.invite ? `<div class="gask"><b>Pas encore de compte ?</b><p class="note">Indiquez votre e-mail ci-dessus, sans mot de passe, puis demandez votre compte.</p><button class="b w" data-ask>Demander mon compte</button></div>` : ''}
   <p class="gswitch">Ma Réno est en accès anticipé : les comptes sont ouverts sur invitation.</p>
   <div class="gsep"><span>ou</span></div>
   <button class="b w" data-local>Continuer sans compte</button>
@@ -410,6 +420,21 @@ async function loginScreen(_view: 'login' = 'login', msg = '') {
     if (error) return say(authError(error));
     afterLogin(email);
   };
+  root!.querySelector<HTMLButtonElement>('[data-ask]')?.addEventListener('click', async (e) => {
+    const { email } = val();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      say(email ? 'Adresse e-mail invalide.' : 'Indiquez votre e-mail, puis demandez votre compte.');
+      return (form.email as HTMLInputElement).focus();
+    }
+    const btn = e.currentTarget as HTMLButtonElement;
+    busy(btn, true);
+    say('');
+    const { status, data: r } = await apiShare({ invite: pref.invite, email });
+    busy(btn, false);
+    if (r.code === 'asked') return askedScreen(email, r.mail === 'sent', !!r.kept);
+    say(status === 0 ? 'Pas de connexion internet.' : r.code === 'expired' ? "Ce lien d'invitation n'est plus valable : demandez-en un nouveau à la personne qui vous invite."
+      : r.code === 'email' ? 'Adresse e-mail invalide.' : "Votre demande n'a pas pu partir. Réessayez plus tard, ou prévenez la personne qui vous invite.");
+  });
   $('[data-magic]').onclick = async () => {
     const { email } = val();
     if (!email) {
@@ -424,6 +449,17 @@ async function loginScreen(_view: 'login' = 'login', msg = '') {
     if (error) return say(authError(error));
     mailScreen(email, 'choisir un nouveau mot de passe');
   };
+}
+
+/** Compte demandé depuis un lien d'invitation (audit passe 4, Q41). `kept` : l'invitation s'activera toute seule. */
+function askedScreen(email: string, sent: boolean, kept: boolean) {
+  show(`<div class="glogo">${logo}<span>Ma Réno</span></div>
+  <h1>${sent ? 'Demande envoyée' : kept ? 'Invitation gardée' : 'Demande non envoyée'}</h1>
+  <p class="lead">${sent ? `Dès que votre compte est ouvert, vous recevez un e-mail à <b>${esc(email)}</b> pour choisir votre mot de passe. ${kept ? 'La maison y sera déjà.' : "Ouvrez ensuite à nouveau votre lien d'invitation."}`
+    : `L'administrateur de Ma Réno n'a pas pu être prévenu. Dites à la personne qui vous invite que <b>${esc(email)}</b> attend un compte.${kept ? ' Une fois le compte ouvert, la maison y sera déjà.' : ''}`}</p>
+  <p class="note">Vous avez déjà un compte avec cette adresse ? Connectez-vous : la maison s'ouvrira.</p>
+  <button class="b w" data-back>Retour à la connexion</button>`);
+  $('[data-back]').onclick = () => loginScreen();
 }
 
 function mailScreen(email: string, what: string) {
@@ -444,7 +480,10 @@ sb?.auth.onAuthStateChange((ev, s) => {
 
 // ------------------------------------------------------------------ maisons
 // ------------------------------------------------------------------ accueil : mes maisons
-type Summary = House & {
+export type Next = { k: 'task' | 'pay'; t: string | null; n?: string; m?: number; d: string };
+/** Retards et prochaine échéance (audit passe 4, Q44) ; absents tant que la migration 0010 n'est pas exécutée. */
+export type Watch = { late_pays?: number; late_amount?: number; late_tasks?: number; next?: Next | null };
+type Summary = House & Watch & {
   created_at: string; updated_at: string; owner_email: string | null; members: number; levels: number;
   rooms: number; area: number; tasks: number; tasks_done: number; tasks_doing: number; budget: number; spent: number;
   plan: ThumbItem[];
@@ -488,7 +527,7 @@ function thumb(plan: Summary['plan']) {
 }
 
 /** Résumé de la maison dessinée sans compte, lu sur l'appareil. */
-function localSummary(id: string, local: [string, Record<string, any>][], netOf: typeof NetOf): Summary | null {
+function localSummary(id: string, local: [string, Record<string, any>][], netOf: typeof NetOf, watch: typeof WatchOf): Summary | null {
   if (!local.length) return null;
   const get = (c: string) => local.filter(([k]) => k.startsWith(`house/${id}/${c}/`)).map(([, v]) => v);
   const byId = (c: string) => Object.fromEntries(local.filter(([k]) => k.startsWith(`house/${id}/${c}/`)).map(([k, v]) => { const d = k.split('/')[3]; return [d, { ...v, id: d }]; }));
@@ -498,6 +537,7 @@ function localSummary(id: string, local: [string, Record<string, any>][], netOf:
     id, name: get('meta')[0]?.name || 'Ma maison', role: 'proprietaire', created_at: '', updated_at: '', owner_email: null,
     members: 1, levels: lv.length, rooms: real.length, area: netOf({ levels: byId('levels'), rooms: byId('rooms'), walls: byId('walls') }),
     tasks: tasks.length, tasks_done: tasks.filter((t) => t.st === 'done').length, tasks_doing: tasks.filter((t) => t.st === 'doing').length,
+    ...watch(tasks),
     budget: tasks.reduce((a, t) => a + (+t.b || 0), 0), spent: tasks.reduce((a, t) => a + (+t.s || 0), 0),
     plan: [
       ...rooms.filter((r) => g && r.lvl === g.id).map((r): ThumbItem => [+r.x || 0, +r.y || 0, +r.w || 0, +r.d || 0, r.type, Array.isArray(r.poly) ? r.poly : null]),
@@ -537,6 +577,24 @@ async function netAreas(ids: string[]) {
   const { netOf } = await import('../app/netsum');
   return new Map([...by].map(([id, d]) => [id, netOf(d)]));
 }
+const jour = (d: string) => { const [y, m, j] = d.split('-').map(Number); return new Date(y, m - 1, j).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', ...(y === new Date().getFullYear() ? {} : { year: 'numeric' }) }).replace(/^1 /, '1er ').replace(/ /g, '\u00a0'); };
+/** Retards et prochaine échéance d'une maison, écrits en toutes lettres (audit passe 4, Q44). */
+function watchHtml(h: Watch) {
+  const late = [h.late_tasks ? `${plural(h.late_tasks, 'tâche')} en retard` : '', h.late_pays ? `${plural(h.late_pays, 'paiement')} en retard (${eur(+h.late_amount!)})` : ''].filter(Boolean).join(' · ');
+  const x = h.next, what = x && (x.k === 'pay' ? `${x.n || 'Paiement'}${x.t ? `, ${x.t}` : ''} (${eur(+x.m!)})` : `début de « ${x.t || 'Tâche'} »`);
+  return (late ? `<p class="hfacts hlate" data-late>${late}</p>` : '') + (x ? `<p class="hfacts" data-next>Prochain : ${esc(what)}, le\u00a0${jour(x.d)}</p>` : '');
+}
+/** Ordre « À surveiller d'abord » : le plus de retards, puis la somme due, puis l'échéance la plus proche. */
+function byWatch(a: Watch, b: Watch) {
+  const n = (w: Watch) => (w.late_pays ?? 0) + (w.late_tasks ?? 0);
+  return n(b) - n(a) || (+b.late_amount! || 0) - (+a.late_amount! || 0) || (a.next?.d ?? '9999').localeCompare(b.next?.d ?? '9999');
+}
+/** Ce que les autres ont changé depuis une date ; rien tant que la migration 0010 n'est pas exécutée. */
+async function news(house: string, since: string, max?: number) {
+  const { data, error } = await sb!.rpc('house_news', { h: house, since });
+  return error ? [] : newsLines((data ?? []) as News[], max);
+}
+const SORT = 'mareno.tri';
 function card(h: Summary, signedIn = true, main = false) {
   const own = h.role === 'proprietaire', dev = isLocalId(h.id);
   const done = h.tasks ? (h.tasks_done / h.tasks) * 100 : 0, doing = h.tasks ? (h.tasks_doing / h.tasks) * 100 : 0;
@@ -549,6 +607,7 @@ function card(h: Summary, signedIn = true, main = false) {
     <p class="hfacts">${facts}</p>
     ${h.tasks ? `<div class="hprog" role="img" aria-label="${h.tasks_done} tâches terminées sur ${h.tasks}"><span style="width:${done}%"></span><span class="doing" style="width:${doing}%"></span></div>
     <p class="hfacts">${plural(h.tasks_done, 'tâche')} terminée${h.tasks_done > 1 ? 's' : ''} sur ${h.tasks}${h.budget ? ` · ${eur(h.budget)} prévus` : ''}${h.spent ? `, ${eur(h.spent)} dépensés` : ''}</p>` : '<p class="hfacts">Pas encore de travaux planifiés</p>'}
+    ${watchHtml(h)}<p class="hfacts hnews" data-news hidden></p>
     <p class="hgo"><button class="b s${main ? ' p' : ''}" data-open>${!main || h.role !== 'proprietaire' ? 'Ouvrir' : h.rooms ? 'Continuer' : 'Commencer le plan'}</button></p>
     <p class="hfoot">${dev ? `<span class="hrole">Sur cet appareil</span> sans sauvegarde en ligne ni partage${localAt(h.id) ? ' · ouverte ' + ago(localAt(h.id)) : ''}` : `${own ? '' : `<span class="hrole">${ROLES[h.role].n}</span>${h.owner_email ? ` chez ${esc(h.owner_email)} · ` : ' · '}`}${h.members > 1 ? plural(h.members, 'membre') + ' · ' : ''}modifiée ${ago(h.updated_at)}`}</p>
    </div>
@@ -585,6 +644,7 @@ async function homeScreen(email: string | null, msg = '') {
   // Un seul bouton principal : la maison la plus récemment modifiée ou ouverte (audit passe 2, N16)
   const when = (h: Summary) => Date.parse(isLocalId(h.id) ? localAt(h.id) : h.updated_at) || 0;
   const top = (n ? [...mine, ...devs] : [...shared]).sort((a, b) => when(b) - when(a))[0]?.id;
+  const all = [...mine, ...devs, ...shared], sortable = all.length > 1 && all.every((h) => h.late_pays !== undefined);
   const cards = mine.map((h) => card(h, true, h.id === top)).join('') + devs.map((d) => card(d, !!email, d.id === top)).join('')
     + shared.map((h) => card(h, true, h.id === top)).join(''); // avant « Nouvelle maison » (audit passe 4, Q64)
   show(`<header class="hbar"><div class="glogo">${logo}<span>Ma Réno</span></div>
@@ -593,6 +653,7 @@ async function homeScreen(email: string | null, msg = '') {
    <h1>Mes maisons</h1>
    <p class="lead">${n || shared.length ? `${n ? `${plural(n, 'maison')} à vous${shared.length ? `, ${shared.length} partagée${shared.length > 1 ? 's' : ''} avec vous` : ''}` : `${plural(shared.length, 'maison')} partagée${shared.length > 1 ? 's' : ''} avec vous`}.` : 'Créez votre première maison pour commencer.'}</p>
    <p class="gmsg" role="alert" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
+   ${sortable ? `<div class="hsort" role="group" aria-label="Ordre des maisons"><button class="ufb" data-hsort="">${n && shared.length ? 'Mes maisons d\'abord' : 'Ordre habituel'}</button><button class="ufb" data-hsort="surveiller">À surveiller d'abord</button></div>` : ''}
    <div class="hgrid">
     ${cards}
     <article class="hnew"><div class="hnewi" aria-hidden="true">+</div><b>Nouvelle maison</b><small>Un nom, puis votre première pièce : environ 2 minutes. Le plan, les travaux et le budget suivent.</small><button class="b${n || !shared.length ? ' p' : ''}" data-new>Créer une maison</button></article>
@@ -611,6 +672,23 @@ async function homeScreen(email: string | null, msg = '') {
     const a = A.get(el.closest<HTMLElement>('.hcard')!.dataset.id!);
     if (a) el.outerHTML = areaHtml(a, true);
   })).catch(() => {}); // sans réseau : la surface approchée reste
+  for (const h of list) {
+    const k = opened()[h.id];
+    if (k?.vu && k.email === email) news(h.id, k.vu, 2).then((l) => {
+      const el = l.length ? root?.querySelector<HTMLElement>(`.hcard[data-id="${CSS.escape(h.id)}"] [data-news]`) : null;
+      if (el) { el.textContent = `${sinceTxt(k.vu!)} : ${l.join('. ')}.`; el.hidden = false; }
+    }).catch(() => {});
+  }
+  if (sortable) {
+    const btns = [...root!.querySelectorAll<HTMLElement>('[data-hsort]')], grid = $('.hgrid'), end = $('.hnew');
+    const sort = (k: string) => {
+      const order = k ? [...all].sort(byWatch) : all;
+      for (const h of order) grid.insertBefore(root!.querySelector(`.hcard[data-id="${CSS.escape(h.id)}"]`)!, end);
+      btns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.hsort === k)));
+    };
+    btns.forEach((b) => (b.onclick = () => { localStorage.setItem(SORT, b.dataset.hsort!); sort(b.dataset.hsort!); }));
+    sort(localStorage.getItem(SORT) === 'surveiller' ? 'surveiller' : '');
+  }
   list = [...list, ...devs];
 
   root!.querySelector<HTMLElement>('[data-out]')?.addEventListener('click', signOut);
@@ -699,8 +777,8 @@ async function localHouses(): Promise<Summary[]> {
     by.get(id)!.push(e);
   }
   if (!by.size) return [];
-  const { netOf } = await import('../app/netsum');
-  return [...by].map(([id, rows]) => localSummary(id, rows, netOf)!).filter(Boolean)
+  const [{ netOf }, { watch }] = await Promise.all([import('../app/netsum'), import('./echeances')]);
+  return [...by].map(([id, rows]) => localSummary(id, rows, netOf, watch)!).filter(Boolean)
     .sort((a, b) => (a.id === 'local' ? -1 : b.id === 'local' ? 1 : a.name.localeCompare(b.name, 'fr')));
 }
 
@@ -800,8 +878,10 @@ async function importLocal(house: string, local: [string, Record<string, unknown
     return { house_id: house, coll, id, data: coll === 'meta' ? { ...data, name } : data, deleted: false };
   });
   if (!rows.some((r) => r.coll === 'meta')) rows.push({ house_id: house, coll: 'meta', id: 'house', data: { name }, deleted: false });
+  // Fichiers cités par une adresse (« /_blob/… », plan importé) ou par leur seul identifiant (photos, devis, factures) :
+  // tout texte qui a la forme d'un identifiant est cherché parmi les fichiers de l'appareil.
   const blobs = new Set<string>();
-  for (const r of rows) for (const m of JSON.stringify(r.data).matchAll(/\/_blob\/([\w-]+)/g)) blobs.add(m[1]);
+  for (const r of rows) for (const m of JSON.stringify(r.data).matchAll(/\/_blob\/([\w-]+)|"([\w-]{6,80})"/g)) blobs.add(m[1] ?? m[2]);
   for (const id of blobs) {
     const b = await idb.get<Blob>('blobs', id);
     if (!b) continue;
@@ -829,6 +909,15 @@ async function apiInvite(method: 'GET' | 'POST', body?: unknown, query = '') {
   try {
     const r = await fetch('/api/invite' + query, { method, headers: { authorization: 'Bearer ' + token, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
     return { status: r.status, data: await r.json().catch(() => ({})) };
+  } catch {
+    return { status: 0, data: {} as any };
+  }
+}
+/** Fonction serveur du partage. Statut 0 : pas de réseau. */
+async function apiShare(body: unknown, token?: string) {
+  try {
+    const r = await fetch('/api/share', { method: 'POST', headers: { ...(token ? { authorization: 'Bearer ' + token } : {}), 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    return { status: r.status, data: await r.json().catch(() => ({})) as any };
   } catch {
     return { status: 0, data: {} as any };
   }
@@ -1014,11 +1103,16 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
    <button class="glink" data-inv>Préférez envoyer vous-même un lien (SMS, messagerie) ?</button>
    <div id="g-link"></div>` : ''}
   <h2>Membres</h2><ul class="glist mem" id="g-mem"><li class="note">Chargement…</li></ul>
+  <div id="g-news"></div>
   <p class="gmsg" role="alert" hidden></p>
   ${foot ? `<p class="note">${foot}</p>` : ''}`, { closable: true });
   $('[data-close]').onclick = onClose;
   onEsc = onClose;
   members(m.house, m.role);
+  const box = $('#g-news');
+  news(m.house, new Date(Date.now() - 7 * 864e5).toISOString(), 6).then((l) => {
+    if (l.length) box.innerHTML = `<h2>Changements des autres membres, ces 7 derniers jours</h2><ul class="gnews">${l.map((x) => `<li>${esc(x)}.</li>`).join('')}</ul>`;
+  }).catch(() => {});
   const mf = root!.querySelector<HTMLFormElement>('.gmail');
   if (mf) mf.onsubmit = async (e) => {
     e.preventDefault();
@@ -1028,12 +1122,18 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
     const btn = $<HTMLButtonElement>('[data-send]');
     btn.disabled = true; btn.classList.add('wait'); tell('');
     const token = (await sb!.auth.getSession()).data.session?.access_token;
-    let st = 0, r: any = {};
-    try {
-      const res = await fetch('/api/share', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ house: m.house, email, role }) });
-      st = res.status; r = await res.json().catch(() => ({}));
-    } catch { /* hors ligne */ }
+    const { status: st, data: r } = await apiShare({ house: m.house, email, role, ask: true }, token);
     btn.disabled = false; btn.classList.remove('wait');
+    if (r.code === 'asked') {
+      // Adresse sans compte : l'invitation est gardée et le compte demandé, sans second partage (audit passe 4, Q41)
+      const sent = r.mail === 'sent';
+      if (r.kept) { inp.value = ''; members(m.house, m.role); }
+      return tell(r.kept
+        ? `Invitation gardée : ${email} n'a pas encore de compte. ${sent ? "L'administrateur de Ma Réno est prévenu. Dès que le compte est ouvert, la maison s'y ajoute toute seule : vous n'avez rien à refaire."
+          : "L'administrateur de Ma Réno n'a pas pu être prévenu : contactez-le directement. Dès que le compte est ouvert, la maison s'y ajoute toute seule."}`
+        : sent ? `Demande envoyée à l'administrateur : ${email} n'a pas encore de compte. Dès que ce compte existe, partagez à nouveau : la maison s'ajoutera à son compte.`
+        : `${email} n'a pas encore de compte, et la demande n'a pas pu partir. Contactez l'administrateur de Ma Réno directement.`, sent);
+    }
     if (st === 200) {
       inp.value = '';
       members(m.house, m.role);
@@ -1045,22 +1145,7 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
         : ` (L'e-mail « Rejoindre la maison » n'a pas pu partir${r.mail_error ? ' : ' + r.mail_error : ''}.)`;
       return tell(base + mail, r.mail === 'sent');
     }
-    if (r.code === 'noaccount') {
-      // Adresse sans compte (audit passe 3, P8) : on peut demander le compte à l'administrateur, en un clic.
-      tell(`${email} n'a pas encore de compte. Ma Réno est en accès anticipé : c'est l'administrateur qui ouvre les comptes.`);
-      const ask = document.createElement('button'); ask.type = 'button'; ask.className = 'b s'; ask.style.marginTop = '8px'; ask.textContent = 'Demander un compte pour cette adresse';
-      out.append(document.createElement('br'), ask);
-      ask.onclick = async () => {
-        ask.disabled = true;
-        let q: any = {};
-        try { q = await (await fetch('/api/share', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ house: m.house, email, role, ask: true }) })).json(); } catch { /* hors ligne */ }
-        tell(q.code === 'asked' && q.mail === 'sent' ? `Demande envoyée à l'administrateur. Dès que le compte de ${email} existe, partagez à nouveau : la maison s'ajoutera à son compte.`
-          : q.code === 'asked' ? "La demande n'a pas pu partir (envoi d'e-mails non configuré). Contactez l'administrateur de Ma Réno directement."
-          : 'La demande a échoué. Réessayez dans un instant.', q.code === 'asked' && q.mail === 'sent');
-      };
-      return;
-    }
-    tell({ email: 'Adresse e-mail invalide.', self: "C'est votre propre adresse.", member: `${email} fait déjà partie de cette maison${r.role ? ` (${ROLES[r.role as Role]?.n.toLowerCase()})` : ''}.`, role: 'Seul le propriétaire peut nommer un co-propriétaire.', rate: "Trop d'e-mails envoyés : réessayez dans une heure.", noaccount: `${email} n'a pas encore de compte. Ma Réno est en accès anticipé : les comptes sont ouverts sur invitation. Demandez-lui un compte pour cette adresse.`, forbidden: 'Seuls le propriétaire et les co-propriétaires peuvent partager cette maison.' }[r.code as string]
+    tell({ email: 'Adresse e-mail invalide.', self: "C'est votre propre adresse.", member: `${email} fait déjà partie de cette maison${r.role ? ` (${ROLES[r.role as Role]?.n.toLowerCase()})` : ''}.`, role: 'Seul le propriétaire peut nommer un co-propriétaire.', rate: "Trop d'e-mails envoyés : réessayez dans une heure.", forbidden: 'Seuls le propriétaire et les co-propriétaires peuvent partager cette maison.' }[r.code as string]
       ?? (st === 0 ? 'Pas de connexion internet.' : (console.warn('partage', r.message), 'Le partage a échoué. Réessayez dans un instant.')));
   };
   root!.querySelector<HTMLElement>('[data-inv]')?.addEventListener('click', async () => {
@@ -1068,7 +1153,7 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
     const { data, error } = await sb!.from('invites').insert({ house_id: m.house, role }).select('code').single();
     if (error || !data) return say("Le lien n'a pas pu être créé.");
     const url = `${location.origin}${location.pathname}?invite=${data.code}`;
-    $('#g-link').innerHTML = `<p class="note">Lien valable 14 jours. La personne aura le rôle « ${ROLES[role as Role].n} ». Envoyez-le à la personne : elle se connecte, et la maison s'ajoute à son compte. Elle doit déjà avoir un compte Ma Réno.</p>
+    $('#g-link').innerHTML = `<p class="note">Lien valable 14 jours. La personne aura le rôle « ${ROLES[role as Role].n} ». Envoyez-le à la personne : elle se connecte, et la maison s'ajoute à son compte. Sans compte, elle peut en demander un depuis ce lien.</p>
      <div class="ginv"><input class="f" readonly value="${esc(url)}" aria-label="Lien d'invitation"><button class="b s" data-copy>${'share' in navigator ? 'Partager' : 'Copier'}</button></div>`;
     $('[data-copy]').onclick = async () => {
       if (typeof navigator.share === 'function') {
@@ -1089,13 +1174,24 @@ async function members(house: string, myRole: Role) {
     ul.innerHTML = '<li class="note">Liste indisponible.</li>';
     return;
   }
+  // Invitations en attente d'un compte ; la table manque tant que la migration 0009 n'est pas exécutée.
+  const { data: wait } = myRole === 'proprietaire' || myRole === 'coproprietaire'
+    ? await sb!.from('pending_members').select('email,role').eq('house_id', house).gt('expires_at', new Date().toISOString()).order('created_at') : { data: null };
   const me = (await sb!.auth.getUser()).data.user?.id;
   const owner = myRole === 'proprietaire';
   ul.innerHTML = (data ?? []).map((u: any) => `<li><div><b>${esc(u.email || 'Membre')}${u.user_id === me ? ' (vous)' : ''}</b>
    ${owner && u.user_id !== me
      ? `<select class="f" data-mrole="${esc(u.user_id)}" aria-label="Rôle">${(Object.keys(ROLES) as Role[]).map((r) => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${ROLES[r].n}</option>`).join('')}</select>`
      : `<span>${ROLES[u.role as Role]?.n ?? u.role}</span>`}</div>
-   ${owner && u.user_id !== me ? `<button class="glink" data-mdel="${esc(u.user_id)}">Retirer</button>` : ''}</li>`).join('');
+   ${owner && u.user_id !== me ? `<button class="glink" data-mdel="${esc(u.user_id)}">Retirer</button>` : ''}</li>`).join('')
+    + (wait ?? []).map((p: any) => `<li><div><b>${esc(p.email)}</b><span>${ROLES[p.role as Role]?.n} · en attente de son compte</span></div><button class="glink" data-pdel="${esc(p.email)}" aria-label="Annuler l'invitation de ${esc(p.email)}">Annuler</button></li>`).join('');
+  ul.querySelectorAll<HTMLButtonElement>('[data-pdel]').forEach((b) => (b.onclick = async () => {
+    b.disabled = true;
+    const { error } = await sb!.from('pending_members').delete().eq('house_id', house).eq('email', b.dataset.pdel!);
+    if (error) { b.disabled = false; return say("L'invitation n'a pas pu être annulée."); }
+    say(`Invitation de ${b.dataset.pdel} annulée.`, true);
+    members(house, myRole);
+  }));
   ul.querySelectorAll<HTMLSelectElement>('[data-mrole]').forEach((s) => (s.onfocus = () => { s.dataset.was = s.value }, s.onchange = async () => {
     // Retirer des droits se confirme (audit passe 2, N11)
     const rank: Record<string, number> = { proprietaire: 3, coproprietaire: 2, artisan: 1, lecteur: 0 }, was = s.dataset.was || s.value;

@@ -1,11 +1,11 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
+import { blocLiens, blocSuite } from './decalage';
 import { mode } from '../account/session';
 import { facBlock } from './facade';
 import { vRoofEd } from './roofui';
-import { vDossier } from './dossier';
+import { prechargerDossier, vDossier, vPrint } from './dossier-vue';
 import { vBoard, vWfCfg, tickets, isDone, stepOf, steps, typeOf } from './wf';
-import { vPrint } from './print';
 import { vSite } from './site';
 import { qtyBlock, vQty } from './qty';
 import { budgetBlocks, restNote, retained, taskBlocks } from './pay';
@@ -24,7 +24,8 @@ import { vCalque } from './calque';
 import { area, roomInfo, roomState, span } from './derive';
 import { vCirc, vDev, vElec, vMat, vTab } from './elec';
 import { scrub } from './frise';
-import { OK, opSummary, roomOpens, vOpen } from './openings';
+import { OK, opSummary, roomOpens, vOpen, wallSide as wallOf } from './openings';
+import { wallChoices } from './kbroom';
 import { structName } from './struct';
 import { drawPlan } from './plan';
 import { DC, NET, PL, vPMat, vPdev, vPlomb } from './plomb';
@@ -47,6 +48,7 @@ import { vAnnot } from './guides';
 import { multiBar, vMulti } from './select';
 import { vItem } from './items';
 import { mergeable } from './rooms';
+import { isSup } from './suppose';
 import { drafts, mark, refocus } from './focus';
 import { depButton, depForm } from './depense';
 import { lateTxt } from './etat';
@@ -150,6 +152,10 @@ function surfHome(){const H=houseSurf();if(!H.net)return'';
 export const RPLAN=[['rien','Rien','Elle reste telle quelle'],['rafraichir','Rafraîchir','Peinture, sols'],['renover','Rénover','Gros travaux'],['neuf','Créer','Extension, nouvelle pièce'],['demol','Démolir','Elle disparaît']];
 export const planOf=r=>r.ph==='neuf'?'neuf':r.ph==='demol'?'demol':r.cond==='bon'?'rien':r.cond==='rafraichir'?'rafraichir':'renover';
 export const planSet=k=>k==='neuf'||k==='demol'?{ph:k}:{ph:'garde',cond:k==='rien'?'bon':k};
+/** Portes et fenêtres de la pièce : à choisir sans souris, ou à ajouter par leurs cotes (audit passe 4, Q24). */
+function roomOpenList(r){if(r.type==='exterieur')return'';const L=roomOpens(r),W=wallChoices(r);
+ const mur=o=>{const s=wallOf(o,r);return s?(W.find(w=>w.dir===s.dir&&w.line===s.line&&w.a0===s.a0)?.n||'').split(' (')[0]:''};
+ return`<h3 class="roph">Portes et fenêtres</h3>${L.length?`<div class="rops">${L.map(o=>`<button data-chk="open:${esc(o.id)}"><b>${esc((OK[o.kind]||OK.porte).n)}</b> <small>${[mur(o),mm(+o.w||.8)].filter(Boolean).join(' · ')}</small></button>`).join('')}</div>`:'<p class="note" style="margin:4px 0 0">Aucune pour l\'instant.</p>'}${S.ro||S.phone?'':'<div class="row2" style="margin-top:8px"><button class="b s" data-kbpose="door">Porte par dimensions</button><button class="b s" data-kbpose="win">Fenêtre par dimensions</button></div>'}`}
 export function vRoomPlan(r){const pv=planOf(r);
  return`${back('Plan')}<p class="kick">${esc(lvlName(r.lvl))} · ${m2(area(r))}${tip('murs')}${inDim(r)?` · ${inDim(r)} entre murs`:''}</p>
  <input class="tt" id="r-n" data-rf="n" value="${esc(r.n)}" aria-label="Nom de la pièce">
@@ -158,9 +164,11 @@ export function vRoomPlan(r){const pv=planOf(r);
  ${isPoly(r)?`<p class="note" style="margin:14px 0 0">Pièce de forme libre (${m2(area(r))}). Faites-la glisser pour la déplacer.</p><button class="b s" style="margin-top:8px" data-rrect="${esc(r.id)}">Redevenir un rectangle</button>`:`
  <div class="dimr"><label>Largeur${uin(`min="${toU(.5)}" data-rf="w" aria-label="Largeur"`,toU(r.w))}</label><span class="dimx" aria-hidden="true">×</span><label>Profondeur${uin(`min="${toU(.5)}" data-rf="d" aria-label="Profondeur"`,toU(r.d))}</label><span class="dimeq">= <b>${m2(area(r))}</b></span></div>`}
  <h3 class="rplh">Que prévoyez-vous dans cette pièce ?</h3>
- <div class="rplan" role="group" aria-label="Que prévoyez-vous dans cette pièce ?">${RPLAN.map(([k,t,d])=>`<button data-rplan="${k}" aria-pressed="${pv===k}"${S.ro?' disabled':''}><b>${t}</b><small>${d}</small></button>`).join('')}</div>
+ <div class="rplan" role="group" aria-label="Que prévoyez-vous dans cette pièce ?">${RPLAN.map(([k,t,d])=>`<button data-rplan="${k}" aria-pressed="${pv===k&&!isSup(r)}"${S.ro?' disabled':''}><b>${t}${pv===k&&isSup(r)?' <em class="supt">supposé</em>':''}</b><small>${d}</small></button>`).join('')}</div>
+ ${isSup(r)?`<p class="note supn">Pas encore de réponse. En attendant, l'estimation suppose « ${RPLAN.find(x=>x[0]===pv)[1]} » : touchez votre choix, ou celui-ci pour le confirmer.</p>`:''}
  <p class="note" style="margin:6px 0 0">Sert au budget, au planning et au dossier de mairie. « Créer » et « Démolir » se voient en mode Après travaux.</p>
  <div class="row2" style="margin-top:14px">${S.ro?'':'<button class="b s" data-picktool="door" aria-label="Ajouter une porte ou une fenêtre">+ Porte ou fenêtre</button>'}<button class="b s" data-go="maison">Voir en 3D</button></div>
+ ${roomOpenList(r)}
  ${(r.meas||[]).length?`<h3 style="font-size:16px">Mesures relevées sur le chantier</h3><ul class="mhist">${r.meas.map(m=>`<li>${m.k==='w'?'Largeur':'Profondeur'} : ${(+m.plan).toFixed(2).replace('.',',')} → <b>${(+m.v).toFixed(2).replace('.',',')} m</b> <em>· ${m.st==='ok'?'appliquée':m.st==='ign'?'ignorée':'à revoir'} · ${new Date(m.at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}${m.by?' · '+esc(m.by):''}</em></li>`).join('')}</ul>`:''}
  <details class="add rmore"${S.rmore?' open':''}><summary>Plus de détails (position, hauteur, surfaces, quantités…)</summary>
  <details class="dpos"><summary>Position précise sur le plan</summary><p class="note" style="margin:6px 0 0">Distance du coin haut-gauche de la pièce à l'origine du plan. Le plus simple reste de la faire glisser sur le plan.</p>
@@ -170,7 +178,6 @@ export function vRoomPlan(r){const pv=planOf(r);
  ${r.type!=='exterieur'?finBlock(r):''}
  <div class="fg"><label class="full">Sol actuel<input class="f" data-rf="floor" value="${esc(r.floor||'')}" placeholder="Parquet, carrelage, moquette…"></label>
  <label class="full">Notes<textarea class="f" data-rf="notes" placeholder="Fissures, humidité, ce qu'il faut garder…">${esc(r.notes||'')}</textarea></label></div>
- <p class="note" style="margin:14px 0 0">${roomOpens(r).length?'Ouvertures : '+esc(opSummary(roomOpens(r))):'Aucune porte ni fenêtre : utilisez les outils Porte et Fenêtre.'}</p>
  ${S.ro?'':(()=>{const M=mergeable(r);return M.length?`<p class="note" style="margin:16px 0 0;font-weight:600;color:var(--ink)">Fusionner avec une pièce voisine</p><p class="note" style="margin:2px 0 0">Les deux ne font plus qu'une, quelle que soit la forme ; « ${esc(r.n)} » garde son nom.</p><div class="mrg">${M.map(o=>`<button class="b s" data-rmerge="${esc(o.id)}">${esc(o.n||'Pièce')}</button>`).join('')}</div>`:''})()}
  <p class="note" style="margin:16px 0 0;font-weight:600;color:var(--ink)">Accoler une nouvelle pièce</p>
  <div class="adj"><button class="b s" data-adj="w" aria-label="Accoler à gauche">←</button><button class="b s" data-adj="n" aria-label="Accoler au-dessus">↑</button><button class="b s" data-adj="s" aria-label="Accoler en dessous">↓</button><button class="b s" data-adj="e" aria-label="Accoler à droite">→</button></div>
@@ -206,7 +213,7 @@ export function vRoom3(r){const i=roomInfo(r.id),ts=tasks().filter(t=>(t.rooms||
  return`${back('Toute la maison')}<p class="kick">${esc(lvlName(r.lvl))} · ${esc((TYPES[r.type]||TYPES.autre).n)}</p><h2>${esc(r.n)}</h2>
  <p class="lead">${esc(roomState(r))}${i.n?` · ${dn} sur ${pl(i.n,'tâche')} ${dn>1?'terminées':'terminée'}`:''}</p>
  ${i.n?`<div class="prog"><i style="width:${i.p*100}%"></i></div>`:''}
- <div class="facts"><div>Surface${tip('murs')}<b>${m2(area(r))}</b></div><div>Dimensions<b>${isPoly(r)?'Forme libre':inDim(r)?`${inDim(r)}`:`${fmtN(r.w)} × ${mm(r.d)}`}</b>${inDim(r)?`<small>entre murs · tracée ${fmtN(r.w)} × ${mm(r.d)}</small>`:''}</div><div>Hauteur sous plafond<b>${mm(+C.levels[r.lvl]?.h||2.5)}</b></div>${i.n?`<div>Prévu<b>${esc((RPLAN.find(x=>x[0]===planOf(r))||[0,'—'])[1])}</b></div>`:''}${roomOpens(r).length?`<div style="grid-column:1/-1">Portes et fenêtres<b>${esc(opSummary(roomOpens(r)))}</b></div>`:''}${r.floor?`<div>Sol actuel<b>${esc(r.floor)}</b></div>`:''}</div>
+ <div class="facts"><div>Surface${tip('murs')}<b>${m2(area(r))}</b></div><div>Dimensions<b>${isPoly(r)?'Forme libre':inDim(r)?`${inDim(r)}`:`${fmtN(r.w)} × ${mm(r.d)}`}</b>${inDim(r)?`<small>entre murs · tracée ${fmtN(r.w)} × ${mm(r.d)}</small>`:''}</div><div>Hauteur sous plafond<b>${mm(+C.levels[r.lvl]?.h||2.5)}</b></div>${i.n?`<div>Prévu<b>${esc((RPLAN.find(x=>x[0]===planOf(r))||[0,'—'])[1])}${isSup(r)?' (supposé)':''}</b></div>`:''}${roomOpens(r).length?`<div style="grid-column:1/-1">Portes et fenêtres<b>${esc(opSummary(roomOpens(r)))}</b></div>`:''}${r.floor?`<div>Sol actuel<b>${esc(r.floor)}</b></div>`:''}</div>
  ${r.notes?`<p style="margin:12px 0 0">${esc(r.notes)}</p>`:''}
  <h3>Travaux</h3>${ts.map(t=>row(t)).join('')||'<p class="note">Aucune tâche pour cette pièce.</p>'}
  <div class="row2"><button class="b p" data-new="${esc(r.id)}" aria-label="Ajouter une tâche dans cette pièce">Ajouter une tâche</button><button class="b" data-editplan="${esc(r.id)}">Modifier sur le plan</button></div>
@@ -226,6 +233,7 @@ export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.f
 ${(t.pay||[]).length?'':`  <label>Déjà payé (€)<input class="f" type="number" data-f="s" min="0" step="any" value="${esc(t.s)}"></label>\n`}  <label><span>Lot (corps de métier)${tip('lot')}</span><select class="f" data-f="lot">${opt(LOTS,t.lot)}</select></label>
   <label>Artisan<input class="f" data-f="a" value="${esc(t.a)}"></label>
  </div>
+ ${blocSuite(t.id)}${blocLiens(t)}
  ${(t.pics||[]).length?`<h3 style="font-size:16px">Photos du chantier (${t.pics.length})</h3><div class="ppics">${t.pics.map(p=>`<button class="ppic" data-mphoto="${esc(p.id)}" aria-label="Ouvrir la photo"><img alt="" data-blob="${esc(p.id)}"></button>`).join('')}</div><p class="note">Prises depuis le téléphone, en mode chantier.</p>`:''}
  ${taskBlocks(t)}
  <h3 style="font-size:16px">Pièces concernées</h3>
@@ -261,6 +269,7 @@ export function vBudget(){const M=meta(),{tb,ts}=totals(),mg=Math.round(tb*(+M.m
 
 function drawSheet(){
  const sc=$('#sc');if(!S.ready){sc.innerHTML='<div class="skel" aria-hidden="true"><i style="width:30%"></i><i class="skt" style="width:70%"></i><i style="width:85%"></i><i style="width:60%"></i><i class="skb"></i><i class="skb"></i></div>';return}
+ prechargerDossier();
  const v=S.v;let h;const WP=widePage(v);$('#app').classList.toggle('dos',v.k==='dossier'||WP);$('#app').classList.toggle('wide',WP);
  {const ph=phoneSheet(v);if(ph!=null){sc.innerHTML=banner()+ph;$('#bname').textContent=meta().name||'Ma maison';afterPhoneSheet();return}}
  if(!levels().length&&v.k!=='planning'&&v.k!=='budget')h=vStart();
@@ -355,6 +364,7 @@ export function emptyUI(){const e=$('#empty');
    <div><span aria-hidden="true">${HI.home}</span><h3>Voir d'abord un exemple</h3><p>Une maison de 1920 en rénovation, à explorer sans risque.</p><button class="b" data-sample>Ouvrir l'exemple</button></div>
   </div></div>`;return}
  if(S.mode==='3d'&&!Object.keys(C.rooms).length){e.hidden=false;e.innerHTML='<div><h2>Pas encore de pièces</h2><p>Tracez vos pièces sur le plan pour voir la maison en 3D.</p><button class="b p" data-go="plan">Aller au plan</button></div>';return}
+ if(S.mode==='3d'&&G3.net){e.hidden=false;e.innerHTML='<div><h2>La 3D n\'a pas pu se charger</h2><p>Vérifiez votre connexion, puis réessayez. Vos données sont intactes : le plan, le planning et le budget fonctionnent normalement.</p><button class="b p" data-re3>Réessayer</button> <button class="b" data-go="plan">Aller au plan</button></div>';return}
  if(S.mode==='3d'&&!G3.ok){e.hidden=false;e.innerHTML='<div><h2>La 3D ne peut pas s\'afficher</h2><p>Ce navigateur ne permet pas la 3D ici. Le plan, le planning et le budget fonctionnent normalement.</p><button class="b" data-go="plan">Aller au plan</button></div>';return}
  e.hidden=true;
 }

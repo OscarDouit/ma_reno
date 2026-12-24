@@ -1,1 +1,49 @@
 /* Correctifs de la passe 4, lot 3B : vos règles de style ici, pas dans styles.css. */
+
+/* Barres que l'on glisse (Q38) */
+.gmv .gtr .gb{cursor:grab;touch-action:pan-y}
+.gmv .gtr .gb::before{content:'';position:absolute;inset:-13px 0}
+.gbe{position:absolute;top:-13px;bottom:-13px;right:-7px;width:13px;cursor:ew-resize;touch-action:pan-y}
+.gbe::after{content:'';position:absolute;top:16px;bottom:16px;right:9px;width:2px;border-radius:1px;background:var(--ink);opacity:0}
+.gtr:hover .gbe::after,.gtr:focus-visible .gbe::after,.gtr.drag .gbe::after{opacity:.75}
+@media(pointer:coarse){.gbe{right:-20px;width:30px}.gbe::after{right:23px;opacity:.75}}
+.gtr.drag{background:var(--soft)}.gtr.drag .gtk{overflow:hidden}
+.gdrag,.gdrag *{cursor:grabbing!important;user-select:none}
+.gaide{margin:10px 16px 0}
+#gbulle{position:fixed;z-index:70;padding:5px 10px;border-radius:8px;background:var(--ink);color:var(--paper);font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none}
+#gbulle:empty{padding:0}
+
+/* Décalage proposé : en pointillé sur la frise, et question avant d'appliquer (Q37) */
+.gfut{position:absolute;top:50%;height:18px;transform:translateY(-50%);box-sizing:border-box;border:2px dashed var(--ink);border-radius:6px;pointer-events:none}
+.gleg .gfut{position:static;display:inline-block;width:26px;height:12px;transform:none}
+.suite{box-sizing:border-box;margin:16px 0;padding:14px 18px;border:2px solid var(--ink);border-radius:16px;background:var(--paper);color:var(--ink)}
+.suite h3{margin:0 0 6px;font-size:17px}.suite p{margin:0;font-size:15px;line-height:1.45}.suite .note{margin-top:8px;font-size:13px}
+.suite ul{list-style:none;margin:8px 0 0;padding:0;max-height:300px;overflow:auto}
+.suite li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.suite li span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.suiteb{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.suiteb .b{flex:1 1 160px;width:auto;min-height:44px;margin:0}
+/* sous la frise : large et basse, pour laisser voir les barres et les pointillés */
+.wpage>.suite{position:sticky;bottom:-36px;z-index:5;box-shadow:0 12px 36px rgb(0 0 0/.22)}
+.wpage>.suite ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:0 28px;max-height:112px}
+.wpage>.suite .suiteb{margin-top:10px}.wpage>.suite .suiteb .b{flex:0 1 220px}
+/* la barre modifiée reste visible au-dessus de la question */
+.wpage:has(>.suite) .gtr{scroll-margin:60px 0 270px}
+/* le message passe en haut : il ne couvre pas la question */
+body:has(.suite) #toast.wtoast,body:not(.phone):has(.suite) .app.dos~#toast{bottom:auto;top:72px}
+
+/* « Commence après » dans la fiche */
+.lienh{font-size:16px}
+.liens{display:flex;flex-wrap:wrap;gap:6px}
+.lien{display:inline-flex;align-items:center;max-width:100%;border:1.5px solid var(--field);border-radius:10px;font-size:14px;font-weight:600}
+.lien>span{padding:6px 0 6px 12px;min-width:0}
+.lien button{flex:none;min-width:40px;min-height:40px;border:0;background:none;color:inherit;font-size:18px;line-height:1;cursor:pointer}
+.lienadd{display:grid;gap:4px;margin-top:10px;font-size:14px;font-weight:600;color:var(--mute)}
+
+/* Budget : un lot ouvre ses tâches (Q38) */
+.wtab tr[data-lot]{cursor:pointer}
+.lotb{display:inline-flex;align-items:center;min-height:28px;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.lotb::after{content:'';flex:none;width:6px;height:6px;margin-left:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.lotb[aria-expanded=true]::after{transform:translateY(1px) rotate(-135deg)}
+.wtab .lott td{padding:0 8px 8px 20px;background:var(--soft)}
+.lott button{display:flex;justify-content:space-between;gap:12px;width:100%;min-height:44px;align-items:center;padding:0;border:0;border-bottom:1px solid var(--rule);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.lott button:last-child{border-bottom:0}.lott button:hover b{text-decoration:underline}.lott small{color:var(--mute);white-space:nowrap}

@@ -11,7 +11,7 @@ import { $, C, S, axSides, esc, lvlName, r3, roomsOf, toU, uid, unit, ust } from
 import { V } from './vars';
 import { WT, wallUnder } from './walls';
 import { onBearing } from './struct';
-import { beamBtns, beamOverOf, issueBox, opAt, openRule, openWarn } from './rules';
+import { beamBtns, beamOverOf, issueBox, opAt, openWarn, whyNot } from './rules';
 import { guideCuts } from './guides';
 
 // ouverture : {id,lvl,kind,dir:'h'|'v',x,y (milieu, sur la ligne du mur),w,h,sill,hinge:0|1,side:1|-1,cond,notes}
@@ -73,9 +73,9 @@ const PLU={'porte de garage':'portes de garage','porte-fenêtre':'portes-fenêtr
 export function opSummary(list){const n={};for(const o of list){const k=(OK[o.kind]||OK.porte).cat;n[k]=(n[k]||0)+1}
  const t=Object.entries(n).map(([k,v])=>plu(v,k)).join(', ');const rv=list.filter(o=>o.cond==='renover').length;return t?t+(rv?` · ${rv} à remplacer`:''):''}
 export function opWhere(o){const rs=roomsOf(o.lvl).filter(r=>r.type!=='exterieur'&&onWall(o,r)).map(r=>r.n);const w=!rs.length&&wallUnder(o);return rs.length>1?'Entre '+rs.join(' et '):rs.length?'Mur extérieur · '+rs[0]:w?(WT[w.k]||WT.cloison).n:'Hors des murs'}
-export function opSvg(o,u,T,mode){// mode : '', 'on', 'ghost'
+export function opSvg(o,u,T,mode){// mode : '', 'on', 'ghost', 'no' (place refusée)
  const h=o.dir==='h',P=(t,n)=>h?[o.x+t,o.y+n]:[o.x+n,o.y+t],w=+o.w||.8,s=o.side||1,k=OK[o.kind]||OK.porte;
- const col=mode==='icon'?'currentColor':mode==='print'?'#000':mode==='on'?'var(--acc)':mode==='ghost'?'var(--acc)':'var(--ink)',PAP=mode==='icon'?'none':mode==='print'?'#fff':'var(--paper)',sw=1.4*u,op=mode==='ghost'?' opacity=".7"':'';
+ const col=mode==='icon'?'currentColor':mode==='print'?'#000':mode==='on'?'var(--acc)':mode==='ghost'?'var(--acc)':mode==='no'?'var(--bad)':'var(--ink)',PAP=mode==='icon'?'none':mode==='print'?'#fff':'var(--paper)',sw=1.4*u,gh=mode==='ghost'||o.id==='_g',op=gh?' opacity=".7"':'';
  const R=(t0,t1,n0,n1,f,st,extra='')=>{const a=P(t0,n0),b=P(t1,n1);return`<rect x="${Math.min(a[0],b[0])}" y="${Math.min(a[1],b[1])}" width="${Math.abs(b[0]-a[0])}" height="${Math.abs(b[1]-a[1])}" fill="${f}" stroke="${st}" stroke-width="${sw}"${extra}/>`};
  const Lp=(t0,n0,t1,n1,wd=sw,da='')=>{const a=P(t0,n0),b=P(t1,n1);return`<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="${col}" stroke-width="${wd}"${da?` stroke-dasharray="${da}"`:''} fill="none"/>`};
  const leaf=(th,len,dirT,wd)=>{// charnière en th, ouverture vers +dirT le long du mur
@@ -103,17 +103,19 @@ export function opSvg(o,u,T,mode){// mode : '', 'on', 'ghost'
   default:g+=frame()+Lp(-w/2,0,w/2,0,sw)}
  if(mode==='icon'||mode==='print')return g;
  const hit=R(-w/2-4*u,w/2+4*u,-Math.max(T,14*u),Math.max(T,14*u),'transparent','none');
- return`<g${mode==='ghost'?' pointer-events="none"':` data-open="${esc(o.id)}" style="cursor:${S.tool==='select'?'move':'inherit'}"`}${op}>${hit}${g}</g>`}
+ return`<g${gh?' pointer-events="none"':` data-open="${esc(o.id)}" style="cursor:${S.tool==='select'?'move':'inherit'}"`}${op}>${hit}${g}</g>`}
 /** Petit dessin du type d'ouverture (boutons de choix). */
 export function opIcon(k){const K=OK[k]||OK.porte,w=K.sym==='garage'||K.sym==='slidewin'||K.sym==='glass'?1.15:.9,u=.06,T=.26,X=.8;
  const wall=(a,b)=>`<path d="M${a} 0H${b}" stroke="currentColor" stroke-width="${T}" opacity=".35"/>`;
  return`<svg class="oki" viewBox="${-X} -.3 ${2*X} 1.3" aria-hidden="true">${wall(-X,-w/2)}${wall(w/2,X)}<g fill="none">${opSvg({id:'_i',dir:'h',x:0,y:0,w,kind:k,side:1,hinge:K.sym==='slide'||K.sym==='pocket'?0:1},u,T,'icon')}</g></svg>`}
 export function placeOpen(p){const kind=S.tool==='door'?S.lastDoor:S.lastWin,K=OK[kind],nw=nearWall(p,K.w);
  if(!nw){toast('Touchez un mur pour y placer l\'ouverture',false);return}
- const no=openRule({lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y});if(no){toast(no,false);return}
- const id=uid('o');S.selO=id;S.sel=null;S.v={k:'open',id};
+ const no=whyNot({lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y,w:K.w,h:K.h,sill:K.s,ph:newPh()});if(no){toast(no,false);return}
+ addOpen({kind,w:K.w,...nw})}
+/** Pose l'ouverture et ouvre sa fiche (à la souris comme par dimensions). */
+export function addOpen(nw){const kind=nw.kind,K=OK[kind],id=uid('o');S.selO=id;S.sel=null;S.v={k:'open',id};
  const ph=newPh(),wn=ph==='neuf'&&openWarn({lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y});
- commit(K.n+' ajoutée'+(wn?' · mur porteur : prévoir l\'IPN sur la porte et sa poche':''),()=>put('openings',{id,lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y,w:K.w,h:K.h,sill:K.s,hinge:0,side:nw.side,ph,notes:''}))}
+ commit(K.n+' ajoutée'+(wn?' · mur porteur : prévoir l\'IPN sur la porte et sa poche':''),()=>put('openings',{id,lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y,w:nw.w,h:K.h,sill:K.s,hinge:0,side:nw.side,ph,notes:''}))}
 // repères « gauche / droite » : vus depuis l'intérieur de la pièce, face au mur
 export function opGeo(o,rid){const rs=roomsOf(o.lvl).filter(r=>r.type!=='exterieur'&&onWall(o,r));if(!rs.length)return null;
  const h=o.dir==='h',side=o.side||1;

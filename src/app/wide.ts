@@ -6,9 +6,11 @@
 import { C, S, esc, eur, fd, pd, end, tasks, meta, levels, roomsOf, rpts } from './state';
 import { DAY, LOTS, STL, TODAY } from './ref';
 import { span } from './derive';
+import { V } from './vars';
 import { budgetBlocks } from './pay';
 import { depButton, depForm } from './depense';
 import { lateDays, stateTxt } from './etat';
+import { blocSuite, fantome, montree, reports } from './decalage';
 
 export const WIDE_V = ['planning', 'budget'];
 // Une seule mise en page de Budget et Planning dès 768 px : ordinateur, fenêtre étroite et iPad, portrait compris (audit passe 2, N7).
@@ -33,7 +35,7 @@ export function vBudgetWide() {
    ${vignette(T)}
    <h3>Par lot</h3>
    ${lots.length ? `<table class="wtab"><thead><tr><th>Lot</th><th>Tâches</th><th class="n">Prévu</th><th class="n">Payé</th><th class="n">Reste</th><th class="pc">Avancement des paiements</th></tr></thead><tbody>
-   ${lots.map(l => `<tr data-lot="${l.k}" tabindex="0"><td><span class="sw" style="--c:${LOTS[l.k].c}"></span>${LOTS[l.k].n}</td><td>${l.n}</td><td class="n">${eur(l.b)}</td><td class="n">${eur(l.s)}</td><td class="n">${eur(Math.max(0, l.b - l.s))}</td><td class="pc"><div class="wbar"><i style="width:${l.b ? Math.min(100, l.s / l.b * 100) : 0}%;--c:${LOTS[l.k].c}"></i></div></td></tr>`).join('')}
+   ${lots.map(l => `<tr data-lot="${l.k}"><td><span class="sw" style="--c:${LOTS[l.k].c}"></span><button class="lotb" data-lotgo="${l.k}" aria-expanded="${V.lotOpen === l.k}">${LOTS[l.k].n}</button></td><td>${l.n}</td><td class="n">${eur(l.b)}</td><td class="n">${eur(l.s)}</td><td class="n">${eur(Math.max(0, l.b - l.s))}</td><td class="pc"><div class="wbar"><i style="width:${l.b ? Math.min(100, l.s / l.b * 100) : 0}%;--c:${LOTS[l.k].c}"></i></div></td></tr>${V.lotOpen === l.k ? lotTasks(T, l.k) : ''}`).join('')}
    </tbody><tfoot><tr><td>Total</td><td>${T.length}</td><td class="n">${eur(tb)}</td><td class="n">${eur(ts)}</td><td class="n">${eur(tb - ts)}</td><td></td></tr></tfoot></table>` : '<p class="note">Aucune tâche chiffrée pour l\'instant : ajoutez un budget ou retenez un devis dans chaque tâche.</p>'}
    <div class="fg">${+M.env ? `<label>Enveloppe totale (€)<input class="f" type="number" step="any" min="0" data-mf="env" value="${esc(M.env)}"${S.ro ? ' disabled' : ''}></label>` : ''}<label>Imprévus (%)<input class="f" type="number" min="0" max="50" data-mf="marge" value="${esc(M.marge)}"${S.ro ? ' disabled' : ''}></label></div>
    ${Object.keys(C.rooms).length ? '<button class="b s" data-goqty style="margin-top:12px">Estimer d\'après les quantités de la maquette</button>' : ''}
@@ -42,6 +44,13 @@ export function vBudgetWide() {
    <p class="note">Montants d'aides indicatifs : vos droits dépendent de vos revenus et des travaux, à vérifier sur france-renov.gouv.fr.</p>
   </section><section class="wcard">${budgetBlocks()}</section></div></div>`;
 }
+
+/** Tâches d'un lot, sous sa ligne du tableau (audit passe 4, Q38). */
+const lotTasks = (T, k) => `<tr class="lott"><td colspan="6">${T.filter(t => (t.lot || 'autre') === k).sort((x, y) => pd(x.d) - pd(y.d)).map(t => `<button data-task="${esc(t.id)}"><b>${esc(t.t)}</b><small>${stateTxt(t)} · ${fd(pd(t.d))} → ${fd(end(t))} · ${eur(t.b)}</small></button>`).join('')}</td></tr>`;
+document.addEventListener('click', (e) => {
+  const tr = e.target.closest?.('.wtab tr[data-lot]'); if (!tr) return;
+  V.lotOpen = V.lotOpen === tr.dataset.lot ? null : tr.dataset.lot; import('./panels').then(m => m.sheet());
+});
 
 /** Mini-plans des niveaux : survoler un lot du tableau allume les pièces où il intervient. */
 function vignette(T) {
@@ -74,19 +83,21 @@ const capM = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export function vPlanningWide(boardBtn) {
   const T = tasks().sort((x, y) => pd(x.d) - pd(y.d));
   if (!T.length) return `<div class="wpage">${head('Planning', 'Aucune tâche pour l\'instant', 'Ajoutez les travaux prévus : ils se placent sur la frise et dans les pièces.', S.ro ? '' : '<button class="b p s" data-new>Nouvelle tâche</button>')}${boardBtn()}</div>`;
-  let [a, b] = span(); const d0 = new Date(a); d0.setDate(1); a = +d0; const d1 = new Date(b); d1.setMonth(d1.getMonth() + 1, 1); b = +d1;
+  const R = reports(); // décalages proposés : montrés en pointillé avant d'être acceptés
+  let [a, b] = span(); b = Math.max(b, ...R.map(x => end({ ...tasks().find(t => t.id === x.id), d: x.d }))); const d0 = new Date(a); d0.setDate(1); a = +d0; const d1 = new Date(b); d1.setMonth(d1.getMonth() + 1, 1); b = +d1;
   const pc = t => (t - a) / (b - a) * 100, last = Math.max(...T.map(end)), wk = Math.max(0, Math.ceil((last - TODAY) / (7 * DAY)));
   const months = []; for (const m = new Date(a); +m < b; m.setMonth(m.getMonth() + 1)) months.push(+m);
   const groups = Object.keys(LOTS).map(k => ({ k, t: T.filter(x => (x.lot || 'autre') === k) })).filter(g => g.t.length).sort((x, y) => pd(x.t[0].d) - pd(y.t[0].d));
-  const bar = t => { const L = LOTS[t.lot] || LOTS.autre, x = pc(pd(t.d)), w = Math.max(.8, pc(end(t)) - x), late = lateDays(t) > 0;
-    return `<button class="gtr" data-task="${esc(t.id)}"><span class="gtl"><b>${esc(t.t)}</b><em class="gst${late ? ' late' : ''}">${stateTxt(t)}</em><small>${esc(t.a || '')}${t.a ? ' · ' : ''}${fd(pd(t.d), { day: 'numeric', month: 'short' })} → ${fd(end(t), { day: 'numeric', month: 'short' })}</small></span><span class="gtk" aria-hidden="true"><i class="gb ${esc(t.st)}${late ? ' late' : ''}" style="left:${x}%;width:${w}%;--c:${L.c}" title="${esc(t.t)} · ${stateTxt(t)}"></i></span></button>` };
+  const bar = t0 => { const t = montree(t0), R1 = R.find(x => x.id === t.id), L = LOTS[t.lot] || LOTS.autre, x = pc(pd(t.d)), w = Math.max(.8, pc(end(t)) - x), late = lateDays(t) > 0;
+    return `<button class="gtr" data-task="${esc(t.id)}"${S.ro ? '' : ' aria-describedby="gaide"'}><span class="gtl"><b>${esc(t.t)}</b><em class="gst${late ? ' late' : ''}">${stateTxt(t)}</em><small>${esc(t.a || '')}${t.a ? ' · ' : ''}${fd(pd(t.d), { day: 'numeric', month: 'short' })} → ${fd(end(t), { day: 'numeric', month: 'short' })}</small></span><span class="gtk" aria-hidden="true"><i class="gb ${esc(t.st)}${late ? ' late' : ''}" style="left:${x}%;width:${w}%;--c:${L.c}" title="${esc(t.t)} · ${stateTxt(t)}">${S.ro ? '' : '<span class="gbe"></span>'}</i>${R1 ? fantome(t, R1.d, pc) : ''}</span></button>` };
   return `<div class="wpage">${head(`Du ${fd(Math.min(...T.map(t => pd(t.d))), { day: 'numeric', month: 'long' })} au ${fd(last, { day: 'numeric', month: 'long', year: 'numeric' })}`, planTitle(T), '', S.ro ? '' : '<button class="b p s" data-new>Nouvelle tâche</button>')}
   <div class="wcols w2">${boardBtn()}</div>
-  <section class="wcard gantt" aria-label="Frise des travaux">
+  <section class="wcard gantt${S.ro ? '' : ' gmv'}" aria-label="Frise des travaux" data-a="${a}" data-b="${b}">
    <div class="gth"><span class="gtl">Tâche</span><span class="gtk">${months.map((m, i) => `<i style="left:${pc(m)}%;width:${pc(months[i + 1] || b) - pc(m)}%">${capM(fd(m, { month: 'short' }))}${new Date(m).getMonth() === 0 || i === 0 ? ' ' + new Date(m).getFullYear() : ''}</i>`).join('')}</span></div>
    <div class="gbody" style="--today:${pc(TODAY).toFixed(2)}">${groups.map(g => `<div class="gg"><p class="ggh"><span class="sw" style="--c:${LOTS[g.k].c}"></span>${LOTS[g.k].n}</p>${g.t.map(bar).join('')}</div>`).join('')}</div>
-   <div class="gleg"><span><i class="gb todo" style="--c:#888"></i>À faire</span><span><i class="gb doing" style="--c:#888"></i>En cours</span><span><i class="gb done" style="--c:#888"></i>Fait</span><span><i class="gb late todo" style="--c:#888"></i>En retard</span><span><i class="gtd"></i>Aujourd'hui</span></div>
-  </section></div>`;
+   <div class="gleg"><span><i class="gb todo" style="--c:#888"></i>À faire</span><span><i class="gb doing" style="--c:#888"></i>En cours</span><span><i class="gb done" style="--c:#888"></i>Fait</span><span><i class="gb late todo" style="--c:#888"></i>En retard</span><span><i class="gtd"></i>Aujourd'hui</span>${R.length ? '<span><i class="gfut"></i>Décalage proposé</span>' : ''}</div>
+   ${S.ro ? '' : '<p class="note gaide" id="gaide">Glissez une barre pour changer ses dates, ou son bord droit pour sa durée. Au clavier : flèches gauche et droite pour un jour, avec Maj pour une semaine, + et − pour la durée.</p>'}
+  </section>${blocSuite()}</div>`;
 }
 
 // ------------------------------------------------------------------ export tableur

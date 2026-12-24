@@ -186,7 +186,7 @@ async function tracer(a: Acteur, cadre: number[][]) {
     avant = C;
     await a.glisser(C[i][0], C[i][1], C[i][2], C[i][3]);
     await expect(a.page.locator('#rqpop')).toBeVisible();
-    a.decider(); await a.cliquer(`[data-rq=${PIECES[i]}]`); await a.cliquer('[data-rqok]');
+    a.decider(); await a.cliquer(`[data-rq=${PIECES[i]}]`);
     await expect(a.page.locator('#rqpop')).toHaveCount(0);
   }
   expect(await nbPieces(a.page)).toBe(5);
@@ -280,9 +280,7 @@ test('ordinateur, habitué : 5 pièces par leurs cotes, tout au clavier', async 
     await a.touche('Enter');
     await expect(page.locator('#rqpop [data-rq]').first()).toBeFocused();
     a.decider(); await a.touche('Tab', ['sejour', 'cuisine', 'chambre', 'sdb', 'wc', 'entree', 'bureau'].indexOf(PIECES[i])); await a.touche('Enter');
-    // jusqu'au champ du nom, où Entrée valide
-    for (let k = 0; k < 12 && !(await page.evaluate(() => document.activeElement?.id === 'rq-n')); k++) await a.touche('Tab');
-    await a.touche('Enter'); await expect(page.locator('#rqpop')).toHaveCount(0);
+    await expect(page.locator('#rqpop')).toHaveCount(0);
   }
   expect(await nbPieces(page)).toBe(5);
   a.fin({ tache: 1, nom: 'Créer une maison et 5 pièces collées', appareil: 'ordinateur', variante: 'par les cotes, au clavier' });
@@ -374,7 +372,7 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
     await page.goto('/'); await page.evaluate(() => localStorage.setItem('mareno.full', '1')); await page.reload();
     await page.click('[data-begin]'); await page.locator('[data-dimafter]').click();
     await page.fill('#dimpop [name=w]', '400'); await page.fill('#dimpop [name=d]', '350'); await page.press('#dimpop [name=d]', 'Enter');
-    await page.click('[data-rq=sejour]'); await page.click('[data-rqok]'); await page.waitForTimeout(1200);
+    await page.click('[data-rq=sejour]'); await page.waitForTimeout(1200);
     await page.evaluate(() => localStorage.removeItem('mareno.full')); await page.goto('/?m=local'); await page.locator('#ptabs [data-ptab=chantier]').waitFor();
     await a.debut();
     a.decider(); await a.cliquer(expert ? '#ptabs [data-ptab=plan]' : '[data-pact=mesure]');

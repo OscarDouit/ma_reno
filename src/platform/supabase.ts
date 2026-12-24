@@ -258,10 +258,16 @@ export const assetPath = (house: string, id: string) => `${house}/${id}`;
 export function houseAssets(house: string): Assets & { fetch(id: string): Promise<Blob> } {
   const bucket = () => sb!.storage.from('assets');
   return {
-    async upload(blob) {
-      const id = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    async upload(blob, given) {
+      const id = given ?? 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      if (given) {
+        // envoi différé : sans session, la base répondrait « interdit » et la photo serait abandonnée
+        const { data, error } = await sb!.auth.getSession();
+        if (!data.session) throw error ? err('unavailable', error.message) : err('session_expired', 'pas de session');
+      }
       const { error } = await bucket().upload(assetPath(house, id), blob, { contentType: blob.type || undefined });
-      if (error) throw mapError(error);
+      // déjà en ligne : la réponse du premier envoi s'était perdue
+      if (error && !(given && /already exists|duplicate/i.test(error.message))) throw mapError(error);
       await idb.put('blobs', id, blob).catch(() => {}); // copie locale : pas de retéléchargement
       return { id };
     },

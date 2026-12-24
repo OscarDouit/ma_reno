@@ -8,6 +8,7 @@ import { C, S, fromPoly, inRoom, r3, rArea, roomsOf, rpts, uid } from './state';
 import { wallsOf } from './walls';
 import { freezeShell } from './shell';
 import { shellOf } from './thick';
+import { newCond } from './suppose';
 
 /** Pièces du même niveau qui touchent celle-ci par un côté (fusion possible). */
 export const mergeable = r => roomsOf(r.lvl).filter(o => o.id !== r.id && union(rpts(r), rpts(o)));
@@ -47,7 +48,7 @@ export function autoRooms(lid) {
     if (parts.length < 2 || parts.some(P => polyArea(P) < .8) || !parts.some(onWall)) continue;
     parts.sort((p, q) => polyArea(q) - polyArea(p));
     put('rooms', { ...r, ...fromPoly(parts[0]) });
-    for (const P of parts.slice(1)) { put('rooms', { id: uid('r'), lvl: lid, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', cond: r.cond || 'renover', notes: '', floor: '', ph: r.ph, ...fromPoly(P) }); made++ }
+    for (const P of parts.slice(1)) { put('rooms', { id: uid('r'), lvl: lid, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', cond: r.cond || 'renover', ...(r.sup ? { sup: 1 } : {}), notes: '', floor: '', ph: r.ph, ...fromPoly(P) }); made++ }
   }
   for (const P of F) {
     if (polyArea(P) < .8) continue; // un placard de moins de 0,8 m² ne devient pas une pièce
@@ -56,7 +57,7 @@ export function autoRooms(lid) {
     const [x, y] = labelPt(P);
     if (roomsOf(lid).some(r => inRoom(r, x, y))) continue;
     const id = uid('r');
-    put('rooms', { id, lvl: lid, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', cond: 'renover', ph: newPh(), notes: '', floor: '', ...fromPoly(P) });
+    put('rooms', { id, lvl: lid, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', ...newCond(), ph: newPh(), notes: '', floor: '', ...fromPoly(P) });
     made++;
   }
   return made;

@@ -1,6 +1,6 @@
 // E-mail d'invitation à une maison (audit passe 4, Q30). Aucun envoi : seul le texte est fabriqué.
 import { describe, expect, it } from 'vitest';
-import { joinMail } from '../api/_invitation';
+import { askMail, joinMail } from '../api/_invitation';
 import { ROLES, type Role } from '../src/account/session';
 
 const mail = (role: Role, more = {}) => joinMail({ site: 'https://exemple.fr', house: 'm-1', name: 'Maison des Lilas', from: 'Léa', email: 'lea@exemple.fr', role, isNew: false, ...more });
@@ -35,5 +35,20 @@ describe("e-mail d'invitation", () => {
   it('première fois : renvoie à l\'e-mail du mot de passe', () => {
     expect(mail('artisan', { isNew: true }).text).toContain('Votre accès à Ma Réno');
     expect(mail('artisan').text).not.toContain('Votre accès à Ma Réno');
+  });
+});
+
+describe('demande de compte aux administrateurs (audit passe 4, Q41)', () => {
+  const ask = (more = {}) => askMail({ site: 'https://exemple.fr', house: 'Maison des Lilas', from: 'lea@exemple.fr', email: 'paul@exemple.fr', role: 'artisan', kept: true, byLink: false, ...more });
+  it('invitation gardée : plus rien à refaire ; sinon, partager à nouveau', () => {
+    expect(ask().text).toContain('lea@exemple.fr souhaite partager « Maison des Lilas » avec paul@exemple.fr (rôle : Artisan)');
+    expect(ask().text).toContain("la maison s'ajoutera toute seule");
+    expect(ask().text).not.toContain('partager à nouveau');
+    expect(ask({ kept: false }).text).toContain('devra ensuite partager à nouveau');
+    expect(ask({ kept: false, byLink: true }).text).toContain("ouvrir à nouveau son lien d'invitation");
+  });
+  it('mène à l\'administration ; les noms saisis ne deviennent pas des balises', () => {
+    expect(ask().html).toContain('href="https://exemple.fr/?admin=1"');
+    expect(ask({ house: '<img src=x>', email: '<b>@exemple.fr', byLink: true }).html).not.toMatch(/<img|<b>@/);
   });
 });

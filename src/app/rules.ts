@@ -31,6 +31,20 @@ export function openRule(o) {
   return null;
 }
 
+/** Deux ouvertures existent en même temps (une supprimée et une à créer peuvent occuper la même place). */
+const coexist = (a, b) => (a !== 'neuf' && b !== 'neuf') || (a !== 'demol' && b !== 'demol');
+/** Autre ouverture déjà posée à cet endroit du mur, à la même hauteur (audit passe 4, Q54), ou null. */
+export function openClash(o) {
+  const h = o.dir === 'h', w = +o.w || .8, b = +o.sill || 0, t = b + (+o.h || 2), ph = opPh(o);
+  return Object.values(C.openings || {}).find(q => q.id !== o.id && q.lvl === o.lvl && q.dir === o.dir && Math.abs((h ? q.y - o.y : q.x - o.x)) < .1
+    && Math.abs(h ? q.x - o.x : q.y - o.y) < (w + (+q.w || .8)) / 2 - .005 && (+q.sill || 0) < t - .005 && (+q.sill || 0) + (+q.h || 2) > b + .005 && coexist(ph, opPh(q))) || null;
+}
+/** Pourquoi une ouverture ne peut pas être posée là (règle de pose ou place prise), ou null. */
+export const whyNot = o => openRule(o) || (openClash(o) ? 'Déjà une porte ou une fenêtre à cet endroit : posez celle-ci à côté.' : null);
+
+/** Une ouverture changée (place, taille, modèle) en recouvre-t-elle une autre ? Un recouvrement déjà enregistré ne bloque rien. */
+export const newClash = (o, n) => (openClash(n) && !openClash(o) ? 'Elle recouvrirait une autre porte ou fenêtre du même mur.' : null);
+
 /** Avertissement (sans refus) : ce qui est possible mais demande des travaux de structure. */
 export function openWarn(o) {
   if (o.kind === 'galandage' && opAt(o).porteur === true) return 'Galandage dans un mur porteur : il faut ouvrir le mur sur la porte et sa poche (environ 2 fois sa largeur) avec un IPN ou un linteau dimensionné par un bureau d\'études, ou loger le châssis dans un doublage.';

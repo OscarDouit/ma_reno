@@ -32,7 +32,7 @@ Voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Comptes et partage (Supabase)
 
-- Schéma, droits et règles d'accès : `supabase/migrations/`, fichiers à exécuter dans l'ordre dans **Supabase > SQL Editor** (`0001_init.sql`, `0002_accueil.sql`, `0003_murs.sql`, `0004_miniature_murs.sql`, `0005_elements.sql`, puis `0006_formes_libres.sql`).
+- Schéma, droits et règles d'accès : `supabase/migrations/`, fichiers à exécuter dans l'ordre dans **Supabase > SQL Editor** (`0001_init.sql`, `0002_accueil.sql`, `0003_murs.sql`, `0004_miniature_murs.sql`, `0005_elements.sql`, `0006_formes_libres.sql`, `0007_service_role.sql`, `0008_artisan.sql`, `0009_invitations_en_attente.sql`, puis `0010_retards_et_nouveautes.sql`). L'app marche sans les deux dernières, sans ce qu'elles ajoutent.
 - Rôles : propriétaire (tout, gère les membres), co-propriétaire (modifie tout, invite), artisan (consulte tout, modifie le planning), lecteur (consulte).
 - Les valeurs publiques du projet sont dans `.env.production`. La clé *service_role* et le mot de passe de la base ne doivent **jamais** apparaître dans le dépôt.
 - Sans compte, l'app fonctionne comme avant, sur l'appareil seul ; la maison peut ensuite être reprise dans un compte.
@@ -42,7 +42,7 @@ Voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   2. Vercel → Settings → Environment Variables : `ADMIN_EMAILS` (vos adresses, séparées par des virgules) et `SUPABASE_SERVICE_ROLE_KEY` (clé secrète Supabase, jamais dans le code ni dans une variable `VITE_`), puis redéployer.
   3. Supabase → Authentication → URL Configuration : l'adresse du site dans « Redirect URLs » (ex. `https://mareno-tau.vercel.app/**`).
   4. Facultatif, conseillé (SMTP personnalisé requis) : coller les modèles de `docs/emails/` (invite.html, recovery.html) dans « Invite user » et « Reset password » ; ils utilisent le lien `{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=invite` (ou `type=recovery`) : le lien marche alors même ouvert dans un autre navigateur.
-- Partage d'une maison par e-mail (fenêtre « Partager ») : fonction serveur `api/share.ts`. La personne devient membre tout de suite. Si elle n'a pas de compte, seul un administrateur (`ADMIN_EMAILS`) peut partager avec elle : elle reçoit alors aussi l'e-mail de création du mot de passe ; les autres utilisateurs reçoivent un message d'accès anticipé. Un e-mail « Rejoindre la maison » part dans les deux cas depuis Gmail : variables Vercel `SMTP_USER` (adresse Gmail) et `SMTP_PASS` (mot de passe d'application Google, secret). Sans elles, le partage marche mais cet e-mail n'est pas envoyé.
+- Partage d'une maison par e-mail (fenêtre « Partager ») : fonction serveur `api/share.ts`. La personne devient membre tout de suite. Si elle n'a pas de compte, seul un administrateur (`ADMIN_EMAILS`) peut partager avec elle : elle reçoit alors aussi l'e-mail de création du mot de passe ; pour les autres, l'invitation est gardée (migration `0009`), les administrateurs reçoivent une demande de compte, et la maison s'ajoute toute seule quand le compte est ouvert et l'adresse vérifiée. Une personne qui a reçu un lien d'invitation peut aussi demander son compte depuis l'écran de connexion. Un e-mail « Rejoindre la maison » part dans les deux cas depuis Gmail : variables Vercel `SMTP_USER` (adresse Gmail) et `SMTP_PASS` (mot de passe d'application Google, secret). Sans elles, le partage marche mais cet e-mail n'est pas envoyé.
 
 ## Feuille de route
 
