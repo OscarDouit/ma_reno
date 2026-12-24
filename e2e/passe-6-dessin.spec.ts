@@ -94,8 +94,8 @@ test('accroche : à l\'angle d\'une façade, trois points ; au centre, le mur la
   const m = await echelle(page), b = await boite(page, 0), R = b.x + b.width, e = .3 / m, T = page.locator('#plan [data-accroche]');
   // haut droite : on prolonge la façade du haut vers la droite
   await page.mouse.move(R + 3, b.y - e / 2); await expect(T).toHaveText('Centre du mur');
-  await page.mouse.move(R + 3, b.y - e * .9); await expect(T).toHaveText('Au ras de la face extérieure');
-  await page.mouse.move(R + 3, b.y - 1); await expect(T).toHaveText('Au ras de la face intérieure');
+  await page.mouse.move(R + 3, b.y - e * .9); await expect(T).toHaveText('Face extérieure');
+  await page.mouse.move(R + 3, b.y - 1); await expect(T).toHaveText('Face intérieure');
   await page.mouse.move(R + 3, b.y - e / 2); await page.mouse.click(R + 3, b.y - e / 2);
   await page.mouse.move(R + 160, b.y - e / 2, { steps: 5 }); await page.mouse.click(R + 160, b.y - e / 2);
   const y2 = b.y + b.height + e / 2;
@@ -143,11 +143,11 @@ test('mur porteur : à l\'épaisseur des façades d\'office, posé contre la fac
   await page.click('#tools [data-tool=wall]'); await page.click('[data-wkind=porteur]');
   await expect(page.locator('[data-wthk=porteur]')).toHaveValue('30');
   const m = await echelle(page), b = await boite(page, 0), e = .3 / m, bas = b.y + b.height, T = page.locator('#plan [data-accroche]');
-  // angle bas gauche, dans le mur : il le prolonge ; juste dessous : il se pose contre sa face extérieure
-  await page.mouse.move(b.x - 3, bas + e / 2); await expect(T).toHaveText('Dans la continuité du mur');
-  await page.mouse.move(b.x - 3, bas + e * 1.5); await expect(T).toHaveText('Contre la face extérieure');
-  await page.mouse.click(b.x - 3, bas + e * 1.5);
-  await page.mouse.move(b.x - 150, bas + e * 1.5, { steps: 5 }); await page.mouse.click(b.x - 150, bas + e * 1.5); await page.keyboard.press('Escape');
+  // angle bas gauche : au milieu du mur, puis sur sa face extérieure ; de là, il se pose contre elle
+  await page.mouse.move(b.x - 3, bas + e / 2); await expect(T).toHaveText('Centre du mur');
+  await page.mouse.move(b.x - 3, bas + e); await expect(T).toHaveText('Face extérieure');
+  await page.mouse.click(b.x - 3, bas + e);
+  await page.mouse.move(b.x - 150, bas + e, { steps: 5 }); await page.mouse.click(b.x - 150, bas + e); await page.keyboard.press('Escape');
   const trait = () => page.locator('#plan [data-wall] line').last().evaluate((l) => ({ y: +l.getAttribute('y1')!, t: +l.getAttribute('stroke-width')! }));
   const y0 = await page.locator('#plan [data-room] rect').first().evaluate((r) => +r.getAttribute('y')! + +r.getAttribute('height')!), w = await trait();
   expect(Math.abs(w.y - y0 - .45)).toBeLessThan(.01); // son milieu : une façade et demie sous la pièce
@@ -157,4 +157,41 @@ test('mur porteur : à l\'épaisseur des façades d\'office, posé contre la fac
   await page.reload(); await page.click('#tools [data-tool=wall]'); await page.click('[data-wkind=porteur]');
   await expect(page.locator('[data-wthk=porteur]')).toHaveValue('42');
   expect(errs).toEqual([]);
+});
+
+for (const ep of [20, 60]) test(`point d'accroche : un mur de ${ep} cm part exactement du point choisi, et sa cote aussi`, async ({ page }) => {
+  const errs = erreurs(page);
+  await depart(page);
+  await glisser(page, 400, 450, 600, 650); await page.click('[data-rq=sejour]');
+  const m = await echelle(page), b = await boite(page, 0), R = b.x + b.width, e = .3 / m, t = ep / 100;
+  const [X, Y] = await page.locator('#plan [data-room] rect').first().evaluate((r) => [+r.getAttribute('x')! + +r.getAttribute('width')!, +r.getAttribute('y')!]);
+  const num = (l: Element) => ['x1', 'y1', 'x2', 'y2'].map((k) => +l.getAttribute(k)!);
+  const cote = async () => parseFloat((await page.locator('#plan [data-cote-trait]').textContent())!) / 100;
+  // [où viser, nom affiché, départ attendu, milieu du mur] : depuis la face intérieure la cote comprend la façade traversée ; depuis la face extérieure, non
+  for (const [dx, dy, nom, y0, milieu] of [[1, -1, 'Face intérieure', 0, t / 2], [e / 2, -1, 'Centre du mur', 0, .15], [e, -1, 'Face extérieure', 0, .3 + t / 2], [1, -e, 'Face extérieure', -.3, t / 2], [e, -e, 'Angle extérieur', -.3, .3 + t / 2]] as [number, number, string, number, number][]) {
+    await page.click('#tools [data-tool=wall]'); await page.click('[data-wkind=porteur]');
+    await page.fill('[data-wthk=porteur]', String(ep)); await page.keyboard.press('Enter');
+    await page.mouse.move(R + dx, b.y + dy); await expect(page.locator('#plan [data-accroche]')).toHaveText(nom); await page.mouse.click(R + dx, b.y + dy);
+    await page.mouse.move(R + dx, b.y - 150, { steps: 6 });
+    const a = await page.locator('#plan line[stroke="#26282e"][stroke-opacity=".7"]').evaluate(num);
+    expect(Math.abs(a[0] - X - milieu)).toBeLessThan(.01); expect(Math.abs(a[1] - Y - y0)).toBeLessThan(.01);
+    expect(Math.abs(await cote() - Math.abs(a[3] - a[1]))).toBeLessThan(.02);
+    await page.keyboard.type('200'); await page.keyboard.press('Enter'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+    await expect(page.locator('#plan [data-wall]')).toHaveCount(1);
+    const w = await page.locator('#plan [data-wall] line').first().evaluate(num);
+    expect(Math.abs(w[0] - X - milieu)).toBeLessThan(.01); expect(Math.abs(w[1] - Y - y0)).toBeLessThan(.01); expect(Math.abs(w[1] - w[3] - 2)).toBeLessThan(.01);
+    await page.keyboard.press('Control+z'); await expect(page.locator('#plan [data-wall]')).toHaveCount(0);
+  }
+  expect(errs).toEqual([]);
+});
+
+test('face intérieure : changer de côté pendant le tracé, au menu ou avec X', async ({ page }) => {
+  await depart(page);
+  await glisser(page, 400, 450, 600, 650); await page.click('[data-rq=sejour]');
+  await page.click('#tools [data-tool=wall]'); await page.click('[data-wkind=porteur]');
+  const b = await boite(page, 0), R = b.x + b.width, x = () => page.locator('#plan line[stroke="#26282e"][stroke-opacity=".7"]').evaluate((l) => +l.getAttribute('x1')!);
+  await page.mouse.move(R + 1, b.y - 1); await page.mouse.click(R + 1, b.y - 1); await page.mouse.move(R + 1, b.y - 150, { steps: 6 });
+  const x0 = await x(); await page.keyboard.press('x'); const x1 = await x(); expect(x0 - x1).toBeCloseTo(.3, 2);
+  await page.keyboard.press('x'); expect(x0 - await x()).toBeCloseTo(.15, 2);
+  await page.click('[data-wcote]'); expect(await x()).toBeCloseTo(x0, 2);
 });

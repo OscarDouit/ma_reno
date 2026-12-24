@@ -7,7 +7,7 @@ import { commit, del, put, toast } from './save';
 import { C, S, axSides, fromPoly, isPoly, inRoom, r3, rArea, roomsOf, rpts, uid } from './state';
 import { moveSide, wallsOf } from './walls';
 import { freezeShell, pruneShell, roomPts } from './shell';
-import { shellOf, bridges, netDims, netPts, rang } from './thick';
+import { shellOf, bridges, netDims, netPts, rang, thick, wallModel } from './thick';
 import { newCond } from './suppose';
 import { without } from './forme';
 
@@ -39,6 +39,7 @@ export function autoRooms(lid) {
   // Les bords des pièces déjà là ferment aussi le contour : un mur tracé contre une pièce voisine suffit.
   const W = wallsOf(lid).map(w => [w.a, w.b]);
   if (!W.length) return 0;
+  const facades = wallModel(lid).fac.filter(f => !f.w), ext = thick(C.levels[lid]).ext;
   const R = [...roomsOf(lid).map(rpts), ...shellOf(lid)].flatMap(p => p.map((q, i) => [q, p[(i + 1) % p.length]]));
   const F = faces([...W, ...R, ...bridges(lid)]), onWall = P => P.some((q, i) => { const n = P[(i + 1) % P.length], m = [(q[0] + n[0]) / 2, (q[1] + n[1]) / 2]; return W.some(([a, b]) => segDist(m, a, b) < .005) });
   let made = 0;
@@ -60,6 +61,16 @@ export function autoRooms(lid) {
     const id = uid('r');
     put('rooms', { id, lvl: lid, rk: rang(lid), n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', ...newCond(), ph: newPh(), notes: '', floor: '', ...fromPoly(P) });
     made++;
+  }
+  // une façade contre laquelle une pièce vient de se fermer reste le mur porteur qu'elle était, avec son épaisseur : elle ne devient pas une cloison
+  if (made) {
+    const seg = [];
+    for (const s of wallModel(lid).inner) {
+      const M = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2], f = facades.find(f => Math.abs(f.u[0] * s.u[1] - f.u[1] * s.u[0]) < .01 && segDist(M, f.a, f.b) < .005); if (!f) continue;
+      const [a, b] = f.u[0] * s.u[0] + f.u[1] * s.u[1] > 0 ? [s.a, s.b] : [s.b, s.a], p = seg.find(p => p.f === f && (segDist(a, p.b, p.b) < .005 || segDist(b, p.a, p.a) < .005));
+      if (!p) seg.push({ f, a, b }); else if (segDist(a, p.b, p.b) < .005) p.b = b; else p.a = a;
+    }
+    for (const { f, a, b } of seg) put('walls', { id: uid('w'), lvl: lid, a: a.map(r3), b: b.map(r3), k: 'porteur', t: ext, cal: Math.sign(Math.round((f.u[0] * f.m[1] - f.u[1] * f.m[0]) * 10)), ph: 'garde' });
   }
   return made;
 }

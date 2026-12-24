@@ -78,9 +78,9 @@ test('le menu ne se pose pas sur l\'élément choisi, et laisse passer la souris
   await page.click('#tools [data-tool=wall]');
   const p = (await page.locator('#plan').boundingBox())!;
   await page.mouse.click(p.x + p.width / 2, p.y + p.height / 2);
-  await expect(menu(page)).toHaveClass(/\bsuite\b/); await expect(menu(page)).toHaveCSS('pointer-events', 'none');
+  await expect(menu(page)).toHaveClass(/\btrait\b/); await expect(menu(page)).toHaveCSS('pointer-events', 'none');
   await expect(page.locator('#fmenu [data-wlen]')).toBeVisible();
-  await page.keyboard.press('Escape'); await expect(menu(page)).not.toHaveClass(/\bsuite\b/);
+  await page.keyboard.press('Escape'); await expect(menu(page)).not.toHaveClass(/\btrait\b/);
 });
 
 test('barre d\'outils : l\'essentiel visible, le reste dans « Plus », dont « Murs et niveaux »', async ({ page }) => {
