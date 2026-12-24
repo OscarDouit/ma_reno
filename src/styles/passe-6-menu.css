@@ -1,0 +1,72 @@
+/* Menu flottant du plan (audit passe 6, étape 3) : une seule grille, logo, nom, coche. */
+.fmenu{position:absolute;z-index:6;width:276px;display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--rule);border-radius:16px;box-shadow:0 1px 0 #0000001a,0 12px 32px #00000026;overflow:hidden;transition:opacity .12s}
+.fmenu[hidden]{display:none}
+.fm-h{display:flex;align-items:center;gap:8px;flex:none;min-height:46px;padding:4px 6px 4px 4px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.fmenu.pris,.fmenu.pris .fm-h{cursor:grabbing}
+.fm-h h2{flex:1;margin:0;font-size:16px;line-height:1.2;font-weight:750;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;outline-offset:2px}
+.fm-dp,.fm-b{flex:none;display:grid;place-items:center;width:30px;height:36px;padding:0;border:0;border-radius:9px;background:none;color:var(--mute)}
+.fm-dp{width:24px;cursor:inherit}.fm-b:hover{background:var(--soft);color:var(--ink)}
+.fmenu.plie .fm-c{display:none}
+.fm-c{overflow-y:auto;overscroll-behavior:contain;padding:0 10px 10px;scrollbar-width:thin}
+.fm-lo{flex:none;display:grid;place-items:center;width:36px;height:26px;font-style:normal;color:var(--ink)}
+.fm-lo svg{display:block;height:22px;max-width:36px}.fm-lo svg[viewBox="0 0 36 24"]{width:34px}
+.fm-tu{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--c);color:#17181c}.fm-tu svg{width:19px;height:19px}
+/* une ligne par choix */
+.fm-li,.fm-d>summary{display:grid;grid-template-columns:36px minmax(0,1fr) 14px;align-items:center;column-gap:10px;width:100%;min-height:36px;padding:3px 8px 3px 4px;border:0;border-radius:9px;background:none;color:var(--ink);font:inherit;font-size:14.5px;font-weight:500;line-height:1.25;text-align:left;cursor:pointer}
+.fm-li:not(:disabled):hover,.fm-d>summary:hover{background:var(--soft)}
+.fm-li[aria-pressed=true]{background:color-mix(in srgb,var(--ink) 9%,transparent);font-weight:700}
+.fm-li[aria-pressed=true]::after{content:'';justify-self:center;width:6px;height:11px;border:solid currentColor;border-width:0 2.2px 2.2px 0;transform:rotate(45deg) translate(-1px,-2px)}
+.fm-li:disabled{opacity:.5;cursor:not-allowed}
+.fm-li:focus-visible,.fm-d>summary:focus-visible,.fm-dp:focus-visible,.fm-b:focus-visible{outline:2px solid var(--foc);outline-offset:-2px}
+/* replis */
+.fm-d{border-top:1px solid var(--rule)}.fm-d>summary{min-height:42px;list-style:none;font-weight:600;margin:2px 0}
+.fm-d>summary::-webkit-details-marker{display:none}
+.fm-d>summary::after{content:'';justify-self:center;width:7px;height:7px;border:solid var(--mute);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.fm-d[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
+.fm-dc{padding:0 0 8px}
+.fm-d+.fm-li{border-top:1px solid var(--rule);border-radius:0 0 9px 9px;padding-top:7px}
+/* groupes, champs */
+.fm-g+.fm-g,.fm-f+.fm-g,.fm-len+.fm-g{margin-top:10px}
+.fm-gt{display:block;padding:4px;font-size:12.5px;font-weight:650;color:var(--mute)}
+.fmenu .fm-f{margin:2px 0 8px;gap:8px 10px;padding:0 4px}
+.fmenu label{font-size:13px}
+.fmenu input.f,.fmenu button.sx.f{min-height:40px;padding-top:4px;padding-bottom:4px;font-size:15.5px;font-weight:650}
+.fmenu .uin input.f{padding-right:34px}.fmenu .uin>i{right:10px;font-size:13px}
+.fm-nom,.fm-len{display:grid;gap:4px;margin:2px 0 8px;padding:0 4px;font-weight:600;color:var(--mute)}
+.fmenu .note{margin:2px 4px 8px;font-size:13px;line-height:1.35}
+.fm-aide{display:flex;align-items:center;gap:6px;margin:8px 4px 0;font-size:13px;color:var(--mute)}
+.fmenu .banner{margin:0 0 8px;font-size:13.5px}
+.fmenu .unitp{display:grid;gap:6px;margin:12px 4px 2px}.fmenu .unitp .rt button{flex:1}
+/* un menu de la barre ouvert passe devant */
+.tools:has(.tmenu:not([hidden]),.dispm){z-index:7}
+/* listes déroulantes du menu : intitulé à gauche, valeur à droite, sur deux colonnes */
+.fm-p{display:grid;gap:6px;padding:0 4px}
+.fm-p .pl{grid-template-columns:96px minmax(0,1fr);align-items:center;gap:8px}
+.fm-p .pk,.fm-p .pill{width:100%;min-width:0}.fm-p .pill{border-radius:10px;overflow:hidden;text-overflow:ellipsis}
+.fmenu .b.w,.fmenu .bmb .b{width:100%;white-space:normal;text-align:left;margin-top:6px!important;font-size:14px}
+.fmenu .bmb{grid-template-columns:1fr}
+/* pendant un geste, le menu s'efface ; entre deux clics, seule la longueur reste nette */
+.fmenu.geste{opacity:.22;pointer-events:none}
+.fmenu.suite:not(.sous){pointer-events:none;background:transparent;border-color:transparent;box-shadow:none}
+.fmenu.suite:not(.sous)>.fm-h,.fmenu.suite:not(.sous)>.fm-c>:not(.fm-len){opacity:.22}
+.fmenu.suite:not(.sous) .fm-len{pointer-events:auto;padding:8px 10px 10px;border-radius:12px;background:var(--paper);box-shadow:0 6px 18px #00000024}
+/* petit écran, fenêtre basse : sous le plan, en haut du panneau */
+.fmenu.sous{position:static;width:auto;max-height:none!important;margin:0 0 14px;border-width:0 0 1px;border-radius:0;box-shadow:none;overflow:visible}
+.fmenu.sous .fm-dp{display:none}.fmenu.sous .fm-h{cursor:default;padding-left:0;touch-action:auto}
+.fmenu.sous .fm-c{overflow:visible;padding:0 0 12px}
+.fmenu.sous .fm-li,.fmenu.sous .fm-d>summary,.fmenu.sous input.f,.fmenu.sous button.sx.f,.fmenu.sous .fm-b{min-height:44px}
+.fmenu.sous .fm-b{width:44px}
+@media(pointer:coarse){.fm-li,.fm-d>summary,.fmenu input.f,.fmenu button.sx.f{min-height:44px}.fm-b,.fm-dp{width:44px;height:44px}}
+@media(min-width:520px){.fmenu.sous .fm-g:not(:has(.fm-f)),.fmenu.sous .fm-dc:not(:has(.fm-f,.fm-g,.fm-p)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.fmenu.sous .fm-gt,.fmenu.sous .fm-g>.note,.fmenu.sous .fm-dc>.note{grid-column:1/-1}}
+@media(forced-colors:active){.fmenu{border:1px solid CanvasText}.fm-li[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-2px}}
+@media(prefers-reduced-motion:reduce){.fmenu{transition:none}}
+
+/* toutes les listes : une ligne par choix, repère à gauche, noms alignés, coche à droite */
+.pmo{display:grid;grid-template-columns:minmax(0,1fr) 16px;column-gap:10px}
+.pmenu:has(.pmo>i) .pmo{grid-template-columns:14px minmax(0,1fr) 16px}
+.pmo>span{grid-column:-3}.pmo>i{grid-column:1;justify-self:center}
+.pmo[aria-selected="true"]::after{grid-column:-2;margin:0;padding:0}
+/* menus « Mesurer » et « Plus » : dessin, puis nom */
+.tmenu button,.tmenu button:has(small){display:grid!important;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:center;justify-content:stretch}
+.tmenu button>svg{justify-self:center}.tmenu button:disabled{opacity:.5}
+.lvht{display:block;align-self:end;padding-bottom:12px;font-weight:650;white-space:nowrap}

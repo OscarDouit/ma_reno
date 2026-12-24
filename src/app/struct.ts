@@ -5,14 +5,14 @@
    Poteau : { id, lvl, kind:'poteau', x, y, p: matériau, c: côté de la section en m, notes, cond }
    Une poutre est dessinée sous le plafond du niveau où elle est posée (au plan : en pointillés, car au-dessus du plan de coupe). */
 import { wfBlock, wfHist } from './wf';
-import { PH_S, Q_S, inState, newPh, phRow, pillL, sPh } from './phase';
+import { PH_S, Q_S, inState, newPh, phRow, sPh } from './phase';
 import { back } from './panels';
 import { commit, put, toast } from './save';
 import { beamRule, issueBox } from './rules';
-import { C, S, esc, fromU, lvlName, mm, r3, toU, uid, unit, ust } from './state';
+import { C, S, esc, fromU, lvlName, mm, r3, uid } from './state';
 import { V } from './vars';
 import { wSnap, wallUnder, wallsOf } from './walls';
-import { OK, opens } from './openings';
+import { opens } from './openings';
 import { segDist } from './geom';
 import { roomsOf, rsides } from './state';
 
@@ -135,25 +135,11 @@ export function sDrag(d, p, u) {
 
 const stPh = s => phRow('stph', Q_S, sPh(s), wfBlock(s));
 export function vStruct(s) {
-  const ro = S.ro ? ' disabled' : '';
-  const sel = (lab, k, opts, v) => pillL(lab, 'fset', opts.map(([a, b]) => [`sf:${k}:${a}`, esc(b)]), `sf:${k}:${v}`);
-  if (s.kind === 'poteau') return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · structure</p><h2>${esc(structName(s))}</h2>${issueBox('item',s.id)}${stPh(s)}
-  <div class="pills">${sel('Matériau', 'p', Object.entries(PMAT).map(([k, x]) => [k, x.n]), s.p)}</div><div class="fg">
-   <label>Section<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.05)}" max="${toU(1)}" inputmode="decimal" data-sf="c" value="${toU(+s.c || .2)}"${ro}><i>${unit()}</i></span></label>
-   <label class="full">Notes<textarea class="f" data-sf="notes" placeholder="Reprend la poutre du séjour, plot béton en pied…"${ro}>${esc(s.notes || '')}</textarea></label></div>
-  <p class="note">Glissez le poteau pour le déplacer ; il s'accroche aux angles et aux murs.</p>
-  ${S.ro ? '' : `<button class="del" data-idel="${esc(s.id)}">Supprimer ce poteau</button>`}${wfHist(s)}`;
-  const P = PROF[s.p] || PROF.IPN, L = beamLen(s);
-  return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · structure</p><h2>${esc(structName(s))}</h2>${issueBox('item',s.id)}${stPh(s)}
-  <p class="lead">Longueur ${mm(L)} · largeur ${Math.round(beamW(s) * 1000)} mm</p>
-  <div class="pills">${pillL('Profil', 'sprof', Object.entries(PROF).map(([k, x]) => [k, esc(x.n)]), s.p)}${sel('Hauteur', 'sz', P.sizes.map(h => [h, h + ' mm']), +s.sz || 200)}</div>
-  <div class="fg">${P.metal ? '' : `<label>Largeur<span class="uin"><input class="f" type="number" step="10" min="40" max="600" inputmode="numeric" data-sf="bw" value="${+s.bw || P.bw}"${ro}><i>mm</i></span></label>`}
-   <label>Longueur<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.2)}" max="${toU(20)}" inputmode="decimal" data-sf="len" value="${toU(L)}"${ro}><i>${unit()}</i></span></label>
-   <label class="full">Notes<textarea class="f" data-sf="notes" placeholder="Ouverture séjour-cuisine, appuis sur sommiers béton, étais pendant la pose…"${ro}>${esc(s.notes || '')}</textarea></label></div>
-  ${(()=>{const B=beamWall(s);return B&&B.wt&&!B.under.length&&!S.ro&&(Math.abs(B.ux)<.05||Math.abs(B.uy)<.05)?`<div class="row2" style="margin-top:12px"><button class="b s" data-sopen>Ouvrir le mur sous la poutre</button></div><p class="note">Crée un passage de ${mm(Math.max(.5,B.L-.4))} entre les appuis ; réglez-le ensuite (porte, baie…) dans sa fiche.</p>`:B&&B.under.length?`<p class="kick" style="margin-top:18px">Sous la poutre</p><div class="row2">${B.under.map(u=>`<button class="b s" data-osel="${esc(u.o.id)}">${esc(OK[u.o.kind]?.n||'Ouverture')} · ${mm(+u.o.w||.8)}</button>`).join('')}</div><p class="note">La poutre reprend le mur au-dessus. Touchez l'ouverture pour la régler (ou touchez une 2<sup>e</sup> fois la poutre sur le plan).</p>`:''})()}
-  <p class="note" style="color:var(--ink)"><b>À faire valider :</b> le profil d'une poutre se calcule selon la portée et ce qu'elle porte. Faites-le dimensionner par un bureau d'études structure avant d'ouvrir un mur porteur, et prévoyez au moins 20 cm d'appui de chaque côté.</p>
-  <p class="note">Glissez la poutre pour la déplacer, ou un rond orange pour régler une extrémité. Elle est dessinée en pointillés car elle passe au-dessus du plan de coupe.</p>
-  ${S.ro ? '' : `<button class="del" data-idel="${esc(s.id)}">Supprimer cette poutre</button>`}${wfHist(s)}`;
+  const poteau = s.kind === 'poteau', notes = ex => `<div class="fg"><label class="full">Notes<textarea class="f" data-sf="notes" placeholder="${ex}"${S.ro ? ' disabled' : ''}>${esc(s.notes || '')}</textarea></label></div>`;
+  return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · structure</p><h2>${esc(structName(s))}</h2>${issueBox('item', s.id)}${stPh(s)}
+  ${poteau ? notes('Reprend la poutre du séjour, plot béton en pied…') + '<p class="note">Glissez le poteau pour le déplacer ; il s\'accroche aux angles et aux murs.</p>'
+    : notes('Ouverture séjour-cuisine, appuis sur sommiers béton, étais pendant la pose…') + `<p class="note" style="color:var(--ink)"><b>À faire valider :</b> le profil d'une poutre se calcule selon la portée et ce qu'elle porte. Faites-le dimensionner par un bureau d'études structure avant d'ouvrir un mur porteur, et prévoyez au moins 20 cm d'appui de chaque côté.</p>
+  <p class="note">Glissez la poutre pour la déplacer, ou un rond orange pour régler une extrémité. Elle est dessinée en pointillés car elle passe au-dessus du plan de coupe.</p>`}${wfHist(s)}`;
 }
 
 export function init() {

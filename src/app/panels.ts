@@ -17,12 +17,9 @@ import { netPts, shellOf, thick } from './thick';
 /** Dimensions entre murs d'une pièce rectangulaire (murs communs déduits), ou '' si elles égalent les cotes tracées. */
 const inDim=r=>{if(isPoly(r)||r.type==='exterieur')return'';const P=netPts(r),X=P.map(p=>p[0]),Y=P.map(p=>p[1]),w=Math.max(...X)-Math.min(...X),d=Math.max(...Y)-Math.min(...Y);return Math.abs(w-r.w)<.005&&Math.abs(d-r.d)<.005?'':`${fmtN(w)} × ${mm(d)}`};
 import { shellBelow } from './shell';
-import { CMB, PLAF, houseSurf, hsp, lowH, roofOut, roomSurf } from './surfaces';
-import { atticH, isAttic, underRoof } from './roof';
+import { houseSurf, hsp, lowH, roofOut, roomSurf } from './surfaces';
+import { isAttic, underRoof } from './roof';
 import { finBlock } from './finish';
-/** Pièce d'un niveau supérieur au-dessus du centre de la pièce r (rampants sous un étage = sans doute une erreur). */
-const roomAbove=r=>{const L=levels(),i=L.findIndex(l=>l.id===r.lvl),[x,y]=rlabel(r);for(const l of L.slice(i+1))for(const q of roomsOf(l.id))if(q.type!=='exterieur'&&inRoom(q,x,y))return q;return null};
-const atticHt=r=>r.lo!=null&&r.lo!==''?+r.lo:(atticH(C.levels[r.lvl])??.8);
 import { checkAll } from './rules';
 import { vCalque } from './calque';
 import { area, roomInfo, roomState, span } from './derive';
@@ -30,14 +27,18 @@ import { vCirc, vDev, vElec, vMat, vTab } from './elec';
 import { scrub } from './frise';
 import { OK, opSummary, roomOpens, vOpen, wallSide as wallOf } from './openings';
 import { wallChoices } from './kbpose';
+import { menuPlan } from './menu';
+import { Q_W, wPh } from './phase';
+import { wfBlock, wfHist } from './wf';
+import { WT, wallSide } from './walls';
 import { structName } from './struct';
 import { drawPlan } from './plan';
 import { DC, NET, PL, vPMat, vPdev, vPlomb } from './plomb';
-import { PH_R, inState, phRow, pillL } from './phase';
+import { PH_R, inState, phRow } from './phase';
 export { pl };
 import { COND, DAY, DPE, LOTS, STL, TODAY, TYPES } from './ref';
 import { G3, build3, init3, size3, vNet3 } from './scene3d';
-import { $, C, S, UNITS, end, esc, eur, fd, fmtN, isPoly, inRoom, levels, lvlName, m2, meta, mm, pd, rlabel, roomsOf, setUnit, tasks, toU, unit, ust } from './state';
+import { $, C, S, UNITS, end, esc, eur, fd, fmtN, isPoly, levels, lvlName, m2, meta, mm, pd, roomsOf, setUnit, tasks, toU, unit, ust } from './state';
 import { IC, toolsUI } from './tools';
 import { toast, histUi } from './save';
 import { loaderHtml, navCur } from './loader';
@@ -45,14 +46,11 @@ import { seen, stepsBlock } from './steps';
 import { afterPhoneSheet, duTelephone, phoneSheet, sortieComplete } from './phone';
 import { vBudgetWide, vPlanningWide, widePage, planTitle } from './wide';
 import { projLine, vFirst } from './first';
-import { overlaps, snapOut } from './overlap';
-import { champTip, tip, vGloss } from './gloss';
+import { tip, vGloss } from './gloss';
 import { V } from './vars';
-import { vWall, vSide } from './walls';
 import { vAnnot } from './guides';
 import { multiBar, vMulti } from './select';
 import { vItem } from './items';
-import { mergeable } from './rooms';
 import { isSup } from './suppose';
 import { drafts, mark, refocus } from './focus';
 import { depButton, depForm } from './depense';
@@ -112,16 +110,14 @@ export function vPlanHome(){
  ${fs}
  ${start}
  ${rs.length?`${liste(rs.map(r=>`<button data-room="${esc(r.id)}" style="--c:${(TYPES[r.type]||TYPES.autre).c}"><b>${esc(r.n)}</b><small>${esc((TYPES[r.type]||TYPES.autre).n)} · ${m2(area(r))}</small></button>`),'rooms')}
- ${!ro?`<div class="acts acts2" style="margin-top:10px">${act('data-picktool="draw"',HI.room,'#15803d','Tracer une pièce','')}${act('data-dimroom',HI.rect,'#0f766e','Pièce par dimensions','Au clavier · touche A')}${act('data-picktool="wall"',HI.wall,'#7b52d6','Tracer une cloison','')}</div>`:''}`:''}
- ${cl&&!ro&&sh.length?`<div class="facn"><span>${HI.fac}</span><div><b>Façades fixes</b> : supprimer ou redessiner les pièces ne les déplace pas.${rs.length?'<br><button class="lnk" data-shclear>Les faire suivre aux pièces</button>':'<br><button class="lnk" data-shclear>Supprimer ces façades (aucune pièce dedans)</button>'}</div></div>`:''}
+ `:''}
  <h3>La maison</h3>
- <div class="acts">${act('data-go="fiche"',HI.home,'#3b6fd8','Fiche de la maison',pl(L.length,'niveau')+', '+pl(Object.keys(C.rooms).length,'pièce'))}${act('data-calque',HI.img,'#0e8f8f',cl&&cl.bg?'Plan de fond':'Importer un plan','Une photo ou un PDF à décalquer')}${act('data-gopdf',HI.pdf,'#d8322a','Plans en PDF','Cotés, à l\'échelle, prêts à imprimer',' wide')}</div>
+ <div class="acts">${act('data-go="fiche"',HI.home,'#3b6fd8','Fiche de la maison',pl(L.length,'niveau')+', '+pl(Object.keys(C.rooms).length,'pièce'))}${act('data-calque',HI.img,'#0e8f8f',cl&&cl.bg?'Plan de fond':'Importer un plan','Une photo ou un PDF à décalquer')}${none?'':act('data-nivset',HI.lvl,'#7b52d6','Murs et niveaux','Épaisseurs, hauteurs, unité')}${act('data-gopdf',HI.pdf,'#d8322a','Plans en PDF','Cotés, à l\'échelle, prêts à imprimer',none?' wide':'')}</div>
  ${none?'':facBlock()}
  ${none?'':surfHome()}
  ${none?'':checkBlock()}
- ${cl&&!none?`<details class="add lset"><summary>Réglages de « ${esc(cl.n)} » et unité</summary>${unitPick()}<div class="fg" style="margin:10px 0"><label>Épaisseur des façades (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.05)}" max="${toU(1.2)}" inputmode="decimal" data-lf="ext" data-id="${esc(cl.id)}" value="${toU(thick(cl).ext)}"${S.ro?' disabled':''}></label><label>Murs intérieurs (${unit()})<input class="f" type="number" step="${ust()}" min="${toU(.03)}" max="${toU(.6)}" inputmode="decimal" data-lf="int" data-id="${esc(cl.id)}" value="${toU(thick(cl).int)}"${S.ro?' disabled':''}></label></div><p class="note">Les façades partent vers l'extérieur depuis le bord des pièces : dessinez vos pièces avec leurs cotes intérieures, mesurées au mètre. Surfaces et cotes du PDF sont prises aux faces des murs.</p></details>`:''}
  <h3>Niveaux</h3>
- ${L.slice().reverse().map(l=>`<div class="lv"><label><span class="note" style="margin:0 0 2px;display:block">${l.ground?'Niveau du sol':'Nom'}</span><input class="f" data-lf="n" data-id="${esc(l.id)}" value="${esc(l.n)}" aria-label="Nom du niveau"></label><label><span class="note" style="margin:0 0 2px;display:block">Hauteur (${unit()})</span><input class="f" type="number" step="${ust()}" min="${toU(1.5)}" max="${toU(6)}" data-lf="h" data-id="${esc(l.id)}" value="${toU(l.h)}"></label><div style="display:flex;gap:6px;align-self:end"><button class="ic" data-lvlgo="${esc(l.id)}" aria-label="Afficher ${esc(l.n)}" title="Afficher"${l.id===S.lvl?' style="border-color:var(--ink)"':''}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M7 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>${L.length>1&&!S.ro?`<button class="ic" data-lvldel="${esc(l.id)}" aria-label="Supprimer ${esc(l.n)}" title="Supprimer"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M6 4V2h4v2M4.5 4l.8 10h5.4l.8-10" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>`:''}</div></div>`).join('')}
+ ${L.slice().reverse().map(l=>`<div class="lv"><label><span class="note" style="margin:0 0 2px;display:block">${l.ground?'Niveau du sol':'Nom'}</span><input class="f" data-lf="n" data-id="${esc(l.id)}" value="${esc(l.n)}" aria-label="Nom du niveau"></label><span class="lvht"><span class="note" style="margin:0 0 2px;display:block">Hauteur</span>${mm(+l.h||2.5)}</span><div style="display:flex;gap:6px;align-self:end"><button class="ic" data-lvlgo="${esc(l.id)}" aria-label="Afficher ${esc(l.n)}" title="Afficher"${l.id===S.lvl?' style="border-color:var(--ink)"':''}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M7 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>${L.length>1&&!S.ro?`<button class="ic" data-lvldel="${esc(l.id)}" aria-label="Supprimer ${esc(l.n)}" title="Supprimer"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M6 4V2h4v2M4.5 4l.8 10h5.4l.8-10" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>`:''}</div></div>`).join('')}
  ${S.confirm?.k==='lvl'&&C.levels[S.confirm.id]?`<p class="banner" style="margin-top:8px">Supprimer « ${esc(lvlName(S.confirm.id))} » et ses ${pl(roomsOf(S.confirm.id).length,'pièce')} ? <button class="b s" data-lvldel2="${esc(S.confirm.id)}" style="margin-left:6px;border-color:var(--acc);color:var(--acc-t)">Supprimer</button></p>`:''}
  <div class="row2" style="margin-top:8px"><button class="b s" data-addup>Ajouter un étage</button><button class="b s" data-adddown>Ajouter un sous-sol</button></div>
  <button class="lnk" data-go="gloss" style="margin-top:14px">Les mots du bâtiment expliqués</button>
@@ -140,17 +136,10 @@ const HI={
 /** Champ numérique avec son unité dans le champ. */
 const uin=(attrs,v)=>`<span class="uin"><input class="f" type="number" inputmode="decimal" step="${ust()}" ${attrs} value="${v}"${S.ro?' disabled':''}><i>${unit()}</i></span>`;
 export const COND_C={bon:'#15803d',rafraichir:'#b45309',renover:'#d8322a'};
-function surfBlock(r){if(r.type==='exterieur')return'';const S0=roomSurf(r),ro=S.ro?' disabled':'',num=(k,v,mn,mx)=>uin(`min="${toU(mn)}" max="${toU(mx)}" data-rf="${k}"`,toU(v)),f2=x=>x.toFixed(2).replace('.',',');
- const ur=underRoof(r),out=ur?roofOut(r):0,cmbSel=r.type==='combles'?`<label class="full">Combles<select class="f" data-rf="cmb"${ro}>${Object.entries(CMB).map(([k,v])=>`<option value="${k}"${k===(r.cmb||'non')?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`:'';
- return`<h3>Hauteur et surfaces</h3>
+function surfBlock(r){if(r.type==='exterieur')return'';const S0=roomSurf(r),f2=x=>x.toFixed(2).replace('.',','),ur=underRoof(r),out=ur?roofOut(r):0;
+ return`<h3>Surfaces</h3>
  ${ur?`<div class="facts f2"><div>Sous la toiture<b>${f2(lowH(r))} à ${f2(hsp(r))} m</b></div><div>Plafond plat${+r.plafH>0?'':tip('rampant')}<b>${+r.plafH>0?'à '+f2(+r.plafH)+' m':'non, rampants'}</b></div></div>
- ${out>.05?`<p class="note warn">${m2(out)} de cette pièce dépassent de la toiture : agrandissez un toit ou réduisez la pièce.</p>`:''}
- <div class="fg" style="margin-top:10px"><label>Hauteur du muret${num('lo',C.levels[r.lvl]?atticHt(r):.8,0,3)}</label><label>Plafond plat à${uin(`min="${toU(1)}" max="${toU(8)}" data-rf="plafH" placeholder="aucun"`,+r.plafH>0?toU(+r.plafH):'')}</label><span></span>${cmbSel}</div>
- <p class="note">Hauteurs calculées d'après le plan de toiture : modifiez la pente ou la base du toit pour les changer.</p>`:`<div class="fg">${r.plaf?champTip('faitage',`<label>Hauteur au faîtage${num('hsp',hsp(r),1,8)}</label>`):`<label>Hauteur sous plafond${num('hsp',hsp(r),1,8)}</label>`}
-  <label>Plafond<select class="f" data-rf="plaf"${ro}>${Object.entries(PLAF).map(([k,v])=>`<option value="${k}"${k===(r.plaf||'')?' selected':''}>${esc(v)}</option>`).join('')}</select></label>
-  ${r.plaf?champTip('rampant',`<label>Hauteur au pied du rampant${num('lo',lowH(r),0,8)}</label>`)+'<span></span>':''}
-  ${r.plaf&&roomAbove(r)?`<p class="note" style="grid-column:1/-1;color:#b3261e">« ${esc(roomAbove(r).n)} » est juste au-dessus : des rampants ici sont inhabituels. Choisissez « Plat » si c'est une erreur.</p>`:''}
-  ${cmbSel}</div>`}
+ ${out>.05?`<p class="note warn">${m2(out)} de cette pièce dépassent de la toiture : agrandissez un toit ou réduisez la pièce.</p>`:''}`:''}
  <div class="facts f3" style="margin-top:12px"><div>Surface nette<b>${m2(S0.net)}</b></div><div>Habitable<b>${m2(S0.hab)}</b></div><div>De plancher<b>${m2(S0.sdp)}</b></div></div>
  <p class="note">${[S0.why,S0.whyP,S0.low>.05?`${m2(S0.low)} sous 1,80 m de hauteur, non comptés`:''].filter(Boolean).map(esc).join(' · ')||'Toute la surface compte.'}</p>`}
 function surfHome(){const H=houseSurf();if(!H.net)return'';
@@ -164,38 +153,38 @@ export const planSet=k=>k==='neuf'||k==='demol'?{ph:k}:{ph:'garde',cond:k==='rie
 /** Portes et fenêtres de la pièce : à choisir sans souris, ou à ajouter par leurs cotes (audit passe 4, Q24). */
 function roomOpenList(r){if(r.type==='exterieur')return'';const L=roomOpens(r),W=wallChoices(r);
  const mur=o=>{const s=wallOf(o,r);return s?(W.find(w=>w.dir===s.dir&&w.line===s.line&&w.a0===s.a0)?.n||'').split(' (')[0]:''};
- return`<h3 class="roph">Portes et fenêtres</h3>${L.length?`<div class="rops">${L.map(o=>`<button data-chk="open:${esc(o.id)}"><b>${esc((OK[o.kind]||OK.porte).n)}</b> <small>${[mur(o),mm(+o.w||.8)].filter(Boolean).join(' · ')}</small></button>`).join('')}</div>`:'<p class="note" style="margin:4px 0 0">Aucune pour l\'instant.</p>'}${S.ro||S.phone?'':'<div class="row2" style="margin-top:8px"><button class="b s" data-kbpose="door">Porte par dimensions</button><button class="b s" data-kbpose="win">Fenêtre par dimensions</button></div>'}`}
+ return`<h3 class="roph">Portes et fenêtres</h3>${L.length?`<div class="rops">${L.map(o=>`<button data-chk="open:${esc(o.id)}"><b>${esc((OK[o.kind]||OK.porte).n)}</b> <small>${[mur(o),mm(+o.w||.8)].filter(Boolean).join(' · ')}</small></button>`).join('')}</div>`:'<p class="note" style="margin:4px 0 0">Aucune pour l\'instant.</p>'}`}
 export function vRoomPlan(r){const pv=planOf(r),de=tacheDOu(),trav=travauxPiece(r),aFaire=tachesDe(r.id).length;
  return`${de?back(esc(de.t||'Tâche')).replace('"back"','"back bret"'):back('Plan')}<p class="kick">${esc(lvlName(r.lvl))} · ${m2(area(r))}${tip('murs')}${inDim(r)?` · ${inDim(r)} entre murs`:''}</p>
- <input class="tt" id="r-n" data-rf="n" value="${esc(r.n)}" aria-label="Nom de la pièce">
- ${(()=>{if(r.okOver||S.ro)return'';const ov=overlaps(r);if(!ov.length)return'';const n=[...new Set(ov.map(z=>z.o.n))].join(', '),f=snapOut(r);return`<div class="banner ovwarn" role="alert"><b>Chevauche ${esc(n)}</b> : la surface et le dossier comptent deux fois la zone commune.<div class="row2" style="margin-top:8px">${f?`<button class="b s p" data-ovfix="${esc(r.id)}">Coller contre ${esc(ov[0].o.n)}</button>`:''}<button class="b s" data-ovkeep="${esc(r.id)}">C'est voulu (mezzanine…)</button></div></div>`})()}
- <div class="pills">${pillL('Type','fset',Object.entries(TYPES).map(([k,t])=>['rf:type:'+k,esc(t.n),t.c]),'rf:type:'+r.type)}</div>
- ${isPoly(r)?`<p class="note" style="margin:14px 0 0">Pièce de forme libre (${m2(area(r))}). Faites-la glisser pour la déplacer.</p><button class="b s" style="margin-top:8px" data-rrect="${esc(r.id)}">Redevenir un rectangle</button>`:`
- <div class="dimr"><label>Largeur${uin(`min="${toU(.5)}" data-rf="w" aria-label="Largeur"`,toU(r.w))}</label><span class="dimx" aria-hidden="true">×</span><label>Profondeur${uin(`min="${toU(.5)}" data-rf="d" aria-label="Profondeur"`,toU(r.d))}</label><span class="dimeq">= <b>${m2(area(r))}</b></span></div>`}
+ <h2>${esc(r.n)}</h2>${r.n===(TYPES[r.type]||TYPES.autre).n?'':`<p class="note" style="margin:2px 0 0">${esc((TYPES[r.type]||TYPES.autre).n)}</p>`}
  ${aFaire?trav:''}
  <h3 class="rplh">Que prévoyez-vous dans cette pièce ?</h3>
  <div class="rplan" role="group" aria-label="Que prévoyez-vous dans cette pièce ?">${RPLAN.map(([k,t,d])=>`<button data-rplan="${k}" aria-pressed="${pv===k&&!isSup(r)}"${S.ro?' disabled':''}><b>${t}${pv===k&&isSup(r)?' <em class="supt">supposé</em>':''}</b><small>${d}</small></button>`).join('')}</div>
  ${isSup(r)?`<p class="note supn">Pas encore de réponse. En attendant, l'estimation suppose « ${RPLAN.find(x=>x[0]===pv)[1]} » : touchez votre choix, ou celui-ci pour le confirmer.</p>`:''}
  <p class="note" style="margin:6px 0 0">Sert au budget, au planning et au dossier de mairie. « Créer » et « Démolir » se voient dans « Après travaux ».</p>
- <div class="row2" style="margin-top:14px">${S.ro?'':'<button class="b s" data-picktool="door" aria-label="Ajouter une porte ou une fenêtre">+ Porte ou fenêtre</button>'}<button class="b s" data-go="maison">Voir en 3D</button></div>
+ <div class="row2" style="margin-top:14px"><button class="b s" data-go="maison">Voir en 3D</button>${r.type!=='exterieur'?`<button class="b s" data-walk="${esc(r.id)}">Visiter en 3D</button>`:''}</div>
  ${aFaire?'':trav}
  ${roomOpenList(r)}
  ${(r.meas||[]).length?`<h3 style="font-size:16px">Mesures relevées sur le chantier</h3><ul class="mhist">${r.meas.map(m=>`<li>${m.k==='w'?'Largeur':'Profondeur'} : ${(+m.plan).toFixed(2).replace('.',',')} → <b>${(+m.v).toFixed(2).replace('.',',')} m</b> <em>· ${m.st==='ok'?'appliquée':m.st==='ign'?'ignorée':'à revoir'} · ${new Date(m.at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}${m.by?' · '+esc(m.by):''}</em></li>`).join('')}</ul>`:''}
- ${S.ro?'':(()=>{const M=mergeable(r);return M.length?`<p class="note" style="margin:14px 0 0;font-weight:600;color:var(--ink)">Fusionner avec une pièce voisine</p><p class="note" style="margin:2px 0 0">Les deux ne font plus qu'une, quelle que soit la forme ; « ${esc(r.n)} » garde son nom.</p><div class="mrg">${M.map(o=>`<button class="b s" data-rmerge="${esc(o.id)}">${esc(o.n||'Pièce')}</button>`).join('')}</div>`:''})()}
- <details class="add rmore"${S.rmore?' open':''}><summary>Plus de détails (position, hauteur, surfaces, quantités…)</summary>
- <details class="dpos"><summary>Position précise sur le plan</summary><p class="note" style="margin:6px 0 0">Distance du coin haut-gauche de la pièce à l'origine du plan. Le plus simple reste de la faire glisser sur le plan.</p>
-  <div class="fg" style="margin-top:8px"><label>Depuis la gauche (X)${uin('data-rf="x"',toU(r.x))}</label><label>Depuis le haut (Y)${uin('data-rf="y"',toU(r.y))}</label></div></details>
+ <details class="add rmore"${S.rmore?' open':''}><summary>Plus de détails (surfaces, quantités, notes…)</summary>
  ${surfBlock(r)}
  ${qtyBlock(r)}
  ${r.type!=='exterieur'?finBlock(r):''}
  <div class="fg"><label class="full">Sol actuel<input class="f" data-rf="floor" value="${esc(r.floor||'')}" placeholder="Parquet, carrelage, moquette…"></label>
  <label class="full">Notes<textarea class="f" data-rf="notes" placeholder="Fissures, humidité, ce qu'il faut garder…">${esc(r.notes||'')}</textarea></label></div>
- <p class="note" style="margin:16px 0 0;font-weight:600;color:var(--ink)">Accoler une nouvelle pièce</p>
- <div class="adj"><button class="b s" data-adj="w" aria-label="Accoler à gauche">←</button><button class="b s" data-adj="n" aria-label="Accoler au-dessus">↑</button><button class="b s" data-adj="s" aria-label="Accoler en dessous">↓</button><button class="b s" data-adj="e" aria-label="Accoler à droite">→</button></div>
- <div class="row2" style="margin-top:12px"><button class="b s" data-dup="${esc(r.id)}">Dupliquer</button></div>${r.type!=='exterieur'?`<button class="b s" style="margin-top:8px;width:100%" data-walk="${esc(r.id)}">Visiter en 3D à hauteur d'yeux</button>`:''}
- </details>
- <button class="del" data-rdel="${esc(r.id)}">Supprimer cette pièce</button>`;
+ </details>`;
 }
+/** Volet d'un mur : ce qui est prévu et l'avancement. Type, longueur et épaisseur sont dans le menu flottant. */
+function vWall(w){const p=w.k==='porteur',c=wallSide(w);
+ return`${back('Plan')}<p class="kick">${esc(lvlName(w.lvl))} · mur</p><h2>${(WT[w.k]||WT.cloison).n}</h2>
+ ${phRow('wph',Q_W,wPh(w),wfBlock(w))}
+ ${wPh(w)==='demol'&&p?'<p class="note" style="margin-top:6px">Démolir un mur porteur : il faut une poutre (IPN) dimensionnée par un bureau d\'études et un étaiement pendant les travaux.</p>':''}
+ <p class="note">${p?'Un mur porteur soutient la structure : ne le percez ou ne le supprimez pas sans l\'avis d\'un professionnel (ouverture = linteau ou IPN).':'Une cloison sépare les pièces sans rien porter.'} ${c?'Glissez-le : les pièces suivent.':'Faites glisser un rond orange pour déplacer une extrémité : les murs qui y sont reliés suivent.'}</p>${wfHist(w)}`}
+/** Volet d'un côté de pièce (mur implicite). */
+function vSide(v){const nm=v.rids.map(id=>C.rooms[id]&&C.rooms[id].n).filter(Boolean),ou=v.out?(nm.length?'Façade · '+nm.join(', '):'Façade'):nm.length>1?'Entre '+nm.join(' et '):nm.length?'Bord de '+nm[0]:'Mur intérieur';
+ return`${back('Plan')}<p class="kick">${esc(lvlName(v.lvl))} · ${v.out?'mur de façade':'mur intérieur'}</p><h2>${esc(ou)}</h2>
+ ${v.out?'':phRow('sph',Q_W,'garde')}
+ <p class="note">Ce mur suit le contour ${nm.length>1?'des pièces':'de la pièce'} : il prend ${v.out?'l\'épaisseur des façades':'l\'épaisseur des cloisons'} réglée pour le niveau. Glissez-le pour le déplacer : les pièces de part et d'autre suivent. Changez son type ou son épaisseur : il devient un mur à part, que vous pourrez aussi supprimer pour revenir au réglage du niveau.</p>`}
 export function vFiche(){const M=meta();
  return`${back('Plan')}<p class="kick">Fiche de la maison</p>
  <input class="tt" data-mf="name" value="${esc(M.name)}" aria-label="Nom de la maison">
@@ -327,7 +316,7 @@ function drawSheet(){
 /** Lecture seule : ce que la base refuserait est grisé, pas seulement ignoré (audit passe 4, Q43). L'artisan garde l'état des tâches. */
 /** Ce que le maître d'œuvre modifie : le planning, sans les montants. */
 const MOE_OK='[data-f]:not([data-f=b],[data-f=s]),[data-rt],[data-del],[data-new]';
-const RO_OFF='[data-f],[data-rf],[data-mf],[data-lf],[data-of],[data-df],[data-cf],[data-pf],[data-wf],[data-rt],[data-del],[data-rdel],[data-dup],[data-new],[data-wipe],[data-addup],[data-adddown],[data-adj]';
+export const RO_OFF='[data-f],[data-rf],[data-mf],[data-lf],[data-of],[data-df],[data-cf],[data-pf],[data-wf],[data-rt],[data-del],[data-rdel],[data-dup],[data-new],[data-wipe],[data-addup],[data-adddown],[data-adj]';
 /* Redessiner le panneau sans gêner la saisie (audit passe 4, Q6) :
    - jamais pendant la frappe, ni entre l'appui et le relâchement (le clic serait perdu) ;
    - après un champ validé, on attend que le focus soit arrivé au champ suivant, puis on le lui rend après le dessin ;
@@ -337,15 +326,15 @@ const RO_OFF='[data-f],[data-rf],[data-mf],[data-lf],[data-of],[data-df],[data-c
 V.sheetDirty=false;V.sheetPress=false;
 V.chg=false;V.force=false;V.typing=null;V.ptr=false;V.added=null;
 let VK='';const vkey=()=>JSON.stringify([S.v,S.mode,S.layer]);
-const isField=a=>!!a&&$('#sheet').contains(a)&&a.matches('input,textarea,select');
+const isField=a=>!!a&&!!a.closest('#sheet,#fmenu')&&a.matches('input:not([data-wlen],[data-mlen]),textarea,select');
 const hold=()=>{const a=document.activeElement;return !!document.querySelector('.pk.open,body>.pmenu')||isField(a)&&(V.typing===a||V.ptr||matchMedia('(pointer:coarse)').matches)};
-function settle(){V.chg=false;if(!V.sheetDirty||V.sheetPress||!V.force&&hold())return;sheet()}
+export function settle(){V.chg=false;if(!V.sheetDirty||V.sheetPress||!V.force&&hold())return;sheet()}
 export function sheet(){
  const same=VK===vkey(),a=document.activeElement;
  if(V.chg||same&&V.typing&&V.typing===a){V.sheetDirty=true;V.force=V.chg;return}
  V.sheetDirty=V.force=false;
  const sc=$('#sc'),k=mark(sc,a),keep=same&&S.v.k!=='dossier'?drafts(sc,V.added):null;V.added=null;
- drawSheet();VK=vkey();if(keep)keep();refocus(sc,k,same);
+ drawSheet();VK=vkey();if(keep)keep();refocus(sc,k,same);menuPlan(true);
 }
 export function safeSheet(){if(V.chg||V.sheetPress||hold()){V.sheetDirty=true;return}sheet()}
 
@@ -355,7 +344,7 @@ function sendDate(){const el=DK,p=DP;DK=null;DP=false;if(!el||!p)return;const y=
  if(el.validity.badInput||el.value&&(y<1900||y>2100)){el.value=el.defaultValue;toast('Date incomplète ou impossible : la date précédente est gardée',false);return}
  if(el.value!==el.defaultValue)el.dispatchEvent(new Event('change',{bubbles:true}))}
 function initTyping(){
- const inS=e=>e.target.closest&&e.target.closest('#sheet');
+ const inS=e=>e.target.closest&&e.target.closest('#sheet,#fmenu')&&!e.target.matches('[data-wlen],[data-mlen]');
  document.addEventListener('pointerdown',()=>{V.ptr=true},true);
  document.addEventListener('input',e=>{if(inS(e)&&isField(e.target)){V.typing=e.target;V.added=null}},true);
  document.addEventListener('click',e=>{const b=inS(e)&&e.target.closest('[data-tdvadd],[data-aiadd],[data-dvadd]');if(b)V.added=b},true);
@@ -366,7 +355,7 @@ function initTyping(){
  document.addEventListener('keydown',e=>{V.ptr=false;if(!inS(e))return;const el=e.target;
   if(e.key==='Enter'&&el.matches('input,textarea.tt')){if(DK===el)sendDate();
    // Entrée valide et quitte le champ : la place dans la page est gardée. Sur le plan, le focus va au libellé, pour que les raccourcis d'une touche marchent encore.
-   if(!S.phone){const k=mark($('#sc'),el);setTimeout(()=>{if(document.activeElement&&document.activeElement!==document.body)return;refocus($('#sc'),k);const a=document.activeElement;
+   if(!S.phone){const R=el.closest('#fmenu')||$('#sc'),k=mark(R,el);setTimeout(()=>{if(document.activeElement&&document.activeElement!==document.body)return;refocus(R,k);const a=document.activeElement;
     if(S.mode==='plan'&&!widePage()&&isField(a)){const l=a.closest('label')||a.parentElement;l.tabIndex=-1;l.focus({preventScroll:true})}},1)}}
   else if(el.type==='date'&&!['Tab','Escape','Enter'].includes(e.key)&&!el.disabled)DK=V.typing=el},true);
  // liste refermée ou champ quitté : le dessin en attente peut se faire

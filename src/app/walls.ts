@@ -3,13 +3,12 @@
    Un mur : { id, lvl, a:[x,y], b:[x,y], k:'cloison'|'porteur', t: épaisseur en m }.
    Les extrémités s'accrochent aux autres murs (bouts et milieu de trait) et aux angles des pièces :
    c'est ce qui permet de les relier. */
-import { wfBlock, wfHist } from './wf';
 import { show } from './display';
-import { phRow, pillL, PH_W, Q_W, COL_DEMOL, COL_NEUF, demolWalls, inState, keepAsDemol, newPh, opPh, phase, wPh } from './phase';
-import { back, renderAll, sheet } from './panels';
+import { PH_W, COL_DEMOL, COL_NEUF, demolWalls, inState, keepAsDemol, newPh, opPh, phase, wPh } from './phase';
+import { renderAll, sheet } from './panels';
 import { GRID } from './ref';
 import { commit, del, put } from './save';
-import { $, C, S, esc, fromU, lvlName, mm, r3, rArea, roomsOf, rpts, rsides, toU, uid, unit, ust } from './state';
+import { $, C, S, esc, fromU, mm, r3, rArea, roomsOf, rpts, rsides, uid } from './state';
 import { toast } from './save';
 import { drawPlan, mag, pu } from './plan';
 import { toolsUI } from './tools';
@@ -18,7 +17,7 @@ import { autoRooms, delRoom, mergeRooms } from './rooms';
 import { wallKindRule } from './rules';
 import { askLen } from './saisie';
 import { shellOf, wallShift, wallModel } from './thick';
-import { emptyLoops, freezeShell, loopNear } from './shell';
+import { freezeShell } from './shell';
 import { guideSnap } from './guides';
 import { fromPoly, isPoly } from './state';
 import { followOpens } from './follow';
@@ -198,21 +197,6 @@ export function typedLen(v) {
 }
 export function endChain() { if (!V.wc) return false; V.wc = null; return true }
 
-/** Fiche d'un mur. */
-export function vWall(w) {
-  const k = w.k === 'porteur' ? 'porteur' : 'cloison';
-  return `${back('Plan')}<p class="kick">${esc(lvlName(w.lvl))} · mur</p><h2>${WT[k].n}</h2>
-  ${phRow('wph', Q_W, wPh(w), wfBlock(w), '', pillL('Type', 'wk', Object.entries(WT).map(([x, v]) => [x, v.n]), k))}
-  ${wPh(w) === 'demol' && w.k === 'porteur' ? '<p class="note" style="margin-top:6px">Démolir un mur porteur : il faut une poutre (IPN) dimensionnée par un bureau d\'études et un étaiement pendant les travaux.</p>' : ''}
-  <div class="fg">
-   <label>Longueur<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.01)}" inputmode="decimal" data-wf="len" value="${toU(wlen(w))}"><i>${unit()}</i></span></label>
-   <label>Épaisseur<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.02)}" max="${toU(.8)}" inputmode="decimal" data-wf="t" value="${toU(+w.t || WT[k].t)}"><i>${unit()}</i></span></label>
-  </div>
-  <p class="note">${k === 'porteur' ? 'Un mur porteur soutient la structure : ne le percez ou ne le supprimez pas sans l\'avis d\'un professionnel (ouverture = linteau ou IPN).' : 'Une cloison sépare les pièces sans rien porter.'} Faites glisser un rond orange pour déplacer une extrémité : les murs qui y sont reliés suivent.</p>
-  ${wallSide(w) ? `<p class="note">Ce mur est un côté de pièce : glissez-le, les pièces suivent. Le retirer lui rend l'épaisseur réglée pour le niveau, sans toucher aux pièces.</p><button class="del" data-wdel="${esc(w.id)}">Revenir au mur par défaut</button>` : `<button class="del" data-wdel="${esc(w.id)}">Supprimer ce mur</button>`}${wfHist(w)}`;
-}
-
-
 /* ── Côté de pièce : un mur « implicite » (contour d'une pièce, sans mur tracé dessus).
    Un clic dessus le sélectionne seul ; dès qu'on change son type ou son épaisseur, il devient un mur tracé à part entière. */
 const segD = (p, a, b) => { const q = proj(p, a, b); return Math.hypot(q[0] - p[0], q[1] - p[1]) };
@@ -252,34 +236,21 @@ export function sideSvg(lid, u) {
   o += `<text transform="translate(${c[0]} ${c[1]}) rotate(${up})" dy="${-v.t / 2 - 8 * u}" text-anchor="middle" font-size="${13 * u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke">${cm(wlen(v))}</text>`;
   return o + '</g>';
 }
-const sideKind = v => v.out ? 'porteur' : 'cloison';
+export const sideKind = v => v.out ? 'porteur' : 'cloison';
 /** Mur entre deux pièces : le supprimer réunit les deux pièces en une seule (en projet, une cloison existante se démolit). */
-function mergeBtn(v) {
+export function mergeBtn(v) {
   if (S.ro || v.out || v.wid) return '';
   if (v.rids.length === 1 && shellOf(v.lvl).length) {
     // cloison entre une pièce et un espace sans pièce : elle n'existe que par la pièce
     const r = C.rooms[v.rids[0]]; if (!r) return '';
-    if (phase() === 'projet' && (r.ph || 'garde') !== 'neuf') return '<p class="note">Pour supprimer cette cloison existante, choisissez « À démolir » ci-dessus.</p>';
+    if (phase() === 'projet' && (r.ph || 'garde') !== 'neuf') return '<p class="note">Pour supprimer cette cloison existante, choisissez « Le démolir » dans le panneau.</p>';
     return `<p class="note" style="margin-top:12px">Ce mur sépare « ${esc(r.n)} » d'un espace sans pièce. Le supprimer retire la pièce : son espace redevient libre (les autres murs restent).</p><button class="b w" data-sidefree>Supprimer ce mur et la pièce « ${esc(r.n)} »</button>`;
   }
   if (v.rids.length !== 2) return '';
   const [a, b] = v.rids.map(id => C.rooms[id]); if (!a || !b) return '';
-  if (phase() === 'projet' && (a.ph || 'garde') !== 'neuf' && (b.ph || 'garde') !== 'neuf') return '<p class="note">Pour supprimer cette cloison existante, choisissez « À démolir » ci-dessus.</p>';
+  if (phase() === 'projet' && (a.ph || 'garde') !== 'neuf' && (b.ph || 'garde') !== 'neuf') return '<p class="note">Pour supprimer cette cloison existante, choisissez « Le démolir » dans le panneau.</p>';
   return `<button class="b w" data-sidemerge style="margin-top:12px">Supprimer ce mur : réunir « ${esc(a.n)} » et « ${esc(b.n)} »</button>`;
 }
-export function vSide(v) {
-  const k = sideKind(v), nm = v.rids.map(id => C.rooms[id] && C.rooms[id].n).filter(Boolean);
-  const where = v.out ? (nm.length ? 'Façade · ' + nm.join(', ') : 'Façade') : nm.length > 1 ? 'Entre ' + nm.join(' et ') : nm.length ? 'Bord de ' + nm[0] : 'Mur intérieur';
-  return `${back('Plan')}<p class="kick">${esc(lvlName(v.lvl))} · ${v.out ? 'mur de façade' : 'mur intérieur'}</p><h2>${esc(where)}</h2>
-  ${v.out ? `<div class="pills">${pillL('Type', 'sk', Object.entries(WT).map(([x, w]) => [x, w.n]), k)}</div>` : phRow('sph', Q_W, 'garde', '', '', pillL('Type', 'sk', Object.entries(WT).map(([x, w]) => [x, w.n]), k))}
-  <div class="fg">
-   <label>Longueur<span class="uin"><input class="f" type="number" value="${toU(wlen(v))}" disabled><i>${unit()}</i></span></label>
-   <label>Épaisseur<span class="uin"><input class="f" type="number" step="${ust()}" min="${toU(.02)}" max="${toU(.8)}" inputmode="decimal" data-sf="t" value="${toU(v.t)}"><i>${unit()}</i></span></label>
-  </div>
-  ${v.out && !nm.length && (() => { const k = loopNear(v.lvl, [(v.a[0] + v.b[0]) / 2, (v.a[1] + v.b[1]) / 2]); return k >= 0 && emptyLoops(v.lvl).some(([, i]) => i === k) })() && !S.ro ? `<p class="note">Ces façades n'entourent plus aucune pièce.</p><button class="del" data-shdel="${(v.a[0] + v.b[0]) / 2},${(v.a[1] + v.b[1]) / 2}">Supprimer ces façades</button>` : ''}
-  <p class="note">Ce mur suit le contour ${nm.length > 1 ? 'des pièces' : 'de la pièce'} : il prend ${v.out ? 'l\'épaisseur des façades' : 'l\'épaisseur des cloisons'} réglée pour le niveau. Glissez-le pour le déplacer : les pièces de part et d'autre suivent. Changez son type ou son épaisseur : il devient un mur à part, que vous pourrez aussi supprimer pour revenir au réglage du niveau.</p>${mergeBtn(v)}`;
-}
-
 /** Déplacer un côté de pièce de `off` (m) le long de sa normale : les sommets posés dessus suivent, dans toutes les pièces du niveau.
     Une pièce dont le côté ne coïncide qu'en partie reçoit un décroché. Suivent aussi les ouvertures du côté et les murs tracés accrochés.
     Renvoie { rooms, walls, openings } (objets modifiés) ou { err }.
