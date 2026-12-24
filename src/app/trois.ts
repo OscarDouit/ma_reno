@@ -7,12 +7,14 @@ export let THREE: typeof import('./trois-lib') = undefined as never;
 /** Dessin de la maquette (maquette.ts) et de ses matériaux (tex.ts), chargés avec three.js. */
 export let MQ: typeof import('./maquette') = undefined as never;
 export let TX: typeof import('./tex') = undefined as never;
+/** Visite à hauteur d'yeux (walk.ts) ; ses boutons et ses gestes sont écoutés par visite.ts. */
+export let WK: typeof import('./walk') = undefined as never;
 let enCours: Promise<void> | null = null;
 
 export const pret3 = (): boolean => !!THREE;
 /** Charge three.js une seule fois ; après un échec (réseau coupé), l'appel suivant essaie de nouveau. */
 export function load3(): Promise<void> {
-  return enCours ??= recharger('trois-lib', () => import('./trois-lib')).then((m) => { THREE = m; MQ = m.MQ; TX = m.TX; }, (e) => { enCours = null; throw e; });
+  return enCours ??= recharger('trois-lib', () => import('./trois-lib')).then((m) => { THREE = m; MQ = m.MQ; TX = m.TX; WK = m.WK; }, (e) => { enCours = null; throw e; });
 }
 
 let vu = false;

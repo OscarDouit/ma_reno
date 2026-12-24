@@ -48,7 +48,7 @@ async function aller(h: string): Promise<void> {
   const p = lire(morceaux(h)!), avant = App.mode;
   if (['room', 'proom'].includes(p.v.k)) (await import('./plan')).Z.free = false; // la pièce choisie doit se voir
   if (App.phone) {
-    if (App.walk) (await import('./walk')).exitWalk(false);
+    if (App.walk) (await import('./trois')).WK.exitWalk(false);
     poser(p);
     const { renderAll } = await import('./panels'), dessiner = () => { renderAll(avant !== App.mode); auContenu(); };
     if (avant !== App.mode && App.mode === '3d') busy('Construction de la maison en 3D…', dessiner); else dessiner();

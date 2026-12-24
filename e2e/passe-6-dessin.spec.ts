@@ -195,3 +195,21 @@ test('face intérieure : changer de côté pendant le tracé, au menu ou avec X'
   await page.keyboard.press('x'); expect(x0 - await x()).toBeCloseTo(.15, 2);
   await page.click('[data-wcote]'); expect(await x()).toBeCloseTo(x0, 2);
 });
+
+test('outil angle : le trait suivant fait l\'angle tapé avec le mur précédent, le curseur choisit le côté', async ({ page }) => {
+  const errs = erreurs(page);
+  await depart(page);
+  await page.click('#tools [data-tool=wall]'); await page.click('[data-wkind=cloison]');
+  await page.mouse.move(400, 400); await page.mouse.click(400, 400); await page.mouse.move(600, 400, { steps: 4 }); await page.mouse.click(600, 400);
+  await page.mouse.move(640, 480, { steps: 3 }); await page.keyboard.press('a'); await expect(page.locator('[data-wang]')).toBeFocused();
+  await page.keyboard.type('135'); await expect(page.locator('#plan [data-angle]')).toHaveText('135°');
+  await page.keyboard.press('Enter'); await expect(page.locator('[data-wlen]')).toBeFocused();
+  await page.keyboard.type('200'); await page.keyboard.press('Enter');
+  await expect(page.locator('[data-wang]')).toHaveValue(''); // l'angle ne vaut que pour ce trait
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#plan [data-wall]')).toHaveCount(2);
+  const murs = await page.locator('#plan [data-wall]').evaluateAll((L) => L.map((g) => { const l = g.querySelector('line')!; return ['x1', 'y1', 'x2', 'y2'].map((k) => +l.getAttribute(k)!); }));
+  const biais = murs.find((w) => Math.abs(w[1] - w[3]) > .5)!;
+  expect(Math.abs(Math.atan2(biais[3] - biais[1], biais[2] - biais[0]) * 180 / Math.PI - 45)).toBeLessThan(.2); // vers le bas à droite : le côté du curseur
+  expect(errs).toEqual([]);
+});

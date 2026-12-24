@@ -12,7 +12,7 @@ import { busy, navCur } from './loader';
 import { renderAll } from './panels';
 import { enterRoof, exitRoof, roofFrom } from './roofui';
 import { inState, setPhase } from './phase';
-import { exitWalk } from './walk';
+import { WK } from './trois';
 import { V } from './vars';
 import { mode } from '../account/session';
 import { lance } from './chantier';
@@ -95,7 +95,7 @@ function visiter(piece: string): void {
   const b = document.createElement('button'); b.hidden = true; b.dataset.walk = Data.rooms[piece] ? piece : '';
   document.body.append(b); b.click(); b.remove();
 }
-function quitterDessus(): void { if (App.walk) exitWalk(false); if (App.roofEd) exitRoof(); }
+function quitterDessus(): void { if (App.walk) WK.exitWalk(false); if (App.roofEd) exitRoof(); }
 /** Pièce qui n'existe qu'avant ou qu'après les travaux : on passe à l'état où elle se voit. */
 function etatVisible(v: any): void {
   const r = v.k === 'room' && Data.rooms[v.id];

@@ -72,7 +72,7 @@
 .tmenu button,.tmenu button:has(small){display:grid!important;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:center;justify-content:stretch}
 .tmenu button>svg{justify-self:center}.tmenu button:disabled{opacity:.5}
 .lvht{display:block;align-self:end;padding-bottom:12px;font-weight:650;white-space:nowrap}
-.fmenu .fm-li kbd{font:inherit;font-size:12px;color:var(--mute);border:1px solid var(--field);border-radius:4px;padding:0 5px;margin-left:4px}
+.fmenu .fm-li kbd,.fmenu .fm-v kbd{font:inherit;font-size:12px;color:var(--mute);border:1px solid var(--field);border-radius:4px;padding:0 5px;margin-left:4px}
 /* une valeur sur la même ligne que les choix : logo, nom, petite case à droite */
 .fmenu .fm-v{display:grid;grid-template-columns:36px minmax(0,1fr) 82px;align-items:center;column-gap:10px;min-height:40px;padding:2px 4px;font-size:14.5px;font-weight:500;line-height:1.25;color:var(--ink)}
 .fmenu .fm-v .uin input.f{min-height:34px;padding:2px 32px 2px 10px;font-size:14.5px;text-align:right;appearance:textfield;-moz-appearance:textfield}

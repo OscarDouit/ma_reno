@@ -87,7 +87,7 @@ function fermerDessus() {
   if (document.getElementById('undoask')) { dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })); return true; }
   const x = document.querySelector<HTMLElement>('.rech [data-refin],.gate [data-close]');
   if (x) { x.click(); return true; }
-  if (App.walk) { import('./walk').then((w) => w.exitWalk()); return true; }
+  if (App.walk) { import('./trois').then((t) => t.WK.exitWalk()); return true; }
   return false;
 }
 

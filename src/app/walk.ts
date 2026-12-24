@@ -6,7 +6,7 @@
      les portes laissent passer) ; Échap ou « Quitter » : retour à la vue d'ensemble, caméra comme avant ;
    - pendant la visite : toute la maison, toit compris, sans repères de travaux ni étiquettes, lumière intérieure,
      plafond blanc par défaut dans les pièces sans plafond choisi. */
-import { THREE, load3 } from './trois';
+import { THREE } from './trois';
 import { C, S, esc, elevs, levels, roomsOf, rlabel, inRoom, rpts } from './state';
 import { G3, N3, REST, build3, render3, roofTex, roomOf, mat, rwBasis } from './scene3d';
 import { facNow, facTex } from './facade';
@@ -15,8 +15,8 @@ import { pill } from './phase';
 import { OK, opens, wallSide } from './openings';
 import { roofGeomC, roofWins } from './roof';
 import { netPts } from './thick';
-import { busy, navCur } from './loader';
 import { hintBox } from './hint';
+import { bigRoom } from './visite';
 
 const EYE = 1.6, FMIN = 40, FMAX = 110;
 /** Champ de vision (dézoomer = angle plus large), retenu d'une visite à l'autre. */
@@ -250,7 +250,6 @@ function roomSheet() {
   if (S.phone || !S.walk) return; clearTimeout(rsT);
   rsT = setTimeout(() => { if (!S.walk) return; const id = S.walk.rid; if (S.v.k === 'room' && S.v.id === id) return; S.v = { k: 'room', id }; import('./panels').then(m => m.sheet()) }, 250);
 }
-document.addEventListener('click', e => { const g = e.target.closest?.('[data-wgo]'); if (g && S.walk) walkTo(g.dataset.wgo) });
 
 /** Aller jusqu'au point touché du sol, en douceur. */
 function goTo(p) {
@@ -263,47 +262,37 @@ function goTo(p) {
   anim = requestAnimationFrame(f);
 }
 
-export function init() {
-  REST.f = prepare;
+/** Gestes et touches de la visite. visite.ts les écoute dès l'ouverture de l'application, dans le bon ordre, et les passe ici : quand(type, fonction). */
+export function init(quand) {
   let down = null, keys = new Set(), loop = null, pinch = null; const pts = new Map();
   const spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y) };
   const el = () => G3.r && G3.r.domElement;
-  document.addEventListener('pointerdown', e => { if (!S.walk || e.target !== el()) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  quand('pointerdown', e => { if (!S.walk || e.target !== el()) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     // deux doigts : pincer pour zoomer / dézoomer
-    if (pts.size === 2) { pinch = { d: spread(), f: fovW }; if (down) down.moved = true; return } if (pts.size > 2) return; down = { x: e.clientX, y: e.clientY, yaw, pitch, moved: false }; try { e.target.setPointerCapture(e.pointerId) } catch (_) {} }, true);
-  document.addEventListener('pointermove', e => { if (!S.walk) return; if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) { pinch = { d: spread(), f: fovW }; if (down) down.moved = true; return } if (pts.size > 2) return; down = { x: e.clientX, y: e.clientY, yaw, pitch, moved: false }; try { e.target.setPointerCapture(e.pointerId) } catch (_) {} });
+  quand('pointermove', e => { if (!S.walk) return; if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch) { if (pts.size === 2) { const d = spread(); if (d > 10) setFov(pinch.f * pinch.d / d) } return } if (!down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.hypot(dx, dy) > 5) down.moved = true;
-    const k = 1.4 * (G3.cam.fov * Math.PI / 180) / (el().clientHeight || 600); yaw = down.yaw - dx * k; pitch = Math.max(-1.3, Math.min(1.3, down.pitch + dy * k)); apply() }, true);
+    const k = 1.4 * (G3.cam.fov * Math.PI / 180) / (el().clientHeight || 600); yaw = down.yaw - dx * k; pitch = Math.max(-1.3, Math.min(1.3, down.pitch + dy * k)); apply() });
   const lift = e => { pts.delete(e.pointerId); if (pts.size < 2 && pinch) { pinch = null; if (down) down.moved = true } };
-  document.addEventListener('pointercancel', e => { lift(e); if (!pts.size) down = null }, true);
-  document.addEventListener('pointerup', e => { if (!S.walk) return; const wasPinch = !!pinch; lift(e); if (wasPinch || pts.size) { e.stopImmediatePropagation(); return } if (!down) return; const d = down; down = null; if (d.moved) { e.stopImmediatePropagation(); return }
+  quand('pointercancel', e => { lift(e); if (!pts.size) down = null });
+  quand('pointerup', e => { if (!S.walk) return; const wasPinch = !!pinch; lift(e); if (wasPinch || pts.size) { e.stopImmediatePropagation(); return } if (!down) return; const d = down; down = null; if (d.moved) { e.stopImmediatePropagation(); return }
     // toucher le sol : on y va
     const rc = el().getBoundingClientRect(), v = new THREE.Vector2((e.clientX - rc.left) / rc.width * 2 - 1, -(e.clientY - rc.top) / rc.height * 2 + 1);
     G3.ray.setFromCamera(v, G3.cam); const h = G3.ray.intersectObjects(G3.grp.children, true).find(x => x.object.visible);
     if (h && h.face) { const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.y > .7 && h.point.y < G3.cam.position.y - .5) goTo(h.point) }
-    e.stopImmediatePropagation() }, true);
-  document.addEventListener('wheel', e => { if (!S.walk || e.target !== el()) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.ctrlKey || e.metaKey) { setFov(fovW * Math.exp(e.deltaY * .002)); return } fwd(-Math.sign(e.deltaY) * Math.min(.6, Math.abs(e.deltaY) * .004)) }, { capture: true, passive: false });
-  document.addEventListener('dblclick', e => { if (S.walk && e.target === el()) e.stopImmediatePropagation() }, true);
+    e.stopImmediatePropagation() });
+  quand('wheel', e => { if (!S.walk || e.target !== el()) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.ctrlKey || e.metaKey) { setFov(fovW * Math.exp(e.deltaY * .002)); return } fwd(-Math.sign(e.deltaY) * Math.min(.6, Math.abs(e.deltaY) * .004)) });
+  quand('dblclick', e => { if (S.walk && e.target === el()) e.stopImmediatePropagation() });
   const KM = { ArrowUp: 'f', KeyW: 'f', KeyZ: 'f', ArrowDown: 'b', KeyS: 'b', ArrowLeft: 'l', KeyA: 'l', KeyQ: 'l', ArrowRight: 'r', KeyD: 'r' };
   const tick = () => { if (!S.walk || !keys.size) { loop = null; return } const s = .045; for (const k of keys) { if (k === 'f') fwd(s); else if (k === 'b') fwd(-s); else if (k === 'l') { if (k === 'l') side(-s) } else if (k === 'r') side(s) } loop = requestAnimationFrame(tick) };
-  document.addEventListener('keydown', e => { if (!S.walk || S.mode !== '3d' || e.target.closest && e.target.closest('input,textarea,select')) return;
+  quand('keydown', e => { if (!S.walk || S.mode !== '3d' || e.target.closest && e.target.closest('input,textarea,select')) return;
     if (e.key === 'Escape') { e.preventDefault(); exitWalk(); return }
     if (e.key === '-' || e.key === '+' || e.key === '=' || e.code === 'NumpadSubtract' || e.code === 'NumpadAdd') { e.preventDefault(); setFov(fovW + (e.key === '-' || e.code === 'NumpadSubtract' ? 12 : -12)); return }
     const k = KM[e.code]; if (!k) return; e.preventDefault(); keys.add(k); if (!loop) loop = requestAnimationFrame(tick) });
-  document.addEventListener('keyup', e => { const k = KM[e.code]; if (k) keys.delete(k) });
+  quand('keyup', e => { const k = KM[e.code]; if (k) keys.delete(k) });
   addEventListener('blur', () => keys.clear());
-  document.addEventListener('click', e => {
-    const w = e.target.closest('[data-walk]'); if (w) { const rid = w.dataset.walk || (S.sel && C.rooms[S.sel] ? S.sel : bigRoom()); if (!rid) return; if (S.mode !== '3d') { navCur('maison'); import('./panels').then(m => busy('Préparation de la visite…', async () => { await load3().catch(() => {}); S.mode = '3d'; m.renderAll('skip'); enterWalk(rid) })) } else busy('Préparation de la visite…', () => enterWalk(rid)); return }
-    const o = e.target.closest('[data-walkr]'); if (o && S.walk) { walkTo(o.dataset.walkr); return }
-    if (e.target.closest('[data-walkx]')) { busy('Retour à la vue d\'ensemble…', () => { exitWalk(false); import('./tools').then(m => m.toolsUI()); build3() }); return }
-    const z = e.target.closest('[data-wfov]'); if (z && S.walk) { setFov(fovW - 12 * +z.dataset.wfov); return }
-    // quitter la 3D par la navigation : la visite s'arrête
-    if (S.walk && e.target.closest('[data-go]')) exitWalk(false);
-  });
 }
-/** Pièce de départ par défaut : la plus grande du rez-de-chaussée. */
-function bigRoom() {
-  const L = levels(), g = L.find(l => l.ground) || L[0]; if (!g) return null;
-  const rs = roomsOf(g.id).filter(r => r.type !== 'exterieur').sort((a, b) => (b.w * b.d || 0) - (a.w * a.d || 0)); return rs[0] && rs[0].id;
-}
+REST.f = prepare;
+/** Boutons − et + de la barre. */
+export const zoomer = d => setFov(fovW + d);
 export const roomUnder = roomOf;

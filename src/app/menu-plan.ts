@@ -46,15 +46,16 @@ const champs = (...L) => `<div class="fg fm-f">${L.join('')}</div>`;
 const note = (t) => `<p class="note">${t}</p>`;
 const suppr = (attrs, nom) => li(attrs, logo('supprimer'), nom);
 /** Une valeur sur la même ligne que les choix : logo, nom aligné, petite case à droite. */
-const ligne = (dessin, nom, attrs, titre) => `<label class="fm-v" title="${titre}"><i class="fm-lo" aria-hidden="true">${dessin}</i><span>${nom}</span><span class="uin"><input class="f" ${attrs}><i>${unit()}</i></span></label>`;
+const ligne = (dessin, nom, attrs, titre, u = unit()) => `<label class="fm-v" title="${titre}"><i class="fm-lo" aria-hidden="true">${dessin}</i><span>${nom}</span><span class="uin"><input class="f" ${attrs}><i>${u}</i></span></label>`;
 /** Longueur tapée pendant un tracé. */
 const longueur = (attr, nom, v, ex, plus = '') => `<div class="fm-len">${ligne(logo('cote'), nom, `${attr} type="text" inputmode="decimal" enterkeyhint="done" placeholder="${String(toU(ex)).replace('.', ',')}" autocomplete="off"`, v)}${plus}</div>`;
 
 // ------------------------------------------------------------------ outils
 const EPAIS = '<svg viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3V21M23 3V21" stroke-width="2.4"/><path d="M2 12H9M6 9l3 3-3 3M34 12H27M30 9l-3 3 3 3"/></svg>';
+const ANGLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 19H4L15 5"/><path d="M12 19a8 8 0 0 0-3.1-6.3"/></svg>';
 function murs() {
   const sk = S.tool === 'struct' ? S.structKind || 'ipn' : '', wk = sk ? '' : S.wallKind || 'cloison';
-  return { t: 'Tracer', logo: logo(sk || wk), h: (V.wc ? longueur('data-wlen', 'Longueur', 'Tapez la longueur du prochain trait, puis Entrée', 2.5, li('data-wcote title="L\'épaisseur part de l\'autre côté de votre ligne"', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12H21" stroke-dasharray="3 3"/><path d="M12 8V3M9.5 5.5L12 3l2.5 2.5M12 16v5M9.5 18.5L12 21l2.5-2.5"/></svg>', 'Changer de côté <kbd>X</kbd>')) : '')
+  return { t: 'Tracer', logo: logo(sk || wk), h: (V.wc ? longueur('data-wlen', 'Longueur', 'Tapez la longueur du prochain trait, puis Entrée', 2.5, ligne(ANGLE, 'Angle <kbd>A</kbd>', `data-wang type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="libre" value="${V.wc.ang == null ? '' : String(V.wc.ang).replace('.', ',')}"`, 'Angle du prochain trait avec le mur d\'où il part ; vide : à main levée', '°') + li('data-wcote title="L\'épaisseur part de l\'autre côté de votre ligne"', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12H21" stroke-dasharray="3 3"/><path d="M12 8V3M9.5 5.5L12 3l2.5 2.5M12 16v5M9.5 18.5L12 21l2.5-2.5"/></svg>', 'Changer de côté <kbd>X</kbd>')) : '')
     + groupe(`Murs ${tip('porteur')}`.replace(/ <.*/, ''), Object.entries(WT).map(([k, w]) => li(`data-wkind="${k}"`, logo(k), w.n, wk === k)).join('')
       + (wk && !S.ro ? ligne(EPAIS, 'Épaisseur', `type="number" inputmode="decimal" step="${ust()}" min="${toU(.02)}" max="${toU(.8)}" data-wthk="${wk}" value="${toU(r3(wallT(wk)))}"`, 'Retenue pour les prochains murs de ce type') : ''))
     + groupe('Structure', Object.entries(SK).map(([k, x]) => li(`data-skind="${k}"`, logo(k), esc(x.n), sk === k)).join(''))
