@@ -16,7 +16,7 @@ Le rythme d'affichage n'est pas en cause : sur la maison d'exemple, processeur r
 
 Saisi avec « Pièce par dimensions », la voie la plus exacte de l'app actuelle :
 
-- toutes les surfaces sauf une finissent sous celles du relevé (22,3 m² au lieu de 22,9 ; 32,8 au lieu de 33,5 ; 8,7 au lieu de 9) ;
+- les neuf surfaces finissent sous celles du relevé (22,3 m² au lieu de 22,9 ; 32,8 au lieu de 33,5 ; 8,7 au lieu de 9) ;
 - à droite ou à gauche, les pièces s'alignent toujours en haut ; les profondeurs différentes donnent des décrochés du mauvais côté ;
 - chaque pièce demande d'ouvrir une fenêtre, d'y choisir le côté puis la voisine dans deux listes, et de répondre à la bulle du type.
 
