@@ -4,14 +4,14 @@
    Il se pose dans un coin libre, s'écarte de l'élément choisi, laisse passer la souris pendant un tracé, se déplace et
    garde alors sa place. Petit écran et fenêtre basse : il se range sous le plan, en haut du panneau.
    Chargé à la demande par menu.ts, pour ne pas alourdir le démarrage. */
-import { $, C, S, axSides, esc, inRoom, isPoly, levels, lvlName, m2, mm, rlabel, roomsOf, rpts, toU, unit, ust } from './state';
+import { $, C, S, axSides, esc, inRoom, isPoly, levels, lvlName, m2, mm, r3, rlabel, roomsOf, rpts, toU, unit, ust } from './state';
 import { V } from './vars';
 import { TYPES } from './ref';
 import { NET } from './plomb';
 import { OCOL, OGLZ, OK, OMAT, OSHUT, defCol, opGeo, opWhere, pushLeft, wallSide as cote } from './openings';
 import { PMAT, PROF, SK, beamLen, beamW, beamWall, isStruct, onBearing, structName } from './struct';
 import { stairOf } from './items';
-import { WT, mergeBtn, sideKind, wallSide, wlen } from './walls';
+import { WT, mergeBtn, setWallT, sideKind, wallSide, wallT, wlen } from './walls';
 import { beamBtns, beamOverOf, issueBox, openWarn } from './rules';
 import { opPh, pillL } from './phase';
 import { area } from './derive';
@@ -32,6 +32,7 @@ import { bas } from './zoom';
 import { logo, tuile } from './logos';
 import { base } from './forme';
 import { coinsBloc, panOf } from './coins';
+import { askLen } from './saisie';
 
 // ------------------------------------------------------------------ présentation
 /** Une ligne : logo, nom, coche. `on` absent : une action, pas un choix. */
@@ -53,6 +54,7 @@ function murs() {
   const sk = S.tool === 'struct' ? S.structKind || 'ipn' : '', wk = sk ? '' : S.wallKind || 'cloison';
   return { t: 'Tracer', logo: logo(sk || wk), h: (V.wc ? longueur('data-wlen', 'Longueur du trait', 'Tapez la longueur du prochain trait, puis Entrée', 2.5) : '')
     + groupe(`Murs ${tip('porteur')}`.replace(/ <.*/, ''), Object.entries(WT).map(([k, w]) => li(`data-wkind="${k}"`, logo(k), w.n, wk === k)).join(''))
+    + (wk && !S.ro ? champs(champ('Épaisseur', `min="${toU(.02)}" max="${toU(.8)}" data-wthk="${wk}" title="Retenue pour les prochains murs de ce type"`, toU(r3(wallT(wk))))) : '')
     + groupe('Structure', Object.entries(SK).map(([k, x]) => li(`data-skind="${k}"`, logo(k), esc(x.n), sk === k)).join(''))
     + `<p class="fm-aide">${wk ? `Mur porteur ou cloison ${tip('porteur')}` : `Poutre et linteau ${tip('ipn')}`}</p>` };
 }
@@ -332,6 +334,13 @@ document.addEventListener('click', (e) => {
 // pendant un geste sur le plan, le menu s'efface et laisse passer la souris
 $('#plan').addEventListener('pointermove', (e) => { if (e.buttons && V.drag) E.classList.add('geste'); });
 for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { if (E.classList.contains('geste')) { E.classList.remove('geste'); setTimeout(() => placer(true), 0); } }, true);
+// épaisseur des prochains murs : prise en compte dès l'aperçu, retenue pour la fois suivante
+E.addEventListener('change', (e) => {
+  const k = e.target.dataset?.wthk; if (!k) return; e.stopPropagation();
+  const v = askLen(e.target, 'Épaisseur', .02, .8); if (v === null) return;
+  setWallT(k, v); if (!V.wc) V.whov = null; drawPlan();
+});
+E.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset?.wthk) { e.preventDefault(); e.stopPropagation(); e.target.blur(); if (!document.getElementById('ferr')) focusPlan(); } });
 addEventListener('resize', () => placer());
 // la barre d'après tracé vient ou s'en va : elle donne les mesures à la place du menu, qui s'en écarte
 new MutationObserver((L) => { if (L.some((m) => [...m.addedNodes, ...m.removedNodes].some((n) => n.id === 'rqpop'))) dessiner(); }).observe(document.body, { childList: true });

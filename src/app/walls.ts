@@ -16,7 +16,7 @@ import { V } from './vars';
 import { autoRooms, delRoom, mergeRooms } from './rooms';
 import { wallKindRule } from './rules';
 import { askLen } from './saisie';
-import { freeShift, openShift, shellOf, wallShift, wallModel } from './thick';
+import { freeShift, openShift, shellOf, thick, wallShift, wallModel } from './thick';
 import { freezeShell } from './shell';
 import { guideSnap } from './guides';
 import { fromPoly, isPoly } from './state';
@@ -26,6 +26,11 @@ import { inPoly, polyArea, signedArea, simplify } from './geom';
 function wcommit(msg, fn, lid = S.lvl) { let made = 0; commit('', () => { fn(); made = autoRooms(lid) }); toast(made ? `${msg} · ${made > 1 ? made + ' pièces créées' : 'pièce créée'}` : msg) }
 
 export const WT = { cloison: { n: 'Cloison', t: .07 }, porteur: { n: 'Mur porteur', t: .2 } };
+/** Épaisseur du prochain mur : celle tapée la dernière fois pour ce type ; sinon, un porteur prend celle des façades du niveau. */
+const CLE_T = 'mareno-epaisseur-murs';
+let epais = {}; try { epais = JSON.parse(localStorage.getItem(CLE_T) || '{}') || {} } catch { /* valeurs d'origine */ }
+export const wallT = (k = S.wallKind || 'cloison') => +epais[k] > 0 ? +epais[k] : k === 'porteur' ? thick(C.levels[S.lvl]).ext : WT[k].t;
+export function setWallT(k, t) { epais = { ...epais, [k]: t }; try { localStorage.setItem(CLE_T, JSON.stringify(epais)) } catch { /* retenue jusqu'à la fermeture */ } }
 export const wallsOf = lid => Object.values(C.walls || {}).filter(w => w.lvl === lid && inState(wPh(w)));
 export const wlen = w => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
 const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < .002;
@@ -60,7 +65,7 @@ export function wSnap(p, u, from, free, skip, beam) {
   for (const [a, b, m] of FA) pts.push([a], [b], [m]);
   const mur = S.tool === 'wall' && !beam && !skip;
   // bout de mur ou angle de façade : le nouveau mur le prolonge, au centre ou au ras d'une face (audit passe 6)
-  if (mur && !free) { if (!from) { const c = capAt(p, u); if (c) return c } else if (V.wc?.cap && !V.wc.last) from = turnCap(p, from) }
+  if (mur && !free) { if (!from) { const c = capAt(p, u) || faceAt([p.x, p.y], u); if (c) return c } else if (V.wc?.cap && !V.wc.last) from = turnCap(p, from) }
   let best = null, bd = tol;
   for (const [q, j] of pts) { const d = Math.hypot(q[0] - p.x, q[1] - p.y); if (d < bd - 1e-9 || (j && d <= bd + 1e-9 && best && !best.j)) { bd = d; best = { x: r3(q[0]), y: r3(q[1]), k: 'pt', j: !!j } } }
   if (best) { if (mur) best.n = best.j && V.wc && near([best.x, best.y], V.wc.s) ? 'Refermer' : ws.some(w => near(w.a, [best.x, best.y]) || near(w.b, [best.x, best.y])) ? 'Bout de mur' : best.j ? 'Angle' : ''; return best }
@@ -94,7 +99,7 @@ export function wSnap(p, u, from, free, skip, beam) {
   if (on) { const x1 = r3(lock === 'v' ? x : on[0]), y1 = r3(lock === 'h' ? y : on[1]); return { x: x1, y: y1, k: 'on', j: oj && (onW || joins([x1, y1])), n: mur && oj ? 'Mur' : '' } }
   // aligné avec un angle ou un bout de mur plus loin : une ligne le montre
   if (mur && !free) {
-    const al = i => { let b = null, bd = 8 * u; const v = i ? y : x; for (const [q] of pts) { const d = Math.abs(q[i] - v); if (d < bd && !(from && Math.abs(q[i] - from[i]) < .002)) { bd = d; b = q[i] } } return b };
+    const al = i => { let b = null, bd = 8 * u; const v = i ? y : x; for (const [q] of [...pts, ...wallModel(S.lvl).outer.map(q => [q])]) { const d = Math.abs(q[i] - v); if (d < bd && !(from && Math.abs(q[i] - from[i]) < .002)) { bd = d; b = q[i] } } return b };
     const X = lock === 'v' ? null : al(0), Y = lock === 'h' ? null : al(1);
     if (X != null || Y != null) return { x: X ?? (lock === 'v' ? r3(x) : gs(x)), y: Y ?? (lock === 'h' ? r3(y) : gs(y)), k: 'grid', n: 'Aligné', al: [X, Y] };
   }
@@ -112,30 +117,57 @@ function caps() {
   for (const f of m.fac) { go(f.b, f.u, f.m, f.o1 - f.o0); go(f.a, [-f.u[0], -f.u[1]], f.m, f.o1 - f.o0) }
   for (const w of ws) if (!m.onFac.has(w.id)) for (const [e, o] of [['a', 'b'], ['b', 'a']]) {
     if (ws.some(x => x !== w && segD(w[e], x.a, x.b) < .01) || RS.some(([a, b, j]) => j && segD(w[e], a, b) < .01)) continue;
-    const L = wlen(w); if (L < .05) continue; const v = [(w[e][0] - w[o][0]) / L, (w[e][1] - w[o][1]) / L]; out.push({ p: w[e], u: v, m: [-v[1], v[0]], T: +w.t || .07, w });
+    const L = wlen(w); if (L < .05) continue; const v = [(w[e][0] - w[o][0]) / L, (w[e][1] - w[o][1]) / L]; const f = m.free.get(w.id), lf = f && Math.hypot(...f);
+    // son épaisseur part d'un côté : il se prolonge comme une façade
+    out.push(f ? { p: w[e], u: v, m: [f[0] / lf, f[1] / lf], T: +w.t || .07 } : { p: w[e], u: v, m: [-v[1], v[0]], T: +w.t || .07, w });
   }
   return out;
 }
-/** Où passe le trait d'un mur d'épaisseur t qui prolonge ce bout : au ras d'une face, au centre, au ras de l'autre. Même épaisseur : un seul choix. */
-const capOffs = (c, t) => { const d = c.T - t; return Math.abs(d) < .005 ? [0] : c.w ? [-d / 2, 0, d / 2] : [0, d / 2, d] };
-const CAPN = (c, n, z) => n === 1 ? 'Dans la continuité du mur' : z === 1 ? 'Centre du mur' : c.w ? 'Au ras du mur' : z ? 'Au ras de la face extérieure' : 'Au ras de la face intérieure';
-const capRes = (c, z, L) => { const D = capOffs(c, WT[S.wallKind || 'cloison'].t), k = Math.min(z, D.length - 1), P = D.map(d => [r3(c.p[0] + c.m[0] * d), r3(c.p[1] + c.m[1] * d)]); return { x: P[k][0], y: P[k][1], k: 'pt', j: true, n: CAPN(c, D.length, k), cap: { c, z: k, P, L, D: P.length > 1 ? (c.w ? [-c.T / 2, 0, c.T / 2] : [0, c.T / 2, c.T]).map(d => [c.p[0] + c.m[0] * d, c.p[1] + c.m[1] * d]) : null } } };
-/** Bout de mur sous le curseur : le tiers visé de l'épaisseur choisit la face ou le centre. */
+/** Places possibles pour un mur d'épaisseur t qui part de ce bout : { k, d : décalage du trait, y : où montrer le point, n }.
+    i, c, e : dans le mur (face intérieure, centre, face extérieure) ; x, y : contre lui, de l'autre côté de sa face. Même épaisseur : i, c et e se confondent. */
+function capOpts(c, t) {
+  const F = c.w ? -c.T / 2 : 0, h = c.w ? t / 2 : 0, d = c.T - t, o = (k, s, y, n) => ({ k, d: F + s + h, y: F + y, n });
+  const L = Math.abs(d) < .005 ? [o('i', 0, c.T / 2, 'Dans la continuité du mur')]
+    : [o('i', 0, 0, c.w ? 'Au ras du mur' : 'Au ras de la face intérieure'), o('c', d / 2, c.T / 2, 'Centre du mur'), o('e', d, c.T, c.w ? 'Au ras du mur' : 'Au ras de la face extérieure')];
+  L.push(o('x', c.T, c.T + t / 2, c.w ? 'Contre le mur' : 'Contre la face extérieure')); if (c.w) L.push(o('y', -t, -t / 2, 'Contre le mur'));
+  return L;
+}
+/** Place visée par le point p sur l'épaisseur de ce bout. */
+const capZone = (c, p) => { const y = (p.x - c.p[0]) * c.m[0] + (p.y - c.p[1]) * c.m[1] + (c.w ? c.T / 2 : 0); return y > c.T ? 'x' : y < 0 && c.w ? 'y' : y < c.T / 3 ? 'i' : y > c.T * 2 / 3 ? 'e' : 'c' };
+const capRes = (c, k, L, p) => { const O = capOpts(c, wallT()), i = Math.max(0, O.findIndex(o => o.k === k)), at = d => [r3(c.p[0] + c.m[0] * d), r3(c.p[1] + c.m[1] * d)], [x, y] = at(O[i].d); return { x, y, k: 'pt', j: true, n: O[i].n, cap: { c, k, z: i, L, p, D: O.map(o => at(o.y)) } } };
+/** Bout de mur sous le curseur : l'endroit visé de l'épaisseur choisit la face ou le centre ; juste au-delà d'une face, le nouveau mur se pose contre elle. */
 function capAt(p, u) {
-  let best = null, bd = 14 * u; const L = caps();
+  let best = null, bd = 14 * u; const L = caps(), t = wallT();
   for (const c of L) {
-    const x = (p.x - c.p[0]) * c.u[0] + (p.y - c.p[1]) * c.u[1], y = (p.x - c.p[0]) * c.m[0] + (p.y - c.p[1]) * c.m[1] + (c.w ? c.T / 2 : 0), ex = c.w ? 0 : c.T;
-    const d = Math.max(0, x - ex, -x - 4 * u) + Math.max(0, -y, y - c.T); if (d < bd) { bd = d; best = { c, z: y < c.T / 3 ? 0 : y > c.T * 2 / 3 ? 2 : 1 } }
+    const x = (p.x - c.p[0]) * c.u[0] + (p.y - c.p[1]) * c.u[1], y = (p.x - c.p[0]) * c.m[0] + (p.y - c.p[1]) * c.m[1] + (c.w ? c.T / 2 : 0), ex = c.w ? 0 : c.T, hors = Math.max(0, -y, y - c.T);
+    const d = Math.max(0, x - ex, -x - 4 * u) + Math.max(0, hors - (y < 0 && !c.w ? 0 : t)) + (hors ? u : 0); if (d < bd) { bd = d; best = c }
   }
-  return best && capRes(best.c, best.z, L.filter(o => near(o.p, best.c.p)));
+  return best && capRes(best, capZone(best, p), L.filter(o => near(o.p, best.p)), p);
 }
 /** Le tracé part d'un angle : son sens dit laquelle des deux façades il prolonge. */
 function turnCap(p, from) {
-  const { c, z, L } = V.wc.cap, dx = p.x - c.p[0], dy = p.y - c.p[1], o = L.reduce((a, b) => dx * b.u[0] + dy * b.u[1] > dx * a.u[0] + dy * a.u[1] ? b : a, c), l = Math.hypot(dx, dy);
+  const { c, k, L, p: p0 } = V.wc.cap, dx = p.x - c.p[0], dy = p.y - c.p[1], o = L.reduce((a, b) => dx * b.u[0] + dy * b.u[1] > dx * a.u[0] + dy * a.u[1] ? b : a, c), l = Math.hypot(dx, dy);
   if (l < .02) return from;
   // ni l'une ni l'autre : le mur part de l'angle lui-même
-  const q = (dx * o.u[0] + dy * o.u[1]) / l > .95 ? capRes(o, z, L) : { x: c.p[0], y: c.p[1] };
-  V.wc.a = V.wc.s = [q.x, q.y]; return V.wc.a;
+  const va = (dx * o.u[0] + dy * o.u[1]) / l > .95, q = va ? capRes(o, o === c || k !== 'x' && k !== 'y' ? k : capZone(o, p0), L, p0) : { x: c.p[0], y: c.p[1] };
+  V.wc.cal = va && !o.w ? o.m : null; V.wc.a = V.wc.s = [q.x, q.y]; return V.wc.a;
+}
+/** Départ le long d'un mur : sur l'une de ses faces ou à son centre, dès qu'il est assez gros à l'écran pour viser. */
+function faceAt(P, u) {
+  const m = wallModel(S.lvl); let best = null, bd = 6 * u;
+  for (const s of [...m.fac, ...m.inner, ...wallsOf(S.lvl).filter(w => !m.onFac.has(w.id)).map(w => ({ a: w.a, b: w.b, t: +w.t || .07, sh: m.free.get(w.id) }))]) {
+    const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), T = s.m ? s.o1 : s.t; if (L < .05 || T < 14 * u) continue;
+    const v = [(s.b[0] - s.a[0]) / L, (s.b[1] - s.a[1]) / L], n = s.m || [-v[1], v[0]], [sx, sy] = s.sh || [0, 0], F = s.m ? 0 : -T / 2;
+    const x = P[0] - s.a[0] - sx, y = P[1] - s.a[1] - sy, t = x * v[0] + y * v[1], o = x * n[0] + y * n[1] - F, d = Math.max(0, -o, o - T); if (t < 0 || t > L || d >= bd) continue;
+    const z = o < T / 3 ? 0 : o > T * 2 / 3 ? 2 : 1, at = k => [r3(s.a[0] + sx + v[0] * t + n[0] * (F + T * k / 2)), r3(s.a[1] + sy + v[1] * t + n[1] * (F + T * k / 2))], [qx, qy] = at(z);
+    bd = d; best = { x: qx, y: qy, k: 'on', j: true, n: z === 1 ? 'Mur, au centre' : s.m ? z ? 'Mur, face extérieure' : 'Mur, face intérieure' : 'Mur, sur sa face', faces: [0, 1, 2].map(at), z, face: z === 1 || s.m && !z ? null : { v, m: z ? n : [-n[0], -n[1]] } };
+  }
+  return best;
+}
+/** Côté vers lequel part l'épaisseur du trait en cours (normale), quand son départ l'impose ; sinon null. */
+function calage(a, b) {
+  if (!V.wc || V.wc.last) return null; const f = V.wc.face, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, m = V.wc.cal || f && Math.abs((b[0] - a[0]) * f.v[1] - (b[1] - a[1]) * f.v[0]) / l < .01 && f.m;
+  return m && Math.abs((b[0] - a[0]) * m[0] + (b[1] - a[1]) * m[1]) / l < .01 ? m : null;
 }
 /** Point posé dans l'épaisseur d'un mur, ramené sur son trait ; sinon null. */
 function bandAt(P) {
@@ -173,19 +205,21 @@ export const wallDefs = u => `<pattern id="hpw" width="${7 * u}" height="${7 * u
 export function wallsSvg(lid, u, ghost) {
   const ws = wallsOf(lid).map(w => !ghost && V.drag && V.drag.ws && V.drag.ws[w.id] ? V.drag.ws[w.id] : w)
     .sort((a, b) => (a.k === 'porteur') - (b.k === 'porteur'));
-  let o = '';
-  for (const w of ws) {
-    const t = Math.max(+w.t || WT[w.k]?.t || .07, 2 * u), P = w.k === 'porteur', sel = !ghost && w.id === S.selW;
+  // Les murs se rejoignent d'un seul tenant : tous les contours d'abord, les hachures ensuite, par-dessus les contours qu'elles croisent.
+  const D = ws.map(w => {
+    const t = Math.max(+w.t || WT[w.k]?.t || .07, 2 * u), sh = wallShift(w, undefined, ws), fr = sh || freeShift(w, undefined, ws), dx = fr ? fr[0] : 0, dy = fr ? fr[1] : 0;
+    return { w, t, sh, P: w.k === 'porteur', ink: !ghost && phase() === 'projet' && wPh(w) === 'neuf' && show('travaux') ? COL_NEUF : '#16171b', L: `x1="${w.a[0] + dx}" y1="${w.a[1] + dy}" x2="${w.b[0] + dx}" y2="${w.b[1] + dy}" stroke-linecap="square"` };
+  }), nu = f => `<g pointer-events="none">${f}</g>`;
+  let o = nu(D.filter(d => !d.sh).map(({ P, ink, L, t }) => `<line ${L} stroke="${ink}" stroke-width="${P ? t + 2.4 * u : t}"/>`).join(''));
+  if (D.some(d => !d.sh)) o += nu(wallModel(lid, undefined, ws).fac.filter(f => !f.w || f.w.k === 'porteur').map(f => `<path d="M${f.q.map(p => p.join(' ')).join('L')}Z" fill="url(#hpw)"/>`).join(''));
+  for (const { w, t, sh, P, ink, L } of D) {
+    const sel = !ghost && w.id === S.selW;
     // en bord de maison, le mur part vers l'extérieur : son épaisseur est dessinée avec les façades (thick.ts)
-    const sh = wallShift(w, undefined, ws), fr = sh || freeShift(w, undefined, ws), dx = fr ? fr[0] : 0, dy = fr ? fr[1] : 0;
-    const L = `x1="${w.a[0] + dx}" y1="${w.a[1] + dy}" x2="${w.b[0] + dx}" y2="${w.b[1] + dy}" stroke-linecap="square"`;
     o += `<g${ghost ? '' : ` data-wall="${esc(w.id)}" style="cursor:${S.tool === 'select' ? 'move' : 'inherit'}"`}>`;
     if (!ghost) o += `<line ${L} stroke="transparent" stroke-width="${Math.max(t, 16 * u)}"/>`;
-    if (sel) o += `<line ${L} stroke="var(--acc)" stroke-width="${t + 7 * u}"/>`;
+    if (sel) o += `<line ${L} stroke="var(--acc)" stroke-width="${t + 7 * u}"/>${sh ? '' : `<line ${L} stroke="${ink}" stroke-width="${P ? t + 2.4 * u : t}"/>`}`;
     // une cloison se dessine comme les murs des pièces (trait plein) ; un porteur garde ses hachures
-    const ink = !ghost && phase() === 'projet' && wPh(w) === 'neuf' && show('travaux') ? COL_NEUF : '#16171b';
-    if (!sh) o += P ? `<line ${L} stroke="${ink}" stroke-width="${t + 2.4 * u}"/><line ${L} stroke="url(#hpw)" stroke-width="${Math.max(u, t - 2.4 * u)}"/>`
-      : `<line ${L} stroke="${ink}" stroke-width="${Math.max(t, 2 * u)}"/>`;
+    if (!sh) o += P ? `<line ${L} stroke="url(#hpw)" stroke-width="${Math.max(u, t - 2.4 * u)}"/>` : '';
     else if (ink !== '#16171b') o += `<line ${L} stroke="${ink}" stroke-opacity=".55" stroke-width="${Math.max(t, 2 * u)}"/>`;
     o += '</g>';
   }
@@ -203,25 +237,26 @@ export function wallsSvg(lid, u, ghost) {
   return o;
 }
 
+const cote = (m, t) => m && [m[0] * t / 2, m[1] * t / 2];
 /** Aperçu pendant le tracé : trait en cours, longueur, point accroché. */
 export function wallPreview(u) {
   if (S.tool !== 'wall' || !V.whov) return '';
-  const h = V.whov, k = S.wallKind || 'cloison', t = WT[k].t;
+  const h = V.whov, t = wallT();
   let o = '';
   // aligné : la ligne va jusqu'à l'élément visé
   if (h.al) { const [vx, vy, vw, vh] = V.vbP, st = `stroke="var(--acc)" stroke-width="${1.4 * u}" stroke-dasharray="${5 * u} ${4 * u}" pointer-events="none"`; if (h.al[0] != null) o += `<line x1="${h.x}" x2="${h.x}" y1="${vy}" y2="${vy + vh}" ${st}/>`; if (h.al[1] != null) o += `<line y1="${h.y}" y2="${h.y}" x1="${vx}" x2="${vx + vw}" ${st}/>` }
   // bout de mur : l'amorce du mur à venir, dans son épaisseur
   if (!V.wc && h.cap) { const c = h.cap.c, l = Math.max(.4, 34 * u), s = c.w ? 0 : t / 2, A = [h.x + c.m[0] * s, h.y + c.m[1] * s]; o += `<line x1="${A[0]}" y1="${A[1]}" x2="${A[0] + c.u[0] * l}" y2="${A[1] + c.u[1] * l}" stroke="var(--acc)" stroke-opacity=".45" stroke-width="${Math.max(t, 2 * u)}" pointer-events="none"/>` }
   if (V.wc) {
-    const a = V.wc.a, L = Math.hypot(h.x - a[0], h.y - a[1]), sh = L > .02 ? openShift([a, [h.x, h.y]], t, V.wc.last && C.walls[V.wc.last]) : null, m = [(a[0] + h.x) / 2, (a[1] + h.y) / 2];
+    const a = V.wc.a, L = Math.hypot(h.x - a[0], h.y - a[1]), sh = L > .02 ? cote(calage(a, [h.x, h.y]), t) || openShift([a, [h.x, h.y]], t, V.wc.last && C.walls[V.wc.last]) : null, m = [(a[0] + h.x) / 2, (a[1] + h.y) / 2];
     o += `<line x1="${a[0] + (sh ? sh[0] : 0)}" y1="${a[1] + (sh ? sh[1] : 0)}" x2="${h.x + (sh ? sh[0] : 0)}" y2="${h.y + (sh ? sh[1] : 0)}" stroke="#26282e" stroke-opacity=".7" stroke-width="${Math.max(t, 5 * u)}" stroke-linecap="square" pointer-events="none"/>
     <line x1="${a[0]}" y1="${a[1]}" x2="${h.x}" y2="${h.y}" stroke="var(--acc)" stroke-width="${1.5 * u}" stroke-dasharray="${6 * u} ${4 * u}" pointer-events="none"/>`;
     if (L > .02) o += `<text x="${m[0]}" y="${m[1]}" dy="${-12 * u}" text-anchor="middle" font-size="${14 * u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke" pointer-events="none">${cm(L)}</text>`;
     o += `<circle cx="${a[0]}" cy="${a[1]}" r="${4 * u}" fill="var(--acc)" pointer-events="none"/>`;
   }
   // choix possibles sur l'épaisseur : le point plein est celui qui sera pris
-  const D = !V.wc && h.cap?.D;
-  if (D) o += D.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${(i === h.cap.z ? 5 : 3.5) * u}" fill="${i === h.cap.z ? 'var(--acc)' : 'var(--paper)'}" stroke="${i === h.cap.z ? 'var(--paper)' : 'var(--acc)'}" stroke-width="${2 * u}" pointer-events="none"/>`).join('');
+  const D = !V.wc && (h.cap ? h.cap.D.length > 1 && h.cap.D : h.faces), Z = h.cap ? h.cap.z : h.z;
+  if (D) o += D.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${(i === Z ? 5 : 3.5) * u}" fill="${i === Z ? 'var(--acc)' : 'var(--paper)'}" stroke="${i === Z ? 'var(--paper)' : 'var(--acc)'}" stroke-width="${2 * u}" pointer-events="none"/>`).join('');
   if (h.n) o += `<text data-accroche="1" x="${h.x + 14 * u}" y="${h.y - 14 * u}" font-size="${13 * u}" font-weight="800" fill="var(--acc-t)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke" pointer-events="none">${h.n}</text>`;
   if (!D) o += h.k === 'pt' ? `<circle cx="${h.x}" cy="${h.y}" r="${8 * u}" fill="none" stroke="var(--acc)" stroke-width="${2.5 * u}" pointer-events="none"/>`
     : h.k === 'on' ? `<rect x="${h.x - 6 * u}" y="${h.y - 6 * u}" width="${12 * u}" height="${12 * u}" fill="none" stroke="var(--acc)" stroke-width="${2.5 * u}" transform="rotate(45 ${h.x} ${h.y})" pointer-events="none"/>`
@@ -233,9 +268,11 @@ export function wallPreview(u) {
 export function addWall(q) {
   const a = V.wc.a, b = [q.x, q.y];
   if (Math.hypot(b[0] - a[0], b[1] - a[1]) < .005) return true;
-  const k = S.wallKind || 'cloison', id = uid('w');
+  const k = S.wallKind || 'cloison', id = uid('w'), m = calage(a, b);
+  // cal : le côté de son trait où part son épaisseur (1 : à droite de a vers b), quand le départ l'a choisi
+  const cal = m ? Math.sign((b[0] - a[0]) * m[1] - (b[1] - a[1]) * m[0]) : 0;
   const joined = !!q.j; // rejoint un autre mur ou le point de départ : la chaîne s'arrête
-  wcommit(k === 'porteur' ? 'Mur porteur ajouté' : 'Cloison ajoutée', () => put('walls', { id, lvl: S.lvl, a: [r3(a[0]), r3(a[1])], b: [r3(b[0]), r3(b[1])], k, t: WT[k].t, ph: newPh() }));
+  wcommit(k === 'porteur' ? 'Mur porteur ajouté' : 'Cloison ajoutée', () => put('walls', { id, lvl: S.lvl, a: [r3(a[0]), r3(a[1])], b: [r3(b[0]), r3(b[1])], k, t: wallT(k), ...(cal ? { cal } : {}), ph: newPh() }));
   V.wc.a = b; V.wc.last = id;
   return joined;
 }

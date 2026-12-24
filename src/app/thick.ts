@@ -63,7 +63,7 @@ export function wallModel(lid, rs = roomsOf(lid), ws = wallsOf(lid), sh = shellO
   const hidR = sh.length ? Object.values(C.rooms).filter(r => r.lvl === lid && !roomIn(r) && r.type !== 'exterieur').map(rpts) : [];
   // murs tracés absents de l'état affiché (démolis en projet, à construire en existant) : sur un côté de pièce, il n'y a pas de mur
   const hid = Object.values(C.walls || {}).filter(w => w.lvl === lid && !inState(wPh(w)));
-  const key = JSON.stringify([T, rs.map(r => [r.id, r.type === 'exterieur', rpts(r), r.rk]), ws.map(w => [w.id, w.a, w.b, w.t, w.k]), hid.map(w => [w.id, w.a, w.b]), sh, hidR]);
+  const key = JSON.stringify([T, rs.map(r => [r.id, r.type === 'exterieur', rpts(r), r.rk]), ws.map(w => [w.id, w.a, w.b, w.t, w.k, w.cal]), hid.map(w => [w.id, w.a, w.b]), sh, hidR]);
   const hit = memo.get(lid); if (hit && hit.key === key) return hit.m;
   let m; try { m = build(rs, ws, T, hid, sh, hidR); m.free = new Map([...m.free, ...freeShifts(m, rs, ws)]) } catch (e) { console.warn('Calcul des murs impossible', lid, e); m = plain(rs, T) }
   memo.set(lid, { key, m }); return m;
@@ -251,7 +251,9 @@ function turn(d, n, v) { const h = Math.sign(crs(d, n)), l = Math.hypot(v[0], v[
 function freeShifts(m, rs, ws) {
   const out = new Map(), P = rs.filter(r => r.type !== 'exterieur').map(rpts), used = new Set(m.all.filter(s => s.w).map(s => s.w.id)), W = ws.filter(w => !used.has(w.id)), Q = [];
   const add = (w, n) => { out.set(w.id, [n[0] * wt(w) / 2, n[1] * wt(w) / 2]); Q.push([w, n]) };
-  for (const w of W) { const c = carryOn(m, P, [w.a, w.b]); if (c) add(w, c.m) }
+  // le côté choisi au tracé (cal) passe avant celui qu'on déduit des façades
+  for (const w of W) if (w.cal) { const d = sub(w.b, w.a), l = Math.hypot(d[0], d[1]) || 1; add(w, [-d[1] / l * w.cal, d[0] / l * w.cal]) }
+  for (const w of W) if (!w.cal) { const c = carryOn(m, P, [w.a, w.b]); if (c) add(w, c.m) }
   while (Q.length) { const [w, n] = Q.shift(); for (const e of ['a', 'b']) { const L = W.filter(x => x !== w && (same(x.a, w[e]) || same(x.b, w[e]))); if (L.length !== 1 || out.has(L[0].id)) continue;
     const x = L[0], o = w[e === 'a' ? 'b' : 'a'], d = sub(w[e], o), far = same(x.a, w[e]) ? x.b : x.a; add(x, turn(d, n, sub(far, w[e]))) } }
   return out;
@@ -261,9 +263,14 @@ function freeShifts(m, rs, ws) {
 export function bridges(lid) {
   const m = wallModel(lid), ws = wallsOf(lid), out = [];
   const go = (e, z, u, n, lo, hi) => { const d = sub(e, z), o = d[0] * n[0] + d[1] * n[1]; if (Math.abs(d[0] * u[0] + d[1] * u[1]) < .005 && Math.abs(o) > .004 && o > lo - .005 && o < hi + .005) out.push([e, z]) };
+  // un bout posé sur l'autre face ou au centre d'un mur, le long de celui-ci : relié à son trait. Un mur posé contre un autre n'enferme rien.
+  const le = (w, s) => { const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), u = [(s.b[0] - s.a[0]) / L, (s.b[1] - s.a[1]) / L], d = sub(w.b, w.a), t = (sub(w.a, s.a)[0] + d[0] / 2) * u[0] + (sub(w.a, s.a)[1] + d[1] / 2) * u[1]; return Math.abs(crs(d, u)) < .02 * Math.hypot(d[0], d[1]) && t > 0 && t < L };
+  const mi = (w, e, s, n, lo, hi) => { const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]); if (L < .05) return; const u = [(s.b[0] - s.a[0]) / L, (s.b[1] - s.a[1]) / L], m = n || [-u[1], u[0]], d = sub(e, s.a), t = d[0] * u[0] + d[1] * u[1], o = d[0] * m[0] + d[1] * m[1]; if (t > .005 && t < L - .005 && Math.abs(o) > .004 && o > lo - .005 && o < hi + .005) out.push([e, [r3(s.a[0] + u[0] * t), r3(s.a[1] + u[1] * t)]]) };
   for (const w of ws) for (const e of [w.a, w.b]) {
-    for (const f of m.fac) if (f.w !== w) { go(e, f.a, f.u, f.m, 0, f.o1); go(e, f.b, f.u, f.m, 0, f.o1) }
-    for (const x of ws) if (x !== w) { const L = Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]); if (L < .05) continue; const u = [(x.b[0] - x.a[0]) / L, (x.b[1] - x.a[1]) / L], t = wt(x) / 2; go(e, x.a, u, [-u[1], u[0]], -t, t); go(e, x.b, u, [-u[1], u[0]], -t, t) }
+    for (const f of m.fac) if (f.w !== w && !le(w, f)) mi(w, e, f, f.m, 0, f.o1);
+    for (const x of [...m.inner, ...ws.filter(x => x !== w && !m.onFac.has(x.id))]) if (!le(w, x)) mi(w, e, x, null, -(x.t || .07), x.t || .07);
+    for (const f of m.fac) if (f.w !== w && !le(w, f)) { go(e, f.a, f.u, f.m, 0, f.o1); go(e, f.b, f.u, f.m, 0, f.o1) }
+    for (const x of ws) if (x !== w && !le(w, x)) { const L = Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]); if (L < .05) continue; const u = [(x.b[0] - x.a[0]) / L, (x.b[1] - x.a[1]) / L], t = wt(x) / 2; go(e, x.a, u, [-u[1], u[0]], -t, t); go(e, x.b, u, [-u[1], u[0]], -t, t) }
   }
   return out;
 }

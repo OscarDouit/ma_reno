@@ -13,7 +13,7 @@ import { drawPlan, focusPlan, held, reveal } from './plan';
 import { OK, addOpen, onWall, opens } from './openings';
 import { whyNot } from './rules';
 import { lenCheck } from './saisie';
-import { WT, addWall, endChain, wallsOf } from './walls';
+import { WT, addWall, endChain, wallT, wallsOf } from './walls';
 import { newStair } from './items';
 import { segDist } from './geom';
 import { fitNet, netPts, rang } from './thick';
@@ -190,7 +190,7 @@ export function openWall() {
      <label>En partant<select class="f" name="b"><option value="0"></option><option value="1"></option></select></label>`,
     init: (f) => { names(f); f.s.onchange = () => names(f); },
     submit: (f, bad) => {
-      const r = C.rooms[f.r.value], v = f.s.value === 'v', q = netPts(r).map((p) => p[v ? 0 : 1]), o = Math.min(...q), t = WT[f.k.value].t, L = r3(Math.max(...q) - o - t);
+      const r = C.rooms[f.r.value], v = f.s.value === 'v', q = netPts(r).map((p) => p[v ? 0 : 1]), o = Math.min(...q), t = wallT(f.k.value), L = r3(Math.max(...q) - o - t);
       // de la face du mur existant à celle du nouveau : ce qu'on mesure au mètre
       const c = readLen(f.c, 'Distance au mur', .1, r3(L - .1), bad, r3(L / 2)); if (c == null) return false;
       const ln = r3(o + c + t / 2), I = across(r, f.s.value, ln); if (!I) return bad(f.c, 'À cette distance, le mur ne traverse pas la pièce.');

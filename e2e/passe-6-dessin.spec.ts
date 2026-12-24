@@ -23,7 +23,7 @@ test('T7 : on tape largeur et profondeur juste après le tracé ; T6 : la fenêt
   const p = (await page.locator('#rqpop').boundingBox())!, b = await boite(page, 0);
   expect(p.x >= b.x + b.width || p.x + p.width <= b.x || p.y >= b.y + b.height || p.y + p.height <= b.y).toBe(true);
   // elle s'ouvre à côté, à hauteur de la pièce
-  expect(p.x - b.x - b.width).toBeLessThan(60); expect(p.y).toBeLessThan(b.y + b.height); expect(p.y + p.height).toBeGreaterThan(b.y);
+  expect(p.x - b.x - b.width).toBeLessThan(60); expect(p.y - b.y - b.height).toBeLessThan(60); expect(p.y + p.height).toBeGreaterThan(b.y);
   await page.keyboard.type('421'); await page.keyboard.press('Tab');
   await expect(L(page, 'd')).toBeFocused();
   await page.keyboard.type('545'); await page.keyboard.press('Enter');
@@ -90,6 +90,7 @@ test('accroche : à l\'angle d\'une façade, trois points ; au centre, le mur la
   await depart(page);
   await glisser(page, 300, 250, 500, 450); await page.click('[data-rq=sejour]');
   await page.click('#tools [data-tool=wall]'); await page.click('[data-wkind=porteur]');
+  await page.fill('[data-wthk=porteur]', '20'); await page.keyboard.press('Enter');
   const m = await echelle(page), b = await boite(page, 0), R = b.x + b.width, e = .3 / m, T = page.locator('#plan [data-accroche]');
   // haut droite : on prolonge la façade du haut vers la droite
   await page.mouse.move(R + 3, b.y - e / 2); await expect(T).toHaveText('Centre du mur');
@@ -110,7 +111,7 @@ test('accroche : au survol d\'un mur, son nom ; loin de lui, une ligne montre l\
   await glisser(page, 300, 250, 600, 450); await page.click('[data-rq=sejour]');
   await page.click('#tools [data-tool=wall]');
   const b = await boite(page, 0), T = page.locator('#plan [data-accroche]');
-  await page.mouse.move(b.x + b.width * .4, b.y + b.height + 4); await expect(T).toHaveText('Mur');
+  await page.mouse.move(b.x + b.width * .4, b.y + b.height + 16); await expect(T).toHaveText('Mur, face extérieure');
   await page.mouse.move(b.x + 3, b.y + b.height + 120); await expect(T).toHaveText('Aligné');
   // un tracé qui part de là reste aligné avec le mur de gauche
   await page.mouse.click(b.x + 3, b.y + b.height + 120);
@@ -132,5 +133,28 @@ test('T7 : mesures tapées d\'une traite et validées aussitôt : aucune n\'est 
   await expect(page.locator('#rqpop')).toHaveCount(0);
   await expect(page.locator('[data-rf=w]')).toHaveValue('421'); await expect(page.locator('[data-rf=d]')).toHaveValue('545');
   await expect(page.locator('#r-n')).toHaveValue('Séjour');
+  expect(errs).toEqual([]);
+});
+
+test('mur porteur : à l\'épaisseur des façades d\'office, posé contre la face extérieure, épaisseur retenue pour la fois suivante', async ({ page }) => {
+  const errs = erreurs(page);
+  await depart(page);
+  await glisser(page, 400, 250, 600, 450); await page.click('[data-rq=sejour]');
+  await page.click('#tools [data-tool=wall]'); await page.click('[data-wkind=porteur]');
+  await expect(page.locator('[data-wthk=porteur]')).toHaveValue('30');
+  const m = await echelle(page), b = await boite(page, 0), e = .3 / m, bas = b.y + b.height, T = page.locator('#plan [data-accroche]');
+  // angle bas gauche, dans le mur : il le prolonge ; juste dessous : il se pose contre sa face extérieure
+  await page.mouse.move(b.x - 3, bas + e / 2); await expect(T).toHaveText('Dans la continuité du mur');
+  await page.mouse.move(b.x - 3, bas + e * 1.5); await expect(T).toHaveText('Contre la face extérieure');
+  await page.mouse.click(b.x - 3, bas + e * 1.5);
+  await page.mouse.move(b.x - 150, bas + e * 1.5, { steps: 5 }); await page.mouse.click(b.x - 150, bas + e * 1.5); await page.keyboard.press('Escape');
+  const trait = () => page.locator('#plan [data-wall] line').last().evaluate((l) => ({ y: +l.getAttribute('y1')!, t: +l.getAttribute('stroke-width')! }));
+  const y0 = await page.locator('#plan [data-room] rect').first().evaluate((r) => +r.getAttribute('y')! + +r.getAttribute('height')!), w = await trait();
+  expect(Math.abs(w.y - y0 - .45)).toBeLessThan(.01); // son milieu : une façade et demie sous la pièce
+  expect(w.t).toBeGreaterThan(.25);
+  // l'épaisseur tapée sert au mur suivant, et reste après un rechargement
+  await page.click('#tools [data-tool=wall]'); await page.fill('[data-wthk=porteur]', '42'); await page.keyboard.press('Enter');
+  await page.reload(); await page.click('#tools [data-tool=wall]'); await page.click('[data-wkind=porteur]');
+  await expect(page.locator('[data-wthk=porteur]')).toHaveValue('42');
   expect(errs).toEqual([]);
 });

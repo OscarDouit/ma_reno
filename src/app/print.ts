@@ -138,11 +138,11 @@ function levelSvg(l, k, opt) {
   o += bodySvg(lid, .1 * q, undefined, undefined, '#000', 'url(#hpp)', .35 * q);
   // murs tracés : cloisons pochées, porteurs hachurés
   const ws = wallsOf(lid).filter(w => !wallShift(w)).map(placed).sort((a, b) => (a.k === 'porteur') - (b.k === 'porteur')); // ceux du bord de maison sont dessinés avec les façades
-  for (const w of ws) {
-    const t = Math.max(+w.t || WT[w.k]?.t || .07, .05), L = `x1="${w.a[0]}" y1="${w.a[1]}" x2="${w.b[0]}" y2="${w.b[1]}" stroke-linecap="square"`;
-    if (w.k === 'porteur') o += `<line ${L} stroke="#000" stroke-width="${t}"/><line ${L} stroke="#fff" stroke-width="${Math.max(t - 1 * q, t * .4)}"/>` + hatchRect(w.a, w.b, t - 1 * q, q);
-    else o += `<line ${L} stroke="#000" stroke-width="${Math.max(t, .07)}"/>`;
-  }
+  // d'un seul tenant : tous les contours, puis les hachures par-dessus les contours qu'elles croisent
+  const D = ws.map(w => ({ w, t: Math.max(+w.t || WT[w.k]?.t || .07, .05), L: `x1="${w.a[0]}" y1="${w.a[1]}" x2="${w.b[0]}" y2="${w.b[1]}" stroke-linecap="square"` }));
+  for (const { w, t, L } of D) o += `<line ${L} stroke="#000" stroke-width="${w.k === 'porteur' ? t : Math.max(t, .07)}"/>`;
+  if (D.length) for (const f of wallModel(lid).fac) if (!f.w || f.w.k === 'porteur') o += `<path d="M${f.q.map(p => p.join(' ')).join('L')}Z" fill="url(#hpp)"/>`;
+  for (const { w, t, L } of D) if (w.k === 'porteur') o += `<line ${L} stroke="#fff" stroke-width="${Math.max(t - 1 * q, t * .4)}"/>` + hatchRect(w.a, w.b, t - 1 * q, q);
   // escaliers
   for (const s of itemsOf(lid).filter(isStair)) {
     const g = stairOf(s); o += Rc(g.x0, g.y0, g.x1 - g.x0, g.y1 - g.y0, .35 * q, '#fff');
