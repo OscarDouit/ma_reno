@@ -223,3 +223,20 @@ test('voisin épaissi de 30 à 60 : cote intérieure, épaisseur du voisin et co
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await expect(page.locator('#plan [data-cmur]')).toHaveCount(0); // rien de choisi : le dessin seul
   expect(errs).toEqual([]);
 });
+
+test('la buanderie : supprimer le mur du haut l\'enlève vraiment ; tirer son bout ne fait rien apparaître', async ({ page }) => {
+  const errs = erreurs(page);
+  // mur de gauche de 60 épaissi autour de sa ligne, mur de 30 au-dessus, pièce posée sur leurs lignes ; les murs du niveau font 50
+  await maison(page, [['v', [0, .3], [0, 4], 0, .6], ['h', [0, 0], [3.3, 0], 1, .3], ['d', [3.3, -2], [3.3, 4], -1, .6], ['b', [0, 4], [3.3, 4], -1, .3]], [{ id: 'p', n: 'Buanderie', x: 0, y: 0, w: 3.3, d: 4, col: 1 }], [{ id: 'o', kind: 'porte', dir: 'h', x: 2.6, y: 0, w: .9 }]);
+  const facades = () => page.locator('#plan').evaluate((s) => (s.innerHTML.match(/fill="url\(#hpw\)"/g) || []).length), clic = async () => { const [x, y] = await ecran(page, 1, .15); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.mouse.click(x, y); await expect(page.locator('#plan [data-wh=a]')).toHaveCount(1) };
+  const n = await facades(); await clic();
+  const [ax, ay] = await page.locator('#plan [data-wh=a] circle').last().evaluate((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }), [bx] = await ecran(page, .7, 0);
+  await page.mouse.move(ax, ay); await page.mouse.down(); await page.mouse.move((ax + bx) / 2, ay, { steps: 3 }); await page.mouse.move(bx, ay, { steps: 3 }); const pendant = await facades(), secours = await page.locator('#plan line[stroke-linecap=square][stroke="#16171b"]').count(); await page.mouse.up();
+  await expect.poll(async () => (await mur(page, 'h'))[0][0]).toBeGreaterThan(.5); expect(secours, 'dessin de secours pendant le geste').toBe(0); expect(pendant).toBeLessThanOrEqual(n); expect(await facades()).toBeLessThanOrEqual(n);
+  await page.keyboard.press('Control+z'); await expect.poll(() => mur(page, 'h')).toEqual([[0, 0], [3.3, 0]]);
+  await clic(); await page.getByRole('button', { name: 'Supprimer ce mur' }).click(); await expect.poll(() => mur(page, 'h')).toBeFalsy(); await expect(page.locator('#plan [data-open]')).toHaveCount(0);
+  expect(await facades()).toBeLessThan(n); await expect(page.locator('#plan')).toContainText('Buanderie');
+  await page.keyboard.press('Control+z'); await expect.poll(() => mur(page, 'h')).toEqual([[0, 0], [3.3, 0]]); await expect(page.locator('#plan [data-open]').first()).toBeAttached(); expect(await facades()).toBe(n);
+  await clic(); await page.getByRole('button', { name: "Remettre l'épaisseur du niveau" }).click(); await expect(page.locator('[data-wf=t]')).toHaveValue('50');
+  expect(errs).toEqual([]);
+});

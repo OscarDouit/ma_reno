@@ -12,7 +12,7 @@ import { inState, isStr, keepAsDemol, opPh } from './phase';
 import { commit, del, put } from './save';
 import { C, S, esc, fromU, lvlName, rpts, roomsOf, toU, unit } from './state';
 import { OK, defCol } from './openings';
-import { WT, choisi, contourCote, memeCote, mursDesPieces, sideKey, sideKind, sideNow, sideWall, sidesOf } from './walls';
+import { WT, choisi, contourCote, memeCote, mursDesPieces, oteDe, sideKey, sideKind, sideNow, sideWall, sidesOf } from './walls';
 import { wallKindRule } from './rules';
 import { structName } from './struct';
 import { wallsOf } from './walls';
@@ -83,14 +83,13 @@ export function setMulti(M) {
 
 /** Tout supprimer d'un geste (une seule annulation). */
 export function delMulti() {
-  const M = multi(); if (!M || S.ro) return; const lid = S.v.lvl || S.lvl, n = multiCount(M) - M.sides.length;
-  // un mur entre deux pièces ne s'enlève pas sans réunir les pièces : cela se fait mur par mur
-  if (!n) { import('./save').then(m => m.toast('Ces murs entourent des pièces : choisissez-en un seul pour le supprimer', false)); return }
+  const M = multi(); if (!M || S.ro) return; const lid = S.v.lvl || S.lvl, n = multiCount(M) - (V.ote ? 0 : M.sides.length); if (!n) return;
+  const O = V.ote?.oter(lid, M.walls.map(id => C.walls[id]).filter(Boolean), M.sides.map(k => sideNow(k, lid)?.side).filter(Boolean)); // les murs et ce qu'ils portent
   S.multi = null; S.v = { k: 'home' };
   commit(n > 1 ? `${n} éléments supprimés` : 'Élément supprimé', () => {
     for (const id of M.openings) { const o = C.openings[id]; if (o && keepAsDemol(o)) put('openings', { ...o, ph: 'demol' }); else del('openings', id) }
     for (const id of M.items) { const it = C.items[id]; if (it && isStr(it) && keepAsDemol(it)) put('items', { ...it, ph: 'demol' }); else del('items', id) }
-    for (const id of M.walls) { const w = C.walls[id]; if (w && keepAsDemol(w)) put('walls', { ...w, ph: 'demol' }); else del('walls', id) }
+    if (O) oteDe(O); else for (const id of M.walls) { const w = C.walls[id]; if (w && keepAsDemol(w)) put('walls', { ...w, ph: 'demol' }); else del('walls', id) }
     // pièces : comme une suppression simple, murs qui les entouraient compris ; la façade reste où elle est
     const gonePts = roomPts(M.rooms.filter(id => C.rooms[id] && !keepAsDemol(C.rooms[id])));
     if (M.rooms.length) { freezeShell(lid, M.rooms.filter(id => C.rooms[id] && !keepAsDemol(C.rooms[id]))); for (const o of orphanOps(lid, M.rooms.filter(id => C.rooms[id] && !keepAsDemol(C.rooms[id])))) if (!M.openings.includes(o.id)) del('openings', o.id) }

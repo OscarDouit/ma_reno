@@ -4,6 +4,7 @@
 import { C, S, r3 } from './state';
 import { murVu } from './thick';
 import { V } from './vars';
+import './mur-ote';
 import { cm, contourCote, corps, sommets, wSnap, wStep, wallsOf, wlen, WT } from './walls';
 
 const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < .002, gs = (v, st) => r3(Math.round(v / st) * st);
@@ -51,7 +52,7 @@ function boutAt(d, p, u, free) {
     const c = sommets().filter(x => B.includes(x.s) && !lie(x.s)).reduce((m, x) => r(x.q) < 14 * u && (!m || r(x.q) < r(m.q)) ? x : m, null), q = wSnap(p, u, d.from, free, d.skip);
     return c && !(q.k === 'pt' && r([q.x, q.y]) <= r(c.q)) ? { x: r3(c.q[0]), y: r3(c.q[1]), k: 'pt', n: 'Coin du mur', D: [c.q], z: 0 } : q;
   }
-  const n = [-v[1], v[0]], T = +w.t || .07, k0 = (-v0[1] * d.sh[0] + v0[0] * d.sh[1]), t = dx * v[0] + dy * v[1], at = (x, y = 0) => [r3(fx + v[0] * x + n[0] * y), r3(fy + v[1] * x + n[1] * y)];
+  const n = [-v[1], v[0]], T = +w.t || .07, k0 = (-v0[1] * d.dec[0] + v0[0] * d.dec[1]), t = dx * v[0] + dy * v[1], at = (x, y = 0) => [r3(fx + v[0] * x + n[0] * y), r3(fy + v[1] * x + n[1] * y)];
   const lo = k0 - T / 2 - .03, hi = k0 + T / 2 + .03, L = [];
   for (const s of B) {
     // la part de ce mur dans la bande du nôtre, à 3 cm près : ses faces en long, sa hauteur en travers

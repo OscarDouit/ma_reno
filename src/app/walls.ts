@@ -748,7 +748,19 @@ export function wallSide(w) {
   const on = S0.reduce((a, s) => a + Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), 0); if (on < .5 * wlen(w)) return null;
   return { k: 'side', lvl: w.lvl, a: w.a, b: w.b, out: S0.some(s => s.out) ? 1 : 0, t: +w.t || WT[w.k].t, rids: [...new Set(S0.map(s => s.rid))], wid: w.id, ...(m.free.has(w.id) ? { sh: m.free.get(w.id) } : {}) };
 }
-export function delWall(id) { const w = C.walls[id]; S.selW = null; S.v = { k: 'home' }; if (w && keepAsDemol(w)) { commit('Mur à démolir (en jaune)', () => put('walls', { ...w, ph: 'demol' })); return } commit('Mur supprimé', () => del('walls', id)) }
+/** Enlève un mur tracé, ou un mur de pièce (`v`), avec ses portes et fenêtres : rien ne le remplace, les autres murs ne bougent pas (mur-ote.ts). */
+export function delWall(id, v) {
+  const w = C.walls[id], lid = w?.lvl || v?.lvl; if (!w && !v) return; S.selW = null; S.v = { k: 'home' };
+  if (V.ote) { const P = V.ote.oter(lid, w ? [w] : [], v ? [v] : []); commit(P.demol ? 'Mur à démolir (en jaune)' : 'Mur supprimé', () => oteDe(P)); return }
+  if (!w) return; if (keepAsDemol(w)) { commit('Mur à démolir (en jaune)', () => put('walls', { ...w, ph: 'demol' })); return } commit('Mur supprimé', () => del('walls', id));
+}
+export const oteDe = P => { for (const k in P.del) for (const id of P.del[k]) del(k, id); for (const k in P.put) for (const o of P.put[k]) put(k, o) };
+/** Mur de pièce remis à l'épaisseur du niveau, sans bouger sa face intérieure. Sur le bord même de la pièce, le mur d'office suffit. */
+function murDuNiveau(w) {
+  const s = wallSide(w), m = wallModel(w.lvl), S0 = m.all.filter(q => q.w?.id === w.id), on = S0.reduce((a, q) => a + Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]), 0), bord = !s?.out || S0.every(q => q.out && Math.abs(q.o0) < .002) && on > wlen(w) - .02;
+  if (!bord) { if (Math.abs((+w.t || WT[w.k].t) - m.T.ext) > 1e-4) epaissir(m.T.ext); else toast('Ce mur a déjà l\'épaisseur réglée pour le niveau', false); return }
+  S.selW = null; S.v = { k: 'home' }; commit('Mur à l\'épaisseur du niveau', () => del('walls', w.id));
+}
 
 export function init() {
   document.addEventListener('click', e => {
@@ -758,7 +770,9 @@ export function init() {
     const sp = e.target.closest('[data-sph]');
     if (sp && !S.ro && S.v.k === 'side') { const v = S.v, k = sideKind(v), ph = sp.dataset.sph; if (ph !== 'garde') sideToWall(v, k, v.out ? v.t : WT[k].t, ph); return }
     if (sk && !S.ro && S.v.k === 'side') { const v = S.v, k = sk.dataset.sk; if (k !== sideKind(v)) sideToWall(v, k, v.out ? v.t : WT[k].t); return }
-    const b = e.target.closest('[data-wk],[data-wdel],[data-wph]'); if (!b || S.ro) return; const d = b.dataset, w = C.walls[S.selW];
+    const b = e.target.closest('[data-wk],[data-wdel],[data-wdef],[data-sdel],[data-wph]'); if (!b || S.ro) return; const d = b.dataset, w = C.walls[S.selW];
+    if (d.sdel !== undefined) { if (S.v.k === 'side') delWall(null, S.v); return }
+    if (d.wdef !== undefined) { if (w) murDuNiveau(w); return }
     if (d.wph && w && wPh(w) !== d.wph) { commit('Mur ' + PH_W[d.wph].toLowerCase(), () => put('walls', { ...w, ph: d.wph })); if (!inState(d.wph)) { S.selW = null; S.v = { k: 'home' } } import('./panels').then(m => m.sheet()); import('./plan').then(m => m.drawPlan()); return }
     if (d.wdel) { delWall(d.wdel); return }
     if (d.wk && w && w.k !== d.wk) { const no = wallKindRule(w, d.wk); if (no) { toast(no, false); return } }
@@ -779,9 +793,10 @@ export function init() {
     // les murs accrochés à l'extrémité qui bouge suivent
     // les murs accrochés à l'extrémité qui bouge suivent : décalés tels quels si leur autre bout est libre, sinon étirés
     const dx = nb[0] - w.b[0], dy = nb[1] - w.b[1], all = wallsOf(w.lvl);
-    wcommit('Mur à ' + cm(L), () => { for (const x of all) { if (x.id === w.id) continue; for (const en of ['a', 'b']) if (near(x[en], w.b)) {
+    const ch = []; for (const x of all) { if (x.id === w.id) continue; for (const en of ['a', 'b']) if (near(x[en], w.b)) {
       const oe = en === 'a' ? 'b' : 'a', tied = all.some(y => y.id !== x.id && y.id !== w.id && (near(y.a, x[oe]) || near(y.b, x[oe])));
-      put('walls', tied ? { ...C.walls[x.id], [en]: nb } : { ...C.walls[x.id], [en]: nb, [oe]: [r3(x[oe][0] + dx), r3(x[oe][1] + dy)] }) } } put('walls', { ...w, b: nb }) });
+      ch.push(tied ? { ...x, [en]: nb } : { ...x, [en]: nb, [oe]: [r3(x[oe][0] + dx), r3(x[oe][1] + dy)] }) } } 
+    wcommit('Mur à ' + cm(L), () => poser([...ch, { ...w, b: nb }]));
   });
   document.addEventListener('input', e => { if (e.target.dataset?.wang !== undefined) setAngle(e.target.value) });
   document.addEventListener('keydown', e => {
@@ -814,15 +829,15 @@ export function wDragStart(id, end, p) {
   if (end) {
     const pt0 = w[end], links = [{ id, end }];
     for (const x of wallsOf(w.lvl)) if (x.id !== id) for (const en of ['a', 'b']) if (near(x[en], pt0)) links.push({ id: x.id, end: en });
-    return { mode: 'wend', id, links, p, ws: {}, ext: murVu(w)[end === 'a' ? 'ea' : 'eb'], skip: new Set(links.map(l => l.id)), sh: murVu(w).sh, w0: w, end, from: w[end === 'a' ? 'b' : 'a'], moved: false };
+    return { mode: 'wend', id, links, p, ws: {}, ext: murVu(w)[end === 'a' ? 'ea' : 'eb'], skip: new Set(links.map(l => l.id)), dec: murVu(w).sh, w0: w, end, from: w[end === 'a' ? 'b' : 'a'], moved: false };
   }
   return { mode: 'wmove', id, o: JSON.parse(JSON.stringify(w)), p, ws: {}, moved: false };
 }
 export function wDragMove(d, p, u, free) {
   if (!d.moved && Math.hypot(p.x - d.p.x, p.y - d.p.y) < .04) return;
-  d.moved = true;
+  d.moved = true; d.nu = null; const lid = C.walls[d.id].lvl; d.M0 ||= wallModel(lid);
   if (d.mode === 'wend') {
-    const q = d.hov = (V.cotes?.bout || ((d, p, u, f) => wSnap(p, u, d.from, f, d.skip)))(d, { x: p.x - d.sh[0], y: p.y - d.sh[1] }, u, free); // la poignée est au bout du mur dessiné, au milieu de son épaisseur ; son trait est sur sa face
+    const q = d.hov = (V.cotes?.bout || ((d, p, u, f) => wSnap(p, u, d.from, f, d.skip)))(d, { x: p.x - d.dec[0], y: p.y - d.dec[1] }, u, free); // la poignée est au bout du mur dessiné, au milieu de son épaisseur ; son trait est sur sa face
     d.ws = {};
     // aligné sur un mur relié à lui : celui-ci reste en place ; sinon les murs reliés suivent
     for (const l of d.links) if (!q.seul || l.id === d.id) d.ws[l.id] = { ...(d.ws[l.id] || C.walls[l.id]), [l.end]: [q.x, q.y] }; V.whov = null;
@@ -830,9 +845,12 @@ export function wDragMove(d, p, u, free) {
     const st = wStep(u), dx = gs(p.x - d.p.x, st), dy = gs(p.y - d.p.y, st), o = d.o;
     d.ws[d.id] = { ...o, a: [r3(o.a[0] + dx), r3(o.a[1] + dy)], b: [r3(o.b[0] + dx), r3(o.b[1] + dy)] };
   }
+  d.nu = V.ote?.pendant(lid, wallsOf(lid).map(w => d.ws[w.id] || w), d.M0) || null; // côté de pièce qu'il quitte : il reste ouvert
 }
+/** Note des murs changés, sans que l'app en mette un autre à la place qu'ils quittent. */
+function poser(L) { const lid = L[0].lvl, ws = wallsOf(lid).map(w => L.find(x => x.id === w.id) || w), P = V.ote?.sansApparition(lid, ws); for (const w of L) put('walls', w); if (P) { P.rooms.forEach(r => put('rooms', r)); P.walls.forEach(w => put('walls', w)) } }
 export function wDragEnd(d) {
   const ch = Object.values(d.ws).filter(w => C.walls[w.id]);
-  if (d.moved && ch.length) wcommit(d.mode === 'wend' ? 'Mur prolongé' : 'Mur déplacé', () => ch.forEach(w => put('walls', w)), ch[0].lvl);
+  if (d.moved && ch.length) wcommit(d.mode === 'wend' ? 'Mur prolongé' : 'Mur déplacé', () => poser(ch), ch[0].lvl);
   else renderAll();
 }

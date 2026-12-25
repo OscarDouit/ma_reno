@@ -173,12 +173,12 @@ const longs = (v, a, b) => { const l = longueurs(v); return Math.abs(l.total - l
 function mur(w) {
   const k = w.k === 'porteur' ? 'porteur' : 'cloison', c = wallSide(w);
   return { t: WT[k].n, logo: logo(k), h: ecartPuis(S.v, k, types('data-wk', k) + champs(...longs(w, `min="${toU(.01)}" data-wf="len"`, `min="${toU(.01)}" data-wf="tot"`), champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-wf="t"`, toU(+w.t || WT[k].t))),
-    (c ? note("Ce mur est un côté de pièce : le retirer lui rend l'épaisseur réglée pour le niveau, sans toucher aux pièces.") : '') + autres() + suppr(`data-wdel="${esc(w.id)}"`, c ? 'Revenir au mur par défaut' : 'Supprimer ce mur')) };
+    autres() + (c && !S.ro ? li('data-wdef', logo('epaisseur'), "Remettre l'épaisseur du niveau") : '') + suppr(`data-wdel="${esc(w.id)}"`, 'Supprimer ce mur')) };
 }
 function coteDePiece(v) {
   const k = sideKind(v), seul = v.out && !v.rids.some((id) => C.rooms[id]), m = [(v.a[0] + v.b[0]) / 2, (v.a[1] + v.b[1]) / 2], b = seul ? loopNear(v.lvl, m) : -1;
   return { t: v.out ? 'Mur de façade' : 'Mur intérieur', logo: logo(k), h: ecartPuis(v, k, types('data-sk', k) + champs(...(panOf(v) ? [champ('Longueur du biais', S.ro ? 'disabled' : 'data-panl min="0"', toU(wlen(v)))] : longs(v, 'disabled', 'disabled')), champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-sf="t"`, toU(v.t))),
-    (b >= 0 && !S.ro && emptyLoops(v.lvl).some(([, i]) => i === b) ? note("Ces façades n'entourent plus aucune pièce.") + suppr(`data-shdel="${m[0]},${m[1]}"`, 'Supprimer ces façades') : '') + autres() + mergeBtn(v)) };
+    (b >= 0 && !S.ro && emptyLoops(v.lvl).some(([, i]) => i === b) ? note("Ces façades n'entourent plus aucune pièce.") + suppr(`data-shdel="${m[0]},${m[1]}"`, 'Supprimer ces façades') : '') + autres() + (S.ro || !v.rids.length ? '' : suppr('data-sdel', 'Supprimer ce mur')) + mergeBtn(v)) };
 }
 const FL = { 270: ['haut', 'Vers le haut du plan'], 0: ['droite', 'Vers la droite'], 90: ['bas', 'Vers le bas du plan'], 180: ['gauche', 'Vers la gauche'] };
 function element(s) {
