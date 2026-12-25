@@ -77,13 +77,25 @@ describe('une pièce déjà créée', () => {
   });
   it('entre deux voisines : on demande, et chaque réponse dit vrai', () => {
     const g = p('G', 0, 0, 3, 3), a = p('A', g.x + g.w, 0, 4, 3); p('D', a.x + a.w, 0, 3, 3); const N = netPts(C.rooms.A).map(q => q[0]), x0 = Math.min(...N);
-    const avant = Object.fromEntries(['G', 'D'].map(i => [i, netDims(C.rooms[i])])), x = taper(cote([x0, 1], [x0 + 4, 1]), 4.5); expect(x.fait).toBeUndefined(); expect(x.choix).toHaveLength(3);
+    const avant = Object.fromEntries(['G', 'D'].map(i => [i, netDims(C.rooms[i])])), x = taper(cote([x0, 1], [x0 + 4, 1]), 4.5); expect(x.fait).toBeUndefined(); expect(x.choix).toHaveLength(4);
     const s = Object.fromEntries(COLS.map(k => [k, C[k]]));
     for (const c of x.choix) {
       ecrire(c.P); expect(netDims(C.rooms.A).w).toBeCloseTo(4.5, 3); expect(la().L).toBeCloseTo(4.5, 3);
       for (const i of ['G', 'D']) { const q = c.autres?.find(z => z.n === i); expect(netDims(C.rooms[i]).w, i).toBeCloseTo(q ? q.a : avant[i].w, 3) } Object.assign(C, s);
     }
-    expect(x.choix[0].suite).toBe(1);
+    expect(x.choix.map(c => [!!c.tout, c.autres.length])).toEqual([[true, 0], [true, 0], [false, 1], [false, 1]]);
+  });
+  it('décaler tous les murs : la maison s\'allonge, tout suit, les alignements restent, une pièce à cheval est annoncée', () => {
+    const g = p('G', 0, 0, 3, 3), a = p('A', g.x + g.w, 0, 4, 3), d = p('D', a.x + a.w, 0, 3, 3), h = p('H', 0, a.y + a.d, d.x + d.w, 2);
+    C.openings.o = { id: 'o', lvl: 'l', kind: 'fenetre', dir: 'h', x: d.x + 1.5, y: 0, w: 1 }; C.elec.e = { id: 'e', lvl: 'l', x: d.x + 1, y: 1 }; C.elec.f = { id: 'f', lvl: 'l', x: 1, y: 1 }; C.items.i = { id: 'i', lvl: 'l', kind: 'poteau', x: d.x + 1, y: 2 };
+    const X = netPts(C.rooms.A).map(q => q[0]), avant = Object.fromEntries(Object.keys(C.rooms).map(i => [i, netDims(C.rooms[i])]));
+    for (const v of [4.2, 3.8]) {
+      const s = Object.fromEntries(COLS.map(k => [k, C[k]])), k = v - 4, x = etirer(cote([Math.min(...X), 1], [Math.max(...X), 1]), v, 'l', null), c = x.choix.find(c => c.tout && c.e === 'b');
+      expect(c.autres).toHaveLength(1); expect(c.autres[0]).toMatchObject({ n: 'H', k: 'w' }); expect(c.autres[0].a - c.autres[0].de).toBeCloseTo(k, 3); ecrire(c.P);
+      for (const i of ['G', 'D']) expect(netDims(C.rooms[i]).w).toBeCloseTo(avant[i].w, 3);
+      expect(C.openings.o.x).toBeCloseTo(d.x + 1.5 + k, 3); expect(C.elec.e.x).toBeCloseTo(d.x + 1 + k, 3); expect(C.elec.f.x).toBe(1); expect(C.items.i.x).toBeCloseTo(d.x + 1 + k, 3);
+      expect(Math.max(...netPts(C.rooms.H).map(q => q[0]))).toBeCloseTo(Math.max(...netPts(C.rooms.D).map(q => q[0])), 3); Object.assign(C, s);
+    }
   });
   it('une cote en biais, ou qui ne touche aucun mur, ne déplace rien', () => {
     p('A', 0, 0, 4, 3); expect(etirer(cote([0, 0], [4, 3]), 6, 'l', null).err).toBeTruthy(); expect(etirer({ id: 'q', a: [1, 1], b: [2, 1], o: 0 }, 3, 'l', null).err).toBeTruthy();

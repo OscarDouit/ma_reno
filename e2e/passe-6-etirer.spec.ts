@@ -43,11 +43,25 @@ test('entre deux pièces : rien ne bouge avant d\'avoir choisi, et le choix dit 
   const errs = erreurs(page);
   await maison(page, [{ id: 'g', n: 'Bureau', x: 0, y: 0, w: 3, d: 3 }, { id: 'm', n: 'Cuisine', x: 3, y: 0, w: 4.1, d: 3 }, { id: 'd', n: 'Chambre', x: 7, y: 0, w: 3.1, d: 3 }].map((r, i) => ({ ...r, x: [0, 3, 7.1][i] })), []);
   await poser(page, 3.1, 7.1, 2.4); await expect(champ(page)).toHaveValue('400'); await page.keyboard.type('450'); await page.keyboard.press('Enter');
-  const Q = page.locator('#fmenu [data-cchoix]'); await expect(Q).toHaveCount(4); await vue(page, '3-choix');
-  await expect(Q.nth(0)).toContainText('« Chambre » se déplace'); await expect(Q.filter({ hasText: 'mur de gauche' })).toContainText('« Bureau » : largeur de 300');
+  const Q = page.locator('#fmenu [data-cchoix]'), noms = page.locator('#plan [data-room]'), x = async () => (await noms.nth(0).boundingBox())!.x; await expect(Q).toHaveCount(5); await vue(page, '3-choix');
+  // même présentation que les écarts : numéro, croquis, ce qui change
+  await expect(page.locator('#fmenu .fm-pr .fm-no')).toHaveText(['1', '2', '3', '4', '5']); await expect(page.locator('#fmenu .fm-pr .fm-cr')).toHaveCount(5);
+  await expect(Q.nth(0)).toContainText('Décaler tous les murs à droite'); await expect(Q.nth(0)).toContainText('Aucune autre cote ne change'); await expect(Q.nth(1)).toContainText('Décaler tous les murs à gauche');
+  await expect(Q.filter({ hasText: 'Bouger le mur de gauche' })).toContainText('« Bureau » : largeur 300 → 250');
+  // toutes les réponses en vue d'un coup, sans défiler
+  const c = await page.locator('#fmenu .fm-c').evaluate((e) => e.scrollHeight - e.clientHeight); expect(c).toBeLessThan(2);
+  // survoler montre le résultat, sans rien changer
+  await Q.nth(0).hover(); await expect(page.locator('#plan')).toHaveAttribute('data-apercu', '1'); const x1 = await x(); await vue(page, '3b-apercu');
+  await page.mouse.move(300, 800); await expect(page.locator('#plan[data-apercu]')).toHaveCount(0); expect(x1 - await x()).toBeGreaterThan(10); await expect(Q).toHaveCount(5);
   await Q.last().click(); await expect(Q).toHaveCount(0); await expect(champ(page)).toHaveValue('400');
-  await champ(page).fill('450'); await champ(page).press('Enter'); await Q.nth(0).click(); await expect(champ(page)).toHaveValue('450'); await vue(page, '4-decalee');
+  await champ(page).fill('450'); await champ(page).press('Enter'); await Q.nth(0).click(); await expect(champ(page)).toHaveValue('450'); await expect(page.locator('#toast')).toContainText('tous les murs à droite ont bougé de 50'); await vue(page, '4-decalee');
   expect(errs).toEqual([]);
+});
+
+test('une pièce à cheval sur la ligne est annoncée avant de choisir', async ({ page }) => {
+  await maison(page, [{ id: 'g', n: 'Bureau', x: 0, y: 0, w: 3, d: 3 }, { id: 'm', n: 'Cuisine', x: 3, y: 0, w: 4.1, d: 3 }, { id: 'd', n: 'Chambre', x: 7.1, y: 0, w: 3.1, d: 3 }, { id: 'h', n: 'Salon', x: 0, y: 3, w: 10.2, d: 3 }], []);
+  await poser(page, 3.1, 7.1, 2.4); await expect(champ(page)).toHaveValue('400'); await page.keyboard.type('420'); await page.keyboard.press('Enter');
+  await expect(page.locator('#fmenu [data-cchoix]', { hasText: 'Décaler tous les murs à droite' })).toContainText('« Salon » : largeur 1 020 → 1 040'); await expect(page.locator('#fmenu [data-cchoix]').first()).toContainText('Crée un décroché'); await vue(page, '5-annonce');
 });
 
 test('avec l\'outil Cote, cliquer une valeur déjà posée la choisit au lieu d\'en commencer une autre', async ({ page }) => {
