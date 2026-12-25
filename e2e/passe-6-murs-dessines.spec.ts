@@ -240,3 +240,21 @@ test('la buanderie : supprimer le mur du haut l\'enlève vraiment ; tirer son bo
   await clic(); await page.getByRole('button', { name: "Remettre l'épaisseur du niveau" }).click(); await expect(page.locator('[data-wf=t]')).toHaveValue('50');
   expect(errs).toEqual([]);
 });
+
+test('une pièce déjà enregistrée dont le contour entrait dans un mur : cadre, mesures et coins suivent les murs dessinés', async ({ page }) => {
+  const errs = erreurs(page);
+  const c = [[0, 0], [4.1, 0], [4.1, 1.25], [3.6, 1.25], [3.6, 5.8], [0, 5.8]];
+  await maison(page, [['g', [-.6, 5.8], [-.6, 0], 1, .6], ['h', [-.6, 0], [3.6, 0], -1, .6], ['b', [3.6, 5.8], [-.6, 5.8], -1, .6], ['d1', [3.5, 0], [3.5, 1.25], .6667, .6], ['d2', [3, 1.25], [3, 7], -1, .6]],
+    [{ id: 'p', n: 'Pièce 9', x: -.6, y: 0, w: 4.1, d: 5.8, poly: c, col: 1 }, { id: 'l', n: 'Salon', x: 6, y: 0, w: 5, d: 4, poly: [[0, 0], [3, 0], [3, 2], [5, 2], [5, 4], [0, 4]] }]);
+  const choisir = async (x, y) => { await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.mouse.click(...await ecran(page, x, y)); }, menu = page.locator('#fmenu');
+  await choisir(1, 4.6); await expect(menu.locator('[data-rf=w]')).toHaveValue('300'); await expect(menu.locator('[data-rf=d]')).toHaveValue('580'); await expect(menu).not.toContainText('Forme libre'); await expect(menu.locator('[data-rrect]')).toHaveCount(0);
+ 
+  await menu.getByText('Couper un coin').click(); await menu.getByRole('button', { name: 'Coin haut gauche' }).click(); await expect(menu.locator('[data-coinf$=":0"]')).toHaveValue('90'); await expect(menu.locator('[data-rf=w]')).toHaveValue('300');
+ 
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z'); await choisir(1, 4.6);
+  await menu.locator('[data-rf=w]').fill('320'); await page.keyboard.press('Enter'); await expect(menu.locator('[data-rf=w]')).toHaveValue('320'); await expect(menu.locator('[data-rf=d]')).toHaveValue('580');
+ 
+  await choisir(7, 3); await expect(menu).toContainText('Forme libre'); await expect(menu.locator('[data-rrect]')).toContainText('Agrandir en rectangle, 500 × 400');
+  await menu.locator('[data-rrect]').click(); await expect(menu.locator('[data-rf=w]')).toHaveValue('500');
+  expect(errs).toEqual([]);
+});

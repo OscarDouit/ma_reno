@@ -239,6 +239,17 @@ export function etirer(d, v, lid = S.lvl) {
   return choix.length ? { choix, non: E.filter(x => !x.P && x.o).map(x => ({ o: x.o, err: x.err })) } : { err: E.find(x => x.o)?.err || E[0].err };
 }
 
+/** La mesure k ('w' ou 'd') d'une pièce droite dont les murs sont tracés sur des lignes différentes vaut maintenant v : ses murs bougent, aucune autre cote ne change. */
+export function mesurePiece(r, k, v) {
+  const N = netPts(r), i = k === 'w' ? 0 : 1, Z = [0, 1].map(j => { const z = N.map(p => p[j]); return [Math.min(...z), Math.max(...z)] });
+  const B = Z[i], T0 = Z[1 - i], p = (x, y) => i ? [r3(y), r3(x)] : [r3(x), r3(y)];
+  let err = '';
+  for (const f of [.5, .3, .7]) { const y = T0[0] + (T0[1] - T0[0]) * f, E = etirer({ id: '_mesure', a: p(B[0], y), b: p(B[1], y), o: 0 }, v, r.lvl); if (E.err) { err ||= E.err; continue }
+    const x = E.choix.find(x => !x.autres.length); if (!x) continue;
+    held(() => commit(`${r.n} : ${LIB[k]} ${mm(v)} · les autres cotes ne changent pas`, () => { for (const c of COLS) for (const o of x.P[c] || []) put(c, o) }, { label: 'Pièce modifiée' })); return true }
+  toast(err || 'Cette mesure ne peut pas changer sans toucher à une autre cote. Posez une cote dessus avec « Mesurer », puis tapez sa valeur : les façons d\'y arriver s\'affichent.', false); redire(); return false;
+}
+
 // ------------------------------------------------------------------ menu
 let Q = null; // question en cours
 const m2 = v => (Math.round(v * 10) / 10).toLocaleString('fr-FR');

@@ -15,13 +15,16 @@ function contour(F, B) {
   let L = [];
   F.forEach((a, i) => {
     const b = F[(i + 1) % F.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .003) return;
-    const v = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], M = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; let e = null;
+    const v = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], M = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], W = []; let e = null;
     for (const c of B) {
       if (c.i || Math.abs(c.v[0] * v[1] - c.v[1] * v[0]) > .01) continue;
-      const d = [M[0] - c.A[0], M[1] - c.A[1]], y = d[0] * c.n[0] + d[1] * c.n[1], x = d[0] * c.v[0] + d[1] * c.v[1]; if (x < c.x0 - .02 || x > c.x1 + .02) continue;
+      const d = [M[0] - c.A[0], M[1] - c.A[1]], y = d[0] * c.n[0] + d[1] * c.n[1], x = d[0] * c.v[0] + d[1] * c.v[1], loin = x < c.x0 - .02 || x > c.x1 + .02; if (loin && (!c.w || x + l / 2 < c.x0 + .05 || x - l / 2 > c.x1 - .05)) continue;
       const hi = Math.abs(y - c.hi - JEU) < .005; if (!hi && (c.f || Math.abs(y - c.lo + JEU) > .005)) continue;
+      if (c.w) W.push({ p: c.A, v, c, o: Math.abs(hi ? c.hi : c.lo) }); if (loin) continue;
       if (!e || c.f) e = c.f ? { p: [c.A[0] + c.n[0] * c.hi, c.A[1] + c.n[1] * c.hi], v, c } : { p: c.A, v, c };
     }
+    // plusieurs murs alignés à l'œil, mais tracés sur des lignes différentes : la plus proche de la pièce passe dans l'épaisseur de tous, aucun mur ne s'ajoute derrière eux
+    if (e?.c.w) e = W.reduce((x, y) => y.o < x.o - .001 ? y : x, W.find(x => x.c === e.c));
     L.push(e || { p: a, v, bout: 1 });
   });
   // le bout d'un mur ne compte que s'il relie deux faces parallèles ; un mur qui ne mène nulle part ne dessine pas la pièce

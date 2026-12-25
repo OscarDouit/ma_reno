@@ -148,7 +148,10 @@ export function pushNet(r, k, v) {
 }
 const no = (P) => { toast(typeof P.bad === 'string' ? P.bad : 'Pas assez de place : un coin coupé ou une pièce logée dedans ne tiendrait plus.', false); drawPlan(); sheet(); };
 /** La mesure k de la pièce r, entre ses murs, vaut maintenant v. */
-export function push(r, k, v) { const P = pushNet(r, k, v); if (P.bad) { no(P); return; } commit('Pièce modifiée' + pushTxt(P), () => putPush(P), { label: 'Pièce modifiée' }); }
+export function push(r, k, v) {
+  // des murs tracés sur des lignes différentes : le côté entier part avec ses murs, comme pour une cote posée, et seulement si aucune autre cote ne change
+  if (isPoly(r) && !base(r)) { void import('./etirer').then((m) => m.mesurePiece(r, k, v)).catch(() => { toast('Mesure non enregistrée : vérifiez la connexion, puis retapez-la', false); sheet(); }); return; }
+  const P = pushNet(r, k, v); if (P.bad) { no(P); return; } commit('Pièce modifiée' + pushTxt(P), () => putPush(P), { label: 'Pièce modifiée' }); }
 /** Mesure tapée juste après le tracé (T7) : le côté collé à une voisine reste en place, la pièce grandit de l'autre côté. */
 export function fit(r, k, v) {
   const i = k === 'w' ? 0 : 1, dir = i ? 'h' : 'v', s0 = i ? r.y : r.x, lo = i ? r.x : r.y, hi = lo + (i ? r.w : r.d);

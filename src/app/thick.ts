@@ -13,7 +13,7 @@
 import { inState, wPh } from './phase';
 import { C, S, axSides, isPoly, r3, roomIn, roomsOf, rpts } from './state';
 import { WT, wallsOf } from './walls';
-import { inPoly, orient, polyArea, segDist, simplify } from './geom';
+import { faces, inPoly, labelPt, orient, polyArea, segDist, simplify } from './geom';
 import { V } from './vars';
 
 export const DEF = { ext: .3, int: .1 };
@@ -163,9 +163,14 @@ function build(rs, ws, T, hid = [], sh = [], hidR = [], coupes = []) {
   // petit côté qui ne fait que traverser l'épaisseur d'un mur déjà là (la pièce suit les lignes de murs d'épaisseurs ou de côtés différents) : ce mur est déjà dessiné, rien à ajouter
   const bandes = [...ws.map(w => { const d = sub(w.b, w.a), l = Math.hypot(...d) || 1, t = wt(w), c = (w.cal || 0) * t / 2, f = fac0.find(f => f.w === w); return { w, a: w.a, u: [d[0] / l, d[1] / l], n: f ? f.m : [-d[1] / l, d[0] / l], l, lo: f ? f.o0 : c - t / 2, hi: f ? f.o1 : c + t / 2, e: .005 } }),
     ...fac0.filter(f => !f.w).map(f => ({ rid: f.rid, a: f.a, u: f.u, n: f.m, l: Math.hypot(...sub(f.b, f.a)), lo: f.o0, hi: f.o1, e: T.ext + .005 }))];
-  const tient = (B, p) => { const d = sub(p, B.a), x = d[0] * B.u[0] + d[1] * B.u[1], y = d[0] * B.n[0] + d[1] * B.n[1]; return x > -B.e && x < B.l + B.e && y > B.lo - .005 && y < B.hi + .005 };
+  const tient = (B, p, k = 0) => { const d = sub(p, B.a), x = d[0] * B.u[0] + d[1] * B.u[1], y = d[0] * B.n[0] + d[1] * B.n[1]; return x > -B.e - k && x < B.l + B.e + k && y > B.lo - .005 && y < B.hi + .005 };
   // de même pour un côté posé sur l'autre face d'un mur tracé, dont l'épaisseur est déjà derrière lui
-  const derriere = (B, s) => B.w && col.has(s.rid) && Math.abs(crs(B.u, s.u)) < .01 && tient(B, s.a) && tient(B, s.b) && tient(B, [(s.a[0] + s.b[0]) / 2 + s.m[0] * .02, (s.a[1] + s.b[1]) / 2 + s.m[1] * .02]);
+  // il peut dépasser ce mur à un angle, dans l'épaisseur du mur suivant
+  const derriere = (B, s) => {
+    if (!B.w || !col.has(s.rid) || Math.abs(crs(B.u, s.u)) > .01) return false; const L = Math.hypot(...sub(s.b, s.a)), at = x => [s.a[0] + s.u[0] * x, s.a[1] + s.u[1] * x], la = p => tient(B, p) && tient(B, [p[0] + s.m[0] * .02, p[1] + s.m[1] * .02]); if (!la(at(L / 2))) return false;
+    for (let x = 0; x < L + .02; x += .02) { const p = at(Math.min(x, L)); if (!la(p) && !bandes.some(q => tient(q, p, B.hi - B.lo) && Math.abs(crs(q.u, s.u)) > .1)) return false }
+    return true;
+  };
   const traverse = (B, s) => Math.abs(crs(B.u, s.u)) > .1 && (B.w ? all.some(q => q.rid === s.rid && q.w === B.w) : col.has(s.rid) && rk.get(B.rid) < rk.get(s.rid));
   const nuls = fac0.filter(s => {
     if (s.w || !dr.has(s.rid)) return false; if (bandes.some(B => derriere(B, s))) return true;
@@ -227,8 +232,41 @@ function build(rs, ws, T, hid = [], sh = [], hidR = [], coupes = []) {
   return { T, fac, inner, onFac, net, outer, all, free };
 }
 
-/** Contour net (faces intérieures) d'une pièce. */
-export function netPts(r, rs, ws) { if (r.type === 'exterieur') return rpts(r); const m = wallModel(r.lvl, rs, ws); return m.net[r.id] && m.net[r.id].length >= 3 ? m.net[r.id] : rpts(r) }
+/** P est-il un rectangle, aux coins coupés ou non ? Tous ses sommets sont sur les bords de sa boîte, sans creux. */
+const estRect = P => { P = orient(simplify(P)); const X = P.map(p => p[0]), Y = P.map(p => p[1]), x = [Math.min(...X), Math.max(...X)], y = [Math.min(...Y), Math.max(...Y)]; return P.every((p, i) => (x.some(v => Math.abs(v - p[0]) < .003) || y.some(v => Math.abs(v - p[1]) < .003)) && crs(sub(p, P.at(i - 1)), sub(P[(i + 1) % P.length], p)) > -.001) && polyArea(P) > .5 * (x[1] - x[0]) * (y[1] - y[0]) };
+/** Tours que fait le contour P autour d'un point : 1 dedans, 0 dehors, autre chose dans une boucle à l'envers. */
+const tours = (P, x, y) => P.reduce((n, a, i) => { const b = P[(i + 1) % P.length]; return (a[1] > y) === (b[1] > y) || x >= (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0] ? n : n + (b[1] > a[1] ? 1 : -1) }, 0);
+const coupe = (a, b, c, d) => { const r = sub(b, a), s = sub(d, c), k = crs(r, s); if (Math.abs(k) < 1e-9) return false; const t = crs(sub(c, a), s) / k, u = crs(sub(c, a), r) / k; return t > 1e-6 && t < 1 - 1e-6 && u > 1e-6 && u < 1 - 1e-6 };
+const croisent = (P, Q) => P.some((a, i) => Q.some((c, j) => coupe(a, P[(i + 1) % P.length], c, Q[(j + 1) % Q.length])));
+/** Contour qui se touche lui-même (deux espaces reliés par un trait ou un coin) : le plus grand des deux. */
+function detache(P) {
+  for (let i = 0; i < P.length; i++) for (let j = 0; j < P.length; j++) { const k = (j + 1) % P.length; if (i === j || i === k || segDist(P[i], P[j], P[k]) > EPS) continue;
+    const tour = (a, b) => { const L = []; for (let n = a; ; n = (n + 1) % P.length) { L.push(P[n]); if (n === b) return L } }, L = [tour(i, j), tour(k, i)].map(simplify).filter(q => q.length > 2).sort((a, b) => polyArea(b) - polyArea(a)); if (L.length && L[0].length < P.length) return detache(L[0]) }
+  return P;
+}
+/** Sol d'une pièce : son contour net N s'arrête aux murs dessinés le long de ses côtés. Un côté peut longer deux murs tracés sur des lignes différentes,
+    ou passer dans l'épaisseur de l'un d'eux : ce qui se trouve dans un mur, ou derrière lui, n'est pas du sol. Une cloison au milieu de la pièce ne le change pas. */
+function solNet(m, r, N, ws) {
+  const P = orient(simplify(rpts(r))), E = .006, B = [], loin = r.col ? .62 : .35; // derrière un mur, à moins d'une épaisseur : ce n'est pas un placard
+  const va = (a, u, n, x0, x1, lo, hi) => {
+    const at = (x, y) => [a[0] + u[0] * x + n[0] * y, a[1] + u[1] * x + n[1] * y], long = p => P.some((c, i) => { const d = P[(i + 1) % P.length], L = Math.hypot(...sub(d, c)) || 1; if (Math.abs(crs(u, sub(d, c)) / L) > .01) return false;
+      const y = crs(u, sub(c, a)) * crs(u, n), X = [c, d].map(q => (q[0] - a[0]) * u[0] + (q[1] - a[1]) * u[1]); const dedans = Math.sign((d[0] - c[0]) * u[0] + (d[1] - c[1]) * u[1]) * crs(u, n); return y > lo - (dedans > 0 ? loin : .02) && y < hi + (dedans < 0 ? loin : .02) && Math.min(Math.max(...X), x1) - Math.max(Math.min(...X), x0) > .02 });
+    if (x1 - x0 < .02 || !long()) return; const q = k => [at(x0 + k, lo + k), at(x1 - k, lo + k), at(x1 - k, hi - k), at(x0 + k, hi - k)], z = q(E);
+    if (z.some(p => inPoly(N, p[0], p[1])) || croisent(z, N) || N.some(p => inPoly(z, p[0], p[1])) || inPoly(N, ...at((x0 + x1) / 2, (lo + hi) / 2))) B.push(q(0));
+  };
+  for (const f of m.fac) { const X = f.q.map(p => (p[0] - f.a[0]) * f.u[0] + (p[1] - f.a[1]) * f.u[1]); va(f.a, f.u, f.m, Math.max(X[0], X[3]), Math.min(X[1], X[2]), f.o0, f.o1) }
+  for (const w of ws) if (!m.couv.has(w.id)) { const d = sub(w.b, w.a), l = Math.hypot(...d); if (l < .02) continue; const u = [d[0] / l, d[1] / l], n = [-u[1], u[0]], s = m.free.get(w.id) || [0, 0], c = s[0] * n[0] + s[1] * n[1], t = wt(w); va(w.a, u, n, 0, l, c - t / 2, c + t / 2) }
+  if (!B.length && !croisent(N, N)) return detache(N);
+  const F = faces([N, ...B].flatMap(q => q.map((p, i) => [p, q[(i + 1) % q.length]]))).map(detache).sort((a, b) => polyArea(b) - polyArea(a));
+  return F.find(f => { const [x, y] = labelPt(f); return tours(N, x, y) === 1 && !B.some(q => inPoly(q, x, y)) }) || N;
+}
+/** Contour net (faces intérieures) d'une pièce, jamais dans un mur dessiné. */
+export function netPts(r, rs, ws = wallsOf(r.lvl)) {
+  if (r.type === 'exterieur') return rpts(r); const m = wallModel(r.lvl, rs, ws), N = m.net[r.id]; if (!N || N.length < 3) return rpts(r); if (m.failed) return N;
+  const S = m.sol ||= {}; return S[r.id] ||= solNet(m, r, N, ws);
+}
+/** Pièce droite entre ses murs, même si les lignes de ses murs ne le sont pas : elle a une largeur et une profondeur. */
+export const solDroit = r => !isPoly(r) || r.type !== 'exterieur' && estRect(netPts(r));
 /** Sol visible d'une pièce, entre les faces de ses murs, en SVG : fond, cadre de sélection, survol et zone à cliquer. Jamais son contour tracé, qui va jusqu'au bord de la voisine. */
 export function solSvg(r, at, rs, ws) {
   const P = netPts(r, rs, ws), X = P.map(p => p[0]), Y = P.map(p => p[1]), x = Math.min(...X), y = Math.min(...Y), w = Math.max(...X) - x, h = Math.max(...Y) - y;

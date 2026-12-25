@@ -1,10 +1,10 @@
 // @ts-nocheck
 // Après le tracé d'une pièce : fenêtre « largeur, profondeur, type » (constat 5 de l'audit UX, puis passe 6, T6 et T7).
 // Elle s'ouvre à côté de la pièce, sans la cacher (choix d'Oscar) ; sur un petit écran, c'est une barre compacte. Tracer la suivante la ferme.
-import { C, S, esc, isPoly, m2, r3, rpts, roomsOf, toU, unit } from './state';
+import { C, S, esc, m2, r3, rpts, roomsOf, toU, unit } from './state';
 import { TYPES } from './ref';
 import { area } from './derive';
-import { netDims } from './thick';
+import { netDims, solDroit } from './thick';
 import { commit, put, toast, undo } from './save';
 import { ROOM_LEN, askLen } from './saisie';
 import { steps } from './steps';
@@ -31,12 +31,12 @@ export function askRoom(id, dims = false) {
   const p = document.createElement('div');
   p.id = 'rqpop'; p.className = innerWidth > 760 && innerHeight > 600 ? 'rqpop rqcote' : 'rqpop rqbar'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-labelledby', 'rq-t');
   const pill = (k) => `<button type="button" class="rqp" data-rq="${k}" style="--c:${TYPES[k].c}"><i aria-hidden="true"></i>${esc(TYPES[k].n)}</button>`;
-  const N = isPoly(r) ? null : netDims(r); // entre les murs : ce que donne le mètre
+  const N = !solDroit(r) ? null : netDims(r); // entre les murs : ce que donne le mètre
   // l'épaisseur du mur partagé avec la voisine, dans la foulée : elle ne change aucune mesure
   const MC = N && murCommun(r);
   const num = (k, n) => `<label>${n}<span class="uin"><input class="f" data-rqd="${k}" inputmode="decimal" autocomplete="off" value="${toU(N[k])}"><i>${unit()}</i></span></label>`;
   p.innerHTML = `<div class="rqtop"><h3 id="rq-t">Quelle pièce est-ce ?</h3><p class="rqok">✓ ${first ? 'Première pièce tracée' : 'Pièce tracée'} · <span data-rqm>${m2(area(r))}</span></p>
-   ${isPoly(r) ? '' : `<div class="rqd">${num('w', 'Largeur')}<span aria-hidden="true">×</span>${num('d', 'Profondeur')}</div>${MC ? `<label class="rqmur"><span>Mur avec ${esc(MC.avec.n)}</span><span class="uin"><input class="f" data-rqmur inputmode="decimal" autocomplete="off" value="${toU(MC.t)}"><i>${unit()}</i></span></label>` : ''}`}</div>
+   ${!N ? '' : `<div class="rqd">${num('w', 'Largeur')}<span aria-hidden="true">×</span>${num('d', 'Profondeur')}</div>${MC ? `<label class="rqmur"><span>Mur avec ${esc(MC.avec.n)}</span><span class="uin"><input class="f" data-rqmur inputmode="decimal" autocomplete="off" value="${toU(MC.t)}"><i>${unit()}</i></span></label>` : ''}`}</div>
    <div class="rqps">${MAIN.map(pill).join('')}<button type="button" class="rqp" data-rqmore aria-expanded="false"><i aria-hidden="true" style="--c:#dcdcdc"></i>Autre…</button></div>
    <div class="rqps rqmore" hidden>${Object.keys(TYPES).filter((k) => !MAIN.includes(k)).map(pill).join('')}</div>
    <div class="rqfin"><label class="rqn"><span>Un autre nom ? (facultatif)</span><input class="f" id="rq-n" maxlength="60" autocomplete="off" placeholder="Chambre d'amis…"></label>
