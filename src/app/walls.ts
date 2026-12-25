@@ -724,12 +724,12 @@ export function init() {
   document.addEventListener('change', e => {
     const el = e.target;
     if (el.dataset && el.dataset.rmur && !S.ro) {
-      const rs = (S.v.k === 'multi' && S.multi ? S.multi.rooms : [S.v.id]).map(id => C.rooms[id]).filter(Boolean), t = rs.length ? askLen(el, 'Épaisseur', .02, .8) : null;
+      const rs = (S.v.k === 'multi' && S.multi ? S.multi.rooms : [S.v.id]).map(id => C.rooms[id]).filter(Boolean), t = rs.length ? askLen(el, 'Épaisseur', .02, 1.2) : null;
       if (t !== null) murerPieces(rs, el.dataset.rmur, t); return;
     }
-    if (el.dataset && el.dataset.sf && !S.ro && S.v.k === 'side') { const v = S.v, t = askLen(el, 'Épaisseur', .02, .8); if (t !== null && Math.abs(t - v.t) > 1e-4) gardant(v, t, () => sideToWall(v, sideKind(v), t)); return }
+    if (el.dataset && el.dataset.sf && !S.ro && S.v.k === 'side') { const v = S.v, t = askLen(el, 'Épaisseur', .02, 1.2); if (t !== null && Math.abs(t - v.t) > 1e-4) gardant(v, t, () => sideToWall(v, sideKind(v), t)); return }
     const k = el.dataset && el.dataset.wf, w = C.walls[S.selW]; if (!k || !w || S.ro) return;
-    if (k === 't') { const t = askLen(el, 'Épaisseur', .02, .8); if (t !== null) gardant(wallSide(w), t, () => commit('Mur modifié', () => put('walls', { ...C.walls[w.id], t: r3(t) }))); return }
+    if (k === 't') { const t = askLen(el, 'Épaisseur', .02, 1.2); if (t !== null) gardant(wallSide(w), t, () => commit('Mur modifié', () => put('walls', { ...C.walls[w.id], t: r3(t) }))); return }
     const L = askLen(el, 'Longueur', .01, 50); if (L === null) return; const l0 = wlen(w) || 1, ux = (w.b[0] - w.a[0]) / l0, uy = (w.b[1] - w.a[1]) / l0, nb = [r3(w.a[0] + ux * L), r3(w.a[1] + uy * L)];
     // les murs accrochés à l'extrémité qui bouge suivent
     // les murs accrochés à l'extrémité qui bouge suivent : décalés tels quels si leur autre bout est libre, sinon étirés

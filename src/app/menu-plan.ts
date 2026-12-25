@@ -59,7 +59,7 @@ function murs() {
   const sk = S.tool === 'struct' ? S.structKind || 'ipn' : '', wk = sk ? '' : S.wallKind || 'cloison';
   return { t: 'Tracer', logo: logo(sk || wk), h: (V.wc ? longueur('data-wlen', 'Longueur', 'Tapez la longueur du prochain trait, puis Entrée', 2.5, ligne(ANGLE, 'Angle <kbd>A</kbd>', `data-wang type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="libre" value="${V.wc.ang == null ? '' : String(V.wc.ang).replace('.', ',')}"`, 'Angle du prochain trait avec le mur d\'où il part ; vide : à main levée', '°') + li('data-wcote title="L\'épaisseur part de l\'autre côté de votre ligne"', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12H21" stroke-dasharray="3 3"/><path d="M12 8V3M9.5 5.5L12 3l2.5 2.5M12 16v5M9.5 18.5L12 21l2.5-2.5"/></svg>', 'Changer de côté <kbd>X</kbd>')) : '')
     + groupe(`Murs ${tip('porteur')}`.replace(/ <.*/, ''), Object.entries(WT).map(([k, w]) => li(`data-wkind="${k}"`, logo(k), w.n, wk === k)).join('')
-      + (wk && !S.ro ? ligne(EPAIS, 'Épaisseur', `type="number" inputmode="decimal" step="${ust()}" min="${toU(.02)}" max="${toU(.8)}" data-wthk="${wk}" value="${toU(r3(wallT(wk)))}"`, 'Retenue pour les prochains murs de ce type') : ''))
+      + (wk && !S.ro ? ligne(EPAIS, 'Épaisseur', `type="number" inputmode="decimal" step="${ust()}" min="${toU(.02)}" max="${toU(1.2)}" data-wthk="${wk}" value="${toU(r3(wallT(wk)))}"`, 'Retenue pour les prochains murs de ce type') : ''))
     + groupe('Structure', Object.entries(SK).map(([k, x]) => li(`data-skind="${k}"`, logo(k), esc(x.n), sk === k)).join(''))
     + `<p class="fm-aide">${wk ? `Mur porteur ou cloison ${tip('porteur')}` : `Poutre et linteau ${tip('ipn')}`}</p>` };
 }
@@ -106,7 +106,7 @@ function hauteurs(r) {
 export function mursPiece(rs) {
   const L = mursDesPieces(rs); if (!L.length) return '';
   const E = L.filter((q) => q.out), I = L.filter((q) => !q.out), V2 = voisinesDe(rs).map((r) => `« ${esc(r.n)} »`);
-  const un = (nom, k, M) => { const v = new Set(M.map((q) => Math.round(q.t * 1000))), n = v.size === 1; return champ(nom, `min="${toU(.02)}" max="${toU(.8)}" data-rmur="${k}"${n ? '' : ' placeholder="Variable"'}`, n ? toU([...v][0] / 1000) : ''); };
+  const un = (nom, k, M) => { const v = new Set(M.map((q) => Math.round(q.t * 1000))), n = v.size === 1; return champ(nom, `min="${toU(.02)}" max="${toU(1.2)}" data-rmur="${k}"${n ? '' : ' placeholder="Variable"'}`, n ? toU([...v][0] / 1000) : ''); };
   return plier('murs', logo('epaisseur'), 'Épaisseur des murs', champs(un('Tous les murs', 'tous', L), ...(E.length && I.length ? [un('Murs de façade', 'ext', E), un('Murs intérieurs', 'int', I)] : []))
     + note(V2.length ? `Un mur commun change aussi pour ${V2.length > 3 ? V2.length + ' pièces voisines' : V2.length > 1 ? V2.slice(0, -1).join(', ') + ' et ' + V2.at(-1) : V2[0]}.` : 'Les façades s\'épaississent vers l\'extérieur.')
     + (S.ro ? '' : li('data-rmurs', logo('plusieurs'), 'Choisir ces murs')));
@@ -165,12 +165,12 @@ const autres = () => S.ro ? '' : li('data-mpick', logo('plusieurs'), "Choisir d'
 const types = (attr, cur) => groupe('Type', Object.entries(WT).map(([k, w]) => li(`${attr}="${k}"`, logo(k), w.n, k === cur)).join(''), false);
 function mur(w) {
   const k = w.k === 'porteur' ? 'porteur' : 'cloison', c = wallSide(w);
-  return { t: WT[k].n, logo: logo(k), h: blocEcart(S.v, li) + types('data-wk', k) + champs(champ('Longueur', `min="${toU(.01)}" data-wf="len"`, toU(wlen(w))), champ('Épaisseur', `min="${toU(.02)}" max="${toU(.8)}" data-wf="t"`, toU(+w.t || WT[k].t)))
+  return { t: WT[k].n, logo: logo(k), h: blocEcart(S.v, li) + types('data-wk', k) + champs(champ('Longueur', `min="${toU(.01)}" data-wf="len"`, toU(wlen(w))), champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-wf="t"`, toU(+w.t || WT[k].t)))
     + (c ? note("Ce mur est un côté de pièce : le retirer lui rend l'épaisseur réglée pour le niveau, sans toucher aux pièces.") : '') + autres() + suppr(`data-wdel="${esc(w.id)}"`, c ? 'Revenir au mur par défaut' : 'Supprimer ce mur') };
 }
 function coteDePiece(v) {
   const k = sideKind(v), seul = v.out && !v.rids.some((id) => C.rooms[id]), m = [(v.a[0] + v.b[0]) / 2, (v.a[1] + v.b[1]) / 2], b = seul ? loopNear(v.lvl, m) : -1;
-  return { t: v.out ? 'Mur de façade' : 'Mur intérieur', logo: logo(k), h: blocEcart(v, li) + types('data-sk', k) + champs(champ(panOf(v) ? 'Longueur du biais' : 'Longueur', panOf(v) && !S.ro ? 'data-panl min="0"' : 'disabled', toU(wlen(v))), champ('Épaisseur', `min="${toU(.02)}" max="${toU(.8)}" data-sf="t"`, toU(v.t)))
+  return { t: v.out ? 'Mur de façade' : 'Mur intérieur', logo: logo(k), h: blocEcart(v, li) + types('data-sk', k) + champs(champ(panOf(v) ? 'Longueur du biais' : 'Longueur', panOf(v) && !S.ro ? 'data-panl min="0"' : 'disabled', toU(wlen(v))), champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-sf="t"`, toU(v.t)))
     + (b >= 0 && !S.ro && emptyLoops(v.lvl).some(([, i]) => i === b) ? note("Ces façades n'entourent plus aucune pièce.") + suppr(`data-shdel="${m[0]},${m[1]}"`, 'Supprimer ces façades') : '') + autres() + mergeBtn(v) };
 }
 const FL = { 270: ['haut', 'Vers le haut du plan'], 0: ['droite', 'Vers la droite'], 90: ['bas', 'Vers le bas du plan'], 180: ['gauche', 'Vers la gauche'] };
@@ -361,7 +361,7 @@ for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { if (
 // épaisseur des prochains murs : prise en compte dès l'aperçu, retenue pour la fois suivante
 E.addEventListener('change', (e) => {
   const k = e.target.dataset?.wthk; if (!k) return; e.stopPropagation();
-  const v = askLen(e.target, 'Épaisseur', .02, .8); if (v === null) return;
+  const v = askLen(e.target, 'Épaisseur', .02, 1.2); if (v === null) return;
   setWallT(k, v); if (!V.wc) V.whov = null; drawPlan();
 });
 E.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset?.wthk) { e.preventDefault(); e.stopPropagation(); e.target.blur(); if (!document.getElementById('ferr')) focusPlan(); } });

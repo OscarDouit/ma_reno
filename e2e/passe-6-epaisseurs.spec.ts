@@ -26,7 +26,7 @@ test('un écart se place dans le mur choisi, avec aperçu, sans changer une mesu
   await expect(page.locator('[data-epais=ecart] text')).toHaveText('59 ?');
   await expect(page.locator('[data-epais=auto]').first()).toBeAttached();
   await expect(page.locator('#ecp')).toHaveText('1 écart à placer'); await page.click('#ecp');
-  const L = page.locator('#fmenu [data-ecr]'); await expect(L).toHaveCount(4);
+  const L = page.locator('#fmenu [data-ecr]'); await expect(L).toHaveCount(6);
   await expect(L.nth(0)).toContainText('Cette façade'); await expect(L.nth(1)).toContainText('Le mur avec Chambre'); await expect(L.nth(1)).toContainText('39');
   if (process.env.VUES) await page.screenshot({ path: `${process.env.VUES}/1-menu.png` });
   await L.nth(1).hover(); await expect(page.locator('#plan')).toHaveAttribute('data-apercu', '1'); await expect(page.locator('[data-epais=sur] text')).toHaveText('39');
@@ -65,4 +65,27 @@ test('le mur se tape avec la largeur et la profondeur, et son épaisseur ne chan
 test('les épaisseurs se masquent dans Affichage', async ({ page }) => {
   await maison(page); await page.click('[data-disp]'); await page.click('[data-show=epais]');
   await expect(page.locator('[data-epais]')).toHaveCount(0); await expect(page.locator('#ecp')).toBeVisible();
+});
+
+test('décroché entre deux façades de 60 cm tracées : signalé, chaque réponse dit ce qu\'elle change', async ({ page }) => {
+  const errs = erreurs(page); await page.goto('/?m=local'); await expect(page.locator('#plan')).toBeVisible();
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((ok, ko) => { const r = indexedDB.open('ma-reno'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+    const tx = db.transaction('docs', 'readwrite'), s = tx.objectStore('docs');
+    s.put({ id: 'l1', n: 'Rez-de-chaussée', h: 2.5, o: 0, ground: true, ext: .6, int: .1 }, 'house/local/levels/l1');
+    s.put({ id: 'bas', lvl: 'l1', n: 'Atelier', type: 'garage', cond: 'garde', x: .39, y: 3.6, w: 4.61, d: 4.8 }, 'house/local/rooms/bas');
+    s.put({ id: 'haut', lvl: 'l1', n: 'Bureau', type: 'bureau', cond: 'garde', rk: 1, dr: 1, col: 1, x: 0, y: 0, w: 5, d: 3.6, poly: [[5, 3.6], [.39, 3.6], [.39, 3], [0, 3], [0, 0], [5, 0]] }, 'house/local/rooms/haut');
+    ([[[0, 3], [0, 0]], [[0, 0], [5, 0]], [[5, 0], [5, 3]], [[.39, 3.6], [5, 3.6]]] as const).forEach(([a, b], i) => s.put({ id: 'h' + i, lvl: 'l1', k: 'porteur', t: .6, a, b, cal: -1 }, 'house/local/walls/h' + i));
+    await new Promise((ok) => (tx.oncomplete = ok)); localStorage.setItem('mareno.local', '1');
+  });
+  await page.reload(); await expect(page.locator('#ecp')).toHaveText('1 écart à placer'); await page.click('#ecp');
+  const L = page.locator('#fmenu [data-ecr]'), vue = async (n: string) => { if (process.env.VUES) await page.screenshot({ path: `${process.env.VUES}/${n}.png` }); };
+  await expect(L.filter({ hasText: 'Cette façade' })).toContainText('60 → 99'); await expect(L.filter({ hasText: 'Avancer' })).toContainText('461 → 500'); await expect(L.filter({ hasText: 'Reculer' })).toContainText('500 → 461'); await vue('d1');
+  await L.filter({ hasText: 'Cette façade' }).hover(); await vue('d2'); await L.filter({ hasText: 'Reculer' }).hover(); await vue('d3'); await L.filter({ hasText: 'Avancer' }).hover(); await vue('d4');
+  // voulu, puis revu
+  await page.click('#fmenu [data-ecr=non]'); await expect(page.locator('#ecp')).toHaveCount(0);
+  await page.click('#fmenu [data-ecr=revoir]'); await expect(page.locator('#ecp')).toHaveText('1 écart à placer');
+  await L.filter({ hasText: 'Avancer' }).click(); await expect(page.locator('#ecp')).toHaveCount(0); await expect(page.locator('[data-rf=w]')).toHaveValue('500');
+  await page.locator('#plan').focus(); await page.keyboard.press('Control+z'); await expect(page.locator('#ecp')).toHaveText('1 écart à placer');
+  expect(errs).toEqual([]);
 });
