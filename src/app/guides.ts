@@ -234,14 +234,19 @@ export function dimGeo(d) {
 /** Clics de l'outil Cote : 1er point, 2e point, puis position de la ligne de cote. */
 export function coteDown(p, u, free) {
   const c = V.ct;
-  if (!c) { const q = mSnap(p, u, null, free); V.ct = { a: [q.x, q.y] }; return }
+  if (!c) {
+    // sur la valeur d'une cote déjà posée : on la choisit, pour la changer
+    const d = !S.ro && show('cotes') && dimsOf(S.lvl).find(d => { const g = dimGeo(d); return Math.hypot(p.x - (g.A[0] + g.B[0]) / 2, p.y - (g.A[1] + g.B[1]) / 2) < 14 * u });
+    if (d) { S.tool = 'select'; S.v = { k: 'annot', lvl: S.lvl, g: 'd', id: d.id }; V.mth = null; import('./panels').then(m => m.renderAll()); return }
+    const q = mSnap(p, u, null, free); V.ct = { a: [q.x, q.y] }; return }
   if (!c.b) { const q = mSnap(p, u, c.a, free), b = [q.x, q.y]; if (Math.hypot(b[0] - c.a[0], b[1] - c.a[1]) < .01) return; c.b = b; c.o = 0; return }
   coteEnd(coteOff(c, p));
 }
 function coteEnd(o) {
   const c = V.ct, d = { id: uid('d'), a: c.a, b: c.b, o }; V.ct = null;
   if (S.ro) return;
-  const l = C.levels[S.lvl]; if (l) commit('Cote ajoutée · ' + cm(dimGeo(d).L), () => put('levels', { ...l, dims: [...dimsOf(S.lvl), d] }));
+  const l = C.levels[S.lvl]; if (l) S.v = { k: 'annot', lvl: S.lvl, g: 'd', id: d.id }; // sa valeur se change tout de suite
+  if (l) commit('Cote ajoutée · ' + cm(dimGeo(d).L), () => put('levels', { ...l, dims: [...dimsOf(S.lvl), d] }));
 }
 const coteOff = (c, p) => { const g = dimGeo({ a: c.a, b: c.b, o: 0 }); return Math.round(((p.x - c.a[0]) * g.n[0] + (p.y - c.a[1]) * g.n[1]) * 100) / 100 };
 export function coteMove(p, u, free) {
@@ -305,5 +310,5 @@ export function vAnnot(v) {
   if (!d && !g) return '';
   const back = `<button class="back" data-back><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>Plan</button>`;
   return `${back}<p class="kick">${d ? 'Cote' : 'Repère'}</p><h2>${d ? cm(dimGeo(d).L) : g.k === 'l' ? 'Repère en ligne' : 'Repère ponctuel'}</h2>
-  <p class="note">${d ? 'Cote posée avec l\'outil Cote : elle mesure la distance entre ses deux points.' : 'Repère tracé avec le Mètre : les murs, poutres, pièces, portes et fenêtres s\'y accrochent.'} Suppr pour l'effacer.</p>`;
+  <p class="note">${d ? 'Cote posée avec l\'outil Cote : elle mesure la distance entre ses deux points. Tapez une autre valeur : le mur se déplace et la pièce s\'étire.' : 'Repère tracé avec le Mètre : les murs, poutres, pièces, portes et fenêtres s\'y accrochent.'} Suppr pour l'effacer.</p>`;
 }
