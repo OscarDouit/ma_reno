@@ -21,6 +21,11 @@ async function maison(page: Page, murs: Mur[], pieces: any[] = [], ouvertures: a
 }
 /** Coordonnées du plan (en mètres) vers l'écran. */
 const ecran = (page: Page, x: number, y: number) => page.evaluate(([x, y]) => { const s = document.querySelector('#plan') as SVGSVGElement, q = new DOMPoint(x, y).matrixTransform(s.getScreenCTM()!); return [q.x, q.y] as [number, number]; }, [x, y]);
+/** Attend que le cadrage du plan ne bouge plus : il se recale quand le menu et les barres arrivent, et un point calculé avant tomberait à côté. */
+const pose = (page: Page) => page.evaluate(async () => {
+  const vue = () => { const m = (document.querySelector('#plan') as SVGSVGElement).getScreenCTM()!; return [m.a, m.e, m.f].join(); };
+  for (let v = vue(), t = performance.now(), fin = t + 10_000; performance.now() - t < 400 && performance.now() < fin;) { await new Promise((ok) => setTimeout(ok, 50)); const n = vue(); if (n !== v) { v = n; t = performance.now(); } }
+});
 const points = (page: Page) => page.locator('#plan circle').evaluateAll((L) => L.map((c) => [+c.getAttribute('cx')!, +c.getAttribute('cy')!]));
 const pres = (P: number[][], x: number, y: number) => P.some((p) => Math.hypot(p[0] - x, p[1] - y) < .004);
 const porteur = async (page: Page) => { await page.keyboard.press('Escape'); await page.click('#tools [data-tool=wall]'); await page.click('[data-wkind=porteur]'); };
@@ -86,6 +91,7 @@ test('espace fermé par trois murs sur celui d\'une pièce, le premier décalé 
   await maison(page, [['g', [-.33, -.5], [-.33, -3], -1, .5], ['h', [-.33, -3], [5, -3], -1, .5], ['d', [5, -3], [5, -.5], -1, .5]],
     [{ id: 'p', n: 'Chambre', x: 0, y: 0, w: 5, d: 3 }], [{ id: 'o', kind: 'porte', dir: 'h', x: 2.4, y: -2.97, w: .8 }]);
   await expect(page.locator('#plan [data-room]')).toHaveCount(1);
+  await pose(page);
   const haut = await page.locator('#plan [data-open=o]').evaluate((g) => { const b = (g as SVGGElement).getBBox(); return [b.y, b.y + b.height]; });
   expect(haut[0]).toBeLessThan(-3.48); expect(haut[1]).toBeGreaterThan(-3.02);
   await page.getByRole('button', { name: 'Créer la pièce' }).click();
@@ -95,7 +101,7 @@ test('espace fermé par trois murs sur celui d\'une pièce, le premier décalé 
   // le fond, le survol, le cadre et la zone à cliquer s'arrêtent aux faces des murs ; le mur commun se choisit lui-même
   const SOL = [-.33, -3, 5, -.5], boite = (l: any) => l.evaluate((e: Element) => { const b = (e as SVGGraphicsElement).getBBox(); return [b.x, b.y, b.x + b.width, b.y + b.height].map((v) => Math.round(v * 100) / 100); });
   const piece = page.locator('#plan [data-room]').last(); expect(await boite(piece.locator('rect,polygon').first())).toEqual(SOL);
-  await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await pose(page);
   const [sx, sy] = await ecran(page, 1, -1); await page.mouse.move(sx - 4, sy); await page.mouse.move(sx, sy); expect(await boite(page.locator('#hovg > *'))).toEqual(SOL);
   await page.mouse.click(sx, sy); await expect(page.locator('#r-n')).toHaveValue('Pièce 2');
   expect(await boite(page.locator('#plan > [stroke="var(--acc)"][fill=none]').first())).toEqual(SOL);
