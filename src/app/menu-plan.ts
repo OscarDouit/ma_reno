@@ -20,6 +20,7 @@ import { CMB, PLAF, hsp, lowH } from './surfaces';
 import { atticH, underRoof } from './roof';
 import { mergeable } from './rooms';
 import { overlaps, snapOut } from './overlap';
+import { blocCote, brancherCote } from './etirer';
 import { champTip, tip } from './gloss';
 import { netDims, netPts, shellOf, thick } from './thick';
 import { emptyLoops, loopNear } from './shell';
@@ -35,7 +36,6 @@ import { base } from './forme';
 import { coinsBloc, panOf } from './coins';
 import { askLen } from './saisie';
 import { blocEcart, brancher, pastille } from './releve-placer';
-import { blocCote, brancherCote } from './etirer';
 
 // ------------------------------------------------------------------ présentation
 /** Une ligne : logo, nom, coche. `on` absent : une action, pas un choix. */
