@@ -559,18 +559,19 @@ export function sideSvg(lid, u) {
 }
 export const sideKind = v => v.out ? 'porteur' : 'cloison';
 /** Mur entre deux pièces : le supprimer réunit les deux pièces en une seule (en projet, une cloison existante se démolit). */
-export function mergeBtn(v) {
+/** Lignes du menu flottant (`m` : ses briques) : supprimer un mur commun réunit les deux pièces. */
+export function mergeBtn(v, { li, note, logo }) {
   if (S.ro || v.out || v.wid) return '';
   if (v.rids.length === 1 && shellOf(v.lvl).length) {
     // cloison entre une pièce et un espace sans pièce : elle n'existe que par la pièce
     const r = C.rooms[v.rids[0]]; if (!r) return '';
-    if (phase() === 'projet' && (r.ph || 'garde') !== 'neuf') return '<p class="note">Pour supprimer cette cloison existante, choisissez « Le démolir » dans le panneau.</p>';
-    return `<p class="note" style="margin-top:12px">Ce mur sépare « ${esc(r.n)} » d'un espace sans pièce. Le supprimer retire la pièce : son espace redevient libre (les autres murs restent).</p><button class="b w" data-sidefree>Supprimer ce mur et la pièce « ${esc(r.n)} »</button>`;
+    if (phase() === 'projet' && (r.ph || 'garde') !== 'neuf') return note('Pour supprimer cette cloison existante, choisissez « Le démolir » dans le panneau.');
+    return note(`Ce mur sépare « ${esc(r.n)} » d'un espace sans pièce. Le supprimer retire la pièce : son espace redevient libre (les autres murs restent).`) + li('data-sidefree', logo('reunir'), `Supprimer ce mur et la pièce « ${esc(r.n)} »`, undefined, 'matiere');
   }
   if (v.rids.length !== 2) return '';
   const [a, b] = v.rids.map(id => C.rooms[id]); if (!a || !b) return '';
-  if (phase() === 'projet' && (a.ph || 'garde') !== 'neuf' && (b.ph || 'garde') !== 'neuf') return '<p class="note">Pour supprimer cette cloison existante, choisissez « Le démolir » dans le panneau.</p>';
-  return `<button class="b w" data-sidemerge style="margin-top:12px">Supprimer ce mur : réunir « ${esc(a.n)} » et « ${esc(b.n)} »</button>`;
+  if (phase() === 'projet' && (a.ph || 'garde') !== 'neuf' && (b.ph || 'garde') !== 'neuf') return note('Pour supprimer cette cloison existante, choisissez « Le démolir » dans le panneau.');
+  return li('data-sidemerge', logo('reunir'), `Supprimer ce mur : réunir « ${esc(a.n)} » et « ${esc(b.n)} »`, undefined, 'matiere');
 }
 /** Déplacer un côté de pièce de `off` (m) le long de sa normale : les sommets posés dessus suivent, dans toutes les pièces du niveau.
     Une pièce dont le côté ne coïncide qu'en partie reçoit un décroché. Suivent aussi les ouvertures du côté et les murs tracés accrochés.

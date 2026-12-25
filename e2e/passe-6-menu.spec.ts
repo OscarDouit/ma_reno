@@ -32,7 +32,8 @@ test('porte ou fenêtre : « À gauche » et « À droite » restent réglables'
   const g = page.locator('#fmenu [data-of=dl]'), d = page.locator('#fmenu [data-of=dr]');
   const [a, b] = [+(await g.inputValue()), +(await d.inputValue())];
   await g.fill(String(a + 10)); await g.press('Tab');
-  await expect(d).toBeFocused();
+  // le clavier suit le croquis : à gauche, largeur, à droite
+  await expect(page.locator('#fmenu [data-of=w]')).toBeFocused(); await page.keyboard.press('Tab'); await expect(d).toBeFocused();
   await expect(g).toHaveValue(String(a + 10)); await expect(d).toHaveValue(String(b - 10));
   await page.locator('#undo').click(); await expect(g).toHaveValue(String(a));
 });

@@ -32,6 +32,8 @@ async function troisPieces(page: Page) {
   await expect(page.locator('#plan')).toHaveAttribute('aria-label', /3 pièces/);
 }
 const choisir = async (page: Page, n: string) => {
+  // le menu de la pièce d'avant montre toutes ses rubriques et peut couvrir le nom de celle-ci : on le ferme d'abord
+  if (await page.locator('#fmenu').isVisible()) await page.keyboard.press('Escape');
   await page.mouse.click(...centre(await boite(page, n)));
   await expect(page.locator('#r-n')).toHaveValue(n);
 };

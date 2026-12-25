@@ -29,20 +29,20 @@ function secOpen(L) {
 }
 const secItem = L => { const st = L.filter(isStr); return st.length ? `<div class="fm-p">${P('État', 'items.ph', Object.entries(PH_S), same(st, s => sPh(s)))}</div>` : '' };
 const lignes = (li, key, L, cur) => L.map(([k, n, d]) => li(`data-fset="ms:${key}:${k}"`, d, esc(n), cur === k)).join('');
-const secRoom = (L, li, plier) => plier('usage', logo('autre'), 'Type de pièce', lignes(li, 'rooms.type', Object.entries(TYPES).map(([k, t]) => [k, t.n, tuile(k)]), same(L, r => r.type || 'autre')))
+const secRoom = (L, li, plier) => plier('usage', logo('autre'), 'Type de pièce', lignes(li, 'rooms.type', Object.entries(TYPES).map(([k, t]) => [k, t.n, tuile(k)]), same(L, r => r.type || 'autre')), (t => t === '*' ? 'Différents' : esc((TYPES[t] || TYPES.autre).n))(same(L, r => r.type || 'autre')))
   + `<div class="fm-p">${P('État', 'rooms.ph', Object.entries(PH_R), same(L, r => r.ph || 'garde'))}</div>` + mursPiece(L);
 const secWall = (L, li) => lignes(li, 'walls.k', Object.entries(WT).map(([k, w]) => [k, w.n, logo(k)]), same(L, w => w.k || 'cloison'))
   + `<div class="fg fm-f">${num('Épaisseur', 'walls.t', L, w => +w.t || WT[w.k || 'cloison'].t)}</div><div class="fm-p">${P('État', 'walls.ph', Object.entries(PH_W), same(L, w => wPh(w)))}</div>`;
 
-export function groupes(li, plier, groupe) {
+export function groupes(li, plier, groupe, sec) {
   const M = multi(); if (!M) return '';
   const h = ['rooms', 'walls', 'openings', 'items'].map(k => {
     const L = k === 'walls' ? mursChoisis(M) : M[k].map(id => coll(k)[id]).filter(Boolean); if (!L.length || S.ro) return '';
     const x = k === 'openings' ? secOpen(L) : k === 'rooms' ? secRoom(L, li, plier) : k === 'walls' ? secWall(L, li) : secItem(L);
-    return x && groupe(`${L.length} ${L.length > 1 ? KN[k][1] : KN[k][0]}`, x);
+    return x && sec(groupe(`${L.length} ${L.length > 1 ? KN[k][1] : KN[k][0]}`, x), 'type');
   }).join('');
-  return S.ro ? '' : (S.mpick ? '<p class="note">Touchez d\'autres éléments pour les ajouter ou les retirer.</p>' + li('data-mpickoff', logo('fini'), 'Terminer l\'ajout') : li('data-mpick', logo('plusieurs'), 'Ajouter d\'autres éléments'))
-    + h + (M.sides.length && Object.entries(M).every(([k, l]) => k === 'sides' || !l.length) ? '' : li('data-mdel', logo('supprimer'), 'Supprimer la sélection'));
+  return S.ro ? '' : sec(S.mpick ? '<p class="note">Touchez d\'autres éléments pour les ajouter ou les retirer.</p>' + li('data-mpickoff', logo('fini'), 'Terminer l\'ajout') : li('data-mpick', logo('plusieurs'), 'Ajouter d\'autres éléments'))
+    + h + (M.sides.length && Object.entries(M).every(([k, l]) => k === 'sides' || !l.length) ? '' : sec(li('data-mdel', logo('supprimer'), 'Supprimer la sélection', undefined, 'rouge')));
 }
 
 // ------------------------------------------------------------------ appliquer un réglage

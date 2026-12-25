@@ -38,22 +38,28 @@ import { coinsBloc, panOf, rectBloc } from './coins';
 import { askLen, lenCheck } from './saisie';
 import { blocEcart, brancher, pastille } from './releve-placer';
 import { blocEpaisseur, brancherEpaisseur, oublier } from './sens-mur';
+import { croquisEscalier, croquisForme, croquisMur, croquisOuverture, croquisPiece } from './croquis-menu';
 
 // ------------------------------------------------------------------ présentation
-/** Une ligne : logo, nom, coche. `on` absent : une action, pas un choix. */
-export const li = (attrs, dessin, nom, on) => `<button type="button" class="fm-li" ${attrs}${on == null ? '' : ` aria-pressed="${!!on}"`}><i class="fm-lo" aria-hidden="true">${dessin}</i><span>${nom}</span></button>`;
+/** Une ligne : logo sur sa pastille, nom, coche. `on` absent : une action, pas un choix. `ton` : couleur de la pastille, sinon celle de sa section. */
+export const li = (attrs, dessin, nom, on, ton = '') => `<button type="button" class="fm-li"${ton ? ` data-ton="${ton}"` : ''} ${attrs}${on == null ? '' : ` aria-pressed="${!!on}"`}><i class="fm-lo" aria-hidden="true">${dessin}</i><span>${nom}</span></button>`;
+/** Une section : un trait au-dessus, le même espace partout. `ton` : sa famille de couleur (position, type, sens, matiere, gris, rouge). */
+export const sec = (h, ton = 'position') => h ? `<div class="fm-s" data-ton="${ton}">${h}</div>` : '';
 const groupe = (nom, h, titre = true) => `<div class="fm-g" role="group" aria-label="${nom}">${titre ? `<b class="fm-gt">${nom}</b>` : ''}${h}</div>`;
 /** Choix secondaires : tous visibles et repliés à chaque nouvelle sélection (demande d'Oscar), un seul bloc ouvert à la fois. */
 let repli = '', vue = '';
-const plier = (cle, dessin, nom, h) => `<details class="fm-d" data-fmd="${cle}"${repli === cle ? ' open' : ''}><summary><i class="fm-lo" aria-hidden="true">${dessin}</i><span>${nom}</span></summary><div class="fm-dc">${h}</div></details>`;
+const TONS = { usage: 'type', modele: 'type', profil: 'type', hprofil: 'type', poser: 'type', reglages: 'type', sens: 'sens', fini: 'matiere', reunir: 'matiere' };
+/** Une rubrique repliée : sa valeur actuelle se lit sous son nom. */
+const plier = (cle, dessin, nom, h, val = '') => `<details class="fm-d" data-ton="${TONS[cle] || 'position'}" data-fmd="${cle}"${repli === cle ? ' open' : ''}><summary><i class="fm-lo" aria-hidden="true">${dessin}</i><span>${nom}${val ? `<small>${val}</small>` : ''}</span></summary><div class="fm-dc">${h}</div></details>`;
 const champ = (nom, attrs, v, u = unit()) => `<label>${nom}<span class="uin"><input class="f" type="number" inputmode="decimal" step="${ust()}" ${attrs} value="${v}"><i>${u}</i></span></label>`;
 const champs = (...L) => `<div class="fg fm-f">${L.join('')}</div>`;
 const note = (t) => `<p class="note">${t}</p>`;
-const suppr = (attrs, nom) => li(attrs, logo('supprimer'), nom);
+const suppr = (attrs, nom) => li(attrs, logo('supprimer'), nom, undefined, 'rouge');
+const doubler = (attrs) => li(attrs, logo('dupliquer'), 'Dupliquer', undefined, 'gris');
 /** Une valeur sur la même ligne que les choix : logo, nom aligné, petite case à droite. */
 const ligne = (dessin, nom, attrs, titre, u = unit()) => `<label class="fm-v" title="${titre}"><i class="fm-lo" aria-hidden="true">${dessin}</i><span>${nom}</span><span class="uin"><input class="f" ${attrs}><i>${u}</i></span></label>`;
 /** Longueur tapée pendant un tracé. */
-const longueur = (attr, nom, v, ex, plus = '') => `<div class="fm-len">${ligne(logo('cote'), nom, `${attr} type="text" inputmode="decimal" enterkeyhint="done" placeholder="${String(toU(ex)).replace('.', ',')}" autocomplete="off"`, v)}${plus}</div>`;
+const longueur = (attr, nom, v, ex, plus = '') => `<div class="fm-s fm-len" data-ton="position">${ligne(logo('cote'), nom, `${attr} type="text" inputmode="decimal" enterkeyhint="done" placeholder="${String(toU(ex)).replace('.', ',')}" autocomplete="off"`, v)}${plus}</div>`;
 
 // ------------------------------------------------------------------ outils
 const EPAIS = '<svg viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3V21M23 3V21" stroke-width="2.4"/><path d="M2 12H9M6 9l3 3-3 3M34 12H27M30 9l-3 3 3 3"/></svg>';
@@ -61,22 +67,22 @@ const ANGLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 function murs() {
   const sk = S.tool === 'struct' ? S.structKind || 'ipn' : '', wk = sk ? '' : S.wallKind || 'cloison';
   return { t: 'Tracer', logo: logo(sk || wk), h: (V.wc ? longueur('data-wlen', 'Longueur', 'Tapez la longueur du prochain trait, puis Entrée', 2.5, ligne(ANGLE, 'Angle <kbd>A</kbd>', `data-wang type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="libre" value="${V.wc.ang == null ? '' : String(V.wc.ang).replace('.', ',')}"`, 'Angle du prochain trait avec le mur d\'où il part ; vide : à main levée', '°') + li('data-wcote title="L\'épaisseur part de l\'autre côté de votre ligne"', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12H21" stroke-dasharray="3 3"/><path d="M12 8V3M9.5 5.5L12 3l2.5 2.5M12 16v5M9.5 18.5L12 21l2.5-2.5"/></svg>', 'Changer de côté <kbd>X</kbd>')) : '')
-    + groupe(`Murs ${tip('porteur')}`.replace(/ <.*/, ''), Object.entries(WT).map(([k, w]) => li(`data-wkind="${k}"`, logo(k), w.n, wk === k)).join('')
-      + (wk && !S.ro ? ligne(EPAIS, 'Épaisseur', `type="number" inputmode="decimal" step="${ust()}" min="${toU(.02)}" max="${toU(1.2)}" data-wthk="${wk}" value="${toU(r3(wallT(wk)))}"`, 'Retenue pour les prochains murs de ce type') : ''))
-    + groupe('Structure', Object.entries(SK).map(([k, x]) => li(`data-skind="${k}"`, logo(k), esc(x.n), sk === k)).join(''))
-    + `<p class="fm-aide">${wk ? `Mur porteur ou cloison ${tip('porteur')}` : `Poutre et linteau ${tip('ipn')}`}</p>` };
+    + sec(groupe('Murs', Object.entries(WT).map(([k, w]) => li(`data-wkind="${k}"`, logo(k), w.n, wk === k)).join('')
+      + (wk && !S.ro ? ligne(EPAIS, 'Épaisseur', `type="number" inputmode="decimal" step="${ust()}" min="${toU(.02)}" max="${toU(1.2)}" data-wthk="${wk}" value="${toU(r3(wallT(wk)))}"`, 'Retenue pour les prochains murs de ce type') : '')), 'type')
+    + sec(groupe('Structure', Object.entries(SK).map(([k, x]) => li(`data-skind="${k}"`, logo(k), esc(x.n), sk === k)).join('')) + `<p class="fm-aide">${wk ? `Mur porteur ou cloison ${tip('porteur')}` : `Poutre et linteau ${tip('ipn')}`}</p>`, 'type') };
 }
 function mesurer() {
   const c = S.tool === 'cote', n = guidesOf(S.lvl).length, L = V.mt || V.ct;
   return { t: 'Mesurer', logo: logo(c ? 'cote' : 'metre'), h: (L ? longueur('data-mlen', c ? (V.ct?.b ? 'Écart de la ligne' : 'Longueur') : 'Distance', 'Tapez la valeur, puis Entrée', 1.2) : '')
-    + groupe('Je pose', li('data-fmoutil="metre"', logo('metre'), 'Un repère', !c) + li('data-fmoutil="cote"', logo('cote'), 'Une cote', c))
-    + (V.mtLast && !L ? note(`Dernière distance : ${mm(V.mtLast)}`) : '')
-    + (n && !S.ro && !V.mt ? groupe(`${n} repère${n > 1 ? 's' : ''}`, li('data-gundo', logo('retirer'), 'Retirer le dernier') + li('data-gclear', logo('effacer'), 'Tout effacer')) : '') };
+    + sec(groupe('Je pose', li('data-fmoutil="metre"', logo('metre'), 'Un repère', !c) + li('data-fmoutil="cote"', logo('cote'), 'Une cote', c))
+      + (V.mtLast && !L ? note(`Dernière distance : ${mm(V.mtLast)}`) : ''))
+    + (n && !S.ro && !V.mt ? sec(groupe(`${n} repère${n > 1 ? 's' : ''}`, li('data-gundo', logo('retirer'), 'Retirer le dernier') + li('data-gclear', logo('effacer'), 'Tout effacer', undefined, 'rouge')), 'gris') : '') };
 }
 const modeles = (t, cur, attr) => Object.entries(OK).filter(([, x]) => x.t === t).map(([k, x]) => li(`${attr}="${k}"`, logo(k), esc(x.n), cur === k)).join('');
-const cotesDe = (r) => `<div class="fg fm-f">${champ('Largeur', `min="${toU(.5)}" data-rf="w" aria-label="Largeur"`, toU(netDims(r).w))}${champ('Profondeur', `min="${toU(.5)}" data-rf="d" aria-label="Profondeur"`, toU(netDims(r).d))}</div>`;
 const nomDe = (r) => `<label class="fm-nom">Nom<input class="f" id="r-n" data-rf="n" value="${esc(r.n)}" aria-label="Nom de la pièce"></label>`;
-const poserDe = (r) => r.type === 'exterieur' ? '' : plier('poser', logo('porte'), 'Porte ou fenêtre', li('data-picktool="door"', logo('porte'), 'Poser une porte') + li('data-picktool="win"', logo('fenetre'), 'Poser une fenêtre') + li('data-kbpose="door"', logo('porteDim'), 'Porte par dimensions') + li('data-kbpose="win"', logo('fenetreDim'), 'Fenêtre par dimensions'));
+/** Croquis d'une pièce : ses deux mesures entre les murs et son nom, ou sa forme si elle est libre. */
+const vueDe = (r) => !base(r) && !solDroit(r) ? croquisForme(r, nomDe(r)) : croquisPiece(r, champ('Largeur', `min="${toU(.5)}" data-rf="w" aria-label="Largeur"`, toU(netDims(r).w)), champ('Profondeur', `min="${toU(.5)}" data-rf="d" aria-label="Profondeur"`, toU(netDims(r).d)), nomDe(r));
+const poserDe = (r) => r.type === 'exterieur' ? '' : plier('poser', logo('porte'), 'Porte ou fenêtre', li('data-picktool="door"', logo('porte'), 'Poser une porte') + li('data-picktool="win"', logo('fenetre'), 'Poser une fenêtre') + li('data-kbpose="door"', logo('porteDim'), 'Porte par dimensions') + li('data-kbpose="win"', logo('fenetreDim'), 'Fenêtre par dimensions'), 'Au clic ou par dimensions');
 function outil() {
   const t = S.tool;
   if (t === 'metre' || t === 'cote') return S.ro && t === 'cote' ? null : mesurer();
@@ -85,11 +91,11 @@ function outil() {
   if (t === 'draw') {
     // on enchaîne les pièces : l'essentiel sur la dernière, pour laisser la place de dessiner la suivante ; rien tant que la barre d'après tracé (#rqpop) le demande
     const r = !$('#rqpop') && S.v.k === 'room' && C.rooms[S.v.id];
-    return { t: r ? esc(r.n) : 'Pièce', logo: tuile(r && TYPES[r.type] ? r.type : 'autre'), h: (r ? (!base(r) && !solDroit(r) ? '' : cotesDe(r)) + nomDe(r) + poserDe(r) : '') + li('data-dimroom', logo('dimensions'), r ? 'Pièce suivante par dimensions' : 'Taper ses dimensions') };
+    return { t: r ? esc(r.n) : 'Pièce', logo: tuile(r && TYPES[r.type] ? r.type : 'autre'), h: (r ? vueDe(r) : '') + sec((r ? poserDe(r) : '') + li('data-dimroom', logo('dimensions'), r ? 'Pièce suivante par dimensions' : 'Taper ses dimensions'), 'type') };
   }
   if (t !== 'door' && t !== 'win') return null;
   const k = t === 'door' ? S.lastDoor : S.lastWin;
-  return { t: t === 'win' ? 'Fenêtre' : k === 'passage' ? 'Passage' : 'Porte', logo: logo(k), h: groupe('Modèle à poser', modeles(t, k, 'data-okpick'), false) + li(`data-kbpose="${t}"`, logo('dimensions'), 'Placer par dimensions') };
+  return { t: t === 'win' ? 'Fenêtre' : k === 'passage' ? 'Passage' : 'Porte', logo: logo(k), h: sec(groupe('Modèle à poser', modeles(t, k, 'data-okpick'), false), 'type') + sec(li(`data-kbpose="${t}"`, logo('dimensions'), 'Placer par dimensions')) };
 }
 
 // ------------------------------------------------------------------ pièce
@@ -110,31 +116,33 @@ export function mursPiece(rs) {
   const L = mursDesPieces(rs); if (!L.length) return '';
   const E = L.filter((q) => q.out), I = L.filter((q) => !q.out), V2 = voisinesDe(rs).map((r) => `« ${esc(r.n)} »`);
   const un = (nom, k, M) => { const v = new Set(M.map((q) => Math.round(q.t * 1000))), n = v.size === 1; return champ(nom, `min="${toU(.02)}" max="${toU(1.2)}" data-rmur="${k}"${n ? '' : ' placeholder="Variable"'}`, n ? toU([...v][0] / 1000) : ''); };
+  const T = L.map((q) => q.t), t0 = Math.min(...T), t1 = Math.max(...T);
   return plier('murs', logo('epaisseur'), 'Épaisseur des murs', champs(un('Tous les murs', 'tous', L), ...(E.length && I.length ? [un('Murs de façade', 'ext', E), un('Murs intérieurs', 'int', I)] : []))
     + note(V2.length ? `Un mur commun change aussi pour ${V2.length > 3 ? V2.length + ' pièces voisines' : V2.length > 1 ? V2.slice(0, -1).join(', ') + ' et ' + V2.at(-1) : V2[0]}.` : 'Les façades s\'épaississent vers l\'extérieur.')
-    + (S.ro ? '' : li('data-rmurs', logo('plusieurs'), 'Choisir ces murs')));
+    + (S.ro ? '' : li('data-rmurs', logo('plusieurs'), 'Choisir ces murs')), t1 - t0 < .001 ? `Tous à ${mm(t0)}` : `De ${toU(t0)} à ${mm(t1)}`.replace(/\./g, ','));
 }
 function piece(r) {
   const ov = r.okOver || S.ro ? [] : overlaps(r), h = hauteurs(r), T = TYPES[r.type] ? r.type : 'autre', ext = r.type === 'exterieur';
   const col = ov.length && snapOut(r), M = S.ro ? [] : mergeable(r);
   return { t: esc(r.n), logo: tuile(T), h:
     (ov.length ? `<div class="banner ovwarn" role="alert"><b>Chevauche ${esc([...new Set(ov.map((z) => z.o.n))].join(', '))}</b> : la surface et le dossier comptent deux fois la zone commune.${col ? li(`data-ovfix="${esc(r.id)}"`, logo('gauche'), `Coller contre ${esc(ov[0].o.n)}`) : ''}${li(`data-ovkeep="${esc(r.id)}"`, logo('voir'), "C'est voulu (mezzanine…)")}</div>` : '')
-    + (!base(r) && !solDroit(r) ? note(`Forme libre, ${m2(area(r))}. Glissez-la pour la déplacer.`) + rectBloc(r, { li, note }, logo('rectangle'))
-      : cotesDe(r))
-    + nomDe(r)
-    + plier('usage', tuile(T), `Type : ${esc(TYPES[T].n.toLowerCase())}`, Object.entries(TYPES).map(([k, t]) => li(`data-fset="rf:type:${k}"`, tuile(k), esc(t.n), k === T)).join(''))
-    + (h ? plier('hauteur', logo('hauteur'), 'Hauteur et plafond', h) : '')
-    + mursPiece([r])
-    + plier('position', logo('position'), 'Position sur le plan', note("Du coin haut gauche de la pièce à l'origine du plan.") + champs(champ('Depuis la gauche', 'data-rf="x"', toU(r.x)), champ('Depuis le haut', 'data-rf="y"', toU(r.y))))
-    + coinsBloc(r, { li, plier, champ, champs, note })
-    + (S.ro ? '' : poserDe(r)
-      + plier('accoler', logo('autre'), 'Accoler une pièce', [['w', 'gauche', 'À gauche', 'Accoler à gauche'], ['n', 'haut', 'Au-dessus', 'Accoler au-dessus'], ['s', 'bas', 'En dessous', 'Accoler en dessous'], ['e', 'droite', 'À droite', 'Accoler à droite']].map(([k, d, n, a]) => li(`data-adj="${k}" aria-label="${a}"`, logo(d), n)).join(''))
-      + (M.length === 1 ? li(`data-rmerge="${esc(M[0].id)}" title="Les deux ne font plus qu'une. « ${esc(r.n)} » garde son nom."`, logo('reunir'), `Fusionner avec ${esc(M[0].n || 'la pièce voisine')}`)
-        : M.length ? plier('reunir', logo('reunir'), 'Fusionner', M.map((o) => li(`data-rmerge="${esc(o.id)}"`, tuile(o.type), esc(o.n || 'Pièce'))).join('') + note(`Les deux ne font plus qu'une. « ${esc(r.n)} » garde son nom.`)) : ''))
-    + li(`data-dup="${esc(r.id)}"`, logo('dupliquer'), 'Dupliquer') + suppr(`data-rdel="${esc(r.id)}"`, 'Supprimer cette pièce') };
+    + vueDe(r)
+    + (!base(r) && !solDroit(r) ? sec(note(`Forme libre, ${m2(area(r))}. Glissez-la pour la déplacer.`) + rectBloc(r, { li, note }, logo('rectangle'))) : '')
+    // beaucoup de rubriques : elles se suivent par famille, comme les lignes d'une liste, pour tenir sans défiler
+    + sec(plier('usage', tuile(T), 'Type de pièce', Object.entries(TYPES).map(([k, t]) => li(`data-fset="rf:type:${k}"`, tuile(k), esc(t.n), k === T)).join(''), esc(TYPES[T].n))
+      + (h ? plier('hauteur', logo('hauteur'), 'Hauteur et plafond', h, underRoof(r) ? 'Sous le toit' : `${mm(hsp(r))} ${r.plaf ? 'au faîtage' : 'sous plafond'}`) : '')
+      + mursPiece([r]), 'type')
+    + sec(plier('position', logo('position'), 'Position sur le plan', note("Du coin haut gauche de la pièce à l'origine du plan.") + champs(champ('Depuis la gauche', 'data-rf="x"', toU(r.x)), champ('Depuis le haut', 'data-rf="y"', toU(r.y))), `${mm(r.x)} à gauche, ${mm(r.y)} en haut`)
+      + coinsBloc(r, { li, plier, champ, champs, note })
+      + (S.ro ? '' : poserDe(r)
+        + plier('accoler', logo('autre'), 'Accoler une pièce', [['w', 'gauche', 'À gauche', 'Accoler à gauche'], ['n', 'haut', 'Au-dessus', 'Accoler au-dessus'], ['s', 'bas', 'En dessous', 'Accoler en dessous'], ['e', 'droite', 'À droite', 'Accoler à droite']].map(([k, d, n, a]) => li(`data-adj="${k}" aria-label="${a}"`, logo(d), n)).join(''), "Sur l'un de ses côtés")
+        + (M.length === 1 ? li(`data-rmerge="${esc(M[0].id)}" title="Les deux ne font plus qu'une. « ${esc(r.n)} » garde son nom."`, logo('reunir'), `Fusionner avec ${esc(M[0].n || 'la pièce voisine')}`, undefined, 'matiere')
+          : M.length ? plier('reunir', logo('reunir'), 'Fusionner', M.map((o) => li(`data-rmerge="${esc(o.id)}"`, tuile(o.type), esc(o.n || 'Pièce'))).join('') + note(`Les deux ne font plus qu'une. « ${esc(r.n)} » garde son nom.`), `${M.length} pièces voisines`) : '')))
+    + sec(doubler(`data-dup="${esc(r.id)}"`) + suppr(`data-rdel="${esc(r.id)}"`, 'Supprimer cette pièce')) };
 }
 
 // ------------------------------------------------------------------ porte, fenêtre
+const maj = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const teinte = (nom, k, cur, sans) => pillL(nom, 'fset', [[`of:${k}:`, sans], ...OCOL.map(([c, n, h]) => [`of:${k}:${c}`, n + (/^\d/.test(c) ? ' · RAL ' + c : ''), h])], `of:${k}:${cur || ''}`);
 function ouverture(o) {
   const K = OK[o.kind] || OK.porte, G = opGeo(o, S.oview), vitre = K.t === 'win' && K.s > 0 || K.sym === 'glass' || +o.sill > 0, bm = beamOverOf(o), ro = S.ro;
@@ -151,56 +159,56 @@ function ouverture(o) {
   // gauche et droite, haut et bas : ce qu'on voit à l'écran
   const [g0, g1, l0, l1, c0, c1] = o.dir === 'v' ? ['Au-dessus', 'En dessous', 'haut', 'bas', 'Caler en haut', 'Caler en bas'] : ['À gauche', 'À droite', 'gauche', 'droite', 'Caler à gauche', 'Caler à droite'];
   return { t: esc(K.n), logo: logo(o.kind), h:
-    champs(F('Largeur', 'w', o.w, toU(.3)), F('Hauteur', 'h', o.h, toU(.3)), vitre ? champTip('allege', F('Allège', 'sill', o.sill || 0, 0)) : '', G ? '' : F('Position', 'pos', o.dir === 'h' ? o.x : o.y))
-    + (G ? groupe('Position sur le mur', note(G.r ? `Entre les murs, côté ${esc(G.r.n)}` : G.m0 && G.m1 ? 'Entre les deux murs voisins' : G.m0 || G.m1 ? 'Du mur voisin au bout de ce mur' : "D'un bout à l'autre du mur") + champs(F(g0, 'dl', G.dL, 0), F(g1, 'dr', G.dR, 0))
-      + (ro ? '' : li('data-ocenter', logo('centrer'), 'Centrer') + li('data-ocorner="l"', logo(l0), c0) + li('data-ocorner="r"', logo(l1), c1))
+    croquisOuverture(o, G, { w: F('Largeur', 'w', o.w, toU(.3)), h: F('Hauteur', 'h', o.h, toU(.3)), sill: vitre ? champTip('allege', F('Allège', 'sill', o.sill || 0, 0)) : '', l: G ? F(g0, 'dl', G.dL, 0) : F('Position', 'pos', o.dir === 'h' ? o.x : o.y), r: G ? F(g1, 'dr', G.dR, 0) : '' },
+      G && !G.r ? G.m0 && G.m1 ? 'Entre les deux murs voisins' : G.m0 || G.m1 ? 'Du mur voisin au bout de ce mur' : "D'un bout à l'autre du mur" : '')
+    + (G ? sec((ro ? '' : li('data-ocenter', logo('centrer'), 'Centrer') + li('data-ocorner="l"', logo(l0), c0) + li('data-ocorner="r"', logo(l1), c1))
       + (G.other ? li(`data-oview="${esc(G.other.id)}"`, logo('voir'), G.r ? `Mesurer côté ${esc(G.other.n)}` : "Mesurer de l'autre côté") : '')) : '')
-    + plier('modele', logo(o.kind), 'Changer de modèle', groupe('Portes', modeles('door', o.kind, 'data-okind')) + groupe('Fenêtres et vitrages', modeles('win', o.kind, 'data-okind')) + (o.kind === 'galandage' ? `<p class="fm-aide">Porte à galandage ${tip('galandage')}</p>` : K.t === 'win' ? `<p class="fm-aide">Vantail ${tip('vantail')}</p>` : ''))
-    + (sens ? plier('sens', logo('sens'), "Sens d'ouverture", sens) : '')
-    + (fini ? plier('fini', logo('finition'), 'Matière, vitrage, teinte', fini) : '')
-    + (bm ? li(`data-iview="${esc(bm.id)}"`, logo('linteau'), `Voir ${nomP}`) + (ro ? '' : li(`data-idel="${esc(bm.id)}"`, logo('effacer'), `Supprimer ${nomP}`)) : '')
-    + (!bm && !ro && opPh(o) === 'neuf' && (onBearing(o) || openWarn(o)) && !issueBox('open', o.id).includes('data-ipnover') ? beamBtns(o.id, 'b s') : '')
-    + li(`data-odup="${esc(o.id)}"`, logo('dupliquer'), 'Dupliquer') + suppr(`data-odel="${esc(o.id)}"`, `Supprimer ${K.cat === 'passage' ? 'ce passage' : K.bare ? 'cette ouverture' : K.t === 'door' ? 'cette porte' : 'cette fenêtre'}`) };
+    + plier('modele', logo(o.kind), 'Changer de modèle', groupe('Portes', modeles('door', o.kind, 'data-okind')) + groupe('Fenêtres et vitrages', modeles('win', o.kind, 'data-okind')) + (o.kind === 'galandage' ? `<p class="fm-aide">Porte à galandage ${tip('galandage')}</p>` : K.t === 'win' ? `<p class="fm-aide">Vantail ${tip('vantail')}</p>` : ''), esc(K.n))
+    + (sens ? plier('sens', logo('sens'), "Sens d'ouverture", sens, [K.swing && esc(maj(vers(o.side || 1))), K.door && K.hinge && `poussant ${g ? 'gauche' : 'droit'}`].filter(Boolean).join(', ')) : '')
+    + (fini ? plier('fini', logo('finition'), 'Matière, vitrage, teinte', fini, o.mat ? esc(OMAT[o.mat] || o.mat) : 'Menuiserie non précisée') : '')
+    + sec(bm ? li(`data-iview="${esc(bm.id)}"`, logo('linteau'), `Voir ${nomP}`) + (ro ? '' : li(`data-idel="${esc(bm.id)}"`, logo('effacer'), `Supprimer ${nomP}`, undefined, 'rouge')) : '')
+    + sec(!bm && !ro && opPh(o) === 'neuf' && (onBearing(o) || openWarn(o)) && !issueBox('open', o.id).includes('data-ipnover') ? beamBtns(o.id, 'b s') : '')
+    + sec(doubler(`data-odup="${esc(o.id)}"`) + suppr(`data-odel="${esc(o.id)}"`, `Supprimer ${K.cat === 'passage' ? 'ce passage' : K.bare ? 'cette ouverture' : K.t === 'door' ? 'cette porte' : 'cette fenêtre'}`)) };
 }
 
 // ------------------------------------------------------------------ murs, structure, escalier, cotes
 const autres = () => S.ro ? '' : li('data-mpick', logo('plusieurs'), "Choisir d'autres murs");
 const types = (attr, cur) => groupe('Type', Object.entries(WT).map(([k, w]) => li(`${attr}="${k}"`, logo(k), w.n, k === cur)).join(''), false);
 /** Une épaisseur tapée, sinon un écart à placer, passe devant : ses réponses en entier, les réglages du mur (h, puis h2) repliés dessous. */
-const ecartPuis = (v, k, h, h2) => { const q = blocEpaisseur(), b = q || blocEcart(v, li); return q || b.includes('data-ecr="non"') ? b + plier('reglages', logo(k), 'Type et réglages du mur', h + h2) : b + h + h2; };
+const ecartPuis = (v, k, t, h, h2) => { const q = blocEpaisseur(), b = q || blocEcart(v, li); return q || b.includes('data-ecr="non"') ? b + plier('reglages', logo(k), 'Type et réglages du mur', h + h2, `${WT[k].n}, ${mm(t)}`) : b + h + h2; };
 /** Une seule longueur si aucun mur ne tourne à ses bouts ; sinon celle entre les murs et celle murs compris, comme sur le plan. */
 const longs = (v, a, b) => { const l = longueurs(v); return Math.abs(l.total - l.dedans) < .002 ? [champ('Longueur', a, toU(l.dedans))] : [champ('Intérieur', a, toU(l.dedans)), champ('Total', b, toU(l.total))] };
 function mur(w) {
-  const k = w.k === 'porteur' ? 'porteur' : 'cloison', c = wallSide(w);
-  return { t: WT[k].n, logo: logo(k), h: ecartPuis(S.v, k, types('data-wk', k) + champs(...longs(w, `min="${toU(.01)}" data-wf="len"`, `min="${toU(.01)}" data-wf="tot"`), champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-wf="t"`, toU(+w.t || WT[k].t))),
-    autres() + (c && !S.ro ? li('data-wdef', logo('epaisseur'), "Remettre l'épaisseur du niveau") : '') + suppr(`data-wdel="${esc(w.id)}"`, 'Supprimer ce mur')) };
+  const k = w.k === 'porteur' ? 'porteur' : 'cloison', c = wallSide(w), t = +w.t || WT[k].t;
+  return { t: WT[k].n, logo: logo(k), h: ecartPuis(S.v, k, t, croquisMur({ ...w, t }, champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-wf="t"`, toU(t)), longs(w, `min="${toU(.01)}" data-wf="len"`, `min="${toU(.01)}" data-wf="tot"`), !!c?.out) + sec(types('data-wk', k), 'type'),
+    sec(autres() + (c && !S.ro ? li('data-wdef', logo('epaisseur'), "Remettre l'épaisseur du niveau") : '') + suppr(`data-wdel="${esc(w.id)}"`, 'Supprimer ce mur'))) };
 }
 function coteDePiece(v) {
   const k = sideKind(v), seul = v.out && !v.rids.some((id) => C.rooms[id]), m = [(v.a[0] + v.b[0]) / 2, (v.a[1] + v.b[1]) / 2], b = seul ? loopNear(v.lvl, m) : -1;
-  return { t: v.out ? 'Mur de façade' : 'Mur intérieur', logo: logo(k), h: ecartPuis(v, k, types('data-sk', k) + champs(...(panOf(v) ? [champ('Longueur du biais', S.ro ? 'disabled' : 'data-panl min="0"', toU(wlen(v)))] : longs(v, 'disabled', 'disabled')), champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-sf="t"`, toU(v.t))),
-    (b >= 0 && !S.ro && emptyLoops(v.lvl).some(([, i]) => i === b) ? note("Ces façades n'entourent plus aucune pièce.") + suppr(`data-shdel="${m[0]},${m[1]}"`, 'Supprimer ces façades') : '') + autres() + (S.ro || !v.rids.length ? '' : suppr('data-sdel', 'Supprimer ce mur')) + mergeBtn(v)) };
+  return { t: v.out ? 'Mur de façade' : 'Mur intérieur', logo: logo(k), h: ecartPuis(v, k, v.t, croquisMur(v, champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-sf="t"`, toU(v.t)), panOf(v) ? [champ('Longueur du biais', S.ro ? 'disabled' : 'data-panl min="0"', toU(wlen(v)))] : longs(v, 'disabled', 'disabled'), v.out) + sec(types('data-sk', k), 'type'),
+    sec((b >= 0 && !S.ro && emptyLoops(v.lvl).some(([, i]) => i === b) ? note("Ces façades n'entourent plus aucune pièce.") + suppr(`data-shdel="${m[0]},${m[1]}"`, 'Supprimer ces façades') : '') + autres() + mergeBtn(v, { li, note, logo }) + (S.ro || !v.rids.length ? '' : suppr('data-sdel', 'Supprimer ce mur')))) };
 }
 const FL = { 270: ['haut', 'Vers le haut du plan'], 0: ['droite', 'Vers la droite'], 90: ['bas', 'Vers le bas du plan'], 180: ['gauche', 'Vers la gauche'] };
 function element(s) {
   if (!isStruct(s)) {
     const g = stairOf(s);
-    return { t: 'Escalier', logo: logo('escalier'), h: champs(champ('Largeur', `min="${toU(.4)}" max="${toU(3)}" data-if="w"`, toU(g.fw)), champ('Longueur au sol', `min="${toU(.5)}" max="${toU(12)}" data-if="l"`, toU(g.L)))
-      + groupe('Sens de montée', [270, 0, 90, 180].map((r) => li(`data-irot="${r}"`, logo(FL[r][0]), FL[r][1], g.rot === r)).join('')) + suppr(`data-idel="${esc(s.id)}"`, 'Supprimer cet escalier') };
+    return { t: 'Escalier', logo: logo('escalier'), h: croquisEscalier(s, champ('Largeur', `min="${toU(.4)}" max="${toU(3)}" data-if="w"`, toU(g.fw)), champ('Longueur au sol', `min="${toU(.5)}" max="${toU(12)}" data-if="l"`, toU(g.L)))
+      + sec(groupe('Sens de montée', [270, 0, 90, 180].map((r) => li(`data-irot="${r}"`, logo(FL[r][0]), FL[r][1], g.rot === r)).join('')), 'sens') + sec(suppr(`data-idel="${esc(s.id)}"`, 'Supprimer cet escalier')) };
   }
-  if (s.kind === 'poteau') return { t: esc(structName(s)), logo: logo('poteau'), h: groupe('Matériau', Object.entries(PMAT).map(([k, x]) => li(`data-fset="sf:p:${k}"`, logo(k), x.n, k === s.p)).join(''))
-    + champs(champ('Section', `min="${toU(.05)}" max="${toU(1)}" data-sf="c"`, toU(+s.c || .2))) + suppr(`data-idel="${esc(s.id)}"`, 'Supprimer ce poteau') };
+  if (s.kind === 'poteau') return { t: esc(structName(s)), logo: logo('poteau'), h: sec(groupe('Matériau', Object.entries(PMAT).map(([k, x]) => li(`data-fset="sf:p:${k}"`, logo(k), x.n, k === s.p)).join('')), 'type')
+    + sec(champs(champ('Section', `min="${toU(.05)}" max="${toU(1)}" data-sf="c"`, toU(+s.c || .2)))) + sec(suppr(`data-idel="${esc(s.id)}"`, 'Supprimer ce poteau')) };
   const P = PROF[s.p] || PROF.IPN, B = beamWall(s), droit = B && (Math.abs(B.ux) < .05 || Math.abs(B.uy) < .05);
-  return { t: esc(structName(s)), logo: logo(s.p) || logo('poutre'), h: note(`Longueur ${mm(beamLen(s))} · largeur ${Math.round(beamW(s) * 1000)} mm`)
-    + champs(champ('Longueur', `min="${toU(.2)}" max="${toU(20)}" data-sf="len"`, toU(beamLen(s))), P.metal ? '' : `<label>Largeur<span class="uin"><input class="f" type="number" step="10" min="40" max="600" inputmode="numeric" data-sf="bw" value="${+s.bw || P.bw}"><i>mm</i></span></label>`)
-    + plier('profil', logo(s.p) || logo('poutre'), `Profil : ${esc(P.n)}`, Object.entries(PROF).map(([k, x]) => li(`data-sprof="${k}"`, logo(k) || logo('IPN'), esc(x.n), k === s.p)).join(''))
-    + plier('hprofil', logo('hauteur'), `Hauteur : ${+s.sz || 200} mm`, P.sizes.map((h) => li(`data-fset="sf:sz:${h}"`, '', `${h} mm`, h === (+s.sz || 200))).join(''))
-    + (B && B.wt && !B.under.length && !S.ro && droit ? li('data-sopen', logo('passage'), 'Ouvrir le mur sous la poutre') + note(`Crée un passage de ${mm(Math.max(.5, B.L - .4))} entre les appuis.`) : '')
-    + (B && B.under.length ? groupe('Sous la poutre', B.under.map((u) => li(`data-osel="${esc(u.o.id)}"`, logo(u.o.kind), `${esc(OK[u.o.kind]?.n || 'Ouverture')} · ${mm(+u.o.w || .8)}`)).join('')) : '')
-    + suppr(`data-idel="${esc(s.id)}"`, 'Supprimer cette poutre') };
+  return { t: esc(structName(s)), logo: logo(s.p) || logo('poutre'), h: sec(note(`Longueur ${mm(beamLen(s))} · largeur ${Math.round(beamW(s) * 1000)} mm`)
+    + champs(champ('Longueur', `min="${toU(.2)}" max="${toU(20)}" data-sf="len"`, toU(beamLen(s))), P.metal ? '' : `<label>Largeur<span class="uin"><input class="f" type="number" step="10" min="40" max="600" inputmode="numeric" data-sf="bw" value="${+s.bw || P.bw}"><i>mm</i></span></label>`))
+    + plier('profil', logo(s.p) || logo('poutre'), 'Profil', Object.entries(PROF).map(([k, x]) => li(`data-sprof="${k}"`, logo(k) || logo('IPN'), esc(x.n), k === s.p)).join(''), esc(P.n))
+    + plier('hprofil', logo('hauteur'), 'Hauteur', P.sizes.map((h) => li(`data-fset="sf:sz:${h}"`, '', `${h} mm`, h === (+s.sz || 200))).join(''), `${+s.sz || 200} mm`)
+    + sec(B && B.wt && !B.under.length && !S.ro && droit ? li('data-sopen', logo('passage'), 'Ouvrir le mur sous la poutre') + note(`Crée un passage de ${mm(Math.max(.5, B.L - .4))} entre les appuis.`) : '')
+    + sec(B && B.under.length ? groupe('Sous la poutre', B.under.map((u) => li(`data-osel="${esc(u.o.id)}"`, logo(u.o.kind), `${esc(OK[u.o.kind]?.n || 'Ouverture')} · ${mm(+u.o.w || .8)}`)).join('')) : '')
+    + sec(suppr(`data-idel="${esc(s.id)}"`, 'Supprimer cette poutre')) };
 }
 function annotation(v) {
   const d = v.g === 'd' && dimsOf(v.lvl).find((x) => x.id === v.id), g = v.g === 'g' && guidesOf(v.lvl).find((x) => x.id === v.id);
-  return d || g ? { t: d ? `Cote de ${mm(dimGeo(d).L)}` : 'Repère', logo: logo(d ? 'cote' : 'metre'), h: S.ro ? note('Lecture seule') : (d ? blocCote(d, { ligne, note }) : '') + (d && questionCote(d) ? '' : suppr('data-annotdel', `Supprimer ${d ? 'cette cote' : 'ce repère'}`)) } : null;
+  return d || g ? { t: d ? `Cote de ${mm(dimGeo(d).L)}` : 'Repère', logo: logo(d ? 'cote' : 'metre'), h: S.ro ? sec(note('Lecture seule')) : sec(d ? blocCote(d, { ligne, note }) : '') + sec(d && questionCote(d) ? '' : suppr('data-annotdel', `Supprimer ${d ? 'cette cote' : 'ce repère'}`)) } : null;
 }
 
 // ------------------------------------------------------------------ niveau
@@ -208,10 +216,10 @@ let niveau = false;
 function duNiveau() {
   const L = levels(), cl = C.levels[S.lvl]; if (!cl) return null;
   const e = (nom, k, v, a, b) => champ(nom, `min="${toU(a)}" max="${toU(b)}" data-lf="${k}" data-id="${esc(cl.id)}"`, toU(v));
-  return { t: 'Murs et niveaux', logo: logo('niveaux'), ferme: 1, h: groupe(`Épaisseurs de « ${esc(cl.n)} »`, champs(e('Façades', 'ext', thick(cl).ext, .05, 1.2), e('Murs intérieurs', 'int', thick(cl).int, .03, .6)) + note("Les façades partent vers l'extérieur : dessinez vos pièces avec leurs mesures intérieures."))
-    + groupe('Hauteur des niveaux', `<div class="fg fm-f">${L.slice().reverse().map((l) => champ(esc(l.n), `min="${toU(1.5)}" max="${toU(6)}" data-lf="h" data-id="${esc(l.id)}"`, toU(l.h))).join('')}</div>`)
-    + (shellOf(cl.id).length && !S.ro ? groupe('Façades fixes', note('Supprimer ou redessiner les pièces ne les déplace pas.') + li('data-shclear', logo(roomsOf(cl.id).length ? 'reunir' : 'supprimer'), roomsOf(cl.id).length ? 'Les faire suivre aux pièces' : 'Supprimer ces façades')) : '')
-    + unitPick() };
+  return { t: 'Murs et niveaux', logo: logo('niveaux'), ferme: 1, h: sec(groupe(`Épaisseurs de « ${esc(cl.n)} »`, champs(e('Façades', 'ext', thick(cl).ext, .05, 1.2), e('Murs intérieurs', 'int', thick(cl).int, .03, .6)) + note("Les façades partent vers l'extérieur : dessinez vos pièces avec leurs mesures intérieures.")))
+    + sec(groupe('Hauteur des niveaux', `<div class="fg fm-f">${L.slice().reverse().map((l) => champ(esc(l.n), `min="${toU(1.5)}" max="${toU(6)}" data-lf="h" data-id="${esc(l.id)}"`, toU(l.h))).join('')}</div>`))
+    + sec(shellOf(cl.id).length && !S.ro ? groupe('Façades fixes', note('Supprimer ou redessiner les pièces ne les déplace pas.') + li('data-shclear', logo(roomsOf(cl.id).length ? 'reunir' : 'supprimer'), roomsOf(cl.id).length ? 'Les faire suivre aux pièces' : 'Supprimer ces façades')) : '')
+    + sec(unitPick()) };
 }
 
 // ------------------------------------------------------------------ quel contenu ?
@@ -225,7 +233,7 @@ function choisi() {
   if (v.k === 'side') return coteDePiece(v);
   if (v.k === 'item') return C.items?.[v.id] && element(C.items[v.id]);
   if (v.k === 'annot') return annotation(v);
-  const q = v.k === 'multi' && blocEpaisseur(), g = v.k === 'multi' && groupes(li, plier, groupe), h = q ? q + plier('reglages', logo('plusieurs'), 'Réglages de la sélection', g) : g; return h ? { t: 'Sélection', logo: logo('plusieurs'), h } : null;
+  const q = v.k === 'multi' && blocEpaisseur(), g = v.k === 'multi' && groupes(li, plier, groupe, sec), h = q ? q + plier('reglages', logo('plusieurs'), 'Réglages de la sélection', g, 'Type, état, épaisseur') : g; return h ? { t: 'Sélection', logo: logo('plusieurs'), h } : null;
 }
 function contenu() {
   if (S.mode !== 'plan' || S.phone || S.walk || !S.ready || !levels().length || NET() || S.roofEd || $('#app').classList.contains('dos')) return null;
@@ -295,20 +303,24 @@ export function placer(meme = false) {
   const g = (lvl ? lvl.right : R.left) + 12, d = R.right - 12 - W, zoom = box('.tz-zoom'), dz = (zoom ? zoom.left : R.right) - 10 - W, hl = leg ? Math.max(haut, leg.bottom + 8) : haut;
   const M = $('#plan').getScreenCTM(), pieces = M ? roomsOf(S.lvl).map((r) => { const P = rpts(r), X = P.map((p) => p[0] * M.a + M.e), Y = P.map((p) => p[1] * M.d + M.f); return { left: Math.min(...X), right: Math.max(...X), top: Math.min(...Y), bottom: Math.max(...Y) }; }) : [];
   // un élément choisi : toutes ses rubriques en vue, quitte à passer sur la légende ; un outil en main : on garde la place de dessiner
-  const regle = !!cleVue() && S.tool === 'select', coupe = regle ? .8 : .35;
+  const regle = !!cleVue() && S.tool === 'select', coupe = regle ? 1.2 : .35;
+  // raccourci, le menu d'un élément choisi garde au moins son croquis et la section qui suit (« Centrer » reste en vue)
+  const s1 = regle && E.querySelector('.fm-cq + .fm-s'), mini = s1 ? Math.max(190, s1.offsetTop + s1.offsetHeight) : 190;
   const L = { ...(regle && leg ? { hdl: [d, haut] } : {}), hd: [d, hl], hd2: [leg ? leg.left - 10 - W : d, haut], hg: [g, haut], bd: [dz], bg: [g] };
-  const barre = $('#rqpop')?.getBoundingClientRect(), sel = cadre(), touche = (q, x) => q.left < x + W && q.right > x; let best = null;
+  // plan entier à l'écran : aucune pièce ne doit disparaître ; plan agrandi, c'est l'élément choisi qu'on regarde
+  const cache = pieces.every((q) => q.left > R.left && q.right < R.right && q.top > R.top && q.bottom < R.bottom) ? 2e5 : 4e4;
+  const barre = $('#rqpop')?.getBoundingClientRect(), ecarts = $('#ecp')?.getBoundingClientRect(), sel = cadre(), touche = (q, x) => q.left < x + W && q.right > x; let best = null;
   for (const [k, [x0, y0]] of Object.entries(L)) {
     // l'aide de l'outil, au milieu du bas, reste lisible
     const x = Math.max(R.left + 8, Math.min(x0, d)), bout = aide && touche(aide, x) ? Math.min(sol, aide.top - 8) : sol;
-    const enBas = y0 == null, fin = k.startsWith('hd') && k !== 'hd2' && zoom ? Math.min(bout, zoom.top - 10) : bout, place = enBas ? bout - haut : fin - y0, plein = Math.min(H, place);
+    const surLeg = k === 'hdl' || regle && k === 'bd', enBas = y0 == null, fin = k.startsWith('hd') && k !== 'hd2' && zoom ? Math.min(bout, zoom.top - 10) : bout, place = enBas ? bout - haut : fin - y0, plein = Math.min(H, place);
     // toutes les rubriques en vue d'abord ; raccourci, et il défile, seulement pour ne pas couvrir l'élément choisi
     // des réponses à comparer : toutes en vue, sans raccourcir
-    const courts = E.querySelector('[data-cchoix]') ? [] : [...pieces, sel, aide, barre].filter((q) => q && touche(q, x)).map((q) => enBas ? bout - q.bottom - 8 : q.top - y0 - 8).filter((h) => h >= 190 && h < plein);
+    const courts = E.querySelector('[data-cchoix]') ? [] : [...pieces, sel, aide, barre].filter((q) => q && touche(q, x)).map((q) => enBas ? bout - q.bottom - 8 : q.top - y0 - 8).filter((h) => h >= mini && h < plein);
     for (const h of [plein, ...courts]) {
       const y = enBas ? bout - h : y0, b = { left: x, right: x + W, top: y, bottom: y + h };
-      // jamais sur l'élément choisi ni sur les barres, tant qu'une autre place existe ; une autre pièce ne disparaît pas dessous
-      const s = recouvre(b, sel) * 100 + pieces.reduce((a, q) => a + recouvre(b, q), 0) + (regle && pieces.some((q) => recouvre(b, q) > .85 * (q.right - q.left) * (q.bottom - q.top)) ? 4e4 : 0) + [k === 'hdl' ? null : leg, lvl, zoom, aide, barre].reduce((a, q) => a + recouvre(b, q) * 100, 0) + (k === 'hdl' ? 3000 : 0) + (H - h) * W * coupe - (k === coin ? (meme ? 1e5 : 4000) : 0);
+      // jamais sur l'élément choisi ni sur les barres, tant qu'une autre place existe ; un élément choisi : la place où tout tient sans défiler ; une autre pièce ne disparaît pas dessous
+      const s = recouvre(b, sel) * 100 + pieces.reduce((a, q) => a + recouvre(b, q), 0) + (regle && pieces.some((q) => recouvre(b, q) > .85 * (q.right - q.left) * (q.bottom - q.top)) ? cache : 0) + [surLeg ? null : leg, lvl, zoom, aide, barre, ecarts].reduce((a, q) => a + recouvre(b, q) * 100, 0) + (surLeg ? 3000 : 0) + (H - h) * W * coupe + (regle && h < H - 1 ? 9e4 : 0) - (k === coin ? (meme ? 1e5 : 4000) : 0);
       if (!best || s < best.s - 1) best = { k, x, y, h: h < plein ? h : enBas ? place : fin - y, s };
     }
   }

@@ -96,7 +96,7 @@ export function coinsBloc(r, { li, plier, champ, champs, note }) {
   return plier('coins', dessin('ne'), 'Couper un coin', L.map((o) => { const { id, k, n, c } = o, [, h, v] = COINS[k];
     return li(`data-coin="${id}"`, dessin(k), n, !!c)
       + (c ? champs(champ(`Mur du ${h}`, `data-coinf="${id}:0" min="0"`, toU(c[0])), champ(`Mur de ${v}`, `data-coinf="${id}:1" min="0"`, toU(c[1])), champ('Longueur du biais', `data-coinf="${id}:l" min="0"`, toU(Math.round(Math.hypot(...c) * 1000) / 1000))) + (ancienAngle(r, o) ? li(`data-coinw="${id}"`, dessin(k), 'Enlever l\'ancien angle de murs') : '') : '');
-  }).join('') + note('Mesurez ce que le biais retire sur chaque mur, ou tapez sa longueur.'));
+  }).join('') + note('Mesurez ce que le biais retire sur chaque mur, ou tapez sa longueur.'), (n => n ? `${n} coin${n > 1 ? 's' : ''} coupé${n > 1 ? 's' : ''}` : 'Aucun coin coupé')(L.filter((o) => o.c).length));
 }
 /** Le coin k de r coupé de a et b (0 : droit), avec les murs tracés qui suivent : { rooms, walls, del, garde }, ou null. */
 export function couperCoin(r, k, a, b) {
