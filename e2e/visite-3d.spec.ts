@@ -130,3 +130,23 @@ test('Q76 : la visite est préparée pendant que la 3D est au repos', async ({ p
   expect((await compte(page)).images).toBe(1);
   expect(errs).toEqual([]);
 });
+
+test('murs de la 3D : l\'épaisseur du plan, et un appui sur un mur choisit la pièce qu\'il borde', async ({ page }) => {
+  const errs = erreurs(page);
+  const mur = (id: string, a: number[], b: number[], t: number, cal: number): Doc => [`walls/${id}`, { id, lvl: 'l1', a, b, t, cal, k: 'porteur', ph: 'garde' }];
+  const piece = (id: string, n: string, x: number, w: number, rk: number): Doc => [`rooms/${id}`, { id, lvl: 'l1', n, type: 'chambre', cond: 'renover', x, y: 0, w, d: 5, rk, dr: 1 }];
+  await ouvrir(page, [['levels/l1', { id: 'l1', n: 'Rez-de-chaussée', h: 2.5, o: 0, ground: true, ext: .5, int: .1 }],
+    piece('a', 'Séjour', 0, 5, 1), piece('b', 'Bureau', 5, 4, 2), mur('m', [5, -.5], [5, 5.5], .6, -1)]);
+  await en3d(page);
+  const r = await page.evaluate(() => {
+    const { G3, roomOf } = (window as any).__app.scene3d, V = G3.cam.position.constructor;
+    const murs = G3.grp.children.filter((o: any) => o.userData.murs);
+    // rayon tiré du milieu de chaque pièce vers le mur commun, à 1 m du sol
+    const vise = (x: number, d: number) => { G3.ray.set(new V(x, 1, 2.5), new V(d, 0, 0)); const h = G3.ray.intersectObjects(murs, true)[0]; return [roomOf(h), Math.round(h.point.x * 100) / 100]; };
+    return { a: vise(2, 1), b: vise(8, -1) };
+  });
+  expect(r.a[0]).toBe('a');
+  expect(r.b[0]).toBe('b');
+  expect(Math.abs((r.b[1] as number) - (r.a[1] as number))).toBeCloseTo(.6, 2); // l'épaisseur du plan, d'une face à l'autre
+  expect(errs).toEqual([]);
+});

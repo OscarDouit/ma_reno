@@ -8,18 +8,18 @@ import { isStair, itemsOf, stairOf, stairsOf } from './items';
 import { PMAT, PROF, beamW, beamWall } from './struct';
 import { EK, cdevs, circs, devs, tab, ucol } from './elec';
 import { colHex, onWall, opens } from './openings';
-import { opMesh, wallRun } from './ouvertures-3d';
+import { opMesh } from './ouvertures-3d';
+import { volume } from './murs-3d';
 import { pl } from './panels';
 import { calm } from './plan';
 import { PK, ROT, pBack, pCalc, pNear, pdevs, plive } from './plomb';
 import { $, C, S, elevs, inRoom, isPoly, levels, rlabel, roomsOf, rpts, rroom, rsides } from './state';
-import { segDist } from './geom';
-import { netPts, opBand, freeShift, wallEnds, wallModel, wallShift } from './thick';
+import { netPts, opBand, wallModel } from './thick';
 import { finMat, finNow } from './finish';
 import { ceilAt } from './elev';
 import { facNow, facTex } from './facade';
 import { toolsUI } from './tools';
-import { WT, wallOpens, wallUnder, wallsOf, wlen } from './walls';
+import { corps, wallUnder } from './walls';
 import { V } from './vars';
 import { play3, stop3 } from './move3';
 import * as TX from './tex';
@@ -37,16 +37,18 @@ export function rbox(w,h,d,m,x,y,z,ry){if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,
  DUM.rotation.set(0,ry,0);DUM.scale.set(Math.max(.005,w),Math.max(.005,h),Math.max(.005,d));DUM.position.set(x,y,z);ibAdd(UBOX,m,null,null,true);DUM.rotation.set(0,0,0)}
 export function box(w,h,d,m,x,y,z,room){if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UBOX.userData.keep=1}
  DUM.rotation.set(0,0,0);DUM.scale.set(Math.max(.01,w),Math.max(.01,h),Math.max(.01,d));DUM.position.set(x,y,z);ibAdd(UBOX,m,null,room||null,true)}
-/** Murs tracés trait par trait : boîtes orientées le long du trait, ouvertes aux portes et fenêtres. */
-function walls3(lid,y,H,cut,xr,tr,capM,wallM,bb,h0=0,skip=null){
- const pm=h0?wallM:mat('#a99b85',xr?tr:{}),cm=wallM;
- for(const w0 of wallsOf(lid)){const L=wlen(w0);if(L<.02||skip&&skip.has(w0.id))continue;const sh=wallShift(w0)||freeShift(w0),w=sh?{...w0,a:[w0.a[0]+sh[0],w0.a[1]+sh[1]],b:[w0.b[0]+sh[0],w0.b[1]+sh[1]]}:w0;const T=Math.max(.04,+w.t||WT[w.k]?.t||.07),P=w.k==='porteur',m=P?pm:cm,M=[m,m,cut?capM:m,m,m,m];
-  const ux=(w.b[0]-w.a[0])/L,uy=(w.b[1]-w.a[1])/L,ang=-Math.atan2(uy,ux);
-  const piece=(t0,t1,y0,y1)=>{y0=Math.max(y0,h0);if(t1-t0<.005||y1-y0<.005)return;const c=(t0+t1)/2;DUM.rotation.set(0,ang,0);DUM.scale.set(t1-t0,y1-y0,T);DUM.position.set(w.a[0]+ux*c,y+(y0+y1)/2,w.a[1]+uy*c);ibAdd(UBOX,M,null,null,true)};
-  if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UBOX.userData.keep=1}
-  const[ea,eb]=wallEnds(w0,sh,lid).map(e=>e.x);let cur=-ea;for(const o of xr?[]:wallOpens(w0)){piece(cur,o.t0,0,H);piece(o.t0,o.t1,0,Math.min(H,o.sill));piece(o.t0,o.t1,Math.min(H,o.sill+o.h),H);cur=Math.max(cur,o.t1)}
-  piece(cur,L+eb,0,H);
-  for(const p of[w.a,w.b]){bb.x0=Math.min(bb.x0,p[0]);bb.z0=Math.min(bb.z0,p[1]);bb.x1=Math.max(bb.x1,p[0]);bb.z1=Math.max(bb.z1,p[1])}bb.y0=Math.min(bb.y0,y);bb.y1=Math.max(bb.y1,y+H)}}
+/** Murs d'un niveau, d'un seul volume (murs-3d.ts). wallM : matériau ; capM : dessus de la coupe ; peau : façades avec leur finition. */
+function murs3(lid,y,H,o,wallM,capM,peau){const{V,T,S:SE}=volume(lid,H,{...o,seul:wallM.transparent}),F=facNow(),tx=peau?facTex(F.k,F.t):null,L=new Map();
+ const go=(m,P,U,rid)=>{let g=L.get(m);if(!g)L.set(m,g={pos:[],uv:[],R:[]});for(let i=1;i<P.length-1;i++){for(const k of[0,i,i+1]){g.pos.push(...P[k]);g.uv.push(...U[k])}g.R.push(rid)}};
+ for(const{a,b,z0,z1,fac,rid}of V){const sk=fac&&tx,W=sk?tx.W:1,h=sk?tx.H:1,l=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/l,uz=(b[1]-a[1])/l;
+  // motif calé sur la maison (x ou z), pour qu'il continue d'un mur à l'autre ; le long du mur s'il est en biais
+  const at=p=>(Math.abs(uz)<1e-6?p[0]:Math.abs(ux)<1e-6?p[1]:p[0]*ux+p[1]*uz)/W,Q=[[b,z0],[a,z0],[a,z1],[b,z1]];
+  go(sk?tx.m:wallM,Q.map(([p,z])=>[p[0],y+z,p[1]]),Q.map(([p,z])=>[at(p),(y+z)/h]),rid)}
+ for(const{q,z,up,rid}of T){const Q=up?q.slice().reverse():q;go(up?capM:wallM,Q.map(p=>[p[0],y+z,p[1]]),Q,rid)}
+ // sol dans l'épaisseur des murs, sous les portes et les passages : sinon on voit le terrain entre deux pièces
+ if(peau){const m=mat('#8f8c87',{roughness:.9}),h=y-.004,b=y-.16;for(const q of SE){go(m,q.slice().reverse().map(p=>[p[0],h,p[1]]),q,null);q.forEach((p,i)=>{const n=q[(i+1)%q.length],Q=[[n,b],[p,b],[p,h],[n,h]];go(m,Q.map(([p,z])=>[p[0],z,p[1]]),Q.map(([p,z])=>[p[0],z]),null)})}}
+ for(const[m,{pos,uv,R}]of L){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
+  const w=new THREE.Mesh(g,m);w.castShadow=!m.transparent;w.receiveShadow=true;w.userData.tri=R;w.userData.murs=1;G3.grp.add(w)}}
 
 const DIM={transparent:true,opacity:.07,depthWrite:false};
 let UG=null;export function ug(){if(!UG){UG={c:new THREE.CylinderGeometry(1,1,1,14),s:new THREE.SphereGeometry(1,12,8)};UG.c.userData.keep=1;UG.s.userData.keep=1;
@@ -304,17 +306,6 @@ function roof3(G){G3.rdg=new Set();const cm=mat(matCol(roofMat(),roofTei()),{sid
 export function rwBasis(G,w){const c=winCorners(G,w);if(!c)return null;const P=c.map(p=>new THREE.Vector3(p[0],p[2],p[1])),o=P.reduce((a,p)=>a.add(p),new THREE.Vector3()).multiplyScalar(.25);
  const u=P[1].clone().sub(P[0]),v=P[3].clone().sub(P[0]),W=u.length(),H=v.length();u.normalize();v.normalize();const n=u.clone().cross(v).normalize();if(n.y<0){n.negate();u.negate()}
  o.addScaledVector(n,-.02);return{o,u,v,n,W,H,P}}
-/** Peau de façade : quadrilatères sur la face extérieure, découpés aux ouvertures comme le mur (wallRun). */
-function skinRun(SK,dir,line,a0,a1,H,y,pl,ops){
- const iv=ops.filter(o=>o.dir===dir&&Math.abs((dir==='h'?o.y:o.x)-line)<.2).map(o=>{const c=dir==='h'?o.x:o.y,b=+o.sill||0;return{s:Math.max(a0,c-o.w/2),e:Math.min(a1,c+o.w/2),b,top:b+(+o.h||2)}}).filter(v=>v.e-v.s>.05).sort((p,q)=>p.s-q.s);
- const q=(s,e,b0,b1)=>{if(e-s<.01||b1-b0<.01)return;SK.push({dir,pl,s,e,y0:y+b0,y1:y+b1})};
- let cur=a0;for(const v of iv){if(v.s>cur)q(cur,v.s,0,H);const st=Math.max(cur,v.s);if(v.e>st){q(st,v.e,0,Math.min(H,v.b));q(st,v.e,Math.min(H,v.top),H)}cur=Math.max(cur,v.e)}
- q(cur,a1,0,H)}
-function skinMesh(SK){const F=facNow(),tx=facTex(F.k,F.t),pos=[],uv=[];
- for(const r of SK){const P=r.dir==='h'?[[r.s,r.y0,r.pl],[r.e,r.y0,r.pl],[r.e,r.y1,r.pl],[r.s,r.y1,r.pl]]:[[r.pl,r.y0,r.s],[r.pl,r.y0,r.e],[r.pl,r.y1,r.e],[r.pl,r.y1,r.s]],U=[[r.s,r.y0],[r.e,r.y0],[r.e,r.y1],[r.s,r.y1]];
-  for(const i of[0,1,2,0,2,3]){pos.push(...P[i]);uv.push(U[i][0]/tx.W,U[i][1]/tx.H)}}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
- const o=new THREE.Mesh(g,tx.m);o.receiveShadow=true;G3.grp.add(o)}
 let SEEN3=null;// dernière vue d'ensemble affichée
 /** Vide la scène et reconstruit la maquette ; appelée par build3 (scene3d.ts). */
 export function construire(fit){
@@ -326,35 +317,22 @@ export function construire(fit){
  const top=V[V.length-1],det=S.detail&&!N3()&&v3set().length>0,stack=S.explode&&v3set().length!==1,gap=stack?3.4:0;
  const xr=N3(),tr={transparent:true,opacity:.07,depthWrite:false},capM=mat('#2f3239',xr?tr:{}),wallM=mat('#f2ede4',xr?tr:{}),sel=S.sel,Y={},HH={};
  const bb={x0:1e9,z0:1e9,x1:-1e9,z1:-1e9,y0:1e9,y1:-1e9};
- V.forEach((l,i)=>{const y=E[l.id]+i*gap,cut=!xr&&(S.explode||(v3set().length&&l.id===top.id)),H=cut?1.05:(!S.explode&&!v3set().length?atticH(l)??(+l.h||2.5):(+l.h||2.5)),HF=+l.h||2.5,ghost=det&&cut?[1,2,3,4,5,6].map(()=>mat('#e9e2d6',{transparent:true,opacity:.3,depthWrite:false})):null;Y[l.id]=y;HH[l.id]=+l.h||2.5;
-  const TW=wallsOf(l.id),covered=sd=>TW.some(w=>segDist(sd.a,w.a,w.b)<.03&&segDist(sd.b,w.a,w.b)<.03);
-  for(const r of roomsOf(l.id)){const cx=r.x+r.w/2,cz=r.y+r.d/2,t=.12,PY=isPoly(r),fm=xr?mat(r.id===sel?'#ff5b1f':'#c9c2b4',{transparent:true,opacity:r.id===sel?.5:.3,depthWrite:false}):S.walk?mat('#8f8c87',{roughness:.9}):mat(r.id===sel?'#ff5b1f':roomColor(r));// visite : dalle neutre (pas de couleur de pièce aux seuils)
+ V.forEach((l,i)=>{const y=E[l.id]+i*gap,cut=!xr&&(S.explode||(v3set().length&&l.id===top.id)),H=cut?1.05:(!S.explode&&!v3set().length?atticH(l)??(+l.h||2.5):(+l.h||2.5)),HF=+l.h||2.5,ghost=det&&cut?mat('#e9e2d6',{transparent:true,opacity:.3,depthWrite:false}):null;Y[l.id]=y;HH[l.id]=+l.h||2.5;
+  for(const r of roomsOf(l.id)){const cx=r.x+r.w/2,cz=r.y+r.d/2,PY=isPoly(r),fm=xr?mat(r.id===sel?'#ff5b1f':'#c9c2b4',{transparent:true,opacity:r.id===sel?.5:.3,depthWrite:false}):S.walk?mat('#8f8c87',{roughness:.9}):mat(r.id===sel?'#ff5b1f':roomColor(r));// visite : dalle neutre (pas de couleur de pièce aux seuils)
    if(PY)floorPoly(r,y,fm);else box(r.w,.16,r.d,fm,cx,y-.08,cz,r.id);
    if(!xr&&S.color!=='type'&&!S.walk)roomMark(r,y);
    if(!xr&&(S.color!=='type'||S.walk)&&r.type!=='exterieur')finRoom(r,y,H,opens(l.id),r.id!==sel||!!S.walk,!cut);
-   if(r.type!=='exterieur'){const wm=[wallM,wallM,cut?capM:wallM,wallM,wallM,wallM],OP=opens(l.id);
-   }
-   else{const gm=mat('#ffffff',{transparent:true,opacity:.4});for(const sd of rsides(r))slab(sd,.06,.9,y,y+.45,gm,r.id)}
+   if(r.type==='exterieur'){const gm=mat('#ffffff',{transparent:true,opacity:.4});for(const sd of rsides(r))slab(sd,.06,.9,y,y+.45,gm,r.id)}
    for(const[px,pz]of rpts(r)){bb.x0=Math.min(bb.x0,px);bb.z0=Math.min(bb.z0,pz);bb.x1=Math.max(bb.x1,px);bb.z1=Math.max(bb.z1,pz)}bb.y0=Math.min(bb.y0,y);bb.y1=Math.max(bb.y1,y+H)}
-  // murs dans leur épaisseur réelle (thick.ts) : façades vers l'extérieur, murs intérieurs centrés
-  const onF=new Set(wallsOf(l.id).filter(w=>wallShift(w)).map(w=>w.id));
-  {const WM=wallModel(l.id),wmA=[wallM,wallM,cut?capM:wallM,wallM,wallM,wallM],OPl=opens(l.id);
+  // murs d'un seul tenant, dans leur épaisseur réelle : les mêmes que sur le plan
+  {const WM=wallModel(l.id);
    // les façades montent jusqu'au niveau du dessus : l'épaisseur du plancher est habillée (sinon une bande claire et le bord des sols entre deux étages)
    const nl=V[i+1],ext=nl&&!cut&&!xr?Math.max(0,Math.min(.3,E[nl.id]+(i+1)*gap-(y+H))):0;
-   const SK=[],put3=(a,b,u,t,c,q,rid,fac)=>{// c : décalage du milieu du mur le long de la normale extérieure ; q : points d'emprise
-    const m=[u[1],-u[0]],ax=Math.abs(u[1])<1e-6?'h':Math.abs(u[0])<1e-6?'v':null;
-    if(ax){const k=ax==='h'?0:1,vs=q.map(p=>p[k]),a0=Math.min(...vs),a1=Math.max(...vs),line=ax==='h'?a[1]:a[0],off=line+(ax==='h'?m[1]:m[0])*c;
-     const HX=fac?H+ext:H;wallRun(ax,line,a0,a1,HX,y,off,wmA,rid,OPl,0,t);if(fac&&!xr)skinRun(SK,ax,line,a0,a1,HX,y,off+(ax==='h'?m[1]:m[0])*(t/2+.006),OPl);if(ghost)wallRun(ax,line,a0,a1,HF,y,off,ghost,rid,OPl,H,t)}
-    else{const A=[a[0]+m[0]*c,a[1]+m[1]*c],B=[b[0]+m[0]*c,b[1]+m[1]*c],sd={a:A,b:B,L:Math.hypot(B[0]-A[0],B[1]-A[1]),n:[0,0]};if(sd.L<.01)return;const HX=fac?H+ext:H;slab(sd,t,HX,y,y+HX/2,wmA,rid);if(ghost)slab(sd,t,HF-H,y,y+H+(HF-H)/2,ghost,rid)}};
-   // mur tracé sur un côté de façade (épaisseur changée) : dessiné avec la façade, angles raccordés comme sur le plan
-   for(const s of WM.fac)if(!s.w||onF.has(s.w.id))put3(s.a,s.b,s.u,s.o1-s.o0,(s.o0+s.o1)/2,s.q,s.rid,1);
-   if(SK.length)skinMesh(SK);
+   murs3(l.id,y,H,{HF:H+ext},wallM,cut?capM:wallM,!xr);if(ghost)murs3(l.id,y,HF,{h0:H},ghost,ghost,false);
    // niveau quitté sur le plan : un liseré en bas et en haut de ses façades (audit passe 5, NO11)
    if(l.id===repere3())for(const s of WM.fac){const c=s.o1+.05,mx=s.u[1]*c,mz=-s.u[0]*c,a=[s.a[0]+mx-s.u[0]*c,s.a[1]+mz-s.u[1]*c],b=[s.b[0]+mx+s.u[0]*c,s.b[1]+mz+s.u[1]*c],L=Math.hypot(b[0]-a[0],b[1]-a[1]);
     if(L>.01)for(const h of[y+.06,y+H-.06])slab({a,b,L,n:[0,0]},.1,.12,0,h,mat('#ff5b1f'),s.rid)}
-   for(const s of WM.inner){const[e,f]=s.e||[s.t/2,s.t/2];put3(s.a,s.b,s.u,s.t,s.sh?s.sh[0]*s.u[1]-s.sh[1]*s.u[0]:0,[[s.a[0]-s.u[0]*e,s.a[1]-s.u[1]*e],[s.b[0]+s.u[0]*f,s.b[1]+s.u[1]*f]],s.rid)}
-   for(const p of WM.outer){bb.x0=Math.min(bb.x0,p[0]);bb.z0=Math.min(bb.z0,p[1]);bb.x1=Math.max(bb.x1,p[0]);bb.z1=Math.max(bb.z1,p[1])}}
-  walls3(l.id,y,H,cut,xr,tr,capM,wallM,bb,0,onF);if(ghost)walls3(l.id,y,HF,false,xr,tr,capM,ghost[0],bb,H,onF);
+   for(const p of[...WM.outer,...corps(l.id).filter(o=>o.w).flatMap(o=>[o.w.a,o.w.b])]){bb.x0=Math.min(bb.x0,p[0]);bb.z0=Math.min(bb.z0,p[1]);bb.x1=Math.max(bb.x1,p[0]);bb.z1=Math.max(bb.z1,p[1]);bb.y0=Math.min(bb.y0,y);bb.y1=Math.max(bb.y1,y+H)}}
   // vue simple d'un niveau coupé : ni ouvertures ni structure ; vue détaillée : tout, à pleine hauteur
   const simple=cut&&v3set().length&&!det;
   if(!xr)for(const it of itemsOf(l.id))isStair(it)?stairs3(it,y):simple?0:struct3(it,y,det?HF:H,HF,wallM,det);

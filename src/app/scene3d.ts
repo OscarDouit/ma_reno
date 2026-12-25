@@ -64,7 +64,7 @@ export const FOV=28;
 /** Matériaux déjà créés, par couleur et réglages. */
 export const MAT={};
 export const mat=(c,o)=>MQ.mat(c,o),box=(...a)=>MQ.box(...a),rbox=(...a)=>MQ.rbox(...a),roofTex=(k,col)=>MQ.roofTex(k,col),rwBasis=(G,w)=>MQ.rwBasis(G,w);
-export const roomOf=h=>h.object.userData.room||(h.object.userData.rooms&&h.instanceId!=null?h.object.userData.rooms[h.instanceId]:null);
+export const roomOf=h=>h.object.userData.room||(h.object.userData.tri?.[h.faceIndex])||(h.object.userData.rooms&&h.instanceId!=null?h.object.userData.rooms[h.instanceId]:null);
 /** Niveaux choisis en vue Maison : 'all' ou une liste d'identifiants (on en ajoute ou retire un par clic). */
 export const v3set=()=>Array.isArray(S.view3)?S.view3.filter(id=>C.levels[id]):[];
 export function visLevels(){const L=levels(),s=v3set();return s.length?L.filter(l=>s.includes(l.id)):L}
