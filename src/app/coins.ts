@@ -7,7 +7,8 @@ import { netArea, netPts, nuSuit, solBox, murVu } from './thick';
 import { overlaps } from './overlap';
 import { avec } from './releve-placer';
 import { cm, wallsOf } from './walls';
-import { commit, put, toast } from './save';
+import { commit, del, put, toast } from './save';
+import { ajusterMurs } from './coin-murs';
 import { askLen } from './saisie';
 
 export const COINS = { nw: ['haut gauche', 'haut', 'gauche'], ne: ['haut droit', 'haut', 'droite'], se: ['bas droit', 'bas', 'droite'], sw: ['bas gauche', 'bas', 'gauche'] };
@@ -33,20 +34,24 @@ function nomCoin(o, L) {
   const q = M.find((x) => x !== o), i = Math.abs(q.X[0] - o.X[0]) > Math.abs(q.X[1] - o.X[1]) ? 0 : 1, av = o.X[i] < q.X[i];
   return `${n}, le plus ${i ? av ? 'haut' : 'bas' : av ? 'à gauche' : 'à droite'}`;
 }
-/** La pièce r avec le coin o coupé de a (en long) et b (en haut), ou remis droit (a = 0). Son contour tracé change de la même coupe ; null si elle n'a pas la place. */
-export function couperLibre(r, o, a, b) {
+/** La pièce r avec le coin o coupé de a (en long) et b (en haut), ou remis droit (a = 0). Son contour tracé change de la même coupe ; null si elle n'a pas la place.
+    `cran` : derrière la face des murs, le contour tourne à l'endroit de la coupe au lieu de prolonger le biais, quand un biais très penché irait trop loin.
+    À vérifier avec ses murs, qui suivent le biais : voir couperCoin. */
+export function couperLibre(r, o, a, b, cran = false) {
   let P = orient(simplify(rpts(r)));
   if (o.P) { // le biais d'abord remis droit
     const n = P.length, i = P.findIndex((p, j) => { const q = P[(j + 1) % n]; return droit(p, q) < 0 && o.P.every((z) => Math.abs((q[0] - p[0]) * (z[1] - p[1]) - (q[1] - p[1]) * (z[0] - p[0])) / Math.hypot(q[0] - p[0], q[1] - p[1]) < .01) && segDist(o.P[0], p, q) < .05 }); if (i < 0) return null;
-    const p = P[i], q = P[(i + 1) % n], h = droit(P[(i + n - 1) % n], p); if (h < 0 || droit(q, P[(i + 2) % n]) !== 1 - h) return null;
-    P = P.map((z, j) => (j === i ? h ? [p[0], q[1]] : [q[0], p[1]] : z)).filter((_, j) => j !== (i + 1) % n);
+    // `cran` : le contour tourne avant et après le biais, dans l'épaisseur des murs
+    const e = Math.abs(o.P[0][0] - o.X[0]) < .004 ? 1 : 0, c0 = droit(P[(i + n - 1) % n], P[i]) !== e ? 1 : 0, c1 = droit(P[(i + 1) % n], P[(i + 2) % n]) !== 1 - e ? 1 : 0, at = (j) => P[(i + j + 2 * n) % n];
+    if (n < 5 + c0 + c1 || droit(at(-1 - c0), at(-c0)) !== e || droit(at(1 + c1), at(2 + c1)) !== 1 - e) return null; const p = at(-c0), q = at(1 + c1), hors = new Set([p, at(0), at(1), q]), N = [e ? [p[0], q[1]] : [q[0], p[1]]];
+    for (let j = 2 + c1; j < n + 2 + c1; j++) if (!hors.has(at(j))) N.push(at(j)); P = N;
   }
-  const finir = (Q) => { const z = orient(simplify(Q)); return nuSuit([r], { ...r, ...fromPoly(z) }) }, vu = (q) => avec({ rooms: [q] }, () => netArea(q)), A0 = netArea(r) + (o.c ? o.c[0] * o.c[1] / 2 : 0);
-  if (!(a > 0 && b > 0)) { const q = finir(P); return Math.abs(vu(q) - A0) < .03 ? q : null }
+  const finir = (Q) => { const z = orient(simplify(Q)); return nuSuit([r], { ...r, ...fromPoly(z) }) };
+  if (!(a > 0 && b > 0)) return finir(P);
   // un triangle qui déborde du coin, pour couper aussi le contour tracé quand il passe derrière la face des murs
-  const s = [o.k[1] === 'w' ? 1 : -1, o.k[0] === 'n' ? 1 : -1], e = .7, O = [o.X[0] - s[0] * e, o.X[1] - s[1] * e], T = [O, [o.X[0] + s[0] * a * (1 + e / b), O[1]], [O[0], o.X[1] + s[1] * b * (1 + e / a)]];
+  const s = [o.k[1] === 'w' ? 1 : -1, o.k[0] === 'n' ? 1 : -1], e = .7, O = [o.X[0] - s[0] * e, o.X[1] - s[1] * e], droits = [O, [o.X[0] + s[0] * a, O[1]], [o.X[0] + s[0] * a, o.X[1]], [o.X[0], o.X[1] + s[1] * b], [O[0], o.X[1] + s[1] * b]], T = cran ? droits : [O, [o.X[0] + s[0] * a * (1 + e / b), O[1]], [O[0], o.X[1] + s[1] * b * (1 + e / a)]];
   const F = faces([P, T].flatMap((Q) => Q.map((p, i) => [p, Q[(i + 1) % Q.length]]))).filter((f) => { const [x, y] = labelPt(f); return inPoly(P, x, y) && !inPoly(T, x, y) }); if (F.length !== 1) return null;
-  const q = finir(F[0]); return polyArea(rpts(q)) > .25 && Math.abs(vu(q) - A0 + a * b / 2) < .03 ? q : null;
+  const q = finir(F[0]); return polyArea(rpts(q)) > .25 ? q : null;
 }
 /** Ce que donne « Agrandir en rectangle » : { q : la pièce, w, d, de, a : surfaces }, ou { err }. Seul le creux de la pièce se remplit : ni mur tracé ni autre pièce ne change. */
 export function enRectangle(r) {
@@ -88,22 +93,33 @@ function coinsDe(r) {
 export function coinsBloc(r, { li, plier, champ, champs, note }) {
   if (S.ro) return ''; const L = r.type === 'exterieur' ? [] : coinsDe(r);
   if (!L.length) return li('disabled', dessin('ne'), 'Couper un coin') + note(r.type === 'exterieur' ? 'Seulement pour une pièce entre des murs.' : 'Cette pièce n\'a aucun coin à angle droit.');
-  return plier('coins', dessin('ne'), 'Couper un coin', L.map(({ id, k, n, c }) => { const [, h, v] = COINS[k];
+  return plier('coins', dessin('ne'), 'Couper un coin', L.map((o) => { const { id, k, n, c } = o, [, h, v] = COINS[k];
     return li(`data-coin="${id}"`, dessin(k), n, !!c)
-      + (c ? champs(champ(`Mur du ${h}`, `data-coinf="${id}:0" min="0"`, toU(c[0])), champ(`Mur de ${v}`, `data-coinf="${id}:1" min="0"`, toU(c[1])), champ('Longueur du biais', `data-coinf="${id}:l" min="0"`, toU(Math.round(Math.hypot(...c) * 1000) / 1000))) : '');
+      + (c ? champs(champ(`Mur du ${h}`, `data-coinf="${id}:0" min="0"`, toU(c[0])), champ(`Mur de ${v}`, `data-coinf="${id}:1" min="0"`, toU(c[1])), champ('Longueur du biais', `data-coinf="${id}:l" min="0"`, toU(Math.round(Math.hypot(...c) * 1000) / 1000))) + (ancienAngle(r, o) ? li(`data-coinw="${id}"`, dessin(k), 'Enlever l\'ancien angle de murs') : '') : '');
   }).join('') + note('Mesurez ce que le biais retire sur chaque mur, ou tapez sa longueur.'));
 }
-function save(r, k, a, b, txt) {
-  const o = coinsDe(r).find((x) => x.id === k), q = o && (simple(r) ? cutCorner(r, k, a, b) : couperLibre(r, o, a, b));
-  if (!q) { toast('Pas assez de place pour ce coin : réduisez ses mesures.', false); return false; }
-  commit(txt, () => put('rooms', q)); return true;
+/** Le coin k de r coupé de a et b (0 : droit), avec les murs tracés qui suivent : { rooms, walls, del, garde }, ou null. */
+export function couperCoin(r, k, a, b) {
+  const o = coinsDe(r).find((x) => x.id === k); if (!o) return null; const s = simple(r), coupe = a > 0 && b > 0;
+  const B = solBox(r), X = o.X || [k[1] === 'w' ? B.x : B.x + B.w, k[0] === 'n' ? B.y : B.y + B.d];
+  const essayer = (q) => q && ajusterMurs(r, q, { k: o.k, X, c: o.c }, coupe ? [a, b] : null, netArea(r) + (o.c ? o.c[0] * o.c[1] / 2 : 0) - (coupe ? a * b / 2 : 0));
+  return s ? essayer(cutCorner(r, k, a, b)) : essayer(couperLibre(r, o, a, b)) || (coupe ? essayer(couperLibre(r, o, a, b, true)) : null);
 }
+function save(r, k, a, b, txt) {
+  const P = couperCoin(r, k, a, b);
+  if (!P) { toast('Pas assez de place pour ce coin : réduisez ses mesures.', false); return false; }
+  commit(P.garde.length ? `${txt}. Un bout de mur reste dans l'angle : ${P.garde[0]}` : txt, () => { P.del.forEach((id) => del('walls', id)); P.walls.forEach((w) => put('walls', w)); P.rooms.forEach((q) => put('rooms', q)); }); return true;
+}
+/** Coin déjà coupé dont l'ancien angle de murs est resté : ce qu'il faut pour l'enlever, ou null. */
+const ancienAngle = (r, o) => { const P = o.c && couperCoin(r, o.id, ...o.c); return P && P.walls.length + P.del.length ? P : null; };
 /** Longueur du pan k : son angle ne change pas. */
 export function setPan(r, k, L) { const c = coinsDe(r).find((o) => o.id === k).c, f = L / Math.hypot(...c); return save(r, k, c[0] * f, c[1] * f, 'Mur en biais à ' + cm(L)); }
 
 document.addEventListener('click', (e) => {
   const z = e.target.closest?.('[data-rrect]'), q = z && C.rooms[z.dataset.rrect];
   if (q) { if (S.ro) return; const x = enRectangle(q); if (x.err) toast('Impossible ici : ' + x.err, false); else commit(`Pièce agrandie en rectangle, ${m2(x.a)}`, () => put('rooms', x.q)); return; }
+  const y = e.target.closest?.('[data-coinw]'), h = y && C.rooms[S.sel], g = h && coinsDe(h).find((x) => x.id === y.dataset.coinw);
+  if (g?.c) { if (!S.ro) save(h, g.id, ...g.c, 'Ancien angle de murs enlevé'); return; }
   const b = e.target.closest?.('[data-coin]'), r = b && C.rooms[S.sel]; if (!r || S.ro) return;
   const o = coinsDe(r).find((x) => x.id === b.dataset.coin); if (!o) return;
   if (o.c) save(r, o.id, 0, 0, `${o.n} remis droit`);

@@ -264,3 +264,20 @@ test('une pièce déjà enregistrée dont le contour entrait dans un mur : cadre
   await menu.locator('[data-rrect]').click(); await expect(menu.locator('[data-rf=w]')).toHaveValue('500');
   expect(errs).toEqual([]);
 });
+
+test('couper un coin entre des murs tracés : l\'ancien angle disparaît, « Annuler » remet tout, et un angle resté d\'avant s\'enlève', async ({ page }) => {
+  const errs = erreurs(page), M: Mur[] = [['g', [-.6, 5.8], [-.6, 0], 1, .6], ['h', [-.6, 0], [3.6, 0], -1, .6], ['b', [3.6, 5.8], [-.6, 5.8], -1, .6], ['d', [3, 0], [3, 5.8], -1, .6]];
+  const P = { id: 'p', n: 'Atelier', type: 'autre', col: 1, x: -.6, y: 0, w: 3.6, d: 5.8 }, menu = page.locator('#fmenu');
+  const choisir = async () => { await pose(page); const [x, y] = await ecran(page, 1.8, 5); await page.mouse.click(x, y); await expect(page.locator('#r-n')).toHaveValue('Atelier'); if (!await menu.getByRole('button', { name: 'Coin haut gauche' }).isVisible()) await menu.getByText('Couper un coin').click(); };
+  // un mur est-il dessiné à cet endroit ? Lu sur l'écran : son motif ou son trait
+  const noir = (x: number, y: number) => page.evaluate(([x, y]) => { const s = document.querySelector('#plan') as SVGSVGElement, p = s.createSVGPoint(); p.x = x; p.y = y; return [...s.querySelectorAll<SVGGeometryElement>('path[fill="url(#hpw)"]')].some((e) => e.isPointInFill(p)) || [...s.querySelectorAll<SVGGeometryElement>('[data-wall] line:not([stroke=transparent])')].some((e) => e.isPointInStroke(p)); }, [x, y]);
+  await maison(page, M, [P]); await choisir(); expect(await noir(-.3, .5)).toBe(true);
+  await menu.getByRole('button', { name: 'Coin haut gauche' }).click(); await expect.poll(() => noir(-.4, -.4)).toBe(false); expect(await noir(-.3, 3)).toBe(true); expect(await noir(2.5, -.3)).toBe(true);
+  await expect(page.locator('[data-rf=w]')).toHaveValue('300'); await expect(menu.locator('[data-coinw]')).toHaveCount(0);
+  await page.keyboard.press('Control+z'); await expect.poll(() => noir(-.4, -.4)).toBe(true); await expect.poll(() => noir(.3, .3)).toBe(false);
+  // maison d'avant : le coin est coupé, l'angle de murs est resté
+  await maison(page, M, [{ ...P, poly: [[1.8, 0], [3.6, 0], [3.6, 5.8], [0, 5.8], [0, 3.75]] }]); await choisir(); expect(await noir(-.3, .5)).toBe(true);
+  await menu.getByRole('button', { name: 'Enlever l\'ancien angle de murs' }).click(); await expect.poll(() => noir(-.3, .5)).toBe(false); await expect(menu.locator('[data-coinw]')).toHaveCount(0); await expect(page.locator('[data-rf=w]')).toHaveValue('300');
+  if (process.env.VUE) await page.screenshot({ path: process.env.VUE });
+  expect(errs).toEqual([]);
+});

@@ -8,7 +8,7 @@ import { netArea, netDims, netPts, solDroit } from '../src/app/thick';
 import { autoRooms } from '../src/app/rooms';
 import { inPoly } from '../src/app/geom';
 import { base } from '../src/app/forme';
-import { coinsLibres, couperLibre, enRectangle } from '../src/app/coins';
+import { coinsLibres, couperCoin, couperLibre, enRectangle } from '../src/app/coins';
 import { etirer } from '../src/app/etirer';
 import { avec } from '../src/app/releve-placer';
 import { dans, dessin } from './dessin-des-murs';
@@ -57,7 +57,7 @@ describe('la pièce déjà enregistrée avec un bout dans le mur', () => {
       const z = couperLibre(q, c, .8, .6); C.rooms.p = z; expect(netArea(z)).toBeCloseTo(17.4 - .24, 2);
       C.rooms.p = q; const d = couperLibre(q, c, 0, 0); C.rooms.p = d; expect(boite(netPts(d))).toEqual([0, 0, 3, 5.8]); expect(netArea(d)).toBeCloseTo(17.4, 2); C.rooms.p = r;
     }
-    expect(JSON.stringify(C.walls)).toBe(W); expect(couperLibre(r, L[0], 4, 1)).toBeNull();
+    expect(JSON.stringify(C.walls)).toBe(W); expect(couperCoin(r, L[0].id, 4, 1)).toBeNull();
   });
   it('sa largeur et sa profondeur se changent, les autres cotes restent', () => {
     const r = piece9(); for (const [a, b, k, v] of [[[0, 2.9], [3, 2.9], 'w', 3.2], [[1.5, 0], [1.5, 5.8], 'd', 6], [[0, 2.9], [3, 2.9], 'w', 2.8]]) {
