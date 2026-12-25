@@ -200,7 +200,7 @@ function element(s) {
 }
 function annotation(v) {
   const d = v.g === 'd' && dimsOf(v.lvl).find((x) => x.id === v.id), g = v.g === 'g' && guidesOf(v.lvl).find((x) => x.id === v.id);
-  return d || g ? { t: d ? `Cote de ${mm(dimGeo(d).L)}` : 'Repère', logo: logo(d ? 'cote' : 'metre'), h: S.ro ? note('Lecture seule') : (d ? blocCote(d, { li, ligne, note, groupe }) : '') + (d && questionCote(d) ? '' : suppr('data-annotdel', `Supprimer ${d ? 'cette cote' : 'ce repère'}`)) } : null;
+  return d || g ? { t: d ? `Cote de ${mm(dimGeo(d).L)}` : 'Repère', logo: logo(d ? 'cote' : 'metre'), h: S.ro ? note('Lecture seule') : (d ? blocCote(d, { ligne, note }) : '') + (d && questionCote(d) ? '' : suppr('data-annotdel', `Supprimer ${d ? 'cette cote' : 'ce repère'}`)) } : null;
 }
 
 // ------------------------------------------------------------------ niveau
