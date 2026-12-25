@@ -716,22 +716,16 @@ export function sideWall(v, k, t, ph) {
   return w;
 }
 /** Le côté devient un mur tracé, puis sa fiche s'ouvre. */
-function sideToWall(v, k, t, ph, plus = '') {
+function sideToWall(v, k, t, ph) {
   const w = sideWall(v, k, t, ph);
   if (k === 'cloison') { const no = wallKindRule(w, k); if (no) { toast(no, false); return } }
   if (ph && !inState(ph)) { S.selW = null; S.v = { k: 'home' }; toast(ph === 'demol' ? 'Mur à démolir. Il s\'affiche en jaune dans « Après travaux ».' : 'Mur à construire. Il s\'affiche en rouge dans « Après travaux ».', true) }
   else { S.selW = w.id; S.sel = null; S.v = { k: 'wall', id: w.id } }
-  commit(ph ? 'Mur ' + PH_W[ph].toLowerCase() : k === 'porteur' ? 'Mur porteur créé sur le côté' + plus : 'Cloison créée sur le côté' + plus, () => put('walls', w));
+  commit(ph ? 'Mur ' + PH_W[ph].toLowerCase() : k === 'porteur' ? 'Mur porteur créé sur le côté' : 'Cloison créée sur le côté', () => put('walls', w));
 }
 
-/** Épaisseur tapée d'un mur : les mesures des pièces ne changent pas. Une façade s'épaissit vers l'extérieur ; entre deux pièces, un côté de la maison se décale.
-    Si ce n'est pas possible (maison d'avant, place prise), `sinon` reçoit ce que `w`, le mur à écrire, change aux mesures, pour le dire. */
-function gardant(v, t, w, sinon) {
-  import('./releve-placer').then(m => {
-    if (v && (v.out || v.rids.every(id => C.rooms[id]?.rk != null)) && m.poserEpaisseur(v, r3(t))) return;
-    const d = m.mesuresChangees(w.lvl, { walls: [w] }); sinon(d ? ' · ' + d : '');
-  }, () => sinon(''));
-}
+/** Épaisseur tapée du mur choisi : elle part du côté choisi dans le menu, vers l'extérieur par défaut (sens-mur.ts). */
+const epaissir = t => { import('./sens-mur').then(m => m.epaissirChoix(r3(t)), () => toast('Ce réglage n\'a pas pu se charger. Vérifiez la connexion, puis réessayez.', false)) };
 
 /** Le mur tracé est posé sur un côté de pièce (il en fixe le type et l'épaisseur) : le côté correspondant, sinon null. */
 export function wallSide(w) {
@@ -761,9 +755,9 @@ export function init() {
       const rs = (S.v.k === 'multi' && S.multi ? S.multi.rooms : [S.v.id]).map(id => C.rooms[id]).filter(Boolean), t = rs.length ? askLen(el, 'Épaisseur', .02, 1.2) : null;
       if (t !== null) murerPieces(rs, el.dataset.rmur, t); return;
     }
-    if (el.dataset && el.dataset.sf && !S.ro && S.v.k === 'side') { const v = S.v, t = askLen(el, 'Épaisseur', .02, 1.2); if (t !== null && Math.abs(t - v.t) > 1e-4) gardant(v, t, sideWall(v, sideKind(v), t), d => sideToWall(v, sideKind(v), t, undefined, d)); return }
+    if (el.dataset && el.dataset.sf && !S.ro && S.v.k === 'side') { const v = S.v, t = askLen(el, 'Épaisseur', .02, 1.2); if (t !== null && Math.abs(t - v.t) > 1e-4) epaissir(t); return }
     const k = el.dataset && el.dataset.wf, w = C.walls[S.selW]; if (!k || !w || S.ro) return;
-    if (k === 't') { const t = askLen(el, 'Épaisseur', .02, 1.2); if (t !== null) gardant(wallSide(w), t, { ...w, t: r3(t) }, d => commit('Mur modifié' + d, () => put('walls', { ...C.walls[w.id], t: r3(t) }))); return }
+    if (k === 't') { const t = askLen(el, 'Épaisseur', .02, 1.2); if (t !== null) epaissir(t); return }
     const L = askLen(el, 'Longueur', .01, 50); if (L === null) return; const l0 = wlen(w) || 1, ux = (w.b[0] - w.a[0]) / l0, uy = (w.b[1] - w.a[1]) / l0, nb = [r3(w.a[0] + ux * L), r3(w.a[1] + uy * L)];
     // les murs accrochés à l'extrémité qui bouge suivent
     // les murs accrochés à l'extrémité qui bouge suivent : décalés tels quels si leur autre bout est libre, sinon étirés
