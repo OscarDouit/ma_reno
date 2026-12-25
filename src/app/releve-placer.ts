@@ -30,7 +30,7 @@ export function avec(P, fn) {
 const mesures = lid => new Map(roomsOf(lid).filter(r => r.type !== 'exterieur').map(r => { const N = netPts(r); return [r.id, { ...netDims(r), c: N.map((p, i) => { const q = N[(i + 1) % N.length]; return [q[0] - p[0], q[1] - p[1]] }), o: r.okOver ? 0 : overlaps(r).length }] }));
 const memes = (a, b) => Math.abs(a.w - b.w) < .0021 && Math.abs(a.d - b.d) < .0021 && a.c.length === b.c.length && a.c.some((_, k) => b.c.every((q, i) => { const p = a.c[(i + k) % a.c.length]; return Math.abs(p[0] - q[0]) < .0031 && Math.abs(p[1] - q[1]) < .0031 }));
 /** Le changement garde-t-il toutes les mesures du niveau ? Renvoie le nombre d'écarts qui restent, ou null. */
-function garde(lid, P, m0 = mesures(lid)) {
+export function garde(lid, P, m0 = mesures(lid)) {
   return avec(P, () => {
     if (wallModel(lid).failed) return null;
     for (const [id, n] of mesures(lid)) { const a = m0.get(id); if (!a || !memes(a, n) || n.o > a.o) return null }
@@ -200,9 +200,11 @@ export function epaissirFacade(v, t, k = 'porteur') {
   return out.flatMap(P => [avecSuite(P), P]).find(P => garde(lid, P, m0) != null) || null;
 }
 const bouts = L => { const u = L[0].u, T = L.flatMap(s => [s.a, s.b]).sort((p, q) => dot(p, u) - dot(q, u)); return { a: T[0].map(r3), b: T.at(-1).map(r3) } };
+/** Deux changements à la suite : pour un même élément, le second l'emporte. */
+export const reunir = (P, Q) => { const N = { ...P }; for (const k of COLS) if (Q[k]?.length) N[k] = [...(P[k] || []).filter(x => !Q[k].some(y => y.id === x.id)), ...Q[k]]; return N };
 /** Plusieurs murs à la même épaisseur : [{ w (mur tracé) ou side (côté de pièce), out }]. Les façades gardent toutes les mesures ; un mur commun prend sa place sur les pièces qu'il sépare. */
 export function epaissirMurs(lid, L, t) {
-  let P = {}; const plus = Q => { const N = { ...P }; for (const k of COLS) if (Q[k]?.length) N[k] = [...(P[k] || []).filter(x => !Q[k].some(y => y.id === x.id)), ...Q[k]]; P = N };
+  let P = {}; const plus = Q => { P = reunir(P, Q) };
   for (const q of L) plus(avec(P, () => { const w = q.w && C.walls[q.w.id], v = w ? { lvl: lid, a: w.a, b: w.b, wid: w.id } : q.side; return q.out && epaissirFacade(v, t) || { walls: [w ? { ...w, t: r3(t) } : sideWall(v, sideKind(v), t)] } }));
   return P;
 }

@@ -1,7 +1,13 @@
 name: Vérifications
 on:
+  # une pull request est vérifiée une seule fois par envoi, et main après chaque fusion
   push:
+    branches: [main]
   pull_request:
+# un nouvel envoi sur une pull request arrête la vérification de l'envoi précédent ; sur main, rien n'est arrêté
+concurrency:
+  group: verifications-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,7 +22,13 @@ jobs:
       - run: npm run build
   parcours:
     # Parcours dans un vrai navigateur : zéro erreur console, contraste, parcours débutant (npm run e2e)
+    # répartis sur 8 machines : chaque parcours est joué une fois, sur l'une d'elles
     runs-on: ubuntu-latest
+    strategy:
+      # une machine en échec n'arrête pas les autres : on voit tous les parcours en échec d'un coup
+      fail-fast: false
+      matrix:
+        partie: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,5 +36,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
+      # sans --with-deps : les machines de GitHub ont déjà les bibliothèques de Chromium, et ce téléchargement
+      # de polices asiatiques et cyrilliques, inutiles ici, prend parfois plus de 2 minutes
+      - run: npx playwright install chromium
+      - run: npm run e2e -- --shard=${{ matrix.partie }}/${{ strategy.job-total }}

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { erreurs } from './outils';
 
 // Accroches, survol, fermeture des pièces et ouvertures suivent le mur dessiné, avec son épaisseur, pas la ligne qui a servi à le tracer. Maisons inventées.
-type Mur = [string, [number, number], [number, number], number, number]; // id, a, b, côté de l'épaisseur, épaisseur
+type Mur = [string, [number, number], [number, number], number, number, string?]; // id, a, b, côté de l'épaisseur, épaisseur
 async function maison(page: Page, murs: Mur[], pieces: any[] = [], ouvertures: any[] = []) {
   await page.goto('/?m=local');
   await expect(page.locator('#plan')).toBeVisible();
@@ -10,7 +10,7 @@ async function maison(page: Page, murs: Mur[], pieces: any[] = [], ouvertures: a
     const db = await new Promise<IDBDatabase>((ok, ko) => { const r = indexedDB.open('ma-reno'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
     const tx = db.transaction('docs', 'readwrite'), s = tx.objectStore('docs'), put = (c: string, o: any) => s.put({ lvl: 'l1', ...o }, `house/local/${c}/${o.id}`);
     s.put({ id: 'l1', n: 'Rez-de-chaussée', h: 2.5, o: 0, ground: true, ext: .5, int: .07 }, 'house/local/levels/l1');
-    for (const [id, a, b, cal, t] of murs as any[]) put('walls', { id, a, b, k: 'porteur', t, cal, ph: 'garde' });
+    for (const [id, a, b, cal, t, ph] of murs as any[]) put('walls', { id, a, b, k: 'porteur', t, cal, ph: ph || 'garde' });
     for (const p of pieces as any[]) put('rooms', { type: 'chambre', cond: 'renover', rk: 1, dr: 1, ...p });
     for (const o of ouvertures as any[]) put('openings', { ph: 'garde', sill: 0, h: 2.04, ...o });
     await new Promise((ok) => (tx.oncomplete = ok));
@@ -140,5 +140,33 @@ test('un petit mur ferme un couloir : la pièce se crée et aucun autre mur ne s
   const apres = await murs(), neufs = apres.filter((p) => !avant.includes(p)).map((p) => p.split(',').map(Number));
   expect(avant.filter((p) => !apres.includes(p))).toEqual([]);
   expect(neufs.length).toBeGreaterThan(5); expect(neufs.filter(([x, y]) => x < -5.11 || x > -4.49 || y < .07 || y > .89)).toEqual([]);
+  expect(errs).toEqual([]);
+});
+
+test('un mur choisi a le même contour orange, sur le mur dessiné, quel que soit son type, seul ou avec d\'autres', async ({ page }) => {
+  const errs = erreurs(page);
+  // deux pièces séparées par une cloison ; façade du haut tracée (40), les autres d'office (50) ; deux murs seuls de 30 cm, épaisseur d'un seul côté
+  await maison(page, [['f', [0, 0], [4, 0], -1, .4], ['l', [5, 4.1], [5, 5.2], -1, .3], ['c', [-2, 4.4], [2, 4.4], 1, .3], ['j', [3.2, 4.1], [3.2, 5.2], -1, .3, 'demol']],
+    [{ id: 'a', n: 'Séjour', x: 0, y: 0, w: 4, d: 3 }, { id: 'b', n: 'Cuisine', x: 4, y: 0, w: 3, d: 3, rk: 2 }]);
+  const contours = () => page.locator('#plan [data-choisi]').evaluateAll((L) => L.map((e) => { const b = (e as SVGGraphicsElement).getBBox(), s = document.querySelector('#plan') as SVGSVGElement, k = 1.5 * s.viewBox.baseVal.width / s.clientWidth;
+    return { fill: e.getAttribute('fill'), stroke: e.getAttribute('stroke'), trait: Math.round(+e.getAttribute('stroke-width')! / k * 10), b: [b.x + k, b.y + k, b.x + b.width - k, b.y + b.height - k].map((v) => Math.round(v * 100) / 100 + 0) }; }));
+  const clic = async (x: number, y: number, m: any = {}) => { const [px, py] = await ecran(page, x, y); await page.mouse.click(px, py, m); };
+  const MURS: [string, number, number, number[]][] = [
+    ['façade tracée', 1, -.2, [-.5, -.4, 4, 0]], ['façade d\'office', 1, 3.25, [-.5, 3, 7.5, 3.5]], ['cloison entre deux pièces', 4.035, 2.4, [4, 0, 4.07, 3]], ['mur seul', 5.15, 4.5, [5, 4.1, 5.3, 5.2]],
+  ];
+  const vus = [];
+  for (const [nom, x, y, b] of MURS) {
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await clic(x, y); const L = await contours(); expect(L, nom).toHaveLength(1);
+    for (let i = 0; i < 4; i++) expect(Math.abs(L[0].b[i] - b[i]), `${nom} ${L[0].b}`).toBeLessThan(.02);
+    vus.push(JSON.stringify([L[0].fill, L[0].stroke, L[0].trait]));
+    expect(await page.locator('#plan [data-wall] [stroke="var(--acc)"]').count(), nom).toBe(0); // plus aucun mur rempli d'orange
+  }
+  expect(new Set(vus).size).toBe(1);
+  // plusieurs murs : chacun son contour, exactement là où il est dessiné
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await clic(5.15, 4.5); await page.keyboard.down('Shift'); await clic(0, 4.55); await page.keyboard.up('Shift');
+  const L = await contours(); expect(L.map((c) => c.b).sort()).toEqual([[-2, 4.4, 2, 4.7], [5, 4.1, 5.3, 5.2]].sort()); expect(new Set([...vus, ...L.map((c) => JSON.stringify([c.fill, c.stroke, c.trait]))]).size).toBe(1);
+  // un mur à démolir, vu « Après travaux », garde lui aussi son contour
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'Après travaux', exact: true }).click(); await clic(3.35, 4.4);
+  const J = await contours(); expect(J.map((c) => c.b)).toEqual([[3.2, 4.1, 3.5, 5.2]]); expect(vus).toContain(JSON.stringify([J[0].fill, J[0].stroke, J[0].trait]));
   expect(errs).toEqual([]);
 });

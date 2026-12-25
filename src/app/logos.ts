@@ -65,6 +65,7 @@ const CARRES: Record<string, string> = {
   rectangle: '<path d="M3 5h18v14H3Z"/>',
   gauche: '<path d="M4 4v16M20 12H8M12 8l-4 4 4 4"/>', droite: '<path d="M20 4v16M4 12h12M12 8l4 4-4 4"/>',
   haut: '<path d="M4 4h16M12 20V8M8 12l4-4 4 4"/>', bas: '<path d="M4 20h16M12 4v12M8 12l4 4 4-4"/>',
+  versDehors: '<path d="M17 4v16" stroke-width="2.4"/><path d="M13 12H4M7.5 8.5 4 12l3.5 3.5"/><path d="M21 4v16" stroke-dasharray="2 3"/>', versDedans: '<path d="M7 4v16" stroke-width="2.4"/><path d="M11 12h9M16.5 8.5 20 12l-3.5 3.5"/><path d="M3 4v16" stroke-dasharray="2 3"/>',
   centrer: '<path d="M3 5v14M21 5v14M6.5 12h11M9 9.5 6.5 12 9 14.5M15 9.5l2.5 2.5-2.5 2.5"/>',
   voir: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/>',
   sens: '<path d="M4 8h15M15.5 4.5 19 8l-3.5 3.5M20 16H5M8.5 12.5 5 16l3.5 3.5"/>',

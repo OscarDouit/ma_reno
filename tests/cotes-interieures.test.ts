@@ -62,6 +62,14 @@ describe('aucune cote intérieure ne change', () => {
     }
     expect(n).toBeGreaterThan(300);
   }, 30000);
+  it('quand on épaissit plusieurs façades choisies ensemble, sans choisir de sens', async () => {
+    const { epaissirVers } = await import('../src/app/sens-mur'); let n = 0, ko = 0;
+    for (let i = 0; i < 60; i++) {
+      plan(i); const avant = cotes(), L = (wallModel('l1') as any).all.filter((s: any) => s.out).filter(() => hasard() < .4).slice(0, 4).map((s: any) => s.w ? { w: s.w } : { side: { k: 'side', lvl: 'l1', a: s.a, b: s.b, out: 1, t: s.o1 - s.o0, rids: [s.rid] } }); if (!L.length) continue;
+      const { P: p, ids } = epaissirVers('l1', L, un([.2, .5, .9])); expect(ids).toHaveLength(L.length); ecrire(p); n++; if (ecartCotes(avant, cotes()) > .003) ko++;
+    }
+    expect(n).toBeGreaterThan(40); expect(ko).toBe(0);
+  }, 30000);
   it('façade tracée par son milieu, 30 puis 50 puis 20 cm : la face intérieure reste en place, le mur a la bonne épaisseur', () => {
     for (const cal of [0, 1, -1]) {
       for (const k of K) c[k] = {}; S.lvl = 'l1'; c.levels.l1 = { id: 'l1', n: 'RDC', o: 0, h: 2.5, ext: .3, int: .1 }; piece('a', 0, 0, 4, 3, false); mur([0, 0], [4, 0], .3, cal);
