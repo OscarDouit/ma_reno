@@ -19,7 +19,7 @@ export function refuse(el, txt, fix = null) {
   clearErr();
   el.value = el.defaultValue;
   const p = document.createElement('p'); p.className = 'gmsg ferr'; p.id = 'ferr'; p.setAttribute('role', 'alert'); p._el = el;
-  (el.closest('.fg,.dimr,.lv') || el.closest('label') || el).after(p);
+  (el.closest('.fm-cq,.fg,.dimr,.lv') || el.closest('label') || el).after(p);
   p.textContent = txt + (el.defaultValue ? ' L\'ancienne valeur est gardée.' : '');
   if (fix != null) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'lnk'; b.dataset.valfix = ''; b.textContent = `Vouliez-vous dire ${nf(fix)} ${unit()} ?`;

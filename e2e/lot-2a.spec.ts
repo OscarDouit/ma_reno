@@ -174,6 +174,7 @@ test.describe('Q13 : au doigt', () => {
       await glisse(x, y, x + 50, y + 50);
       await expect(page.locator('#hundo'), nom).toBeEnabled();
       while (await page.locator('#hundo').isEnabled()) await page.click('#hundo');
+      await page.keyboard.press('Escape'); // le menu de cet élément peut couvrir le suivant
     }
     await page.context().close();
   });
