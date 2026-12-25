@@ -31,9 +31,6 @@ export function mergeRooms(aid, bid) {
   });
 }
 
-/** Revient à un rectangle (la boîte qui englobe la pièce). */
-export function toRect(id) { const r = C.rooms[id]; if (r) commit('Pièce redevenue rectangulaire', () => put('rooms', { ...r, poly: null })) }
-
 /** À appeler dans un commit après un changement de murs : chaque espace fermé par des murs qui n'est pas
     déjà une pièce en devient une. Renvoie le nombre de pièces créées. */
 export function autoRooms(lid) {
@@ -91,10 +88,9 @@ export function init() {
   document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-ferme]')) { e.preventDefault(); creer() } });
   document.addEventListener('click', e => {
     if (e.target.closest('[data-ferme]')) { creer(); return }
-    const b = e.target.closest('[data-rmerge],[data-rrect]'); if (!b) return;
+    const b = e.target.closest('[data-rmerge]'); if (!b) return;
     if (S.ro) { toast('Lecture seule', false); return }
-    if (b.dataset.rrect) toRect(b.dataset.rrect);
-    else if (S.v.k === 'room' && C.rooms[S.v.id]) mergeRooms(S.v.id, b.dataset.rmerge);
+    if (S.v.k === 'room' && C.rooms[S.v.id]) mergeRooms(S.v.id, b.dataset.rmerge);
   });
 }
 

@@ -23,7 +23,7 @@ import { mergeable } from './rooms';
 import { overlaps, snapOut } from './overlap';
 import { blocCote, brancherCote, questionCote } from './etirer';
 import { champTip, tip } from './gloss';
-import { netDims, netPts, shellOf, thick } from './thick';
+import { netDims, netPts, solDroit, shellOf, thick } from './thick';
 import { emptyLoops, loopNear } from './shell';
 import { clearGuides, dimGeo, dimsOf, dropLastGuide, guidesOf } from './guides';
 import { groupes } from './menu-groupe';
@@ -34,7 +34,7 @@ import { drawPlan, focusPlan } from './plan';
 import { bas } from './zoom';
 import { logo, tuile } from './logos';
 import { base } from './forme';
-import { coinsBloc, panOf } from './coins';
+import { coinsBloc, panOf, rectBloc } from './coins';
 import { askLen, lenCheck } from './saisie';
 import { blocEcart, brancher, pastille } from './releve-placer';
 import { blocEpaisseur, brancherEpaisseur, oublier } from './sens-mur';
@@ -85,7 +85,7 @@ function outil() {
   if (t === 'draw') {
     // on enchaîne les pièces : l'essentiel sur la dernière, pour laisser la place de dessiner la suivante ; rien tant que la barre d'après tracé (#rqpop) le demande
     const r = !$('#rqpop') && S.v.k === 'room' && C.rooms[S.v.id];
-    return { t: r ? esc(r.n) : 'Pièce', logo: tuile(r && TYPES[r.type] ? r.type : 'autre'), h: (r ? (isPoly(r) && !base(r) ? '' : cotesDe(r)) + nomDe(r) + poserDe(r) : '') + li('data-dimroom', logo('dimensions'), r ? 'Pièce suivante par dimensions' : 'Taper ses dimensions') };
+    return { t: r ? esc(r.n) : 'Pièce', logo: tuile(r && TYPES[r.type] ? r.type : 'autre'), h: (r ? (!base(r) && !solDroit(r) ? '' : cotesDe(r)) + nomDe(r) + poserDe(r) : '') + li('data-dimroom', logo('dimensions'), r ? 'Pièce suivante par dimensions' : 'Taper ses dimensions') };
   }
   if (t !== 'door' && t !== 'win') return null;
   const k = t === 'door' ? S.lastDoor : S.lastWin;
@@ -119,7 +119,7 @@ function piece(r) {
   const col = ov.length && snapOut(r), M = S.ro ? [] : mergeable(r);
   return { t: esc(r.n), logo: tuile(T), h:
     (ov.length ? `<div class="banner ovwarn" role="alert"><b>Chevauche ${esc([...new Set(ov.map((z) => z.o.n))].join(', '))}</b> : la surface et le dossier comptent deux fois la zone commune.${col ? li(`data-ovfix="${esc(r.id)}"`, logo('gauche'), `Coller contre ${esc(ov[0].o.n)}`) : ''}${li(`data-ovkeep="${esc(r.id)}"`, logo('voir'), "C'est voulu (mezzanine…)")}</div>` : '')
-    + (isPoly(r) && !base(r) ? note(`Forme libre, ${m2(area(r))}. Glissez-la pour la déplacer.`) + li(`data-rrect="${esc(r.id)}"`, logo('rectangle'), 'Redevenir un rectangle')
+    + (!base(r) && !solDroit(r) ? note(`Forme libre, ${m2(area(r))}. Glissez-la pour la déplacer.`) + rectBloc(r, { li, note }, logo('rectangle'))
       : cotesDe(r))
     + nomDe(r)
     + plier('usage', tuile(T), `Type : ${esc(TYPES[T].n.toLowerCase())}`, Object.entries(TYPES).map(([k, t]) => li(`data-fset="rf:type:${k}"`, tuile(k), esc(t.n), k === T)).join(''))

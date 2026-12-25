@@ -18,7 +18,7 @@ import { GRID, LOTS, NXT, TODAY, TYPES } from './ref';
 import { clone, commit, del, moved, put, toast, undo, redo, wq } from './save';
 import { moe } from './droits';
 import { build3, selectRoom } from './scene3d';
-import { $, BLOBS, C, CAP, DEFMETA, S, fu, fromU, eur, isPoly, levels, meta, pd, r3, roomsOf, uid, ymd } from './state';
+import { $, BLOBS, C, CAP, DEFMETA, S, fu, fromU, eur, levels, meta, pd, r3, roomsOf, uid, ymd } from './state';
 import { followOpens, followTxt, putFollow, putWalls } from './follow';
 import { addLevel, delLevel, toolsUI } from './tools';
 import { delWall, endChain } from './walls';
@@ -27,7 +27,7 @@ import { delRoom } from './rooms';
 import { facLoops, loopNear, putShell, shellBelow, shellRect, shellRooms } from './shell';
 import { isAttic } from './roof';
 import { base, moveLodged } from './forme';
-import { fitNet, netDims, neuve, shellOf } from './thick';
+import { fitNet, netDims, neuve, shellOf, solDroit } from './thick';
 import { newClash, openRule, whyNot } from './rules';
 import { ROOM_LEN, askLen, refuse } from './saisie';
 import { V } from './vars';
@@ -316,7 +316,7 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.r
   commit('Tâche modifiée'+(lot!==t.lot?' · lot : '+LOTS[lot].n:''),()=>put('tasks',{...t,[k]:v,...(lot!==t.lot?{lot}:{})}))}
  else if(d.rf&&S.v.k==='room'&&C.rooms[S.v.id]){const k=d.rf,r=C.rooms[S.v.id];let v=el.value;if(ROOM_LEN[k]&&!(k==='plafH'&&!v.trim()&&!el.validity.badInput)){v=askLen(el,...ROOM_LEN[k]);if(v===null)return}if(k==='n')v=v.trim()||'Pièce';
   if(k==='surfR'){const n=parseFloat(v.replace(/\s/g,'').replace(',','.'));if(v.trim()&&!(n>0&&n<2000)){toast('Surface à noter en m², par exemple 14,5',false);sheet();return}v=v.trim()?n:null}
-  if(k==='type'&&/^Pièce \d+$/.test(r.n))commit('Pièce modifiée',()=>put('rooms',{...r,type:v,n:TYPES[v].n.split(' /')[0]}));else if((k==='w'||k==='d')&&(!isPoly(r)||base(r))&&r.type!=='exterieur'){if(Math.abs(v-netDims(r)[k])<5e-4)return;
+  if(k==='type'&&/^Pièce \d+$/.test(r.n))commit('Pièce modifiée',()=>put('rooms',{...r,type:v,n:TYPES[v].n.split(' /')[0]}));else if((k==='w'||k==='d')&&(base(r)||solDroit(r))&&r.type!=='exterieur'){if(Math.abs(v-netDims(r)[k])<5e-4)return;
    // la suite de la maison se décale, les mesures des voisines ne changent pas (audit passe 6, T1)
    if(V.pousser)V.pousser(r,k,v);else import('./push').then(m=>{const q=C.rooms[r.id];if(q)m.push(q,k,v)}).catch(()=>{toast('Mesure non enregistrée : vérifiez la connexion, puis retapez-la',false);sheet()})}else{const n={...r,[k]:v},f=followOpens(r,n);commit('Pièce modifiée'+followTxt(f),()=>{putWalls(r,n);put('rooms',n);f.ops.forEach(o=>put('openings',o))})}}
  else if(d.pf&&PL()&&S.v.k==='dev'&&C.plomb[S.v.id]){const q=C.plomb[S.v.id],k=d.pf;let v=el.type==='checkbox'?(el.checked?1:0):el.value;
