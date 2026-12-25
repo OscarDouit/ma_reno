@@ -334,7 +334,7 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.r
    // plus large : elle glisse le long du mur pour y tenir
    if(k==='w'&&g&&v>g.w){const c=r3(Math.min(g.a1-v/2,Math.max(g.a0+v/2,g.c)));q=o.dir==='h'?{...q,x:c}:{...q,y:c}}
    const no=newClash(o,q);if(no){refuse(el,no);return}commit('Ouverture modifiée',()=>put('openings',q));return}
-  if(k==='dl'||k==='dr'){if(!g)return;v=askLen(el,k==='dl'?'Distance à gauche':'Distance à droite',0,Math.max(0,r3(L-g.w)));if(v===null)return;const n=setDist(o,g,k==='dl'?'l':'r',v),no=newClash(o,n);if(no){refuse(el,no);return}commit('Ouverture déplacée',()=>put('openings',n));return}
+  if(k==='dl'||k==='dr'){if(!g)return;v=askLen(el,'Distance '+(o.dir==='h'?k==='dl'?'à gauche':'à droite':k==='dl'?'au-dessus':'en dessous'),0,Math.max(0,r3(L-g.w)));if(v===null)return;const n=setDist(o,g,k==='dl'?'l':'r',v),no=newClash(o,n);if(no){refuse(el,no);return}commit('Ouverture déplacée',()=>put('openings',n));return}
   if(k==='pos'){const n=askLen(el,'Position',-200,200);if(n===null)return;commit('Ouverture déplacée',()=>put('openings',o.dir==='h'?{...o,x:n}:{...o,y:n}));return}
   commit(k==='exist'?(v?'Ouverture existante : linteau en place':'Ouverture à créer'):'Ouverture modifiée',()=>put('openings',{...o,[k]:v}));if(k==='exist'){sheet();drawPlan()}}
  else if(d.mf){const M=meta();let v=el.value;if(d.mf==='env'||d.mf==='marge')v=Math.max(0,+v||0);commit('Fiche mise à jour',()=>put('meta',{...M,id:'house',[d.mf]:v}))}

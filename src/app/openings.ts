@@ -124,21 +124,19 @@ export function placeOpen(p){const kind=S.tool==='door'?S.lastDoor:S.lastWin,K=O
 export function addOpen(nw){const kind=nw.kind,K=OK[kind],id=uid('o');S.selO=id;S.sel=null;S.v={k:'open',id};
  const ph=newPh(),wn=ph==='neuf'&&openWarn({lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y});
  commit(K.n+' ajoutée'+(wn?' · mur porteur : prévoir l\'IPN sur la porte et sa poche':''),()=>put('openings',{id,lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y,w:nw.w,h:K.h,sill:K.s,hinge:0,side:nw.side,ph,notes:''}))}
-// repères « gauche / droite » : vus depuis l'intérieur de la pièce, face au mur
-// mur tracé seul : aucune pièce d'où le regarder, gauche et droite (ou haut et bas) sont celles du plan
+// place d'une ouverture entre les murs voisins, mesurée côté pièce, ou de chaque côté d'un mur tracé seul
 export function opGeo(o,rid){const rs=roomsOf(o.lvl).filter(r=>r.type!=='exterieur'&&onWall(o,r));
  const h=o.dir==='h',side=o.side||1;
  if(!rs.length){const V2=V.entre?V.entre.vues(o):[],q=V2.find(x=>'cote'+x.n===rid)||V2[0],z=V2.find(x=>x!==q);if(!q)return null;
-  return{...marges(o,q.a0,q.a1,q.n,1),r:null,rooms:rs,m0:q.m0,m1:q.m1,f:q.f,other:z&&{id:'cote'+z.n}}}
+  return{...marges(o,q.a0,q.a1,q.n),r:null,rooms:rs,m0:q.m0,m1:q.m1,f:q.f,other:z&&{id:'cote'+z.n}}}
  const r=rs.find(x=>x.id===rid)||rs.find(x=>wallSide(o,x).n===side)||rs[0],sd=wallSide(o,r);
  // un mur tracé qui bute contre celui-ci, dans la pièce, borne aussi la place
  let{a0,a1}=netSide(r,sd);const p=V.entre&&V.entre.portion(o,sd.n);if(p){if(p.m0&&p.a0>a0+.005)a0=p.a0;if(p.m1&&p.a1<a1-.005)a1=p.a1}
  return{...marges(o,a0,a1,sd.n),r,rooms:rs,f:p?p.f:0,other:rs.find(x=>x.id!==r.id)}}
-function marges(o,a0,a1,n,sg){const h=o.dir==='h',c=h?o.x:o.y,w=+o.w||.8;sg=sg||(h?n:-n);
- const dL=r3(sg>0?(c-w/2)-a0:a1-(c+w/2)),dR=r3(sg>0?a1-(c+w/2):(c-w/2)-a0);
- return{a0,a1,c,w,sg,n,dL,dR}}
+// l et r : toujours la gauche et la droite de l'écran, ou le haut et le bas sur un mur vertical, quelle que soit la pièce
+function marges(o,a0,a1,n){const c=o.dir==='h'?o.x:o.y,w=+o.w||.8;return{a0,a1,c,w,n,dL:r3(c-w/2-a0),dR:r3(a1-c-w/2)}}
 export function setDist(o,g,which,v){const w=g.w;let c;
- if(which==='l')c=g.sg>0?g.a0+v+w/2:g.a1-v-w/2;else c=g.sg>0?g.a1-v-w/2:g.a0+v+w/2;
+ if(which==='l')c=g.a0+v+w/2;else c=g.a1-v-w/2;
  c=r3(c);return o.dir==='h'?{...o,x:c}:{...o,y:c}}
 // poussant gauche : en poussant la porte, les paumelles sont à gauche
 export const pushLeft=o=>{const s=o.side||1,hg=o.hinge?1:-1;return o.dir==='h'?hg*s>0:-hg*s>0};

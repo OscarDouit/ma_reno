@@ -60,3 +60,12 @@ describe('cotes pendant un déplacement', () => {
   });
   it('collé à un mur : pas de cote dans son épaisseur', () => { expect(autour('l1', { x0: 0, y0: 1, x1: 1, y1: 2 }, 'h').map((z) => +(z.a1 - z.a0).toFixed(3))).toEqual([0, 5]); });
 });
+
+it('gauche et droite sont celles de l\'écran, haut et bas sur un mur vertical, sur les quatre murs d\'une pièce', () => {
+  piece('sejour', 0, 0, 6, 4);
+  for (const [x, y, dir, L] of [[2, 0, 'h', 6], [2, 4, 'h', 6], [0, 2, 'v', 4], [6, 2, 'v', 4]] as const) {
+    const o = porte(x, y, dir), g = opGeo(o, null)!, k = dir === 'h' ? 'x' : 'y';
+    expect(g.dL).toBeCloseTo(2 - .415, 3); expect(g.dR).toBeCloseTo(L - 2 - .415, 3);
+    expect(setDist(o, g, 'l', 0)[k]).toBeCloseTo(.415, 3); expect(setDist(o, g, 'r', 0)[k]).toBeCloseTo(L - .415, 3);
+  }
+});

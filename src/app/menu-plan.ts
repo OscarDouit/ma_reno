@@ -145,13 +145,13 @@ function ouverture(o) {
     ${K.glass && !['verriere', 'baie', 'oeil'].includes(o.kind) ? P('Petits bois' + tip('petitsbois'), 'pb', [['0', 'Aucun'], ['1', '1 traverse'], ['2', '2 traverses'], ['3', '3 traverses']], String(+o.pb || 0)) : ''}
     ${K.ext ? P('Volets', 'shut', Object.entries(OSHUT), o.shut || '') : ''}${teinte('Teinte', 'col', o.col, `Selon le matériau (${(OCOL.find((x) => x[0] === defCol(o)) || [])[1]})`)}
     ${K.ext && ['battants', 'persiennes', 'roulants'].includes(o.shut) ? teinte('Teinte des volets', 'colV', o.colV, 'Comme la menuiserie') : ''}</div>`;
-  // sur un mur vertical sans pièce, « gauche » et « droite » ne voudraient rien dire sur le plan
-  const [g0, g1, l0, l1, c0, c1] = G && !G.r && o.dir === 'v' ? ['Au-dessus', 'En dessous', 'haut', 'bas', 'Caler en haut', 'Caler en bas'] : ['À gauche', 'À droite', 'gauche', 'droite', 'Caler à gauche', 'Caler à droite'];
+  // gauche et droite, haut et bas : ce qu'on voit à l'écran
+  const [g0, g1, l0, l1, c0, c1] = o.dir === 'v' ? ['Au-dessus', 'En dessous', 'haut', 'bas', 'Caler en haut', 'Caler en bas'] : ['À gauche', 'À droite', 'gauche', 'droite', 'Caler à gauche', 'Caler à droite'];
   return { t: esc(K.n), logo: logo(o.kind), h:
     champs(F('Largeur', 'w', o.w, toU(.3)), F('Hauteur', 'h', o.h, toU(.3)), vitre ? champTip('allege', F('Allège', 'sill', o.sill || 0, 0)) : '', G ? '' : F('Position', 'pos', o.dir === 'h' ? o.x : o.y))
-    + (G ? groupe('Position sur le mur', note(G.r ? `Vue depuis ${esc(G.r.n)}, face au mur` : G.m0 && G.m1 ? 'Entre les deux murs voisins' : G.m0 || G.m1 ? 'Du mur voisin au bout de ce mur' : "D'un bout à l'autre du mur") + champs(F(g0, 'dl', G.dL, 0), F(g1, 'dr', G.dR, 0))
+    + (G ? groupe('Position sur le mur', note(G.r ? `Entre les murs, côté ${esc(G.r.n)}` : G.m0 && G.m1 ? 'Entre les deux murs voisins' : G.m0 || G.m1 ? 'Du mur voisin au bout de ce mur' : "D'un bout à l'autre du mur") + champs(F(g0, 'dl', G.dL, 0), F(g1, 'dr', G.dR, 0))
       + (ro ? '' : li('data-ocenter', logo('centrer'), 'Centrer') + li('data-ocorner="l"', logo(l0), c0) + li('data-ocorner="r"', logo(l1), c1))
-      + (G.other ? li(`data-oview="${esc(G.other.id)}"`, logo('voir'), G.r ? `Voir depuis ${esc(G.other.n)}` : "Mesurer de l'autre côté") : '')) : '')
+      + (G.other ? li(`data-oview="${esc(G.other.id)}"`, logo('voir'), G.r ? `Mesurer côté ${esc(G.other.n)}` : "Mesurer de l'autre côté") : '')) : '')
     + plier('modele', logo(o.kind), 'Changer de modèle', groupe('Portes', modeles('door', o.kind, 'data-okind')) + groupe('Fenêtres et vitrages', modeles('win', o.kind, 'data-okind')) + (o.kind === 'galandage' ? `<p class="fm-aide">Porte à galandage ${tip('galandage')}</p>` : K.t === 'win' ? `<p class="fm-aide">Vantail ${tip('vantail')}</p>` : ''))
     + (sens ? plier('sens', logo('sens'), "Sens d'ouverture", sens) : '')
     + (fini ? plier('fini', logo('finition'), 'Matière, vitrage, teinte', fini) : '')
