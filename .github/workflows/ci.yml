@@ -36,5 +36,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # sans --with-deps : les machines de GitHub ont déjà les bibliothèques de Chromium, et ce téléchargement
+      # de polices asiatiques et cyrilliques, inutiles ici, prend parfois plus de 2 minutes
+      - run: npx playwright install chromium
       - run: npm run e2e -- --shard=${{ matrix.partie }}/${{ strategy.job-total }}
