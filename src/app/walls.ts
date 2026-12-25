@@ -354,16 +354,6 @@ export function wallUnder(o) {
     return c > a0 - .01 && c < a1 + .01;
   }) || W.find(w => (h ? Math.abs(w.a[1] - w.b[1]) : Math.abs(w.a[0] - w.b[0])) < .002 && inPoly(murVu(w, .06).q, o.x, o.y));
 }
-/** Ouvertures d'un mur, en distance depuis son extrémité a : [{t0,t1,sill,h}]. */
-export function wallOpens(w) {
-  const L = wlen(w); if (L < .01) return [];
-  const ux = (w.b[0] - w.a[0]) / L, uy = (w.b[1] - w.a[1]) / L;
-  return Object.values(C.openings).filter(o => o.lvl === w.lvl && inState(opPh(o)) && wallUnder(o) === w).map(o => {
-    const c = (o.x - w.a[0]) * ux + (o.y - w.a[1]) * uy, ow = +o.w || .8;
-    return { t0: Math.max(0, c - ow / 2), t1: Math.min(L, c + ow / 2), sill: +o.sill || 0, h: +o.h || 2.04 };
-  }).filter(q => q.t1 > q.t0).sort((a, b) => a.t0 - b.t0);
-}
-
 /** Motif des murs porteurs (à mettre dans les <defs> du plan). */
 export const wallDefs = u => `<pattern id="hpw" width="${7 * u}" height="${7 * u}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${7 * u}" height="${7 * u}" fill="#26282e"/><path d="M0 0V${7 * u}" stroke="#9a9ca2" stroke-width="${1.6 * u}"/></pattern>`;
 
