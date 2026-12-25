@@ -27,7 +27,7 @@ test('un écart se place dans le mur choisi, avec aperçu, sans changer une mesu
   await expect(page.locator('[data-epais=auto]').first()).toBeAttached();
   await expect(page.locator('#ecp')).toHaveText('1 écart à placer'); await page.click('#ecp');
   const L = page.locator('#fmenu [data-ecr]'); await expect(L).toHaveCount(4);
-  await expect(L.nth(0)).toContainText('La façade de « Cuisine »'); await expect(L.nth(1)).toContainText('Le mur avec Chambre'); await expect(L.nth(1)).toContainText('39');
+  await expect(L.nth(0)).toContainText('Épaissir « Cuisine »'); await expect(L.nth(1)).toContainText('Épaissir le mur avec Chambre'); await expect(L.nth(1)).toContainText('39');
   if (process.env.VUES) await page.screenshot({ path: `${process.env.VUES}/1-menu.png` });
   await L.nth(1).hover(); await expect(page.locator('#plan')).toHaveAttribute('data-apercu', '1'); await expect(page.locator('[data-epais=sur] text')).toHaveText('39');
   if (process.env.VUES) await page.screenshot({ path: `${process.env.VUES}/2-apercu.png` });
@@ -80,15 +80,15 @@ test('décroché entre deux façades de 60 cm tracées : signalé, puis placé s
   });
   await page.reload(); await expect(page.locator('#ecp')).toHaveText('1 écart à placer'); await page.click('#ecp');
   const L = page.locator('#fmenu [data-ecr]'), vue = async (n: string) => { if (process.env.VUES) await page.screenshot({ path: `${process.env.VUES}/${n}.png` }); };
-  await expect(L.filter({ hasText: 'La façade de « Atelier »' })).toContainText('60 → 99'); await expect(L.filter({ hasText: 'La façade de « Bureau »' })).toContainText('60 → 21'); await expect(L).toHaveCount(4); await vue('d1');
-  await L.filter({ hasText: 'La façade de « Atelier »' }).hover(); await vue('d2'); await L.filter({ hasText: 'La façade de « Bureau »' }).hover(); await vue('d3');
+  await expect(L.filter({ hasText: 'Épaissir « Atelier »' })).toContainText('60 → 99'); await expect(L.filter({ hasText: 'Amincir « Bureau »' })).toContainText('60 → 21'); await expect(L).toHaveCount(4); await vue('d1');
+  await L.filter({ hasText: 'Épaissir « Atelier »' }).hover(); await vue('d2'); await L.filter({ hasText: 'Amincir « Bureau »' }).hover(); await vue('d3');
   // voulu, puis revu
   await page.click('#fmenu [data-ecr=non]'); await expect(page.locator('#ecp')).toHaveCount(0);
   await page.click('#fmenu [data-ecr=revoir]'); await expect(page.locator('#ecp')).toHaveText('1 écart à placer');
   // placé dans le mur : aucune cote intérieure ne change
   const cotes = async () => { await page.locator('#plan').getByText('Atelier', { exact: true }).click({ force: true }); await expect(page.locator('#sheet h2').first()).toHaveText('Atelier'); return [await page.locator('[data-rf=w]').inputValue(), await page.locator('[data-rf=d]').inputValue(), ...(await page.locator('#plan').textContent())!.match(/[\d,]+\s*m²/g)!]; };
   const avant = await cotes(); expect(avant[0]).toBe('461'); expect(avant).toHaveLength(4); await page.click('#ecp');
-  await L.filter({ hasText: 'La façade de « Atelier »' }).click(); await expect(page.locator('#ecp')).toHaveCount(0); await vue('d4');
+  await L.filter({ hasText: 'Épaissir « Atelier »' }).click(); await expect(page.locator('#ecp')).toHaveCount(0); await vue('d4');
   const ep = page.locator('[data-wf=t]'); await expect(ep).toHaveValue('99');
   // son épaisseur tapée ensuite non plus
   await ep.fill('70'); await ep.press('Enter'); await expect(page.locator('#ecp')).toHaveText('1 écart à placer');
@@ -113,8 +113,11 @@ test('une façade dépasse de deux autres : l\'amincir, ou épaissir les deux au
   await page.reload(); await expect(page.locator('#ecp')).toHaveText('2 écarts à placer');
   await expect(page.locator('[data-epais=ecart] text')).toHaveText(['68 · écart 9', '60 · écart 9']); await page.click('#ecp');
   const L = page.locator('#fmenu [data-ecr]'), vue = async (n: string) => { if (process.env.VUES) await page.screenshot({ path: `${process.env.VUES}/${n}.png` }); };
-  const mince = L.filter({ hasText: 'La façade de « Bureau »' }), toutes = L.filter({ hasText: 'Les 2 façades en retrait' });
-  await expect(mince).toContainText('60 → 51'); await expect(toutes).toContainText('« Salon » 68 → 77'); await expect(toutes).toContainText('« Chambre » 60 → 69'); await vue('f1');
+  const mince = L.filter({ hasText: 'Amincir « Bureau »' }), toutes = L.filter({ hasText: 'Épaissir les 2 façades' });
+  await expect(mince).toContainText('60 → 51'); await expect(toutes).toContainText('68 → 77 et 60 → 69'); await expect(toutes).toContainText('Règle les 2 écarts'); await expect(L.locator('.fm-no')).toHaveText(['1', '2', '3', '4', '5']);
+  // chaque réponse a son propre croquis
+  const croquis = await L.locator('.fm-cr').evaluateAll((E) => E.map((x) => x.innerHTML)); expect(new Set(croquis).size).toBe(5);
+  await expect(page.locator('#fmenu [data-wf=t]')).toBeHidden(); await expect(page.locator('#fmenu .fm-c')).toHaveJSProperty('scrollTop', 0); expect(await page.locator('#fmenu .fm-c').evaluate((c) => c.scrollHeight - c.clientHeight)).toBeLessThan(2); await vue('f1');
   const sols = () => page.locator('#plan').evaluate((e) => e.textContent!.match(/[\d,]+\s*m²/g)), avant = await sols(); expect(avant).toHaveLength(3);
   for (const [i, r] of [toutes, mince].entries()) {
     if (i) await page.click('#ecp'); await r.click(); await expect(page.locator('#ecp')).toHaveCount(0); await expect(page.locator('#toast')).toContainText('vos mesures n\'ont pas changé'); await vue('f' + (i + 2));
