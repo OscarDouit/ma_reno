@@ -173,7 +173,8 @@ function build(rs, ws, T, hid = [], sh = [], hidR = [], coupes = []) {
   };
   const traverse = (B, s) => Math.abs(crs(B.u, s.u)) > .1 && (B.w ? all.some(q => q.rid === s.rid && q.w === B.w) : col.has(s.rid) && rk.get(B.rid) < rk.get(s.rid));
   const nuls = fac0.filter(s => {
-    if (s.w || !dr.has(s.rid)) return false; if (bandes.some(B => derriere(B, s))) return true;
+    if (s.w || !dr.has(s.rid)) return false; const D = bandes.find(B => derriere(B, s));
+    if (D) { const d = sub(D.a, s.a), o = d[0] * s.m[0] + d[1] * s.m[1], k = Math.sign(D.n[0] * s.m[0] + D.n[1] * s.m[1]); s.jo = [o + k * D.lo, o + k * D.hi].sort((x, y) => x - y); return true } // où est ce mur, pour le biais qui s'y raccorde
     // d'un mur à l'autre s'ils se touchent : chaque point du côté est dans l'un d'eux
     const T = bandes.filter(B => traverse(B, s)), L = Math.hypot(...sub(s.b, s.a)), n = Math.ceil(L / .02); if (!T.length || L > 2.5) return false;
     for (let i = 0; i <= n; i++) { const p = [s.a[0] + (s.b[0] - s.a[0]) * i / n, s.a[1] + (s.b[1] - s.a[1]) * i / n]; if (!T.some(B => tient(B, p))) return false }
@@ -195,7 +196,15 @@ function build(rs, ws, T, hid = [], sh = [], hidR = [], coupes = []) {
   const to = new Map(); for (const s of fac) to.set(K(s.b), s);
   for (const s of fac) {
     const bout = x => x && (x.net || s.net) && Math.abs(crs(x.u, s.u)) > .1 ? undefined : x, pv = bout(to.get(K(s.a))), nx = bout(from.get(K(s.b)));
-    s.q = [joint(s.a, s, s.o0, pv, pv && pv.o0, 1), joint(s.b, s, s.o0, nx, nx && nx.o0, 0), joint(s.b, s, s.o1, nx, nx && nx.o1, 0), joint(s.a, s, s.o1, pv, pv && pv.o1, 1)];
+    // un biais va jusqu'aux faces du mur tracé qui remplace ce côté
+    const o = (x, i) => x && (x.jo && Math.abs(x.u[0] * s.u[0] + x.u[1] * s.u[1]) > .05 ? x.jo[i] : i ? x.o1 : x.o0);
+const coin = (v, nb, start) => {
+      const q = [0, 1].map(i => joint(v, s, i ? s.o1 : s.o0, nb, o(nb, i), start)), k = nb && crs(s.u, nb.u); if (!nb || Math.abs(k) < .05 || Math.abs(k) > .999) return q;
+      // le contour peut suivre l'autre face du mur voisin : le biais le rejoint alors loin derrière le vrai angle
+      const at = i => { const e = i ? s.o1 : s.o0, z = o(nb, i); return meet([v[0] + s.m[0] * e, v[1] + s.m[1] * e], s.u, [v[0] + nb.m[0] * z, v[1] + nb.m[1] * z], nb.u) }, X = at(0), Y = at(1), g = [s, nb].find(x => Math.min(Math.abs(x.u[0]), Math.abs(x.u[1])) > .01);
+      if (!g || !X || !Y || segDist(X, g.a, g.b) > .7 || Math.hypot(...sub(X, Y)) > 3 * Math.max(s.o1 - s.o0, o(nb, 1) - o(nb, 0))) return q; return [X, Y];
+    }, A = coin(s.a, pv, 1), B = coin(s.b, nx, 0);
+    s.q = [A[0], B[0], B[1], A[1]];
   }
   for (let i = fac.length; i--;) if (fac[i].nul) fac.splice(i, 1);
   // murs intérieurs (une seule fois par côté commun), hors murs tracés qui se dessinent eux-mêmes
