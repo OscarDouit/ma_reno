@@ -11,9 +11,7 @@ import { S, esc, elevs, levels, meta, roomsOf, rpts, uid, toU, fromU, unit, ust 
 import { commit, put } from './save';
 import { PH_COL, newPh, phase, pillL } from './phase';
 import { RMATS, RTEI, RSHUT, rwColIn, matCol, matTxt, roofTeis, secMatP, secTeiP, RTYPES, RWIN, ROOFLIVE, atticH, baseZ, topLevel, mainSec, panAt, roofCfg, roofChanges, roofDrawn, roofGeom, roofSecs, roofWins, toPan, winCorners, fromPan, winDims, winLabel, winPos, winMove, zOn } from './roof';
-import { wallModel } from './thick';
 import { OCOL, OGLZ, OMAT } from './openings';
-import { footprintPlan } from './site';
 import { newCond } from './suppose';
 import { show } from './display';
 import { champTip, tip } from './gloss';
@@ -75,21 +73,27 @@ export function roofTop(G, wins, q) {
 }
 
 // ------------------------------------------------------------------ dessin sur le plan
+/** Le plan dessiné sous le toit : chargé à la première ouverture de la toiture, pour ne pas alourdir le démarrage. */
+let PST = null, pst = null;
+const sousToit = () => { PST || (pst ||= import('./plan-sous-toit').then(m => { PST = m; if (S.roofEd) plan() }, e => { pst = null; console.warn('Plan sous le toit non chargé', e) })); return PST };
+/** Couleur du toit sur le plan : ses traits se distinguent des murs, dessinés en noir dessous. */
+const TOIT = '#1d4fb8';
 /** Le plan de toiture dans la zone du plan (u : mètres par pixel). */
 export function roofEdSvg(u) {
   let o = '';
   const path = P => 'M' + P.map(p => p[0] + ' ' + p[1]).join('L') + 'Z';
-  // la maison dessous : emprise de tous les niveaux
-  try { const F = footprintPlan(); o += `<g pointer-events="none">${F.P.map(P => `<path d="${path(P)}" fill="#fff" fill-opacity=".8" stroke="var(--mute)" stroke-width="${u}"/>`).join('')}</g>` } catch (e) {}
+  // la maison dessous : le plan dessiné, avec ses vrais murs
+  try { o += sousToit()?.planSousToit(u) || '' } catch (e) { console.warn('Plan sous le toit impossible', e) }
   const G = roofGeom();
   if (G) {
-    o += `<g pointer-events="none">${G.pans.map(pn => `<path d="${path(pn.P)}" fill="${pn.col}" fill-opacity=".8" stroke="#16171b" stroke-width="${1.3 * u}" stroke-linejoin="round"/>`).join('')}`;
-    o += arrows(G, 6.7 * u, '#fff', Math.max(13 * u, .26), ` font-weight="700" paint-order="stroke" stroke="#16171b" stroke-opacity=".55" stroke-width="${2.5 * u}"`) + '</g>';
+    o += `<g pointer-events="none">${G.pans.map(pn => `<path d="${path(pn.P)}" fill="${pn.col}" fill-opacity=".32" stroke="${TOIT}" stroke-width="${2 * u}" stroke-linejoin="round"/>`).join('')}`;
+    o += arrows(G, 6.7 * u, TOIT, Math.max(13 * u, .26), ` font-weight="700" paint-order="stroke" stroke="#fff" stroke-opacity=".9" stroke-width="${3.5 * u}"`) + '</g>';
   }
+  try { o += PST?.nomsSousToit(u) || '' } catch (e) {}
   // zones de sélection (les petits pans par-dessus les grands)
   const SC = (ROOFLIVE.secs || roofSecs()).filter(x => x.ph !== hidden());
   for (const x of SC.slice().sort((a, b) => (b.x1 - b.x0) * (b.y1 - b.y0) - (a.x1 - a.x0) * (a.y1 - a.y0)))
-    o += `<rect data-rsec="${esc(x.id)}" x="${x.x0}" y="${x.y0}" width="${x.x1 - x.x0}" height="${x.y1 - x.y0}" fill="transparent" stroke="${x.ph === 'neuf' ? PH_COL.neuf : '#fff'}" stroke-opacity="${x.ph === 'neuf' ? .95 : .7}" stroke-width="${(x.ph === 'neuf' ? 2 : 1.2) * u}" stroke-dasharray="${6 * u} ${4 * u}" style="cursor:${ADD ? 'crosshair' : 'move'}"/>`;
+    o += `<rect data-rsec="${esc(x.id)}" x="${x.x0}" y="${x.y0}" width="${x.x1 - x.x0}" height="${x.y1 - x.y0}" fill="transparent" stroke="${x.ph === 'neuf' ? PH_COL.neuf : TOIT}" stroke-opacity="${x.ph === 'neuf' ? .95 : .7}" stroke-width="${(x.ph === 'neuf' ? 2 : 1.2) * u}" stroke-dasharray="${6 * u} ${4 * u}" style="cursor:${ADD ? 'crosshair' : 'move'}"/>`;
   if (G) for (const w0 of roofWins()) {
     const w = dr && dr.k === 'win' && dr.id === w0.id && dr.w ? { ...w0, ...dr.w } : w0, cs = winCorners(G, w); if (!cs) continue; const sel = SEL === w.id;
     o += `<path d="${path(cs)}" fill="${PH_COL[w.ph || 'garde'] || '#888'}" fill-opacity=".95" stroke="${sel ? 'var(--acc)' : '#fff'}" stroke-width="${(sel ? 3 : 1.2) * u}"${w.ph === 'demol' ? ` stroke-dasharray="${4 * u} ${3 * u}"` : ''} data-rwin="${w.id}" style="cursor:grab"/>`;
@@ -155,7 +159,7 @@ function snapPolys(skip) {
   const G = roofGeom(), polys = [];
   if (G) { for (const pn of G.pans) polys.push(pn.P.map(p => [p[0], p[1]])); for (const w of roofWins()) { const cs = winCorners(G, w); if (cs) polys.push(cs.map(p => [p[0], p[1]])) } }
   for (const z of (ROOFLIVE.secs || roofSecs())) polys.push([[z.x0, z.y0], [z.x1, z.y0], [z.x1, z.y1], [z.x0, z.y1]]);
-  try { polys.push(...footprintPlan().P) } catch (e) {}
+  try { polys.push(...(PST?.mursSousToit() || [])) } catch (e) {}
   for (const d of liveDims()) if (d.id !== skip) polys.push([d.a, d.b]);
   return polys;
 }
@@ -322,7 +326,7 @@ export function vRoofEd() {
 // ------------------------------------------------------------------ aimantation
 function snapLists(skip) {
   const xs = [], ys = [];
-  for (const l of levels()) for (const p of wallModel(l.id).outer) { xs.push(p[0]); ys.push(p[1]) }
+  for (const p of PST?.coinsSousToit() || []) { xs.push(p[0]); ys.push(p[1]) }
   for (const x of (ROOFLIVE.secs || roofSecs())) if (x.id !== skip) { xs.push(x.x0, x.x1); ys.push(x.y0, x.y1) }
   return { xs, ys };
 }

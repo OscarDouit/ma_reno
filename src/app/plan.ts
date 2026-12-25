@@ -44,7 +44,7 @@ export function curBg(any){const l=C.levels[S.lvl],b=l&&l.bg;if(!b||!b.url||!(b.
 export const phoneFocus=()=>S.phone&&['proom','pmeas'].includes(S.v.k)&&C.rooms[S.v.id]&&!isPoly(C.rooms[S.v.id])?C.rooms[S.v.id]:null;
 export function planVB(){
  const all=Object.values(C.rooms);let x0=0,y0=0,x1=12,y1=9;
- const bx=all.map(r=>[r.x,r.y,r.x+r.w,r.y+r.d]),B=curBg();if(B)bx.push([B.x,B.y,B.x+B.w,B.y+B.h]);
+ const bx=all.map(r=>[r.x,r.y,r.x+r.w,r.y+r.d]),B=S.roofEd&&!NET()?null:curBg();if(B)bx.push([B.x,B.y,B.x+B.w,B.y+B.h]);
  if(bx.length){x0=Math.min(...bx.map(b=>b[0]));y0=Math.min(...bx.map(b=>b[1]));x1=Math.max(...bx.map(b=>b[2]));y1=Math.max(...bx.map(b=>b[3]))}
  // Téléphone, fiche d'une pièce ouverte : on cadre cette pièce (zoom au plus 3×) au-dessus de la fiche (audit passe 2, N10)
  {const f=phoneFocus();if(f){const W0=x1-x0,H0=y1-y0,cx=f.x+f.w/2,cy=f.y+f.d/2,hw=Math.max(f.w,W0/3)/2,hh=Math.max(f.d,H0/3)/2;x0=cx-hw;x1=cx+hw;y0=cy-hh;y1=cy+hh}}

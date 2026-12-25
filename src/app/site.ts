@@ -44,7 +44,7 @@ export function unionArea(Ps, step = .05) {
 
 // ------------------------------------------------------------------ maison sur le terrain
 /** Niveaux hors sol (le sous-sol est sous l'emprise). */
-const aboveLv = () => { const L = levels(), g = L.find(l => l.ground) || L[0]; return L.filter(l => !g || l.o >= g.o) };
+export const aboveLv = () => { const L = levels(), g = L.find(l => l.ground) || L[0]; return L.filter(l => !g || l.o >= g.o) };
 /** Emprise de la maison au plan : pièces (axes) et bandes de façade, tous niveaux hors sol ; terrasses à part. */
 export function footprintPlan() {
   const P = [], ext = [], L = aboveLv(), g = L[0];
