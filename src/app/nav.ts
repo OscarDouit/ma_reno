@@ -9,7 +9,7 @@ import { delAnnots } from './guides';
 import { delMulti } from './select';
 import { applyCal, detect, importBg, newRoom, openCalque, setLayer } from './calque';
 import { CT, EK, autoCirc, autoGroups, cMax, cPts, cdevs, devPos, devs, circs, grpType, isPoint, newCircuit, phaseMap, suggest } from './elec';
-import { OK, opGeo, opens, pushLeft, setDist } from './openings';
+import { OK, opGeo, opens, pushLeft, setDist, tailler } from './openings';
 import { pl, renderAll, sheet } from './panels';
 import { busy, navCur } from './loader';
 import { drawPlan, fitPlan, held, onPlan, panBy, zoomAt } from './plan';
@@ -331,9 +331,7 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.r
   commit('Circuit modifié',()=>put('circuits',{...c,[k]:v}))}
  else if(d.of&&S.v.k==='open'&&C.openings[S.v.id]){const o=C.openings[S.v.id],k=d.of;let v=el.type==='checkbox'?el.checked:el.value;
   const g=opGeo(o,S.oview),L=g?r3(g.a1-g.a0):20;let q=null;
-  if(k==='w'||k==='h'||k==='sill'){v=k==='w'?askLen(el,'Largeur',.3,Math.max(.3,L)):k==='h'?askLen(el,'Hauteur',.3,6):askLen(el,'Allège',0,6);if(v===null)return;q={...o,[k]:v};
-   // plus large : elle glisse le long du mur pour y tenir
-   if(k==='w'&&g&&v>g.w){const c=r3(Math.min(g.a1-v/2,Math.max(g.a0+v/2,g.c)));q=o.dir==='h'?{...q,x:c}:{...q,y:c}}
+  if(k==='w'||k==='h'||k==='sill'){v=k==='w'?askLen(el,'Largeur',.3,Math.max(.3,L)):k==='h'?askLen(el,'Hauteur',.3,6):askLen(el,'Allège',0,6);if(v===null)return;q=tailler(o,k,v,g);
    const no=newClash(o,q);if(no){refuse(el,no);return}commit('Ouverture modifiée',()=>put('openings',q));return}
   if(k==='dl'||k==='dr'){if(!g)return;v=askLen(el,'Distance '+(o.dir==='h'?k==='dl'?'à gauche':'à droite':k==='dl'?'au-dessus':'en dessous'),0,Math.max(0,r3(L-g.w)));if(v===null)return;const n=setDist(o,g,k==='dl'?'l':'r',v),no=newClash(o,n);if(no){refuse(el,no);return}commit('Ouverture déplacée',()=>put('openings',n));return}
   if(k==='pos'){const n=askLen(el,'Position',-200,200);if(n===null)return;commit('Ouverture déplacée',()=>put('openings',o.dir==='h'?{...o,x:n}:{...o,y:n}));return}

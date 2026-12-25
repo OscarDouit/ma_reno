@@ -10,7 +10,7 @@ import { TYPES } from './ref';
 import { NET } from './plomb';
 import './entre-murs';
 import { longueurs } from './cotes-mur';
-import { OCOL, OGLZ, OK, OMAT, OSHUT, defCol, opGeo, opWhere, pushLeft, wallSide as cote } from './openings';
+import { OCOL, OGLZ, OK, OMAT, OSHUT, defCol, opGeo, opWhere, pushLeft, setDist, tailler, wallSide as cote } from './openings';
 import { PMAT, PROF, SK, beamLen, beamW, beamWall, isStruct, onBearing, structName } from './struct';
 import { stairOf } from './items';
 import { WT, flipSide, mergeBtn, mursDesPieces, setWallT, sideKind, voisinesDe, wallSide, wallT, wlen } from './walls';
@@ -35,7 +35,7 @@ import { bas } from './zoom';
 import { logo, tuile } from './logos';
 import { base } from './forme';
 import { coinsBloc, panOf } from './coins';
-import { askLen } from './saisie';
+import { askLen, lenCheck } from './saisie';
 import { blocEcart, brancher, pastille } from './releve-placer';
 import { blocSens, choisirSens } from './sens-mur';
 
@@ -375,6 +375,17 @@ E.addEventListener('change', (e) => {
   setWallT(k, v); if (!V.wc) V.whov = null; drawPlan();
 });
 E.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset?.wthk) { e.preventDefault(); e.stopPropagation(); e.target.blur(); if (!document.getElementById('ferr')) focusPlan(); } });
+// largeur et distances d'une ouverture : les unes suivent les autres dès la frappe, avant même d'enregistrer
+function suivre(el) {
+  const k = el.dataset?.of, o = S.v.k === 'open' && C.openings[S.v.id]; if (!o || !['w', 'dl', 'dr'].includes(k) || !el.isConnected) return;
+  const g = opGeo(o, S.oview); if (!g) return; const L = Math.max(0, r3(g.a1 - g.a0));
+  const r = k === 'w' ? lenCheck(el.value, '', .3, Math.max(.3, L)) : lenCheck(el.value, '', 0, Math.max(0, r3(L - g.w)));
+  // valeur incomplète ou impossible : les mesures enregistrées
+  const n = opGeo(r.txt ? o : k === 'w' ? tailler(o, 'w', r.v, g) : setDist(o, g, k === 'dl' ? 'l' : 'r', r.v), S.oview);
+  if (n) for (const [c, v] of [['w', n.w], ['dl', n.dL], ['dr', n.dR]]) { const x = c !== k && E.querySelector(`[data-of="${c}"]`); if (x) x.value = toU(v); }
+}
+E.addEventListener('input', (e) => suivre(e.target));
+E.addEventListener('change', (e) => { const el = e.target; if (el.dataset?.of) setTimeout(() => suivre(el), 0); }); // valeur refusée : les autres reviennent aussi
 brancher(E); brancherCote(E);
 addEventListener('resize', () => placer());
 // la barre d'après tracé vient ou s'en va : elle donne les mesures à la place du menu, qui s'en écarte

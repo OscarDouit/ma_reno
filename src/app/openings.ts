@@ -125,6 +125,9 @@ export function placeOpen(p){const kind=S.tool==='door'?S.lastDoor:S.lastWin,K=O
 export function addOpen(nw){const kind=nw.kind,K=OK[kind],id=uid('o');S.selO=id;S.sel=null;S.v={k:'open',id};
  const ph=newPh(),wn=ph==='neuf'&&openWarn({lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y});
  commit(K.n+' ajoutée'+(wn?' · mur porteur : prévoir l\'IPN sur la porte et sa poche':''),()=>put('openings',{id,lvl:S.lvl,kind,dir:nw.dir,x:nw.x,y:nw.y,w:nw.w,h:K.h,sill:K.s,hinge:0,side:nw.side,ph,notes:''}))}
+/** Ouverture à sa nouvelle largeur, hauteur ou allège ; plus large, elle glisse le long du mur pour y tenir (g : opGeo). */
+export function tailler(o,k,v,g){const q={...o,[k]:v};if(k!=='w'||!g||v<=g.w)return q;
+ const c=r3(Math.min(g.a1-v/2,Math.max(g.a0+v/2,g.c)));return o.dir==='h'?{...q,x:c}:{...q,y:c}}
 // place d'une ouverture entre les murs voisins, mesurée côté pièce, ou de chaque côté d'un mur tracé seul
 export function opGeo(o,rid){const rs=roomsOf(o.lvl).filter(r=>r.type!=='exterieur'&&onWall(o,r));
  const h=o.dir==='h',side=o.side||1;
