@@ -263,7 +263,7 @@ function croquis(d, x, lid) {
   });
 }
 /** La question ne vaut plus dès que le plan ou la cote change. */
-const etat = d => JSON.stringify([d, roomsOf(S.lvl).map(r => [r.id, r.x, r.y, r.w, r.d, r.poly]), wallsOf(S.lvl).map(w => [w.id, w.a, w.b, w.t, w.cal]), C.levels[S.lvl]?.ext, C.levels[S.lvl]?.int]);
+export const etat = d => JSON.stringify([d, roomsOf(S.lvl).map(r => [r.id, r.x, r.y, r.w, r.d, r.poly]), wallsOf(S.lvl).map(w => [w.id, w.a, w.b, w.t, w.cal]), C.levels[S.lvl]?.ext, C.levels[S.lvl]?.int]);
 /** Vrai tant qu'une question est posée : le menu ne montre qu'elle. */
 export const questionCote = d => !!Q && Q.id === d.id;
 /** Contenu du menu pour une cote choisie. */
