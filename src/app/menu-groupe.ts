@@ -1,11 +1,11 @@
 // @ts-nocheck
 /* Réglages communs à plusieurs éléments choisis, dans le menu flottant du plan (voir menu-plan.ts). La liste des éléments reste dans le volet. */
 import { C, S, esc, toU, unit, ust } from './state';
-import { OCOL, OGLZ, OK, OMAT, OSHUT } from './openings';
+import { OCOL, OGLZ, OMAT, OSHUT } from './openings';
 import { PH_O, PH_R, PH_S, PH_W, isStr, opPh, pillL, sPh, wPh } from './phase';
 import { TYPES } from './ref';
 import { WT } from './walls';
-import { KN, coll, multi, mursChoisis } from './select';
+import { KN, aReglage, coll, multi, mursChoisis } from './select';
 import { mursPiece } from './menu-plan';
 import { logo, tuile } from './logos';
 import { blocSens } from './sens-mur';
@@ -15,13 +15,14 @@ const same = (L, f) => { const v = new Set(L.map(f)); return v.size === 1 ? [...
 const P = (lab, key, opts, cur) => pillL(lab, 'fset', [...(cur === '*' ? [['ms:' + key + ':*', 'Différents']] : []), ...opts.map(([v, n, h]) => ['ms:' + key + ':' + v, n, h])], 'ms:' + key + ':' + cur);
 const num = (lab, key, L, f) => { const v = same(L, f); return `<label>${lab}<span class="uin"><input class="f" type="number" step="${ust()}" inputmode="decimal" data-ms="${key}" value="${v === '*' ? '' : toU(v)}" placeholder="${v === '*' ? 'Différentes' : ''}"><i>${unit()}</i></span></label>` };
 function secOpen(L) {
-  const glass = L.some(o => (OK[o.kind] || {}).glass), ext = L.some(o => (OK[o.kind] || {}).ext), sh = L.some(o => ['battants', 'persiennes', 'roulants'].includes(o.shut));
+  // un réglage se lit et s'applique sur les seules ouvertures qui l'ont (pas de vitrage sur une porte)
+  const p = (lab, f, opts, val = o => o[f] || '') => { const Q = L.filter(o => aReglage(o, f)); return Q.length ? P(lab, 'openings.' + f, opts, same(Q, val)) : '' }, al = L.filter(o => aReglage(o, 'sill'));
   const cols = OCOL.map(([c, n, h]) => [c, n + (/^\d/.test(c) ? ' · RAL ' + c : ''), h]);
-  return `<div class="fm-p">${P('État', 'openings.ph', Object.entries(PH_O), same(L, o => opPh(o)))}${P('Menuiserie', 'openings.mat', Object.entries(OMAT), same(L, o => o.mat || ''))}
-  ${glass ? P('Vitrage', 'openings.glz', Object.entries(OGLZ), same(L, o => o.glz || '')) : ''}${ext ? P('Volets', 'openings.shut', Object.entries(OSHUT), same(L, o => o.shut || '')) : ''}
-  ${P('Teinte', 'openings.col', [['', 'Selon le matériau'], ...cols], same(L, o => o.col || ''))}${sh ? P('Teinte des volets', 'openings.colV', [['', 'Comme la menuiserie'], ...cols], same(L, o => o.colV || '')) : ''}
-  ${glass ? P('Petits bois', 'openings.pb', [['0', 'Aucun'], ['1', '1 traverse'], ['2', '2 traverses'], ['3', '3 traverses']], same(L, o => String(+o.pb || 0))) : ''}</div>
-  <div class="fg fm-f">${num('Largeur', 'openings.w', L, o => +o.w || .8)}${num('Hauteur', 'openings.h', L, o => +o.h || 2)}${glass ? num('Allège', 'openings.sill', L, o => +o.sill || 0) : ''}</div>`;
+  return `<div class="fm-p">${P('État', 'openings.ph', Object.entries(PH_O), same(L, o => opPh(o)))}${p('Menuiserie', 'mat', Object.entries(OMAT))}
+  ${p('Vitrage', 'glz', Object.entries(OGLZ))}${p('Volets', 'shut', Object.entries(OSHUT))}
+  ${p('Teinte', 'col', [['', 'Selon le matériau'], ...cols])}${p('Teinte des volets', 'colV', [['', 'Comme la menuiserie'], ...cols])}
+  ${p('Petits bois', 'pb', [['0', 'Aucun'], ['1', '1 traverse'], ['2', '2 traverses'], ['3', '3 traverses']], o => String(+o.pb || 0))}</div>
+  <div class="fg fm-f">${num('Largeur', 'openings.w', L, o => +o.w || .8)}${num('Hauteur', 'openings.h', L, o => +o.h || 2)}${al.length ? num('Allège', 'openings.sill', al, o => +o.sill || 0) : ''}</div>`;
 }
 const secItem = L => { const st = L.filter(isStr); return st.length ? `<div class="fm-p">${P('État', 'items.ph', Object.entries(PH_S), same(st, s => sPh(s)))}</div>` : '' };
 const lignes = (li, key, L, cur) => L.map(([k, n, d]) => li(`data-fset="ms:${key}:${k}"`, d, esc(n), cur === k)).join('');
