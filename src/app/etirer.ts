@@ -1,0 +1,248 @@
+// @ts-nocheck
+/* Taper la valeur d'une cote posée (demande d'Oscar, 25 décembre) : l'espace mesuré prend cette valeur, le reste du plan ne bouge pas.
+   Le mur touché par un bout de la cote se déplace, les murs qui le rejoignent s'allongent ou se raccourcissent. L'espace peut être une pièce ou
+   seulement quelques murs tracés. Chaque côté est essayé sur une copie : s'il change une autre cote intérieure, rien n'est fait sans le demander.
+   Chargé avec le menu du plan. */
+import { $, C, S, esc, inRoom, isPoly, mm, r3, roomsOf, rpts, toU, uid, unit, ust } from './state';
+import { commit, put, toast } from './save';
+import { netArea, netDims, netPts, wallModel } from './thick';
+import { inPoly, sides, simplify } from './geom';
+import { corps, moveSide, wallUnder, wallsOf } from './walls';
+import { overlaps } from './overlap';
+import { pushNet } from './push';
+import { annotAt, dimGeo, dimsOf } from './guides';
+import { avec } from './releve-placer';
+import { askLen } from './saisie';
+import { focusPlan, pt, pu } from './plan';
+import { logo } from './logos';
+import { prendreOutil } from './tools';
+import { V } from './vars';
+
+const COLS = ['rooms', 'walls', 'openings', 'items', 'elec', 'plomb', 'levels'], T = .02;
+const dot = (p, q) => p[0] * q[0] + p[1] * q[1], sub = (p, q) => [p[0] - q[0], p[1] - q[1]], plus = (p, d, k = 1) => [r3(p[0] + d[0] * k), r3(p[1] + d[1] * k)];
+const al = (c, p) => dot(sub(p, c.A), c.v), ac = (c, p) => dot(sub(p, c.A), c.n);
+const long = w => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]), sens = w => { const l = long(w) || 1; return [(w.b[0] - w.a[0]) / l, (w.b[1] - w.a[1]) / l] };
+export const coteDe = (lid, id) => dimsOf(lid).find(d => d.id === id);
+/** Nom du mur au bout de la cote, tel qu'on le voit à l'écran. */
+const nomMur = o => Math.abs(o[0]) > Math.abs(o[1]) ? o[0] > 0 ? 'de droite' : 'de gauche' : o[1] > 0 ? 'du bas' : 'du haut';
+const FLECHE = { 'de droite': 'droite', 'de gauche': 'gauche', 'du bas': 'bas', 'du haut': 'haut' };
+
+/** Le mur touché par un bout de la cote : { c : sa bande, o : vers l'extérieur de l'espace mesuré, f : la face touchée }, ou null. */
+function bout(d, e, lid) {
+  const g = dimGeo(d), o = e === 'b' ? g.u : g.u.map(x => -x), s = Math.sign(+d.o || 0), P = [s * .03, -s * .03, 0].map(k => [d[e][0] + g.n[0] * k, d[e][1] + g.n[1] * k]);
+  for (const p of P) {
+    let best = null;
+    for (const c of corps(lid)) {
+      if (Math.abs(dot(c.n, o)) < .999) continue; const x = al(c, p), y = ac(c, p); if (x < c.x0 - .001 || x > c.x1 + .001 || y < c.lo - .006 || y > c.hi + .006) continue;
+      for (const f of ['lo', 'hi', 'mi']) { const k = Math.abs(y - (f === 'mi' ? (c.lo + c.hi) / 2 : c[f])); if (!best || k < best.k - 1e-4) best = { c, o, p, f, k } }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+/** La pièce mesurée : celle qui se trouve juste derrière les deux murs, sinon null. */
+function mesuree(d, lid) {
+  const g = dimGeo(d), R = ['a', 'b'].map(e => {
+    const B = bout(d, e, lid), s = Math.sign(+d.o || 0) * .03, k = B ? Math.max(...[B.c.lo, B.c.hi].map(y => dot(sub([B.c.A[0] + B.c.n[0] * y, B.c.A[1] + B.c.n[1] * y], d[e]), B.o) * -1), 0) + .03 : .03, z = e === 'a' ? k : -k;
+    const p = [d[e][0] + g.u[0] * z + g.n[0] * s, d[e][1] + g.u[1] * z + g.n[1] * s]; return roomsOf(lid).filter(r => r.type !== 'exterieur' && inPoly(netPts(r), p[0], p[1])).sort((q, r) => netArea(q) - netArea(r))[0];
+  });
+  return R[0] && R[0] === R[1] ? R[0] : null;
+}
+const parallele = (c, w) => Math.abs(dot(sens(w), c.n)) < .01;
+
+/** Le mur au bout e de la cote recule de k (vers l'extérieur de l'espace si k > 0). Rend ce qui change, ou { err }. Rien n'est écrit. */
+function deplacer(d, e, k, lid) {
+  const B = bout(d, e, lid); if (!B) return { err: 'Ce bout de la cote ne touche pas de mur.' };
+  const { c, o } = B, D = o.map(x => x * k), up = k > 0, r = mesuree(d, lid), M = wallModel(lid), Z = corps(lid), x0 = al(c, B.p), out = Object.fromEntries(COLS.map(q => [q, []]));
+  let t0, t1, base = 0, res = null; // étendue du mur qui bouge, le long de la bande c ; base : sa ligne
+  if (c.w) {
+    // mur tracé seul : d'un mur qui le rejoint du côté de l'espace mesuré au suivant ; ce qui continue plus loin borde un autre espace
+    const X = Z.filter(z => z !== c && Math.abs(dot(z.v, c.v)) < .7).flatMap(z => {
+      const E = [z.x0, z.x1].map(x => [z.A[0] + z.v[0] * x, z.A[1] + z.v[1] * x]), y = E.map(p => ac(c, p)), s = Math.sign(-dot(o, c.n)), bord = s > 0 ? c.hi : c.lo;
+      if (Math.max(...y.map(v => (v - bord) * s)) < .05 || Math.min(...y.map(v => (v - bord) * s)) > T) return []; // il part du côté mesuré et touche le mur
+      return [{ z, t: al(c, z.A) + (0 - ac(c, z.A)) * dot(z.v, c.v) / (dot(z.v, c.n) || 1), m: z.t }];
+    });
+    const L = wallsOf(lid).filter(w => parallele(c, w) && Math.abs(ac(c, w.a)) < T && !M.couv.has(w.id)).map(w => [al(c, w.a), al(c, w.b)].sort((p, q) => p - q));
+    const loin = s => {
+      const lim = X.map(q => q.t).filter(t => (t - x0) * s > .02).sort((p, q) => (p - q) * s)[0]; let fin = s > 0 ? c.x1 : c.x0, w = L.find(q => x0 > q[0] - c.t - T && x0 < q[1] + c.t + T); if (w) fin = w[s > 0 ? 1 : 0];
+      for (let n = 0; n < 99; n++) { const q = L.find(q => (q[s > 0 ? 1 : 0] - fin) * s > T && Math.abs(q[s > 0 ? 0 : 1] - fin) < T); if (!q || lim != null && (lim - fin) * s < T) break; fin = q[s > 0 ? 1 : 0] }
+      return lim != null && (fin - lim) * s > 0 ? lim : fin;
+    };
+    t0 = loin(-1); t1 = loin(1);
+  } else {
+    // côté d'une pièce : celui de la pièce mesurée, sinon celui de la pièce à qui est ce mur
+    const q = r || C.rooms[c.f ? c.f.rid : c.i.rid]; if (!q) return { err: 'Ce mur ne peut pas se déplacer.' };
+    const F = sides(simplify(rpts(q))).filter(s => Math.abs(dot(sens(s), c.n)) < .01).filter(s => { const y = ac(c, s.a), x = [al(c, s.a), al(c, s.b)]; return y > c.lo - .01 - c.t && y < c.hi + .01 + c.t && x0 > Math.min(...x) - c.t && x0 < Math.max(...x) + c.t })
+      .sort((s, z) => Math.abs(ac(c, s.a) - ac(c, B.p)) - Math.abs(ac(c, z.a) - ac(c, B.p)))[0]; if (!F) return { err: 'Ce mur ne peut pas se déplacer.' };
+    const v = { lvl: lid, a: F.a, b: F.b }, w = sens(v), n = [-w[1], w[0]]; res = moveSide(v, k * dot(o, n)); if (res.err) return res;
+    [t0, t1] = [al(c, F.a), al(c, F.b)].sort((p, q2) => p - q2); base = ac(c, F.a);
+    for (const y of ['rooms', 'openings', 'items']) out[y].push(...res[y]);
+  }
+  const W = new Map(), at = t => [c.A[0] + c.v[0] * t + c.n[0] * base, c.A[1] + c.v[1] * t + c.n[1] * base], dansE = t => t > t0 - T && t < t1 + T;
+  // les murs tracés sur cette ligne : le morceau concerné se déplace, le reste demeure
+  const ligne = wallsOf(lid).filter(w => parallele(c, w) && Math.abs(ac(c, w.a) - base) < T && Math.max(al(c, w.a), al(c, w.b)) > t0 + T && Math.min(al(c, w.a), al(c, w.b)) < t1 - T), bouges = new Set(ligne.map(w => w.id));
+  for (const w of ligne) {
+    const inv = al(c, w.a) > al(c, w.b), [p, q] = inv ? [al(c, w.b), al(c, w.a)] : [al(c, w.a), al(c, w.b)], marge = c.t + T, i0 = p < t0 - marge ? t0 : p, i1 = q > t1 + marge ? t1 : q;
+    const fait = (x, y, bouge) => { let a = x === p ? inv ? w.b : w.a : at(x).map(r3), b = y === q ? inv ? w.a : w.b : at(y).map(r3); if (bouge) { a = plus(a, D); b = plus(b, D) } return inv ? { a: b, b: a } : { a, b } };
+    const Mx = [[p, i0, 0], [i0, i1, 1], [i1, q, 0]].filter(([x, y]) => y - x > .005), gros = Mx.reduce((x, y) => y[1] - y[0] > x[1] - x[0] ? y : x);
+    for (const m of Mx) { const id = m === gros ? w.id : uid('w'); W.set(id, { ...w, id, ...fait(...m) }) }
+  }
+  // le mur continue-t-il, à sa place, au-delà d'un bout ?
+  const suite = s => { const t = s > 0 ? t1 : t0; return Z.some(z => Math.abs(dot(z.v, c.n)) < .01 && Math.abs(ac(c, z.A) + dot(z.n, c.n) * (z.lo + z.hi) / 2 - (c.lo + c.hi) / 2) < c.t && [z.x0, z.x1].some(x => (al(c, plus(z.A, z.v, x)) - t) * s > c.t + .1) && [z.x0, z.x1].some(x => (al(c, plus(z.A, z.v, x)) - t) * s < c.t + .1)) };
+  const reste = { [-1]: suite(-1), 1: suite(1) }, tient = { [-1]: false, 1: false };
+  // les murs qui le rejoignent s'allongent ou se raccourcissent
+  for (const z of Z) if (Math.abs(dot(z.v, c.v)) < .7) for (const s of [-1, 1]) if (Math.abs(al(c, z.A) + (base - ac(c, z.A)) * dot(z.v, c.v) / (dot(z.v, c.n) || 1) - (s > 0 ? t1 : t0)) < z.t + T) { const y = [z.x0, z.x1].map(x => ac(c, plus(z.A, z.v, x))); if (Math.min(...y) < c.hi + T && Math.max(...y) > c.lo - T) tient[s] = true }
+  for (const w of wallsOf(lid)) {
+    if (bouges.has(w.id)) continue; const v = sens(w), ep = +w.t || .07; if (Math.abs(dot(v, o)) < .3) continue; let n = null;
+    for (const q of ['a', 'b']) {
+      const p = w[q], t = al(c, p), y = ac(c, p); if (y < c.lo - T || y > c.hi + T || t < t0 - ep - T || t > t1 + ep + T) continue;
+      const bord = Math.abs(t - t0) < ep + T ? -1 : Math.abs(t - t1) < ep + T ? 1 : 0, z = q === 'a' ? 'b' : 'a', dev = plus(p, v, k / dot(v, o)), l0 = long(w), l1 = dot(sub(dev, w[z]), sub(p, w[z])) / (l0 || 1);
+      if (bord && reste[bord] && l1 < l0) continue; // il tient encore le mur qui reste
+      if (l1 < .05) return { err: 'Pas assez de place : un mur qui rejoint celui-ci disparaîtrait.' };
+      n = { ...(n || w), [q]: dev };
+    }
+    if (n) W.set(w.id, n);
+  }
+  // un mur contre lequel il s'appuie doit aller jusqu'à sa nouvelle place
+  for (const x of ligne) { const n = W.get(x.id); if (!n) continue; for (const q of ['a', 'b']) for (const z of Z) {
+    if (!z.w || W.has(z.w.id) || Math.abs(dot(z.v, o)) < .3) continue; const p = x[q], y = ac(z, p), t = al(z, p); if (y < z.lo - T || y > z.hi + T || t < z.x0 - T || t > z.x1 + T || !dansE(al(c, p))) continue;
+    const l = long(z.w), t2 = al(z, plus(p, D)); if (t2 > l) W.set(z.w.id, { ...z.w, b: plus(z.A, z.v, t2) }); else if (t2 < 0) W.set(z.w.id, { ...z.w, a: plus(z.A, z.v, t2) });
+  } }
+  // le mur continue sans mur en travers : un retour ferme le décroché
+  for (const s of [-1, 1]) if (reste[s] && !tient[s] && ligne.length) {
+    const m = ligne[0], a = at(s > 0 ? t1 : t0).map(r3), b = plus(a, D), v = sens({ a, b }), vers = up ? s : -s;
+    W.set('+' + s, { ...m, id: uid('w'), a, b, cal: Math.sign(dot([-v[1], v[0]], c.v)) * vers || 1 });
+  }
+  out.walls = [...W.values()];
+  // ce qui est posé sur le mur le suit
+  for (const x of Object.values(C.openings)) {
+    if (x.lvl !== lid) continue; const p = [x.x, x.y], t = al(c, p), l = (+x.w || .8) / 2, w = wallUnder(x);
+    if (w && bouges.has(w.id) && t > t0 && t < t1) { if (t - l < t0 - .01 || t + l > t1 + .01) return { err: 'Une porte ou une fenêtre est à cheval sur la limite de cet espace : déplacez-la d\'abord.' }; if (!out.openings.some(y => y.id === x.id)) { const q = plus(p, D); out.openings.push({ ...x, x: q[0], y: q[1] }) } }
+    else if (w && W.has(w.id) && !bouges.has(w.id)) { const n = W.get(w.id), v = sens(n), q = dot(sub(p, n.a), v); if (q - l < -.01 || q + l > long(n) + .01) return { err: 'Pas assez de place : une porte ou une fenêtre ne tiendrait plus dans son mur.' } }
+  }
+  for (const y of ['elec', 'plomb']) for (const x of Object.values(C[y] || {})) if (x.lvl === lid && x.x != null) { const p = [x.x, x.y], t = al(c, p), z = ac(c, p); if (t > t0 && t < t1 && z > c.lo - .15 && z < c.hi + .15) { const q = plus(p, D); out[y].push({ ...x, x: q[0], y: q[1] }) } }
+  // rien ne doit se trouver sur son chemin
+  const su = Math.sign(dot(c.n, o)) * (up ? 1 : -1), face = su > 0 ? c.hi : c.lo, touches = new Set(out.rooms.map(q => q.id));
+  for (let f = .06; f < Math.abs(k); f += .05) for (let j = 1; j < 12; j++) {
+    const t = t0 + (t1 - t0) * j / 12, p = [c.A[0] + c.v[0] * t + c.n[0] * (face + su * f), c.A[1] + c.v[1] * t + c.n[1] * (face + su * f)];
+    const q = roomsOf(lid).find(x => x.type !== 'exterieur' && !x.okOver && !touches.has(x.id) && x !== r && inPoly(netPts(x), p[0], p[1])); if (q) return { err: `Pas assez de place : « ${q.n} » est sur le chemin du mur ${nomMur(o)}.` };
+    if (Z.some(z => z !== c && !(z.w && bouges.has(z.w.id)) && !(z.f?.w && bouges.has(z.f.w.id)) && Math.abs(dot(z.v, c.n)) < .1 && inPoly(z.q, p[0], p[1]))) return { err: `Pas assez de place : un autre mur est sur le chemin du mur ${nomMur(o)}.` };
+  }
+  // les cotes posées dont un bout touche ce mur
+  const L = C.levels[lid], dims = dimsOf(lid).map(x => { const f = p => { const t = al(c, p), y = ac(c, p); return y > c.lo - .006 && y < c.hi + .006 && t > t0 - c.t - .006 && t < t1 + c.t + .006 ? plus(p, D) : p }; return x.id === d.id ? { ...x, [e]: plus(d[e], D) } : { ...x, a: f(x.a), b: f(x.b) } });
+  out.levels = [{ ...L, dims, ...(res?.shell ? { shell: res.shell } : {}) }];
+  return out;
+}
+
+const releve = lid => new Map(roomsOf(lid).filter(r => r.type !== 'exterieur').map(r => [r.id, { ...netDims(r), s: netArea(r), o: r.okOver ? 0 : overlaps(r).length, n: r.n }]));
+/** Cotes intérieures qui changeraient, en dehors de celle qu'on tape : [{ n : pièce, k, de, a }]. */
+function autres(lid, m0, r, axe) {
+  const out = [], m1 = releve(lid);
+  for (const [id, a] of m0) {
+    const b = m1.get(id); if (!b) { out.push({ n: a.n, k: 's' }); continue } if (b.o > a.o) return null; let vu = r && r.id === id;
+    for (const k of ['w', 'd']) if (!(vu && k === axe) && Math.abs(a[k] - b[k]) > .0031) { out.push({ n: a.n, k, de: a[k], a: b[k] }); vu = true }
+    if (!vu && Math.abs(a.s - b.s) > .03) out.push({ n: a.n, k: 's' });
+  }
+  return out;
+}
+/** Où est maintenant la face touchée par le bout e, par rapport à `p` (en mètres vers l'extérieur) ; null si elle a disparu. */
+function ecartFace(p, o, f, lid) {
+  let best = null;
+  for (const c of corps(lid)) if (Math.abs(dot(c.n, o)) > .999 && al(c, p) > c.x0 - .04 && al(c, p) < c.x1 + .04) for (const y of f === 'mi' ? [(c.lo + c.hi) / 2] : [c.lo, c.hi]) { const k = (y - ac(c, p)) * Math.sign(dot(c.n, o)); if (best == null || Math.abs(k) < Math.abs(best)) best = k }
+  return best;
+}
+/** La cote d vaut maintenant v, le mur du bout e bouge : { P, autres, o, k } ou { err }. */
+export function essai(d, e, v, lid = S.lvl) {
+  const g = dimGeo(d), B = bout(d, e, lid), z = e === 'a' ? 'b' : 'a', F = bout(d, z, lid); if (!B) return { err: 'Ce bout de la cote ne touche pas de mur.' };
+  const r = mesuree(d, lid), axe = Math.abs(g.u[0]) > .7 ? 'w' : 'd', m0 = releve(lid), k0 = v - g.L; let k = k0, P;
+  for (let n = 0; n < 4; n++) {
+    P = deplacer(d, e, k, lid); if (P.err) return { err: P.err, o: B.o };
+    const p = [B.p[0] + B.o[0] * k0, B.p[1] + B.o[1] * k0], x = avec(P, () => wallModel(lid).failed ? null : ecartFace(p, B.o, B.f, lid)); if (x == null || Math.abs(x) > .7) return { err: 'Ce mur ne peut pas se déplacer autant.', o: B.o };
+    if (Math.abs(x) < .0015) { k = null; break } k -= x;
+  }
+  if (k !== null) return { err: 'Ce mur ne peut pas se déplacer autant.', o: B.o };
+  P.levels[0] = { ...P.levels[0], dims: P.levels[0].dims.map(x => x.id === d.id ? { ...x, [e]: plus(d[e], B.o, k0) } : x) };
+  const A = avec(P, () => { if (F) { const x = ecartFace(F.p, F.o, F.f, lid); if (x == null || Math.abs(x) > .003) return null } return autres(lid, m0, r, axe) });
+  return A ? { P, autres: A, o: B.o, k: k0, e, poids: P.rooms.length * 10 + P.walls.length } : { err: `Pas assez de place du côté du mur ${nomMur(B.o)}.`, o: B.o };
+}
+/** Toute la suite de la maison se décale, aucune cote intérieure ne change : { P, n } ou null. Seulement quand la cote mesure une pièce d'un mur à l'autre. */
+function decalage(d, v, lid) {
+  const g = dimGeo(d), r = mesuree(d, lid), axe = Math.abs(g.u[0]) > .999 ? 'w' : Math.abs(g.u[1]) > .999 ? 'd' : null; if (!r || !axe || isPoly(r) || Math.abs(netDims(r)[axe] - g.L) > .004) return null;
+  const Q = pushNet(r, axe, v); if (Q.bad || !Q.moved?.length || Q.apart.length) return null;
+  const i = axe === 'w' ? 0 : 1, e = d.b[i] > d.a[i] ? 'b' : 'a', D = i ? [0, v - g.L] : [v - g.L, 0], ids = new Set(Q.moved.map(q => q.id));
+  const suit = p => { const q = Object.values(C.rooms).filter(x => x.lvl === lid && inRoom(x, p[0], p[1], .02)); return q.length && q.every(x => ids.has(x.id)) };
+  const dims = dimsOf(lid).map(x => x.id === d.id ? { ...x, [e]: plus(d[e], D) } : suit(x.a) && suit(x.b) ? { ...x, a: plus(x.a, D), b: plus(x.b, D) } : x);
+  const P = { ...Object.fromEntries(COLS.map(k => [k, Q[k] || []])), rooms: [...new Map([Q.r1, ...Q.rooms].map(x => [x.id, x])).values()], levels: [{ ...C.levels[lid], dims, ...(Q.shell ? { shell: Q.shell } : {}) }] }, m0 = releve(lid);
+  const A = avec(P, () => autres(lid, m0, r, axe)); return A && !A.length ? { P, moved: Q.moved, o: i ? [0, 1] : [1, 0] } : null;
+}
+
+const garde = {}; // mur préféré pour une cote
+const ordre = d => { const i = Math.abs(d.b[0] - d.a[0]) > Math.abs(d.b[1] - d.a[1]) ? 0 : 1; return d.b[i] >= d.a[i] ? ['b', 'a'] : ['a', 'b'] };
+/** Ce qui se passerait à la valeur v : { fait } si un côté convient, { choix } s'il faut demander, { err } sinon. */
+export function etirer(d, v, lid = S.lvl, pref = garde[d.id]) {
+  const E = ordre(d).map(e => essai(d, e, v, lid)), ok = E.filter(x => x.P && !x.autres.length).sort((x, y) => x.poids - y.poids), voulu = pref && ok.find(x => x.e === pref);
+  if (voulu || !pref && ok.length) return { fait: voulu || ok[0] };
+  const reste = E.filter(x => x.P); if (pref) reste.sort((x, y) => (y.e === pref) - (x.e === pref));
+  const s = decalage(d, v, lid); if (reste.length || s) return { choix: [...(s ? [{ ...s, suite: 1 }] : []), ...reste] };
+  return { err: E.find(x => x.o)?.err || E[0].err };
+}
+
+// ------------------------------------------------------------------ menu
+let Q = null, vu = null; // question en cours ; murs qui peuvent bouger, relus une fois par dessin
+function murs(d) {
+  if (vu && vu.d === V.drawn && vu.id === d.id && vu.pref === garde[d.id]) return vu;
+  const L = ordre(d).filter(e => bout(d, e, S.lvl)).reverse(); let on = garde[d.id] || null;
+  if (!on && L.length) { const x = etirer(d, dimGeo(d).L + .1); on = x.fait ? x.fait.e : null }
+  return vu = { d: V.drawn, id: d.id, pref: garde[d.id], L, on };
+}
+const LIB = { w: 'largeur', d: 'profondeur' };
+function phrase(x) {
+  if (x.suite) { const n = x.moved.length; return [`Décaler ce qui est ${x.o[0] ? 'à droite' : 'en dessous'}`, `${n > 1 ? n + ' pièces se déplacent' : `« ${esc(x.moved[0].n)} » se déplace`}, ${n > 1 ? 'leurs' : 'ses'} cotes ne changent pas`] }
+  const A = x.autres.slice(0, 2).map(q => q.k === 's' ? `« ${esc(q.n)} » change de forme` : `« ${esc(q.n)} » : ${LIB[q.k]} de ${mm(q.de)} à ${mm(q.a)}`).join(', ');
+  return [`Bouger le mur ${nomMur(x.o)}`, (A || 'Aucune autre cote ne change') + (x.autres.length > 2 ? `, et ${x.autres.length - 2} de plus` : '')];
+}
+/** Contenu du menu pour une cote choisie. */
+export function blocCote(d, { li, ligne, note, groupe }) {
+  if (Q && (Q.id !== d.id || Q.d !== V.drawn)) Q = null;
+  const M = murs(d), g = dimGeo(d); if (!M.L.length) return note('Cette cote ne touche aucun mur à angle droit : sa valeur ne se change pas.');
+  const h = ligne(logo('cote'), 'Longueur', `type="number" inputmode="decimal" step="${ust()}" min="${toU(.05)}" data-clen value="${toU(r3(g.L))}" aria-label="Longueur de la cote"`, 'Tapez la longueur voulue, puis Entrée : le mur se déplace');
+  if (Q) return h + `<div class="fm-ec" role="group" aria-label="Mur à déplacer"><b>Pour passer à ${mm(Q.v)}</b>${note('Aucun mur ne peut bouger sans toucher au reste.')}` + Q.L.map((x, i) => { const [a, b] = phrase(x); return li(`data-cchoix="${i}"`, logo(FLECHE[nomMur(x.o)]), `<b>${a}</b><small>${b}</small>`) }).join('') + li('data-cchoix="non"', logo('effacer'), '<b>Ne rien changer</b>') + '</div>';
+  return h + (M.L.length > 1 ? groupe('Le mur qui bouge', M.L.map(e => { const n = nomMur(e === 'b' ? g.u : g.u.map(x => -x)); return li(`data-cmur="${e}"`, logo(FLECHE[n]), `Celui ${n}`, M.on === e) }).join('')) : '');
+}
+function ecrire(d, x, v) {
+  Q = null; const n = mm(Math.abs(v - dimGeo(d).L));
+  const dit = x.suite ? phrase(x)[1].replace(/<[^>]+>/g, '') : `le mur ${nomMur(x.o)} a bougé de ${n}${x.autres.length ? '' : ', les autres cotes ne changent pas'}`;
+  commit(`Cote à ${mm(v)} · ${dit}`, () => { for (const k of COLS) for (const o of x.P[k]) put(k, o) }, { label: 'Cote modifiée' });
+}
+function taper(d, v) {
+  if (Math.abs(v - dimGeo(d).L) < .0005) { Q = null; return }
+  const x = etirer(d, v); if (x.fait) { ecrire(d, x.fait, v); return }
+  if (x.err) { toast(x.err, false); Q = null } else { if (S.tool !== 'select') prendreOutil('select'); Q = { id: d.id, v, L: x.choix, d: V.drawn } } // on répond avant de poser une autre cote
+  redire();
+}
+const redire = () => import('./menu-plan').then(m => m.dessiner(true));
+const choisie = () => S.v.k === 'annot' && S.v.g === 'd' && !S.ro && S.mode === 'plan' && !V.ct && coteDe(S.v.lvl, S.v.id);
+/** Ouvre le champ de la cote choisie, avec le premier chiffre tapé s'il y en a un. */
+function ouvrir(c = '') {
+  $('#fmenu.plie [data-fmmin]')?.click(); const i = $('#fmenu [data-clen]'); if (!i) return false;
+  i.focus(); if (c) i.value = c; else i.select(); return true;
+}
+export function brancherCote(E) {
+  E.addEventListener('change', e => { if (e.target.dataset?.clen === undefined) return; e.stopPropagation(); const d = choisie(), v = d && askLen(e.target, 'Longueur', .05, 100); if (d && v !== null) taper(d, v) });
+  E.addEventListener('keydown', e => {
+    if (e.target.dataset?.clen === undefined || e.key !== 'Enter' && e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation();
+    if (e.key === 'Escape') { e.target.value = e.target.defaultValue; focusPlan(); return }
+    e.target.blur(); if (!document.getElementById('ferr') && !Q) focusPlan();
+  });
+  E.addEventListener('click', e => {
+    const b = e.target.closest('[data-cchoix],[data-cmur]'), d = b && choisie(); if (!d) return;
+    if (b.dataset.cmur) { garde[d.id] = b.dataset.cmur; Q = null; redire(); return }
+    const x = Q?.L[b.dataset.cchoix], v = Q?.v; Q = null; if (x) ecrire(d, x, v); else redire(); if (e.detail) focusPlan();
+  });
+  // cote choisie : un chiffre tapé, ou un second clic sur elle, ouvre sa valeur
+  document.addEventListener('keydown', e => { if (/^[0-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.matches('input,select,textarea') && choisie() && ouvrir(e.key)) { e.preventDefault(); e.stopPropagation() } }, true);
+  let avant = null; const P = $('#plan');
+  P.addEventListener('pointerdown', e => { const d = choisie(); avant = d && { id: d.id, x: e.clientX, y: e.clientY } }, true);
+  // au relâchement : le plan s'est redessiné entre-temps, un « click » n'arriverait pas toujours
+  P.addEventListener('pointerup', e => { const d = choisie(), v = avant; avant = null; if (d && v && d.id === v.id && !e.button && !e.shiftKey && Math.hypot(e.clientX - v.x, e.clientY - v.y) < 5 && annotAt(S.lvl, pt(e), pu())?.id === d.id) ouvrir() });
+}

@@ -20,6 +20,7 @@ import { CMB, PLAF, hsp, lowH } from './surfaces';
 import { atticH, underRoof } from './roof';
 import { mergeable } from './rooms';
 import { overlaps, snapOut } from './overlap';
+import { blocCote, brancherCote } from './etirer';
 import { champTip, tip } from './gloss';
 import { netDims, netPts, shellOf, thick } from './thick';
 import { emptyLoops, loopNear } from './shell';
@@ -194,7 +195,7 @@ function element(s) {
 }
 function annotation(v) {
   const d = v.g === 'd' && dimsOf(v.lvl).find((x) => x.id === v.id), g = v.g === 'g' && guidesOf(v.lvl).find((x) => x.id === v.id);
-  return d || g ? { t: d ? `Cote de ${mm(dimGeo(d).L)}` : 'Repère', logo: logo(d ? 'cote' : 'metre'), h: S.ro ? note('Lecture seule') : suppr('data-annotdel', `Supprimer ${d ? 'cette cote' : 'ce repère'}`) } : null;
+  return d || g ? { t: d ? `Cote de ${mm(dimGeo(d).L)}` : 'Repère', logo: logo(d ? 'cote' : 'metre'), h: S.ro ? note('Lecture seule') : (d ? blocCote(d, { li, ligne, note, groupe }) : '') + suppr('data-annotdel', `Supprimer ${d ? 'cette cote' : 'ce repère'}`) } : null;
 }
 
 // ------------------------------------------------------------------ niveau
@@ -367,7 +368,7 @@ E.addEventListener('change', (e) => {
   setWallT(k, v); if (!V.wc) V.whov = null; drawPlan();
 });
 E.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset?.wthk) { e.preventDefault(); e.stopPropagation(); e.target.blur(); if (!document.getElementById('ferr')) focusPlan(); } });
-brancher(E);
+brancher(E); brancherCote(E);
 addEventListener('resize', () => placer());
 // la barre d'après tracé vient ou s'en va : elle donne les mesures à la place du menu, qui s'en écarte
 new MutationObserver((L) => { if (L.some((m) => [...m.addedNodes, ...m.removedNodes].some((n) => n.id === 'rqpop'))) dessiner(); }).observe(document.body, { childList: true });
