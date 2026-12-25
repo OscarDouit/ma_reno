@@ -298,14 +298,14 @@ export function placer(meme = false) {
   const R = chez.getBoundingClientRect(), t = $('#tools'), box = (q) => { const b = t.querySelector(q)?.getBoundingClientRect(); return b && b.width ? b : null; };
   const haut = Math.max(R.top + 12, (box('.tz-top')?.bottom ?? 0) + 10), leg = box('.pleg'), lvl = box('.lvls'), aide = $('#hint').firstElementChild?.getBoundingClientRect(), sol = Math.min(R.bottom - 12, (box('.tz-dock .grp')?.top ?? R.bottom) - 16);
   E.style.maxHeight = '';
-  const W = E.offsetWidth, H = E.offsetHeight, s1 = E.querySelector('.fm-cq + .fm-s');
-  // raccourci, le menu garde au moins son croquis et la section qui suit (« Centrer » reste en vue)
-  const mini = s1 ? Math.max(190, s1.offsetTop + s1.offsetHeight) : 190;
+  const W = E.offsetWidth, H = E.offsetHeight;
   if (posee) { const x = Math.max(4, Math.min(posee[0], R.width - W - 4)), y = Math.max(4, Math.min(posee[1], R.height - 60)); poser(x, y, R.height - y - 8); return; }
   const g = (lvl ? lvl.right : R.left) + 12, d = R.right - 12 - W, zoom = box('.tz-zoom'), dz = (zoom ? zoom.left : R.right) - 10 - W, hl = leg ? Math.max(haut, leg.bottom + 8) : haut;
   const M = $('#plan').getScreenCTM(), pieces = M ? roomsOf(S.lvl).map((r) => { const P = rpts(r), X = P.map((p) => p[0] * M.a + M.e), Y = P.map((p) => p[1] * M.d + M.f); return { left: Math.min(...X), right: Math.max(...X), top: Math.min(...Y), bottom: Math.max(...Y) }; }) : [];
   // un élément choisi : toutes ses rubriques en vue, quitte à passer sur la légende ; un outil en main : on garde la place de dessiner
   const regle = !!cleVue() && S.tool === 'select', coupe = regle ? 1.2 : .35;
+  // raccourci, le menu d'un élément choisi garde au moins son croquis et la section qui suit (« Centrer » reste en vue)
+  const s1 = regle && E.querySelector('.fm-cq + .fm-s'), mini = s1 ? Math.max(190, s1.offsetTop + s1.offsetHeight) : 190;
   const L = { ...(regle && leg ? { hdl: [d, haut] } : {}), hd: [d, hl], hd2: [leg ? leg.left - 10 - W : d, haut], hg: [g, haut], bd: [dz], bg: [g] };
   // plan entier à l'écran : aucune pièce ne doit disparaître ; plan agrandi, c'est l'élément choisi qu'on regarde
   const cache = pieces.every((q) => q.left > R.left && q.right < R.right && q.top > R.top && q.bottom < R.bottom) ? 2e5 : 4e4;
