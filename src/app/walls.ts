@@ -371,23 +371,24 @@ export const wallDefs = u => `<pattern id="hpw" width="${7 * u}" height="${7 * u
 export function wallsSvg(lid, u, ghost) {
   const ws = wallsOf(lid).map(w => !ghost && V.drag && V.drag.ws && V.drag.ws[w.id] ? V.drag.ws[w.id] : w)
     .sort((a, b) => (a.k === 'porteur') - (b.k === 'porteur'));
+  // Même trait de contour que les façades (bodySvg) : 1,2 px, à cheval sur la face du mur.
   // Les murs se rejoignent d'un seul tenant : tous les contours d'abord, les hachures ensuite, par-dessus les contours qu'elles croisent.
   const D = ws.map(w => {
     const t = Math.max(+w.t || WT[w.k]?.t || .07, 2 * u), sh = wallShift(w, undefined, ws), fr = sh || freeShift(w, undefined, ws), dx = fr ? fr[0] : 0, dy = fr ? fr[1] : 0;
     // les bouts : jusqu'à l'angle qu'il forme avec un autre mur ; un bout libre s'arrête net, à la longueur tapée
     const E = wallEnds(w, fr, lid, ws), l = wlen(w) || 1, v = [(w.b[0] - w.a[0]) / l, (w.b[1] - w.a[1]) / l], ln = (f) => { const [p, q] = E.map(f); return `x1="${w.a[0] + dx - v[0] * p}" y1="${w.a[1] + dy - v[1] * p}" x2="${w.b[0] + dx + v[0] * q}" y2="${w.b[1] + dy + v[1] * q}"` };
-    return { w, t, sh, P: w.k === 'porteur', ink: !ghost && phase() === 'projet' && wPh(w) === 'neuf' && show('travaux') ? COL_NEUF : '#16171b', L: ln(e => e.x), LO: ln(e => e.x + 1.2 * u), LH: ln(e => e.touch ? e.x + 2 * u : Math.max(0, e.x - 1.2 * u)) };
+    return { w, t, sh, P: w.k === 'porteur', ink: !ghost && phase() === 'projet' && wPh(w) === 'neuf' && show('travaux') ? COL_NEUF : '#16171b', L: ln(e => e.x), LO: ln(e => e.x + .6 * u), LH: ln(e => Math.min(e.touch ? e.x + 2 * u : Math.max(0, e.x - .6 * u), e.lim - .6 * u)) };
   }), nu = f => `<g pointer-events="none">${f}</g>`;
-  let o = nu(D.filter(d => !d.sh).map(({ P, ink, L, LO, t }) => `<line ${P ? LO : L} stroke="${ink}" stroke-width="${P ? t + 2.4 * u : t}"/>`).join(''));
+  let o = nu(D.filter(d => !d.sh).map(({ P, ink, L, LO, t }) => `<line ${P ? LO : L} stroke="${ink}" stroke-width="${P ? t + 1.2 * u : t}"/>`).join(''));
   if (D.some(d => !d.sh)) o += nu(wallModel(lid, undefined, ws).fac.filter(f => !f.w || f.w.k === 'porteur').map(f => `<path d="M${f.q.map(p => p.join(' ')).join('L')}Z" fill="url(#hpw)"/>`).join(''));
   for (const { w, t, sh, P, ink, L, LO, LH } of D) {
     const sel = !ghost && w.id === S.selW;
     // en bord de maison, le mur part vers l'extérieur : son épaisseur est dessinée avec les façades (thick.ts)
     o += `<g${ghost ? '' : ` data-wall="${esc(w.id)}" style="cursor:${S.tool === 'select' ? 'move' : 'inherit'}"`}>`;
     if (!ghost) o += `<line ${L} stroke="transparent" stroke-width="${Math.max(t, 16 * u)}"/>`;
-    if (sel) o += `<line ${L} stroke="var(--acc)" stroke-width="${t + 7 * u}"/>${sh ? '' : `<line ${P ? LO : L} stroke="${ink}" stroke-width="${P ? t + 2.4 * u : t}"/>`}`;
+    if (sel) o += `<line ${L} stroke="var(--acc)" stroke-width="${t + 7 * u}"/>${sh ? '' : `<line ${P ? LO : L} stroke="${ink}" stroke-width="${P ? t + 1.2 * u : t}"/>`}`;
     // une cloison se dessine comme les murs des pièces (trait plein) ; un porteur garde ses hachures
-    if (!sh) o += P ? `<line ${LH} stroke="url(#hpw)" stroke-width="${Math.max(u, t - 2.4 * u)}"/>` : '';
+    if (!sh) o += P ? `<line ${LH} stroke="url(#hpw)" stroke-width="${Math.max(u, t - 1.2 * u)}"/>` : '';
     else if (ink !== '#16171b') o += `<line ${L} stroke="${ink}" stroke-opacity=".55" stroke-width="${Math.max(t, 2 * u)}"/>`;
     o += '</g>';
   }
