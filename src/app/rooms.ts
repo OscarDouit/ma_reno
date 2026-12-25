@@ -7,7 +7,7 @@ import { commit, del, put, toast } from './save';
 import { C, S, axSides, fromPoly, isPoly, inRoom, r3, rArea, roomsOf, rpts, uid } from './state';
 import { corps, moveSide, wallsOf } from './walls';
 import { freezeShell, pruneShell, roomPts } from './shell';
-import { shellOf, bridges, netDims, netPts, neuve, wallModel } from './thick';
+import { shellOf, bridges, netDims, netPts, neuve, nuSuit, wallModel } from './thick';
 import { newCond } from './suppose';
 import { vides } from './vides';
 import { without } from './forme';
@@ -21,7 +21,7 @@ export function mergeRooms(aid, bid) {
   const a = C.rooms[aid], b = C.rooms[bid]; if (!a || !b) return;
   const U = union(rpts(a), rpts(b));
   if (!U) { toast('Ces deux pièces ne se touchent pas par un côté', false); return }
-  const n = { ...a, ...fromPoly(U) }, between = opens(a.lvl).filter(o => onWall(o, a) && onWall(o, b));
+  const n = nuSuit([a, b], { ...a, ...fromPoly(U) }), between = opens(a.lvl).filter(o => onWall(o, a) && onWall(o, b));
   S.sel = a.id; S.v = { k: 'room', id: a.id };
   commit(`« ${a.n} » et « ${b.n} » fusionnées`, () => {
     put('rooms', n);
@@ -50,8 +50,8 @@ export function autoRooms(lid) {
     const parts = F.filter(P => { const [x, y] = labelPt(P); return inRoom(r, x, y) && !roomsOf(lid).some(o => o.id !== r.id && inRoom(o, x, y) && rArea(o) < rArea(r)) });
     if (parts.length < 2 || parts.some(P => polyArea(P) < .8) || !parts.some(onWall)) continue;
     parts.sort((p, q) => polyArea(q) - polyArea(p));
-    put('rooms', { ...r, ...fromPoly(parts[0]) });
-    for (const P of parts.slice(1)) { put('rooms', { id: uid('r'), lvl: lid, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', cond: r.cond || 'renover', ...(r.sup ? { sup: 1 } : {}), ...(r.rk ? { rk: r.rk } : {}), notes: '', floor: '', ph: r.ph, ...fromPoly(P) }); made++ }
+    put('rooms', nuSuit([r], { ...r, ...fromPoly(parts[0]) }));
+    for (const P of parts.slice(1)) { put('rooms', nuSuit([r], { id: uid('r'), lvl: lid, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', cond: r.cond || 'renover', ...(r.sup ? { sup: 1 } : {}), ...(r.rk ? { rk: r.rk } : {}), notes: '', floor: '', ph: r.ph, ...fromPoly(P) })); made++ }
   }
   // espace fermé par les murs dessinés, avec leur épaisseur, même si leurs lignes ne se touchent pas
   for (let i = 0; i < 20; i++) {

@@ -14,7 +14,7 @@ import { C, S, esc, lvlName, r3, rpts, roomsOf, toU, unit } from './state';
 import { OK, opGeo, tailler } from './openings';
 import { askLen, refuse } from './saisie';
 import { TYPES } from './ref';
-import { WT, choisi, contourCote, memeCote, mursDesPieces, sideKey, sideKind, sideNow, sideWall, sidesOf } from './walls';
+import { WT, choisi, contourCote, memeCote, mursDesPieces, oteDe, sideKey, sideKind, sideNow, sideWall, sidesOf } from './walls';
 import { newClash, wallKindRule } from './rules';
 import { structName } from './struct';
 import { wallsOf } from './walls';
@@ -85,14 +85,13 @@ export function setMulti(M) {
 
 /** Tout supprimer d'un geste (une seule annulation). */
 export function delMulti() {
-  const M = multi(); if (!M || S.ro) return; const lid = S.v.lvl || S.lvl, n = multiCount(M) - M.sides.length;
-  // un mur entre deux pièces ne s'enlève pas sans réunir les pièces : cela se fait mur par mur
-  if (!n) { import('./save').then(m => m.toast('Ces murs entourent des pièces : choisissez-en un seul pour le supprimer', false)); return }
+  const M = multi(); if (!M || S.ro) return; const lid = S.v.lvl || S.lvl, n = multiCount(M) - (V.ote ? 0 : M.sides.length); if (!n) return;
+  const O = V.ote?.oter(lid, M.walls.map(id => C.walls[id]).filter(Boolean), M.sides.map(k => sideNow(k, lid)?.side).filter(Boolean)); // les murs et ce qu'ils portent
   S.multi = null; S.v = { k: 'home' };
   commit(n > 1 ? `${n} éléments supprimés` : 'Élément supprimé', () => {
     for (const id of M.openings) { const o = C.openings[id]; if (o && keepAsDemol(o)) put('openings', { ...o, ph: 'demol' }); else del('openings', id) }
     for (const id of M.items) { const it = C.items[id]; if (it && isStr(it) && keepAsDemol(it)) put('items', { ...it, ph: 'demol' }); else del('items', id) }
-    for (const id of M.walls) { const w = C.walls[id]; if (w && keepAsDemol(w)) put('walls', { ...w, ph: 'demol' }); else del('walls', id) }
+    if (O) oteDe(O); else for (const id of M.walls) { const w = C.walls[id]; if (w && keepAsDemol(w)) put('walls', { ...w, ph: 'demol' }); else del('walls', id) }
     // pièces : comme une suppression simple, murs qui les entouraient compris ; la façade reste où elle est
     const gonePts = roomPts(M.rooms.filter(id => C.rooms[id] && !keepAsDemol(C.rooms[id])));
     if (M.rooms.length) { freezeShell(lid, M.rooms.filter(id => C.rooms[id] && !keepAsDemol(C.rooms[id]))); for (const o of orphanOps(lid, M.rooms.filter(id => C.rooms[id] && !keepAsDemol(C.rooms[id])))) if (!M.openings.includes(o.id)) del('openings', o.id) }
@@ -128,7 +127,7 @@ export function multiBar() {
 export const KN = { rooms: ['pièce', 'pièces'], walls: ['mur', 'murs'], openings: ['porte ou fenêtre', 'portes ou fenêtres'], items: ['escalier ou structure', 'escaliers ou structures'], guides: ['repère', 'repères'], dims: ['cote', 'cotes'] };
 export const coll = k => ({ rooms: C.rooms, walls: C.walls, openings: C.openings, items: C.items }[k] || {});
 const opName = o => `${(OK[o.kind] || OK.porte).n} ${Math.round((+o.w || .8) * 100)} × ${Math.round((+o.h || 2) * 100)}`;
-const elName = (k, x) => k === 'rooms' ? x.n || 'Pièce' : k === 'openings' ? opName(x) : k === 'walls' ? `${x.side ? (x.side.out ? 'Mur de façade' : 'Mur intérieur') : (WT[x.k] || WT.cloison).n} ${toU(Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]))} ${unit()}` : (() => { try { return structName(x) } catch (e) { return x.kind || 'Élément' } })();
+const elName = (k, x) => k === 'rooms' ? x.n || 'Pièce' : k === 'openings' ? opName(x) : k === 'walls' ? `${x.side ? (x.side.out ? 'Mur de façade' : 'Mur intérieur') : (WT[x.k] || WT.cloison).n} ${toU(V.cotes ? V.cotes.longueurs(x.side || x, S.v.lvl || S.lvl).total : Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]))} ${unit()}` : (() => { try { return structName(x) } catch (e) { return x.kind || 'Élément' } })();
 
 export function vMulti() {
   const M = multi(); if (!M) return '';
@@ -166,7 +165,7 @@ function applyMulti(key, raw, el) {
   const M = multi(); if (!M || S.ro || raw === '*') return; const [k, f] = key.split('.'), L = k === 'walls' ? mursChoisis(M) : M[k].map(id => coll(k)[id]).filter(x => x && (k !== 'openings' || aReglage(x, f)) && (k !== 'items' || isStr(x))); if (!L.length) return;
   let v = raw; if (LEN[f]) { v = askLen(el, ...LEN[f]); if (v === null) return false }
   if (k === 'openings' && LEN[f]) return taillerTout(L, f, v, el);
-  if (k === 'walls' && f === 't') { import('./sens-mur').then(m => { m.epaissirChoix(v); refresh() }); return }
+  if (k === 'walls' && f === 't') { if (V.epaissir) { V.epaissir(v); refresh(); return } import('./sens-mur').then(m => { m.epaissirChoix(v); refresh() }); return }
   if (k === 'walls' && f === 'k') { for (const w of L) { const no = wallKindRule(w, v); if (no) { import('./save').then(m => m.toast(no, false)); return } } }
   const col = { rooms: 'rooms', walls: 'walls', openings: 'openings', items: 'items' }[k];
   commit(`${L.length} ${L.length > 1 ? KN[k][1] : KN[k][0]} modifié${k === 'rooms' || k === 'openings' ? 'e' : ''}${L.length > 1 ? 's' : ''}`, () => {

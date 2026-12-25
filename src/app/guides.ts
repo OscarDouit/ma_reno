@@ -310,5 +310,5 @@ export function vAnnot(v) {
   if (!d && !g) return '';
   const back = `<button class="back" data-back><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>Plan</button>`;
   return `${back}<p class="kick">${d ? 'Cote' : 'Repère'}</p><h2>${d ? cm(dimGeo(d).L) : g.k === 'l' ? 'Repère en ligne' : 'Repère ponctuel'}</h2>
-  <p class="note">${d ? 'Cote posée avec l\'outil Cote : elle mesure la distance entre ses deux points. Tapez une autre valeur : le mur se déplace et la pièce s\'étire.' : 'Repère tracé avec le Mètre : les murs, poutres, pièces, portes et fenêtres s\'y accrochent.'} Suppr pour l'effacer.</p>`;
+  <p class="note">${d ? 'Cote posée avec l\'outil Cote : elle mesure la distance entre ses deux points. Tapez une autre valeur : l\'app propose les façons d\'y arriver.' : 'Repère tracé avec le Mètre : les murs, poutres, pièces, portes et fenêtres s\'y accrochent.'} Suppr pour l'effacer.</p>`;
 }

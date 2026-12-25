@@ -8,6 +8,7 @@ import { WT, sideKind, sideWall, wallSide, wallsOf } from './walls';
 import { devenus, multi, mursChoisis } from './select';
 import { avec, ecrire, epaissir, epaissirFacade, garde, mesuresChangees, reunir } from './releve-placer';
 import { logo } from './logos';
+import { V } from './vars';
 
 const dot = (p, q) => p[0] * q[0] + p[1] * q[1], sub = (p, q) => [p[0] - q[0], p[1] - q[1]], dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
 const ep = w => +w.t || WT[w.k]?.t || .07;
@@ -92,6 +93,7 @@ export function blocSens(li, plier) {
 const COLS = ['rooms', 'walls', 'openings', 'items', 'elec', 'plomb'], pareil = P => COLS.every(k => (P[k] || []).every(o => JSON.stringify(C[k]?.[o.id]) === JSON.stringify(o)));
 /** Épaisseur tapée pour les murs choisis. */
 export function epaissirChoix(t) { const L = choisis(); if (L.length) ecrireVers(L, t, sensDe(L), null) }
+V.epaissir = epaissirChoix; // déjà chargé : appliqué tout de suite au mur choisi, avant qu'on en choisisse un autre
 function ecrireVers(L, t, sens, base) {
   const lid = S.v.lvl || L[0].w?.lvl || S.lvl, seul = S.v.k !== 'multi', nom = perdu(L) ? sens === 'deux' ? NOMS.deux : vers(axes(L[0].w).n.map(k => sens === 'int' ? -k : k))[1] : NOMS[sens];
   const avant = L.map(q => q.w ? ep(q.w) : q.side.t), calc = () => epaissirVers(lid, L, t, sens), { P: Q, ids } = base ? avec(base, calc) : calc(), P = base ? reunir(base, Q) : Q;

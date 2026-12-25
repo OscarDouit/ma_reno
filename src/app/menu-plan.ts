@@ -9,6 +9,7 @@ import { V } from './vars';
 import { TYPES } from './ref';
 import { NET } from './plomb';
 import './entre-murs';
+import { longueurs } from './cotes-mur';
 import { OCOL, OGLZ, OK, OMAT, OSHUT, defCol, opGeo, opWhere, pushLeft, setDist, tailler, wallSide as cote } from './openings';
 import { PMAT, PROF, SK, beamLen, beamW, beamWall, isStruct, onBearing, structName } from './struct';
 import { stairOf } from './items';
@@ -167,15 +168,17 @@ const autres = () => S.ro ? '' : li('data-mpick', logo('plusieurs'), "Choisir d'
 const types = (attr, cur) => groupe('Type', Object.entries(WT).map(([k, w]) => li(`${attr}="${k}"`, logo(k), w.n, k === cur)).join(''), false);
 /** Un écart à placer passe devant : ses réponses en entier, les réglages du mur (h, puis h2) repliés dessous, puis le sens de l'épaisseur, déjà un repli. */
 const ecartPuis = (v, k, h, h2) => { const b = blocEcart(v, li), sens = blocSens(li, plier); return b.includes('data-ecr="non"') ? b + plier('reglages', logo(k), 'Type et réglages du mur', h + h2) + sens : b + h + sens + h2; };
+/** Une seule longueur si aucun mur ne tourne à ses bouts ; sinon celle entre les murs et celle murs compris, comme sur le plan. */
+const longs = (v, a, b) => { const l = longueurs(v); return Math.abs(l.total - l.dedans) < .002 ? [champ('Longueur', a, toU(l.dedans))] : [champ('Intérieur', a, toU(l.dedans)), champ('Total', b, toU(l.total))] };
 function mur(w) {
   const k = w.k === 'porteur' ? 'porteur' : 'cloison', c = wallSide(w);
-  return { t: WT[k].n, logo: logo(k), h: ecartPuis(S.v, k, types('data-wk', k) + champs(champ('Longueur', `min="${toU(.01)}" data-wf="len"`, toU(wlen(w))), champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-wf="t"`, toU(+w.t || WT[k].t))),
-    (c ? note("Ce mur est un côté de pièce : le retirer lui rend l'épaisseur réglée pour le niveau, sans toucher aux pièces.") : '') + autres() + suppr(`data-wdel="${esc(w.id)}"`, c ? 'Revenir au mur par défaut' : 'Supprimer ce mur')) };
+  return { t: WT[k].n, logo: logo(k), h: ecartPuis(S.v, k, types('data-wk', k) + champs(...longs(w, `min="${toU(.01)}" data-wf="len"`, `min="${toU(.01)}" data-wf="tot"`), champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-wf="t"`, toU(+w.t || WT[k].t))),
+    autres() + (c && !S.ro ? li('data-wdef', logo('epaisseur'), "Remettre l'épaisseur du niveau") : '') + suppr(`data-wdel="${esc(w.id)}"`, 'Supprimer ce mur')) };
 }
 function coteDePiece(v) {
   const k = sideKind(v), seul = v.out && !v.rids.some((id) => C.rooms[id]), m = [(v.a[0] + v.b[0]) / 2, (v.a[1] + v.b[1]) / 2], b = seul ? loopNear(v.lvl, m) : -1;
-  return { t: v.out ? 'Mur de façade' : 'Mur intérieur', logo: logo(k), h: ecartPuis(v, k, types('data-sk', k) + champs(champ(panOf(v) ? 'Longueur du biais' : 'Longueur', panOf(v) && !S.ro ? 'data-panl min="0"' : 'disabled', toU(wlen(v))), champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-sf="t"`, toU(v.t))),
-    (b >= 0 && !S.ro && emptyLoops(v.lvl).some(([, i]) => i === b) ? note("Ces façades n'entourent plus aucune pièce.") + suppr(`data-shdel="${m[0]},${m[1]}"`, 'Supprimer ces façades') : '') + autres() + mergeBtn(v)) };
+  return { t: v.out ? 'Mur de façade' : 'Mur intérieur', logo: logo(k), h: ecartPuis(v, k, types('data-sk', k) + champs(...(panOf(v) ? [champ('Longueur du biais', S.ro ? 'disabled' : 'data-panl min="0"', toU(wlen(v)))] : longs(v, 'disabled', 'disabled')), champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-sf="t"`, toU(v.t))),
+    (b >= 0 && !S.ro && emptyLoops(v.lvl).some(([, i]) => i === b) ? note("Ces façades n'entourent plus aucune pièce.") + suppr(`data-shdel="${m[0]},${m[1]}"`, 'Supprimer ces façades') : '') + autres() + (S.ro || !v.rids.length ? '' : suppr('data-sdel', 'Supprimer ce mur')) + mergeBtn(v)) };
 }
 const FL = { 270: ['haut', 'Vers le haut du plan'], 0: ['droite', 'Vers la droite'], 90: ['bas', 'Vers le bas du plan'], 180: ['gauche', 'Vers la gauche'] };
 function element(s) {
@@ -197,7 +200,7 @@ function element(s) {
 }
 function annotation(v) {
   const d = v.g === 'd' && dimsOf(v.lvl).find((x) => x.id === v.id), g = v.g === 'g' && guidesOf(v.lvl).find((x) => x.id === v.id);
-  return d || g ? { t: d ? `Cote de ${mm(dimGeo(d).L)}` : 'Repère', logo: logo(d ? 'cote' : 'metre'), h: S.ro ? note('Lecture seule') : (d ? blocCote(d, { li, ligne, note, groupe }) : '') + (d && questionCote(d) ? '' : suppr('data-annotdel', `Supprimer ${d ? 'cette cote' : 'ce repère'}`)) } : null;
+  return d || g ? { t: d ? `Cote de ${mm(dimGeo(d).L)}` : 'Repère', logo: logo(d ? 'cote' : 'metre'), h: S.ro ? note('Lecture seule') : (d ? blocCote(d, { ligne, note }) : '') + (d && questionCote(d) ? '' : suppr('data-annotdel', `Supprimer ${d ? 'cette cote' : 'ce repère'}`)) } : null;
 }
 
 // ------------------------------------------------------------------ niveau

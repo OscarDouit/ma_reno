@@ -25,15 +25,18 @@ const libre = { id: 'g', a: [-3, 3], b: [-3, 0] }, haut = { id: 'h', a: [-3, 0],
 test('espace pas encore fermé : la cote passe de 240 à 300, le mur libre bouge seul, Ctrl+Z remet tout', async ({ page }) => {
   const errs = erreurs(page); await maison(page, [sejour], [libre, haut]);
   await poser(page, -3, -.6, 1.5); await expect(champ(page)).toHaveValue('240'); await vue(page, '1-posee');
-  await expect(page.locator('#fmenu [data-cmur=a]')).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('#fmenu [data-cmur=a]')).toHaveText('Celui de gauche');
+  await expect(page.locator('#fmenu')).not.toContainText('Le mur qui bouge'); await expect(page.locator('#fmenu [data-annotdel]')).toHaveText('Supprimer cette cote');
   // des chiffres tapés tout de suite vont dans la cote
   await page.keyboard.type('300'); await expect(champ(page)).toHaveValue('300'); await page.keyboard.press('Enter');
+  // toujours des propositions numérotées : rien ne bouge avant d'avoir choisi
+  const Q = page.locator('#fmenu [data-cchoix]'); await expect(Q.first()).toContainText('Bouger le mur de gauche'); await expect(Q.first()).toContainText('Aucune autre cote ne change'); await expect(Q.last()).toContainText('Garder 240'); await vue(page, '1b-propositions');
+  await expect(champ(page)).toHaveValue('240'); await Q.first().click();
   await expect(page.locator('#toast')).toContainText('le mur de gauche a bougé de 60'); await expect(champ(page)).toHaveValue('300'); await vue(page, '2-etiree');
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.locator('#plan [data-room]').first().click(); await expect(page.locator('[data-rf=w]')).toHaveValue('500');
   await page.locator('#plan').focus(); await page.keyboard.press('Control+z');
   // plus tard : un clic la choisit, un second ouvre sa valeur
   await clic(page, -1.2, 1.5); await expect(champ(page)).toHaveValue('240'); await clic(page, -1.2, 1.5); await expect(champ(page)).toBeFocused();
-  await page.keyboard.type('200'); await page.keyboard.press('Enter'); await expect(champ(page)).toHaveValue('200');
+  await page.keyboard.type('200'); await page.keyboard.press('Enter'); await Q.first().click(); await expect(champ(page)).toHaveValue('200');
   // Suppr efface toujours la cote
   await page.keyboard.press('Delete'); await expect(champ(page)).toHaveCount(0);
   expect(errs).toEqual([]);
@@ -56,6 +59,19 @@ test('entre deux pièces : rien ne bouge avant d\'avoir choisi, et le choix dit 
   await Q.last().click(); await expect(Q).toHaveCount(0); await expect(champ(page)).toHaveValue('400');
   await champ(page).fill('450'); await champ(page).press('Enter'); await Q.nth(0).click(); await expect(champ(page)).toHaveValue('450'); await expect(page.locator('#toast')).toContainText('tous les murs à droite ont bougé de 50'); await vue(page, '4-decalee');
   expect(errs).toEqual([]);
+});
+
+test('entre deux entrées, murs épais tracés : chaque mur peut toujours bouger seul, ou la fenêtre dit pourquoi non', async ({ page }) => {
+  // demande d'Oscar, 25 décembre, 18 h 46 : cuisine de 517 entre deux entrées, « pousser le mur de gauche ou de droite »
+  const p = { type: 'autre', col: 1, d: 6.47, y: 0 };
+  await maison(page, [{ ...p, id: 'g', n: 'Entrée', x: 0, y: -.17, w: 1.8, d: 6.64 }, { ...p, id: 'm', n: 'Cuisine', x: 2.4, w: 5.17 }, { ...p, id: 'd', n: 'Couloir', x: 8.17, y: -.08, w: 1.59, d: 6.55 }],
+    [{ id: 'c1', a: [2.1, -.17], b: [2.1, 6.47], cal: 0 }, { id: 'c2', a: [7.87, -.08], b: [7.87, 6.47], cal: 0 }]);
+  await poser(page, 2.4, 7.57, 3); await expect(champ(page)).toHaveValue('517'); await page.keyboard.type('600'); await page.keyboard.press('Enter');
+  const Q = page.locator('#fmenu [data-cchoix]'); await expect(Q).toHaveCount(5); await expect(Q.nth(0)).toContainText('Aucune autre cote ne change');
+  await expect(Q.filter({ hasText: 'Bouger le mur de gauche' })).toContainText('« Entrée » : largeur 180 → 97'); await expect(Q.filter({ hasText: 'Bouger le mur de droite' })).toContainText('« Couloir » : largeur 159 → 76'); await vue(page, '6-un-seul-mur');
+  await Q.last().click(); await champ(page).fill('660'); await champ(page).press('Enter'); await expect(Q).toHaveCount(4);
+  await expect(page.locator('#fmenu .fm-pr.non')).toHaveText(/Bouger le mur de droite\s*Impossible\. .*la pièce «\sCouloir\s»/); await vue(page, '7-impossible');
+  await champ(page).fill('600'); await champ(page).press('Enter'); await Q.filter({ hasText: 'Bouger le mur de droite' }).click(); await expect(champ(page)).toHaveValue('600'); await expect(page.locator('#toast')).toContainText('le mur de droite a bougé de 83'); await vue(page, '8-cloison');
 });
 
 test('une pièce à cheval sur la ligne est annoncée avant de choisir', async ({ page }) => {
