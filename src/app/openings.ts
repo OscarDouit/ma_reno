@@ -90,7 +90,8 @@ export function opSvg(o,u,T,mode){// mode : '', 'on', 'ghost', 'no' (place refus
   const H0=P(th,0),tip=P(th,s*len),end=P(th+dirT*len,0),a1=Math.atan2(tip[1]-H0[1],tip[0]-H0[0]),a2=Math.atan2(end[1]-H0[1],end[0]-H0[0]),sw2=((a2-a1+4*Math.PI)%(2*Math.PI))<Math.PI?1:0;
   return Lp(th,0,th,s*len,wd)+`<path d="M${tip[0]} ${tip[1]}A${len} ${len} 0 0 ${sw2} ${end[0]} ${end[1]}" fill="none" stroke="${col}" stroke-width="${u}" stroke-dasharray="${4*u} ${3*u}"/>`};
  let g=R(-w/2,w/2,-T/2-u,T/2+u,PAP,'none');
- const jambs=()=>R(-w/2-1.5*u,-w/2+1.5*u,-T/2,T/2,col,'none')+R(w/2-1.5*u,w/2+1.5*u,-T/2,T/2,col,'none');
+ const jb=mode==='print'?.7*u:1.5*u,jt=T/2+(mode==='print'?.7*u:0); // au PDF, le tableau de la baie a le même trait que le contour des murs
+ const jambs=()=>R(-w/2-jb,-w/2+jb,-jt,jt,col,'none')+R(w/2-jb,w/2+jb,-jt,jt,col,'none');
  const frame=(f=PAP)=>R(-w/2,w/2,-T/2,T/2,f,col);
  const hg=o.hinge?1:-1; // côté des gonds / côté où le panneau se range
  switch(k.sym){
