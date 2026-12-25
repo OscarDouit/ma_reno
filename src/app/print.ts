@@ -12,7 +12,7 @@ import { PV, photoSheet, preparePhotos, pvSvg } from './photos';
 import { insertSheet, prepareInsert } from './insert';
 import { echecPdf } from './outils-pdf';
 import { aspectSheet, prepareAspect } from './aspect';
-import { RMATS, RTYPES, matTxt, roofChanges, roofGeom, roofIso, roofMat, roofTei, roofWins, underRoof } from './roof';
+import { RMATS, RTYPES, degre, matTxt, roofChanges, roofGeom, roofIso, roofMat, roofTei, roofWins, underRoof } from './roof';
 import { roofTop as roofTopSvg } from './roofui';
 import { C, S, esc, elevs, levels, roomsOf, meta, rpts, rArea, rlabel, isPoly, rroom } from './state';
 import { TYPES } from './ref';
@@ -419,7 +419,7 @@ function roofPlanSheet(opt, F) {
   const body = `<g transform="translate(${ox} ${oy}) scale(${k})">${svg}</g>`;
   const mat = matTxt(roofMat(), roofTei()), n = wins.length;
   const leg = [[Rc(0, 0, 10, 3.4, .5, '#f1f1f1'), 'Pan de toiture'], [Rc(2.5, 0, 5, 3.4, .4, '#9aa4ae'), 'Fenêtre de toit (l × h en cm)'], [Ln(0, 1.7, 10, 1.7, .3) + `<path d="M10 1.7L8.4 1L8.4 2.4Z"/>`, 'Sens de la pente'], [Ln(0, 1.7, 10, 1.7, .3, ' stroke-dasharray="1.6 1"'), 'Contour de la maison (tous niveaux)']];
-  return { sc, p: { title: 'Plan de toiture', view: 'PLAN DE TOITURE', body, mid: (y, px) => { let o = ''; y += 6; o += T(px, y, 'TOITURE', { fs: 2.2, b: 1 }); for (const t of [...(G.parts.length > 1 ? G.parts.slice(0, 6).map(p => `${p.n} : ${RTYPES[p.G.type].toLowerCase().replace(/ \(.*\)/, '')}${p.G.pente ? ' ' + p.G.pente + '°' : ''}`) : [RTYPES[G.type] + (G.type !== 'plat' ? `, pente ${G.pente}°` : '')]), 'Couverture : ' + mat.toLowerCase(), n ? `${n} fenêtre${n > 1 ? 's' : ''} de toit` : 'Pas de fenêtre de toit', `Faîtage ${alt(G.top)}`]) { y += 3.4; o += T(px, y, t, { fs: 1.9, c: '#333' }) } return o }, legend: leg, note: 'Vue de dessus. Cotes hors tout en mètres, débords compris.' } };
+  return { sc, p: { title: 'Plan de toiture', view: 'PLAN DE TOITURE', body, mid: (y, px) => { let o = ''; y += 6; o += T(px, y, 'TOITURE', { fs: 2.2, b: 1 }); for (const t of [...(G.parts.length > 1 ? G.parts.slice(0, 6).map(p => `${p.n} : ${RTYPES[p.G.type].toLowerCase().replace(/ \(.*\)/, '')}${p.G.pente ? ' ' + degre(p.G.pente) : ''}`) : [RTYPES[G.type] + (G.type !== 'plat' ? `, pente ${degre(G.pente)}` : '')]), 'Couverture : ' + mat.toLowerCase(), n ? `${n} fenêtre${n > 1 ? 's' : ''} de toit` : 'Pas de fenêtre de toit', `Faîtage ${alt(G.top)}`]) { y += 3.4; o += T(px, y, t, { fs: 1.9, c: '#333' }) } return o }, legend: leg, note: 'Vue de dessus. Cotes hors tout en mètres, débords compris.' } };
 }
 /** « Plan du rez-de-chaussée », « Plan de l'étage », « Plan des combles »… */
 function planOf(n) {
