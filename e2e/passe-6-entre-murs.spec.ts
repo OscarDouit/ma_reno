@@ -54,3 +54,22 @@ test('escalier glissé : ses distances aux murs s\'affichent, puis disparaissent
   await page.mouse.up(); await expect(page.locator('#plan [data-ecart]')).toHaveCount(0);
   expect(errs).toEqual([]);
 });
+
+test('« Caler » suit l\'écran : à gauche et à droite sur les murs du haut et du bas, en haut et en bas sur les murs de côté', async ({ page }) => {
+  const errs = erreurs(page); await page.goto('/'); await page.click('[data-begin]'); await page.click('.how [data-start].p');
+  await page.locator('#tools [data-tool=draw][aria-pressed=true]').waitFor();
+  await page.mouse.move(350, 250); await page.mouse.down(); await page.mouse.move(650, 550, { steps: 6 }); await page.mouse.up(); await page.click('[data-rq=sejour]');
+  for (const [i, [x, y, sens]] of ([[500, 250, 'h'], [500, 550, 'h'], [350, 400, 'v'], [650, 400, 'v']] as const).entries()) {
+    // une fenêtre : sa zone de clic est centrée, contrairement à celle d'une porte et de son battant
+    await page.click('#tools [data-tool=win]'); await page.mouse.move(x, y); await page.mouse.click(x, y);
+    await expect(page.locator('#plan [data-open]')).toHaveCount(i + 1);
+    const [l, r] = sens === 'h' ? ['Caler à gauche', 'Caler à droite'] : ['Caler en haut', 'Caler en bas'];
+    await expect(fm(page, '')).toContainText(sens === 'h' ? 'À gauche' : 'Au-dessus');
+    const id = await page.locator('#plan [data-open]').evaluateAll((L) => L.map((e) => (e as SVGElement).dataset.open)), o = page.locator(`#plan [data-open="${id.at(-1)}"]`);
+    const ou = async () => { const b = (await o.boundingBox())!; return sens === 'h' ? b.x + b.width / 2 : b.y + b.height / 2; };
+    await fm(page, '').getByRole('button', { name: r }).click(); await expect(fm(page, '[data-of=dr]')).toHaveValue('0'); const fin = await ou();
+    await fm(page, '').getByRole('button', { name: l }).click(); await expect(fm(page, '[data-of=dl]')).toHaveValue('0'); const debut = await ou();
+    expect(fin - debut, `${x}, ${y}`).toBeGreaterThan(50);
+  }
+  expect(errs).toEqual([]);
+});
