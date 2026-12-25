@@ -10,12 +10,9 @@ import { without } from './forme';
 import { show } from './display';
 import { inState, isStr, keepAsDemol, opPh } from './phase';
 import { commit, del, put } from './save';
-import { C, S, esc, lvlName, r3, rpts, roomsOf, toU, unit } from './state';
-import { OK, opGeo, tailler } from './openings';
-import { askLen, refuse } from './saisie';
-import { TYPES } from './ref';
-import { WT, choisi, contourCote, memeCote, mursDesPieces, oteDe, sideKey, sideKind, sideNow, sideWall, sidesOf } from './walls';
-import { newClash, wallKindRule } from './rules';
+import { C, S, esc, lvlName, rpts, roomsOf, toU, unit } from './state';
+import { OK } from './openings';
+import { WT, choisi, contourCote, memeCote, mursDesPieces, oteDe, sideKey, sideKind, sideNow, sidesOf } from './walls';
 import { structName } from './struct';
 import { wallsOf } from './walls';
 import { orphanOps, wallCuts } from './rooms';
@@ -66,7 +63,7 @@ export function boxPick(lid, a, b) {
   return M;
 }
 /* Un côté de pièce (sides) devient un mur tracé dès qu'on le règle, et redevient un côté si on annule : la sélection suit. */
-const venu = new Map();
+export const venu = new Map();
 export function multi() {
   const M = S.multi; if (!M || S.v.k !== 'multi') return M; const lid = S.v.lvl || S.lvl, W = new Set(), D = new Set();
   const cote = k => { const q = sideNow(k, lid); if (q?.wall) { venu.set(q.wall, k); W.add(q.wall) } else if (q) D.add(k) };
@@ -145,43 +142,7 @@ export function vMulti() {
 
 /** Côtés de pièce devenus des murs tracés : [id du mur, repère du côté]. Ils restent choisis, et le redeviennent si on annule. */
 export function devenus(L) { const M = S.multi; if (!M) return; for (const [id, k] of L) { if (k) { venu.set(id, k); M.sides = M.sides.filter(q => q !== k) } if (!M.walls.includes(id)) M.walls.push(id) } }
-/** Une ouverture a-t-elle ce réglage ? Une porte n'a pas de vitrage, un passage pas de menuiserie (mêmes règles que sa fiche seule). */
-export function aReglage(o, f) {
-  const K = OK[o.kind] || OK.porte;
-  return f === 'mat' || f === 'col' ? !K.bare : f === 'glz' ? !!K.glass : f === 'pb' ? !!K.glass && !['verriere', 'baie', 'oeil'].includes(o.kind) : f === 'shut' ? !!K.ext
-    : f === 'colV' ? !!K.ext && ['battants', 'persiennes', 'roulants'].includes(o.shut) : f === 'sill' ? K.t === 'win' && K.s > 0 || K.sym === 'glass' || +o.sill > 0 : true;
-}
-const LEN = { w: ['Largeur', .3, 20], h: ['Hauteur', .3, 6], sill: ['Allège', 0, 6], t: ['Épaisseur', .02, 1.2] };
-/** Largeur, hauteur ou allège de plusieurs ouvertures, avec les règles d'une seule : celles qui n'ont pas la place gardent leur mesure, et on le dit. */
-function taillerTout(L, f, v, el) {
-  const essai = o => { const g = opGeo(o); if (f === 'w' && g && v > r3(g.a1 - g.a0) + 5e-4) return null; const q = tailler(o, f, v, g); return newClash(o, q) ? null : q };
-  if (!L.some(essai)) { refuse(el, L.length > 1 ? 'Pas assez de place sur leurs murs.' : 'Pas assez de place sur son mur.'); return false }
-  let n = 0; const p = (x, s) => `${x} ${KN.openings[x > 1 ? 1 : 0]} ${s}${x > 1 ? 's' : ''}`;
-  // chacune est essayée à son tour : deux fenêtres voisines ne doivent pas se recouvrir en grandissant
-  commit('Ouvertures modifiées', () => { for (const o of L) { const q = essai(o); if (q) { put('openings', q); n++ } } }, { say: () => p(n, 'modifiée') + (n < L.length ? ` · ${L.length - n} inchangée${L.length - n > 1 ? 's' : ''}, faute de place sur le mur` : '') });
-}
-/** Applique un réglage à tous les éléments du groupe (une seule annulation). Renvoie false si la valeur est refusée : le message est alors sous le champ. */
-function applyMulti(key, raw, el) {
-  const M = multi(); if (!M || S.ro || raw === '*') return; const [k, f] = key.split('.'), L = k === 'walls' ? mursChoisis(M) : M[k].map(id => coll(k)[id]).filter(x => x && (k !== 'openings' || aReglage(x, f)) && (k !== 'items' || isStr(x))); if (!L.length) return;
-  let v = raw; if (LEN[f]) { v = askLen(el, ...LEN[f]); if (v === null) return false }
-  if (k === 'openings' && LEN[f]) return taillerTout(L, f, v, el);
-  if (k === 'walls' && f === 't') { if (V.epaissir) { V.epaissir(v); refresh(); return } import('./sens-mur').then(m => { m.epaissirChoix(v); refresh() }); return }
-  if (k === 'walls' && f === 'k') { for (const w of L) { const no = wallKindRule(w, v); if (no) { import('./save').then(m => m.toast(no, false)); return } } }
-  const col = { rooms: 'rooms', walls: 'walls', openings: 'openings', items: 'items' }[k];
-  commit(`${L.length} ${L.length > 1 ? KN[k][1] : KN[k][0]} modifié${k === 'rooms' || k === 'openings' ? 'e' : ''}${L.length > 1 ? 's' : ''}`, () => {
-    for (const x of L) {
-      if (k === 'walls' && x.side) { // le réglage par défaut n'a pas besoin d'un mur tracé
-        const s = x.side; if (f === 'k' && v === x.k || f === 'ph' && v === 'garde' ) continue;
-        const w = sideWall(s, f === 'k' ? v : x.k, f === 'k' && !s.out ? WT[v].t : s.t, f === 'ph' ? v : undefined);
-        venu.set(w.id, x.id); M.sides = M.sides.filter(q => q !== x.id); if (!M.walls.includes(w.id)) M.walls.push(w.id); put('walls', w); continue;
-      }
-      const n = { ...x, [f]: v }; if (k === 'openings' && f === 'ph') delete n.exist; if (k === 'walls' && f === 'k') n.t = WT[v].t;
-      if (k === 'rooms' && f === 'type' && /^Pièce \d+$/.test(x.n)) n.n = TYPES[v].n.split(' /')[0]; // nom provisoire : comme pour une pièce seule
-      put(col, n) }
-  });
-  if (f === 'ph' && !inState(v)) import('./save').then(m => m.toast('Les éléments passés dans l\'autre état restent sélectionnés : choisissez « Aujourd\'hui » ou « Après travaux » pour les voir.', true));
-}
-const refresh = () => { import('./panels').then(m => m.sheet()); import('./plan').then(m => m.drawPlan()) };
+export const refresh = () => { import('./panels').then(m => m.sheet()); import('./plan').then(m => m.drawPlan()) };
 
 /** Surbrillance de la sélection et cadre en cours. */
 export function multiSvg(lid, u) {
@@ -214,5 +175,4 @@ export function init() {
       if (k === 'rooms') { S.sel = id; S.v = { k: 'room', id } } else if (k === 'openings') { S.selO = id; S.v = { k: 'open', id } } else if (k === 'walls') { S.selW = id; S.v = { k: 'wall', id } } else if (k === 'sides') { if (cote) S.v = cote } else S.v = { k: 'item', id };
       refresh(); return }
   });
-  document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.ms; if (!k || S.v.k !== 'multi') return; if (applyMulti(k, e.target.value, e.target) !== false) refresh() });
 }
