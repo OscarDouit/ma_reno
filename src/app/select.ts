@@ -10,9 +10,9 @@ import { without } from './forme';
 import { show } from './display';
 import { inState, isStr, keepAsDemol, opPh } from './phase';
 import { commit, del, put } from './save';
-import { C, S, esc, fromU, lvlName, rpts, roomsOf, r3, toU, unit } from './state';
+import { C, S, esc, fromU, lvlName, rpts, roomsOf, toU, unit } from './state';
 import { OK, defCol } from './openings';
-import { WT, choisi, contourCote, longVue, memeCote, mursDesPieces, sideKey, sideKind, sideNow, sideWall, sidesOf } from './walls';
+import { WT, choisi, contourCote, memeCote, mursDesPieces, sideKey, sideKind, sideNow, sideWall, sidesOf } from './walls';
 import { wallKindRule } from './rules';
 import { structName } from './struct';
 import { wallsOf } from './walls';
@@ -126,7 +126,7 @@ export function multiBar() {
 export const KN = { rooms: ['pièce', 'pièces'], walls: ['mur', 'murs'], openings: ['porte ou fenêtre', 'portes ou fenêtres'], items: ['escalier ou structure', 'escaliers ou structures'], guides: ['repère', 'repères'], dims: ['cote', 'cotes'] };
 export const coll = k => ({ rooms: C.rooms, walls: C.walls, openings: C.openings, items: C.items }[k] || {});
 const opName = o => `${(OK[o.kind] || OK.porte).n} ${Math.round((+o.w || .8) * 100)} × ${Math.round((+o.h || 2) * 100)}`;
-const elName = (k, x) => k === 'rooms' ? x.n || 'Pièce' : k === 'openings' ? opName(x) : k === 'walls' ? `${x.side ? (x.side.out ? 'Mur de façade' : 'Mur intérieur') : (WT[x.k] || WT.cloison).n} ${toU(r3(longVue(x.side || x, S.v.lvl || S.lvl)))} ${unit()}` : (() => { try { return structName(x) } catch (e) { return x.kind || 'Élément' } })();
+const elName = (k, x) => k === 'rooms' ? x.n || 'Pièce' : k === 'openings' ? opName(x) : k === 'walls' ? `${x.side ? (x.side.out ? 'Mur de façade' : 'Mur intérieur') : (WT[x.k] || WT.cloison).n} ${toU(V.cotes ? V.cotes.longueurs(x.side || x, S.v.lvl || S.lvl).total : Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]))} ${unit()}` : (() => { try { return structName(x) } catch (e) { return x.kind || 'Élément' } })();
 
 export function vMulti() {
   const M = multi(); if (!M) return '';
@@ -148,7 +148,7 @@ export function devenus(L) { const M = S.multi; if (!M) return; for (const [id, 
 function applyMulti(key, raw) {
   const M = multi(); if (!M || S.ro || raw === '*') return; const [k, f] = key.split('.'), L = k === 'walls' ? mursChoisis(M) : M[k].map(id => coll(k)[id]).filter(Boolean); if (!L.length) return;
   let v = raw; if (['w', 'h', 'sill', 't'].includes(f)) { v = fromU(raw); if (!isFinite(v)) return; v = Math.max(f === 'sill' ? 0 : f === 't' ? .03 : .3, v) }
-  if (k === 'walls' && f === 't') { import('./sens-mur').then(m => { m.epaissirChoix(v); refresh() }); return }
+  if (k === 'walls' && f === 't') { if (V.epaissir) { V.epaissir(v); refresh(); return } import('./sens-mur').then(m => { m.epaissirChoix(v); refresh() }); return }
   if (k === 'walls' && f === 'k') { for (const w of L) { const no = wallKindRule(w, v); if (no) { import('./save').then(m => m.toast(no, false)); return } } }
   const col = { rooms: 'rooms', walls: 'walls', openings: 'openings', items: 'items' }[k];
   commit(`${L.length} ${L.length > 1 ? KN[k][1] : KN[k][0]} modifié${L.length > 1 ? 's' : ''}`, () => {

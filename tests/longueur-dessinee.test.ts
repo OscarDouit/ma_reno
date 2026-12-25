@@ -1,10 +1,11 @@
 // @ts-nocheck
-/* Un mur choisi : contour, ronds aux bouts et longueur affichée viennent du même mur dessiné, avant comme après un changement d'épaisseur,
+/* Un mur choisi : contour, ronds aux bouts et cotes affichées viennent du même mur dessiné, avant comme après un changement d'épaisseur,
    le sien ou celui d'un voisin. Tout est relu dans le SVG, sur des plans tirés au hasard (toujours les mêmes). */
 import { beforeEach, expect, it } from 'vitest';
 import { C, S, mm } from '../src/app/state';
 import { V } from '../src/app/vars';
 import { fitNet, rang } from '../src/app/thick';
+import { cotesDuMur } from '../src/app/cotes-mur';
 import { sideNow, sideSvg, sidesOf, sideKey, wallsSvg } from '../src/app/walls';
 import { epaissirVers } from '../src/app/sens-mur';
 import { dans, dessin } from './dessin-des-murs';
@@ -16,7 +17,16 @@ const mur = (id, a, b, t, cal) => { C.walls[id] = { id, lvl: 'l', a, b, k: 'port
 const ecrire = P => { for (const k of COLS) for (const o of P[k] || []) C[k] = { ...C[k], [o.id]: o } };
 const mil = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], D = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
 const contour = s => s.match(/data-choisi="1" points="([^"]+)"/)[1].split(' ').map(p => p.split(',').map(Number));
-const texte = s => s.match(/font-size="[^"]+" font-weight="800" fill="var\(--acc\)"[^>]*>([^<]+)<\/text>/)[1];
+const cotes = (s, nom) => [...s.matchAll(new RegExp(`data-cmur="${nom}"[^>]*>([^<]+)</text>`, 'g'))].map(m => m[1]), cm = t => parseFloat(t.replace(/\s/g, '').replace(',', '.'));
+/** Cotes affichées contre le dessin : la cote totale prend tout le contour ; la cote intérieure va d'un mur noir à l'autre, sans mordre dessus. */
+function compte(nom, v, s, Q, noir, F) {
+  const a = mil(Q[0], Q[3]), b = mil(Q[1], Q[2]), l = D(a, b), T = cotes(s, 'total'), I = cotes(s, 'dedans'), E = cotes(s, 'mur'), c = cotesDuMur(v, 'l'), P = (x, y) => [0, 1].map(i => c.A[i] + c.u[i] * x + c.n[i] * y);
+  if (T.length !== 1 || I.length > 1) { F.push(`${nom} : ${T.length} total, ${I.length} intérieur`); return }
+  if (!I.length) { if (T[0] !== mm(l)) F.push(`${nom} : ${T[0]} affiché, ${mm(l)} dessiné`); return }
+  if (cm(I[0]) > cm(T[0]) + .1 || cm(T[0]) < l * 100 - .1 && nom[0] === 'w') F.push(`${nom} : ${I[0]} dedans, ${T[0]} total, ${mm(l)} dessiné`);
+  if (Math.abs(cm(I[0]) + E.reduce((n, e) => n + cm(e), 0) - cm(T[0])) > .25 && !(l * 100 > cm(I[0]) + E.reduce((n, e) => n + cm(e), 0))) F.push(`${nom} : ${I[0]} + ${E} ≠ ${T[0]}`);
+  c.bouts.forEach((e, i) => { if (!e) return; const z = i ? 1 : -1, y = e.cote * (c.h + .012); if (!dans(noir, P(e.de + z * .02, y), 0) || dans(noir, P(e.de - z * .02, y), 0)) F.push(`${nom} : la cote intérieure ne finit pas au mur, bout ${i}`) });
+}
 
 /** Ce qui ne va pas dans l'affichage des murs choisis, un par un. */
 function defauts() {
@@ -25,17 +35,18 @@ function defauts() {
   for (const w of Object.values(C.walls)) {
     S.selW = w.id; const s = wallsSvg('l', u), Q = contour(s), a = mil(Q[0], Q[3]), b = mil(Q[1], Q[2]), h = e => { const m = s.match(new RegExp(`data-wh="${e}"[^>]*><circle cx="([^"]+)" cy="([^"]+)"`)); return [+m[1], +m[2]] };
     if (D(h('a'), a) > .001 || D(h('b'), b) > .001) F.push(`${w.id} : rond loin du bout (${D(h('a'), a).toFixed(3)}, ${D(h('b'), b).toFixed(3)})`);
-    if (texte(s) !== mm(D(a, b))) F.push(`${w.id} : ${texte(s)} affiché, ${mm(D(a, b))} dessiné`); plein(w.id, Q);
+    compte(w.id, w, s, Q, noir, F); plein(w.id, Q);
   }
   S.selW = null;
-  for (const c of sidesOf('l')) { const v = sideNow(sideKey(c), 'l')?.side; if (!v) continue; S.v = v; const s = sideSvg('l', u), Q = contour(s), l = mm(D(mil(Q[0], Q[3]), mil(Q[1], Q[2]))); if (texte(s) !== l) F.push(`côté ${sideKey(c)} : ${texte(s)} affiché, ${l} dessiné`); plein('côté ' + sideKey(c), Q) }
+  for (const c of sidesOf('l')) { const v = sideNow(sideKey(c), 'l')?.side; if (!v) continue; S.v = v; const s = sideSvg('l', u), Q = contour(s); compte('côté ' + sideKey(c), v, s, Q, noir, F); plein('côté ' + sideKey(c), Q) }
   S.v = { k: 'home' }; return F;
 }
 
 it('le cas d\'Oscar : 300 à l\'intérieur, voisin épaissi de 30 à 60, la longueur va jusqu\'au bout dessiné', () => {
   mur('v', [0, 0], [0, -3], .3, -1); mur('h', [0, 0], [3, 0], .6, 1); mur('d', [3, 1], [3, -3], .6, 1); expect(defauts()).toEqual([]);
   ecrire(epaissirVers('l', [{ w: C.walls.v }], .6, 'ext').P); expect(defauts()).toEqual([]);
-  S.selW = 'h'; expect(texte(wallsSvg('l', u))).toBe(mm(3.6));
+  const lu = () => { S.selW = 'h'; const s = wallsSvg('l', u); S.selW = null; return ['dedans', 'mur', 'total'].map(k => cotes(s, k)) }; expect(lu()).toEqual([[mm(3)], [mm(.6)], [mm(3.6)]]); // à droite, il s'arrête contre un mur qui continue
+  mur('d', [3, 0], [3, -3], .3, 1); expect(lu()).toEqual([[mm(3)], [mm(.6), mm(.3)], [mm(3.9)]]); expect(defauts()).toEqual([]);
 });
 
 const alea = g => () => { g = (g * 1103515245 + 12345) % 2147483648; return g / 2147483648 };
