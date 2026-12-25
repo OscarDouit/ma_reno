@@ -52,4 +52,16 @@ describe('sens d\'épaississement', () => {
       expect(netDims(c.rooms.a).d, s).toBeCloseTo(3 + dn, 3); expect((wallModel('l1') as any).fac.find((x: any) => x.w).o1, s).toBeCloseTo(dehors, 3);
     }
   });
+  const rep = (L: any[], t: number) => M.reponsesEp('l1', L, t).map((x: any) => [x.n, ...x.l].map((s: string) => s.replace(/[\u00a0\u202f]/g, ' ')));
+  it('propositions pour le cas d\'Oscar : la cote intérieure est dite pour chacune', () => {
+    cas('commun'); const L = () => ['haut', 'gauche'].map(id => ({ w: c.walls[id] }));
+    expect(rep(L(), .6)).toEqual([['Vers l\'extérieur', 'Cote intérieure : 270 cm, inchangée'], ['Des deux côtés', 'Cote intérieure : 270 → 255 cm'], ['Vers l\'intérieur', 'Cote intérieure : 270 → 240 cm']]);
+    vers(['haut', 'gauche'], .6, 'int'); expect(rep(L(), .3)).toEqual([['Retirer à l\'extérieur', 'Cote intérieure : 240 cm, inchangée'], ['Retirer des deux côtés', 'Cote intérieure : 240 → 255 cm'], ['Retirer à l\'intérieur', 'Cote intérieure : 240 → 270 cm']]);
+  });
+  it('mur entre deux pièces : garder toutes les cotes, ou dire quelle pièce change', () => {
+    piece('a', 0, 0, 4, 3); const r = c.rooms.a; piece('b', r.x + r.w, 0, 3, 3); const s = (wallModel('l1') as any).inner[0], L = [{ side: { k: 'side', lvl: 'l1', a: s.a, b: s.b, out: 0, t: s.t, rids: ['a', 'b'] } }];
+    const R = rep(L, .2); expect(R).toEqual([['Garder toutes les cotes', 'Aucune cote intérieure ne change', 'Les pièces d\'un côté se décalent'], ...['a', 'b'].sort((p, q) => R.findIndex((x: any) => x[0].includes(p)) - R.findIndex((x: any) => x[0].includes(q))).map(id => [`Prendre sur « ${id} »`, `« ${id} » : largeur ${id === 'a' ? '400 → 390' : '300 → 290'} cm`]), ['Des deux côtés', '« a » : largeur 400 → 395 cm', '« b » : largeur 300 → 295 cm']]);
+  });
+  it('mur seul, sans extérieur connu : les côtés sont nommés d\'après le plan', () => { mur('x', [0, 0], [3, 0], .1, 0); expect(rep([{ w: c.walls.x }], .2)).toEqual([['Des deux côtés', '5 cm de chaque côté'], ['Vers le bas du plan', 'L\'autre face ne bouge pas'], ['Vers le haut du plan', 'L\'autre face ne bouge pas']]); });
+  it('façade d\'une pièce : la pièce qui change est nommée', () => { piece('a', 0, 0, 4, 3); mur('f', [0, 0], [4, 0], .3, -1); expect(rep([{ w: c.walls.f }], .5)).toEqual([['Vers l\'extérieur', 'Aucune cote intérieure ne change'], ['Des deux côtés', '« a » : profondeur 300 → 290 cm'], ['Vers l\'intérieur', '« a » : profondeur 300 → 280 cm']]); });
 });

@@ -10,7 +10,7 @@ import { TYPES } from './ref';
 import { NET } from './plomb';
 import './entre-murs';
 import { longueurs } from './cotes-mur';
-import { OCOL, OGLZ, OK, OMAT, OSHUT, defCol, opGeo, opWhere, pushLeft, wallSide as cote } from './openings';
+import { OCOL, OGLZ, OK, OMAT, OSHUT, defCol, opGeo, opWhere, pushLeft, setDist, tailler, wallSide as cote } from './openings';
 import { PMAT, PROF, SK, beamLen, beamW, beamWall, isStruct, onBearing, structName } from './struct';
 import { stairOf } from './items';
 import { WT, flipSide, mergeBtn, mursDesPieces, setWallT, sideKind, voisinesDe, wallSide, wallT, wlen } from './walls';
@@ -35,9 +35,9 @@ import { bas } from './zoom';
 import { logo, tuile } from './logos';
 import { base } from './forme';
 import { coinsBloc, panOf, rectBloc } from './coins';
-import { askLen } from './saisie';
+import { askLen, lenCheck } from './saisie';
 import { blocEcart, brancher, pastille } from './releve-placer';
-import { blocSens, choisirSens } from './sens-mur';
+import { blocEpaisseur, brancherEpaisseur, oublier } from './sens-mur';
 
 // ------------------------------------------------------------------ présentation
 /** Une ligne : logo, nom, coche. `on` absent : une action, pas un choix. */
@@ -166,8 +166,8 @@ function ouverture(o) {
 // ------------------------------------------------------------------ murs, structure, escalier, cotes
 const autres = () => S.ro ? '' : li('data-mpick', logo('plusieurs'), "Choisir d'autres murs");
 const types = (attr, cur) => groupe('Type', Object.entries(WT).map(([k, w]) => li(`${attr}="${k}"`, logo(k), w.n, k === cur)).join(''), false);
-/** Un écart à placer passe devant : ses réponses en entier, les réglages du mur (h, puis h2) repliés dessous, puis le sens de l'épaisseur, déjà un repli. */
-const ecartPuis = (v, k, h, h2) => { const b = blocEcart(v, li), sens = blocSens(li, plier); return b.includes('data-ecr="non"') ? b + plier('reglages', logo(k), 'Type et réglages du mur', h + h2) + sens : b + h + sens + h2; };
+/** Une épaisseur tapée, sinon un écart à placer, passe devant : ses réponses en entier, les réglages du mur (h, puis h2) repliés dessous. */
+const ecartPuis = (v, k, h, h2) => { const q = blocEpaisseur(), b = q || blocEcart(v, li); return q || b.includes('data-ecr="non"') ? b + plier('reglages', logo(k), 'Type et réglages du mur', h + h2) : b + h + h2; };
 /** Une seule longueur si aucun mur ne tourne à ses bouts ; sinon celle entre les murs et celle murs compris, comme sur le plan. */
 const longs = (v, a, b) => { const l = longueurs(v); return Math.abs(l.total - l.dedans) < .002 ? [champ('Longueur', a, toU(l.dedans))] : [champ('Intérieur', a, toU(l.dedans)), champ('Total', b, toU(l.total))] };
 function mur(w) {
@@ -225,7 +225,7 @@ function choisi() {
   if (v.k === 'side') return coteDePiece(v);
   if (v.k === 'item') return C.items?.[v.id] && element(C.items[v.id]);
   if (v.k === 'annot') return annotation(v);
-  const h = v.k === 'multi' && groupes(li, plier, groupe); return h ? { t: 'Sélection', logo: logo('plusieurs'), h } : null;
+  const q = v.k === 'multi' && blocEpaisseur(), g = v.k === 'multi' && groupes(li, plier, groupe), h = q ? q + plier('reglages', logo('plusieurs'), 'Réglages de la sélection', g) : g; return h ? { t: 'Sélection', logo: logo('plusieurs'), h } : null;
 }
 function contenu() {
   if (S.mode !== 'plan' || S.phone || S.walk || !S.ready || !levels().length || NET() || S.roofEd || $('#app').classList.contains('dos')) return null;
@@ -248,7 +248,7 @@ export function dessiner(force = false) {
   // valeur en cours de frappe, ou focus en route vers le champ suivant : on dessine avec le panneau, juste après (settle)
   if (!force && !E.hidden && (V.chg || V.typing && E.contains(V.typing))) { V.sheetDirty = true; return; }
   pastille();
-  const cv = `${S.tool}|${cleVue()}`; if (cv !== vue) { vue = cv; repli = ''; }
+  const cv = `${S.tool}|${cleVue()}`; if (cv !== vue) { vue = cv; repli = ''; oublier(); }
   const m = contenu(), trace = !!(V.wc || V.sc || V.mt || V.ct), avait = E.contains(document.activeElement);
   E.classList.toggle('trait', trace);
   if (!m) { if (!E.hidden) { E.hidden = true; E.innerHTML = dernier = cle = ''; if (avait && S.mode === 'plan') focusPlan(); } return; }
@@ -346,7 +346,6 @@ E.addEventListener('click', (e) => {
   if (d.fmmin !== undefined) { reduit = !reduit; garder(CLE_M, reduit ? '1' : null); dessiner(true); return; }
   if (d.fmauto !== undefined) { posee = null; garder(CLE_P, null); dessiner(true); return; }
   if (d.fmferme !== undefined) { niveau = false; dessiner(); return; }
-  if (d.wsens) { choisirSens(d.wsens); dessiner(); return; }
   if (d.wcote !== undefined) { flipSide(); if (e.detail) focusPlan(); return; }
   if (d.wkind) { S.wallKind = d.wkind; if (S.tool !== 'wall') prendreOutil('wall'); }
   else if (d.skind) { if (S.tool !== 'struct') prendreOutil('struct'); }
@@ -375,8 +374,20 @@ E.addEventListener('change', (e) => {
   setWallT(k, v); if (!V.wc) V.whov = null; drawPlan();
 });
 E.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset?.wthk) { e.preventDefault(); e.stopPropagation(); e.target.blur(); if (!document.getElementById('ferr')) focusPlan(); } });
+// largeur et distances d'une ouverture : les unes suivent les autres dès la frappe, avant même d'enregistrer
+function suivre(el) {
+  const k = el.dataset?.of, o = S.v.k === 'open' && C.openings[S.v.id]; if (!o || !['w', 'dl', 'dr'].includes(k) || !el.isConnected) return;
+  const g = opGeo(o, S.oview); if (!g) return; const L = Math.max(0, r3(g.a1 - g.a0));
+  const r = k === 'w' ? lenCheck(el.value, '', .3, Math.max(.3, L)) : lenCheck(el.value, '', 0, Math.max(0, r3(L - g.w)));
+  // valeur incomplète ou impossible : les mesures enregistrées
+  const n = opGeo(r.txt ? o : k === 'w' ? tailler(o, 'w', r.v, g) : setDist(o, g, k === 'dl' ? 'l' : 'r', r.v), S.oview);
+  if (n) for (const [c, v] of [['w', n.w], ['dl', n.dL], ['dr', n.dR]]) { const x = c !== k && E.querySelector(`[data-of="${c}"]`); if (x) x.value = toU(v); }
+}
+E.addEventListener('input', (e) => suivre(e.target));
+E.addEventListener('change', (e) => { const el = e.target; if (el.dataset?.of) setTimeout(() => suivre(el), 0); }); // valeur refusée : les autres reviennent aussi
 brancher(E); brancherCote(E);
 addEventListener('resize', () => placer());
+brancherEpaisseur(E);
 // la barre d'après tracé vient ou s'en va : elle donne les mesures à la place du menu, qui s'en écarte
 new MutationObserver((L) => { if (L.some((m) => [...m.addedNodes, ...m.removedNodes].some((n) => n.id === 'rqpop'))) dessiner(); }).observe(document.body, { childList: true });
 E.addEventListener('pointerdown', () => { V.sheetPress = true; }, true);

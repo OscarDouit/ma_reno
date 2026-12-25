@@ -90,8 +90,8 @@ test('décroché entre deux façades de 60 cm tracées : signalé, puis placé s
   const avant = await cotes(); expect(avant[0]).toBe('461'); expect(avant).toHaveLength(4); await page.click('#ecp');
   await L.filter({ hasText: 'Épaissir « Atelier »' }).click(); await expect(page.locator('#ecp')).toHaveCount(0); await vue('d4');
   const ep = page.locator('[data-wf=t]'); await expect(ep).toHaveValue('99');
-  // son épaisseur tapée ensuite non plus
-  await ep.fill('70'); await ep.press('Enter'); await expect(page.locator('#ecp')).toHaveText('1 écart à placer');
+  // son épaisseur tapée ensuite non plus, vers l'extérieur
+  await ep.fill('70'); await ep.press('Enter'); await vue('d6'); await page.locator('#fmenu [data-echoix="0"]').click(); await expect(page.locator('#ecp')).toHaveText('1 écart à placer');
   expect(await cotes()).toEqual(avant);
   // une cote changée se retape dans la pièce, et sa voisine garde la sienne
   const w = page.locator('[data-rf=w]'); await w.fill('500'); await w.press('Enter'); await expect(w).toHaveValue('500'); await w.fill('461'); await w.press('Enter'); await expect(w).toHaveValue('461'); await vue('d5');
@@ -127,7 +127,7 @@ test('une façade dépasse de deux autres : l\'amincir, ou épaissir les deux au
   expect(errs).toEqual([]);
 });
 
-test('deux murs qui ne ferment pas de pièce : épaissis ensemble vers l\'extérieur, puis dans le sens choisi, et remis en place', async ({ page }) => {
+test('deux murs qui ne ferment pas de pièce : leur épaisseur se choisit parmi des propositions numérotées, et ils se remettent en place', async ({ page }) => {
   const errs = erreurs(page); await page.goto('/?m=local'); await expect(page.locator('#plan')).toBeVisible();
   await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((ok, ko) => { const r = indexedDB.open('ma-reno'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
@@ -146,18 +146,21 @@ test('deux murs qui ne ferment pas de pièce : épaissis ensemble vers l\'extér
     const c = -w.cal * w.t / 2; return [Math.round((c - w.t / 2) * 100), Math.round((c + w.t / 2) * 100)];
   });
   const vue = async (n: string) => { if (process.env.VUES) await page.screenshot({ path: `${process.env.VUES}/${n}.png` }); };
-  await clic(1.5, .15); await expect(page.locator('#fmenu h2')).toHaveText('Mur porteur'); await expect(page.locator('#fmenu [data-fmd=sensmur] summary')).toHaveText("Épaissir vers l'extérieur");
-  await page.keyboard.down('Shift'); await clic(.15, 2); await page.keyboard.up('Shift'); await expect(page.locator('#sc h2')).toHaveText('2 éléments');
-  const t = page.locator('#fmenu [data-ms="walls.t"]'), sens = (k: string) => page.locator(`#fmenu [data-wsens=${k}]`);
-  await vue('s1'); await t.fill('60'); await t.press('Enter'); await expect(page.locator('#toast')).toContainText("vers l'extérieur"); await expect.poll(faces).toEqual([-30, 30]); await vue('s2');
-  // l'autre sens refait le changement qu'on vient de taper
-  await page.locator('#fmenu [data-fmd=sensmur] summary').click(); await vue('s3'); await sens('int').click(); await expect.poll(faces).toEqual([0, 60]); await expect(page.locator('#sc h2')).toHaveText('2 éléments'); await vue('s4');
-  await sens('deux').click(); await expect.poll(faces).toEqual([-15, 45]); await sens('int').click(); await expect.poll(faces).toEqual([0, 60]);
-  // des murs partis du mauvais côté : 30 vers l'intérieur, puis 60 vers l'extérieur
-  await page.reload(); await expect(page.locator('#plan [data-wall]')).toHaveCount(3); await clic(1.5, .3); await page.keyboard.down('Shift'); await clic(.3, 2); await page.keyboard.up('Shift'); await expect(page.locator('#sc h2')).toHaveText('2 éléments');
-  await page.locator('#fmenu [data-fmd=sensmur] summary').click(); await sens('int').click(); await expect(sens('int')).toHaveAttribute('aria-pressed', 'true'); await expect.poll(faces).toEqual([0, 60]);
-  await t.fill('30'); await t.press('Enter'); await expect.poll(faces).toEqual([0, 30]);
-  if (!await sens('ext').isVisible()) await page.locator('#fmenu [data-fmd=sensmur] summary').click();
-  await sens('ext').click(); await expect(sens('ext')).toHaveAttribute('aria-pressed', 'true'); await vue('s5'); await t.fill('60'); await t.press('Enter'); await expect.poll(faces).toEqual([-30, 30]); await vue('s6');
+  const t = page.locator('#fmenu [data-ms="walls.t"]'), R = page.locator('#fmenu [data-echoix]'), deux = page.locator('#sc h2');
+  await clic(1.5, .15); await expect(page.locator('#fmenu h2')).toHaveText('Mur porteur');
+  await page.keyboard.down('Shift'); await clic(.15, 2); await page.keyboard.up('Shift'); await expect(deux).toHaveText('2 éléments');
+  // les façons de faire s'affichent, numérotées ; rien n'est écrit avant le choix, l'aperçu non plus
+  await t.fill('60'); await t.press('Enter'); await expect(page.locator('#fmenu .fm-ec')).toContainText('Passer 2 murs de 30 à 60 cm'); await expect(R).toHaveCount(4); await expect(page.locator('#fmenu [data-fmd=reglages]')).not.toHaveAttribute('open'); await expect(t).toBeHidden();
+  for (const [i, s, c] of [[0, "Vers l'extérieur", 'Cote intérieure : 270 cm, inchangée'], [1, 'Des deux côtés', 'Cote intérieure : 270 → 255 cm'], [2, "Vers l'intérieur", 'Cote intérieure : 270 → 240 cm'], [3, 'Garder 30 cm', 'Rien ne change']] as const) { await expect(R.nth(i).locator('.fm-no')).toHaveText(String(i + 1)); await expect(R.nth(i)).toContainText(s); await expect(R.nth(i)).toContainText(c); }
+  await vue('s1'); await R.nth(2).hover(); await expect(page.locator('#plan')).toHaveAttribute('data-apercu', '1'); await vue('s2'); expect(await faces()).toEqual([0, 30]);
+  await R.nth(3).click(); await expect(R).toHaveCount(0); await expect(t).toHaveValue('30'); expect(await faces()).toEqual([0, 30]);
+  await t.fill('60'); await t.press('Enter'); await R.nth(2).click(); await expect(page.locator('#toast')).toContainText("vers l'intérieur"); await expect.poll(faces).toEqual([0, 60]); await expect(deux).toHaveText('2 éléments');
+  // des murs partis du mauvais côté : 30 retirés à l'intérieur, puis 60 vers l'extérieur
+  await t.fill('30'); await t.press('Enter'); await expect(R.nth(2)).toContainText("Retirer à l'intérieur"); await expect(R.nth(2)).toContainText('240 → 270 cm'); await vue('s3'); await R.nth(2).click(); await expect.poll(faces).toEqual([0, 30]);
+  // au clavier : Tab mène à la première proposition, et la montre
+  await t.fill('60'); await t.press('Enter'); await expect(page.locator('#fmenu .fm-ec')).toBeFocused(); await page.keyboard.press('Tab'); await expect(R.first()).toBeFocused(); await expect(page.locator('#plan')).toHaveAttribute('data-apercu', '1');
+  await page.keyboard.press('Enter'); await expect.poll(faces).toEqual([-30, 30]); await vue('s4');
+  // choisir un autre mur abandonne la question
+  await clic(3.3, 4); const un = page.locator('#fmenu [data-wf=t]'); await un.fill('40'); await un.press('Enter'); await expect(R).toHaveCount(4); await page.keyboard.press('Escape'); await clic(3.3, 4); await expect(R).toHaveCount(0); await expect(un).toHaveValue('60');
   expect(errs).toEqual([]);
 });

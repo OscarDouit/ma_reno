@@ -220,7 +220,7 @@ test('voisin épaissi de 30 à 60 : cote intérieure, épaisseur du voisin et co
   const errs = erreurs(page);
   await maison(page, [['v', [0, 0], [0, -3], -1, .3], ['h', [0, 0], [3, 0], 1, .6]]);
   const choisir = async (x: number, y: number) => { const [a, b] = await ecran(page, x, y); await page.mouse.click(a, b) };
-  await choisir(-.15, -.5); const ep = page.locator('[data-wf=t]'); await expect(ep).toHaveValue('30'); await ep.fill('60'); await ep.press('Enter');
+  await choisir(-.15, -.5); const ep = page.locator('[data-wf=t]'); await expect(ep).toHaveValue('30'); await ep.fill('60'); await ep.press('Enter'); await page.click('#fmenu [data-echoix="0"]');
   await page.keyboard.press('Escape'); await choisir(1.5, .3); const I = page.locator('[data-wf=len]'), L = page.locator('[data-wf=tot]'), c = (n: string) => page.locator(`#plan [data-cmur=${n}]`);
   const rond = async () => (await page.locator('#plan [data-wh=a] circle').last().evaluate((c) => +c.getAttribute('cx')!));
   await expect(L).toHaveValue('360'); await expect(I).toHaveValue('300'); await expect(c('dedans')).toHaveText(/^300/); await expect(c('mur')).toHaveText(/^60/); await expect(c('total')).toHaveText(/^360/); expect(await rond()).toBeCloseTo(-.6, 3);

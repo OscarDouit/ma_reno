@@ -33,7 +33,7 @@ test('plusieurs murs de pièces : Maj + clic les choisit, leur épaisseur change
   await page.keyboard.down('Shift'); await page.mouse.click(b.x - 6, b.y + b.height * 0.2); await page.keyboard.up('Shift');
   await expect(page.locator('#sc h2')).toHaveText('2 éléments'); await expect(page.locator('#plan [data-mside]')).toHaveCount(2);
   await expect(fm(page, '[data-ms="walls.t"]')).toHaveValue('');
-  await fm(page, '[data-ms="walls.t"]').fill('20'); await fm(page, '[data-ms="walls.t"]').press('Enter');
+  await fm(page, '[data-ms="walls.t"]').fill('20'); await fm(page, '[data-ms="walls.t"]').press('Enter'); await fm(page, '[data-echoix="0"]').click();
   await expect(page.locator('#plan [data-wall]')).toHaveCount(2);
   await expect(fm(page, '[data-ms="walls.t"]')).toHaveValue('20'); await expect(page.locator('#sc h2')).toHaveText('2 éléments');
   // le type aussi, sur les mêmes murs

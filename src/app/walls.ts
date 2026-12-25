@@ -739,8 +739,8 @@ function sideToWall(v, k, t, ph) {
   commit(ph ? 'Mur ' + PH_W[ph].toLowerCase() : k === 'porteur' ? 'Mur porteur créé sur le côté' : 'Cloison créée sur le côté', () => put('walls', w));
 }
 
-/** Épaisseur tapée du mur choisi : elle part du côté choisi dans le menu, vers l'extérieur par défaut (sens-mur.ts). */
-const epaissir = t => { if (V.epaissir) { V.epaissir(r3(t)); return } import('./sens-mur').then(m => m.epaissirChoix(r3(t)), () => toast('Ce réglage n\'a pas pu se charger. Vérifiez la connexion, puis réessayez.', false)) };
+/** Épaisseur tapée du mur choisi : le menu demande de quel côté elle part (sens-mur.ts). `direct` : vers l'extérieur, sans demander. */
+const epaissir = (t, direct) => { if (V.epaissir) { V.epaissir(r3(t), direct); return } import('./sens-mur').then(m => m.epaissirChoix(r3(t), direct), () => toast('Ce réglage n\'a pas pu se charger. Vérifiez la connexion, puis réessayez.', false)) };
 
 /** Le mur tracé est posé sur un côté de pièce (il en fixe le type et l'épaisseur) : le côté correspondant, sinon null. */
 export function wallSide(w) {
@@ -758,7 +758,7 @@ export const oteDe = P => { for (const k in P.del) for (const id of P.del[k]) de
 /** Mur de pièce remis à l'épaisseur du niveau, sans bouger sa face intérieure. Sur le bord même de la pièce, le mur d'office suffit. */
 function murDuNiveau(w) {
   const s = wallSide(w), m = wallModel(w.lvl), S0 = m.all.filter(q => q.w?.id === w.id), on = S0.reduce((a, q) => a + Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]), 0), bord = !s?.out || S0.every(q => q.out && Math.abs(q.o0) < .002) && on > wlen(w) - .02;
-  if (!bord) { if (Math.abs((+w.t || WT[w.k].t) - m.T.ext) > 1e-4) epaissir(m.T.ext); else toast('Ce mur a déjà l\'épaisseur réglée pour le niveau', false); return }
+  if (!bord) { if (Math.abs((+w.t || WT[w.k].t) - m.T.ext) > 1e-4) epaissir(m.T.ext, true); else toast('Ce mur a déjà l\'épaisseur réglée pour le niveau', false); return }
   S.selW = null; S.v = { k: 'home' }; commit('Mur à l\'épaisseur du niveau', () => del('walls', w.id));
 }
 
