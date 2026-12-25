@@ -20,7 +20,7 @@ import { CMB, PLAF, hsp, lowH } from './surfaces';
 import { atticH, underRoof } from './roof';
 import { mergeable } from './rooms';
 import { overlaps, snapOut } from './overlap';
-import { blocCote, brancherCote } from './etirer';
+import { blocCote, brancherCote, questionCote } from './etirer';
 import { champTip, tip } from './gloss';
 import { netDims, netPts, shellOf, thick } from './thick';
 import { emptyLoops, loopNear } from './shell';
@@ -197,7 +197,7 @@ function element(s) {
 }
 function annotation(v) {
   const d = v.g === 'd' && dimsOf(v.lvl).find((x) => x.id === v.id), g = v.g === 'g' && guidesOf(v.lvl).find((x) => x.id === v.id);
-  return d || g ? { t: d ? `Cote de ${mm(dimGeo(d).L)}` : 'Repère', logo: logo(d ? 'cote' : 'metre'), h: S.ro ? note('Lecture seule') : (d ? blocCote(d, { li, ligne, note, groupe }) : '') + suppr('data-annotdel', `Supprimer ${d ? 'cette cote' : 'ce repère'}`) } : null;
+  return d || g ? { t: d ? `Cote de ${mm(dimGeo(d).L)}` : 'Repère', logo: logo(d ? 'cote' : 'metre'), h: S.ro ? note('Lecture seule') : (d ? blocCote(d, { li, ligne, note, groupe }) : '') + (d && questionCote(d) ? '' : suppr('data-annotdel', `Supprimer ${d ? 'cette cote' : 'ce repère'}`)) } : null;
 }
 
 // ------------------------------------------------------------------ niveau
@@ -270,6 +270,7 @@ function cadre() {
   if (v.k === 'room' && C.rooms[v.id]) P = netPts(C.rooms[v.id]);
   else if (v.k === 'open' && C.openings[v.id]) { const o = C.openings[v.id], w = (+o.w || .8) / 2 + .3; P = o.dir === 'h' ? [[o.x - w, o.y - .8], [o.x + w, o.y + .8]] : [[o.x - .8, o.y - w], [o.x + .8, o.y + w]]; }
   else if (v.k === 'side') P = [v.a, v.b];
+  else if (v.k === 'annot') { const d = v.g === 'd' && dimsOf(v.lvl).find((x) => x.id === v.id), g = d && dimGeo(d); if (g) P = [g.A, g.B]; }
   else { const x = v.k === 'wall' ? C.walls[v.id] : v.k === 'item' ? C.items?.[v.id] : null; if (x) P = x.a ? [x.a, x.b] : isStruct(x) ? [[x.x - .3, x.y - .3], [x.x + .3, x.y + .3]] : [[x.x - 1, x.y - 1], [x.x + 1, x.y + 1]]; }
   const M = P.length && $('#plan').getScreenCTM(); if (!M) return null;
   const X = P.map((p) => p[0] * M.a + M.e), Y = P.map((p) => p[1] * M.d + M.f);
@@ -299,7 +300,8 @@ export function placer(meme = false) {
     const x = Math.max(R.left + 8, Math.min(x0, d)), bout = aide && touche(aide, x) ? Math.min(sol, aide.top - 8) : sol;
     const enBas = y0 == null, fin = k.startsWith('hd') && k !== 'hd2' && zoom ? Math.min(bout, zoom.top - 10) : bout, place = enBas ? bout - haut : fin - y0, plein = Math.min(H, place);
     // toutes les rubriques en vue d'abord ; raccourci, et il défile, seulement pour ne pas couvrir l'élément choisi
-    const courts = [...pieces, sel, aide, barre].filter((q) => q && touche(q, x)).map((q) => enBas ? bout - q.bottom - 8 : q.top - y0 - 8).filter((h) => h >= 190 && h < plein);
+    // des réponses à comparer : toutes en vue, sans raccourcir
+    const courts = E.querySelector('[data-cchoix]') ? [] : [...pieces, sel, aide, barre].filter((q) => q && touche(q, x)).map((q) => enBas ? bout - q.bottom - 8 : q.top - y0 - 8).filter((h) => h >= 190 && h < plein);
     for (const h of [plein, ...courts]) {
       const y = enBas ? bout - h : y0, b = { left: x, right: x + W, top: y, bottom: y + h };
       // jamais sur l'élément choisi ni sur les barres, tant qu'une autre place existe ; une autre pièce ne disparaît pas dessous
