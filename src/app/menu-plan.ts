@@ -12,7 +12,7 @@ import './entre-murs';
 import { OCOL, OGLZ, OK, OMAT, OSHUT, defCol, opGeo, opWhere, pushLeft, wallSide as cote } from './openings';
 import { PMAT, PROF, SK, beamLen, beamW, beamWall, isStruct, onBearing, structName } from './struct';
 import { stairOf } from './items';
-import { WT, flipSide, mergeBtn, mursDesPieces, setWallT, sideKind, voisinesDe, wallSide, wallT, wlen } from './walls';
+import { WT, flipSide, mergeBtn, mursDesPieces, longVue, setWallT, sideKind, voisinesDe, wallSide, wallT, wlen } from './walls';
 import { beamBtns, beamOverOf, issueBox, openWarn } from './rules';
 import { opPh, pillL } from './phase';
 import { area } from './derive';
@@ -169,12 +169,12 @@ const types = (attr, cur) => groupe('Type', Object.entries(WT).map(([k, w]) => l
 const ecartPuis = (v, k, h, h2) => { const b = blocEcart(v, li), sens = blocSens(li, plier); return b.includes('data-ecr="non"') ? b + plier('reglages', logo(k), 'Type et réglages du mur', h + h2) + sens : b + h + sens + h2; };
 function mur(w) {
   const k = w.k === 'porteur' ? 'porteur' : 'cloison', c = wallSide(w);
-  return { t: WT[k].n, logo: logo(k), h: ecartPuis(S.v, k, types('data-wk', k) + champs(champ('Longueur', `min="${toU(.01)}" data-wf="len"`, toU(wlen(w))), champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-wf="t"`, toU(+w.t || WT[k].t))),
+  return { t: WT[k].n, logo: logo(k), h: ecartPuis(S.v, k, types('data-wk', k) + champs(champ('Longueur', `min="${toU(.01)}" data-wf="len"`, toU(r3(longVue(w)))), champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-wf="t"`, toU(+w.t || WT[k].t))),
     (c ? note("Ce mur est un côté de pièce : le retirer lui rend l'épaisseur réglée pour le niveau, sans toucher aux pièces.") : '') + autres() + suppr(`data-wdel="${esc(w.id)}"`, c ? 'Revenir au mur par défaut' : 'Supprimer ce mur')) };
 }
 function coteDePiece(v) {
   const k = sideKind(v), seul = v.out && !v.rids.some((id) => C.rooms[id]), m = [(v.a[0] + v.b[0]) / 2, (v.a[1] + v.b[1]) / 2], b = seul ? loopNear(v.lvl, m) : -1;
-  return { t: v.out ? 'Mur de façade' : 'Mur intérieur', logo: logo(k), h: ecartPuis(v, k, types('data-sk', k) + champs(champ(panOf(v) ? 'Longueur du biais' : 'Longueur', panOf(v) && !S.ro ? 'data-panl min="0"' : 'disabled', toU(wlen(v))), champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-sf="t"`, toU(v.t))),
+  return { t: v.out ? 'Mur de façade' : 'Mur intérieur', logo: logo(k), h: ecartPuis(v, k, types('data-sk', k) + champs(champ(panOf(v) ? 'Longueur du biais' : 'Longueur', panOf(v) && !S.ro ? 'data-panl min="0"' : 'disabled', toU(r3(panOf(v) ? wlen(v) : longVue(v)))), champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-sf="t"`, toU(v.t))),
     (b >= 0 && !S.ro && emptyLoops(v.lvl).some(([, i]) => i === b) ? note("Ces façades n'entourent plus aucune pièce.") + suppr(`data-shdel="${m[0]},${m[1]}"`, 'Supprimer ces façades') : '') + autres() + mergeBtn(v)) };
 }
 const FL = { 270: ['haut', 'Vers le haut du plan'], 0: ['droite', 'Vers la droite'], 90: ['bas', 'Vers le bas du plan'], 180: ['gauche', 'Vers la gauche'] };

@@ -377,6 +377,11 @@ export function contourCote(v, lid, k = 0) {
   const m = [0, 1].map(i => q.reduce((a, p) => a + p[i], 0) / 4); // élargi des quatre côtés, en long et en travers
   return q.map(p => [x, n].reduce((o, d) => { const s = Math.sign((p[0] - m[0]) * d[0] + (p[1] - m[1]) * d[1]) * k; return [o[0] + d[0] * s, o[1] + d[1] * s] }, p));
 }
+/** Longueur d'un mur tel qu'il est dessiné, d'un bout à l'autre de son contour : mur tracé, ou côté de pièce. Seule longueur montrée d'un mur choisi. */
+export function longVue(v, lid = v.lvl) {
+  if (v.id && C.walls[v.id]) return murVu(v).long;
+  const q = contourCote(v, lid), m = (i, j) => [(q[i][0] + q[j][0]) / 2, (q[i][1] + q[j][1]) / 2]; return wlen({ a: m(0, 3), b: m(1, 2) });
+}
 /** Dessin des murs d'un niveau. `ghost` : calque (pas de sélection, pas de clic). */
 export function wallsSvg(lid, u, ghost) {
   const ws = wallsOf(lid).map(w => !ghost && V.drag && V.drag.ws && V.drag.ws[w.id] ? V.drag.ws[w.id] : w)
@@ -409,20 +414,36 @@ export function wallsSvg(lid, u, ghost) {
   const s = !ghost && S.selW && ws.find(w => w.id === S.selW);
   if (s) o += choisi(murVu(s, 1.5 * u, ws).q, u);
   if (s && S.tool === 'select') {
-    const r = 7 * u, W = murVu(s, 0, ws), m = [(W.a[0] + W.b[0]) / 2, (W.a[1] + W.b[1]) / 2], ang = Math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0]) * 180 / Math.PI, up = ang > 90 || ang < -90 ? ang + 180 : ang;
-    o += `<text transform="translate(${m[0]} ${m[1]}) rotate(${up})" dy="${-Math.max(+s.t || .07, 2 * u) / 2 - 7 * u}" text-anchor="middle" font-size="${13 * u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke" pointer-events="none">${cm(wlen(s))}</text>`;
-    for (const e of ['a', 'b']) o += `<g data-wh="${e}" style="cursor:grab"><circle cx="${W[e][0]}" cy="${W[e][1]}" r="${r * 2}" fill="transparent"/><circle cx="${W[e][0]}" cy="${W[e][1]}" r="${r}" fill="#fff" stroke="var(--acc)" stroke-width="${2.5 * u}"/></g>`;
+    const r = 7 * u, W = murVu(s, 0, ws), m = [(W.fa[0] + W.fb[0]) / 2, (W.fa[1] + W.fb[1]) / 2], ang = Math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0]) * 180 / Math.PI, up = ang > 90 || ang < -90 ? ang + 180 : ang;
+    o += `<text transform="translate(${m[0]} ${m[1]}) rotate(${up})" dy="${-Math.max(+s.t || .07, 2 * u) / 2 - 7 * u}" text-anchor="middle" font-size="${13 * u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke" pointer-events="none">${cm(W.long)}</text>`; // ronds, contour et longueur : le même mur dessiné
+    for (const [e, F] of [['a', W.fa], ['b', W.fb]]) o += `<g data-wh="${e}" style="cursor:grab"><circle cx="${F[0]}" cy="${F[1]}" r="${r * 2}" fill="transparent"/><circle cx="${F[0]}" cy="${F[1]}" r="${r}" fill="#fff" stroke="var(--acc)" stroke-width="${2.5 * u}"/></g>`;
   }
   return o;
 }
 
+/** Points d'accroche visibles, celui qui est pris et son nom. */
+function pointsSvg(h, u) {
+  // choix possibles sur l'épaisseur : le point plein est celui qui sera pris
+  let o = ''; const D = h.D || h.vue || h.k === 'grid' && V.wc?.vue, Z = h.D ? h.z : -1;
+  if (D) o += D.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${(i === Z ? 5 : 3.5) * u}" fill="${i === Z ? 'var(--acc)' : 'var(--paper)'}" stroke="${i === Z ? 'var(--paper)' : 'var(--acc)'}" stroke-width="${2 * u}" pointer-events="none"/>`).join('');
+  if (h.n) o += `<text data-accroche="1" x="${h.x + 14 * u}" y="${h.y - 14 * u}" font-size="${13 * u}" font-weight="800" fill="var(--acc-t)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke" pointer-events="none">${h.n}</text>`;
+  if (!h.D) o += h.k === 'pt' ? `<circle cx="${h.x}" cy="${h.y}" r="${8 * u}" fill="none" stroke="var(--acc)" stroke-width="${2.5 * u}" pointer-events="none"/>`
+    : h.k === 'on' ? `<rect x="${h.x - 6 * u}" y="${h.y - 6 * u}" width="${12 * u}" height="${12 * u}" fill="none" stroke="var(--acc)" stroke-width="${2.5 * u}" transform="rotate(45 ${h.x} ${h.y})" pointer-events="none"/>`
+    : `<path d="M${h.x - 7 * u} ${h.y}h${14 * u}M${h.x} ${h.y - 7 * u}v${14 * u}" stroke="var(--acc)" stroke-width="${1.8 * u}" pointer-events="none"/>`;
+  return o;
+}
+/** Aligné avec un coin plus loin : la ligne va jusqu'à lui. */
+const alignSvg = (h, u) => {
+  if (!h.al) return ''; const [vx, vy, vw, vh] = V.vbP, st = `stroke="var(--acc)" stroke-width="${1.4 * u}" stroke-dasharray="${5 * u} ${4 * u}" pointer-events="none"`;
+  return (h.al[0] != null ? `<line x1="${h.x}" x2="${h.x}" y1="${vy}" y2="${vy + vh}" ${st}/>` : '') + (h.al[1] != null ? `<line y1="${h.y}" y2="${h.y}" x1="${vx}" x2="${vx + vw}" ${st}/>` : '');
+};
 /** Aperçu pendant le tracé : trait en cours, longueur, point accroché. */
 export function wallPreview(u) {
+  if (V.drag?.mode === 'wend') { const h = V.drag.hov; return h && (h.D || h.al || h.vue) ? alignSvg(h, u) + (h.D || h.vue ? pointsSvg(h, u) : '') : '' } // bout de mur qu'on tire
   if (S.tool !== 'wall' || !V.whov) return '';
   const h = V.whov, t = wallT();
   let o = '';
-  // aligné : la ligne va jusqu'à l'élément visé
-  if (h.al) { const [vx, vy, vw, vh] = V.vbP, st = `stroke="var(--acc)" stroke-width="${1.4 * u}" stroke-dasharray="${5 * u} ${4 * u}" pointer-events="none"`; if (h.al[0] != null) o += `<line x1="${h.x}" x2="${h.x}" y1="${vy}" y2="${vy + vh}" ${st}/>`; if (h.al[1] != null) o += `<line y1="${h.y}" y2="${h.y}" x1="${vx}" x2="${vx + vw}" ${st}/>` }
+  o += alignSvg(h, u);
   // bout de mur : l'amorce du mur à venir, dans son épaisseur, dans chaque sens où il peut prolonger
   if (!V.wc && h.cap) { const l = Math.max(.4, 34 * u); for (const c of h.cap.L) { if (c.sans) continue; const e = c.w ? h.cap.k === 'c' ? 0 : h.cap.k === 'e' ? -t / 2 : t / 2 : h.cap.k === 'c' && c === h.cap.c ? 0 : t / 2, A = [h.x + c.m[0] * e, h.y + c.m[1] * e]; o += `<line x1="${A[0]}" y1="${A[1]}" x2="${A[0] + c.u[0] * l}" y2="${A[1] + c.u[1] * l}" stroke="var(--acc)" stroke-opacity=".4" stroke-width="${Math.max(t, 2 * u)}" pointer-events="none"/>` } }
   if (V.wc) {
@@ -435,14 +456,7 @@ export function wallPreview(u) {
     if (L > .02) o += `<text data-cote-trait="1" x="${m[0]}" y="${m[1]}" dy="${-12 * u}" text-anchor="middle" font-size="${14 * u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke" pointer-events="none">${cm(L)}</text>`;
     o += `<circle cx="${a[0]}" cy="${a[1]}" r="${4 * u}" fill="var(--acc)" pointer-events="none"/>`;
   }
-  // choix possibles sur l'épaisseur : le point plein est celui qui sera pris
-  const D = h.D || h.k === 'grid' && V.wc?.vue, Z = h.D ? h.z : -1;
-  if (D) o += D.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${(i === Z ? 5 : 3.5) * u}" fill="${i === Z ? 'var(--acc)' : 'var(--paper)'}" stroke="${i === Z ? 'var(--paper)' : 'var(--acc)'}" stroke-width="${2 * u}" pointer-events="none"/>`).join('');
-  if (h.n) o += `<text data-accroche="1" x="${h.x + 14 * u}" y="${h.y - 14 * u}" font-size="${13 * u}" font-weight="800" fill="var(--acc-t)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke" pointer-events="none">${h.n}</text>`;
-  if (!h.D) o += h.k === 'pt' ? `<circle cx="${h.x}" cy="${h.y}" r="${8 * u}" fill="none" stroke="var(--acc)" stroke-width="${2.5 * u}" pointer-events="none"/>`
-    : h.k === 'on' ? `<rect x="${h.x - 6 * u}" y="${h.y - 6 * u}" width="${12 * u}" height="${12 * u}" fill="none" stroke="var(--acc)" stroke-width="${2.5 * u}" transform="rotate(45 ${h.x} ${h.y})" pointer-events="none"/>`
-    : `<path d="M${h.x - 7 * u} ${h.y}h${14 * u}M${h.x} ${h.y - 7 * u}v${14 * u}" stroke="var(--acc)" stroke-width="${1.8 * u}" pointer-events="none"/>`;
-  return o;
+  return o + pointsSvg(h, u);
 }
 
 /** Pose un trait de V.wc.a jusqu'à q. Renvoie vrai si la chaîne doit s'arrêter (bouclée ou raccordée à un mur existant). */
@@ -557,7 +571,7 @@ export function sideSvg(lid, u) {
   const q = contourCote(v0, lid, 1.5 * u), c = [0, 1].map(i => q.reduce((a, p) => a + p[i], 0) / 4);
   const ang = Math.atan2(v.b[1] - v.a[1], v.b[0] - v.a[0]) * 180 / Math.PI, up = ang > 90 || ang < -90 ? ang + 180 : ang;
   let o = '<g pointer-events="none">' + choisi(q, u);
-  o += `<text transform="translate(${c[0]} ${c[1]}) rotate(${up})" dy="${-v.t / 2 - 8 * u}" text-anchor="middle" font-size="${13 * u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke">${cm(wlen(v))}</text>`;
+  o += `<text transform="translate(${c[0]} ${c[1]}) rotate(${up})" dy="${-v.t / 2 - 8 * u}" text-anchor="middle" font-size="${13 * u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke">${cm(longVue(v0, lid))}</text>`;
   return o + '</g>';
 }
 export const sideKind = v => v.out ? 'porteur' : 'cloison';
@@ -766,7 +780,9 @@ export function init() {
     if (el.dataset && el.dataset.sf && !S.ro && S.v.k === 'side') { const v = S.v, t = askLen(el, 'Épaisseur', .02, 1.2); if (t !== null && Math.abs(t - v.t) > 1e-4) epaissir(t); return }
     const k = el.dataset && el.dataset.wf, w = C.walls[S.selW]; if (!k || !w || S.ro) return;
     if (k === 't') { const t = askLen(el, 'Épaisseur', .02, 1.2); if (t !== null) epaissir(t); return }
-    const L = askLen(el, 'Longueur', .01, 50); if (L === null) return; const l0 = wlen(w) || 1, ux = (w.b[0] - w.a[0]) / l0, uy = (w.b[1] - w.a[1]) / l0, nb = [r3(w.a[0] + ux * L), r3(w.a[1] + uy * L)];
+    const L = askLen(el, 'Longueur', .01, 50); if (L === null) return; const l0 = wlen(w) || 1, ux = (w.b[0] - w.a[0]) / l0, uy = (w.b[1] - w.a[1]) / l0, l1 = L - longVue(w) + l0; // la longueur tapée est celle du mur dessiné
+    if (!(l1 > .005)) { toast('Trop court : ce mur traverse un angle plus long que ça', false); return }
+    const nb = [r3(w.a[0] + ux * l1), r3(w.a[1] + uy * l1)];
     // les murs accrochés à l'extrémité qui bouge suivent
     // les murs accrochés à l'extrémité qui bouge suivent : décalés tels quels si leur autre bout est libre, sinon étirés
     const dx = nb[0] - w.b[0], dy = nb[1] - w.b[1], all = wallsOf(w.lvl);
@@ -799,13 +815,48 @@ export function init() {
   }, true);
 }
 
+/** Bout d'un mur qu'on allonge ou raccourcit, son trait visé en p : les mêmes points qu'au tracé. Il garde sa direction et s'aligne sur les faces
+    et le centre des murs dessinés qu'il touche ou longe ; plus loin, sur leurs coins. */
+function boutAt(d, p, u, free) {
+  const [fx, fy] = d.from, w = d.w0, L0 = wlen(w); if (L0 > .01) p = { x: p.x - (w[d.end][0] - fx) / L0 * d.ext, y: p.y - (w[d.end][1] - fy) / L0 * d.ext };
+  const dx = p.x - fx, dy = p.y - fy, l = Math.hypot(dx, dy), l0 = L0, v0 = [(w[d.end][0] - fx) / l0, (w[d.end][1] - fy) / l0];
+  if (free || l < .05 || !(l0 > .01)) return wSnap(p, u, d.from, free, d.skip);
+  const a = Math.abs(Math.atan2(dy, dx) * 180 / Math.PI) % 90, droit = v0.some(k => Math.abs(k) < .002);
+  const v = !droit && (dx * v0[0] + dy * v0[1]) / l > .99 ? v0 : a < 8 || a > 82 ? Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)] : null;
+  const B = corps().filter(s => (s.w || s.f?.w)?.id !== d.id), lie = s => d.skip.has((s.w || s.f?.w)?.id), r = q => Math.hypot(q[0] - p.x, q[1] - p.y);
+  if (!v) { // il change de direction : les coins qu'on voit, sinon les accroches ordinaires
+    const c = sommets().filter(x => B.includes(x.s) && !lie(x.s)).reduce((m, x) => r(x.q) < 14 * u && (!m || r(x.q) < r(m.q)) ? x : m, null), q = wSnap(p, u, d.from, free, d.skip);
+    return c && !(q.k === 'pt' && r([q.x, q.y]) <= r(c.q)) ? { x: r3(c.q[0]), y: r3(c.q[1]), k: 'pt', n: 'Coin du mur', D: [c.q], z: 0 } : q;
+  }
+  const n = [-v[1], v[0]], T = +w.t || .07, k0 = (-v0[1] * d.sh[0] + v0[0] * d.sh[1]), t = dx * v[0] + dy * v[1], at = (x, y = 0) => [r3(fx + v[0] * x + n[0] * y), r3(fy + v[1] * x + n[1] * y)];
+  const lo = k0 - T / 2 - .03, hi = k0 + T / 2 + .03, L = [];
+  for (const s of B) {
+    // la part de ce mur dans la bande du nôtre, à 3 cm près : ses faces en long, sa hauteur en travers
+    let Q = s.q.map(q => [(q[0] - fx) * v[0] + (q[1] - fy) * v[1], (q[0] - fx) * n[0] + (q[1] - fy) * n[1]]);
+    for (const [b, g] of [[lo, 1], [hi, -1]]) Q = Q.flatMap((q, i) => { const e = Q[(i + 1) % Q.length], x = (q[1] - b) * g, y = (e[1] - b) * g, m = x >= 0 !== y >= 0 ? [[q[0] + (e[0] - q[0]) * x / (x - y), b]] : []; return x >= 0 ? [q, ...m] : m });
+    if (Q.length < 3) continue;
+    const X = Q.map(q => q[0]), Y = Q.map(q => q[1]), x0 = Math.min(...X), x1 = Math.max(...X), y = Math.max(Math.min(...Y), Math.min(Math.max(...Y), k0));
+    const go = (x, n) => { const o = L.find(o => Math.abs(o.x - x) < .002); if (o) o.s &&= lie(s); else if (x > .05) L.push({ x, q: at(x, y), n, s: lie(s) }) };
+    go(x0, 'Au ras du mur'); go(x1, 'Autre face du mur'); if (s.t >= 14 * u && x1 - x0 < 2.5 * s.t) go((x0 + x1) / 2, 'Centre du mur');
+  }
+  const tv = t + d.ext, vus = L.filter(o => Math.abs(o.x - tv) < 70 * u).sort((a, b) => a.x - b.x), D = vus.map(o => o.q), z = vus.reduce((k, o, i) => Math.abs(o.x - tv) < Math.abs(vus[k].x - tv) ? i : k, 0), o = vus[z], [x, y] = at(o ? o.x : t);
+  if (o && v[0] * v0[0] + v[1] * v0[1] > .9999 && Math.abs(o.x - tv) < 14 * u && Math.abs(o.x - l0 - d.ext) < .003) return { x: w[d.end][0], y: w[d.end][1], k: 'on', j: true, n: o.n, D, z }; // il y est déjà : rien ne change
+  if (o && Math.abs(o.x - tv) < 14 * u) return { x, y, k: 'on', j: true, n: o.n, D, z, seul: o.s };
+  const vue = D.length ? D : null;
+  if (v !== v0) { // aligné avec un coin plus loin
+    const i = v[0] ? 0 : 1, c = B.filter(s => !lie(s)).flatMap(s => s.q).reduce((m, q) => { const e = Math.abs((q[i] - d.from[i]) * v[i] - t); return e < 8 * u && (!m || e < m.e) ? { e, k: q[i] } : m }, null);
+    if (c) { const q = i ? [fx, r3(c.k)] : [r3(c.k), fy]; return { x: q[0], y: q[1], k: 'grid', n: 'Aligné', al: i ? [null, c.k] : [c.k, null], vue } }
+    return { ...wSnap({ x: fx + v[0] * t, y: fy + v[1] * t }, u, d.from, free, new Set(wallsOf(S.lvl).map(w => w.id))), n: '', vue };
+  }
+  const e = at(gs(t, wStep(u))); return { x: e[0], y: e[1], k: 'grid', vue };
+}
 /** Début d'un déplacement : extrémité (les murs reliés suivent) ou mur entier. */
 export function wDragStart(id, end, p) {
   const w = C.walls[id]; if (!w) return null;
   if (end) {
     const pt0 = w[end], links = [{ id, end }];
     for (const x of wallsOf(w.lvl)) if (x.id !== id) for (const en of ['a', 'b']) if (near(x[en], pt0)) links.push({ id: x.id, end: en });
-    return { mode: 'wend', id, links, p, ws: {}, skip: new Set(links.map(l => l.id)), sh: murVu(w).sh, from: w[end === 'a' ? 'b' : 'a'], moved: false };
+    return { mode: 'wend', id, links, p, ws: {}, ext: murVu(w)[end === 'a' ? 'ea' : 'eb'], skip: new Set(links.map(l => l.id)), sh: murVu(w).sh, w0: w, end, from: w[end === 'a' ? 'b' : 'a'], moved: false };
   }
   return { mode: 'wmove', id, o: JSON.parse(JSON.stringify(w)), p, ws: {}, moved: false };
 }
@@ -813,8 +864,10 @@ export function wDragMove(d, p, u, free) {
   if (!d.moved && Math.hypot(p.x - d.p.x, p.y - d.p.y) < .04) return;
   d.moved = true;
   if (d.mode === 'wend') {
-    const q = wSnap({ x: p.x - d.sh[0], y: p.y - d.sh[1] }, u, d.from, free, d.skip); // la poignée est au milieu du mur, son trait sur sa face
-    for (const l of d.links) d.ws[l.id] = { ...(d.ws[l.id] || C.walls[l.id]), [l.end]: [q.x, q.y] }; V.whov = null;
+    const q = d.hov = boutAt(d, { x: p.x - d.sh[0], y: p.y - d.sh[1] }, u, free); // la poignée est au bout du mur dessiné, au milieu de son épaisseur ; son trait est sur sa face
+    d.ws = {};
+    // aligné sur un mur relié à lui : celui-ci reste en place ; sinon les murs reliés suivent
+    for (const l of d.links) if (!q.seul || l.id === d.id) d.ws[l.id] = { ...(d.ws[l.id] || C.walls[l.id]), [l.end]: [q.x, q.y] }; V.whov = null;
   } else {
     const st = wStep(u), dx = gs(p.x - d.p.x, st), dy = gs(p.y - d.p.y, st), o = d.o;
     d.ws[d.id] = { ...o, a: [r3(o.a[0] + dx), r3(o.a[1] + dy)], b: [r3(o.b[0] + dx), r3(o.b[1] + dy)] };

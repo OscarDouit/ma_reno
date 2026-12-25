@@ -377,7 +377,8 @@ export function placed(w) { const s = freeShift(w); return s ? { ...w, a: [w.a[0
 export function murVu(w, k = 0, ws = undefined) {
   const s = wallShift(w, undefined, ws) || freeShift(w, undefined, ws), [dx, dy] = s || [0, 0], [p, q] = wallEnds(w, s, w.lvl, ws).map(e => e.x + k), l = Math.hypot(...sub(w.b, w.a)) || 1, v = [(w.b[0] - w.a[0]) / l, (w.b[1] - w.a[1]) / l], h = wt(w) / 2 + k;
   const a = [w.a[0] + dx, w.a[1] + dy], b = [w.b[0] + dx, w.b[1] + dy];
-  return { a, b, sh: [dx, dy], q: [[a, -p, 1], [b, q, 1], [b, q, -1], [a, -p, -1]].map(([c, e, z]) => [c[0] + v[0] * e - v[1] * h * z, c[1] + v[1] * e + v[0] * h * z]) };
+  // fa, fb : ses deux bouts dessinés, au milieu de son épaisseur ; ea, eb : ce qu'ils dépassent de son trait ; long : sa longueur dessinée
+  return { a, b, sh: [dx, dy], ea: p - k, eb: q - k, fa: [a[0] - v[0] * (p - k), a[1] - v[1] * (p - k)], fb: [b[0] + v[0] * (q - k), b[1] + v[1] * (q - k)], long: l + p + q - 2 * k, q: [[a, -p, 1], [b, q, 1], [b, q, -1], [a, -p, -1]].map(([c, e, z]) => [c[0] + v[0] * e - v[1] * h * z, c[1] + v[1] * e + v[0] * h * z]) };
 }
 /** Distance d'un point au mur : à son trait ou au milieu de son épaisseur, au plus près. */
 export const distMur = (p, w) => { const m = murVu(w); return Math.min(segDist(p, w.a, w.b), segDist(p, m.a, m.b)) };

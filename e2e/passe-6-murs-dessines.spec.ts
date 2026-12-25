@@ -170,3 +170,54 @@ test('un mur choisi a le même contour orange, sur le mur dessiné, quel que soi
   const J = await contours(); expect(J.map((c) => c.b)).toEqual([[3.2, 4.1, 3.5, 5.2]]); expect(vus).toContain(JSON.stringify([J[0].fill, J[0].stroke, J[0].trait]));
   expect(errs).toEqual([]);
 });
+
+/** Bouts du mur `id` tel qu'il est enregistré. */
+const mur = (page: Page, id: string) => page.evaluate(async (id) => {
+  const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open('ma-reno'); r.onsuccess = () => ok(r.result); });
+  const w = await new Promise<any>((ok) => { const r = db.transaction('docs').objectStore('docs').get(`house/local/walls/${id}`); r.onsuccess = () => ok(r.result); }); return w && [w.a, w.b];
+}, id);
+
+// un gros mur vertical (60, de x = -0,6 à 0) ; un mur horizontal posé juste dessus, dont le bout s'arrête avant la face extérieure
+for (const [nom, h] of [['trait en bas', ['h', [4, 0], [-.35, 0], 1, .3]], ['trait en haut', ['h', [4, -.3], [-.35, -.3], -1, .3]], ['centré', ['h', [4, -.15], [-.35, -.15], 0, .3]]] as [string, Mur][])
+  test(`allonger un mur montre les points de l'autre et s'aligne sur ses faces, ${nom}`, async ({ page }) => {
+    const errs = erreurs(page), y = h[1][1];
+    await maison(page, [['v', [0, 0], [0, 3], 1, .6], h]);
+    let [mx, my] = await ecran(page, 2, -.15); await page.mouse.click(mx, my); await expect(page.locator('#plan [data-wh]')).toHaveCount(2);
+    const T = page.locator('#plan [data-accroche]'), px = (await ecran(page, 1, 0))[0] - (await ecran(page, 0, 0))[0], ec = 7 / px;
+    const tire = async (de: number, x: number, n: string, bout: number) => {
+      const [ax, ay] = await ecran(page, de, -.15), [bx, by] = await ecran(page, x, -.15);
+      await page.mouse.move(ax, ay); await page.mouse.down(); await page.mouse.move((ax + bx) / 2, ay, { steps: 3 }); await page.mouse.move(bx, by + 2, { steps: 3 });
+      await expect(T).toHaveText(n); const P = await points(page); for (const k of [-.6, -.3, 0]) expect(P.some((q) => Math.abs(q[0] - k) < .004 && q[1] < .001 && q[1] > -.301), `point ${k}`).toBe(true);
+      await page.mouse.up(); await expect.poll(() => mur(page, 'h')).toEqual([[4, y], [bout, y]]);
+      expect(await mur(page, 'v')).toEqual([[0, 0], [0, 3]]);
+    };
+    await tire(-.35, -.6 - ec, 'Autre face du mur', -.6);
+    await tire(-.6, ec, 'Au ras du mur', 0);
+    expect(errs).toEqual([]);
+  });
+
+test('allonger un mur relié à un autre : sur sa face, l\'autre reste en place ; plus loin, il suit', async ({ page }) => {
+  const errs = erreurs(page);
+  await maison(page, [['v', [-.3, 0], [-.3, 3], 0, .6], ['h', [4, 0], [-.3, 0], 1, .3]]);
+  const [mx, my] = await ecran(page, 2, -.15); await page.mouse.click(mx, my); await expect(page.locator('#plan [data-wh]')).toHaveCount(2);
+  const px = (await ecran(page, 1, 0))[0] - (await ecran(page, 0, 0))[0], c = await page.locator('#plan [data-wh=b] circle').last().evaluate((c) => [+c.getAttribute('cx')!, +c.getAttribute('cy')!]);
+  expect(c[0]).toBeCloseTo(-.6, 3); // le rond est au bout du mur dessiné
+  const tire = async (de: number, x: number) => { const [ax, ay] = await ecran(page, de, c[1]), [bx] = await ecran(page, x, 0); await page.mouse.move(ax, ay); await page.mouse.down(); await page.mouse.move((ax + bx) / 2, ay, { steps: 3 }); await page.mouse.move(bx, ay, { steps: 3 }); await page.mouse.up() };
+  await tire(-.6, -.6 - 6 / px); await page.waitForTimeout(150); expect(await mur(page, 'h')).toEqual([[4, 0], [-.3, 0]]); // il y est déjà
+  await tire(-.6, 5 / px); await expect.poll(() => mur(page, 'h')).toEqual([[4, 0], [0, 0]]); expect(await mur(page, 'v')).toEqual([[-.3, 0], [-.3, 3]]);
+  await page.keyboard.press('Control+z'); await expect.poll(() => mur(page, 'h')).toEqual([[4, 0], [-.3, 0]]);
+  await page.mouse.click(mx, my); await tire(-.6, 1.6); await expect.poll(async () => (await mur(page, 'h'))[1][0]).toBeGreaterThan(1); expect((await mur(page, 'v'))[0]).toEqual((await mur(page, 'h'))[1]);
+  expect(errs).toEqual([]);
+});
+
+test('voisin épaissi de 30 à 60 : longueur, rond et contour vont au bout du mur dessiné ; la longueur tapée aussi', async ({ page }) => {
+  const errs = erreurs(page);
+  await maison(page, [['v', [0, 0], [0, -3], -1, .3], ['h', [0, 0], [3, 0], 1, .6]]);
+  const choisir = async (x: number, y: number) => { const [a, b] = await ecran(page, x, y); await page.mouse.click(a, b) };
+  await choisir(-.15, -.5); const ep = page.locator('[data-wf=t]'); await expect(ep).toHaveValue('30'); await ep.fill('60'); await ep.press('Enter');
+  await page.keyboard.press('Escape'); await choisir(1.5, .3); const L = page.locator('[data-wf=len]');
+  const rond = async () => (await page.locator('#plan [data-wh=a] circle').last().evaluate((c) => +c.getAttribute('cx')!));
+  await expect(L).toHaveValue('360'); await expect(page.locator('#plan')).toContainText('360'); expect(await rond()).toBeCloseTo(-.6, 3);
+  await L.fill('400'); await L.press('Enter'); await expect.poll(() => mur(page, 'h')).toEqual([[0, 0], [3.4, 0]]); await expect(L).toHaveValue('400');
+  expect(errs).toEqual([]);
+});
