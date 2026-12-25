@@ -43,6 +43,7 @@
 .fmenu .fm-ec .note{margin:-4px 6px 2px;color:inherit}
 .fm-pr{display:grid;grid-template-columns:24px 64px minmax(0,1fr);align-items:center;gap:8px;width:100%;padding:7px;border:1.5px solid transparent;border-radius:12px;background:color-mix(in srgb,#ffa733 17%,var(--paper));color:var(--ink);font:inherit;line-height:1.25;text-align:left;cursor:pointer}
 .fm-pr:hover,.fm-pr:focus-visible{border-color:var(--acc-t);background:color-mix(in srgb,#ffa733 36%,var(--paper))}
+.fm-pr.non,.fm-pr.non:hover{border-color:transparent;background:color-mix(in srgb,var(--ink) 6%,var(--paper));cursor:default}.fm-pr.non .fm-no{background:color-mix(in srgb,var(--ink) 62%,var(--paper))}
 .fm-no{display:grid;place-items:center;width:24px;height:24px;border-radius:12px;background:var(--acc);color:var(--on-acc);font-size:14px;font-style:normal;font-weight:800}
 .fm-pr span{display:grid;gap:1px}.fm-pr b{font-size:14.5px;font-weight:700}.fm-pr small{font-size:13px}.fm-pr .bi{font-size:12.5px;color:color-mix(in srgb,var(--ink) 74%,var(--paper))}
 .fm-cr{display:block;width:64px;height:auto;max-height:56px}
