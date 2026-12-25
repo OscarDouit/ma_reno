@@ -8,6 +8,9 @@ export function erreurs(page: Page, tag = '') {
   return out;
 }
 
+/** Épaisseur à l'écran d'une cloison entre deux pièces (7 cm) : le cadre d'une pièce suit son sol, entre les murs, donc deux pièces collées en sont séparées d'autant. */
+export const cloisonPx = (page: Page) => page.evaluate(() => .07 * document.querySelector('#stage')!.clientWidth / (document.querySelector('#plan') as any).viewBox.baseVal.width);
+
 /** Ouvre la maison d'exemple et attend qu'elle soit prête. */
 export async function exemple(page: Page) {
   await page.goto('/?m=exemple');

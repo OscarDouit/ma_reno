@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { erreurs } from './outils';
+import { cloisonPx, erreurs } from './outils';
 
 // Audit passe 6, étape 1 : ne plus casser le plan (T1, T3, T4, T8). Noms et mesures inventés.
 const depart = async (page: Page) => {
@@ -14,7 +14,8 @@ const piece = async (page: Page, x0: number, y0: number, x1: number, y1: number,
 const boite = async (page: Page, i: number) => (await page.locator('#plan [data-room]').nth(i).boundingBox())!;
 const choisir = async (page: Page, i: number) => { await page.click('#tools [data-tool=select]'); await page.keyboard.press('Escape'); const b = await boite(page, i); await page.mouse.click(b.x + b.width / 2, b.y + b.height * .75); await expect(page.locator('[data-rf=w]')).toBeVisible(); };
 const val = async (page: Page, k: string) => Number(await page.locator(`[data-rf=${k}]`).inputValue());
-const collees = (a: any, b: any) => expect(Math.abs(a.x + a.width - b.x)).toBeLessThan(2);
+// collées : une cloison, et rien d'autre, entre leurs sols
+const collees = async (page: Page, a: any, b: any) => expect(Math.abs(b.x - a.x - a.width - await cloisonPx(page))).toBeLessThan(2);
 
 test('T1 : une largeur tapée pousse les voisines, sans changer leurs mesures ; une seule annulation', async ({ page }) => {
   const errs = erreurs(page);
@@ -29,7 +30,7 @@ test('T1 : une largeur tapée pousse les voisines, sans changer leurs mesures ; 
   await expect(page.locator('#ovpop')).toHaveCount(0);
   expect(await val(page, 'w')).toBe(v);
   const [a, b, c] = [await boite(page, 0), await boite(page, 1), await boite(page, 2)];
-  collees(a, b); collees(b, c);
+  await collees(page, a, b); await collees(page, b, c);
   await choisir(page, 1); expect(await val(page, 'w')).toBe(w1);
   await page.keyboard.press('Escape'); await page.locator('#plan').focus(); await page.keyboard.press('Control+z');
   await choisir(page, 0); expect(await val(page, 'w')).toBe(w0);
@@ -76,7 +77,7 @@ test('T4 : la poignée du mur commun déplace les deux pièces, sans trou ni che
     await expect(page.locator('#toast')).toContainText('Cuisine suit');
     await expect(page.locator('#ovpop')).toHaveCount(0);
     const [a, b] = [await boite(page, 0), await boite(page, 1)];
-    collees(a, b); expect(Math.abs(b.x + b.width - fin)).toBeLessThan(2); expect(Math.abs(b.x - x - dx)).toBeLessThan(6);
+    await collees(page, a, b); expect(Math.abs(b.x + b.width - fin)).toBeLessThan(2); expect(Math.abs(b.x - x - dx - await cloisonPx(page))).toBeLessThan(6);
   }
   expect(errs).toEqual([]);
 });
@@ -90,7 +91,8 @@ test('T4 : un angle déplace ses deux côtés ; la pièce s\'arrête contre une 
   await glisser(page, x, y, x + 230, y + 60);
   await expect(page.locator('#toast')).toContainText('Pièce redimensionnée, collée à « Cuisine »');
   const [a, b] = [await boite(page, 0), await boite(page, 1)];
-  collees(a, b); expect(Math.abs(b.x - b0.x)).toBeLessThan(1); expect(Math.abs(a.y + a.height - y - 60)).toBeLessThan(6);
+  await collees(page, a, b); expect(Math.abs(b.x - b0.x - await cloisonPx(page))).toBeLessThan(2); // Cuisine ne bouge pas : la cloison commune se prend de son côté
+  expect(Math.abs(a.y + a.height - y - 60)).toBeLessThan(6);
 });
 
 test('T8 : la pièce suivante part du mur, même en visant son milieu ou son bord extérieur', async ({ page }) => {
@@ -101,9 +103,9 @@ test('T8 : la pièce suivante part du mur, même en visant son milieu ou son bor
   // départ sur le bord extérieur du mur de droite, à la hauteur du bord extérieur du mur du haut
   await piece(page, b.x + b.width + e, b.y - e / 2, b.x + b.width + 160, b.y + 120, 'cuisine');
   const [a, c] = [await boite(page, 0), await boite(page, 1)];
-  collees(a, c); expect(Math.abs(a.y - c.y)).toBeLessThan(2);
+  await collees(page, a, c); expect(Math.abs(a.y - c.y)).toBeLessThan(2);
   // arrivée dans l'épaisseur du mur du bas
   await piece(page, b.x + 20, b.y + b.height + 130, b.x + 150, b.y + b.height + e * .8, 'chambre');
-  const d = await boite(page, 2); expect(Math.abs(d.y - a.y - a.height)).toBeLessThan(2);
+  const d = await boite(page, 2); expect(Math.abs(d.y - a.y - a.height - await cloisonPx(page))).toBeLessThan(2);
   await expect(page.locator('#ovpop')).toHaveCount(0);
 });

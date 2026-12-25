@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { erreurs } from './outils';
+import { cloisonPx, erreurs } from './outils';
 
 // Audit passe 6, étape 2 : dessiner sans se battre (T6, T7, T9, T12 et points d'accroche). Noms et mesures inventés.
 const depart = async (page: Page) => {
@@ -45,7 +45,7 @@ test('T7 : la pièce collée à droite d\'une voisine grandit vers la gauche ; C
   await page.keyboard.type('300'); await page.keyboard.press('Enter');
   await expect(L(page, 'w')).toHaveJSProperty('defaultValue', '300'); // mesure appliquée à la pièce
   const [a, b] = [await boite(page, 0), await boite(page, 1)];
-  expect(Math.abs(a.x - v.x)).toBeLessThan(1); expect(Math.abs(b.x + b.width - a.x)).toBeLessThan(2);
+  expect(Math.abs(a.x - v.x)).toBeLessThan(1); expect(Math.abs(a.x - b.x - b.width - await cloisonPx(page))).toBeLessThan(2);
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-rf=w]')).toHaveValue('300');
   await page.click('#tools [data-tool=draw]'); await glisser(page, 500, 480, 650, 600);

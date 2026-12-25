@@ -5,11 +5,11 @@ import { erreurs, exemple } from './outils';
 // Lot 2A (audit passe 4) : gestes sûrs sur le plan. Q10 Échap, Q13 doigt, Q14 focus, Q11 annuler, Q55 vue stable.
 
 type Boite = { x: number; y: number; width: number; height: number };
-const forme = (page: Page, n: string) => page.locator('#plan [data-room]', { hasText: n }).locator('rect').first();
+const forme = (page: Page, n: string) => page.locator('#plan [data-room]', { hasText: n }).locator('rect,polygon').first();
 const boite = async (page: Page, n: string) => (await forme(page, n).boundingBox())!;
 const centre = (b: Boite) => [b.x + b.width / 2, b.y + b.height / 2] as const;
 /** Position de la pièce en mètres : ne dépend pas du cadrage. */
-const place = (page: Page, n: string) => forme(page, n).evaluate((e) => ['x', 'y', 'width', 'height'].map((k) => +e.getAttribute(k)!));
+const place = (page: Page, n: string) => forme(page, n).evaluate((e) => { const b = (e as unknown as SVGGraphicsElement).getBBox(); return [b.x, b.y, b.width, b.height].map((v) => Math.round(v * 1000) / 1000); });
 const vue = async (page: Page) => (await page.locator('#plan').getAttribute('viewBox'))!.split(' ').map((v) => (+v).toFixed(4)).join(' ');
 const pieces = (page: Page) => page.locator('#plan [data-room]').count();
 const msg = (page: Page) => page.locator('#toast.on #tmsg');
@@ -81,7 +81,7 @@ test.describe('Q10 : Échap abandonne le geste', () => {
   test('mur, ouverture, escalier, tracé d\'un mur, cadre de sélection, déplacement de la vue', async ({ page }) => {
     const errs = erreurs(page);
     await plan(page);
-    const etat = () => page.locator('#plan').evaluate((e) => [...e.querySelectorAll('[data-room] rect,[data-open],[data-item],[data-wall]')].map((x) => x.outerHTML.replace(/class="[^"]*"/g, '')).join('').length + '|' + e.querySelectorAll('[data-wall]').length);
+    const etat = () => page.locator('#plan').evaluate((e) => [...e.querySelectorAll('[data-room] rect,[data-room] polygon,[data-open],[data-item],[data-wall]')].map((x) => x.outerHTML.replace(/class="[^"]*"/g, '')).join('').length + '|' + e.querySelectorAll('[data-wall]').length);
     const essai = async (x0: number, y0: number, dx: number, dy: number, nom: string) => {
       await page.mouse.click(x0, y0); await page.mouse.move(x0, y0);
       const avant = await etat(), v = await vue(page), p = [await place(page, 'Séjour'), await place(page, 'Bureau')];
@@ -204,9 +204,10 @@ test.describe('Q14 : les touches du plan', () => {
     await plan(page);
     await choisir(page, 'Bureau');
     await expect(page.locator('#plan')).toBeFocused();
-    const [x, y] = await place(page, 'Bureau');
+    // le bas de la pièce, côté terrasse, n'a pas de voisine au-delà : il dit de combien elle a bougé
+    const bas = async () => { const [x, y, , h] = await place(page, 'Bureau'); return [x, +(y + h).toFixed(3)]; }, [x, y] = await bas();
     await page.keyboard.press('ArrowDown');
-    expect(await place(page, 'Bureau')).toEqual([x, +(y + .01).toFixed(3), 5, 3]);
+    expect(await bas()).toEqual([x, +(y + .01).toFixed(3)]);
     await page.keyboard.press('ArrowUp');
     // au clavier, le focus sur le plan se voit
     await page.locator('nav [data-go=plan]').focus();

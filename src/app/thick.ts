@@ -192,6 +192,13 @@ function build(rs, ws, T, hid = [], sh = [], hidR = []) {
 
 /** Contour net (faces intérieures) d'une pièce. */
 export function netPts(r, rs, ws) { if (r.type === 'exterieur') return rpts(r); const m = wallModel(r.lvl, rs, ws); return m.net[r.id] && m.net[r.id].length >= 3 ? m.net[r.id] : rpts(r) }
+/** Sol visible d'une pièce, entre les faces de ses murs, en SVG : fond, cadre de sélection, survol et zone à cliquer. Jamais son contour tracé, qui va jusqu'au bord de la voisine. */
+export function solSvg(r, at, rs, ws) {
+  const P = netPts(r, rs, ws), X = P.map(p => p[0]), Y = P.map(p => p[1]), x = Math.min(...X), y = Math.min(...Y), w = Math.max(...X) - x, h = Math.max(...Y) - y;
+  return P.length === 4 && P.every(p => (Math.abs(p[0] - x) < 1e-6 || Math.abs(p[0] - x - w) < 1e-6) && (Math.abs(p[1] - y) < 1e-6 || Math.abs(p[1] - y - h) < 1e-6)) ? `<rect x="${r3(x)}" y="${r3(y)}" width="${r3(w)}" height="${r3(h)}" ${at}/>` : `<polygon points="${P.map(p => p.map(r3).join(',')).join(' ')}" ${at}/>`;
+}
+/** Rectangle du sol visible : { x, y, w, d }. */
+export function solBox(r, rs, ws) { const P = netPts(r, rs, ws), X = P.map(p => p[0]), Y = P.map(p => p[1]), x = Math.min(...X), y = Math.min(...Y); return { x: r3(x), y: r3(y), w: r3(Math.max(...X) - x), d: r3(Math.max(...Y) - y) } }
 /** Surface nette (entre faces intérieures des murs). */
 export function netArea(r) { return polyArea(netPts(r)) }
 /** Mesures entre murs d'une pièce rectangulaire : { w, d }. `rs`, `ws` : pièces et murs du niveau pendant un geste. */

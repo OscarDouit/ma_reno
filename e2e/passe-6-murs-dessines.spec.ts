@@ -17,7 +17,7 @@ async function maison(page: Page, murs: Mur[], pieces: any[] = [], ouvertures: a
     localStorage.setItem('mareno.local', '1');
   }, [murs, pieces, ouvertures] as any);
   await page.reload();
-  await expect(page.locator('#plan [data-wall]').first()).toBeAttached();
+  await expect(page.locator('#plan [data-wall],#plan [data-room]').first()).toBeAttached();
 }
 /** Coordonnées du plan (en mètres) vers l'écran. */
 const ecran = (page: Page, x: number, y: number) => page.evaluate(([x, y]) => { const s = document.querySelector('#plan') as SVGSVGElement, q = new DOMPoint(x, y).matrixTransform(s.getScreenCTM()!); return [q.x, q.y] as [number, number]; }, [x, y]);
@@ -92,6 +92,33 @@ test('espace fermé par trois murs sur celui d\'une pièce, le premier décalé 
   await expect(page.locator('#plan [data-room]')).toHaveCount(2);
   await expect(page.locator('#plan [data-ferme]')).toHaveCount(0);
   await expect(page.locator('#plan [data-room]').last()).toContainText('13,3'); // 5,33 × 2,50 m entre les faces
+  // le fond, le survol, le cadre et la zone à cliquer s'arrêtent aux faces des murs ; le mur commun se choisit lui-même
+  const SOL = [-.33, -3, 5, -.5], boite = (l: any) => l.evaluate((e: Element) => { const b = (e as SVGGraphicsElement).getBBox(); return [b.x, b.y, b.x + b.width, b.y + b.height].map((v) => Math.round(v * 100) / 100); });
+  const piece = page.locator('#plan [data-room]').last(); expect(await boite(piece.locator('rect,polygon').first())).toEqual(SOL);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  const [sx, sy] = await ecran(page, 1, -1); await page.mouse.move(sx - 4, sy); await page.mouse.move(sx, sy); expect(await boite(page.locator('#hovg > *'))).toEqual(SOL);
+  await page.mouse.click(sx, sy); await expect(page.locator('#r-n')).toHaveValue('Pièce 2');
+  expect(await boite(page.locator('#plan > [stroke="var(--acc)"][fill=none]').first())).toEqual(SOL);
+  const [mx, my] = await ecran(page, 1, -.25); await page.mouse.click(mx, my); await expect(page.locator('[data-wf=t]')).toHaveValue('50');
+  await page.locator('#plan').focus();
   await page.keyboard.press('Control+z'); await expect(page.locator('#plan [data-room]')).toHaveCount(1);
+  expect(errs).toEqual([]);
+});
+
+test('écart placé dans la façade : un mur s\'accroche sur sa nouvelle épaisseur, aussi après « Annuler » et après réouverture', async ({ page }) => {
+  const errs = erreurs(page);
+  await maison(page, [], [{ id: 'a', n: 'Séjour', x: 0, y: 0, w: 5, d: 7 }, { id: 'b', n: 'Cuisine', x: 5, y: 0, w: 3, d: 6.7, rk: 2 }]);
+  const faces = async () => { // bas de la façade de Cuisine, lu dans le dessin
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await porteur(page);
+    const bas = await page.locator('#plan path[fill="url(#hpw)"]').evaluateAll((L) => Math.max(...L.map((p) => (p.getAttribute('d')!.match(/-?[\d.]+/g)!.map(Number))).filter((n) => Math.max(...n.filter((_, i) => i % 2 === 0)) > 7.9 && Math.min(...n.filter((_, i) => i % 2)) > 5).flatMap((n) => n.filter((_, i) => i % 2))));
+    const [x, y] = await ecran(page, 7.7, bas); await page.mouse.move(x, y + 9); await page.mouse.move(x, y + 3);
+    await expect(page.locator('#plan [data-accroche]')).toHaveText('Mur, face extérieure'); const P = await points(page); expect(Math.min(...P.map((p) => Math.abs(p[1] - bas)))).toBeLessThan(.002); return bas;
+  };
+  const mince = await faces(); await page.keyboard.press('Escape'); await page.keyboard.press('v');
+  await page.click('#ecp'); await page.locator('#fmenu [data-ecr="0"]').click(); await expect(page.locator('#ecp')).toHaveCount(0);
+  const gros = await faces(); expect(gros - mince).toBeCloseTo(.3, 2);
+  await page.keyboard.press('Escape'); await page.keyboard.press('v'); await page.locator('#plan').focus(); await page.keyboard.press('Control+z'); expect(await faces()).toBeCloseTo(mince, 3);
+  await page.keyboard.press('Escape'); await page.keyboard.press('v'); await page.locator('#plan').focus(); await page.keyboard.press('Control+y'); await expect(page.locator('#svst')).toHaveAttribute('data-st', 'ok');
+  await page.reload(); await expect(page.locator('#plan [data-room]')).toHaveCount(2); expect(await faces()).toBeCloseTo(gros, 3);
   expect(errs).toEqual([]);
 });
