@@ -193,6 +193,7 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();S.selD=null;S.v={k:'home'};commit('Équipement supprimé',()=>del(col,q.id));return}
   const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:GRID;if(mv){e.preventDefault();commit('',()=>put(col,{...q,x:r3(q.x+mv[0]*st),y:r3(q.y+mv[1]*st)}),{g:col+q.id,say:moved('Équipement déplacé')});return}}
  if(S.mode==='plan'&&!NET()&&S.selW&&C.walls[S.selW]&&!S.ro&&(e.key==='Delete'||e.key==='Backspace')){e.preventDefault();delWall(S.selW);return}
+ if(S.mode==='plan'&&!NET()&&S.v.k==='side'&&!S.ro&&(e.key==='Delete'||e.key==='Backspace')&&!e.target.matches?.('input,select,textarea')){e.preventDefault();delWall(null,S.v);return}
  if(S.mode==='plan'&&!NET()&&selItem()&&!S.ro){const id=selItem();
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();delItem(id);return}
   const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:.01;if(mv){e.preventDefault();moveItem(id,mv[0]*st,mv[1]*st);return}}
