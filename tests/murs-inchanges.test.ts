@@ -41,7 +41,7 @@ it('le plan d\'Oscar : couloir fermé par un petit mur, murs de 30 et 60', () =>
     C.rooms = {}; C.walls = {}; C.levels.l.ext = ext;
     C.rooms.rose = { id: 'rose', lvl: 'l', n: 'rose', type: 'autre', rk: 1, dr: 1, x: .3, y: 0, w: 2.5, d: 4 }; mur('pt', [.3, 0], [2.8, 0], .52, -1);
     if (vert) mur('v', [vert % 2 ? .3 : 0, 4], [vert % 2 ? .3 : 0, 0], .3, vert % 2 ? -1 : 1);
-    C.rooms.bas = { id: 'bas', lvl: 'l', n: 'bas', type: 'autre', rk: 2, dr: 1, x: -4.2, y: 1.18, w: vert === 3 ? 4.5 : 4.2, d: 2.8 }; mur('bg', [-4.2, 3.98], [-4.2, 1.18], .6, 1);
+    C.rooms.bas = { id: 'bas', lvl: 'l', n: 'bas', type: 'autre', rk: 2, dr: 1, x: -4.2, y: 1.18, w: vert === 3 ? 4.5 : 4.2, d: 2.8 }; mur('bg', [-4.2, 3.98], [-4.2, 1.18], .6, -1);
     if (bas === 1) mur('bh', [-4.2, 1.18], [vert === 3 ? .3 : 0, 1.18], .3, -1); else mur('bh', [-4.8, .88], [0, .88], .3, 1);
     if (sens === 1) mur('haut', [-4.8, -.52], [0, -.52], .6, 1); else mur('haut', [-4.8, .08], [0, .08], .6, -1);
     const r = tracer('petit', [-4.8, .08], [-4.8, .88], .3, -1); expect.soft(r.F, `${ext} ${sens} ${bas} ${vert} ${doc()}`).toEqual([]);
