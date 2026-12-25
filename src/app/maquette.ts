@@ -23,8 +23,9 @@ import { corps, wallUnder } from './walls';
 import { V } from './vars';
 import { play3, stop3 } from './move3';
 import * as TX from './tex';
+import { basPan } from './toit-contour';
 import { underRoof, roofGeomC, rwColIn, rwColOut } from './roof';
-import { atticH, matCol, roofGeom, roofMat, roofTei, roofWins, winCorners } from './roof';
+import { atticH, baseZ, matCol, roofGeom, roofMat, roofTei, roofWins, winCorners } from './roof';
 import { CND, FOV, G3, MAT, N3, PCOL, cTopo, foc3, render3, shadows3, size3, v3set, visLevels, repere3, viser3 } from './scene3d';
 
 const TAN=Math.tan(FOV*Math.PI/360);
@@ -277,14 +278,24 @@ export function roofTex(k,col){const key=k+col;if(RTX[key])return RTX[key];
  return RTX[key]={m:TX.texMat(P,fam==='membrane'?.5:3,{roughness:fam==='zinc'||fam==='bac'?.45:.88,metalness:fam==='zinc'?.25:fam==='bac'?.15:0}),W,H}}
 /** Cylindre posé entre deux points (gouttière, faîtage). */
 function cyl(a,b,r,m){const v=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),L=v.length();if(L<.05)return;const o=new THREE.Mesh(geo('cyl12',()=>new THREE.CylinderGeometry(1,1,1,12)),m);o.scale.set(r,L,r);o.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());o.castShadow=true;G3.grp.add(o)}
+/** Toit qui suit la maison et passe sous le haut des murs : ce qui dépasse au-dessus de ses deux pans est coupé. */
+function sousToit3(G){if(!G.suit||G.parts.length>1||G.zb>=baseZ(G.parts[0].s)-.005)return;
+ const h=G.ridge-G.th-.01,P=[1,-1].map(s=>new THREE.Plane(new THREE.Vector3(G.along?0:s*G.t,-1,G.along?s*G.t:0),h-s*G.bm*G.t).normalize()),bas=G.zb,k=[G.along,h,G.bm,G.t].join(),C=G3.cl?.k===k?G3.cl.m:(G3.cl={k,m:new Map()}).m,B=new THREE.Box3(),
+  c=m=>{let o=C.get(m);if(!o){o=m.clone();o.clippingPlanes=P;o.clipShadows=true;o.side=THREE.DoubleSide;C.set(m,o)}return o};
+ G3.r.localClippingEnabled=true;
+ G3.grp.updateMatrixWorld(true);G3.grp.traverse(o=>{if(o.material&&B.setFromObject(o).max.y>bas-.05)o.material=Array.isArray(o.material)?o.material.map(c):c(o.material)})}
+/** Triangles d'une face plane, creux compris : ses sommets, trois par trois. */
+function triangles(P){if(P.length<5)return P.slice(2).flatMap((p,i)=>[P[0],P[i+1],p]);
+ const n=[0,0,0];P.forEach((a,i)=>{const b=P[(i+1)%P.length];for(let k=0;k<3;k++){const u=(k+1)%3,v=(k+2)%3;n[k]+=a[u]*b[v]-b[u]*a[v]}});const m=n.map(Math.abs),k=m.indexOf(Math.max(...m)),u=(k+1)%3,v=(k+2)%3;
+ return THREE.ShapeUtils.triangulateShape(P.map(p=>new THREE.Vector2(p[u],p[v])),[]).flat().map(i=>P[i])}
 function roof3(G){G3.rdg=new Set();const cm=mat(matCol(roofMat(),roofTei()),{side:THREE.DoubleSide}),wm=mat('#efe7da',{side:THREE.DoubleSide}),em=mat('#2c3038',{side:THREE.DoubleSide}),gm=mat('#33414f',{roughness:.25,metalness:.2}),fm=mat('#e8e4dc');
- for(const f of G.faces){const pos=[];for(let i=1;i<f.P.length-1;i++)for(const p of[f.P[0],f.P[i],f.P[i+1]])pos.push(p[0],p[2],p[1]);
+ for(const f of G.faces){const pos=[];for(const p of triangles(f.P))pos.push(p[0],p[2],p[1]);
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();let pm=null;
   if(f.k==='pan'&&f.U&&f.D&&f.e0){const tx=roofTex(f.mk||roofMat(),f.col||matCol(roofMat(),roofTei())),sl=Math.sqrt(1+(f.t||0)**2),uv=[];for(let i=0;i<pos.length;i+=3){const dx=pos[i]-f.e0[0],dy=pos[i+2]-f.e0[1];uv.push((dx*f.U[0]+dy*f.U[1])/tx.W,(dx*f.D[0]+dy*f.D[1])*sl/tx.H)}g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));pm=tx.m;
    // gouttière le long de l'égout, faîtage en haut (pente seulement)
-   if(f.t>.05){const vv=f.P.map(p=>(p[0]-f.e0[0])*f.D[0]+(p[1]-f.e0[1])*f.D[1]),lo=Math.min(...vv),hi=Math.max(...vv),E=f.P.filter((p,i)=>vv[i]<lo+.01),R=f.P.filter((p,i)=>vv[i]>hi-.01),srt=L=>L.slice().sort((a,b)=>((a[0]-b[0])*f.U[0]+(a[1]-b[1])*f.U[1])),zg=mat('#9aa1a6',{roughness:.35,metalness:.4});
-    if(E.length>1){const e=srt(E),a=e[0],b=e[e.length-1];cyl([a[0]-f.D[0]*.06,a[2]-.07,a[1]-f.D[1]*.06],[b[0]-f.D[0]*.06,b[2]-.07,b[1]-f.D[1]*.06],.06,zg)}
-    if(R.length>1){const r=srt(R),a=r[0],b=r[r.length-1],k=[a,b].map(p=>p.map(v=>Math.round(v*100)).join()).sort().join('|');G3.rdg=G3.rdg||new Set();if(!G3.rdg.has(k)){G3.rdg.add(k);cyl([a[0],a[2]+.02,a[1]],[b[0],b[2]+.02,b[1]],.075,mat('#'+new THREE.Color(f.col||matCol(roofMat(),roofTei())).multiplyScalar(.8).getHexString(),{roughness:.85}))}}}}
+   if(f.t>.05){const hi=Math.max(...f.P.map(p=>p[2])),zg=mat('#9aa1a6',{roughness:.35,metalness:.4});
+    for(const[a,b]of basPan(f))cyl([a[0]-f.D[0]*.06,a[2]-.07,a[1]-f.D[1]*.06],[b[0]-f.D[0]*.06,b[2]-.07,b[1]-f.D[1]*.06],.06,zg);
+    for(const[a,b]of f.P.map((p,i)=>[p,f.P[(i+1)%f.P.length]]))if(Math.min(a[2],b[2])>hi-.01){const k=[a,b].map(p=>p.map(v=>Math.round(v*100)).join()).sort().join('|');G3.rdg=G3.rdg||new Set();if(!G3.rdg.has(k)){G3.rdg.add(k);cyl([a[0],a[2]+.02,a[1]],[b[0],b[2]+.02,b[1]],.075,mat('#'+new THREE.Color(f.col||matCol(roofMat(),roofTei())).multiplyScalar(.8).getHexString(),{roughness:.85}))}}}}
   // pignons et murs sous le toit : même finition que les façades
   if(f.k!=='pan'&&f.k!=='edge'){const F=facNow(),tx=facTex(F.k,F.t),nr=g.getAttribute('normal'),uv=[];for(let i=0;i<pos.length;i+=3){const ax=Math.abs(nr.getX(i/3))>Math.abs(nr.getZ(i/3));uv.push((ax?pos[i+2]:pos[i])/tx.W,pos[i+1]/tx.H)}g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));pm=tx.m}
   const o=new THREE.Mesh(g,pm||(f.k==='pan'?(f.col?mat(f.col,{side:THREE.DoubleSide}):cm):f.k==='edge'?em:wm));o.castShadow=true;o.receiveShadow=true;G3.grp.add(o);
@@ -340,12 +351,13 @@ export function construire(fit){
  });
  if(N3())toolsUI();G3.segs=[];{const F=foc3(),Fe=F&&(F.k==='circ'||F.k==='edev')?F:F?{k:'none'}:null,Fp=F&&(F.k==='pt'||F.k==='pdev')?F:F?{k:'none',ids:new Set()}:null;if(S.n3.e)elec3(Y,HH,Fe);if(S.n3.p)plomb3(Y,HH,Fp)}
  ibFlush();
+ const G=!v3set().length&&!S.explode&&S.roof&&!xr&&top?roofGeom():null;if(G)sousToit3(G);
  if(bb.x0>bb.x1){render3();return}
  const g=L.find(l=>l.ground);
  G3.dl.castShadow=!xr;
  // pas de gazon si un niveau enterré est affiché : il le cacherait
  if(!stack&&!xr&&g&&V.includes(g)&&!(v3set().length&&V.some(l=>l.o<g.o))){const pl=new THREE.Mesh(new THREE.CircleGeometry(Math.max(bb.x1-bb.x0,bb.z1-bb.z0)*.95+2,64),mat('#86b06a'));pl.rotation.x=-Math.PI/2;pl.position.set((bb.x0+bb.x1)/2,-.17,(bb.z0+bb.z1)/2);pl.receiveShadow=true;G3.grp.add(pl)}
- if(!v3set().length&&!S.explode&&S.roof&&!xr&&top){const G=roofGeom();if(G){roof3(G);bb.y1=Math.max(bb.y1,G.top)}}
+ if(G){roof3(G);bb.y1=Math.max(bb.y1,G.top)}
  const cx=(bb.x0+bb.x1)/2,cz=(bb.z0+bb.z1)/2,cy=(bb.y0+bb.y1)/2;
  G3.dl.target.position.set(cx,0,cz);G3.dl.position.set(cx-14,26,cz+18);
  // cadre des ombres serré sur la maison vue depuis le soleil (son ombre au sol tombe dans la même projection) :

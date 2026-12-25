@@ -1,5 +1,7 @@
 // Migrations 0009 et 0010 (audit passe 4, Q41, Q44, Q63), exécutées avec toutes les autres dans un vrai PostgreSQL embarqué.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+// La base compte les jours à l'heure de Paris, comme les téléphones de France : sans cela, l'essai échoue chaque soir entre minuit à Paris et minuit UTC.
+vi.hoisted(() => { process.env.TZ = 'Europe/Paris'; });
 import { readFileSync } from 'node:fs';
 import { BaseSimulee, COMPTES, MAISON } from '../e2e/base-simulee';
 import { watch } from '../src/account/echeances';
