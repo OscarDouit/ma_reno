@@ -123,3 +123,38 @@ test('une façade dépasse de deux autres : l\'amincir, ou épaissir les deux au
   }
   expect(errs).toEqual([]);
 });
+
+test('deux murs qui ne ferment pas de pièce : épaissis ensemble vers l\'extérieur, puis dans le sens choisi, et remis en place', async ({ page }) => {
+  const errs = erreurs(page); await page.goto('/?m=local'); await expect(page.locator('#plan')).toBeVisible();
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((ok, ko) => { const r = indexedDB.open('ma-reno'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+    const tx = db.transaction('docs', 'readwrite'), s = tx.objectStore('docs');
+    s.put({ id: 'l1', n: 'Rez-de-chaussée', h: 2.5, o: 0, ground: true, ext: .3, int: .1 }, 'house/local/levels/l1');
+    ([['gros', [3, -2], [3, 6], .6, -1], ['haut', [0, 0], [3, 0], .3, 1], ['gauche', [0, .3], [0, 3], .3, -1]] as const).forEach(([id, a, b, t, cal]) => s.put({ id, lvl: 'l1', k: 'porteur', t, a, b, cal }, 'house/local/walls/' + id));
+    await new Promise((ok) => (tx.oncomplete = ok)); localStorage.setItem('mareno.local', '1');
+  });
+  await page.reload(); await expect(page.locator('#plan [data-wall]')).toHaveCount(3);
+  // un point du plan, en mètres, à l'écran
+  const clic = async (x: number, y: number) => { const p = await page.locator('#plan').evaluate((e, [x, y]) => { const q = (e as unknown as SVGSVGElement).createSVGPoint(); q.x = x; q.y = y; const m = (e.querySelector('[data-wall]') as SVGGraphicsElement).getScreenCTM()!; const r = q.matrixTransform(m); return [r.x, r.y]; }, [x, y]); await page.mouse.click(p[0], p[1]); };
+  /** Faces gauche et droite du mur de gauche, en cm, lues dans la maison enregistrée. */
+  const faces = () => page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open('ma-reno'); r.onsuccess = () => ok(r.result); });
+    const w: any = await new Promise((ok) => { const r = db.transaction('docs').objectStore('docs').get('house/local/walls/gauche'); r.onsuccess = () => ok(r.result); });
+    const c = -w.cal * w.t / 2; return [Math.round((c - w.t / 2) * 100), Math.round((c + w.t / 2) * 100)];
+  });
+  const vue = async (n: string) => { if (process.env.VUES) await page.screenshot({ path: `${process.env.VUES}/${n}.png` }); };
+  await clic(1.5, .15); await expect(page.locator('#fmenu h2')).toHaveText('Mur porteur'); await expect(page.locator('#fmenu [data-fmd=sensmur] summary')).toHaveText("Épaissir vers l'extérieur");
+  await page.keyboard.down('Shift'); await clic(.15, 2); await page.keyboard.up('Shift'); await expect(page.locator('#sc h2')).toHaveText('2 éléments');
+  const t = page.locator('#fmenu [data-ms="walls.t"]'), sens = (k: string) => page.locator(`#fmenu [data-wsens=${k}]`);
+  await vue('s1'); await t.fill('60'); await t.press('Enter'); await expect(page.locator('#toast')).toContainText("vers l'extérieur"); await expect.poll(faces).toEqual([-30, 30]); await vue('s2');
+  // l'autre sens refait le changement qu'on vient de taper
+  await page.locator('#fmenu [data-fmd=sensmur] summary').click(); await vue('s3'); await sens('int').click(); await expect.poll(faces).toEqual([0, 60]); await expect(page.locator('#sc h2')).toHaveText('2 éléments'); await vue('s4');
+  await sens('deux').click(); await expect.poll(faces).toEqual([-15, 45]); await sens('int').click(); await expect.poll(faces).toEqual([0, 60]);
+  // des murs partis du mauvais côté : 30 vers l'intérieur, puis 60 vers l'extérieur
+  await page.reload(); await expect(page.locator('#plan [data-wall]')).toHaveCount(3); await clic(1.5, .3); await page.keyboard.down('Shift'); await clic(.3, 2); await page.keyboard.up('Shift'); await expect(page.locator('#sc h2')).toHaveText('2 éléments');
+  await page.locator('#fmenu [data-fmd=sensmur] summary').click(); await sens('int').click(); await expect(sens('int')).toHaveAttribute('aria-pressed', 'true'); await expect.poll(faces).toEqual([0, 60]);
+  await t.fill('30'); await t.press('Enter'); await expect.poll(faces).toEqual([0, 30]);
+  if (!await sens('ext').isVisible()) await page.locator('#fmenu [data-fmd=sensmur] summary').click();
+  await sens('ext').click(); await expect(sens('ext')).toHaveAttribute('aria-pressed', 'true'); await vue('s5'); await t.fill('60'); await t.press('Enter'); await expect.poll(faces).toEqual([-30, 30]); await vue('s6');
+  expect(errs).toEqual([]);
+});

@@ -142,17 +142,20 @@ export function vMulti() {
   <p class="note">Touchez un nom pour régler cet élément seul. Maj, Ctrl ou ⌘ + clic : ajouter ou retirer ; glisser un cadre : de gauche à droite, ce qui est entièrement dedans, de droite à gauche, tout ce qu'il touche. Suppr pour tout effacer, Échap pour désélectionner.</p>`;
 }
 
+/** Côtés de pièce devenus des murs tracés : [id du mur, repère du côté]. Ils restent choisis, et le redeviennent si on annule. */
+export function devenus(L) { const M = S.multi; if (!M) return; for (const [id, k] of L) { if (k) { venu.set(id, k); M.sides = M.sides.filter(q => q !== k) } if (!M.walls.includes(id)) M.walls.push(id) } }
 /** Applique un réglage à tous les éléments du groupe (une seule annulation). */
 function applyMulti(key, raw) {
   const M = multi(); if (!M || S.ro || raw === '*') return; const [k, f] = key.split('.'), L = k === 'walls' ? mursChoisis(M) : M[k].map(id => coll(k)[id]).filter(Boolean); if (!L.length) return;
   let v = raw; if (['w', 'h', 'sill', 't'].includes(f)) { v = fromU(raw); if (!isFinite(v)) return; v = Math.max(f === 'sill' ? 0 : f === 't' ? .03 : .3, v) }
+  if (k === 'walls' && f === 't') { import('./sens-mur').then(m => { m.epaissirChoix(v); refresh() }); return }
   if (k === 'walls' && f === 'k') { for (const w of L) { const no = wallKindRule(w, v); if (no) { import('./save').then(m => m.toast(no, false)); return } } }
   const col = { rooms: 'rooms', walls: 'walls', openings: 'openings', items: 'items' }[k];
   commit(`${L.length} ${L.length > 1 ? KN[k][1] : KN[k][0]} modifié${L.length > 1 ? 's' : ''}`, () => {
     for (const x of L) {
       if (x.side) { // le réglage par défaut n'a pas besoin d'un mur tracé
-        const s = x.side; if (f === 'k' && v === x.k || f === 'ph' && v === 'garde' || f === 't' && Math.abs(v - s.t) < 1e-4) continue;
-        const w = sideWall(s, f === 'k' ? v : x.k, f === 't' ? v : f === 'k' && !s.out ? WT[v].t : s.t, f === 'ph' ? v : undefined);
+        const s = x.side; if (f === 'k' && v === x.k || f === 'ph' && v === 'garde' ) continue;
+        const w = sideWall(s, f === 'k' ? v : x.k, f === 'k' && !s.out ? WT[v].t : s.t, f === 'ph' ? v : undefined);
         venu.set(w.id, x.id); M.sides = M.sides.filter(q => q !== x.id); if (!M.walls.includes(w.id)) M.walls.push(w.id); put('walls', w); continue;
       }
       if (k === 'items' && !isStr(x)) continue; const n = { ...x, [f]: v }; if (k === 'openings' && f === 'ph') delete n.exist; if (k === 'walls' && f === 'k') n.t = WT[v].t; put(col, n) }

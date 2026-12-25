@@ -35,6 +35,7 @@ import { base } from './forme';
 import { coinsBloc, panOf } from './coins';
 import { askLen } from './saisie';
 import { blocEcart, brancher, pastille } from './releve-placer';
+import { blocSens, choisirSens } from './sens-mur';
 
 // ------------------------------------------------------------------ présentation
 /** Une ligne : logo, nom, coche. `on` absent : une action, pas un choix. */
@@ -165,12 +166,12 @@ const autres = () => S.ro ? '' : li('data-mpick', logo('plusieurs'), "Choisir d'
 const types = (attr, cur) => groupe('Type', Object.entries(WT).map(([k, w]) => li(`${attr}="${k}"`, logo(k), w.n, k === cur)).join(''), false);
 function mur(w) {
   const k = w.k === 'porteur' ? 'porteur' : 'cloison', c = wallSide(w);
-  return { t: WT[k].n, logo: logo(k), h: blocEcart(S.v, li) + types('data-wk', k) + champs(champ('Longueur', `min="${toU(.01)}" data-wf="len"`, toU(wlen(w))), champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-wf="t"`, toU(+w.t || WT[k].t)))
+  return { t: WT[k].n, logo: logo(k), h: blocEcart(S.v, li) + types('data-wk', k) + champs(champ('Longueur', `min="${toU(.01)}" data-wf="len"`, toU(wlen(w))), champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-wf="t"`, toU(+w.t || WT[k].t))) + blocSens(li, plier)
     + (c ? note("Ce mur est un côté de pièce : le retirer lui rend l'épaisseur réglée pour le niveau, sans toucher aux pièces.") : '') + autres() + suppr(`data-wdel="${esc(w.id)}"`, c ? 'Revenir au mur par défaut' : 'Supprimer ce mur') };
 }
 function coteDePiece(v) {
   const k = sideKind(v), seul = v.out && !v.rids.some((id) => C.rooms[id]), m = [(v.a[0] + v.b[0]) / 2, (v.a[1] + v.b[1]) / 2], b = seul ? loopNear(v.lvl, m) : -1;
-  return { t: v.out ? 'Mur de façade' : 'Mur intérieur', logo: logo(k), h: blocEcart(v, li) + types('data-sk', k) + champs(champ(panOf(v) ? 'Longueur du biais' : 'Longueur', panOf(v) && !S.ro ? 'data-panl min="0"' : 'disabled', toU(wlen(v))), champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-sf="t"`, toU(v.t)))
+  return { t: v.out ? 'Mur de façade' : 'Mur intérieur', logo: logo(k), h: blocEcart(v, li) + types('data-sk', k) + champs(champ(panOf(v) ? 'Longueur du biais' : 'Longueur', panOf(v) && !S.ro ? 'data-panl min="0"' : 'disabled', toU(wlen(v))), champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-sf="t"`, toU(v.t))) + blocSens(li, plier)
     + (b >= 0 && !S.ro && emptyLoops(v.lvl).some(([, i]) => i === b) ? note("Ces façades n'entourent plus aucune pièce.") + suppr(`data-shdel="${m[0]},${m[1]}"`, 'Supprimer ces façades') : '') + autres() + mergeBtn(v) };
 }
 const FL = { 270: ['haut', 'Vers le haut du plan'], 0: ['droite', 'Vers la droite'], 90: ['bas', 'Vers le bas du plan'], 180: ['gauche', 'Vers la gauche'] };
@@ -337,6 +338,7 @@ E.addEventListener('click', (e) => {
   if (d.fmmin !== undefined) { reduit = !reduit; garder(CLE_M, reduit ? '1' : null); dessiner(true); return; }
   if (d.fmauto !== undefined) { posee = null; garder(CLE_P, null); dessiner(true); return; }
   if (d.fmferme !== undefined) { niveau = false; dessiner(); return; }
+  if (d.wsens) { choisirSens(d.wsens); dessiner(); return; }
   if (d.wcote !== undefined) { flipSide(); if (e.detail) focusPlan(); return; }
   if (d.wkind) { S.wallKind = d.wkind; if (S.tool !== 'wall') prendreOutil('wall'); }
   else if (d.skind) { if (S.tool !== 'struct') prendreOutil('struct'); }
