@@ -6,7 +6,9 @@
 import { C, esc, elevs, levels, roomsOf, rpts } from './state';
 import { placed, wallModel, wallShift, netPts } from './thick';
 import { OK, opens } from './openings';
-import { wallsOf, WT } from './walls';
+import { wallsOf, wallUnder, WT } from './walls';
+import { bords, emprises } from './murs-pdf';
+import { inPoly } from './geom';
 import { isStair, itemsOf, stairOf } from './items';
 import { hsp, lowH } from './surfaces';
 import { roofCeil, underRoof } from './roof';
@@ -103,6 +105,26 @@ export function opSides() {
 }
 
 // ------------------------------------------------------------------ façades
+const DEHORS = new WeakMap();
+/** Faces extérieures des murs d'un niveau, tous réunis : [{ a, b, n }]. Celles qui donnent dans une pièce n'en sont pas. */
+function dehors(lid) {
+  const m = wallModel(lid); let L = DEHORS.get(m); if (L) return L;
+  const { H, N } = emprises(lid), P = Object.values(m.net);
+  DEHORS.set(m, L = bords([...H, ...N]).map(([a, b]) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return { a, b, n: [(b[1] - a[1]) / l, (a[0] - b[0]) / l] } }).filter(({ a, b, n }) => !P.some(p => inPoly(p, (a[0] + b[0]) / 2 + n[0] * .03, (a[1] + b[1]) / 2 + n[1] * .03))));
+  return L;
+}
+/** Pans de mur d'un niveau vus d'un côté : [{ a, b (abscisses), d (éloignement) }]. Dans un même plan, un seul pan : un trait vertical marque un angle, jamais la rencontre d'un mur intérieur. */
+function vus(lid, V) {
+  const out = [], droit = [];
+  for (const { a, b, n } of dehors(lid)) {
+    const c = n[0] * V.m[0] + n[1] * V.m[1], x = [V.h(...a), V.h(...b)].sort((p, r) => p - r); if (c < .05 || x[1] - x[0] < .005) continue;
+    (c > .999 ? droit : out).push({ a: x[0], b: x[1], d: (V.d(...a) + V.d(...b)) / 2 });
+  }
+  const plans = [];
+  for (const f of droit.sort((p, r) => p.d - r.d)) { const p = plans.at(-1); if (p && f.d - p[0].d < .015) p.push(f); else plans.push([f]) }
+  for (const p of plans) { let z = null; for (const f of p.sort((x, y) => x.a - y.a)) if (z && f.a <= z.b + .015) z.b = Math.max(z.b, f.b); else out.push(z = { ...f }) }
+  return out;
+}
 /** Élévation d'un côté : { svg, box:{h0,h1,z0,z1}, marks:[{z,t}] } en mètres (y = -z). rep : repères des menuiseries changées, par ouverture. */
 export function elevation(side, q, rep = {}) {
   const V = SIDES[side], E = elevs(), L = LV(), items = [];
@@ -111,13 +133,18 @@ export function elevation(side, q, rep = {}) {
   L.forEach((l, li) => {
     const m = wallModel(l.id), H = atticH(l) ?? (+l.h || 2.5), e = E[l.id], below = e < -.05, top = li === L.length - 1;
     const zb = li === 0 ? e - .2 : e, zt = top ? e + H : e + H + .2;
-    for (const s of m.fac) {
-      if (Math.abs(s.m[0] - V.m[0]) > .01 || Math.abs(s.m[1] - V.m[1]) > .01) continue;
-      const hs = s.q.map(p => V.h(p[0], p[1])), a = Math.min(...hs), b = Math.max(...hs), d = Math.min(...s.q.map(p => V.d(p[0], p[1])));
-      ext(a, zb); ext(b, zt);
-      let g = R(a, zb, b, zt, below ? `fill="none" stroke="#000" stroke-width="${.25 * q}" stroke-dasharray="${2 * q} ${1.2 * q}"` : `fill="#fff" stroke="#000" stroke-width="${.5 * q}"`);
-      if (!below) for (const o of bandOpens(s, l.id)) { const c = s.u[1] === 0 || Math.abs(s.u[1]) < .01 ? o.x : o.y, w = +o.w || .8, p0 = Math.abs(s.u[1]) < .01 ? [c - w / 2, o.y] : [o.x, c - w / 2], p1 = Math.abs(s.u[1]) < .01 ? [c + w / 2, o.y] : [o.x, c + w / 2]; const ha = V.h(...p0), hb = V.h(...p1); const rp = rep[o.id], A = [Math.min(ha, hb), Math.max(ha, hb), e + (+o.sill || 0), q, rp]; g += opElev({ ...o, hinge: ha > hb ? !o.hinge : o.hinge }, ...A); if (rp) g += repSvg(o, ...A) }
-      items.push({ d, g });
+    for (const f of vus(l.id, V)) {
+      ext(f.a, zb); ext(f.b, zt);
+      items.push({ d: f.d, g: R(f.a, zb, f.b, zt, below ? `fill="none" stroke="#000" stroke-width="${.25 * q}" stroke-dasharray="${2 * q} ${1.2 * q}"` : `fill="#fff" stroke="#000" stroke-width="${.5 * q}"`) });
+    }
+    if (below) return;
+    const baies = [], dv = V.m[1] ? 'h' : 'v';
+    for (const s of m.fac) if (Math.abs(s.m[0] - V.m[0]) < .01 && Math.abs(s.m[1] - V.m[1]) < .01) for (const o of bandOpens(s, l.id)) baies.push([o, Math.min(...s.q.map(p => V.d(p[0], p[1])))]);
+    // baies d'un mur qui ne ferme aucune pièce : sur sa face, si elle donne dehors
+    for (const o of opens(l.id)) if (o.dir === dv && !baies.some(b => b[0] === o)) { const w = wallUnder(o); if (!w || m.onFac.has(w.id)) continue; const h = V.h(o.x, o.y), d = V.d(o.x, o.y), f = vus(l.id, V).find(f => f.a < h && h < f.b && d - f.d > -.02 && d - f.d < (+w.t || .07) + .02); if (f) baies.push([o, f.d]) }
+    for (const [o, d] of baies) {
+      const w = (+o.w || .8) / 2, [ha, hb] = dv === 'h' ? [V.h(o.x - w, o.y), V.h(o.x + w, o.y)] : [V.h(o.x, o.y - w), V.h(o.x, o.y + w)], rp = rep[o.id], A = [Math.min(ha, hb), Math.max(ha, hb), e + (+o.sill || 0), q, rp];
+      items.push({ d: d - .02, g: opElev({ ...o, hinge: ha > hb ? !o.hinge : o.hinge }, ...A) + (rp ? repSvg(o, ...A) : '') });
     }
   });
   // toits (maison et extensions) triés avec les murs, du plus loin au plus proche

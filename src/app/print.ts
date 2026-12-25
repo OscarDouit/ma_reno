@@ -28,12 +28,14 @@ import { alt, cutDef, cutMarkSvg, elevation, marksSvg, roofModel, section, sideN
 import { menuiseries, repMap, sideTab, tabFits, tabSheets } from './menuis';
 import { dimGeo, dimsOf } from './guides';
 import { netArea, netPts, opBand, solBox, wallModel } from './thick';
-import { murHachure, mursPdf } from './murs-pdf';
+import { emprises, murHachure, mursPdf } from './murs-pdf';
+import { etiquettes } from './etiquettes';
 import { pl } from './typo';
 
 export const FMT = { A3: { w: 420, h: 297, col: 108, cart: 64 }, A4: { w: 297, h: 210, col: 84, cart: 56 } };
 export const PHASES = { projet: 'Projet', existant: 'État existant', travaux: 'Plan de travaux' };
-const SCALES = [50, 100, 200];
+/** Échelles qu'on lit sur une règle d'architecte (kutsch), puis celles des très grandes maisons. */
+const SCALES = [50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 1000];
 const FONT = 'Helvetica, Arial, sans-serif';
 
 /** Réglages d'impression gardés avec la maison. */
@@ -64,22 +66,23 @@ function built(lid) {
   for (const r of roomsOf(lid)) if (r.type !== 'exterieur') P.push(...rpts(r));
   return P.length ? ptsBox(P) : null;
 }
-/** Zone de dessin d'une planche (en mm), hors colonne de droite et réserve des cotes. */
-function area(F) {
-  const x0 = 20, y0 = 10, x1 = F.w - 10, y1 = F.h - 10, cx = x1 - F.col;
-  return { x0: x0 + 24, y0: y0 + 22, x1: cx - 22, y1: y1 - 30 };
+/** Zone de dessin d'une planche de plan (en mm), hors colonne de droite et titre du bas. */
+const area = F => ({ x0: 23, y0: 13, x1: F.w - 10 - F.col - 3, y1: F.h - 24 });
+/** Cadre de tout ce que dessine un niveau à l'échelle k (mm par m) : bâti entouré de ses cotes, terrasses, repères de coupe. */
+function cadre(lid, k, ax) {
+  const e = extent(lid), b = built(lid); if (!e) return null;
+  const h = ax === 'y' ? REPERE + 3.5 : CH2 + 3, v = ax === 'x' ? REPERE + 1.5 : CH2 + 3, B = b || e;
+  return { x0: Math.min(e.x0 * k - 2, B.x0 * k - h), x1: Math.max(e.x1 * k + 2, B.x1 * k + h), y0: Math.min(e.y0 * k - 2, B.y0 * k - v), y1: Math.max(e.y1 * k + 2, B.y1 * k + v) };
 }
-/** Plus grande échelle normalisée où tous les niveaux tiennent. */
-export function pickScale(lids, F) {
-  const A = area(F), W = A.x1 - A.x0, H = A.y1 - A.y0;
-  let need = 0;
-  for (const id of lids) { const e = extent(id); if (e) need = Math.max(need, (e.x1 - e.x0) / W, (e.y1 - e.y0) / H) }
-  for (const s of SCALES) if (need * 1000 / s <= 1) return s;
-  return Math.ceil(need * 1000 / 100) * 100;
+const coupe = opt => opt.sect ? cutDef(opt) : null;
+/** Plus grande échelle où tous les niveaux tiennent dans le cadre, cotes comprises. */
+export function pickScale(lids, F, opt = {}) {
+  const A = area(F), ax = coupe(opt)?.ax;
+  return SCALES.find(s => lids.every(id => { const c = cadre(id, 1000 / s, ax); return !c || c.x1 - c.x0 <= A.x1 - A.x0 && c.y1 - c.y0 <= A.y1 - A.y0 })) || SCALES.at(-1);
 }
 
 // ------------------------------------------------------------------ cotes
-const CH1 = 8.5, CH2 = 15.5, REPERE = 19.9; // distance au bâti (mm) : cotes de détail, cotes hors-tout, repères de coupe
+const CH1 = 8.5, CH2 = 16.4, REPERE = 20.8; // distance au bâti (mm) : cotes de détail, cotes hors-tout, repères de coupe
 /** Largeur d'un texte en Helvetica, pour une taille de 1 (approchée, par excès pour les capitales). */
 const larg = (s, b = 0) => [...String(s)].reduce((a, c) => a + (/[,. ]/.test(c) ? .28 : /\d|[a-zà-ÿ]/.test(c) ? .556 : .7), 0) * (b ? 1.04 : 1);
 /** Texte centré sur un fond blanc : le trait de coupe ou une cote qui passe dessous ne le barre pas. */
@@ -87,8 +90,8 @@ const Tf = (x, y, s, o) => { const w = larg(s, o.b) * o.fs; return `<rect x="${x
 const COTE = .18, TIRET = .35; // épaisseur (mm) de toutes les lignes de cote, et de leurs traits obliques
 /** Chaîne de cotes. vals : positions le long de l'axe (m), dir 'h' (cotes horizontales, ligne en y=at) ou 'v'.
     from : position du bâti d'où partent les lignes d'attache. k : mm par m. Une valeur trop large pour son intervalle passe
-    de l'autre côté de la ligne, sur deux rangs s'il y en a plusieurs de suite. */
-function chain(vals, dir, at, from, k, fs = 2, ext = true) {
+    de l'autre côté de la ligne, sur deux rangs s'il y en a plusieurs de suite. `coupe` : position du trait de coupe, que le texte évite s'il a la place. */
+function chain(vals, dir, at, from, k, fs = 2, ext = true, coupe = null) {
   const q = 1 / k, xs = [...new Set(vals.map(v => Math.round(v * 100) / 100))].sort((a, b) => a - b);
   if (xs.length < 2) return '';
   const side = Math.sign(at - from) || -1, P = (t, n) => dir === 'h' ? [t, n] : [n, t], h = dir === 'h' ? 1 : -1, dep = ext ? 2 * q : 0;
@@ -102,8 +105,14 @@ function chain(vals, dir, at, from, k, fs = 2, ext = true) {
   for (let i = 1; i < xs.length; i++) {
     const a = xs[i - 1], b = xs[i], s = n2(b - a), w = larg(s) * fs * q, large = b - a > w + 1.7 * q;
     let m = (a + b) / 2, n = at - .9 * q;
-    if (large) { if (b - a < w + 4 * q) m += .5 * q * h } // au ras : un peu écarté du trait oblique
-    else { const rg = m - w / 2 > fin[0] + .5 * q ? 0 : m - w / 2 > fin[1] + .5 * q ? 1 : 0; fin[rg] = m + w / 2; n = at + (2.9 + rg * 1.9) * q }
+    if (large) {
+      if (b - a < w + 4 * q) m += .5 * q * h; // au ras : un peu écarté du trait oblique
+      else if (coupe != null && Math.abs(coupe - m) < w / 2 + 1 * q) { const c = [coupe + w / 2 + 1.5 * q, coupe - w / 2 - 1.5 * q].find(c => c - w / 2 > a + 1.5 * q && c + w / 2 < b - 1.5 * q); if (c != null) m = c }
+    } else {
+      const libre = r => m - w / 2 > fin[r] + .5 * q, rg = libre(0) ? 0 : libre(1) ? 1 : fin[0] <= fin[1] ? 0 : 1;
+      const m1 = Math.max(m, fin[rg] + .6 * q + w / 2); if (m1 - m > w * .6) continue; // trop de valeurs serrées : illisibles, elles restent dans l'app
+      m = m1; fin[rg] = m + w / 2; n = at + (2.9 + rg * 1.9) * q;
+    }
     const [x, y] = P(m, n);
     const t = dir === 'h' ? Tf(x, y, s, { fs: fs * q }) : Tf(0, 0, s, { fs: fs * q, tr: `translate(${x} ${y}) rotate(-90)` });
     if (large) txt += t; else bas += t;
@@ -152,15 +161,12 @@ function levelSvg(l, k, opt, cut) {
     const e = g.L - g.td * .35, hh = Math.min(g.fw * .25, .15), [sx, sy] = g.P(g.td * .5, 0), [ex, ey] = g.P(e, 0), [bx, by] = g.P(e - hh, -hh * .6), [cx, cy] = g.P(e - hh, hh * .6);
     o += `<path d="M${sx} ${sy}L${ex} ${ey}M${bx} ${by}L${ex} ${ey}L${cx} ${cy}" fill="none" stroke="#000" stroke-width="${.3 * q}"/><circle cx="${sx}" cy="${sy}" r="${.8 * q}" fill="#000"/>`;
   }
-  // ouvertures : dessin habituel du plan, en noir, puis repère de dimensions
-  const T0 = .1;
+  // ouvertures : dessin habituel du plan, en noir (leurs dimensions sont écrites plus bas, avec les autres textes)
+  const T0 = .1, baies = [];
   for (const op of opens(lid)) {
     const wu = wallUnder(op), ob = opBand(op), Tw = ob ? ob.T : wu ? Math.max(T0, (+wu.t || .07) + .25 * q * 2) : wallModel(lid).T.int;
     o += ob ? opSvg(ob.o, .25 * q, Tw, 'print') : opSvg(op, .25 * q, Tw, 'print');
-    const K = OK[op.kind] || OK.porte, w = +op.w || .8, hh = +op.h || K.h, h = op.dir === 'h', s = op.side || 1, oc = ob ? ob.o : op, n = -s * (Tw / 2 + 2.6 * q) + (h ? oc.y - op.y : oc.x - op.x);
-    const lbl = `${Math.round(w * 100)}×${Math.round(hh * 100)}` + (+op.sill > 0 ? ` all.${Math.round(+op.sill * 100)}` : '');
-    const [x, y] = h ? [op.x, op.y + n] : [op.x + n, op.y];
-    o += h ? T(x, y + .7 * q, lbl, { fs: 1.6 * q, a: 'middle' }) : T(0, 0, lbl, { fs: 1.6 * q, a: 'middle', tr: `translate(${x + .7 * q} ${y}) rotate(-90)` });
+    baies.push({ op, oc: ob ? ob.o : op, Tw });
   }
   // structure : poteaux pleins, poutres en tirets (au-dessus du plan de coupe)
   for (const s of itemsOf(lid).filter(isStruct)) {
@@ -177,14 +183,26 @@ function levelSvg(l, k, opt, cut) {
   const B = built(lid);
   // trait de coupe, sous les textes ; ses repères A passent au-delà des chaînes de cotes
   if (cut) o += cutMarkSvg(cut, q, B && (cut.ax === 'x' ? [B.y0, B.y1] : [B.x0, B.x1]), REPERE * q);
-  // pièces : nom, surface, hauteur sous plafond ; cotes intérieures
+  // textes : aucun n'en recouvre un autre (etiquettes, etiquettes.ts). D'abord les cotes posées par l'utilisateur, puis les noms des pièces, les dimensions des baies, enfin les cotes intérieures, là où il reste de la place.
+  const E = etiquettes([...emprises(lid).H, ...emprises(lid).N], q), cotes = opt.dims ? dimsOf(lid).map(d => ({ d, g: dimGeo(d) })) : [];
+  if (B) for (const [x0, y0, x1, y1] of [[B.x0, B.y0 - (CH2 + 3) * q, B.x1, B.y0 - 4 * q], [B.x0, B.y1 + 4 * q, B.x1, B.y1 + (CH2 + 3) * q], [B.x0 - (CH2 + 3) * q, B.y0, B.x0 - 4 * q, B.y1], [B.x1 + 4 * q, B.y0, B.x1 + (CH2 + 3) * q, B.y1]]) E.prend([x0, y0, x1, y1]); // les chaînes extérieures
+  // cotes additionnelles posées avec l'outil Cote
+  for (const { d, g } of cotes) {
+    const [ax, ay] = g.A, [bx, by] = g.B, sg = Math.sign(+d.o || 0), t = 1.3 * q;
+    if (sg) for (const [p, P] of [[d.a, g.A], [d.b, g.B]]) o += Ln(p[0] + g.n[0] * sg * 1.5 * q, p[1] + g.n[1] * sg * 1.5 * q, P[0] + g.n[0] * sg * 1.5 * q, P[1] + g.n[1] * sg * 1.5 * q, COTE * q);
+    o += Ln(ax - g.u[0] * 2 * q, ay - g.u[1] * 2 * q, bx + g.u[0] * 2 * q, by + g.u[1] * 2 * q, COTE * q);
+    const dx = (g.u[0] + g.n[0]) * t / Math.SQRT2 * 1.4, dy = (g.u[1] + g.n[1]) * t / Math.SQRT2 * 1.4;
+    for (const [x, y] of [g.A, g.B]) o += Ln(x - dx, y - dy, x + dx, y + dy, TIRET * q);
+    let ang = Math.atan2(g.u[1], g.u[0]) * 180 / Math.PI; if (ang > 89.5) ang -= 180; else if (ang < -90.5) ang += 180;
+    const r = ang * Math.PI / 180, mx = (ax + bx) / 2 + Math.sin(r) * .9 * q, my = (ay + by) / 2 - Math.cos(r) * .9 * q;
+    const lw = larg(n2(g.L)) * 1.9 * q, c = Math.abs(Math.cos(r)), z = Math.abs(Math.sin(r)), hx = (lw * c + 1.6 * q * z) / 2, hy = (lw * z + 1.6 * q * c) / 2, tx = mx + Math.sin(r) * .7 * q, ty = my - Math.cos(r) * .7 * q;
+    E.prend([tx - hx, ty - hy, tx + hx, ty + hy]); if (c < .02 || z < .02) E.trait([Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by)]);
+    o += Tf(0, 0, n2(g.L), { fs: 1.9 * q, tr: `translate(${mx} ${my}) rotate(${Math.round(ang * 100) / 100})` });
+  }
+  for (const { op, oc } of baies) { const w = +op.w || .8, sy = (OK[op.kind] || OK.porte).sym, pf = op.kind === 'pf', p = sy === 'leaf1' ? w : sy === 'leaf2' || pf ? w / 2 : 0, s = op.side || 1; if (p) E.battant(op.dir === 'h' ? [oc.x - w / 2, Math.min(oc.y, oc.y + s * p), oc.x + w / 2, Math.max(oc.y, oc.y + s * p)] : [Math.min(oc.x, oc.x + s * p), oc.y - w / 2, Math.max(oc.x, oc.x + s * p), oc.y + w / 2]) }
+  // pièces : nom, surface, hauteur sous plafond
+  const noms = [];
   for (const r of rs) {
-    // le nom est au milieu du sol visible, comme à l'écran, et réduit s'il est plus large que la pièce
-    const [lx0, ly0] = rlabel(r), K = solBox(r), lx = lx0 + K.x + K.w / 2 - r.x - r.w / 2, ly = ly0 + K.y + K.d / 2 - r.y - r.d / 2;
-    const R = rroom(r), nom = up(r.n || (TYPES[r.type] || TYPES.autre).n), f0 = R * k > 9 ? 2.6 : 2, f = Math.max(1.4, Math.min(f0, ((isPoly(r) ? 2 * R : K.w) * k - 2) / larg(nom, 1)));
-    o += Tf(lx, ly - .3 * q, nom, { fs: f * q, b: 1 });
-    o += Tf(lx, ly + (f + .6) * q, `${n2(netArea(r))} m²`, { fs: f * .85 * q });
-    if (r.type !== 'exterieur') o += Tf(lx, ly + (2 * f + .6) * q, r.plaf || underRoof(r) ? `HSP ${n2(lowH(r))} à ${n2(hsp(r))}` : `HSP ${n2(hsp(r))}`, { fs: Math.min(1.6, f * .7) * q, c: '#333' });
     // limite des 1,80 m sous rampants (tirets), comme sur un plan de combles
     const bd = r.type !== 'exterieur' && tallBand(r);
     if (bd && bd.roof) for (const [p1, p2] of roofIso(r, netPts(r))) { o += Ln(p1[0], p1[1], p2[0], p2[1], .25 * q, ` stroke-dasharray="${3 * q} ${1.5 * q}"`);
@@ -192,32 +210,38 @@ function levelSvg(l, k, opt, cut) {
     else if (bd && bd !== 'none') { const NB = ptsBox(netPts(r)); for (const v of [bd.a, bd.b]) { const edge = bd.ax ? (Math.abs(v - NB.y0) < .01 || Math.abs(v - NB.y1) < .01) : (Math.abs(v - NB.x0) < .01 || Math.abs(v - NB.x1) < .01); if (edge) continue;
       const [x1, y1, x2, y2] = bd.ax ? [NB.x0, v, NB.x1, v] : [v, NB.y0, v, NB.y1]; o += Ln(x1, y1, x2, y2, .25 * q, ` stroke-dasharray="${3 * q} ${1.5 * q}"`);
       o += bd.ax ? T(NB.x0 + 2 * q, v - .8 * q, 'h = 1,80', { fs: 1.6 * q, it: 1 }) : T(0, 0, 'h = 1,80', { fs: 1.6 * q, it: 1, tr: `translate(${v - .8 * q} ${NB.y1 - 2 * q}) rotate(-90)` }) } }
-    const N = netPts(r), nb = ptsBox(N), rect = N.length === 4 && N.every(([x, y]) => (Math.abs(x - nb.x0) < .002 || Math.abs(x - nb.x1) < .002) && (Math.abs(y - nb.y0) < .002 || Math.abs(y - nb.y1) < .002));
-    if (opt.inner && r.type !== 'exterieur' && rect && (nb.x1 - nb.x0) * k > 22 && (nb.y1 - nb.y0) * k > 22) {
-      const off = Math.min(5.5 * q, (nb.y1 - nb.y0) / 4), offv = Math.max(1.7 * q, Math.min(5.5 * q, (nb.x1 - nb.x0) / 4, lx - nb.x0 - larg(nom, 1) * f * q / 2 - 2.6 * q)); // la cote verticale reste à gauche du nom
-      o += chain([nb.x0, nb.x1], 'h', nb.y0 + off + 1.6 * q, 0, k, 1.7, false);
-      o += chain([nb.y0, nb.y1], 'v', nb.x0 + offv + 1.6 * q, 0, k, 1.7, false);
-    }
+    // au milieu du sol visible, comme à l'écran ; sinon à côté, plus petit ou tourné. Une pièce trop petite n'est que dans le tableau des surfaces.
+    const [lx0, ly0] = rlabel(r), K = solBox(r), nom = up(r.n || (TYPES[r.type] || TYPES.autre).n), dehors = r.type === 'exterieur', f0 = rroom(r) * k > 9 ? 2.6 : 2;
+    noms.push({ P: dehors ? rpts(r) : netPts(r), c: [lx0 + K.x + K.w / 2 - r.x - r.w / 2, ly0 + K.y + K.d / 2 - r.y - r.d / 2], nom, f0, m2: `${n2(netArea(r))} m²`, hsp: dehors ? '' : r.plaf || underRoof(r) ? `HSP ${n2(lowH(r))} à ${n2(hsp(r))}` : `HSP ${n2(hsp(r))}` });
   }
-  // cotes additionnelles posées avec l'outil Cote
-  if (opt.dims) for (const d of dimsOf(lid)) {
-    const g = dimGeo(d), [ax, ay] = g.A, [bx, by] = g.B, sg = Math.sign(+d.o || 0), t = 1.3 * q;
-    if (sg) for (const [p, P] of [[d.a, g.A], [d.b, g.B]]) o += Ln(p[0] + g.n[0] * sg * 1.5 * q, p[1] + g.n[1] * sg * 1.5 * q, P[0] + g.n[0] * sg * 1.5 * q, P[1] + g.n[1] * sg * 1.5 * q, COTE * q);
-    o += Ln(ax - g.u[0] * 2 * q, ay - g.u[1] * 2 * q, bx + g.u[0] * 2 * q, by + g.u[1] * 2 * q, COTE * q);
-    const dx = (g.u[0] + g.n[0]) * t / Math.SQRT2 * 1.4, dy = (g.u[1] + g.n[1]) * t / Math.SQRT2 * 1.4;
-    for (const [x, y] of [g.A, g.B]) o += Ln(x - dx, y - dy, x + dx, y + dy, TIRET * q);
-    let ang = Math.atan2(g.u[1], g.u[0]) * 180 / Math.PI; if (ang > 89.5) ang -= 180; else if (ang < -90.5) ang += 180;
-    const r = ang * Math.PI / 180, mx = (ax + bx) / 2 + Math.sin(r) * .9 * q, my = (ay + by) / 2 - Math.cos(r) * .9 * q;
-    o += T(0, 0, n2(g.L), { fs: 1.9 * q, a: 'middle', tr: `translate(${mx} ${my}) rotate(${Math.round(ang * 100) / 100})` });
+  for (const x of noms.sort((a, b) => polyArea(a.P) - polyArea(b.P))) {
+    const e = E.nom(x, larg); if (!e) continue; const { f, c, rot, hsp: H1, m2: M1 } = e, tr = `translate(${c[0]} ${c[1]})${rot ? ' rotate(-90)' : ''}`;
+    o += Tf(0, -.3 * q, x.nom, { fs: f * q, b: 1, tr }); if (M1) o += Tf(0, (f + .6) * q, x.m2, { fs: f * .85 * q, tr }); if (H1) o += Tf(0, (2 * f + .6) * q, x.hsp, { fs: Math.min(1.6, f * .7) * q, c: '#333', tr });
+  }
+  // dimensions des baies : du côté opposé au battant si possible
+  for (const { op, oc, Tw } of baies) {
+    const K = OK[op.kind] || OK.porte, w = +op.w || .8, lbl = `${Math.round(w * 100)}×${Math.round((+op.h || K.h) * 100)}` + (+op.sill > 0 ? ` all.${Math.round(+op.sill * 100)}` : '');
+    const e = E.baie({ h: op.dir === 'h', c: [oc.x, oc.y], s: op.side || 1, w, T: Tw, vide: K.t === 'door' && !K.glass }, larg(lbl)); if (!e) continue;
+    o += e.h ? Tf(e.c[0], e.c[1] + .35 * e.fs * q, lbl, { fs: e.fs * q }) : Tf(0, 0, lbl, { fs: e.fs * q, tr: `translate(${e.c[0] + .35 * e.fs * q} ${e.c[1]}) rotate(-90)` });
+  }
+  // cotes intérieures, sauf celles que l'utilisateur a déjà posées
+  if (opt.inner) for (const r of rs) {
+    if (r.type === 'exterieur') continue;
+    const N = netPts(r), nb = ptsBox(N); if (N.length !== 4 || !N.every(([x, y]) => (Math.abs(x - nb.x0) < .002 || Math.abs(x - nb.x1) < .002) && (Math.abs(y - nb.y0) < .002 || Math.abs(y - nb.y1) < .002))) continue;
+    for (const h of [true, false]) {
+      const [a, b, u, v] = h ? [nb.x0, nb.x1, nb.y0, nb.y1] : [nb.y0, nb.y1, nb.x0, nb.x1], L = b - a;
+      if (cotes.some(({ g }) => { const c = [(g.A[0] + g.B[0]) / 2, (g.A[1] + g.B[1]) / 2]; return Math.abs(g.u[h ? 0 : 1]) > .999 && Math.abs(g.L - L) < .02 && inPoly(c, N) })) continue;
+      const at = E.cote(h, a, b, u, v, larg(n2(L)) * 1.7 * q, cut && (cut.ax === 'y') === h ? cut.at : null); if (at != null) o += chain([a, b], h ? 'h' : 'v', at, 0, k, 1.7, false);
+    }
   }
   // chaînes de cotes extérieures : détail puis hors-tout, sur les quatre côtés
   if (B) {
     const c1 = CH1 * q, c2 = CH2 * q;
     for (const [side, dir, edge, sg, lo, hi] of [['n', 'h', B.y0, -1, B.x0, B.x1], ['s', 'h', B.y1, 1, B.x0, B.x1], ['w', 'v', B.x0, -1, B.y0, B.y1], ['e', 'v', B.x1, 1, B.y0, B.y1]]) {
       const v = facade(lid, B, side).filter(x => x > lo - .01 && x < hi + .01), det = [...new Set([lo, hi, ...v].map(x => Math.round(x * 100) / 100))];
-      const two = det.length > 2;
-      o += chain([lo, hi], dir, edge + sg * (two ? c2 : c1), two ? edge + sg * (c1 - 2.5 * q) : edge, k); // ses attaches prolongent celles du détail
-      if (two) o += chain(det, dir, edge + sg * c1, edge, k);
+      const two = det.length > 2, tc = cut && (cut.ax === 'x') === (dir === 'h') ? cut.at : null;
+      o += chain([lo, hi], dir, edge + sg * (two ? c2 : c1), two ? edge + sg * (c1 - 2.5 * q) : edge, k, 2, true, tc); // ses attaches prolongent celles du détail
+      if (two) o += chain(det, dir, edge + sg * c1, edge, k, 2, true, tc);
     }
   }
   return o;
@@ -279,20 +303,20 @@ const LEG_PLAN = () => [
   [T(0, 2.6, '90×215', { fs: 1.8 }), 'Baie : largeur × hauteur (cm), allège']];
 
 export function pageSvg(l, i, N, sc, opt) {
-  const F = FMT[opt.fmt] || FMT.A3, k = 1000 / sc, A = area(F), e = extent(l.id);
+  const F = FMT[opt.fmt] || FMT.A3, k = 1000 / sc, A = area(F), cut = coupe(opt), e = cadre(l.id, k, cut?.ax);
   let body = '';
   if (e) {
-    const cx = (A.x0 + A.x1) / 2 - (e.x0 + e.x1) / 2 * k, cy = (A.y0 + A.y1) / 2 - (e.y0 + e.y1) / 2 * k, cut = opt.sect ? cutDef(opt) : null;
+    const cx = (A.x0 + A.x1 - e.x0 - e.x1) / 2, cy = (A.y0 + A.y1 - e.y0 - e.y1) / 2;
     body = `<g transform="translate(${cx} ${cy}) scale(${k})">${levelSvg(l, k, opt, cut)}</g>`;
   } else body = T((A.x0 + A.x1) / 2, (A.y0 + A.y1) / 2, 'Niveau vide', { fs: 4, a: 'middle', c: '#888' });
   const mid = (y, px, X1, yMax) => {
     let o = '';
     const rs = roomsOf(l.id), ins = rs.filter(r => r.type !== 'exterieur').sort((a, b) => netArea(b) - netArea(a)), ext = rs.filter(r => r.type === 'exterieur');
-    const rowH = opt.fmt === 'A4' ? 3.6 : 4.1, maxRows = Math.max(1, Math.floor((yMax - y - 12) / rowH) - 2);
+    const rowH = opt.fmt === 'A4' ? 3.6 : 4.1, tots = levels().length > 1 ? 4 : 2, maxRows = Math.max(2, Math.floor((yMax - y - 17 - tots * rowH) / rowH)); // 17 mm : titre du tableau et note
     const c2 = X1 - 5, c1 = X1 - 25, LS = levelSurf(l.id), HS = houseSurf();
     y += 6; o += T(px, y, 'SURFACES (m²)', { fs: 2.2, b: 1 }) + T(c1, y, 'nette', { fs: 1.8, a: 'end' }) + T(c2, y, 'habitable', { fs: 1.8, a: 'end' });
     y += 1.5; o += Ln(px, y, X1 - 5, y, .25);
-    const list = [...ins, ...ext], show = list.slice(0, list.length > maxRows - 3 ? maxRows - 4 : maxRows);
+    const list = [...ins, ...ext], show = list.length > maxRows ? list.slice(0, maxRows - 1) : list;
     for (const r of show) { const R = roomSurf(r); y += rowH; o += T(px, y - 1, (r.type === 'exterieur' ? '(ext.) ' : '') + (r.n || ''), { fs: 2.1, c: r.type === 'exterieur' ? '#555' : '#000' }) + T(c1, y - 1, n2(R.net), { fs: 2.1, a: 'end' }) + T(c2, y - 1, R.why ? '—' : n2(R.hab), { fs: 2.1, a: 'end' }) }
     if (show.length < list.length) { y += rowH; o += T(px, y - 1, `… et ${pl(list.length - show.length, 'autre')}`, { fs: 2, it: 1 }) }
     y += 1.5; o += Ln(px, y, X1 - 5, y, .25);
@@ -321,42 +345,60 @@ const levelsMid = (extra, next) => (y, px, X1) => {
 /** Hauteur libre (mm) sous le tableau des niveaux, dans la colonne d'une planche de façades. */
 const sideFree = F => (F.h - 10 - F.cart - (10 + 6 * 5.6) - 4) - (10 + 6 + 28) - (6 + 1.5 + 4.1 * (levels().length + (roofModel() ? 1 : 0)) + 1.5 + 3 * 2.8 + 3);
 /** Place un dessin en mètres (box h0..h1, z0..z1) centré dans un cadre de page (mm), repères d'altitude à droite. */
-const MK = 26; // largeur des repères d'altitude (mm)
-const fits = (d, k, W, H) => (d.box.h1 - d.box.h0) * k + MK <= W && (d.box.z1 - d.box.z0) * k <= H;
-const place = (d, k, x0, y0, x1, y1) => { const w = (d.box.h1 - d.box.h0) * k + MK, h = (d.box.z1 - d.box.z0) * k, ox = (x0 + x1) / 2 - w / 2 - d.box.h0 * k, oy = (y0 + y1) / 2 - h / 2 + d.box.z1 * k; return `<g transform="translate(${ox} ${oy}) scale(${k})">${d.svg}${marksSvg(d.marks, d.box.h1, 1 / k)}</g>` };
-/** Planches de façades : 4 par planche si l'échelle le permet, sinon 2 par planche au 1:100. */
-/** lay : index imposé dans la liste des mises en page (planches avant / après à la même échelle). */
-const LAYS = g => [[50, g.g4], [100, g.g4], [50, g.g2], [100, g.g2], [200, g.g4]];
+const MK = d => 4.5 + 1.9 * Math.max(...d.marks.map(m => larg(`${alt(m.z)}  ${m.t}`))); // largeur des repères d'altitude (mm)
+const taille = (d, k) => ({ w: (d.box.h1 - d.box.h0) * k + MK(d), h: (d.box.z1 - d.box.z0) * k + 2 });
+const fits = (d, k, W, H) => { const t = taille(d, k); return t.w <= W && t.h <= H };
+const place = (d, k, x0, y0, x1, y1) => { const { w, h } = taille(d, k), ox = (x0 + x1) / 2 - w / 2 - d.box.h0 * k, oy = (y0 + y1) / 2 - h / 2 + 2 + d.box.z1 * k; return `<g transform="translate(${ox} ${oy}) scale(${k})">${d.svg}${marksSvg(d.marks, d.box.h1, 1 / k)}</g>` };
+/** Zone d'une planche de façades, de coupe ou de toiture (mm). */
+const vues = (F, bas) => ({ X0: 24, Y0: 14, X1: F.w - 10 - F.col - 4, Y1: F.h - bas });
+/** Mises en page des façades, de la préférée à la dernière : [échelle, nombre de planches au plus]. */
+const LAYS = [[50, 1], [75, 1], [100, 1], [50, 2], [75, 2], [100, 2], ...SCALES.slice(3).flatMap(s => [[s, 1], [s, 2], [s, 4]])];
+const TITRE = 13; // hauteur (mm) du titre sous chaque façade
+/** Façades rangées par lignes, dans l'ordre, sans jamais sortir de la zone : [planche : [ligne : [façade]]], ou null si l'une est trop grande. */
+function ranger(ds, k, W, H) {
+  const out = []; let page = null, row = null, rw = 0, ph = 0;
+  for (const x of ds) {
+    const t = { ...taille(x.d, k) }; t.h += TITRE; if (t.w > W || t.h > H) return null;
+    const rh = row ? Math.max(row.h, t.h) : 0;
+    if (row && rw + 8 + t.w <= W && ph - row.h + rh <= H) { ph += rh - row.h; row.h = rh; row.push(x); rw += 8 + t.w }
+    else { if (!page || ph + t.h > H) { out.push(page = []); ph = 0 } page.push(row = [x]); row.h = t.h; rw = t.w; ph += t.h }
+  }
+  return out;
+}
+/** Quelles mises en page conviennent, dans l'ordre de LAYS (planches avant / après à la même échelle). */
 export function elevLay(opt, F) { return elevSheets(opt, F, null, true) }
 /** mz : menuiseries changées à repérer ({ L, ph }), avec leur tableau dans la colonne s'il y tient. */
 function elevSheets(opt, F, force = null, probe = false, mz = null) {
-  const sides = ['s', 'n', 'e', 'w'], X0 = 26, Y0 = 16, X1 = F.w - 10 - F.col - 6, Y1 = F.h - 16;
+  const sides = ['s', 'n', 'e', 'w'], { X0, Y0, X1, Y1 } = vues(F, 13), W = X1 - X0, H = Y1 - Y0;
   const ds0 = sides.map(sd => ({ sd, d: elevation(sd, .01) })).filter(x => x.d);
   if (!ds0.length) return [];
-  const g4 = { c: 2, r: 2 }, g2 = { c: 2, r: 1 }, cell = g => ({ W: (X1 - X0) / g.c, H: (Y1 - Y0) / g.r - 14 });
-  const ok = (sc, g) => ds0.every(x => fits(x.d, 1000 / sc, cell(g).W - 2, cell(g).H));
-  const L5 = LAYS({ g4, g2 }), li0 = L5.findIndex(([sc, g]) => ok(sc, g)), li = force != null ? force : li0 < 0 ? 4 : li0;
-  if (probe) return L5.map(([sc, g]) => ok(sc, g));
-  const lay = L5[li], [sc, g] = lay, k = 1000 / sc, q = 1 / k, { W, H } = cell(g), per = g.c * g.r;
+  const ok = ([sc, n]) => { const R = ranger(ds0, 1000 / sc, W, H); return !!R && R.length <= n };
+  if (probe) return LAYS.map(ok);
+  const lay = LAYS[force ?? LAYS.findIndex(ok)] || LAYS.at(-1), sc = lay[0], k = 1000 / sc, q = 1 / k;
   const rep = mz ? repMap(mz.L, mz.ph) : {}, ds = sides.map(sd => ({ sd, d: elevation(sd, q, rep) })).filter(x => x.d), out = [];
   const leg = [[Rc(0, 0, 10, 3.4, .5, '#fff'), 'Mur vu'], [Rc(1, 0, 8, 3.4, .5, '#fff') + Rc(1.6, .5, 6.8, 2.4, .25, 'none'), 'Menuiserie (fenêtre, porte)'], [Rc(0, 0, 10, 3.4, .5, '#e9e9e9'), 'Toiture'], [Rc(0, 0, 10, 3.4, .25, 'none', ' stroke-dasharray="2 1.2"'), 'Partie enterrée'], [Ln(0, 1.7, 10, 1.7, .7), 'Terrain (approché)']];
   if (mz && mz.L.length) leg.push([`<circle cx="5" cy="1.7" r="1.7" fill="${mz.ph === 'existant' ? '#fff' : '#000'}" stroke="#000" stroke-width=".3"/>` + T(5, 2.5, '1', { fs: 2.2, b: 1, a: 'middle', c: mz.ph === 'existant' ? '#000' : '#fff' }), 'Menuiserie changée (voir le tableau)']);
-  for (let p0 = 0; p0 < ds.length; p0 += per) {
-    let body = '';
-    ds.slice(p0, p0 + per).forEach(({ sd, d }, j) => {
-      const cx0 = X0 + (j % g.c) * W, cy0 = Y0 + Math.floor(j / g.c) * (H + 14);
-      body += place(d, k, cx0 + 1, cy0, cx0 + W - 1, cy0 + H);
-      body += T(cx0 + W / 2, cy0 + H + 6, up('Façade ' + sideName(sd, opt.north)), { fs: 3.2, b: 1, a: 'middle' }) + T(cx0 + W / 2, cy0 + H + 9.6, `Échelle 1:${sc}`, { fs: 2, a: 'middle' });
-    });
+  for (const page of ranger(ds, k, W, H) || ds.map(x => [[x]])) {
+    let body = '', y = Y0; const gy = Math.max(0, H - page.reduce((a, r) => a + (r.h || 0), 0)) / page.length;
+    for (const row of page) {
+      const h = (row.h || H) - TITRE, gx = (W - row.reduce((a, x) => a + taille(x.d, k).w, 0)) / row.length; let x0 = X0; y += gy / 2;
+      for (const { sd, d } of row) {
+        const w = taille(d, k).w, c = x0 + gx / 2 + (w - MK(d)) / 2, hd = taille(d, k).h; // posées sur la même ligne de sol
+        body += place(d, k, x0 + gx / 2, y + h - hd, x0 + gx / 2 + w, y + h);
+        body += T(c, y + h + 5.5, up('Façade ' + sideName(sd, opt.north)), { fs: 3.2, b: 1, a: 'middle' }) + T(c, y + h + 9, `Échelle 1:${sc}`, { fs: 2, a: 'middle' });
+        x0 += w + gx;
+      }
+      y += h + TITRE + gy / 2;
+    }
     out.push({ sc, p: { title: 'Façades', view: '', body, mid: levelsMid([], mz && tabFits(mz.L, sideFree(F)) ? sideTab(mz.L) : null), legend: leg, note: 'Altitudes en mètres. Façades nommées d\'après la flèche du Nord.' } });
   }
   return out;
 }
 function sectSheet(opt, F) {
   const cut = cutDef(opt); if (!cut) return null;
-  const X0 = 26, Y0 = 16, X1 = F.w - 10 - F.col - 6, Y1 = F.h - 24, W = X1 - X0, H = Y1 - Y0;
+  const { X0, Y0, X1, Y1 } = vues(F, 25), W = X1 - X0, H = Y1 - Y0;
   const d0 = section(cut, .01); if (!d0) return null;
-  const sc = SCALES.find(s => fits(d0, 1000 / s, W, H)) || 200, k = 1000 / sc, q = 1 / k;
+  const sc = SCALES.find(s => fits(d0, 1000 / s, W, H)) || SCALES.at(-1), k = 1000 / sc, q = 1 / k;
   const d = section(cut, q);
   d.svg = `<defs><pattern id="hps" width="${1.4 * q}" height="${1.4 * q}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${1.4 * q}" height="${1.4 * q}" fill="#fff"/><path d="M0 0V${1.4 * q}" stroke="#000" stroke-width="${.13 * q}"/></pattern></defs>` + d.svg;
   const leg = [[Rc(0, 0, 10, 3.4, .5, '#fff') + hatchRect([0, 1.7], [10, 1.7], 3.4, 1), 'Élément coupé (mur, plancher, toit)'], [Rc(0, .6, 10, 2.2, 0, '#000'), 'Cloison coupée'], [Ln(0, 1.7, 10, 1.7, .5), 'Plafond sous rampants'], [Ln(0, 1.7, 10, 1.7, .7), 'Terrain (approché)']];
@@ -365,8 +407,8 @@ function sectSheet(opt, F) {
 /** Plan de toiture (vue de dessus) dans l'état courant : pans, faîtage et arêtiers, pentes, fenêtres de toit. */
 function roofPlanSheet(opt, F) {
   const G = roofGeom(); if (!G) return null;
-  const X0 = 26, Y0 = 16, X1 = F.w - 10 - F.col - 6, Y1 = F.h - 24, W = X1 - X0, H = Y1 - Y0, b = G.box, bw = b.x1 - b.x0 + 3, bh = b.y1 - b.y0 + 3;
-  const sc = SCALES.find(s => bw * 1000 / s <= W && bh * 1000 / s <= H) || 200, k = 1000 / sc, q = 1 / k;
+  const { X0, Y0, X1, Y1 } = vues(F, 25), W = X1 - X0, H = Y1 - Y0, b = G.box, bw = b.x1 - b.x0 + 3, bh = b.y1 - b.y0 + 3;
+  const sc = SCALES.find(s => bw * 1000 / s <= W && bh * 1000 / s <= H) || SCALES.at(-1), k = 1000 / sc, q = 1 / k;
   const wins = roofWins(), FP = footprintPlan().P;
   let svg = FP.map(P => `<path d="M${P.map(p => p.join(' ')).join('L')}Z" fill="none" stroke="#000" stroke-width="${.3 * q}" stroke-dasharray="${1.6 * q} ${1 * q}"/>`).join('') + roofTopSvg(G, wins, q);
   // cotes hors tout
@@ -508,7 +550,7 @@ function masseSheet(opt, F) {
 }
 
 export function pages(opt = popt()) {
-  const L = printLevels(opt), F = FMT[opt.fmt] || FMT.A3, sc = pickScale(L.map(l => l.id), F);
+  const L = printLevels(opt), F = FMT[opt.fmt] || FMT.A3, sc = pickScale(L.map(l => l.id), F, opt);
   const extra = [], pre = [];
   if (L.length && site()) { if (opt.situ) { const x = situSheet(opt, F); if (x) pre.push(x) } if (opt.masse) { const x = masseSheet(opt, F); if (x) pre.push(x) } }
   if (L.length && opt.elev) extra.push(...elevSheets(opt, F));
@@ -529,7 +571,7 @@ export function dossierSpecs(opt = popt(), D = {}) {
   if (site()) add('projet', 'DPC1', () => situSheet({ ...opt, situ: true }, F), 0);
   if (site() && D.dpc2) { add('existant', 'DPC2', () => masseSheet(opt, F), 0); add('projet', 'DPC2', () => masseSheet(opt, F), 0) }
   if (has && D.dpc3) add('projet', 'DPC3', () => sectSheet(opt, F));
-  if (has && D.dpc4) { const fit = ['existant', 'projet'].map(ph => withPhase(ph, () => elevLay(opt, F))).filter(Array.isArray), i0 = [0, 1, 2, 3, 4].find(i => fit.every(f => f[i])), li = i0 == null ? 4 : i0;
+  if (has && D.dpc4) { const fit = ['existant', 'projet'].map(ph => withPhase(ph, () => elevLay(opt, F))).filter(Array.isArray), i0 = LAYS.findIndex((_, i) => fit.every(f => !f.length || f[i])), li = i0 < 0 ? LAYS.length - 1 : i0;
     const L = menuiseries(); for (const ph of ['existant', 'projet']) add(ph, 'DPC4', () => elevSheets(opt, F, li, false, { L, ph }));
     if (!tabFits(L, sideFree(F))) add('projet', 'DPC4', () => tabSheets(L, DA(F)), 0);
     if (D.toit || roofChanges().any) { add('existant', 'DPC4', () => roofPlanSheet(opt, F)); add('projet', 'DPC4', () => roofPlanSheet(opt, F)) } }
