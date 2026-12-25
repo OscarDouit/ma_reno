@@ -122,3 +122,23 @@ test('écart placé dans la façade : un mur s\'accroche sur sa nouvelle épaiss
   await page.reload(); await expect(page.locator('#plan [data-room]')).toHaveCount(2); expect(await faces()).toBeCloseTo(gros, 3);
   expect(errs).toEqual([]);
 });
+
+test('un petit mur ferme un couloir : la pièce se crée et aucun autre mur ne s\'allonge', async ({ page }) => {
+  const errs = erreurs(page);
+  await maison(page, [['pt', [.3, 0], [2.8, 0], -1, .52], ['v', [.3, 4], [.3, 0], -1, .3], ['bg', [-4.2, 3.98], [-4.2, 1.18], -1, .6], ['bh', [-4.2, 1.18], [.3, 1.18], -1, .3], ['haut', [-4.8, -.52], [0, -.52], 1, .6]],
+    [{ id: 'a', n: 'Cuisine', x: .3, y: 0, w: 2.5, d: 4 }, { id: 'b', n: 'Séjour', x: -4.2, y: 1.18, w: 4.5, d: 2.8, rk: 2 }]);
+  // ce que les murs couvrent vraiment à l'écran, point par point
+  const murs = () => page.evaluate(() => {
+    const s = document.querySelector('#plan') as SVGSVGElement, H = 'url(#hpw)', E = [...s.querySelectorAll(`[fill="${H}"],[stroke="${H}"]`)] as SVGGeometryElement[], out: string[] = [];
+    for (let x = -6.02; x < 3.6; x += .11) for (let y = -1.63; y < 4.8; y += .11) { const p = new DOMPoint(x, y); if (E.some((e) => e.getAttribute('fill') === H ? e.isPointInFill(p) : e.isPointInStroke(p))) out.push(x.toFixed(2) + ',' + y.toFixed(2)); }
+    return out;
+  });
+  const avant = await murs(); expect(avant.length).toBeGreaterThan(200);
+  await porteur(page); await page.fill('[data-wthk]', '30'); await page.keyboard.press('Enter');
+  for (const y of [.08, .88]) { const [px, py] = await ecran(page, -4.8, y); await page.mouse.move(px + 3, py + (y < .5 ? 2 : -2)); await page.mouse.click(px + 1, py + (y < .5 ? 1 : -1)); }
+  await expect(page.locator('#plan [data-room]')).toHaveCount(3); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  const apres = await murs(), neufs = apres.filter((p) => !avant.includes(p)).map((p) => p.split(',').map(Number));
+  expect(avant.filter((p) => !apres.includes(p))).toEqual([]);
+  expect(neufs.length).toBeGreaterThan(5); expect(neufs.filter(([x, y]) => x < -5.11 || x > -4.49 || y < .07 || y > .89)).toEqual([]);
+  expect(errs).toEqual([]);
+});
