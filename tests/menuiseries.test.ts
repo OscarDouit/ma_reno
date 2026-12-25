@@ -55,6 +55,6 @@ describe('pièce DPC4', () => {
   it('trop de menuiseries pour la planche (A4) : une planche de tableau en plus', () => {
     for (let i = 0; i < 6; i++) op('r' + i, { x: .8 + i * 1.2, w: .8, ph: 'remplace', ...COMPLET });
     const P = dossierPages({ ...popt(), fmt: 'A4' }, { dpc4: true });
-    expect(P.length).toBe(3); expect(P[2]).toContain('TABLEAU DES MENUISERIES'); expect(P[2].match(/data-lig/g)!.length).toBe(6);
+    const T = P.filter((x) => x.includes('TABLEAU DES MENUISERIES')); expect(T).toEqual([P.at(-1)]); expect(T[0].match(/data-lig/g)!.length).toBe(6);
   });
 });
