@@ -100,7 +100,7 @@ test('un côté épaissi suit sa pièce quand on la déplace', async ({ page }) 
   // côté gauche à 50 cm
   await page.mouse.click(bb.x - 4, bb.y + bb.height / 2);
   await page.locator('[data-sf=t]').fill('50'); await page.locator('[data-sf=t]').press('Enter');
-  await expect(page.locator('#toast')).toContainText('Mur porteur créé');
+  await expect(page.locator('#toast')).toContainText('Mur à 50 cm · les mesures des pièces ne changent pas');
   await page.keyboard.press('Escape');
   // on déplace la pièce de 150 px vers la droite
   const c = [bb.x + bb.width / 2, bb.y + bb.height / 2];

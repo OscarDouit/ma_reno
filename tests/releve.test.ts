@@ -22,8 +22,8 @@ describe('écarts à placer', () => {
   it('29 cm : repéré du côté de la pièce trop courte, avec ses réponses possibles', () => {
     maison(); const E = ecartsDe('l1'); expect(E).toHaveLength(1);
     expect(E[0]).toMatchObject({ rid: 'cuisine', autre: 'sejour', e: .29 });
-    expect(P.reponses(E[0]).map((r: any) => [r.k, r.n, r.t])).toEqual([['facade', 'Cette façade', .59], ['derriere', 'Le mur avec chambre', .39], ['opposee', 'La façade du haut', .59], ['avance', 'Avancer la façade de « cuisine »', undefined], ['recule', 'Reculer la façade de « sejour »', undefined]]);
-    expect(P.reponses(E[0]).map((r: any) => r.d)).toEqual(['30 → 59\u202fcm, vers l\'extérieur', '10 → 39\u202fcm', '30 → 59\u202fcm', '« cuisine » : profondeur 361 → 390\u202fcm', '« sejour » : profondeur 700 → 671\u202fcm']);
+    expect(P.reponses(E[0]).map((r: any) => [r.k, r.n, r.t])).toEqual([['facade', 'Cette façade', .59], ['derriere', 'Le mur avec chambre', .39], ['opposee', 'La façade du haut', .59]]);
+    expect(P.reponses(E[0]).map((r: any) => r.d)).toEqual(['30 → 59\u202fcm, vers l\'extérieur', '10 → 39\u202fcm', '30 → 59\u202fcm']);
   });
   it('chaque réponse garde toutes les mesures et fait disparaître l\'écart', () => {
     for (const k of ['facade', 'derriere', 'opposee']) {
@@ -63,9 +63,8 @@ describe('décroché entre deux façades de 60 cm, la pièce du haut fermée par
     for (const rk of [true, false]) for (const cal of [1, -1]) {
       c.rooms = {}; c.walls = {}; capture(rk, cal); expect(Object.keys(c.rooms)).toHaveLength(2);
       const E = ecartsDe('l1'); expect(E.map((e: any) => [e.rid, e.e]), `${rk} ${cal}`).toEqual([['bas', .39]]);
-      const L = P.reponses(E[0]); expect(L.map((r: any) => r.k)).toEqual(expect.arrayContaining(['facade', 'avance', 'recule']));
-      expect(L.find((r: any) => r.k === 'avance')!.d).toContain('461 → 500');
-      const n = nets(); for (const r of L) P.avec(r.P, () => { expect(ecartsDe('l1'), r.k).toHaveLength(0); if (!r.mes) expect(nets(), r.k).toEqual(n); });
+      const L = P.reponses(E[0]); expect(L.map((r: any) => r.k)).toEqual(['facade', 'opposee']);
+      const n = nets(); for (const r of L) P.avec(r.P, () => { expect(ecartsDe('l1'), r.k).toHaveLength(0); expect(nets(), r.k).toEqual(n); });
       expect(nets()).toEqual(n);
     }
   });
@@ -73,7 +72,7 @@ describe('décroché entre deux façades de 60 cm, la pièce du haut fermée par
     add('a', 0, 0, 4, 3); add('b', 4, 0, 3, 3.3);
     R('a').d = 3.6; c.walls.w = { id: 'w', lvl: 'l1', k: 'porteur', t: .3, a: [0, 3.3], b: [4, 3.3], cal: 1 };
     const s: any = (wallModel('l1') as any).all.find((x: any) => x.rid === 'a' && x.out && x.m[1] > .9); R('a').d = 3.3; if (s) expect(s.out).toBe(true);
-    const n = nets(), E = ecartsDe('l1').filter((e: any) => e.rid === 'a'); for (const e of E) for (const r of P.reponses(e)) if (!r.mes) P.avec(r.P, () => expect(nets(), r.k).toEqual(n));
+    const n = nets(), E = ecartsDe('l1').filter((e: any) => e.rid === 'a'); for (const e of E) for (const r of P.reponses(e)) P.avec(r.P, () => expect(nets(), r.k).toEqual(n));
   });
 });
 describe('pièce plus profonde que sa voisine', () => {

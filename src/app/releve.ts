@@ -60,7 +60,7 @@ export function ecartsDe(lid, tous = false) {
 }
 /** Les mêmes, pour la vérification du plan. */
 export const alertes = lid => ecartsDe(lid).map(s => { const a = C.rooms[s.rid], b = C.rooms[s.autre];
-  return { lvl: lid, k: 'warn', ec: s.ids.join(','), cote: cleDe(s), ref: { k: 'room', id: s.rid }, x: s.x, y: s.y, msg: `« ${a.n} » et « ${b.n} » ne tombent pas en face : ${Math.round(s.e * 100)} cm d'écart sur le mur extérieur. Un des murs est sans doute plus épais, une mesure est à reprendre, ou le mur a vraiment ce décalage.` } });
+  return { lvl: lid, k: 'warn', ec: s.ids.join(','), cote: cleDe(s), ref: { k: 'room', id: s.rid }, x: s.x, y: s.y, msg: `« ${a.n} » et « ${b.n} » ne tombent pas en face : ${Math.round(s.e * 100)} cm d'écart sur le mur extérieur. Un des murs est sans doute plus épais, ou le mur a vraiment ce décalage.` } });
 export const cleDe = s => [...s.a, ...s.b].map(r3).join(',');
 /** Écart de l'élément choisi (côté de pièce ou mur tracé), sinon undefined. */
 export function ecartSur(v, tous = false) {
