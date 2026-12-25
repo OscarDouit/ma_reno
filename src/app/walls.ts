@@ -367,6 +367,16 @@ export function wallOpens(w) {
 /** Motif des murs porteurs (à mettre dans les <defs> du plan). */
 export const wallDefs = u => `<pattern id="hpw" width="${7 * u}" height="${7 * u}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${7 * u}" height="${7 * u}" fill="#26282e"/><path d="M0 0V${7 * u}" stroke="#9a9ca2" stroke-width="${1.6 * u}"/></pattern>`;
 
+/** Contour d'un mur choisi : le même pour tous, façade, mur intérieur, mur tracé ou cloison ; le mur garde ses hachures. */
+export const choisi = (q, u, at = '') => `<polygon data-choisi="1" ${at}points="${q.map(p => p.join(',')).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="${3 * u}" stroke-linejoin="round" pointer-events="none"/>`;
+/** Contour d'un côté de pièce tel qu'il est dessiné, élargi de k. */
+export function contourCote(v, lid, k = 0) {
+  if (v.wid && C.walls[v.wid]) return murVu(C.walls[v.wid], k).q;
+  const f = v.out && wallModel(lid).fac.find(s => !s.w && near(s.a, v.a) && near(s.b, v.b)), L = wlen(v) || 1, x = [(v.b[0] - v.a[0]) / L, (v.b[1] - v.a[1]) / L], n = [-x[1], x[0]], c = v.sh || v.mid || [0, 0];
+  const q = f ? f.q : [[v.a, 1], [v.b, 1], [v.b, -1], [v.a, -1]].map(([p, s]) => [p[0] + c[0] + n[0] * s * v.t / 2, p[1] + c[1] + n[1] * s * v.t / 2]);
+  const m = [0, 1].map(i => q.reduce((a, p) => a + p[i], 0) / 4); // élargi des quatre côtés, en long et en travers
+  return q.map(p => [x, n].reduce((o, d) => { const s = Math.sign((p[0] - m[0]) * d[0] + (p[1] - m[1]) * d[1]) * k; return [o[0] + d[0] * s, o[1] + d[1] * s] }, p));
+}
 /** Dessin des murs d'un niveau. `ghost` : calque (pas de sélection, pas de clic). */
 export function wallsSvg(lid, u, ghost) {
   const ws = wallsOf(lid).map(w => !ghost && V.drag && V.drag.ws && V.drag.ws[w.id] ? V.drag.ws[w.id] : w)
@@ -382,11 +392,9 @@ export function wallsSvg(lid, u, ghost) {
   let o = nu(D.filter(d => !d.sh).map(({ P, ink, L, LO, t }) => `<line ${P ? LO : L} stroke="${ink}" stroke-width="${P ? t + 1.2 * u : t}"/>`).join(''));
   if (D.some(d => !d.sh)) o += nu(wallModel(lid, undefined, ws).fac.filter(f => !f.w || f.w.k === 'porteur').map(f => `<path d="M${f.q.map(p => p.join(' ')).join('L')}Z" fill="url(#hpw)"/>`).join(''));
   for (const { w, t, sh, P, ink, L, LO, LH } of D) {
-    const sel = !ghost && w.id === S.selW;
     // en bord de maison, le mur part vers l'extérieur : son épaisseur est dessinée avec les façades (thick.ts)
     o += `<g${ghost ? '' : ` data-wall="${esc(w.id)}" style="cursor:${S.tool === 'select' ? 'move' : 'inherit'}"`}>`;
     if (!ghost) o += `<line ${L} stroke="transparent" stroke-width="${Math.max(t, 16 * u)}"/>`;
-    if (sel) o += `<line ${L} stroke="var(--acc)" stroke-width="${t + 7 * u}"/>${sh ? '' : `<line ${P ? LO : L} stroke="${ink}" stroke-width="${P ? t + 1.2 * u : t}"/>`}`;
     // une cloison se dessine comme les murs des pièces (trait plein) ; un porteur garde ses hachures
     if (!sh) o += P ? `<line ${LH} stroke="url(#hpw)" stroke-width="${Math.max(u, t - 1.2 * u)}"/>` : '';
     else if (ink !== '#16171b') o += `<line ${L} stroke="${ink}" stroke-opacity=".55" stroke-width="${Math.max(t, 2 * u)}"/>`;
@@ -395,9 +403,11 @@ export function wallsSvg(lid, u, ghost) {
   // en projet : murs à démolir, en jaune (convention des plans de travaux), toujours cliquables
   if (!ghost && phase() === 'projet' && show('travaux')) for (const w of demolWalls(lid)) {
     const t = Math.max(+w.t || WT[w.k]?.t || .07, 2 * u), [dx, dy] = shiftOf(w.a, w.b, +w.t || .07, w.cal || 0), L = `x1="${w.a[0] + dx}" y1="${w.a[1] + dy}" x2="${w.b[0] + dx}" y2="${w.b[1] + dy}" stroke-linecap="butt"`;
-    o += `<g data-wall="${esc(w.id)}" style="cursor:pointer"><line ${L} stroke="transparent" stroke-width="${Math.max(t, 16 * u)}"/>${w.id === S.selW ? `<line ${L} stroke="var(--acc)" stroke-width="${t + 7 * u}"/>` : ''}<line ${L} stroke="${COL_DEMOL}" stroke-opacity=".9" stroke-width="${t}"/><line ${L} stroke="#16171b" stroke-width="${1.2 * u}" stroke-dasharray="${6 * u} ${4 * u}"/></g>`;
+    o += `<g data-wall="${esc(w.id)}" style="cursor:pointer"><line ${L} stroke="transparent" stroke-width="${Math.max(t, 16 * u)}"/><line ${L} stroke="${COL_DEMOL}" stroke-opacity=".9" stroke-width="${t}"/><line ${L} stroke="#16171b" stroke-width="${1.2 * u}" stroke-dasharray="${6 * u} ${4 * u}"/></g>`;
+    if (w.id === S.selW) o += choisi(contourCote({ a: w.a, b: w.b, t, sh: [dx, dy] }, lid, 1.5 * u), u);
   }
   const s = !ghost && S.selW && ws.find(w => w.id === S.selW);
+  if (s) o += choisi(murVu(s, 1.5 * u, ws).q, u);
   if (s && S.tool === 'select') {
     const r = 7 * u, W = murVu(s, 0, ws), m = [(W.a[0] + W.b[0]) / 2, (W.a[1] + W.b[1]) / 2], ang = Math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0]) * 180 / Math.PI, up = ang > 90 || ang < -90 ? ang + 180 : ang;
     o += `<text transform="translate(${m[0]} ${m[1]}) rotate(${up})" dy="${-Math.max(+s.t || .07, 2 * u) / 2 - 7 * u}" text-anchor="middle" font-size="${13 * u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke" pointer-events="none">${cm(wlen(s))}</text>`;
@@ -501,7 +511,7 @@ export function sideNow(key, lid) {
   const on = m.all.filter(s => Math.abs(crs2(s.u, { a, b })) < .02 && segD(c, s.a, s.b) < .01), s = on[0]; if (!s || s.gap) return null;
   if (s.w) return { wall: s.w.id };
   const i = !s.out && m.inner.find(q => segD(c, q.a, q.b) < .01 && Math.abs(crs2(q.u, { a, b })) < .02), t = s.out ? s.o1 - s.o0 : m.T.int;
-  return { side: { k: 'side', lvl: lid, a, b, out: s.out ? 1 : 0, t: r3(t), rids: [...new Set(m.all.filter(q => q.rid && Math.abs(crs2(q.u, { a, b })) < .02 && segD([(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2], a, b) < .01).map(q => q.rid))], ...(i && i.sh ? { sh: i.sh } : {}), mid: s.out ? [s.m[0] * t / 2, s.m[1] * t / 2] : i && i.sh || [0, 0] } };
+  return { side: { k: 'side', lvl: lid, a, b, out: s.out ? 1 : 0, t: r3(t), rids: [...new Set(m.all.filter(q => q.rid && Math.abs(crs2(q.u, { a, b })) < .02 && segD([(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2], a, b) < .01).map(q => q.rid))], ...(i && i.sh ? { sh: i.sh } : {}), mid: s.out ? s.m.map(k => k * (s.o0 + s.o1) / 2) : i && i.sh || [0, 0] } };
 }
 /** Murs qui entourent une pièce : { w } mur tracé, ou { side } côté sans mur tracé ; out : il donne dehors. */
 export function mursDe(r) {
@@ -539,16 +549,14 @@ function crs2(u, s) { const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) || 
 /** Surbrillance du côté sélectionné. */
 export function sideSvg(lid, u) {
   let v = S.v; if (v.k !== 'side' || v.lvl !== lid) return '';
-  if (v.sh) v = { ...v, a: [v.a[0] + v.sh[0], v.a[1] + v.sh[1]], b: [v.b[0] + v.sh[0], v.b[1] + v.sh[1]] }; // là où le mur se voit
+  const v0 = v; if (v.sh) v = { ...v, a: [v.a[0] + v.sh[0], v.a[1] + v.sh[1]], b: [v.b[0] + v.sh[0], v.b[1] + v.sh[1]] }; // là où le mur se voit
   if (V.drag && V.drag.mode === 'side' && V.drag.off) {
-    const L = wlen(v), n = [-(v.b[1] - v.a[1]) / L, (v.b[0] - v.a[0]) / L], f = V.drag.off, A = [v.a[0] + n[0] * f, v.a[1] + n[1] * f], B = [v.b[0] + n[0] * f, v.b[1] + n[1] * f], c = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], col = V.drag.bad ? '#d8322a' : 'var(--acc)';
-    return `<g pointer-events="none"><line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="${col}" stroke-opacity=".7" stroke-width="${Math.max(v.t, 2 * u) + 5 * u}"/><text x="${c[0]}" y="${c[1]}" dy="${-12 * u}" text-anchor="middle" font-size="${13 * u}" font-weight="800" fill="${col}" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke">${f > 0 ? '+' : '−'}${cm(Math.abs(f))}</text></g>`;
+    const L = wlen(v), n = [-(v.b[1] - v.a[1]) / L, (v.b[0] - v.a[0]) / L], f = V.drag.off, q = contourCote(v0, lid, 1.5 * u).map(p => [p[0] + n[0] * f, p[1] + n[1] * f]), c = [0, 1].map(i => q.reduce((a, p) => a + p[i], 0) / 4), col = V.drag.bad ? '#d8322a' : 'var(--acc)';
+    return `<g pointer-events="none"><polygon points="${q.map(p => p.join(',')).join(' ')}" fill="${col}" fill-opacity=".7"/><text x="${c[0]}" y="${c[1]}" dy="${-12 * u}" text-anchor="middle" font-size="${13 * u}" font-weight="800" fill="${col}" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke">${f > 0 ? '+' : '−'}${cm(Math.abs(f))}</text></g>`;
   }
-  const m = wallModel(lid), f = v.out && m.fac.find(s => !s.w && near(s.a, v.a) && near(s.b, v.b));
+  const q = contourCote(v0, lid, 1.5 * u), c = [0, 1].map(i => q.reduce((a, p) => a + p[i], 0) / 4);
   const ang = Math.atan2(v.b[1] - v.a[1], v.b[0] - v.a[0]) * 180 / Math.PI, up = ang > 90 || ang < -90 ? ang + 180 : ang;
-  let o = '<g pointer-events="none">', c;
-  if (f) { o += `<polygon points="${f.q.map(q => q.join(',')).join(' ')}" fill="var(--acc)" fill-opacity=".55" stroke="var(--acc)" stroke-width="${2.5 * u}"/>`; c = [(f.q[0][0] + f.q[1][0] + f.q[2][0] + f.q[3][0]) / 4, (f.q[0][1] + f.q[1][1] + f.q[2][1] + f.q[3][1]) / 4] }
-  else { o += `<line x1="${v.a[0]}" y1="${v.a[1]}" x2="${v.b[0]}" y2="${v.b[1]}" stroke="var(--acc)" stroke-opacity=".7" stroke-width="${Math.max(v.t, 2 * u) + 5 * u}"/>`; c = [(v.a[0] + v.b[0]) / 2, (v.a[1] + v.b[1]) / 2] }
+  let o = '<g pointer-events="none">' + choisi(q, u);
   o += `<text transform="translate(${c[0]} ${c[1]}) rotate(${up})" dy="${-v.t / 2 - 8 * u}" text-anchor="middle" font-size="${13 * u}" font-weight="800" fill="var(--acc)" stroke="var(--paper)" stroke-width="${4 * u}" paint-order="stroke">${cm(wlen(v))}</text>`;
   return o + '</g>';
 }
