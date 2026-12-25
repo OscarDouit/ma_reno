@@ -5,14 +5,14 @@
    - de gauche à droite : ce qui est entièrement dans le cadre ;
    - de droite à gauche : tout ce que le cadre touche.
    La sélection (S.multi) se supprime d'un coup (Suppr ou bouton de la fiche). */
-import { murVu, netPts, solSvg } from './thick';
+import { murVu, netPts, opBand, solSvg } from './thick';
 import { without } from './forme';
 import { show } from './display';
 import { inState, isStr, keepAsDemol, opPh } from './phase';
 import { commit, del, put } from './save';
 import { C, S, esc, fromU, lvlName, rpts, roomsOf, toU, unit } from './state';
 import { OK, defCol } from './openings';
-import { WT, memeCote, mursDesPieces, sideKey, sideKind, sideNow, sideWall, sidesOf } from './walls';
+import { WT, choisi, contourCote, memeCote, mursDesPieces, sideKey, sideKind, sideNow, sideWall, sidesOf } from './walls';
 import { wallKindRule } from './rules';
 import { structName } from './struct';
 import { wallsOf } from './walls';
@@ -46,10 +46,10 @@ export const emptyMulti = () => ({ rooms: [], walls: [], sides: [], openings: []
 export function boxPick(lid, a, b) {
   const R = { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) }, win = b.x >= a.x, M = emptyMulti();
   for (const r of roomsOf(lid)) if (polyPick(netPts(r), R, win)) M.rooms.push(r.id);
-  for (const w of wallsOf(lid)) { const m = murVu(w); if (segPick(m.a, m.b, R, win)) M.walls.push(w.id) }
+  for (const w of wallsOf(lid)) { const m = murVu(w); if (win ? segPick(m.a, m.b, R, true) : polyPick(m.q, R, false)) M.walls.push(w.id) } // toucher son épaisseur suffit
   // murs des pièces : seulement ceux qui tiennent dans le cadre sans leur pièce (sinon la pièce suffit)
   if (win) for (const s of sidesOf(lid)) if (segPick(s.a, s.b, R, true)) { const q = sideNow(sideKey(s), lid)?.side; if (q && !q.rids.some(id => M.rooms.includes(id))) M.sides.push(sideKey(s)) }
-  for (const o of Object.values(C.openings || {})) if (o.lvl === lid && inState(opPh(o))) { const h = o.dir === 'h', w = (+o.w || .8) / 2, A = h ? [o.x - w, o.y] : [o.x, o.y - w], B = h ? [o.x + w, o.y] : [o.x, o.y + w]; if (segPick(A, B, R, win)) M.openings.push(o.id) }
+  for (const p of Object.values(C.openings || {})) if (p.lvl === lid && inState(opPh(p))) { const o = opBand(p)?.o || p, h = o.dir === 'h', w = (+o.w || .8) / 2, A = h ? [o.x - w, o.y] : [o.x, o.y - w], B = h ? [o.x + w, o.y] : [o.x, o.y + w]; if (segPick(A, B, R, win)) M.openings.push(o.id) }
   for (const it of itemsOf(lid)) {
     if (isStr(it) && !show('structure')) continue;
     let ok = false;
@@ -167,9 +167,9 @@ export function multiSvg(lid, u) {
   const M = S.v.k === 'multi' && multi(), col = 'var(--acc)';
   if (M) {
     for (const id of M.rooms) { const r = C.rooms[id]; if (r && r.lvl === lid) o += solSvg(r, `fill="var(--acc)" fill-opacity=".12" stroke="${col}" stroke-width="${3 * u}"`) }
-    for (const id of M.walls) { const w = C.walls[id]; if (w) o += `<line x1="${w.a[0]}" y1="${w.a[1]}" x2="${w.b[0]}" y2="${w.b[1]}" stroke="${col}" stroke-opacity=".6" stroke-width="${Math.max(+w.t || .07, 2 * u) + 6 * u}"/>` }
-    for (const k of M.sides) { const s = sideNow(k, lid)?.side; if (s) o += `<line data-mside="1" x1="${s.a[0] + s.mid[0]}" y1="${s.a[1] + s.mid[1]}" x2="${s.b[0] + s.mid[0]}" y2="${s.b[1] + s.mid[1]}" stroke="${col}" stroke-opacity=".6" stroke-width="${Math.max(s.t, 2 * u) + 6 * u}"/>` }
-    for (const id of M.openings) { const q = C.openings[id]; if (!q) continue; const w = (+q.w || .8) / 2, h = q.dir === 'h'; o += `<line x1="${h ? q.x - w : q.x}" y1="${h ? q.y : q.y - w}" x2="${h ? q.x + w : q.x}" y2="${h ? q.y : q.y + w}" stroke="${col}" stroke-opacity=".55" stroke-width="${16 * u}"/>` }
+    for (const id of M.walls) { const w = C.walls[id]; if (w && w.lvl === lid) o += choisi(murVu(w, 1.5 * u).q, u) }
+    for (const k of M.sides) { const s = sideNow(k, lid)?.side; if (s) o += choisi(contourCote(s, lid, 1.5 * u), u, 'data-mside="1" ') }
+    for (const id of M.openings) { const q0 = C.openings[id]; if (!q0) continue; const q = opBand(q0)?.o || q0, w = (+q.w || .8) / 2, h = q.dir === 'h'; o += `<line x1="${h ? q.x - w : q.x}" y1="${h ? q.y : q.y - w}" x2="${h ? q.x + w : q.x}" y2="${h ? q.y : q.y + w}" stroke="${col}" stroke-opacity=".55" stroke-width="${16 * u}"/>` }
     for (const id of M.items) { const it = C.items[id]; if (!it) continue; if (isStair(it)) { const g = stairOf(it); o += `<rect x="${g.x0}" y="${g.y0}" width="${g.x1 - g.x0}" height="${g.y1 - g.y0}" fill="none" stroke="${col}" stroke-width="${3 * u}"/>` } else if (it.kind === 'poteau') o += `<circle cx="${it.x}" cy="${it.y}" r="${.2 + 4 * u}" fill="none" stroke="${col}" stroke-width="${3 * u}"/>`; else if (it.a) o += `<line x1="${it.a[0]}" y1="${it.a[1]}" x2="${it.b[0]}" y2="${it.b[1]}" stroke="${col}" stroke-opacity=".6" stroke-width="${12 * u}"/>` }
   }
   const d = V.drag && V.drag.mode === 'box' && V.drag.moved && V.drag;
