@@ -1,13 +1,13 @@
 // @ts-nocheck
 /* Pièces de forme libre : fusion de deux pièces voisines, et pièces créées quand des murs se referment. */
 import { keepAsDemol, newPh } from './phase';
-import { faces, labelPt, polyArea, segDist, union } from './geom';
+import { faces, inPoly, labelPt, polyArea, segDist, union } from './geom';
 import { onWall, opens } from './openings';
 import { commit, del, put, toast } from './save';
 import { C, S, axSides, fromPoly, isPoly, inRoom, r3, rArea, roomsOf, rpts, uid } from './state';
-import { moveSide, wallsOf } from './walls';
+import { corps, moveSide, wallsOf } from './walls';
 import { freezeShell, pruneShell, roomPts } from './shell';
-import { shellOf, bridges, netDims, netPts, neuve, thick, wallModel } from './thick';
+import { shellOf, bridges, netDims, netPts, neuve, wallModel } from './thick';
 import { newCond } from './suppose';
 import { vides } from './vides';
 import { without } from './forme';
@@ -40,7 +40,7 @@ export function autoRooms(lid) {
   // Les bords des pièces déjà là ferment aussi le contour : un mur tracé contre une pièce voisine suffit.
   const W = wallsOf(lid).map(w => [w.a, w.b]);
   if (!W.length) return 0;
-  const facades = wallModel(lid).fac.filter(f => !f.w), ext = thick(C.levels[lid]).ext;
+  const facades = wallModel(lid).fac.filter(f => !f.w);
   const R = [...roomsOf(lid).map(rpts), ...shellOf(lid)].flatMap(p => p.map((q, i) => [q, p[(i + 1) % p.length]]));
   const F = faces([...W, ...R, ...bridges(lid)]), onWall = P => P.some((q, i) => { const n = P[(i + 1) % P.length], m = [(q[0] + n[0]) / 2, (q[1] + n[1]) / 2]; return W.some(([a, b]) => segDist(m, a, b) < .005) });
   let made = 0;
@@ -66,9 +66,9 @@ export function autoRooms(lid) {
     // il faut au moins un mur tracé autour : un vide entre des pièces n'en devient pas une à lui seul
     if (!onWall(P)) continue;
     const [x, y] = labelPt(P);
-    if (roomsOf(lid).some(r => inRoom(r, x, y))) continue;
+    if (roomsOf(lid).some(r => inRoom(r, x, y)) || corps(lid).some(c => inPoly(c.q, x, y))) continue; // l'épaisseur d'un mur n'est pas une pièce
     const id = uid('r');
-    put('rooms', { id, lvl: lid, ...neuve(lid), n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', ...newCond(), ph: newPh(), notes: '', floor: '', ...fromPoly(P) });
+    put('rooms', { id, lvl: lid, ...neuve(lid), col: 1, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', ...newCond(), ph: newPh(), notes: '', floor: '', ...fromPoly(P) });
     made++;
   }
   // une façade contre laquelle une pièce vient de se fermer reste le mur porteur qu'elle était, avec son épaisseur : elle ne devient pas une cloison
@@ -79,7 +79,7 @@ export function autoRooms(lid) {
       const [a, b] = f.u[0] * s.u[0] + f.u[1] * s.u[1] > 0 ? [s.a, s.b] : [s.b, s.a], p = seg.find(p => p.f === f && (segDist(a, p.b, p.b) < .005 || segDist(b, p.a, p.a) < .005));
       if (!p) seg.push({ f, a, b }); else if (segDist(a, p.b, p.b) < .005) p.b = b; else p.a = a;
     }
-    for (const { f, a, b } of seg) put('walls', { id: uid('w'), lvl: lid, a: a.map(r3), b: b.map(r3), k: 'porteur', t: ext, cal: Math.sign(Math.round((f.u[0] * f.m[1] - f.u[1] * f.m[0]) * 10)), ph: 'garde' });
+    for (const { f, a, b } of seg) put('walls', { id: uid('w'), lvl: lid, a: a.map(r3), b: b.map(r3), k: 'porteur', t: r3(f.o1 - f.o0), cal: Math.round(Math.sign(f.u[0] * f.m[1] - f.u[1] * f.m[0]) * (f.o0 + f.o1) / (f.o1 - f.o0) * 1e6) / 1e6 + 0, ph: 'garde' });
   }
   return made;
 }
