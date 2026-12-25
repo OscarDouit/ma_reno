@@ -15,7 +15,7 @@ import { cleDe, ecartSur, ecartsDe } from './releve';
 import { V } from './vars';
 import { NET } from './plomb';
 
-const COLS = ['levels', 'rooms', 'walls', 'openings', 'items', 'elec', 'plomb'], E = .004, MAXT = 1.2;
+const COLS = ['levels', 'rooms', 'walls', 'openings', 'items', 'elec', 'plomb'], E = .004, MAXT = 1.2, MINT = .1; // au-delà, ou en deçà, ce n'est plus un mur de façade
 const dot = (p, q) => p[0] * q[0] + p[1] * q[1];
 const ep = s => s.w ? Math.max(+s.w.t || WT[s.w.k]?.t || .07, .02) : s.out ? s.o1 - s.o0 : null;
 const mil = s => [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2];
@@ -117,21 +117,23 @@ export const MURS_SVG = {
   facade: '<svg viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3V13H32V3" stroke-opacity=".45"/><path d="M4 18H32" stroke-width="6"/></svg>',
   derriere: '<svg viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21H32M4 2V21M32 2V21" stroke-opacity=".45"/><path d="M4 9H32" stroke-width="6"/></svg>',
   opposee: '<svg viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21H32M4 5V21M32 5V21M4 13H32" stroke-opacity=".45"/><path d="M4 5H32" stroke-width="6"/></svg>',
+  toutes: '<svg viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3V13H32V3M18 3V13" stroke-opacity=".45"/><path d="M4 18H15M21 18H32" stroke-width="6"/></svg>',
+  mince: '<svg viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3V9H32V3" stroke-opacity=".45"/><path d="M4 13H32" stroke-width="2.500"/><path d="M18 22V17M15.500 19.500L18 17l2.500 2.500"/></svg>',
   voulu: '<svg viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9H17V17H32"/></svg>',
 };
 /** Le mur `w` d'une façade `s` à l'épaisseur t, sans que sa face intérieure ni sa ligne bougent : l'épaisseur part toute vers l'extérieur.
     `cal` dit où est le milieu du mur par rapport à sa ligne (1, -1 : tout d'un côté ; 0 : centré) : il prend ici une valeur entre deux. */
 const versDehors = (s, w, t) => { if (w.cal == null) return { ...w, t: r3(t) }; const d = [w.b[0] - w.a[0], w.b[1] - w.a[1]], z = Math.sign(d[0] * s.m[1] - d[1] * s.m[0]); return { ...w, t: r3(t), cal: Math.round(z * (1 + 2 * s.o0 / t) * 1e6) / 1e6 + 0 } };
-/** La façade de l'écart, épaissie jusqu'à celle de la voisine : l'intérieur ne bouge pas, même si le mur a été tracé par sa face extérieure ou son milieu. */
-function epaissie(e) {
-  const g = e.g, but = g.c + e.o1 + e.e, long = s => Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
-  if (r3(e.o1 - e.o0 + e.e) > MAXT || g.L.some(p => p.w && long(p.w) > long(p) + .02)) return null;
-  const W = new Map(); let mur;
-  for (const p of [...g.L, ...g.bouts]) {
-    const t = r3(but - g.c - p.o0), w = p.w ? versDehors(p, p.w, t) : { id: uid('w'), lvl: e.lvl, a: p.a.map(r3), b: p.b.map(r3), k: 'porteur', t };
-    if (t < .02 || t > MAXT) return null; W.set(w.id, w); if (p === g.p) mur = w.id;
+/** Ces façades, toutes amenées à la même face extérieure `fin` : l'intérieur ne bouge pas, même si un mur a été tracé par sa face extérieure ou son milieu.
+    Rend { walls, mur, L : [{ rid, t0, t }] }, ou null si l'une devient trop mince ou trop épaisse. */
+function alignees(lid, G, fin) {
+  const W = new Map(), L = []; let mur;
+  for (const g of G) for (const p of [...g.L, ...g.bouts]) {
+    const t = r3(fin - g.c - p.o0), t0 = r3(p.o1 - p.o0); if (t > MAXT || t < MINT && t < t0) return null;
+    const w = p.w ? versDehors(p, p.w, t) : { id: uid('w'), lvl: lid, a: p.a.map(r3), b: p.b.map(r3), k: 'porteur', t };
+    if (W.has(w.id) && Math.abs(W.get(w.id).t - t) > .0011) return null; W.set(w.id, w); if (p === g.p) { mur ||= w.id; L.push({ rid: g.rid, t0, t }) }
   }
-  return { walls: [...W.values()], mur };
+  return { walls: [...W.values()], mur, L };
 }
 /** Ce que le changement P fait aux mesures des pièces, à dire avant de l'écrire : « Chambre » : largeur 300 → 290 cm. Vide si rien ne change. */
 export function mesuresChangees(lid, P) {
@@ -142,10 +144,18 @@ export function mesuresChangees(lid, P) {
 /** Réponses possibles à un écart : [{ k, n (nom), d (ce qui change), t (épaisseur obtenue), P (changement), mur }].
     Règle d'Oscar : un écart se règle par l'épaisseur des murs, jamais en changeant une cote intérieure. */
 export function reponses(e) {
-  const lid = e.lvl, m = e.m, n0 = ecartsDe(lid).length, m0 = mesures(lid), out = [], ok = P => { const n = P && garde(lid, P, m0); return n != null && n < n0 };
-  // cette façade : elle est plus épaisse, vers l'extérieur
-  const T0 = r3(e.o1 - e.o0), P1 = epaissie(e); if (P1 && ok(P1)) out.push({ k: 'facade', n: 'Cette façade', d: `${toU(T0)} → ${mm(T0 + e.e)}, vers l'extérieur`, t: r3(T0 + e.e), P: P1, mur: P1.mur });
+  const lid = e.lvl, E = ecartsDe(lid), n0 = E.length, m0 = mesures(lid), out = [], fin = e.g.fin + e.e;
+  const ok = P => { const n = P && garde(lid, P, m0); if (n == null || n >= n0) return false; P.regle = n0 - n; return true }, plus = P => P.regle > 1 ? ` · règle ${P.regle} écarts` : '';
+  const facades = (k, G, n) => { const P = alignees(lid, G, k === 'mince' ? e.g.fin : fin); if (!P || !ok(P)) return;
+    out.push({ k, n, d: P.L.map(x => `${G.length > 1 ? `« ${C.rooms[x.rid].n} » ` : ''}${toU(x.t0)} → ${mm(x.t)}`).join(', ') + plus(P), t: P.L.length === 1 ? P.L[0].t : null, P, mur: P.mur }) };
+  const de = G => `${G.length > 1 ? 'Les façades' : 'La façade'} de ${noms(G.map(g => `« ${C.rooms[g.rid].n} »`))}`;
+  // épaissir : cette façade seule, ou avec toutes celles qui sont en retrait de la même
+  const soeurs = E.map(q => q.g).filter((g, i) => g !== e.g && Math.abs(g.fin + E[i].e - fin) < .003 && [...e.s].some(x => x.rid === g.rid && Math.abs(x.c - g.c) < .003 && dot(x.u, g.u) > .999)).filter(g => cleDe(g) !== cleDe(e.g));
+  if (soeurs.length) facades('toutes', [e.g, ...soeurs], `Les ${soeurs.length + 1} façades en retrait`);
+  facades('facade', [e.g], de([e.g]));
   derriere(e, ok, out);
+  // ou amincir ce qui dépasse, jusqu'à cette façade
+  facades('mince', e.l, de(e.l));
   return out;
 }
 function derriere(e, ok, out) {
@@ -213,9 +223,9 @@ export function blocEcart(v, li) {
     return `<div class="fm-ec vu" role="group" aria-label="Décroché voulu"><p class="note">Décroché de ${esc(mm(z.e))} avec « ${esc(C.rooms[z.autre].n)} », noté comme voulu.</p>${li('data-ecr="revoir"', MURS_SVG.voulu, 'Revoir ce décroché')}</div>`;
   }
   R = reponses(e); cle = cleDe(e); const o = C.rooms[e.autre];
-  const un = (r, i) => li(`data-ecr="${i}"`, MURS_SVG[r.k], `<b>${esc(r.n)}</b><small>${esc(r.d)}</small>`), T = R.map(un).join('');
-  return `<div class="fm-ec" role="group" aria-label="Écart à placer"><b>${esc(mm(e.e))} à placer</b><p class="note">« ${esc(C.rooms[e.rid].n)} » s'arrête ${esc(mm(e.e))} avant « ${esc(o.n)} ».</p>
-    ${T ? `<p class="fm-gt">Un mur est plus épais. Vos mesures ne changent pas :</p>${T}` : '<p class="note">Aucun mur ne peut prendre cet écart sans changer une mesure. Vérifiez la mesure de ces deux pièces.</p>'}<p class="fm-gt">Rien à corriger :</p>${li('data-ecr="non"', MURS_SVG.voulu, '<b>La façade a un décroché</b><small>C\'est voulu, rien ne change</small>')}</div>`;
+  const un = (r, i) => li(`data-ecr="${i}"`, MURS_SVG[r.k], `<b>${esc(r.n)}</b><small>${esc(r.d)}</small>`), T = R.map((r, i) => r.k === 'mince' ? '' : un(r, i)).join(''), M = R.map((r, i) => r.k === 'mince' ? un(r, i) : '').join('');
+  return `<div class="fm-ec" role="group" aria-label="Écart à placer"><b>${esc(mm(e.e))} à placer</b><p class="note">« ${esc(C.rooms[e.rid].n)} » s'arrête ${esc(mm(e.e))} avant « ${esc(o.n)} ».${T || M ? ' Aucun choix ne change vos cotes intérieures.' : ''}</p>
+    ${T || M ? '' : '<p class="note">Aucun mur ne peut prendre cet écart sans changer une mesure. Vérifiez la mesure de ces deux pièces.</p>'}${T ? `<p class="fm-gt">Épaissir :</p>${T}` : ''}${M ? `<p class="fm-gt">Ou amincir ce qui dépasse :</p>${M}` : ''}<p class="fm-gt">Ou ne rien changer :</p>${li('data-ecr="non"', MURS_SVG.voulu, '<b>La façade a un décroché</b><small>C\'est voulu, rien ne change</small>')}</div>`;
 }
 let montre = false;
 function apercu(i) {
@@ -232,7 +242,7 @@ function choisir(i) {
   const e = ecartSur(S.v); if (!e || cleDe(e) !== cle) { sheet(); return } montre = false; delete $('#plan').dataset.apercu;
   if (i === 'non') { const r = C.rooms[e.rid]; commit('Décroché de façade noté', () => put('rooms', { ...r, ecok: [...new Set([...(r.ecok || []), ...e.ids])] })); pastille(); return }
   const r = R[i]; if (!r) return; prendre(r.mur);
-  commit(`${r.t ? `${r.n} fait maintenant ${mm(r.t)}` : 'Écart placé'} · vos mesures n'ont pas changé`, () => ecrire(r.P), { label: 'Écart placé' }); pastille();
+  commit(`${r.t ? `${r.n} fait maintenant ${mm(r.t)}` : 'Façades alignées'} · vos mesures n'ont pas changé`, () => ecrire(r.P), { label: 'Écart placé' }); pastille();
 }
 
 /* ---------- « 3 écarts à placer », en haut du plan ---------- */
