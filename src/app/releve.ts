@@ -36,7 +36,7 @@ const sorties = m => {
   for (const g of G) { const T = [g, ...g.bouts].flatMap(s => [s.a, s.b]).sort((p, q) => dot(p, g.u) - dot(q, g.u)); g.A = T[0]; g.B = T.at(-1) }
   return G.filter(g => !N.includes(g));
 };
-/** Façades qui s'arrêtent avant celle de la pièce d'à côté : [{ rid, a, b, u, m, w, o0 et o1 (faces du mur), e (ce qui manque dehors), ids (voisines plus loin), autre, x, y, g et h (les deux côtés entiers) }].
+/** Façades qui s'arrêtent avant celle de la pièce d'à côté : [{ rid, a, b, u, m, w, o0 et o1 (faces du mur), e (ce qui manque dehors), ids (voisines plus loin), autre, x, y, g et h (les deux côtés entiers), l (tous les côtés qui dépassent), s (tous les côtés de cette suite de façades) }].
     Toutes les pièces comptent, quelle que soit la façon dont elles et leurs murs ont été créés. On signale seulement : rien ne bouge sans réponse.
     `tous` : aussi les décrochés notés comme voulus. */
 export function ecartsDe(lid, tous = false) {
@@ -54,7 +54,7 @@ export function ecartsDe(lid, tous = false) {
     const L = [...vu].filter(t => t.fin - s.fin >= MIN && t.dans - s.dans >= MIN && pres(s, t)).sort((p, q) => q.fin - p.fin); if (!L.length) continue;
     // la voisine directe, sinon la plus avancée
     const d = L.find(t => suit(s, t)) || L[0], x = dot(d.a, s.u) > dot(s.a, s.u) ? s.b : s.a;
-    out.push({ ...s.p, rid: s.rid, lvl: lid, e: r3(L[0].fin - s.fin), ids: [...new Set(L.map(t => t.rid))], autre: d.rid, x: x[0], y: x[1], g: s, h: d });
+    out.push({ ...s.p, rid: s.rid, lvl: lid, e: r3(L[0].fin - s.fin), ids: [...new Set(L.map(t => t.rid))], autre: d.rid, x: x[0], y: x[1], g: s, h: d, l: L, s: vu });
   }
   return out;
 }
@@ -62,10 +62,11 @@ export function ecartsDe(lid, tous = false) {
 export const alertes = lid => ecartsDe(lid).map(s => { const a = C.rooms[s.rid], b = C.rooms[s.autre];
   return { lvl: lid, k: 'warn', ec: s.ids.join(','), cote: cleDe(s), ref: { k: 'room', id: s.rid }, x: s.x, y: s.y, msg: `« ${a.n} » et « ${b.n} » ne tombent pas en face : ${Math.round(s.e * 100)} cm d'écart sur le mur extérieur. Un des murs est sans doute plus épais, ou le mur a vraiment ce décalage.` } });
 export const cleDe = s => [...s.a, ...s.b].map(r3).join(',');
-/** Écart de l'élément choisi (côté de pièce ou mur tracé), sinon undefined. */
+/** Écart de l'élément choisi (côté de pièce ou mur tracé), qu'il soit en retrait ou qu'il dépasse, sinon undefined. */
 export function ecartSur(v, tous = false) {
   if (!v) return; const s = v.k === 'wall' ? C.walls[v.id] : v.k === 'side' ? v : null; if (!s || !s.a) return;
-  return ecartsDe(s.lvl, tous).find(e => [...e.g.L, ...e.g.bouts].some(p => v.k === 'wall' ? p.w && p.w.id === v.id : !p.w && segDist(p.a, s.a, s.b) < .01 && segDist(p.b, s.a, s.b) < .01));
+  const E = ecartsDe(s.lvl, tous), sur = g => [...g.L, ...g.bouts].some(p => v.k === 'wall' ? p.w && p.w.id === v.id : !p.w && segDist(p.a, s.a, s.b) < .01 && segDist(p.b, s.a, s.b) < .01);
+  return E.find(e => sur(e.g)) || E.find(e => e.l.some(sur));
 }
 
 /** Le plus long mur que cette pièce partage avec une voisine, comme un côté choisi sur le plan, avec `avec` : la voisine ; sinon null. */
@@ -78,12 +79,12 @@ export function murCommun(r) {
 
 /* ---------- Épaisseurs écrites sur le plan ---------- */
 const nb = t => String(toU(r3(t))).replace('.', ',');
-/** Une étiquette par mur : pointillés = supposée, trait plein = réglée, orange = un écart est à placer. */
+/** Une étiquette par mur : pointillés = supposée, trait plein = réglée, orange = un écart est à placer ; `t` est toujours l'épaisseur du moment, `e` ce qui la sépare de la façade d'à côté. */
 export function etiquettes(lid) {
   const m = wallModel(lid); if (m.failed) return [];
   const E = ecartsDe(lid), out = [], vus = new Set(), sur = (e, s) => (e.w && s.w ? e.w.id === s.w.id : !e.w && !s.w) && segDist([(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2], s.a, s.b) < .01;
-  const mis = (a, b, sh, t, k) => out.push({ a, b, sh, t, k });
-  for (const e of E) mis(e.a, e.b, [e.m[0] * (e.o0 + e.o1) / 2, e.m[1] * (e.o0 + e.o1) / 2], r3(e.o1 - e.o0 + e.e), 'ecart');
+  const mis = (a, b, sh, t, k, e) => out.push({ a, b, sh, t, k, e });
+  for (const e of E) mis(e.a, e.b, [e.m[0] * (e.o0 + e.o1) / 2, e.m[1] * (e.o0 + e.o1) / 2], r3(e.o1 - e.o0), 'ecart', e.e);
   for (const s of m.fac) { if (s.w) vus.add(s.w.id); if (E.some(e => sur(e, s))) continue; mis(s.a, s.b, [s.m[0] * (s.o0 + s.o1) / 2, s.m[1] * (s.o0 + s.o1) / 2], r3(s.o1 - s.o0), s.w ? 'sur' : 'auto') }
   for (const s of m.inner) mis(s.a, s.b, s.sh || [0, 0], s.t, 'auto');
   for (const w of wallsOf(lid)) if (!vus.has(w.id)) mis(w.a, w.b, m.free.get(w.id) || [0, 0], wt(w), 'sur');
@@ -94,7 +95,7 @@ export function epaisSvg(lid, u) {
   let o = ''; const P = [], H = 7.5 * u, O = opens(lid);
   for (const s of etiquettes(lid)) {
     const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]); if (L < 44 * u) continue;
-    const x = nb(s.t) + (s.k === 'ecart' ? ' ?' : ''), W = (x.length * 3.3 + 5) * u, at = k => [s.a[0] + (s.b[0] - s.a[0]) * k + s.sh[0], s.a[1] + (s.b[1] - s.a[1]) * k + s.sh[1]];
+    const x = nb(s.t) + (s.k === 'ecart' ? ' · écart ' + nb(s.e) : ''), W = (x.length * 3.3 + 5) * u, at = k => [s.a[0] + (s.b[0] - s.a[0]) * k + s.sh[0], s.a[1] + (s.b[1] - s.a[1]) * k + s.sh[1]];
     // à l'écart des portes, des fenêtres et des autres étiquettes ; au milieu en dernier, la poignée de la pièce y est
     const libre = ([px, py]) => !O.some(q => { const w = (+q.w || .8) / 2, h = q.dir === 'h'; return Math.abs(px - q.x) < (h ? w : .3) + W && Math.abs(py - q.y) < (h ? .3 : w) + H }) && !P.some(q => Math.abs(q[0] - px) < q[2] + W && Math.abs(q[1] - py) < 2.2 * H);
     const p = [.34, .66, .2, .8, .5].map(at).find(libre); if (!p) { if (s.k !== 'ecart') continue }
