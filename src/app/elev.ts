@@ -266,8 +266,9 @@ export function section(cut, q) {
   return { svg, box: { h0: h0 - .5, h1: h1 + .5, z0: Math.min(z0, -.2), z1 }, marks };
 }
 /** Trait de coupe A-A sur un plan (en mètres), flèches vers le sens de la vue. */
-export function cutMarkSvg(cut, q) {
-  const { ax, at, lo, hi } = cut, a = lo - 1.4, b = hi + 1.4, L = (x1, y1, x2, y2, w, x = '') => Ln(x1, y1, x2, y2, w, x);
+/** Trait de coupe et ses repères A. `bati` : [début, fin] de ce qui est coté sur la planche ; les repères s'en écartent de `loin`. */
+export function cutMarkSvg(cut, q, bati = null, loin = 1.4) {
+  const { ax, at, lo, hi } = cut, a = Math.min(lo, ...(bati || [])) - loin, b = Math.max(hi, ...(bati || [])) + loin, L = (x1, y1, x2, y2, w, x = '') => Ln(x1, y1, x2, y2, w, x);
   const P = t => ax === 'x' ? [at, t] : [t, at], dv = ax === 'x' ? [1, 0] : [0, -1], al = 1.1;
   let s = '';
   const [ax0, ay0] = P(a), [ax1, ay1] = P(b);
