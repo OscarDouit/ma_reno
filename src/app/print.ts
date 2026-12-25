@@ -141,7 +141,7 @@ function levelSvg(l, k, opt) {
   // d'un seul tenant : tous les contours, puis les hachures par-dessus les contours qu'elles croisent
   const D = ws.map(w => {
     const E = wallEnds(C.walls[w.id] || w, freeShift(w), lid), l = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1, v = [(w.b[0] - w.a[0]) / l, (w.b[1] - w.a[1]) / l], bout = d => [[w.a[0] - v[0] * (E[0].x + d(E[0])), w.a[1] - v[1] * (E[0].x + d(E[0]))], [w.b[0] + v[0] * (E[1].x + d(E[1])), w.b[1] + v[1] * (E[1].x + d(E[1]))]];
-    const [a, b] = bout(() => 0), [ha, hb] = bout(e => e.touch ? .5 * q : -.5 * q);
+    const [a, b] = bout(() => 0), [ha, hb] = bout(e => e.touch ? Math.min(.5 * q, e.lim - e.x - .5 * q) : -.5 * q);
     return { w, ha, hb, t: Math.max(+w.t || WT[w.k]?.t || .07, .05), L: `x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"` };
   });
   for (const { w, t, L } of D) o += `<line ${L} stroke="#000" stroke-width="${w.k === 'porteur' ? t : Math.max(t, .07)}"/>`;

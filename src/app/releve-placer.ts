@@ -124,16 +124,27 @@ export const MURS_SVG = {
 /** Le mur `w` d'une façade `s` à l'épaisseur t, sans que sa face intérieure ni sa ligne bougent : l'épaisseur part toute vers l'extérieur.
     `cal` dit où est le milieu du mur par rapport à sa ligne (1, -1 : tout d'un côté ; 0 : centré) : il prend ici une valeur entre deux. */
 const versDehors = (s, w, t) => { if (w.cal == null) return { ...w, t: r3(t) }; const d = [w.b[0] - w.a[0], w.b[1] - w.a[1]], z = Math.sign(d[0] * s.m[1] - d[1] * s.m[0]); return { ...w, t: r3(t), cal: Math.round(z * (1 + 2 * s.o0 / t) * 1e6) / 1e6 + 0 } };
+/** Murs intérieurs tracés jusqu'à la face extérieure d'une façade qui change : leur bout reste sur cette face. F : [{ p (morceau de façade), d (ce que sa face avance) }]. */
+const suivent = (lid, W, F) => wallsOf(lid).flatMap(w => {
+  if (W.has(w.id) || wallModel(lid).onFac.has(w.id)) return []; let n = null;
+  for (const [e, o] of [['a', 'b'], ['b', 'a']]) for (const { p, d } of F) {
+    const q = w[e], v = [q[0] - w[o][0], q[1] - w[o][1]], l = Math.hypot(...v) || 1, k = dot(v, p.m) / l, x = [q[0] - p.a[0], q[1] - p.a[1]], c = dot(x, p.u);
+    if (Math.abs(d) < 5e-4 || k < .3 || Math.abs(dot(x, p.m) - p.o1) > .012 || c < -.01 || c > dot([p.b[0] - p.a[0], p.b[1] - p.a[1]], p.u) + .01) continue;
+    n = { ...(n || w), [e]: [r3(q[0] + v[0] / l * d / k), r3(q[1] + v[1] / l * d / k)] }; break;
+  }
+  return n ? [n] : [];
+});
+const avecSuite = P => ({ ...P, walls: [...P.walls, ...P.suite] });
 /** Ces façades, toutes amenées à la même face extérieure `fin` : l'intérieur ne bouge pas, même si un mur a été tracé par sa face extérieure ou son milieu.
-    Rend { walls, mur, L : [{ rid, t0, t }] }, ou null si l'une devient trop mince ou trop épaisse. */
+    Rend { walls, mur, L : [{ rid, t0, t }], suite (murs intérieurs qui suivent, si les cotes le permettent) }, ou null si l'une devient trop mince ou trop épaisse. */
 function alignees(lid, G, fin) {
-  const W = new Map(), L = []; let mur;
+  const W = new Map(), L = [], F = []; let mur;
   for (const g of G) for (const p of [...g.L, ...g.bouts]) {
     const t = r3(fin - g.c - p.o0), t0 = r3(p.o1 - p.o0); if (t > MAXT || t < MINT && t < t0) return null;
     const w = p.w ? versDehors(p, p.w, t) : { id: uid('w'), lvl: lid, a: p.a.map(r3), b: p.b.map(r3), k: 'porteur', t };
-    if (W.has(w.id) && Math.abs(W.get(w.id).t - t) > .0011) return null; W.set(w.id, w); if (p === g.p) { mur ||= w.id; L.push({ rid: g.rid, t0, t }) }
+    if (W.has(w.id) && Math.abs(W.get(w.id).t - t) > .0011) return null; W.set(w.id, w); F.push({ p, d: t - t0 }); if (p === g.p) { mur ||= w.id; L.push({ rid: g.rid, t0, t }) }
   }
-  return { walls: [...W.values()], mur, L };
+  return { walls: [...W.values()], suite: suivent(lid, W, F), mur, L };
 }
 /** Ce que le changement P fait aux mesures des pièces, à dire avant de l'écrire : « Chambre » : largeur 300 → 290 cm. Vide si rien ne change. */
 export function mesuresChangees(lid, P) {
@@ -146,7 +157,7 @@ export function mesuresChangees(lid, P) {
 export function reponses(e) {
   const lid = e.lvl, E = ecartsDe(lid), n0 = E.length, m0 = mesures(lid), out = [], fin = e.g.fin + e.e;
   const ok = P => { const n = P && garde(lid, P, m0); if (n == null || n >= n0) return false; P.regle = n0 - n; return true }, plus = P => P.regle > 1 ? ` · règle ${P.regle} écarts` : '';
-  const facades = (k, G, n) => { const P = alignees(lid, G, k === 'mince' ? e.g.fin : fin); if (!P || !ok(P)) return;
+  const facades = (k, G, n) => { const P0 = alignees(lid, G, k === 'mince' ? e.g.fin : fin), P = P0 && [avecSuite(P0), P0].find(ok); if (!P) return;
     out.push({ k, n, d: P.L.map(x => `${G.length > 1 ? `« ${C.rooms[x.rid].n} » ` : ''}${toU(x.t0)} → ${mm(x.t)}`).join(', ') + plus(P), t: P.L.length === 1 ? P.L[0].t : null, P, mur: P.mur }) };
   const de = G => `${G.length > 1 ? 'Les façades' : 'La façade'} de ${noms(G.map(g => `« ${C.rooms[g.rid].n} »`))}`;
   // épaissir : cette façade seule, ou avec toutes celles qui sont en retrait de la même
@@ -192,7 +203,8 @@ export function epaissirFacade(v, t, k = 'porteur') {
   const s = S0[0], w = s.w, m0 = mesures(lid), out = [];
   if (w) out.push({ walls: [versDehors(s, w, t)], mur: w.id });
   else for (const x of [sideWall(v, k, t), { id: uid('w'), lvl: lid, ...bouts(S0), k, t: r3(t) }]) out.push({ walls: [x], mur: x.id });
-  return out.find(P => garde(lid, P, m0) != null) || null;
+  for (const P of out) P.suite = suivent(lid, new Map(P.walls.map(x => [x.id, x])), S0.map(p => ({ p, d: t - (p.o1 - p.o0) })));
+  return out.flatMap(P => [avecSuite(P), P]).find(P => garde(lid, P, m0) != null) || null;
 }
 const bouts = L => { const u = L[0].u, T = L.flatMap(s => [s.a, s.b]).sort((p, q) => dot(p, u) - dot(q, u)); return { a: T[0].map(r3), b: T.at(-1).map(r3) } };
 /** Plusieurs murs à la même épaisseur : [{ w (mur tracé) ou side (côté de pièce), out }]. Les façades gardent toutes les mesures ; un mur commun prend sa place sur les pièces qu'il sépare. */

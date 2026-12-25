@@ -325,8 +325,20 @@ export function bridges(lid) {
   return out;
 }
 /** Bouts d'un mur, de a puis de b : { x : ce qui dépasse de sa ligne, touch : il s'appuie contre un autre mur }. `sh` : son décalage.
-    Mur centré : une demi-épaisseur, comme toujours. Mur décalé : jusqu'à l'angle extérieur qu'il forme avec le suivant, sinon rien. */
+    Mur centré : une demi-épaisseur, comme toujours. Mur décalé : jusqu'à l'angle extérieur qu'il forme avec le suivant, sinon rien.
+    `lim` : ce qui le sépare, dans son sens, de la face extérieure de la façade qu'il rejoint ; il ne la dépasse jamais. */
 export function wallEnds(w, sh, lid = w.lvl, ws = wallsOf(lid)) {
+  const m = wallModel(lid, undefined, ws), l = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1, v = [(w.b[0] - w.a[0]) / l, (w.b[1] - w.a[1]) / l], s = sh || [0, 0], h = Math.max(0, wt(w) / 2 - .01);
+  return bouts(w, sh, lid, ws).map((e, i) => {
+    const d = i ? v : [-v[0], -v[1]], p = i ? w.b : w.a; let lim = Infinity;
+    for (const f of m.fac) {
+      const k = f.m[0] * d[0] + f.m[1] * d[1]; if (k < .3 || f.w && f.w.id === w.id) continue; const L = Math.hypot(...sub(f.b, f.a));
+      for (const z of [-h, h]) { const q = [p[0] + s[0] - d[1] * z, p[1] + s[1] + d[0] * z], x = (f.o1 - (q[0] - f.a[0]) * f.m[0] - (q[1] - f.a[1]) * f.m[1]) / k, c = (q[0] + d[0] * x - f.a[0]) * f.u[0] + (q[1] + d[1] * x - f.a[1]) * f.u[1]; if (x > -.02 && c > -.005 && c < L + .005) lim = Math.min(lim, x) }
+    }
+    return { ...e, x: Math.min(e.x, lim), lim };
+  });
+}
+function bouts(w, sh, lid, ws) {
   const t = wt(w), m = wallModel(lid, undefined, ws);
   // un mur d'avant, sans côté choisi, dépasse toujours d'une demi-épaisseur
   const plat = !sh || Math.hypot(...sh) < 1e-4; if (plat && w.cal == null) return [{ x: t / 2 }, { x: t / 2 }];
