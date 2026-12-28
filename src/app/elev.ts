@@ -12,7 +12,7 @@ import { inPoly } from './geom';
 import { isStair, itemsOf, stairOf } from './items';
 import { hsp, lowH } from './surfaces';
 import { roofCeil, underRoof } from './roof';
-import { atticH, roofGeom, roofWins, roofZ, winCorners } from './roof';
+import { atticH, panAt, roofGeom, roofWins, roofZ, winCorners, zOn } from './roof';
 
 const FONT = 'Helvetica, Arial, sans-serif';
 const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${o.fs}"${o.b ? ' font-weight="bold"' : ''}${o.it ? ' font-style="italic"' : ''} fill="${o.c || '#000'}"${o.a ? ` text-anchor="${o.a}"` : ''}>${esc(s)}</text>`;
@@ -40,14 +40,16 @@ export function roofSvg(G, h, d, q, wins = roofWins()) {
     if (Math.abs(area) < 1e-4) continue;
     const st = f.k === 'wall' ? `fill="#fff" stroke="#000" stroke-width="${.5 * q}"` : f.k === 'edge' ? `fill="#d6d6d6" stroke="#000" stroke-width="${.35 * q}"` : `fill="#e9e9e9" stroke="#000" stroke-width="${.5 * q}"`;
     svg += Pg(P2, st);
-    if (f.k === 'pan' && G.type !== 'plat') { const zs = P2.map(p => -p[1]), lo = Math.min(...zs), hi = Math.max(...zs); for (let z = lo + .3; z < hi - .05; z += .3) { const seg = hCut(P2, -z); if (seg) svg += Ln(seg[0], -z, seg[1], -z, .13 * q) } }
+    if (f.k === 'pan' && G.type !== 'plat') { const zs = P2.map(p => -p[1]), lo = Math.min(...zs), hi = Math.max(...zs); for (let z = lo + .3; z < hi - .05; z += .3) for (const [a, b] of hCut(P2, -z)) svg += Ln(a, -z, b, -z, .13 * q) }
     if (f.k === 'pan') for (const w of wins.filter(w => (w.r || 'main') === f.r && w.pan === f.li)) { const c = winCorners(G, w); if (c) svg += Pg(c.map(p => [h(p[0], p[1]), -p[2]]), `fill="#9aa4ae" stroke="#000" stroke-width="${.35 * q}"`) }
     items.push({ d: f.r === 'main' ? dm : dm, g: svg.slice(s0), roof: 1 });
   }
   return { svg, pts, items };
 }
-/** Intersection d'une horizontale (y du SVG) avec un polygone convexe : [h0, h1] ou null. */
-function hCut(P, y) { const xs = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; if ((a[1] - y) * (b[1] - y) < 0) xs.push(a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1])) } return xs.length >= 2 ? [Math.min(...xs), Math.max(...xs)] : null }
+/** Haut d'un mur en un point : z, ou le dessous d'un toit qui suit la maison s'il passe plus bas. */
+const sousToit = (G, [x, y], z) => { const pn = G?.pans.some(p => p.suit) ? panAt(G, x, y) : null; return pn?.suit ? Math.min(z, zOn(pn, x, y) - G.th) : z };
+/** Morceaux d'une horizontale (y du SVG) dans un polygone : [[h0, h1]]. */
+function hCut(P, y) { const xs = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; if ((a[1] - y) * (b[1] - y) < 0) xs.push(a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1])) } xs.sort((a, b) => a - b); return xs.flatMap((x, i) => i % 2 ? [[xs[i - 1], x]] : []) }
 
 /** Vues depuis l'extérieur. h : abscisse vue de face (vers la droite de l'observateur) ; d : éloignement. */
 export const SIDES = {
@@ -127,7 +129,7 @@ function vus(lid, V) {
 }
 /** Élévation d'un côté : { svg, box:{h0,h1,z0,z1}, marks:[{z,t}] } en mètres (y = -z). rep : repères des menuiseries changées, par ouverture. */
 export function elevation(side, q, rep = {}) {
-  const V = SIDES[side], E = elevs(), L = LV(), items = [];
+  const V = SIDES[side], E = elevs(), L = LV(), items = [], G = roofGeom(), pt = (h, d) => ({ n: [-h, d], s: [h, -d], e: [-d, -h], w: [d, h] })[side];
   let h0 = 1e9, h1 = -1e9, z0 = 1e9, z1 = -1e9;
   const ext = (h, z) => { h0 = Math.min(h0, h); h1 = Math.max(h1, h); z0 = Math.min(z0, z); z1 = Math.max(z1, z) };
   L.forEach((l, li) => {
@@ -135,6 +137,8 @@ export function elevation(side, q, rep = {}) {
     const zb = li === 0 ? e - .2 : e, zt = top ? e + H : e + H + .2;
     for (const f of vus(l.id, V)) {
       ext(f.a, zb); ext(f.b, zt);
+      const n = Math.ceil((f.b - f.a) * 20), haut = below ? [] : Array.from({ length: n + 1 }, (_, i) => { const h = f.a + (f.b - f.a) * i / n; return [h, -sousToit(G, pt(h, f.d + .002), zt)] });
+      if (haut.some(p => -p[1] < zt - .005)) { items.push({ d: f.d, g: Pg([[f.a, -zb], ...haut, [f.b, -zb]], `fill="#fff" stroke="#000" stroke-width="${.5 * q}"`) }); continue }
       items.push({ d: f.d, g: R(f.a, zb, f.b, zt, below ? `fill="none" stroke="#000" stroke-width="${.25 * q}" stroke-dasharray="${2 * q} ${1.2 * q}"` : `fill="#fff" stroke="#000" stroke-width="${.5 * q}"`) });
     }
     if (below) return;
@@ -225,7 +229,7 @@ export function section(cut, q) {
   const PT = t => ax === 'x' ? [at, t] : [t, at]; // point du plan à l'abscisse t le long de la coupe
   let svg = '', h0 = 1e9, h1 = -1e9, z0 = 1e9, z1 = -1e9;
   const ext = (h, z) => { h0 = Math.min(h0, h); h1 = Math.max(h1, h); z0 = Math.min(z0, z); z1 = Math.max(z1, z) };
-  const labels = [], topFac = []; let topZ = 0;
+  const labels = [], topFac = [], G0 = roofGeom(); let topZ = 0;
   L.forEach((l, li) => {
     const m = wallModel(l.id), H = atticH(l) ?? (+l.h || 2.5), e = E[l.id], top = li === L.length - 1, lid = l.id;
     const spans = [];
@@ -238,8 +242,8 @@ export function section(cut, q) {
     // murs coupés : façades, murs intérieurs, murs tracés
     const opAt = (dir, line, tol) => opens(lid).find(o => o.dir === dir && Math.abs((dir === 'h' ? o.y : o.x) - line) < tol && Math.abs((dir === 'h' ? o.x : o.y) - at) < (+o.w || .8) / 2);
     const wallCut = (t0, t1, line, tol, style) => {
-      const dir = ax === 'x' ? 'h' : 'v', o = opAt(dir, line, tol);
-      if (!o) { svg += R(t0, e, t1, e + H, style); return }
+      const dir = ax === 'x' ? 'h' : 'v', o = opAt(dir, line, tol), haut = Math.max(e, Math.min(sousToit(G0, PT(t0), e + H), sousToit(G0, PT(t1), e + H)));
+      if (!o || haut < e + H) { svg += R(t0, e, t1, haut, style); return }
       const K = OK[o.kind] || OK.porte, sb = e + (+o.sill || 0), st = Math.min(e + H, sb + (+o.h || K.h));
       if (sb > e + .01) svg += R(t0, e, t1, sb, style);
       if (st < e + H - .01) svg += R(t0, st, t1, e + H, style);

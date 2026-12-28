@@ -10,7 +10,7 @@ import { commit, put, toast } from './save';
 import { V } from './vars';
 import { site } from './site';
 import { garderOutils } from './outils-pdf';
-import { RMATS, RTYPES, matTxt, roofCfg, roofChanges, secMatP, secTeiP, winLabel } from './roof';
+import { degre, RMATS, RTYPES, matTxt, roofCfg, roofChanges, secMatP, secTeiP, winLabel } from './roof';
 import { opPh } from './phase';
 import { facAfter, facBefore, facCfg, facChanges } from './facade';
 import { OK } from './openings';
@@ -48,7 +48,7 @@ export function autoDesc(F, V) {
     if (rc.mat) { const re = rc.matS.filter(x => x.matP && x.matP !== x.mat), te = rc.matS.filter(x => !(x.matP && x.matP !== x.mat));
       if (re.length) parts.push(`réfection de la couverture en ${[...new Set(re.map(x => matTxt(secMatP(x), secTeiP(x)).toLowerCase()))].join(' et ')}`);
       if (te.length) parts.push(`couverture en ${[...new Set(te.map(x => matTxt(x.mat, secTeiP(x)).toLowerCase()))].join(' et ')} (changement de teinte)`) }
-    for (const x of rc.secs) parts.push(x.ph === 'neuf' ? `création d'une toiture ${RTYPES[x.type] ? RTYPES[x.type].toLowerCase().replace(/ \(.*\)/, '') : ''} en ${matTxt(x.mat, x.tei).toLowerCase()}${x.type !== 'plat' ? `, pente ${x.pente}°` : ''}${x.n ? ` (${x.n})` : ''}` : `dépose de la toiture${x.n ? ` (${x.n})` : ''}`);
+    for (const x of rc.secs) parts.push(x.ph === 'neuf' ? `création d'une toiture ${RTYPES[x.type] ? RTYPES[x.type].toLowerCase().replace(/ \(.*\)/, '') : ''} en ${matTxt(x.mat, x.tei).toLowerCase()}${x.type !== 'plat' ? `, pente ${degre(x.pente)}` : ''}${x.n ? ` (${x.n})` : ''}` : `dépose de la toiture${x.n ? ` (${x.n})` : ''}`);
     if (V.toit && !rc.any) parts.push('modification de la toiture') }
   const t = parts.join(' ; ');
   return t ? `Travaux sur une maison individuelle existante : ${t}.` : 'Travaux sur une maison individuelle existante.';
