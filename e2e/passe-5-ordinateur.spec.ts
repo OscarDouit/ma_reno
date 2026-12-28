@@ -39,8 +39,8 @@ test('NO1 : la toiture se quitte au premier clic, par le fil d\'Ariane ou avec �
   await expect(page.locator('#plan')).toContainText('Séjour');
   await entrer(); await page.click('#sc .crumb [data-back]'); await expect(plan).toBeVisible();
   // un toit choisi : le premier Échap le lâche, le second sort
-  await entrer(); await page.locator('#sc [data-rsel]').first().click(); await expect(page.locator('#sc .rse [data-rsn]')).toBeVisible();
-  await page.keyboard.press('Escape'); await expect(page.locator('#sc .rse [data-rsn]')).toHaveCount(0); await expect(toit).toBeVisible();
+  await entrer(); await page.locator('#sc [data-rsel]').first().click(); await expect(page.locator('#sc [data-rsn]')).toBeVisible();
+  await page.keyboard.press('Escape'); await expect(page.locator('#sc [data-rsn]')).toHaveCount(0); await expect(toit).toBeVisible();
   await page.keyboard.press('Escape'); await expect(plan).toBeVisible();
   expect(errs).toEqual([]);
 });

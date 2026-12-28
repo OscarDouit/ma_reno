@@ -49,7 +49,7 @@ export const winDims = w => w && w.sz === 'sur' ? [Math.min(2.5, Math.max(.3, +w
 export const winLabel = (w, sep = ' × ') => { const [a, b] = winDims(w); return Math.round(a * 100) + sep + Math.round(b * 100) };
 const DEF = { type: '2p', dir: 'auto', flip: false, pente: 40, deb: .45, mat: 'ardoise', matP: '', win: [] };
 
-export const roofCfg = () => { const r = { ...DEF, ...(meta().roof || {}) }; if (r.type === 'plat') r.deb = Math.min(r.deb, .1); return r };
+export const roofCfg = () => { const r = { ...DEF, ...(meta().roof || {}) }; if (r.type === 'plat') r.deb = Math.min(r.deb, .1); if (ROOFLIVE.win) r.win = ROOFLIVE.win; return r };
 /** Couverture du toit principal dans l'état courant (ou ph). */
 export const roofMat = (ph = S.phase) => { const m = mainSec(); return ph === 'projet' && m && m.matP ? m.matP : m ? m.mat : roofCfg().mat };
 export const roofTei = (ph = S.phase) => { const m = mainSec(); return !m ? '' : ph === 'projet' && m.ph !== 'neuf' ? secTeiP(m) : m.tei || '' };
@@ -139,7 +139,7 @@ function rectRoof(b, zb, cfg, o0 = {}) {
   let box = { x0: x0 - (cut.x0 ? 0 : o), x1: x1 + (cut.x1 ? 0 : o), y0: y0 - (cut.y0 ? 0 : o), y1: y1 + (cut.y1 ? 0 : o) };
   const rid = () => B[0] + W * Math.max(.15, Math.min(.85, cfg.rid != null && cfg.rid !== '' ? +cfg.rid : .5));
   if (M.length) {
-    bm = rid(); const k = along ? 1 : 0, R = toitSuit({ M, b, k, bm, t, o, zb, th, zw: o0.zw, cut }); box = R.box; ridge = R.ridge;
+    bm = rid(); const k = along ? 1 : 0, R = toitSuit({ M, b, k, bm, t, o, zb, th, zw: o0.zw, cut, plus: o0.plus }); box = R.box; ridge = R.ridge;
     const a = k ? [box.x0, box.x1] : [box.y0, box.y1], e = k ? [box.y0, box.y1] : [box.x0, box.x1], z = v => R.H(k ? [0, v] : [v, 0]);
     for (const { s, li, P: q } of R.pans) { pan(q.map(p => [p[1 - k], p[k], p[2]]), s < 0 ? [a[0], e[0], z(e[0])] : [a[1], e[1], z(e[1])], [-s, 0], [0, -s]); Object.assign(pans.at(-1), { li, suit: 1 }) }
     for (const q of R.murs) faces.push({ k: 'wall', P: q, r });
@@ -177,7 +177,7 @@ function rectRoof(b, zb, cfg, o0 = {}) {
   if (cfg.type !== 'plat') for (const f of pans) f.P.forEach((p, i) => { const q = f.P[(i + 1) % f.P.length]; if (cnt[key(p, q)] > 1) return; faces.push({ k: 'edge', P: [p, q, [q[0], q[1], q[2] - th], [p[0], p[1], p[2] - th]], r }) });
   // toit monté plus haut que les murs dessous (longère, grange) : murs prolongés jusqu'à sa base
   if (!M.length && o0.zw != null && zb - o0.zw > .02) { const z0 = o0.zw; for (const [p, q] of [[[x0, y0], [x1, y0]], [[x1, y0], [x1, y1]], [[x1, y1], [x0, y1]], [[x0, y1], [x0, y0]]]) faces.push({ k: 'wall', P: [[p[0], p[1], z0], [q[0], q[1], z0], [q[0], q[1], zb], [p[0], p[1], zb]], r }) }
-  return { faces, pans, along, A, B, o, t, th, zb, eave, ridge, top: ridge, bm, type: cfg.type, pente: deg, box, suit: M.length > 0 };
+  return { faces, pans, along, A, B, o, t, th, zb, eave, ridge, top: ridge, bm, type: cfg.type, pente: deg, box, suit: M.length > 0, plus: M.length ? o0.plus : [] };
 }
 
 // ------------------------------------------------------------------ pans de toit (sections)
@@ -199,7 +199,7 @@ export function autoSecs() {
 }
 /** Pans de toit : ceux dessinés (meta.roof.secs), sinon ceux déduits de la maison. */
 /** Pans en cours de modification (glisser une poignée) : dessinés sans être enregistrés. */
-export const ROOFLIVE = { secs: null };
+export const ROOFLIVE = { secs: null, win: null };
 export const roofSecs = () => { if (ROOFLIVE.secs) return ROOFLIVE.secs; const R = meta().roof; return R && Array.isArray(R.secs) ? R.secs : autoSecs() };
 export const roofDrawn = () => { const R = meta().roof; return !!(ROOFLIVE.secs || (R && Array.isArray(R.secs))) };
 /** Le pan principal : le plus grand des pans existants. */
@@ -236,12 +236,17 @@ function cutsOf(x, SC) {
     if (ov(x.x0, x.x1, y.x0, y.x1)) { if (Math.abs(x.y1 - y.y0) < e) c.y1 = true; if (Math.abs(x.y0 - y.y1) < e) c.y0 = true } }
   return c;
 }
+/** Parties plus basses que ce toit couvre aussi (x.avec : une pièce de chacune) : { M, z, a }. */
+function sousAussi(x) {
+  if (!x.suit || x.type !== '2p' || !x.avec?.length) return [];
+  return annexes().filter(a => a.rs.some(r => x.avec.includes(r.id))).map(a => { const b = { ...a.b }; if (a.adj) b[a.adj] += a.adj[1] === '0' ? -.5 : .5; return { M: contourMaison(a.lvl, b), z: a.zb, a } }).filter(p => p.M.length);
+}
 /** Géométrie complète : pan principal (champs eave, ridge… de celui-ci) + autres pans ; faces et pans de tous. */
 export function roofGeom() {
   const top = topLevel(); if (!top) return null;
   const SC = roofSecs().filter(x => inState(x.ph || 'garde', curPh()) && x.x1 - x.x0 > .2 && x.y1 - x.y0 > .2); if (!SC.length) return null;
   const Z = {}, ZA = {}; for (const x of SC) { ZA[x.id] = baseZ(x); Z[x.id] = x.zb != null && x.zb !== '' ? +x.zb : ZA[x.id] }
-  const parts = SC.map(x => { const zb = Z[x.id], adj = x.type === '1p' && (x.dir || 'auto') === 'auto' ? (x.adj !== undefined && !roofDrawn() ? x.adj : adjOf(x, SC, zb, Z)) : null; return { r: x.id, n: x.n || 'Toit', s: x, a: { adj }, G: rectRoof(x, zb, x, { r: x.id, adj, zw: ZA[x.id], lid: x.suit && (porteur(x) || top).id, cut: cutsOf(x, SC) }) } })
+  const parts = SC.map(x => { const zb = Z[x.id], adj = x.type === '1p' && (x.dir || 'auto') === 'auto' ? (x.adj !== undefined && !roofDrawn() ? x.adj : adjOf(x, SC, zb, Z)) : null; return { r: x.id, n: x.n || 'Toit', s: x, a: { adj }, G: rectRoof(x, zb, x, { r: x.id, adj, zw: ZA[x.id], lid: x.suit && (porteur(x) || top).id, plus: sousAussi(x), cut: cutsOf(x, SC) }) } })
     .sort((p, q) => area4(q.s) - area4(p.s));
   const M = parts[0].G, faces = parts.flatMap(p => p.G.faces), pans = parts.flatMap(p => p.G.pans); pans.forEach((p, i) => p.i = i);
   const box = { x0: Math.min(...parts.map(p => p.G.box.x0)), x1: Math.max(...parts.map(p => p.G.box.x1)), y0: Math.min(...parts.map(p => p.G.box.y0)), y1: Math.max(...parts.map(p => p.G.box.y1)) };

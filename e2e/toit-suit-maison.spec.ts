@@ -70,7 +70,7 @@ test('chaque curseur a sa valeur exacte, les deux se suivent, une valeur impossi
   await champ(page, 'rid').fill('330,5'); await page.keyboard.press('Enter'); await expect(champ(page, 'rid')).toHaveValue('330,5');
   const s = await toit(page); expect(s.rid * (s.y1 - s.y0)).toBeCloseTo(3.305, 3);
   // « Rectangle » rend l'ancienne forme
-  await page.locator('#sc .pl', { hasText: 'Contour' }).locator('.pill').click(); await page.locator('[data-rsf="suit:"]').click();
+  await page.click('#sc [data-tr="contour"]'); await page.click('#sc [data-rsf="suit:"]');
   await expect.poll(async () => (await toit(page)).suit).toBe(''); expect(await hauteurs(page)).toEqual([]);
   await expect(page.locator('#sc [data-trop]')).toHaveCount(0); // le choix est respecté, on ne le repropose pas
   expect(errs).toEqual([]);
@@ -84,6 +84,7 @@ test('un toit déjà réglé ne change pas, et ses fenêtres gardent leur place 
   await page.mouse.click(c[0], c[1]); await expect(page.locator('#plan [data-rwin]')).toHaveCount(1);
   const centre = () => page.locator('#plan [data-rwin]').evaluate((e: any) => { const b = e.getBBox(); return [b.x + b.width / 2, b.y + b.height / 2]; });
   const a = await centre();
+  await expect(page.locator('#sc [data-rfws]')).toHaveCount(4); // chaque distance a son curseur et sa valeur exacte
   await page.locator('#sc [data-rfwp="eave"]').fill('900'); await page.keyboard.press('Enter'); await expect(page.locator('#sc .ferr')).toContainText('Distance à l\'égout');
   await page.locator('#sc [data-rwsel]').click(); await page.locator('#sc [data-rsuit]').click();
   await expect.poll(async () => (await toit(page)).suit).toBe('1');

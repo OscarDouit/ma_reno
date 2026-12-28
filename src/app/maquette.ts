@@ -279,8 +279,8 @@ export function roofTex(k,col){const key=k+col;if(RTX[key])return RTX[key];
 /** Cylindre posé entre deux points (gouttière, faîtage). */
 function cyl(a,b,r,m){const v=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),L=v.length();if(L<.05)return;const o=new THREE.Mesh(geo('cyl12',()=>new THREE.CylinderGeometry(1,1,1,12)),m);o.scale.set(r,L,r);o.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());o.castShadow=true;G3.grp.add(o)}
 /** Toit qui suit la maison et passe sous le haut des murs : ce qui dépasse au-dessus de ses deux pans est coupé. */
-function sousToit3(G){if(!G.suit||G.parts.length>1||G.zb>=baseZ(G.parts[0].s)-.005)return;
- const h=G.ridge-G.th-.01,P=[1,-1].map(s=>new THREE.Plane(new THREE.Vector3(G.along?0:s*G.t,-1,G.along?s*G.t:0),h-s*G.bm*G.t).normalize()),bas=G.zb,k=[G.along,h,G.bm,G.t].join(),C=G3.cl?.k===k?G3.cl.m:(G3.cl={k,m:new Map()}).m,B=new THREE.Box3(),
+function sousToit3(G){if(!G.suit||G.parts.length>1||G.zb>=baseZ(G.parts[0].s)-.005&&!G.plus.some(p=>p.bas<p.z-.005))return;
+ const h=G.ridge-G.th-.01,P=[1,-1].map(s=>new THREE.Plane(new THREE.Vector3(G.along?0:s*G.t,-1,G.along?s*G.t:0),h-s*G.bm*G.t).normalize()),bas=Math.min(G.zb,...G.plus.map(p=>p.bas)),k=[G.along,h,G.bm,G.t].join(),C=G3.cl?.k===k?G3.cl.m:(G3.cl={k,m:new Map()}).m,B=new THREE.Box3(),
   c=m=>{let o=C.get(m);if(!o){o=m.clone();o.clippingPlanes=P;o.clipShadows=true;o.side=THREE.DoubleSide;C.set(m,o)}return o};
  G3.r.localClippingEnabled=true;
  G3.grp.updateMatrixWorld(true);G3.grp.traverse(o=>{if(o.material&&B.setFromObject(o).max.y>bas-.05)o.material=Array.isArray(o.material)?o.material.map(c):c(o.material)})}

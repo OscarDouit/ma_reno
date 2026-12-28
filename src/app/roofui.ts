@@ -42,10 +42,10 @@ export function roofSummary() {
 export const secLine = x => [RTYPES[x.type]?.replace(/ \(.*\)/, ''), x.type !== 'plat' ? degre(x.pente) : '', (x.ph === 'garde' && phase() === 'projet' ? matTxt(secMatP(x), secTeiP(x)) : matTxt(x.mat, x.tei)).toLowerCase()].filter(Boolean).join(' · ');
 
 /** Flèches de pente (vers le bas) et angle, au centre de chaque pan. */
-function arrows(G, q, col, fs, halo = '') {
+export function arrows(G, q, col, fs, halo = '') {
   let o = '';
   for (const pn of G.pans) { if (!pn.deg) continue;
-    const c = pn.suit ? labelPt(pn.P) : pn.P.reduce((a, p) => [a[0] + p[0] / pn.P.length, a[1] + p[1] / pn.P.length], [0, 0]), L = 1.1, dx = -pn.D[0], dy = -pn.D[1], b = [c[0] + dx * L, c[1] + dy * L], a0 = [c[0] - dx * L * .3, c[1] - dy * L * .3];
+    const c = pn.at || (pn.suit ? labelPt(pn.P) : pn.P.reduce((a, p) => [a[0] + p[0] / pn.P.length, a[1] + p[1] / pn.P.length], [0, 0])), L = 1.1, dx = -pn.D[0], dy = -pn.D[1], b = [c[0] + dx * L, c[1] + dy * L], a0 = [c[0] - dx * L * .3, c[1] - dy * L * .3];
     o += `<line x1="${a0[0]}" y1="${a0[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${col}" stroke-width="${.3 * q}"/><path d="M${b[0] + dx * .25} ${b[1] + dy * .25}L${b[0] - dy * .14} ${b[1] + dx * .14}L${b[0] + dy * .14} ${b[1] - dx * .14}Z" fill="${col}"/>`;
     o += `<text x="${a0[0] - dy * .35}" y="${a0[1] + dx * .35 + fs * .35}" font-family="Helvetica, Arial, sans-serif" font-size="${fs}" text-anchor="middle" fill="${col}"${halo}>${degre(pn.deg)}</text>`;
   }
@@ -69,8 +69,6 @@ export function roofTop(G, wins, q) {
 /** Le plan dessiné sous le toit : chargé à la première ouverture de la toiture, pour ne pas alourdir le démarrage. */
 let PST = null, pst = null;
 const sousToit = () => { PST || (pst ||= import('./plan-sous-toit').then(m => { PST = m; if (S.roofEd) plan() }, e => { pst = null; console.warn('Plan sous le toit non chargé', e) })); return PST };
-/** Couleur du toit sur le plan : ses traits se distinguent des murs, dessinés en noir dessous. */
-const TOIT = '#1d4fb8';
 /** Le plan de toiture dans la zone du plan (u : mètres par pixel). */
 export function roofEdSvg(u) {
   let o = '';
@@ -78,17 +76,14 @@ export function roofEdSvg(u) {
   // la maison dessous : le plan dessiné, avec ses vrais murs
   try { o += sousToit()?.planSousToit(u) || '' } catch (e) { console.warn('Plan sous le toit impossible', e) }
   const G = roofGeom();
-  if (G) {
-    o += `<g pointer-events="none">${G.pans.map(pn => `<path d="${path(pn.P)}" fill="${pn.col}" fill-opacity=".32" stroke="${TOIT}" stroke-width="${2 * u}" stroke-linejoin="round"/>`).join('')}`;
-    o += arrows(G, 6.7 * u, TOIT, Math.max(13 * u, .26), ` font-weight="700" paint-order="stroke" stroke="#fff" stroke-opacity=".9" stroke-width="${3.5 * u}"`) + '</g>';
-  }
+  if (G) o += PAN?.dessus(G, u) || '';
   try { o += PST?.nomsSousToit(u) || '' } catch (e) {}
   if (G) o += PAN?.hauteurs(G, u) || '';
   const suitG = x => { const p = G?.parts.find(p => p.r === x.id)?.G; return p?.suit ? p : null };
   // zones de sélection (les petits pans par-dessus les grands)
   const SC = (ROOFLIVE.secs || roofSecs()).filter(x => x.ph !== hidden());
   for (const x of SC.slice().sort((a, b) => (b.x1 - b.x0) * (b.y1 - b.y0) - (a.x1 - a.x0) * (a.y1 - a.y0)))
-    o += `<${suitG(x) ? `path d="${suitG(x).pans.map(p => path(p.P)).join('')}"` : `rect x="${x.x0}" y="${x.y0}" width="${x.x1 - x.x0}" height="${x.y1 - x.y0}"`} data-rsec="${esc(x.id)}" fill="transparent" stroke="${x.ph === 'neuf' ? PH_COL.neuf : TOIT}" stroke-opacity="${x.ph === 'neuf' ? .95 : .7}" stroke-width="${(x.ph === 'neuf' ? 2 : 1.2) * u}" stroke-dasharray="${6 * u} ${4 * u}" style="cursor:${ADD ? 'crosshair' : 'move'}"/>`;
+    o += `<${suitG(x) ? `path d="${suitG(x).pans.map(p => path(p.P)).join('')}"` : `rect x="${x.x0}" y="${x.y0}" width="${x.x1 - x.x0}" height="${x.y1 - x.y0}"`} data-rsec="${esc(x.id)}" fill="transparent" stroke="${x.ph === 'neuf' ? PH_COL.neuf : PAN?.coul(x.id)}" stroke-opacity="${x.ph === 'neuf' ? .95 : .7}" stroke-width="${(x.ph === 'neuf' ? 2 : 1.2) * u}" stroke-dasharray="${6 * u} ${4 * u}" style="cursor:${ADD ? 'crosshair' : 'move'}"/>`;
   if (G) for (const w0 of roofWins()) {
     const w = dr && dr.k === 'win' && dr.id === w0.id && dr.w ? { ...w0, ...dr.w } : w0, cs = winCorners(G, w); if (!cs) continue; const sel = SEL === w.id;
     o += `<path d="${path(cs)}" fill="${PH_COL[w.ph || 'garde'] || '#888'}" fill-opacity=".95" stroke="${sel ? 'var(--acc)' : '#fff'}" stroke-width="${(sel ? 3 : 1.2) * u}"${w.ph === 'demol' ? ` stroke-dasharray="${4 * u} ${3 * u}"` : ''} data-rwin="${w.id}" style="cursor:grab"/>`;
@@ -101,8 +96,9 @@ export function roofEdSvg(u) {
     for (const [h, x, y] of [['x0y0', s.x0, s.y0], ['x1y0', s.x1, s.y0], ['x1y1', s.x1, s.y1], ['x0y1', s.x0, s.y1], ['y0', mx, s.y0], ['x1', s.x1, my], ['y1', mx, s.y1], ['x0', s.x0, my]])
       o += `<rect data-rh="${h}" x="${x - hs / 2}" y="${y - hs / 2}" width="${hs}" height="${hs}" rx="${2 * u}" fill="#fff" stroke="var(--acc)" stroke-width="${2 * u}" style="cursor:${h.length > 2 ? (h === 'x0y0' || h === 'x1y1' ? 'nwse' : 'nesw') : h[0] === 'x' ? 'ew' : 'ns'}-resize"/>`;
   }
+  o += PAN?.numeros(u) || '';
   // cotes : dimensions des pans, position de la fenêtre sélectionnée, mesure du Mètre
-  if (ADD !== 'sec') for (const x of s ? [s] : SC.length > 1 || !G ? [] : SC) o += secDims(x, u);
+  if (ADD !== 'sec' && !document.querySelector('.t3g')) for (const x of s ? [s] : SC.length > 1 || !G ? [] : SC) o += secDims(x, u);
   const wsel = G && (dr && dr.k === 'win' && dr.w ? { ...roofCfg().win.find(z => z.id === dr.id), ...dr.w } : SEL && roofCfg().win.find(z => z.id === SEL));
   if (wsel) o += winDimsSvg(G, wsel, u);
   if (show('cotes')) o += dimsSvg(G, u);
@@ -249,14 +245,16 @@ export function enterRoof(from = '') {
   S.roofEd = true; S.layer = 'archi'; S.tool = 'pan'; if (top) S.lvl = top.id; S.sel = null; S.selO = null; S.v = { k: 'roof' }; ADD = null;
   Promise.all([import('./panels'), panneau()]).then(([m]) => m.renderAll());
 }
-export function exitRoof() { if (!S.roofEd) return; S.roofEd = false; FROM = ''; S.tool = 'select'; ADD = null; SEL = null; SELS = null; MES = null; SELD = null; if (S.v.k === 'roof') S.v = { k: 'home' } }
+export function exitRoof() { if (!S.roofEd) return; S.roofEd = false; PAN?.quitter(); FROM = ''; S.tool = 'select'; ADD = null; SEL = null; SELS = null; MES = null; SELD = null; if (S.v.k === 'roof') S.v = { k: 'home' } }
 
 // ------------------------------------------------------------------ panneau
 /** Réglages de la toiture (panneau-toit.ts) : chargés à la première ouverture, pour ne pas alourdir le démarrage. */
-let PAN = null, pan = null;
+let PAN = null, pan = null; // PAN : aussi le dessin des toits sur le plan et la vignette 3D
 const panneau = () => PAN ? Promise.resolve() : pan ||= import('./panneau-toit').then(m => { PAN = m }, e => { pan = null; console.warn('Réglages du toit non chargés', e) });
 /** Ce que le panneau a besoin de savoir : outil en cours, toit et fenêtre choisis, écran d'où l'on vient. */
 export const etat = () => ({ ADD, SEL, SELS, FROM });
+/** Ouvre la ligne d'un toit, d'une fenêtre, ou aucune. */
+export const choisir = (sec, win) => { SELS = sec || null; SEL = win || null; ADD = null; S.v = { k: 'roof' }; both() };
 export function vRoofEd() { if (PAN) return PAN.vue(); panneau().then(() => { if (PAN && enToiture()) sheet() }); return '<h2>Toiture</h2><p class="lead">Chargement des réglages…</p>' }
 
 /** Dessus du dernier niveau habité (là où commenceraient les combles). */
@@ -267,7 +265,7 @@ function makeAttic() {
   const xs = P.map(p => p[0]), ys = P.map(p => p[1]), x = Math.min(...xs), y = Math.min(...ys), L = levels(), id = uid('l'), rid = uid('r');
   // sans muret : le toit reste où il est (il monte seulement de l'épaisseur du plancher)
   const h = Math.max(1.5, Math.round((G.top - G.th - baseZ0() + .2) * 20) / 20);
-  S.lvl = id; S.roofEd = false; S.sel = null; S.v = { k: 'room', id: rid };
+  S.lvl = id; exitRoof(); S.sel = null; S.v = { k: 'room', id: rid };
   commit('Combles créés', () => { put('levels', { id, n: 'Combles', h, o: L[L.length - 1].o + 1, ground: false });
     put('rooms', { id: rid, lvl: id, n: 'Combles', type: 'combles', cmb: 'able', lo: 0, ...newCond(), notes: '', floor: '', ph: newPh(), x, y, w: Math.round((Math.max(...xs) - x) * 100) / 100, d: Math.round((Math.max(...ys) - y) * 100) / 100 }) });
   both();
@@ -378,10 +376,10 @@ export function init() {
   document.addEventListener('click', e => {
     if (e.target.closest('[data-roofed]')) { if (S.roofEd) { exitRoof(); import('./panels').then(m => m.renderAll()) } else enterRoof(); return }
     const rg = e.target.closest('[data-roofgo]'); if (rg) { quitterDossier(rg, '[data-roofgo]'); import('./nav').then(m => { m.go('plan'); enterRoof('dossier') }); return }
+    const rs = e.target.closest('[data-rsel]'); if (rs) { choisir(rs.dataset.rsel); return }
+    const rw = e.target.closest('[data-rwsel]'); if (rw) { choisir('', rw.dataset.rwsel); return }
     if (S.ro) return;
     const ad = e.target.closest('[data-radd]'); if (ad) { const v = ad.dataset.radd || null; ADD = ADD === v ? null : v; MES = null; HOV = null; if (ADD) { SEL = null; SELS = null } S.v = { k: 'roof' }; both(); return }
-    const rs = e.target.closest('[data-rsel]'); if (rs) { SELS = rs.dataset.rsel || null; SEL = null; S.v = { k: 'roof' }; both(); return }
-    if (e.target.closest('[data-rwsel]')) { SEL = null; both(); return }
     const p = e.target.closest('[data-rsf]'); if (p && !p.matches('.pill') && SELS) {
       const [k, v] = p.dataset.rsf.split(':'); let patch = { [k]: v };
       if (k === 'suit') { PAN.suivre(SELS, !!v); return }
@@ -431,6 +429,7 @@ export function init() {
   document.addEventListener('keydown', e => {
     if (!S.roofEd || S.mode !== 'plan' || S.ro || (e.target.closest && e.target.closest('input,textarea,select'))) return;
     if (ADD === 'mes' && MES && MES.a && !MES.done && /^[0-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { const inp = document.querySelector('[data-rmlen]'); if (inp) { e.preventDefault(); e.stopImmediatePropagation(); inp.value = e.key; inp.focus(); MES.typed = e.key; plan() } return }
+    if (e.key === 'Escape' && PAN?.echap(e)) { e.preventDefault(); e.stopImmediatePropagation(); return }
     if (e.key === 'Escape' && (ADD || SELS || SEL || SELD)) { MES = null; SELD = null; ADD = null; SELS = null; SEL = null; both(); e.stopImmediatePropagation(); return }
     if (document.activeElement !== pl) return; // Suppr n'agit que si le plan a le focus (audit passe 4, Q14)
     if ((e.key === 'Delete' || e.key === 'Backspace') && SELD && !SELS && !SEL) { e.preventDefault(); e.stopImmediatePropagation(); saveR({ dims: rdims().filter(d => d.id !== SELD) }, 'Cote supprimée'); SELD = null; both(); return }
