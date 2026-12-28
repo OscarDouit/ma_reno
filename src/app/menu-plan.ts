@@ -14,7 +14,7 @@ import { OCOL, OGLZ, OK, OMAT, OSHUT, defCol, opGeo, opWhere, pushLeft, setDist,
 import { PMAT, PROF, SK, beamLen, beamW, beamWall, isStruct, onBearing, structName } from './struct';
 import { stairOf } from './items';
 import { WT, flipSide, mergeBtn, mursDesPieces, setWallT, sideKind, voisinesDe, wallSide, wallT, wlen } from './walls';
-import { beamBtns, beamOverOf, issueBox, openWarn } from './rules';
+import { beamBtns, beamOverOf, issueBox, openWarn, sansHauteur } from './rules';
 import { opPh, pillL } from './phase';
 import { area } from './derive';
 import { CMB, PLAF, hsp, lowH } from './surfaces';
@@ -146,7 +146,7 @@ const maj = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const teinte = (nom, k, cur, sans) => pillL(nom, 'fset', [[`of:${k}:`, sans], ...OCOL.map(([c, n, h]) => [`of:${k}:${c}`, n + (/^\d/.test(c) ? ' · RAL ' + c : ''), h])], `of:${k}:${cur || ''}`);
 function ouverture(o) {
   const K = OK[o.kind] || OK.porte, G = opGeo(o, S.oview), vitre = K.t === 'win' && K.s > 0 || K.sym === 'glass' || +o.sill > 0, bm = beamOverOf(o), ro = S.ro;
-  const F = (nom, k, v, m = '') => champ(nom, `${m === '' ? '' : `min="${m}" `}data-of="${k}"`, toU(v)), P = (nom, k, opts, cur) => pillL(nom, 'fset', opts.map(([v, n]) => [`of:${k}:${v}`, n]), `of:${k}:${cur}`);
+  const F = (nom, k, v, m = '') => champ(nom, `${m === '' ? '' : `min="${m}" `}data-of="${k}"`, v === '' ? '' : toU(v)), P = (nom, k, opts, cur) => pillL(nom, 'fset', opts.map(([v, n]) => [`of:${k}:${v}`, n]), `of:${k}:${cur}`);
   const rs = G ? G.rooms : [], vers = (s) => { const r = rs.find((x) => cote(o, x).n === s); return r ? r.n : rs.length ? "l'extérieur" : s > 0 ? 'un côté' : "l'autre côté"; }, glisse = K.sym === 'slide' || K.sym === 'pocket', g = pushLeft(o);
   const sens = (K.swing ? groupe(glisse ? 'Coulisse côté' : "S'ouvre vers", [1, -1].map((s) => li(`data-oside="${s}"`, logo(s > 0 ? 'haut' : 'bas'), esc(vers(s)), (o.side || 1) === s)).join('')) : '')
     + (glisse ? groupe('Se range', ["D'un côté", "De l'autre"].map((n, i) => li(`data-ohinge="${i}"`, logo(i ? 'droite' : 'gauche'), n, +!!o.hinge === i)).join('')) : '')
@@ -159,7 +159,7 @@ function ouverture(o) {
   // gauche et droite, haut et bas : ce qu'on voit à l'écran
   const [g0, g1, l0, l1, c0, c1] = o.dir === 'v' ? ['Au-dessus', 'En dessous', 'haut', 'bas', 'Caler en haut', 'Caler en bas'] : ['À gauche', 'À droite', 'gauche', 'droite', 'Caler à gauche', 'Caler à droite'];
   return { t: esc(K.n), logo: logo(o.kind), h:
-    croquisOuverture(o, G, { w: F('Largeur', 'w', o.w, toU(.3)), h: F('Hauteur', 'h', o.h, toU(.3)), sill: vitre ? champTip('allege', F('Allège', 'sill', o.sill || 0, 0)) : '', l: G ? F(g0, 'dl', G.dL, 0) : F('Position', 'pos', o.dir === 'h' ? o.x : o.y), r: G ? F(g1, 'dr', G.dR, 0) : '' },
+    croquisOuverture(o, G, { w: F('Largeur', 'w', o.w, toU(.3)), h: F('Hauteur', 'h', sansHauteur(o) ? '' : o.h, toU(.3)), sill: vitre ? champTip('allege', F('Allège', 'sill', o.sill || 0, 0)) : '', l: G ? F(g0, 'dl', G.dL, 0) : F('Position', 'pos', o.dir === 'h' ? o.x : o.y), r: G ? F(g1, 'dr', G.dR, 0) : '' },
       G && !G.r ? G.m0 && G.m1 ? 'Entre les deux murs voisins' : G.m0 || G.m1 ? 'Du mur voisin au bout de ce mur' : "D'un bout à l'autre du mur" : '')
     + (G ? sec((ro ? '' : li('data-ocenter', logo('centrer'), 'Centrer') + li('data-ocorner="l"', logo(l0), c0) + li('data-ocorner="r"', logo(l1), c1))
       + (G.other ? li(`data-oview="${esc(G.other.id)}"`, logo('voir'), G.r ? `Mesurer côté ${esc(G.other.n)}` : "Mesurer de l'autre côté") : '')) : '')
