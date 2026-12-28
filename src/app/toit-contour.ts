@@ -68,15 +68,16 @@ function deborde(M, o, sansDebord) {
   return (o > 0 ? reunion(Q) : M).map(P => lisse(P, .2));
 }
 /** Le toit d'une maison de contours M, de part et d'autre du faîtage p[k] = bm (pente t, murs à zb, épaisseur th, débord o).
-    zw : haut des murs de la maison, d'où partent les murs qui montent jusqu'au toit. */
-export function toitSuit({ M, b, k, bm, t, o, zb, th, zw, cut }) {
+    zw : haut des murs de la maison, d'où partent les murs qui montent jusqu'au toit.
+    plus : parties plus basses que le même toit couvre aussi, chacune { M, z } (contours, haut de ses murs) ; la pente continue au-dessus d'elles. */
+export function toitSuit({ M, b, k, bm, t, o, zb, th, zw, cut, plus = [] }) {
   const B = M.flat().map(p => p[k]), ridge = zb + th + Math.max(bm - Math.min(...B), Math.max(...B) - bm) * t, H = p => ridge - Math.abs(p[k] - bm) * t, z = p => [...p, H(p)];
   const cote = (p, q) => ['x0', 'x1', 'y0', 'y1'].some(c => { const i = c[0] === 'x' ? 0 : 1; return cut[c] && Math.abs(p[i] - b[c]) < .06 && Math.abs(q[i] - b[c]) < .06 });
-  const D = deborde(M, o, cote), pans = [], murs = [];
+  const D = deborde(plus.length ? reunion([...M, ...plus.flatMap(p => p.M)]).map(P => lisse(P, .2)) : M, o, cote), pans = [], murs = [];
   [-1, 1].forEach((s, i) => D.flatMap(P => coupe(P, k, bm, s)).sort((p, q) => polyArea(q) - polyArea(p)).forEach((P, j) => pans.push({ s, li: j ? 2 * j + i : i, P: P.map(z) })));
-  const base = zw ?? zb;
-  for (const P of M) P.forEach((p, i) => {
-    const q = P[(i + 1) % P.length], w = q[k] - p[k], T = [0, 1], sous = r => Math.max(base, H(r) - th), at = f => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
+  const monte = (L, base, cache) => { for (const P of L) P.forEach((p, i) => {
+    const q = P[(i + 1) % P.length]; if (cache && M.some(Q => inPoly(Q, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2))) return;
+    const w = q[k] - p[k], T = [0, 1], sous = r => Math.max(base, H(r) - th), at = f => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
     // le mur change de pente au faîtage, et s'arrête là où le toit passe sous le haut des murs
     if (Math.abs(w) > 1e-6) for (const v of [0, 1, -1].map(j => bm + j * (ridge - th - base) / t)) { const f = (v - p[k]) / w; if (f > 1e-4 && f < 1 - 1e-4) T.push(f) }
     const haut = T.sort((a, c) => a - c).map(f => { const r = at(f); return [...r, sous(r)] });
@@ -84,7 +85,8 @@ export function toitSuit({ M, b, k, bm, t, o, zb, th, zw, cut }) {
     while (bas(haut[0]) && bas(haut[1])) haut.shift(); while (bas(haut.at(-1)) && bas(haut.at(-2))) haut.pop();
     const pied = [haut[0], haut.at(-1)].map(r => [r[0], r[1], base]);
     murs.push([...pied, ...haut.filter((r, j) => (j && j < haut.length - 1) || !bas(r)).reverse()]);
-  });
+  }) };
+  monte(M, zw ?? zb); for (const p of plus) { monte(p.M, p.z, 1); p.bas = Math.min(...p.M.flat().map(q => H(q) - th)) }
   const X = D.flat(), E = [0, 1].map(j => X.map(p => p[j])), box = { x0: Math.min(...E[0]), x1: Math.max(...E[0]), y0: Math.min(...E[1]), y1: Math.max(...E[1]) };
   return { pans, murs, ridge, H, box };
 }

@@ -7,7 +7,7 @@
    La scène est construite par build3 (scene3d.ts) dans un rendu à part : la vue 3D de l'app n'est pas touchée.
    Réglages gardés dans meta.dp.ins ; le montage final (JPEG) est recalculé pour le PDF. */
 import { THREE, load3, pret3 } from './trois';
-import { G3, build3 } from './scene3d';
+import { aPart } from './maquette-apart';
 import { C, S, esc, meta } from './state';
 import { commit, put } from './save';
 import { compass, site, toSite } from './site';
@@ -69,18 +69,8 @@ export const modelStamp = () => hash(JSON.stringify([C.levels, C.rooms, C.walls,
 /** Maquette en état projeté, toiture, sans gazon ni repères : construite par build3 dans la scène à part. */
 export function buildModel(ph = 'projet', lawn = false) {
   const X = rig(), st = modelStamp() + ph + lawn; if (X.stamp === st) return X;
-  const g0 = { ...G3 }, s0 = { mode: S.mode, view3: S.view3, explode: S.explode, detail: S.detail, roof: S.roof, color: S.color, sel: S.sel, selD: S.selD, n3: S.n3, phase: S.phase };
-  const lab = document.getElementById('labels'), lh = lab ? lab.innerHTML : '', lc = lab ? lab.className : '';
-  try {
-    for (const k of Object.keys(G3)) delete G3[k];
-    Object.assign(G3, { ok: true, r: X.r, sc: X.sc, dl: X.dl, grp: X.grp, cam: new THREE.PerspectiveCamera(), fitted: 1, marks: null, segs: [], s: 10 });
-    Object.assign(S, { mode: '3d', view3: 'all', explode: false, detail: false, roof: true, color: 'type', sel: null, selD: null, n3: { e: false, p: false }, phase: ph });
-    build3();
-    if (!lawn) for (const o of [...X.grp.children]) if (o.geometry && o.geometry.type === 'CircleGeometry') X.grp.remove(o);
-  } finally {
-    for (const k of Object.keys(G3)) delete G3[k]; Object.assign(G3, g0); Object.assign(S, s0);
-    if (lab) { lab.innerHTML = lh; lab.className = lc }
-  }
+  aPart(X, { phase: ph });
+  if (!lawn) for (const o of [...X.grp.children]) if (o.geometry && o.geometry.type === 'CircleGeometry') X.grp.remove(o);
   X.stamp = st; return X;
 }
 /** Rend la maquette vue depuis la photo p dans un canvas 2D (fond transparent). */

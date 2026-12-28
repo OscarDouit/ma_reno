@@ -157,7 +157,7 @@ let roofInit=false;
 /** Reconstruit la maquette ; le toit y est vérifié une seule fois (roofOnce). */
 export function build3(fit){return roofOnce(()=>{
  // Première 3D sans toiture dessinée : toit masqué, on voit les pièces (audit passe 2, N20) ; le bouton Toit le remet
- if(!roofInit){roofInit=true;if(!roofDrawn()&&S.roof){S.roof=false;queueMicrotask(()=>import('./tools').then(m=>m.toolsUI()))}}
+ if(!roofInit&&!G3.hold){roofInit=true;if(!roofDrawn()&&S.roof){S.roof=false;queueMicrotask(()=>import('./tools').then(m=>m.toolsUI()))}}
  if(!G3.r||S.mode!=='3d')return;
  MQ.construire(fit);nommer3()})}
 /** Nom de la vue 3D pour un lecteur d'écran : ce qu'elle montre, et les touches (audit passe 4, Q68). */

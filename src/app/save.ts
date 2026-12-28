@@ -194,7 +194,9 @@ export function placeToast(){const t=$('#toast');if(!t.classList.contains('on'))
  if(st.width<600){let y=st.top+12;for(const e of document.querySelectorAll('#tools .tz-top,#tools .pleg')){const r=e.getBoundingClientRect();if(r.height&&r.bottom<st.top+st.height*.4)y=Math.max(y,r.bottom)}
   t.style.maxWidth=Math.min(440,st.width-32)+'px';t.style.left=(st.left+st.width/2)+'px';t.style.top=Math.round(y+10)+'px';t.style.bottom='auto';return}
  let top=st.bottom-14;for(const e of document.querySelectorAll('#tools .tz-dock .grp,#tools .tz-okp,#tools .scrub,#tools .okp,#hint>*')){const r=e.getBoundingClientRect();if(r.width&&r.height&&r.top>st.top+st.height*.4&&getComputedStyle(e).visibility!=='hidden')top=Math.min(top,r.top)}
- t.style.maxWidth=Math.min(440,st.width-32)+'px';t.style.left=(st.left+st.width/2)+'px';t.style.bottom=Math.round(innerHeight-top+10)+'px'}
+ // toiture : à gauche de la vignette 3D
+ const vi=document.querySelector('.t3:not(.t3mort,.t3g) #toit3,.t3g #plan'),W=vi?vi.getBoundingClientRect().left-st.left:st.width;
+ t.style.maxWidth=Math.min(440,W-32)+'px';t.style.left=(st.left+W/2)+'px';t.style.bottom=Math.round(innerHeight-top+10)+'px'}
 function armToast(){clearTimeout(V.tt);V.tt=setTimeout(()=>{const t=$('#toast');if(t.matches(':hover,:focus-within'))return armToast();t.classList.remove('on')},TOAST_MS)}
 
 V.pendingSnap=null,V.rq=0;

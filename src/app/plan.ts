@@ -42,18 +42,21 @@ export function curBg(any){const l=C.levels[S.lvl],b=l&&l.bg;if(!b||!b.url||!(b.
  const o={...b};if(V.drag&&V.drag.mode==='bg'){o.x=V.drag.r.x;o.y=V.drag.r.y}o.h=o.w*b.ih/b.iw;return o}
 /** Pièce à cadrer sur téléphone (fiche de la pièce ou mesure en cours), sinon null. */
 export const phoneFocus=()=>S.phone&&['proom','pmeas'].includes(S.v.k)&&C.rooms[S.v.id]&&!isPoly(C.rooms[S.v.id])?C.rooms[S.v.id]:null;
+/** Où le plan est dessiné : toute la scène, ou la vignette quand la toiture est vue en 3D (toit-3d.ts). */
+const zone=()=>$($('#stage').classList.contains('t3g')?'#plan':'#stage');
 export function planVB(){
  const all=Object.values(C.rooms);let x0=0,y0=0,x1=12,y1=9;
  const bx=all.map(r=>[r.x,r.y,r.x+r.w,r.y+r.d]),B=S.roofEd&&!NET()?null:curBg();if(B)bx.push([B.x,B.y,B.x+B.w,B.y+B.h]);
  if(bx.length){x0=Math.min(...bx.map(b=>b[0]));y0=Math.min(...bx.map(b=>b[1]));x1=Math.max(...bx.map(b=>b[2]));y1=Math.max(...bx.map(b=>b[3]))}
  // Téléphone, fiche d'une pièce ouverte : on cadre cette pièce (zoom au plus 3×) au-dessus de la fiche (audit passe 2, N10)
  {const f=phoneFocus();if(f){const W0=x1-x0,H0=y1-y0,cx=f.x+f.w/2,cy=f.y+f.d/2,hw=Math.max(f.w,W0/3)/2,hh=Math.max(f.d,H0/3)/2;x0=cx-hw;x1=cx+hw;y0=cy-hh;y1=cy+hh}}
- const el=$('#stage'),W=el.clientWidth||1,H=el.clientHeight||1;
+ const el=zone(),W=el.clientWidth||1,H=el.clientHeight||1,t3=S.roofEd&&!NET()&&!S.phone&&!$('#stage').matches('.t3mort')&&innerWidth>860;
  {const m=bas()?.6:1.5;x0-=m;x1+=m;y0-=m;y1+=m}let w=Math.max(10,x1-x0),h=Math.max(8,y1-y0);
  // réserver la place des outils (haut) et de l'aide (bas)
  // (téléphone : seul le bouton du niveau est en haut, rien en bas ; audit passe 2, N10)
  // (fenêtre basse : les barres sont repliées ; audit passe 4, Q25)
- const top=(S.phone?56:bas()?(H<240?46:58):110)/H,bot=(S.phone||bas()?8:60)/H;h=h/(1-top-bot);y0-=h*top;
+ // (toiture : la vignette 3D en bas à droite ; plan réduit à la place de la vignette : toute sa surface)
+ const mini=el.id==='plan',top=(mini?4:S.phone?56:bas()?(H<240?46:58):110)/H,bot=(mini?4:S.phone||bas()?8:t3?Math.min(innerWidth<1180?300:240,H*.36):60)/H;h=h/(1-top-bot);y0-=h*top;
  const A=W/H;if(w/h<A){const n=h*A;x0-=(n-w)/2;w=n}else{const n=w/A;y0-=(n-h)/2;h=n}
  // vue libre : elle garde son échelle quand la maison change d'emprise (Z.k se compte par rapport au cadrage d'ensemble)
  {const sz=W+'x'+H;if(Z.free&&!S.phone&&Z.fs===sz&&w!==Z.fw)Z.k*=w/Z.fw;Z.fs=sz;Z.fw=w}
@@ -150,7 +153,7 @@ export function drawPlan(){
  // Nom du plan pour les lecteurs d'écran (audit passe 3, P5/P13)
  {const l=C.levels[S.lvl],n=l?roomsOf(l.id).filter(r=>r.type!=='exterieur').length:0;$('#plan').setAttribute('aria-label',l?`Plan : ${l.n}, ${n} pièce${n>1?'s':''}. ${{door:'Outil Porte. Entrée pour la poser par ses dimensions',win:'Outil Fenêtre. Entrée pour la poser par ses dimensions',wall:'Outil Mur. Entrée pour le tracer par ses dimensions',stair:'Outil Escalier. Entrée pour le poser par ses dimensions'}[S.tool]||'Touche A pour ajouter une pièce par ses dimensions'}`:'Plan')}
  const svg=$('#plan'),L=levels(),cur=C.levels[S.lvl];frame(svg,cur);V.drawn=null;
- const[x0,y0,w,h]=V.vbP,u=w/Math.max(1,$('#stage').clientWidth);
+ const[x0,y0,w,h]=V.vbP,u=w/Math.max(1,zone().clientWidth);
  // changement de niveau : court fondu
  if(cur&&V.lvlSeen!==cur.id){if(V.lvlSeen&&C.levels[V.lvlSeen]&&!V.drag&&!calm())svg.animate([{opacity:.15},{opacity:1}],{duration:200,easing:'ease-out'});V.lvlSeen=cur.id}
  // pendant une transition, le quadrillage couvre aussi le cadre de départ
