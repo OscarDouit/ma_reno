@@ -30,9 +30,10 @@ const actName = x => { const ph = phOf(x), t = typeOf(x); return (t === 'open' ?
 export const ticketName = x => typeOf(x) === 'open' ? (OK[x.kind] || OK.porte).n : typeOf(x) === 'struct' ? structName(x) : x.k === 'porteur' ? 'Mur porteur' : 'Cloison';
 const who = () => (mode && mode.kind === 'house' && mode.email ? mode.email.split('@')[0] : 'Moi');
 
-function save(x, patch, msg) { const k = COL[typeOf(x)]; commit(msg, () => put(k, { ...x, ...patch, wfh: [...(x.wfh || []).slice(-29), { ...patch.h, t: Date.now(), by: who() }] })); }
-export function setStep(x, sid) { const L = steps(typeOf(x)), s = L.find(q => q.id === sid); if (!s || stepOf(x).id === sid) return; save(x, { wf: sid, h: { s: sid } }, `${ticketName(x)} : ${s.n.toLowerCase()}`) }
-export function setBlocked(x, v) { save(x, { blk: !!v, h: { b: !!v } }, v ? `${ticketName(x)} : bloqué` : `${ticketName(x)} : débloqué`) }
+/** `act` : la ligne d'historique. Elle ne va que dans `wfh` : le champ `h` d'une ouverture est sa hauteur. */
+function save(x, patch, act, msg) { const k = COL[typeOf(x)]; commit(msg, () => put(k, { ...x, ...patch, wfh: [...(x.wfh || []).slice(-29), { ...act, t: Date.now(), by: who() }] })); }
+export function setStep(x, sid) { const L = steps(typeOf(x)), s = L.find(q => q.id === sid); if (!s || stepOf(x).id === sid) return; save(x, { wf: sid }, { s: sid }, `${ticketName(x)} : ${s.n.toLowerCase()}`) }
+export function setBlocked(x, v) { save(x, { blk: !!v }, { b: !!v }, v ? `${ticketName(x)} : bloqué` : `${ticketName(x)} : débloqué`) }
 
 const fdt = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' ' + new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 /** « Avancement » compact, à côté du statut : menu des étapes, étape suivante, drapeau bloqué. */

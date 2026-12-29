@@ -112,12 +112,16 @@ export function beamOverOf(o) {
 // en façade, une baie a toujours son linteau (comme sur les façades non tracées) : l'alerte ne vise que les porteurs intérieurs
 const inDrawnPorteur = o => { const W = opAt(o); return !!W.wall && W.wall.k === 'porteur' && !W.ext };
 
+/** Hauteur effacée par l'ancien suivi d'avancement, qui écrivait son historique dans `h` : elle est à redonner, on n'en invente pas. */
+export const sansHauteur = o => !!o.h && typeof o.h === 'object';
+
 /** Vérification de tout ce qui est posé : [{ lvl, k:'err'|'warn', ref:{k:'open'|'item', id}, x, y, msg }].
     err : contraire aux règles de pose ; warn : possible, mais il manque quelque chose (souvent l'IPN). */
 export function checkAll() {
   const out = Object.keys(C.levels || {}).flatMap(alertes);
   for (const o of Object.values(C.openings)) {
     if (!inState(opPh(o))) continue; // masquée dans ce mode (à créer en existant, supprimée en projet)
+    if (sansHauteur(o)) out.push({ lvl: o.lvl, k: 'warn', haut: 1, ref: { k: 'open', id: o.id }, x: o.x, y: o.y, msg: 'Hauteur effacée par une erreur de Ma Réno, corrigée depuis. Mesurez-la, puis tapez-la dans le champ « Hauteur ».' });
     const e = openRule(o);
     if (e) { out.push({ lvl: o.lvl, k: 'err', ref: { k: 'open', id: o.id }, x: o.x, y: o.y, msg: e }); continue }
     if (hasBeamOver(o) || opPh(o) !== 'neuf') continue; // ouverture existante : son linteau est déjà là
@@ -143,7 +147,7 @@ export const LINTEAU_MAX = 1.2;
 export function issueBox(k, id) {
   const A = checkAll().filter(c => c.ref.k === k && c.ref.id === id); if (!A.length) return '';
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  return `<div class="chk iss">${A.map(c => `<div class="${c.k}"><i aria-hidden="true">!</i><span><b>${c.ec ? 'Écart de mesure' : c.k === 'err' ? 'Mal placé' : 'À compléter'}</b>${esc(c.msg)}${c.ec && !S.ro ? ` <button type="button" class="lnk" data-ecva="${esc(c.cote)}">Placer cet écart</button> · <button type="button" class="lnk" data-ecok="${esc(c.ref.id + ':' + c.ec)}">C'est voulu</button>` : ''}</span></div>`).join('')}</div>${A.some(c => c.k === 'warn') && k === 'open' && !S.ro ? beamBtns(id) : ''}`;
+  return `<div class="chk iss">${A.map(c => `<div class="${c.k}"><i aria-hidden="true">!</i><span><b>${c.ec ? 'Écart de mesure' : c.k === 'err' ? 'Mal placé' : 'À compléter'}</b>${esc(c.msg)}${c.ec && !S.ro ? ` <button type="button" class="lnk" data-ecva="${esc(c.cote)}">Placer cet écart</button> · <button type="button" class="lnk" data-ecok="${esc(c.ref.id + ':' + c.ec)}">C'est voulu</button>` : ''}</span></div>`).join('')}</div>${A.some(c => c.k === 'warn' && !c.haut) && k === 'open' && !S.ro ? beamBtns(id) : ''}`;
 }
 export function checkSvg(lid, u) {
   return checkAll().filter(c => c.lvl === lid && !(c.ec && show('epais'))).map(c => { const col = c.k === 'err' ? '#d8322a' : '#b45309', r = 16 * u;
