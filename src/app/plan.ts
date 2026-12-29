@@ -41,7 +41,7 @@ V.drag=null,V.vbP=[-2,-2,16,12];export const Z={k:1,cx:0,cy:0,free:false},PTR=ne
 export function curBg(any){const l=C.levels[S.lvl],b=l&&l.bg;if(!b||!b.url||!(b.iw>0)||(S.bgHide&&!any))return null;
  const o={...b};if(V.drag&&V.drag.mode==='bg'){o.x=V.drag.r.x;o.y=V.drag.r.y}o.h=o.w*b.ih/b.iw;return o}
 /** Pièce à cadrer sur téléphone (fiche de la pièce ou mesure en cours), sinon null. */
-export const phoneFocus=()=>S.phone&&['proom','pmeas'].includes(S.v.k)&&C.rooms[S.v.id]&&!isPoly(C.rooms[S.v.id])?C.rooms[S.v.id]:null;
+export const phoneFocus=()=>S.phone&&S.v.k==='proom'&&C.rooms[S.v.id]&&!isPoly(C.rooms[S.v.id])?C.rooms[S.v.id]:null;
 /** Où le plan est dessiné : toute la scène, ou la vignette quand la toiture est vue en 3D (toit-3d.ts). */
 const zone=()=>$($('#stage').classList.contains('t3g')?'#plan':'#stage');
 export function planVB(){
@@ -56,7 +56,7 @@ export function planVB(){
  // (téléphone : seul le bouton du niveau est en haut, rien en bas ; audit passe 2, N10)
  // (fenêtre basse : les barres sont repliées ; audit passe 4, Q25)
  // (toiture : la vignette 3D en bas à droite ; plan réduit à la place de la vignette : toute sa surface)
- const mini=el.id==='plan',top=(mini?4:S.phone?56:bas()?(H<240?46:58):110)/H,bot=(mini?4:S.phone||bas()?8:t3?Math.min(innerWidth<1180?300:240,H*.36):60)/H;h=h/(1-top-bot);y0-=h*top;
+ const mini=el.id==='plan',top=(mini?4:S.phone?V.pmh?.[0]??56:bas()?(H<240?46:58):110)/H,bot=(mini?4:S.phone?V.pmh?.[1]??8:bas()?8:t3?Math.min(innerWidth<1180?300:240,H*.36):60)/H;h=h/(1-top-bot);y0-=h*top;
  const A=W/H;if(w/h<A){const n=h*A;x0-=(n-w)/2;w=n}else{const n=w/A;y0-=(n-h)/2;h=n}
  // vue libre : elle garde son échelle quand la maison change d'emprise (Z.k se compte par rapport au cadrage d'ensemble)
  {const sz=W+'x'+H;if(Z.free&&!S.phone&&Z.fs===sz&&w!==Z.fw)Z.k*=w/Z.fw;Z.fs=sz;Z.fw=w}

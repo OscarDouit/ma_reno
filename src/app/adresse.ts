@@ -2,9 +2,10 @@
    Seul endroit qui écrit et qui lit ce qui suit # :
      #plan · #plan/<niveau> · #plan/<niveau>/<pièce ou élément> · #plan/<niveau>/electricite · #plan/toiture, pdf, situation, fiche
      #maison · #maison/<niveau>/<pièce> · #maison/visite
-     #planning · #planning/toutes (artisan : pas seulement les siennes) · #planning/tache/<tâche> · #planning/poses · #planning/poses/etapes
+     #planning · #planning/toutes (ancien lien : les tâches de tous) · #planning/tache/<tâche> · #planning/poses · #planning/poses/etapes
      #budget · #budget/quantites · #dossier · #dossier/<étape>
-     #chantier · #chantier/reprise · #depenses · #depenses/nouvelle · #depenses/<tâche>/<paiement> · #plus · #lexique
+     #chantier · #chantier/reprise · #artisans · #artisans/<artisan> · #depenses/nouvelle · #depenses/<tâche>/<paiement> · #lexique
+     Encore lues, d'anciens liens : #taches, #depenses, #plus.
    Des identifiants, jamais un nom ni un montant. Les liens d'e-mail (#access_token=…) ne sont pas des adresses d'écran.
    Calcul seul : rien ici ne touche la page. */
 import { C, S, levels } from './state';
@@ -43,23 +44,26 @@ export const ongletDe = (c: string) => c.split('|')[0];
 const sol = () => { const L = levels() as any[]; return (L.find((l) => l.ground) || L[0])?.id; };
 export const versAdresse = (...s: (string | number | null | undefined)[]) => '#' + s.filter((x) => x != null && x !== '').map((x) => encodeURIComponent(String(x))).join('/');
 const DE_VUE: Record<string, string[]> = {
-  planning: ['planning'], ptasks: ['planning'], board: ['planning', 'poses'], wfcfg: ['planning', 'poses', 'etapes'],
-  budget: ['budget'], pbud: ['budget'], qty: ['budget', 'quantites'], gloss: ['lexique'],
+  planning: ['planning'], artisans: ['artisans'], board: ['planning', 'poses'], wfcfg: ['planning', 'poses', 'etapes'],
+  budget: ['budget'], qty: ['budget', 'quantites'], gloss: ['lexique'],
   fiche: ['plan', 'fiche'], print: ['plan', 'pdf'], site: ['plan', 'situation'],
-  chantier: ['chantier'], pou: ['chantier'], pphoto: ['chantier'], prep: ['chantier', 'reprise'], pdep: ['depenses'], pplus: ['plus'],
+  chantier: ['chantier'], prep: ['chantier', 'reprise'],
 };
+/** Fiches du téléphone sans adresse à elles : celle de l'écran qui est dessous. */
+const SANS = new Set(['padd', 'pmes', 'pform', 'pou', 'pphoto', 'pdpc']);
 /** Adresse de l'écran affiché. `etape` : étape du Dossier en cours de lecture. */
 export function adresse(etape = 0): string {
-  const v: Vue = App.v;
+  const v: Vue = SANS.has(App.v.k) ? { k: App.fond?.k || 'chantier' } : App.v;
   if (App.walk) return versAdresse('maison', 'visite');
   if (enToit()) return versAdresse('plan', 'toiture');
   if (v.k === 'task' || v.k === 'ptask') return versAdresse('planning', 'tache', v.id);
+  if (v.k === 'artisan') return versAdresse('artisans', v.id);
   if (v.k === 'pexp') return versAdresse('depenses', 'nouvelle', v.id);
   if (v.k === 'ppay') return versAdresse('depenses', v.id, v.m);
   if (v.k === 'pbig' && v.id) return '#' + v.id; // l'écran demandé, à ouvrir sur un plus grand
   if (v.k === 'dossier') return versAdresse('dossier', etape > 1 ? etape : null);
   if (DE_VUE[v.k]) return versAdresse(...DE_VUE[v.k]);
-  if (!ELEMENTS.has(v.k) && !['proom', 'pmeas'].includes(v.k)) return versAdresse(App.phone ? 'plan' : section());
+  if (!ELEMENTS.has(v.k) && v.k !== 'proom') return versAdresse(App.phone ? 'plan' : section());
   if (App.mode === '3d') {
     const L = Array.isArray(App.view3) ? App.view3.filter((id: string) => Data.levels[id]) : [];
     return versAdresse('maison', L.length === 1 ? L[0] : null, v.k === 'room' ? v.id : null);
@@ -70,7 +74,7 @@ export function adresse(etape = 0): string {
 }
 
 // ------------------------------------------------------------------ lire
-const PREMIERS = ['plan', 'maison', 'planning', 'budget', 'dossier', 'chantier', 'taches', 'depenses', 'plus', 'lexique'];
+const PREMIERS = ['plan', 'maison', 'planning', 'budget', 'dossier', 'chantier', 'artisans', 'taches', 'depenses', 'plus', 'lexique'];
 /** Morceaux d'une adresse d'écran, ou null si ce n'en est pas une. */
 export function morceaux(hash: string): string[] | null {
   const h = hash.replace(/^#\/?/, '');
@@ -109,26 +113,27 @@ export function lire(s: string[], tel: boolean = !!App.phone): Place {
     return p;
   }
   if (o === 'planning' || o === 'taches') {
-    if (a === 'tache' && b) return Data.tasks[b] ? page('planning', { k: 'task', id: b, from: { k: 'planning' } }, { k: 'ptask', id: b }) : { ...page('planning', { k: 'planning' }, { k: 'ptasks' }), manque: 'tache' };
+    if (a === 'tache' && b) return Data.tasks[b] ? page('planning', { k: 'task', id: b, from: { k: 'planning' } }, { k: 'ptask', id: b }) : { ...page('planning', { k: 'planning' }, { k: 'chantier' }), manque: 'tache' };
     if (a === 'poses') return page('planning', b === 'etapes' ? { k: 'wfcfg', from: { k: 'board' } } : { k: 'board' }, { k: 'pbig', id: s.join('/') });
-    return page('planning', { k: 'planning' }, { k: 'ptasks', ...(a === 'toutes' ? { m: a } : {}) });
+    return page('planning', { k: 'planning' }, a === 'toutes' ? { k: 'chantier', m: a } : { k: o === 'taches' ? 'chantier' : 'planning' });
   }
-  if (o === 'budget') return page('budget', a === 'quantites' ? { k: 'qty', from: { k: 'budget' } } : { k: 'budget' }, { k: 'pbud' });
+  if (o === 'budget') return page('budget', a === 'quantites' ? { k: 'qty', from: { k: 'budget' } } : { k: 'budget' }, { k: 'budget' });
   if (o === 'depenses' && a && b && a !== 'nouvelle') { // sur ordinateur, une dépense se lit dans la fiche de sa tâche
     const la = (Data.tasks[a]?.pay || []).some((x: any) => x.id === b);
-    return la ? page('budget', { k: 'task', id: a, from: { k: 'budget' } }, { k: 'ppay', id: a, m: b }) : { ...page('budget', { k: 'budget' }, { k: 'pdep' }), manque: 'depense' };
+    return la ? page('budget', { k: 'task', id: a, from: { k: 'budget' } }, { k: 'ppay', id: a, m: b }) : { ...page('budget', { k: 'budget' }), manque: 'depense' };
   }
-  if (o === 'depenses') return page('budget', { k: 'budget' }, a === 'nouvelle' ? { k: 'pexp', ...(b && Data.tasks[b] ? { id: b } : {}) } : { k: 'pdep' });
+  if (o === 'depenses') return page('budget', { k: 'budget' }, a === 'nouvelle' ? { k: 'pexp', ...(b && Data.tasks[b] ? { id: b } : {}) } : { k: 'budget' });
   if (o === 'dossier') return { ...page('dossier', { k: 'dossier' }), etape: Math.max(0, parseInt(a, 10) || 0) };
-  if (o === 'lexique') return page('plan', { k: 'gloss', from: { k: 'home' } }, { k: 'gloss', from: { k: 'pplus' } });
+  if (o === 'lexique') return page('plan', { k: 'gloss', from: { k: 'home' } }, { k: 'gloss', from: { k: 'chantier' } });
+  if (o === 'artisans') return page(tel ? 'plan' : 'chantier', { k: 'chantier' }, a ? { k: 'artisan', id: a } : { k: 'artisans' });
   if (o === 'chantier') return page(tel ? 'plan' : 'chantier', { k: 'chantier' }, { k: a === 'reprise' ? 'prep' : 'chantier' });
-  return page('plan', { k: 'home' }, { k: 'pplus' });
+  return page('plan', { k: 'home' }, { k: 'chantier' });
 }
 /** Met l'état d'accord avec un écran, sans rien dessiner. La toiture et la visite s'ouvrent ensuite (retour-bureau.ts). */
 export function poser(p: Place): void {
   Object.assign(App, { confirm: null, mode: p.mode, sec: p.sec, v: p.v, tool: 'select', cal: [], multi: null, hov: null, circFocus: null });
   const { k, id = null } = p.v;
-  App.sel = ['room', 'proom', 'pmeas'].includes(k) ? id : null;
+  App.sel = ['room', 'proom'].includes(k) ? id : null;
   App.selO = k === 'open' ? id : null; App.selW = k === 'wall' ? id : null; App.selD = k === 'dev' ? id : null;
   if (p.layer) App.layer = p.layer;
   if (p.lvl && Data.levels[p.lvl]) App.lvl = p.lvl;
@@ -136,6 +141,6 @@ export function poser(p: Place): void {
 }
 /** Ce que montre cette vue existe-t-il encore ? */
 export function existe(v: Vue): boolean {
-  const c: Record<string, string[]> = { task: ['tasks'], ptask: ['tasks'], ppay: ['tasks'], room: ['rooms'], proom: ['rooms'], pmeas: ['rooms'], open: ['openings'], wall: ['walls'], item: ['items'], dev: ['elec', 'plomb'], circ: ['circuits'] };
+  const c: Record<string, string[]> = { task: ['tasks'], ptask: ['tasks'], ppay: ['tasks'], room: ['rooms'], proom: ['rooms'], open: ['openings'], wall: ['walls'], item: ['items'], dev: ['elec', 'plomb'], circ: ['circuits'] };
   return v.k !== 'multi' && (!c[v.k] || c[v.k].some((x) => !!Data[x]?.[v.id!]));
 }

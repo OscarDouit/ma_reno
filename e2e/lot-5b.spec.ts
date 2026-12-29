@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './base-simulee';
-import { erreurs, exemple, vers } from './outils';
+import { erreurs, exemple, tel, vers } from './outils';
 
 // Lot 5B de la passe 4 : relecture des textes. Un mot par notion (Q29), espaces insécables (Q72), bulles du lexique (Q74),
 // listes et noms annoncés (Q70). Les textes du code sont relus dans tests/textes.test.ts ; ici, ce que la page affiche.
@@ -42,12 +42,12 @@ test('Q29, Q72 : ordinateur, textes relus sur tous les écrans', async ({ page }
   expect(errs).toEqual([]);
 });
 
-test('Q29, Q72 : téléphone, textes relus sur les cinq onglets', async ({ browser }) => {
+test('Q29, Q72 : téléphone, textes relus sur tous les écrans', async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await exemple(page);
-  for (const k of ['chantier', 'plan', 'taches', 'depenses', 'plus']) {
-    await page.locator(`#ptabs [data-ptab=${k}]`).tap(); await page.waitForTimeout(600); await relire(page, k);
-  }
+  for (const k of ['maison', 'budget'] as const) { await tel.onglet(page, k); await page.waitForTimeout(600); await relire(page, k); }
+  for (const k of ['chantier', 'artisans', 'planning', 'dossier'] as const) { await tel.travaux(page, k); await page.waitForTimeout(600); await relire(page, k); }
+  for (const k of ['Une tâche', 'Un devis', 'Une dépense', 'Une mesure', 'Un point à reprendre']) { await tel.ajouter(page, k); await relire(page, k); await tel.fermer(page); }
   await page.close();
 });
 

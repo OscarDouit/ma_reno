@@ -1,6 +1,6 @@
 import { devices } from '@playwright/test';
 import { test, expect, COMPTES, type BaseSimulee } from './base-simulee';
-import { vers } from './outils';
+import { tel, vers } from './outils';
 
 // Une tâche peut avoir un « Déjà payé » noté sans détail : ajouter un paiement ne doit pas effacer ce montant.
 // t-peint : 1 200 € prévus, 400 € déjà payés, aucun paiement détaillé.
@@ -38,8 +38,7 @@ for (const compte of ['proprietaire', 'artisan'] as const)
     await prevoir(base);
     const page = await (await base.contexte(browser, compte, TEL)).newPage();
     await page.goto(base.url);
-    await page.click('#ptabs [data-ptab=depenses]');
-    await page.locator('[data-pgo=pexp]').first().click();
+    await tel.ajouter(page, 'Une dépense');
     const f = page.locator('[data-pexpform]');
     await f.locator('[data-pexpt=t-peint]').click();
     await f.locator('[name=m]').fill('50');

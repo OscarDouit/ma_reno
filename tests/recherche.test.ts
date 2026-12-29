@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { C, S } from '../src/app/state';
-import { chercher, deArtisan, fiches, mots, ranger, trouves } from '../src/app/recherche-moteur';
+import { chercher, deArtisan, fiches, mots, ranger } from '../src/app/recherche-moteur';
 import { lire, morceaux } from '../src/app/adresse';
 
 // Chercher dans la maison (audit passe 5, NO15 et NT19)
@@ -31,7 +31,8 @@ describe('recherche dans la maison', () => {
   });
   it('dit pourquoi une tâche répond quand son nom ne le montre pas', () => {
     expect(chercher('cuisine', fiches()).find((x) => x.f.c === 'tache:t1')!.s).toMatch(/^Pièces : Cuisine · À faire/);
-    expect(chercher('bains design', fiches())[0].s).toMatch(/^Devis : Bains Design · /);
+    expect(chercher('bains design', fiches()).find((x) => x.f.c === 'tache:t1')!.x).toBe('Devis : Bains Design');
+    expect(chercher('peinture', fiches()).find((x) => x.f.c === 'tache:t1')!.x).toBeFalsy();
   });
   it('trouve une dépense par son montant, son mois ou sa tâche', () => {
     for (const q of ['1050', '1 050', '1050,50', 'acompte décembre', 'acompte peinture']) expect(chercher(q, fiches()).map((x) => x.f.c), q).toContain('depense:t1/p1');
@@ -39,8 +40,20 @@ describe('recherche dans la maison', () => {
   it('range par sorte, celle du meilleur résultat en premier', () => {
     expect(ranger(chercher('cuisine', fiches())).map((x) => x.g).slice(0, 2)).toEqual(['piece', 'tache']); expect(ranger(chercher('budget', fiches()))[0].g).toBe('ecran');
   });
+  it('dit où mène chaque ligne', () => { for (const tel of [false, true]) { App.phone = tel; for (const f of fiches()) { expect(f.p, f.n).toBeTruthy(); expect(f.i, f.n).toBeTruthy(); } } });
+  it('« chantier » mène à Travaux, avant les paiements « à mi-chantier »', () => {
+    Data.tasks.t1.pay.push({ id: 'p2', n: 'Paiement à mi-chantier', m: 900 });
+    for (const tel of [false, true]) { App.phone = tel; expect(premier('chantier')).toBe('Travaux'); expect(noms('chantier')).toContain('Paiement à mi-chantier'); }
+  });
+  it('« toit » mène au toit, en 3D au téléphone', () => {
+    expect(chercher('toit', fiches())[0].f).toMatchObject({ n: 'Toit', h: '#plan/toiture' });
+    App.phone = true; expect(chercher('toit', fiches())[0].f).toMatchObject({ n: 'Toit', p: 'Maison en 3D' });
+  });
+  it('trouve les niveaux, les cotes, la 3D et les gestes', () => {
+    expect(premier('étage')).toBe('Étage'); expect(noms('cotes')).toContain('Voir les cotes'); expect(premier('3d')).toBe('Maison en 3D'); expect(premier('fenêtre')).toBe('Poser une fenêtre'); expect(premier('façade')).toBe('Façades');
+  });
   it('un artisan mène à ses tâches et dépenses ; « à choisir » n\'en est pas un', () => {
-    expect(fiches().filter((f) => f.g === 'artisan').map((f) => f.n)).toEqual(['Élec Moreau']);
+    expect(fiches().filter((f) => f.g === 'artisan').map((f) => f.n).sort()).toEqual(['Bains Design', 'Élec Moreau']); // celui qui n'a fait qu'un devis compte aussi
     expect(deArtisan('Élec Moreau', fiches()).map((x) => x.f.c).sort()).toEqual(['depense:t1/p1', 'tache:t1', 'tache:t2']);
   });
   it('l\'artisan ne trouve ni montant, ni devis, ni paiement d\'une tâche qui ne lui est pas confiée', () => {
@@ -55,8 +68,4 @@ describe('recherche dans la maison', () => {
     for (const tel of [false, true]) { App.phone = tel; for (const f of fiches().filter((x) => x.h)) { const p = lire(morceaux(f.h!)!); expect(p.manque, f.h).toBeUndefined(); expect(p.v.k, f.h).not.toBe('pbig'); } }
   });
   it('au téléphone, pas de pièce absente du plan affiché', () => { App.phone = true; expect(fiches().map((f) => f.n)).not.toContain('Chambre 12'); });
-  it('montre les lettres trouvées, accents compris', () => {
-    const vu = (t: string, q: string) => trouves(t, q).map(([a, b]) => t.slice(a, b));
-    expect(vu('Électricité étage', 'elec eta')).toEqual(['Élec', 'éta']); expect(vu('Mise en œuvre', 'oeuvre')).toEqual(['œuvre']); expect(vu('Cuisine', 'zzz')).toEqual([]);
-  });
 });

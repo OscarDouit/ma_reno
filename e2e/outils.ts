@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /** Erreurs console et exceptions de la page, collectées pendant le test. */
 export function erreurs(page: Page, tag = '') {
@@ -14,7 +14,7 @@ export const cloisonPx = (page: Page) => page.evaluate(() => .07 * document.quer
 /** Ouvre la maison d'exemple et attend qu'elle soit prête. */
 export async function exemple(page: Page) {
   await page.goto('/?m=exemple');
-  await page.locator('#ptabs [data-ptab=chantier]:visible, header nav [data-onglet=maison]:visible').first().waitFor();
+  await page.locator('#ptabs [data-ptab=travaux]:visible, header nav [data-onglet=maison]:visible').first().waitFor();
   await page.waitForTimeout(2500);
 }
 
@@ -66,3 +66,29 @@ export async function versSansViser(page: Page, vue: string) {
   await page.evaluate((o) => { const b = document.querySelector<HTMLElement>(`header nav [data-onglet=${o}]`)!; if (b.getAttribute('aria-current') !== 'true') b.click(); }, ONGLET[vue]);
   if (vue !== 'budget') { await page.locator(`.sous [data-go=${vue}]`).first().waitFor({ state: 'attached' }); await page.locator(`.sous [data-go=${vue}]`).first().evaluate((b) => (b as HTMLElement).click()); }
 }
+
+/** Téléphone : trois onglets (maison, travaux, budget), un bouton +, et des fiches qui montent du bas. */
+export const tel = {
+  /** Change d'onglet ; une fiche ouverte se ferme d'abord, comme avec le doigt : rien n'est actif dessous. */
+  async onglet(page: Page, t: 'maison' | 'travaux' | 'budget') {
+    await tel.fermer(page);
+    await page.locator(`#ptabs [data-ptab=${t}]`).click();
+    await expect(page.locator(`#ptabs [data-ptab=${t}]`)).toHaveAttribute('aria-current', 'true');
+  },
+  /** Vue de Travaux : chantier (Tâches), artisans, planning (Calendrier), dossier (Autorisations). */
+  async travaux(page: Page, v: 'chantier' | 'artisans' | 'planning' | 'dossier' = 'chantier') {
+    await tel.onglet(page, 'travaux');
+    await page.locator(`.pvues [data-pgo=${v}]`).click();
+  },
+  async fermer(page: Page) {
+    const x = page.locator('.pfeu .pfx');
+    if (await x.count()) { await x.click(); await expect(page.locator('.pfeu')).toHaveCount(0); }
+  },
+  /** Bouton +, puis une ligne de la liste. */
+  async ajouter(page: Page, nom: string) {
+    await page.locator('#pajout').click();
+    await page.locator('.pajouts button', { hasText: nom }).click();
+  },
+  fiche: (page: Page) => page.locator('.pfeu h2, .pcard h2'),
+  page: (page: Page) => page.locator('#sc h2.pt'),
+};

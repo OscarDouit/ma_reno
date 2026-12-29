@@ -1,6 +1,6 @@
 import { devices, type Page } from '@playwright/test';
 import { test, expect, CONTENU, MAISON, type BaseSimulee, type Compte } from './base-simulee';
-import { vers } from './outils';
+import { tel as telephone, vers } from './outils';
 
 // Lot 1A des correctifs de la passe 4 : Q3, Q2, Q9, Q4. Rien de ce qui est saisi ne se perd.
 
@@ -48,15 +48,14 @@ const tel = async (base: BaseSimulee, browser: any, compte: Compte) => {
   return page;
 };
 const noterDepense = async (page: Page, m: string, n: string) => {
-  await page.click('#ptabs [data-ptab=depenses]');
-  await page.locator('[data-pgo=pexp]').first().click();
+  await telephone.ajouter(page, 'Une dépense');
   const f = page.locator('[data-pexpform]');
   await f.locator('[data-pexpt=t-elec]').click();
   await f.locator('[name=m]').fill(m);
   await f.locator('[name=n]').fill(n);
   await f.locator('[type=submit]').click();
   // la fiche quitte l'historique (retour.ts) : recharger pendant ce retour en arrière annulerait le rechargement
-  await page.waitForFunction(() => history.state?.tel?.v?.k === 'pdep');
+  await page.waitForFunction(() => history.state?.tel?.v?.k !== 'pexp');
 };
 const depense = async (base: BaseSimulee, n: string) => (await base.doc('tasks', 't-elec'))!.pay.find((p: any) => p.n === n)?.m;
 
@@ -70,14 +69,14 @@ for (const compte of ['proprietaire', 'artisan'] as const)
     await expect(etat(page)).toHaveAttribute('data-st', 'offline');
     await expect(etat(page)).toContainText('1 en attente');
     await page.reload();
-    await page.click('#ptabs [data-ptab=depenses]');
+    await telephone.onglet(page, 'budget'); await page.click('[data-pdepv]');
     await expect(page.locator('main')).toContainText('Vis et chevilles', { timeout: 30_000 });
     expect(await depense(base, 'Vis et chevilles')).toBeUndefined();
     await base.retablir();
     await expect.poll(() => depense(base, 'Vis et chevilles'), { timeout: 30_000 }).toBe(37.5);
     await expect(etat(page)).toHaveAttribute('data-st', 'ok');
     await page.reload();
-    await page.click('#ptabs [data-ptab=depenses]');
+    await telephone.onglet(page, 'budget'); await page.click('[data-pdepv]');
     await expect(page.locator('main')).toContainText('Vis et chevilles');
   });
 
@@ -139,7 +138,7 @@ for (const jeton of ['valable', 'expiré'] as const)
     if (jeton === 'expiré') await page.evaluate(() => { const k = 'sb-base-auth-token', s = JSON.parse(localStorage.getItem(k)!); s.expires_at = 1; localStorage.setItem(k, JSON.stringify(s)); });
     const t0 = Date.now();
     await page.reload({ waitUntil: 'commit' });
-    await page.locator('#ptabs [data-ptab=taches]').click();
+    await page.locator('#ptabs [data-ptab=travaux]').click();
     await expect(page.locator('main')).toContainText('Électricité du séjour', { timeout: 30_000 });
     const ms = Date.now() - t0;
     console.log(`Q9, jeton ${jeton} : ${ms} ms`);
@@ -153,7 +152,7 @@ for (const jeton of ['valable', 'expiré'] as const)
     await base.retablir();
     await expect.poll(() => depense(base, 'Rail'), { timeout: 40_000 }).toBe(15);
     await expect(etat(page)).toHaveAttribute('data-st', 'ok', { timeout: 40_000 });
-    await page.click('#ptabs [data-ptab=taches]');
+    await telephone.onglet(page, 'travaux');
     await page.getByRole('button', { name: /^Toutes/ }).click(); // l'artisan voit d'abord les siennes (audit passe 5, NT4)
     await expect(page.locator('main')).toContainText('Peinture blanche');
   });

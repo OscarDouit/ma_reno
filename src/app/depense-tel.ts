@@ -1,13 +1,14 @@
 // @ts-nocheck
-/* Téléphone : fiche d'une dépense ou d'un paiement prévu, et sa correction (audit passe 5, NT6). Chargée à part par phone.ts. */
+/* Téléphone : fiche d'une dépense ou d'un paiement prévu, et sa correction (audit passe 5, NT6). */
 import { $, C, S, esc, fd, pd, ymd } from './state';
 import { TODAY } from './ref';
 import { put, toast } from './save';
-import { dropFiles, savePay, sync } from './pay';
+import { canPay, dropFiles, savePay, sync } from './pay';
 import { dOu } from './retour';
 import { fr } from './typo';
 import { V } from './vars';
-import { exact, fil, lotDot, montant, paiement, ranger, ticketName, upload } from './phone';
+import { upload } from './phone';
+import { exact, feuille, fichier, ligneTache, montant, paiement, ranger, ticketName } from './tel';
 
 const jourLong = (s) => fd(pd(s), { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ');
 // Correction en cours : seulement les champs touchés, pour ne pas effacer ce qu'un autre change en même temps.
@@ -21,11 +22,10 @@ export function corrBack() {
 export function vPay(t, x) {
   const auj = ymd(TODAY), retard = !x.p && x.d && x.d < auj, F = x.f || [], jour = x.p ? x.pd : x.d, nom = x.p ? 'cette dépense' : 'ce paiement';
   const img = F.filter((f) => /^image\//.test(f.t)), doc = F.filter((f) => !img.includes(f));
-  return `${fil(x.p ? 'Dépense' : 'Paiement', 'pdep')}
-  <p class="kick">${x.p ? (x.pd ? 'Payé le ' + jourLong(x.pd) : 'Payé, sans date') : x.d ? `Prévu le ${jourLong(x.d)}${retard ? ' · <b class="pretard">en retard</b>' : ''}` : 'À payer, sans date'}</p><h2>${esc(x.n || (x.p ? 'Dépense' : 'Paiement'))}</h2>
+  return feuille(x.n || (x.p ? 'Dépense' : 'Paiement'), x.p ? (x.pd ? 'Payé le ' + jourLong(x.pd) : 'Payé, sans date') : x.d ? `${retard ? 'En retard, prévu' : 'Prévu'} le ${jourLong(x.d)}` : 'À payer, sans date', `
   <p class="pmont">${exact(+x.m || 0)}</p>
-  ${x.p || S.ro && !S.art ? '' : `<button class="b p w pbigbtn" data-ppaid="${esc(t.id)}|${esc(x.id)}">Marquer payé</button>`}
-  <button class="pli" data-pgo="ptask" data-id="${esc(t.id)}"><b>${lotDot(t)}${esc(t.t || 'Tâche')}</b><small>Voir la tâche${t.a ? ' · ' + esc(t.a) : ''}</small></button>
+  ${x.p || !canPay() ? '' : `<button class="b p w pbigbtn" data-ppaid="${esc(t.id)}|${esc(x.id)}">Marquer payé</button>`}
+  <h3>Pour cette tâche</h3><div class="pnu" role="list">${ligneTache(t, t.a ? esc(t.a) : '')}</div>
   <h3>Ticket ou facture</h3>${F.length ? `<div class="ptick">${img.length ? `<div class="ppics">${img.map((f, i) => `<button class="ppic" data-pjopen="${esc(f.id)}" aria-label="Ouvrir le ticket${img.length > 1 ? ' ' + (i + 1) : ''}"><img alt="" data-blob="${esc(f.id)}"></button>`).join('')}</div>` : ''}${doc.map((f) => `<button class="pli" data-pjopen="${esc(f.id)}"><b>${esc(f.n || 'Document')}</b><small>Ouvrir le document</small></button>`).join('')}</div>` : '<p class="note">Aucun ticket joint.</p>'}
   ${S.art && x.p ? '<p class="note">Seul le propriétaire peut corriger une dépense déjà notée.</p>' : ''}
   ${S.ro ? '' : `<details class="add pcorr"${corr ? ' open' : ''}><summary>Corriger ${nom}</summary>
@@ -33,11 +33,11 @@ export function vPay(t, x) {
     <label>Montant<input class="f pamount" name="m" inputmode="decimal" autocomplete="off" required value="${esc(corr?.m ?? String(Math.round(x.m * 100) % 100 ? (+x.m).toFixed(2) : +x.m || 0).replace('.', ','))}"></label>
     <label>Note<input class="f" name="n" maxlength="80" value="${esc(corr?.n ?? (x.n || ''))}"></label>
     <label>${x.p ? 'Payé le' : 'Prévu le'}<input class="f" name="d" type="date" value="${esc(corr?.d ?? (jour || ''))}"></label>
-    <label class="pfile"><span aria-hidden="true">📷</span><span><b>${F.length ? 'Ajouter un autre ticket' : 'Photo du ticket'}</b><small>Facultatif</small></span><input type="file" name="f" accept="image/*,application/pdf" hidden></label>
+    ${fichier(F.length ? 'Ajouter un autre ticket' : 'Photo du ticket', 'accept="image/*,application/pdf"')}
     <p class="gmsg" role="alert" hidden></p>
     <button class="b p w pbigbtn" type="submit">Enregistrer</button>
     <button class="glink" type="button" data-ppdel>Supprimer ${nom}</button>
-   </form></details>`}`;
+   </form></details>`}`, !!retard);
 }
 export async function corriger(f) {
   const { id, m: pid } = S.v, d = { ...corr }, msg = f.querySelector('.gmsg');
@@ -58,12 +58,12 @@ export async function corriger(f) {
   document.activeElement?.blur?.();
   V.added = f.querySelector('[type=submit]'); // le panneau redessiné referme « Corriger » et oublie la saisie (panels.ts)
   if (Object.keys(d).length) savePay({ ...t, pay: t.pay.map((y) => (y.id === pid ? n : y)) }, `${x.p ? 'Dépense corrigée' : 'Paiement corrigé'} · ${exact(+n.m || 0)}`);
-  import('./panels').then((p) => { p.sheet(); $('#sheet').scrollTop = 0; });
+  import('./panels').then((p) => { p.sheet(); document.querySelector('.pfeu').scrollTop = 0; });
 }
 export function supprimer() {
   const { id, m: pid } = S.v, t = C.tasks[id], x = paiement(S.v);
   if (S.ro || !x || ((x.f || []).length && !confirm(fr(`Supprimer ${x.p ? 'cette dépense' : 'ce paiement'} et son ticket ?`)))) return;
-  ranger(dOu()?.k === 'ptask' ? { k: 'ptask', id } : { k: 'pdep' }, x.p ? 'Dépense supprimée' : 'Paiement supprimé', () => put('tasks', sync({ ...t, pay: t.pay.filter((y) => y.id !== pid) })));
+  ranger(dOu()?.k === 'ptask' ? { k: 'ptask', id } : { k: S.fond?.k || 'budget' }, x.p ? 'Dépense supprimée' : 'Paiement supprimé', () => put('tasks', sync({ ...t, pay: t.pay.filter((y) => y.id !== pid) })));
   dropFiles(x.f);
 }
 /** Champ touché dans « Corriger ». */

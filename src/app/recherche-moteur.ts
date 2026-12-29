@@ -6,16 +6,18 @@ import { C, S, eur, fd, levels, lvlName, pd, roomIn, tasks, ymd } from './state'
 import { LOTS, TODAY, TYPES } from './ref';
 import { roT, voit } from './droits';
 import { stateTxt } from './etat';
-import { versAdresse } from './adresse';
+import { lire, versAdresse } from './adresse';
+import { aChoisir, artisansDe, idArtisan } from './artisans';
 import { ecran } from './noms-ecrans';
 import { pl } from './typo';
 
 const App = S as any;
 export type Groupe = 'piece' | 'tache' | 'ecran' | 'action' | 'artisan' | 'depense';
 export const GROUPES: Record<Groupe, string> = { piece: 'Pièces', tache: 'Tâches', ecran: 'Écrans', action: 'Actions', artisan: 'Artisans', depense: 'Dépenses' };
-/** c : clé stable, pour les derniers ouverts · n : nom · s : précision affichée · m : autres mots cherchés, avec le nom sous
-    lequel les montrer quand ce sont eux qui répondent (vide : jamais montrés) · h : adresse · fais : action · a : artisan · r : rang. */
-export type Fiche = { c: string; g: Groupe; n: string; s?: string; m?: [string, string][]; h?: string; fais?: string; a?: string; r?: number };
+/** c : clé stable, pour les derniers ouverts · n : nom · p : où cela se trouve, écrit à droite · i : dessin · s : précision cherchée,
+    écrite sous le nom d'une dépense · m : autres mots cherchés, avec le nom sous lequel les montrer quand ce sont eux qui répondent
+    (vide : jamais montrés) · h : adresse · fais : action · a : artisan · r : rang. */
+export type Fiche = { c: string; g: Groupe; n: string; p: string; i: string; s?: string; m?: [string, string][]; h?: string; fais?: string; a?: string; r?: number };
 
 // ------------------------------------------------------------------ fiches de la maison
 const points = (...x: (string | false | undefined)[]) => x.filter(Boolean).join(' · ');
@@ -27,8 +29,9 @@ const mois = (d: string) => fd(pd(d), { month: 'long', year: 'numeric' } as any)
 
 function pieces(): Fiche[] {
   const L = (levels() as any[]).map((l) => l.id);
-  return (Object.values(C.rooms) as any[]).filter((r) => L.includes(r.lvl) && (!App.phone || roomIn(r))).map((r) => ({
-    c: 'piece:' + r.id, g: 'piece', n: r.n || 'Pièce', s: lvlName(r.lvl), m: [['', 'pièce ' + ((TYPES as any)[r.type] || TYPES.autre).n]],
+  const R = (Object.values(C.rooms) as any[]).filter((r) => L.includes(r.lvl) && (!App.phone || roomIn(r)));
+  return R.map((r) => ({
+    c: 'piece:' + r.id, g: 'piece', n: r.n || 'Pièce', i: 'piece', p: R.some((x) => x !== r && x.n === r.n) ? 'Pièce, ' + lvlName(r.lvl) : 'Pièce', s: lvlName(r.lvl), m: [['', 'pièce ' + ((TYPES as any)[r.type] || TYPES.autre).n]],
     h: versAdresse('plan', r.lvl, r.id), r: L.indexOf(r.lvl),
   }));
 }
@@ -38,18 +41,23 @@ function taches(): Fiche[] {
     // les devis portent un montant : seulement pour qui voit ceux de la tâche
     const D = voit(t) ? (t.dv || []).map((d: any) => d.a).filter((a: string) => a && a !== t.a) : [];
     return {
-      c: 'tache:' + t.id, g: 'tache', n: t.t || 'Tâche', s: points(stateTxt(t), t.a, lot),
+      c: 'tache:' + t.id, g: 'tache', n: t.t || 'Tâche', i: 'outils', p: 'Tâche', s: points(stateTxt(t), t.a, lot),
       m: [['Pièces', P.join(', ')], ['Devis', D.join(', ')], ['', 'tâche ' + (t.rep ? 'à reprendre' : '')]],
       h: versAdresse('planning', 'tache', t.id), r: !t.d ? 1e15 : t.st === 'done' ? 2e15 - pd(t.d) : pd(t.d),
     };
   });
 }
+/** Un artisan ouvre sa fiche là où elle existe, sinon la liste de ses tâches. L'artisan qui consulte n'a pas la liste des autres,
+    et ne lit pas leurs noms dans les devis. */
 function artisans(): Fiche[] {
-  const N = [...new Set((tasks() as any[]).map((t) => (t.a || '').trim()).filter((a) => a && !/^à choisir$/i.test(a)))];
-  return N.map((a) => {
-    const T = tachesDe(a);
-    return { c: 'artisan:' + a, g: 'artisan', n: a, s: T.length > 1 ? pl(T.length, 'tâche') : T[0].t, m: [['', 'artisan entreprise']], ...(T.length > 1 ? { a } : { h: versAdresse('planning', 'tache', T[0].id) }) };
-  });
+  const fiche = !App.art && lire(['artisans', '-']).v.k === 'artisan';
+  const N: { id: string; n: string; lots: string[] }[] = App.art ? [...new Set((tasks() as any[]).map((t) => (t.a || '').trim()).filter((a) => a && !aChoisir(a)))].map((n) => ({ id: idArtisan(n), n, lots: [] })) : artisansDe();
+  return N.map(({ id, n, lots }): Fiche => {
+    const T = tachesDe(n), m = lots.filter((l) => l !== 'autre').map((l) => (LOTS as any)[l].n).join(', ');
+    const V = T.length ? T : (tasks() as any[]).filter((t) => (t.dv || []).some((d: any) => (d.a || '').trim() === n));
+    return { c: 'artisan:' + id, g: 'artisan', n, i: 'personne', p: m ? 'Artisan, ' + m.toLowerCase() : 'Artisan', s: V.length ? pl(V.length, 'tâche') : '', m: [['', 'artisan entreprise ' + m]],
+      ...(fiche ? { h: versAdresse('artisans', id) } : V.length === 1 ? { h: versAdresse('planning', 'tache', V[0].id) } : { a: n }) };
+  }).filter((f) => f.h || tachesDe(f.a!).length);
 }
 /** Dépenses notées et paiements prévus, parmi les montants que cette personne peut voir. */
 function depenses(): Fiche[] {
@@ -57,7 +65,7 @@ function depenses(): Fiche[] {
   return (tasks() as any[]).filter(voit).flatMap((t) => (t.pay || []).map((x: any): Fiche => {
     const m = +x.m || 0, d = x.p ? x.pd : x.d, tard = !x.p && x.d && x.d < td;
     return {
-      c: `depense:${t.id}/${x.id}`, g: 'depense', n: x.n || (x.p ? 'Dépense' : 'Paiement'),
+      c: `depense:${t.id}/${x.id}`, g: 'depense', n: x.n || (x.p ? 'Dépense' : 'Paiement'), i: 'euro', p: x.p ? 'Dépense' : 'Paiement',
       s: points(eur(m), t.t, (x.p ? 'payé' : tard ? 'en retard, prévu' : 'prévu') + (d ? ' le ' + jour(d) : '')),
       m: [['Artisan', t.a || ''], ['', `${x.p ? 'dépense' : 'paiement'} ${Math.round(m)} ${m.toFixed(2)} ${d ? mois(d) : ''}`]],
       h: versAdresse('depenses', t.id, x.id), r: d ? -pd(d) : 0,
@@ -66,59 +74,75 @@ function depenses(): Fiche[] {
 }
 function ecrans(): Fiche[] {
   const L = levels() as any[], tel = !!App.phone, R = Object.keys(C.rooms).length > 0, niv = L.some((l) => l.id === App.lvl) ? App.lvl : L[0]?.id;
-  const e = (h: string, n: string, mots = '', s = ''): Fiche => ({ c: 'ecran:' + h, g: 'ecran', n, s, m: [['', mots]], h });
+  const e = (h: string, n: string, p: string, i: string, mots = ''): Fiche => ({ c: 'ecran:' + h, g: 'ecran', n, p, i, m: [['', mots]], h });
   const nom = (k: string) => ecran({ k }, 'plan');
-  const plan = points('Sur le plan', L.length > 1 && lvlName(niv));
-  const calques = !L.length ? [] : [
-    e(versAdresse('plan', niv, 'electricite'), 'Électricité', 'prises lumières interrupteurs tableau électrique circuits', plan),
-    e(versAdresse('plan', niv, 'plomberie'), 'Plomberie', 'tuyaux eau évacuations sanitaires', plan),
-  ];
-  const E = tel ? [
-    e('#chantier', nom('chantier'), 'accueil aujourd\'hui retard'), e('#plan', 'Plan', 'niveaux'), ...calques,
-    e('#planning', nom('ptasks'), 'planning travaux dates'), e('#depenses', App.art ? 'Vos montants' : nom('pdep'), 'dépenses argent payé paiements'),
-    ...(App.art ? [] : [e('#budget', nom('pbud'), 'argent enveloppe corps de métier')]),
-    ...(R ? [e('#maison', 'Maison 3D', 'trois dimensions visite')] : []),
-    e('#dossier', nom('dossier'), 'mairie dossier permis déclaration préalable cerfa urbanisme travaux'), e('#lexique', nom('gloss'), 'glossaire lexique définitions'), e('#plus', nom('pplus'), 'réglages compte thème'),
-  ] : [
-    ...(tasks().length ? [e('#chantier', nom('chantier'), 'chantier travaux accueil tableau de bord avancement retard')] : []),
-    e('#plan', 'Plan', 'dessiner pièces'), ...calques, ...(R ? [e('#maison', 'Maison 3D', 'trois dimensions')] : []),
-    e('#planning', nom('planning'), 'planning tâches travaux dates'), e('#budget', App.art ? 'Vos montants' : nom('budget'), 'budget dépenses argent payé paiements enveloppe aides devis'),
-    e('#dossier', nom('dossier'), 'mairie dossier permis déclaration préalable cerfa urbanisme travaux'),
-    ...(L.length > 1 ? L.map((l) => e(versAdresse('plan', l.id), l.n || 'Niveau', 'niveau étage', 'Niveau du plan')) : []),
-    ...(R ? [e('#maison/visite', 'Visiter la maison', '3D à hauteur d\'yeux marcher')] : []),
-    ...(L.length ? [e('#plan/toiture', 'Toiture', 'toit pente combles fenêtre de toit', 'Sur le plan')] : []),
-    e('#planning/poses', nom('board'), 'portes fenêtres murs étapes'), ...(App.art ? [] : [e('#budget/quantites', nom('qty'), 'surfaces matériaux estimation prix')]),
-    e('#plan/pdf', nom('print'), 'imprimer télécharger exporter'), e('#plan/situation', nom('site'), 'adresse parcelle terrain'),
-    e('#plan/fiche', nom('fiche'), 'année énergie chauffage DPE'), e('#lexique', nom('gloss'), 'glossaire lexique définitions'),
+  const E = [
+    ...(L.length > 1 || tel ? [...L].reverse().map((l) => e(versAdresse('plan', l.id), l.n || 'Niveau', 'Maison, niveau', 'niveaux', 'niveau étage plan')) : []),
+    e('#plan', 'Plan', 'Maison', 'piece', 'dessiner pièces niveaux'),
+    ...(R ? [e('#maison', 'Maison en 3D', 'Maison', 'cube', 'trois dimensions voir' + (tel ? ' visite' : ''))] : []),
+    ...(L.length ? [
+      e(versAdresse('plan', niv, 'electricite'), 'Électricité', 'Maison', 'eclair', 'prises lumières interrupteurs tableau électrique circuits'),
+      e(versAdresse('plan', niv, 'plomberie'), 'Plomberie', 'Maison', 'goutte', 'tuyaux eau évier douche évacuations sanitaires'),
+    ] : []),
+    e('#chantier', 'Travaux', 'Toutes les tâches', 'coche', 'chantier tâches avancement retard accueil aujourd\'hui'),
+    ...(!App.art && lire(['artisans']).v.k === 'artisans' ? [e('#artisans', 'Artisans', 'Travaux', 'personne', 'devis chiffrage entreprise contact téléphone')] : []),
+    e('#planning', nom('planning'), 'Travaux', 'calendrier', 'planning agenda dates'),
+    e('#dossier', nom('dossier'), 'Travaux', 'pdf', 'mairie dossier permis déclaration préalable cerfa urbanisme'),
+    e('#budget', App.art ? 'Vos montants' : 'Paiements à faire', 'Budget', 'euro', 'budget payer dépenses argent payé facture' + (App.art ? '' : ' enveloppe aides')),
+    ...(tel ? [] : [
+      ...(R ? [e('#maison/visite', 'Visiter la maison', 'Maison, en 3D', 'cube', 'visite hauteur d\'yeux marcher')] : []),
+      ...(L.length ? [e('#plan/toiture', 'Toit', 'Maison', 'maison', 'toiture pente combles fenêtre de toit')] : []),
+      e('#planning/poses', nom('board'), 'Travaux', 'coche', 'portes fenêtres murs étapes'), ...(App.art ? [] : [e('#budget/quantites', nom('qty'), 'Budget', 'metre', 'surfaces matériaux estimation prix')]),
+      e('#plan/pdf', nom('print'), 'Partager ou imprimer', 'pdf', 'imprimer télécharger exporter'), e('#plan/situation', nom('site'), 'Travaux, autorisations', 'niveaux', 'adresse parcelle terrain cadastre'),
+      e('#plan/fiche', nom('fiche'), 'Renommer, surfaces, énergie', 'crayon', 'année énergie chauffage DPE nom'),
+    ]),
+    e('#lexique', 'Mots du bâtiment', '« ? » en haut à droite', 'aide', 'aide glossaire lexique définitions'),
   ];
   return E.map((x, r) => ({ ...x, r }));
 }
 /** Ce que l'on sait faire d'ici, selon le rôle. `mode` : maison en ligne, exemple ou appareil. */
-export type Contexte = { mode?: string; partage?: boolean; renommer?: boolean; theme?: string };
-function actions({ mode, partage, renommer, theme }: Contexte): Fiche[] {
-  const tel = !!App.phone, ro = !!App.ro, T = tasks().length > 0, ici = mode !== 'house' && mode !== 'sample';
-  const a = (fais: string, n: string, mots: string, h?: string): Fiche => ({ c: 'action:' + fais, g: 'action', n, m: [['', mots]], ...(h ? { h } : { fais }) });
+export type Contexte = { mode?: string; partage?: boolean; renommer?: boolean; theme?: string; maisons?: boolean };
+function actions({ mode, partage, renommer, theme, maisons }: Contexte): Fiche[] {
+  const tel = !!App.phone, ro = !!App.ro, T = tasks().length > 0, ici = mode !== 'house' && mode !== 'sample', L = levels().length > 0, R = Object.keys(C.rooms).length > 0;
+  const a = (fais: string, n: string, p: string, i: string, mots: string, h?: string): Fiche => ({ c: 'action:' + fais, g: 'action', n, p, i, m: [['', mots]], ...(h ? { h } : { fais }) });
   const A = [
-    !tel && !roT() && a('tache', 'Nouvelle tâche', 'ajouter créer travaux'),
-    !tel && !ro && levels().length > 0 && a('piece', 'Ajouter une pièce', 'nouvelle créer dessiner dimensions'),
-    tel && !ro && a('photo', 'Prendre une photo', 'appareil image'),
-    (!ro || App.art) && T && a('depense', 'Noter une dépense', 'nouvelle ajouter ticket facture achat payer', tel ? '#depenses/nouvelle' : undefined),
-    tel && !roT() && a('reprise', 'Noter un point à reprendre', 'défaut réserve malfaçon', '#chantier/reprise'),
-    mode === 'house' && a('compte', partage ? 'Partage et membres' : 'Membres et compte', 'inviter partager artisan compte déconnexion'),
-    mode === 'house' && !tel && a('telephone', 'Ouvrir sur mon téléphone', 'code QR viser appareil mobile'),
-    !tel && ici && a('compte', 'Compte et sauvegarde', 'connexion partager'),
-    !tel && renommer && a('renommer', 'Renommer la maison', 'nom changer'),
-    ici && a('copie', 'Télécharger une copie', 'sauvegarde fichier exporter'),
-    a('theme', theme === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre', 'affichage couleurs nuit jour'),
-    !tel && a('raccourcis', 'Raccourcis clavier et souris', 'touches aide'),
+    !tel && !ro && L && a('porte', 'Poser une porte', 'Maison', 'porte', 'ouverture ajouter'),
+    !tel && !ro && L && a('fenetre', 'Poser une fenêtre', 'Maison', 'fenetre', 'ouverture baie ajouter'),
+    !tel && !ro && L && a('tracer', 'Tracer une pièce', 'Maison', 'piece', 'dessiner'),
+    !tel && !ro && L && a('piece', 'Ajouter une pièce', 'Maison, par ses dimensions', 'piece', 'nouvelle créer dessiner'),
+    !tel && !ro && L && a('cote', 'Écrire une cote', 'Maison', 'metre', 'mesurer longueur distance dimension'),
+    tel && R && a('toit', 'Toit', 'Maison en 3D', 'maison', 'toiture couverture combles'),
+    !roT() && a('tache', 'Ajouter une tâche', tel ? 'Bouton +' : 'Travaux', 'outils', 'nouvelle créer travaux'),
+    tel && !ro && T && a('devis', 'Ajouter un devis', 'Bouton +', 'pdf', 'nouveau chiffrage prix'),
+    tel && !ro && a('artisan', 'Ajouter un artisan', 'Travaux, Artisans', 'personne', 'nouveau entreprise contact'),
+    tel && !ro && a('photo', 'Prendre une photo', 'Bouton +', 'image', 'appareil image'),
+    (!ro || App.art) && T && a('depense', 'Noter une dépense', tel ? 'Bouton +' : 'Budget', 'euro', 'nouvelle ajouter ticket facture achat payer', tel ? '#depenses/nouvelle' : undefined),
+    tel && !ro && R && a('mesure', 'Prendre une mesure', 'Bouton +', 'metre', 'cote mètre dimension noter'),
+    tel && !roT() && a('reprise', 'Noter un point à reprendre', 'Bouton +', 'note', 'défaut réserve malfaçon', '#chantier/reprise'),
+    L && a('cotes', 'Voir les cotes', 'Maison', 'metre', 'dimensions mesures longueur afficher'),
+    !tel && !ro && L && a('murs', 'Épaisseur des murs', 'Maison', 'epaisseur', 'mur hauteur plafond niveau unité'),
+    !tel && R && a('facades', 'Façades', 'Maison', 'maison', 'enduit couleur extérieur'),
+    R && a('couleurs', 'Couleurs des pièces', 'Maison', 'oeil', 'afficher légende'),
+    ...(R && (!tel || document.querySelector('#pmbas [data-phase]')) ? [a('projet', 'Après travaux', 'Maison', 'marteau', 'projet démolir créer avenir'), a('existant', 'Avant travaux', 'Maison', 'marteau', 'existant aujourd\'hui actuel')] : []),
+    !tel && !ro && L && a('importer', 'Importer un plan', 'Maison', 'image', 'photo pdf décalquer plan de fond'),
+    a('partage', 'Partager ou imprimer', tel ? 'En haut' : 'En haut à droite', 'partage', 'exporter export pdf tableur excel csv agenda copie inviter'),
+    mode === 'house' && a('compte', partage ? 'Partage et membres' : 'Membres et compte', 'Partager ou imprimer', 'personne', 'inviter partager artisan déconnexion'),
+    mode === 'house' && !tel && a('telephone', 'Ouvrir sur mon téléphone', 'Partager ou imprimer', 'telephone', 'code QR viser appareil mobile'),
+    !tel && ici && a('compte', 'Compte et sauvegarde', 'Partager ou imprimer', 'personne', 'connexion partager'),
+    !tel && renommer && a('renommer', 'Renommer la maison', 'En haut à gauche', 'crayon', 'nom changer'),
+    maisons && a('maisons', 'Mes maisons', 'En haut à gauche', 'maison', 'changer accueil projet'),
+    ici && a('copie', 'Télécharger une copie', 'Partager ou imprimer', 'pdf', 'sauvegarde fichier exporter'),
+    a('theme', theme === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre', '« ? » en haut à droite', 'oeil', 'affichage nuit jour'),
+    !tel && a('raccourcis', 'Raccourcis clavier et souris', '« ? » en haut à droite', 'aide', 'touches'),
   ];
   return (A.filter(Boolean) as Fiche[]).map((x, r) => ({ ...x, r }));
 }
-export const fiches = (ctx: Contexte = {}): Fiche[] => [...pieces(), ...taches(), ...ecrans(), ...actions(ctx), ...artisans(), ...depenses()];
+export const fiches = (ctx: Contexte = {}): Fiche[] => [...actions(ctx), ...ecrans(), ...pieces(), ...taches(), ...artisans(), ...depenses()];
 /** Clé de l'écran affiché, pour les derniers ouverts. */
 export function cleDe(v: any, adresse: string): string {
   if (v.k === 'room' || v.k === 'proom') return 'piece:' + v.id;
   if (v.k === 'task' || v.k === 'ptask') return 'tache:' + v.id;
+  if (v.k === 'artisan') return 'artisan:' + v.id;
   if (v.k === 'ppay') return `depense:${v.id}/${v.m}`;
   return 'ecran:' + adresse;
 }
@@ -164,7 +188,8 @@ function noter(q: string, M: string[], fautes: boolean, dedans = true): number {
   for (const m of M) b = Math.max(b, m === q ? 10 : m.startsWith(q) ? 8 : dedans && q.length > 2 && !/^\d+$/.test(q) && m.includes(q) ? 4 : fautes && proche(q, m) ? 3 : 0);
   return b;
 }
-export type Trouve = { f: Fiche; note: number; s: string };
+/** x : ce qui a répondu sans se voir dans le nom. */
+export type Trouve = { f: Fiche; note: number; s: string; x?: string };
 /** Les fiches qui répondent à tous les mots, les meilleures d'abord. `recents` : clés des derniers ouverts. */
 export function chercher(q: string, F: Fiche[], recents: string[] = []): Trouve[] {
   const Q = mots(q); if (!Q.length) return [];
@@ -183,10 +208,12 @@ export function chercher(q: string, F: Fiche[], recents: string[] = []): Trouve[
     note /= Q.length;
     if (aplatir(f.n).t.startsWith(debut)) note += 4;
     if (recents.includes(f.c)) note += 2;
-    return [{ f, note, s: points(plus, f.s) }];
+    return [{ f, note, s: points(plus, f.s), x: plus }];
   });
   let L = passe(false); if (!L.length) L = passe(true);
-  return L.sort((a, b) => b.note - a.note || (a.f.r ?? 0) - (b.f.r ?? 0) || a.f.n.localeCompare(b.f.n, 'fr', { numeric: true }));
+  // une dépense porte souvent le nom de sa tâche ou de son échéance : elle passe après le reste, sauf si l'on cherche un nombre
+  const apres = (x: Trouve) => +(x.f.g === 'depense' && !/\d/.test(q));
+  return L.sort((a, b) => apres(a) - apres(b) || b.note - a.note || (a.f.r ?? 0) - (b.f.r ?? 0) || a.f.n.localeCompare(b.f.n, 'fr', { numeric: true }));
 }
 /** Résultats rangés par sorte, celle du meilleur résultat en premier. */
 export function ranger(L: Trouve[]): { g: Groupe; L: Trouve[] }[] {
@@ -197,13 +224,3 @@ export const deArtisan = (a: string, F: Fiche[]): Trouve[] => {
   const T = new Set(tachesDe(a).map((t) => t.id));
   return F.filter((f) => (f.g === 'tache' && T.has(f.c.slice(6))) || (f.g === 'depense' && T.has(f.c.slice(8).split('/')[0]))).map((f) => ({ f, note: f.g === 'tache' ? 2 : 1, s: f.s || '' })).sort((x, y) => (x.f.r ?? 0) - (y.f.r ?? 0));
 };
-/** Morceaux du texte à mettre en valeur : [début, fin[. */
-export function trouves(t: string, q: string): [number, number][] {
-  const A = aplatir(t), R: [number, number][] = [];
-  for (const m of mots(q)) {
-    let i = -1; const re = new RegExp(`(^|[^a-z0-9])${m}`).exec(A.t);
-    if (re) i = re.index + re[1].length; else if (m.length > 2) i = A.t.indexOf(m);
-    if (i >= 0) R.push([A.place[i], A.place[i + m.length] ?? t.length]);
-  }
-  return R.sort((a, b) => a[0] - b[0]).reduce<[number, number][]>((o, x) => { const p = o.at(-1); if (p && x[0] <= p[1]) p[1] = Math.max(p[1], x[1]); else o.push(x); return o; }, []);
-}

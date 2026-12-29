@@ -1,6 +1,6 @@
 import { devices, type Browser, type Page } from '@playwright/test';
 import { test, expect, COMPTES, type Compte } from './base-simulee';
-import { erreurs, exemple, vers, allume } from './outils';
+import { erreurs, exemple, vers, allume, tel as telephone } from './outils';
 
 // Audit de la navigation (passe 5), étape 2, lot 2A : une adresse par écran (NO4, NT7), les onglets du téléphone (NT11),
 // la hauteur de lecture (NO10) et la vue d'ensemble (NO14).
@@ -10,8 +10,9 @@ const onglet = vers;
 const adresse = (page: Page) => expect.poll(() => decodeURIComponent(new URL(page.url()).hash));
 const haut = (page: Page) => page.locator('#sheet').evaluate((e) => Math.round(e.scrollTop));
 const h2 = (page: Page, t: string | RegExp) => page.locator('#sc h2', { hasText: t }).first();
-const ptab = (page: Page, t: string) => page.locator(`#ptabs [data-ptab=${t}]`).tap();
-const titre = (page: Page) => page.locator('#sheet h2').first();
+const ptab = telephone.onglet;
+/** Téléphone : titre de la fiche ouverte, sinon de la page. */
+const titre = (page: Page) => page.locator('#sheet :is(.pfeu, .pcard) h2, #sheet:not(:has(.pfeu, .pcard)) h2').first();
 
 /** Maison de l'appareil, remplie avec l'exemple, rouverte sur le Plan. */
 async function maison(page: Page) {
@@ -140,7 +141,7 @@ test('NO4 : « Copier le lien » d\'une tâche, dans une maison en ligne seuleme
   await expect(page.locator('#e-t')).toBeVisible(); await expect(page.locator('[data-lient]')).toHaveCount(0);
 });
 
-for (const [hash, t, attendue] of [['#planning/tache/t-elec', 'Électricité du séjour', ''], ['#planning', 'Tâches', ''], ['#budget', 'Budget', ''], ['#depenses', 'Dépenses', ''], ['#depenses/nouvelle', 'Noter une dépense', ''], ['#lexique', 'Les mots du bâtiment', ''], ['#chantier/reprise', 'Un point à reprendre', ''], ['#plan/l1/r-cuisine', 'Cuisine', ''], ['#plan/pdf', 'Ceci se prépare sur un grand écran', ''], ['#planning/tache/t-partie', 'Tâches', '#planning']] as const)
+for (const [hash, t, attendue] of [['#planning/tache/t-elec', 'Électricité du séjour', ''], ['#planning', 'Calendrier', ''], ['#chantier', 'Aucune tâche en cours', ''], ['#artisans', /artisan/, ''], ['#dossier', 'Autorisations', ''], ['#budget', /encore libres|de trop|prévus/, ''], ['#depenses', /encore libres|de trop|prévus/, '#budget'], ['#plus', 'Aucune tâche en cours', '#chantier'], ['#depenses/nouvelle', 'Noter une dépense', ''], ['#lexique', 'Les mots du bâtiment', ''], ['#chantier/reprise', 'Un point à reprendre', ''], ['#plan/l1/r-cuisine', 'Cuisine', ''], ['#plan/pdf', 'Ceci se prépare sur un grand écran', ''], ['#planning/tache/t-partie', 'Aucune tâche en cours', '#chantier']] as [string, string | RegExp, string][])
   test(`NT7 : au téléphone, ${hash} ouvre « ${t} » et y reste au rechargement`, async ({ base, browser }) => {
     const { page, errs } = await enLigne(base, browser, 'proprietaire', hash, true);
     await expect(titre(page)).toHaveText(t); await adresse(page).toBe(attendue || hash);
@@ -150,18 +151,19 @@ for (const [hash, t, attendue] of [['#planning/tache/t-elec', 'Électricité du 
   });
 
 test('NT11 : six changements d\'onglet, deux gestes pour sortir', async ({ base, browser }) => {
-  const { page } = await enLigne(base, browser, 'proprietaire', '', true); await expect(titre(page)).toHaveText("Sur le chantier aujourd'hui");
+  const depart = 'Aucune tâche en cours', { page } = await enLigne(base, browser, 'proprietaire', '', true); await expect(titre(page)).toHaveText(depart);
   const long = await page.evaluate(() => history.length);
-  for (const t of ['plan', 'taches', 'depenses', 'plus', 'taches', 'depenses']) { await ptab(page, t); await expect(page.locator(`#ptabs [data-ptab=${t}]`)).toHaveAttribute('aria-current', 'true'); await page.waitForTimeout(100); }
+  await ptab(page, 'maison'); await page.waitForTimeout(100); await ptab(page, 'budget'); await page.waitForTimeout(100);
+  for (const v of ['artisans', 'planning', 'dossier', 'planning']) { if (v === 'artisans') { await ptab(page, 'travaux'); await page.waitForTimeout(100); } await page.locator(`.pvues [data-pgo=${v}]`).tap(); await expect(page.locator(`.pvues [data-pgo=${v}]`)).toHaveAttribute('aria-pressed', 'true'); await page.waitForTimeout(100); }
   expect(await page.evaluate(() => history.length)).toBe(long + 1);
-  await page.goBack(); await expect(titre(page)).toHaveText("Sur le chantier aujourd'hui");
-  // l'onglet de départ, touché : on y est revenu, le geste suivant sort
-  await ptab(page, 'taches'); await page.locator('.ptr .ptb').first().tap(); await expect(page.locator('.pseg')).toBeVisible();
-  await ptab(page, 'chantier'); await expect(titre(page)).toHaveText("Sur le chantier aujourd'hui"); await page.waitForTimeout(300);
+  await page.goBack(); await expect(titre(page)).toHaveText(depart);
+  // l'écran de départ, touché : on y est revenu, le geste suivant sort
+  await ptab(page, 'budget'); await page.locator('[data-pgo=ppay]').first().tap(); await expect(page.locator('.pmont')).toBeVisible();
+  await telephone.travaux(page); await expect(titre(page)).toHaveText(depart); await page.waitForTimeout(300);
   expect(await page.evaluate(() => history.state.tel.n)).toBe(0);
   // une fiche garde son entrée
-  await ptab(page, 'taches'); await page.locator('.ptr .ptb').first().tap(); await expect(page.locator('.pseg')).toBeVisible();
-  await page.goBack(); await expect(titre(page)).toHaveText('Tâches'); await page.goBack(); await expect(titre(page)).toHaveText("Sur le chantier aujourd'hui");
+  await ptab(page, 'budget'); await page.locator('[data-pgo=ppay]').first().tap(); await expect(page.locator('.pmont')).toBeVisible();
+  await page.goBack(); await expect(page.locator('.pfeu')).toHaveCount(0); await expect(page.locator('#ptabs [data-ptab=budget]')).toHaveAttribute('aria-current', 'true'); await page.goBack(); await expect(titre(page)).toHaveText(depart);
 });
 
 test('NO10 : lexique, quantités et onglets rendent la hauteur ; un second clic remonte en haut', async ({ page }) => {

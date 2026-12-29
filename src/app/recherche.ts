@@ -1,4 +1,5 @@
-/* Chercher dans toute la maison (audit passe 5, NO15 et NT19) : une fenêtre ouverte par la loupe de l'en-tête, ou Ctrl+K.
+/* Chercher dans toute la maison (audit passe 5, NO15 et NT19 ; refonte de l'interface, étape 5) : une fenêtre ouverte par la
+   loupe de l'en-tête, ou Ctrl+K ; au téléphone, une fiche qui monte du bas. Une seule liste, chaque ligne dit où elle mène.
    Chaque résultat est une adresse (adresse.ts) ; le classement est dans recherche-moteur.ts.
    Chargé à part, quand l'application est au repos (hmenu.ts) : ne pas l'importer ailleurs, le démarrage grossirait. */
 import { $, S, esc } from './state';
@@ -13,11 +14,20 @@ import { canRename, renameInline, setTheme, theme } from './hmenu';
 import { ouvrirRaccourcis } from './raccourcis';
 import { defileur } from './zoom';
 import { pl } from './typo';
-import { GROUPES, chercher, cleDe, deArtisan, fiches, ranger, trouves, type Fiche, type Trouve } from './recherche-moteur';
+import { chercher, cleDe, deArtisan, fiches, ranger, type Fiche, type Trouve } from './recherche-moteur';
 
 const App = S as any;
-/** Résultats montrés par sorte avant « Voir les autres ». */
-const PAR_SORTE = 5, RECENTS = 5;
+/** Lignes montrées avant « Voir les autres », et derniers ouverts parmi elles quand rien n'est écrit. */
+const LIGNES = () => (App.phone ? 6 : 7), RECENTS = 3;
+const IC: Record<string, string> = {
+  coche: 'M4 12.5 9.5 18 20 7', personne: 'M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M4.5 20.5a7.5 7.5 0 0 1 15 0', calendrier: 'M4 6h16v14H4ZM4 10h16M8 3.5V7M16 3.5V7', pdf: 'M6 3h8l4 4v14H6ZM14 3v4h4M9 12h6M9 16h6',
+  outils: 'M14.5 6a4 4 0 0 1 5-1l-2.7 2.7 1.5 1.5L21 6.5a4 4 0 0 1-5.5 5L8 19a2 2 0 0 1-3-3l7.5-7.5A4 4 0 0 1 14.5 6Z', image: 'M3 5h18v14H3ZM3 16l5-5 4 4 3-3 6 5M14.6 9a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0',
+  euro: 'M17 6.5a6 6 0 1 0 0 11M4 10.5h9M4 13.5h9', metre: 'M3 8h18v8H3ZM7 8v3M11 8v4M15 8v3M19 8v3', note: 'M5 4h14v12l-4 4H5ZM8 9h8M8 13h5', piece: 'M4 4h16v16H4ZM4 13h9M13 4v16', cube: 'M12 3 4 7.5v9l8 4.5 8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9',
+  niveaux: 'm12 3 9 4.5-9 4.5-9-4.5ZM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5', oeil: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12ZM9.2 12a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0-5.6 0', eclair: 'M13 2.5 5 13.5h6l-1 8 8-11h-6Z',
+  goutte: 'M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3Z', maison: 'M4 11 12 4l8 7M6 9.5V20h12V9.5M10 20v-6h4v6', porte: 'M5 21V3h11v18M2.5 21h19M12.5 12v1.5', fenetre: 'M4 4h16v16H4ZM12 4v16M4 12h16', epaisseur: 'M8 3v18M16 3v18M8 12h8M10 10l-2 2 2 2M14 10l2 2-2 2',
+  crayon: 'M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19Z', partage: 'M3.4 12a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0M15.4 6a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0M15.4 18a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0M8.3 10.8l7.4-3.6M8.3 13.2l7.4 3.6',
+  aide: 'M12 2.8a9.2 9.2 0 1 0 0 18.4a9.2 9.2 0 1 0 0-18.4M9.4 9.4a2.7 2.7 0 1 1 3.9 2.4c-.9.5-1.3 1-1.3 2M12 17v.01', marteau: 'M4 20 13 11M10 5l3-2 7 7-2 3ZM13 8l3 3', telephone: 'M7 2.5h10v19H7ZM11 18.5h2',
+};
 
 // ------------------------------------------------------------------ derniers ouverts : des identifiants, gardés sur l'appareil
 const place = () => (!mode || mode.kind === 'sample' ? '' : 'mareno.recents.' + (mode.kind === 'house' ? mode.house : (mode as any).id || 'local'));
@@ -49,28 +59,46 @@ async function aller(h: string): Promise<void> {
   if (['room', 'proom'].includes(p.v.k)) (await import('./plan')).Z.free = false; // la pièce choisie doit se voir
   if (App.phone) {
     if (App.walk) (await import('./trois')).WK.exitWalk(false);
+    App.fond = null; // une fiche s'ouvre sur l'écran où elle se range, pas sur celui que l'on quitte
     poser(p);
     const { renderAll } = await import('./panels'), dessiner = () => { renderAll(avant !== App.mode); auContenu(); };
     if (avant !== App.mode && App.mode === '3d') busy('Construction de la maison en 3D…', dessiner); else dessiner();
   } else { (await import('./retour-bureau')).ouvrir(p); if (!p.visite) auContenu(); }
   absent(p, h);
 }
-/** Même effet que le bouton de l'écran qui porte cet attribut. */
-function bouton(nom: string, valeur = ''): void {
-  const b = document.createElement('button'); b.hidden = true; b.setAttribute(nom, valeur);
+/** Même effet que le bouton de l'écran qui porte ces attributs. */
+function bouton(...A: [string, string?][]): void {
+  const b = document.createElement('button'); b.hidden = true; for (const [n, v] of A) b.setAttribute(n, v ?? '');
   $('#app').append(b); b.click(); b.remove();
 }
+const outil = async (t: string) => { await aller('#plan'); (await import('./tools')).prendreOutil(t); };
+/** Amène ce passage du panneau sous les yeux. */
+const montrer = (q: string) => { const e = document.querySelector(q); e?.scrollIntoView({ block: 'start' }); return !!e; };
 const sombre = () => (theme() ? theme() === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches);
 async function faire(k: string): Promise<void> {
-  if (k === 'photo') { bouton('data-pact', 'photo'); return; } // tout de suite : l'appareil photo ne s'ouvre que pendant l'appui
-  if (k === 'tache') { bouton('data-new'); return; }
+  if (k === 'photo') { bouton(['data-pact', 'photo']); return; } // tout de suite : l'appareil photo ne s'ouvre que pendant l'appui
+  if (App.phone && ['tache', 'devis', 'artisan'].includes(k)) { App.fond = null; bouton(['data-pgo', 'pform'], ['data-id', k]); return; }
+  if (k === 'mesure') { bouton(['data-pgo', 'pmes']); return; }
+  if (k === 'tache') { bouton(['data-new']); return; }
+  if (k === 'partage') { $('#hmenu').click(); return; }
+  if (k === 'maisons') { $('#homeb').click(); return; }
+  if (k === 'porte') return outil('door');
+  if (k === 'fenetre') return outil('win');
+  if (k === 'tracer') return outil('draw');
+  if (k === 'cote') return outil('cote');
+  if (k === 'murs') { await aller('#plan'); bouton(['data-nivset']); return; }
+  if (k === 'importer') { await aller('#plan'); (await import('./calque')).openCalque(); return; }
+  if (k === 'facades') { for (const h of ['#plan/fiche', '#plan']) { await aller(h); if (montrer('#sc .facb')) return; } return; }
+  if (k === 'projet' || k === 'existant') { if (App.v.k !== 'home') await aller('#plan'); bouton(['data-phase', k]); return; }
+  if (k === 'toit') { App.view3 = 'all'; App.roof = true; App.n3 = { e: false, p: false }; await aller('#maison'); return; }
+  if (k === 'cotes' || k === 'couleurs') { (await import('./display')).setShow(k, true); await aller('#plan'); return; }
   if (k === 'copie') { downloadCopy(); return; }
   if (k === 'theme') { setTheme(sombre() ? 'light' : 'dark'); return; }
   if (k === 'renommer') { renameInline(); return; }
   if (k === 'raccourcis') { ouvrirRaccourcis(); return; }
   if (k === 'telephone') { (await import('./vers-telephone')).ouvrir(); return; }
   if (k === 'compte') { (await import('../account/gate')).accountMenu(); return; }
-  if (k === 'depense') { await aller('#budget'); if (!document.querySelector('[data-depform]')) bouton('data-depnew'); return; }
+  if (k === 'depense') { await aller('#budget'); if (!document.querySelector('[data-depform]')) bouton(['data-depnew']); return; }
   if (k === 'piece') { await aller('#plan'); (await import('./kbroom')).openDim(); }
 }
 
@@ -79,34 +107,22 @@ let d: HTMLDialogElement | null = null;
 let F: Fiche[] = [], L: { f?: Fiche; plus?: string }[] = [], i = 0, tout = '', artisan = '';
 const champ = () => d!.querySelector('input') as HTMLInputElement;
 
-function marquer(t: string, q: string): string {
-  let o = '', p = 0;
-  for (const [a, b] of q ? trouves(t, q) : []) { o += esc(t.slice(p, a)) + `<mark>${esc(t.slice(a, b))}</mark>`; p = b; }
-  return o + esc(t.slice(p));
-}
 function dessiner(): void {
-  const q = champ().value, vide = !q.trim(), blocs: { t: string; k: string; L: Trouve[] }[] = [];
-  const sans = (f: Fiche): Trouve => ({ f, note: 0, s: f.s || '' });
-  let n = 0;
-  if (artisan) {
-    const R = deArtisan(artisan, F); n = R.length;
-    for (const x of ranger(R)) blocs.push({ t: `${GROUPES[x.g]} · ${artisan}`, k: x.g, L: x.L });
-  } else if (vide) {
-    const la = ici(), R = recents().filter((c) => c !== la).map((c) => F.find((f) => f.c === c)).filter(Boolean).slice(0, RECENTS) as Fiche[];
-    if (R.length) blocs.push({ t: 'Derniers ouverts', k: 'recents', L: R.map(sans) });
-    for (const g of ['action', 'ecran'] as const) blocs.push({ t: GROUPES[g], k: 'tout-' + g, L: F.filter((f) => f.g === g && !R.includes(f)).map(sans) });
-  } else { const R = chercher(q, F, recents()); n = R.length; for (const x of ranger(R)) blocs.push({ t: GROUPES[x.g], k: x.g, L: x.L }); }
-  L = [];
-  const option = (o: { f?: Fiche; plus?: string }, h: string, cls = '') => { const j = L.push(o) - 1; return `<div role="option" class="ropt${cls}" id="rech-${j}" data-ri="${j}" aria-selected="false">${h}</div>`; };
-  const h = blocs.filter((b) => b.L.length).map((b, j) => {
-    const V = vide || tout === b.k || b.L.length === PAR_SORTE + 1 ? b.L : b.L.slice(0, PAR_SORTE), r = b.L.length - V.length;
-    return `<div role="group" aria-labelledby="rech-g${j}"><h3 role="presentation" id="rech-g${j}">${esc(b.t)}</h3>${V.map(({ f, s }) => option({ f }, `<b>${marquer(f.n, artisan ? '' : q)}</b>${s ? `<small>${marquer(s, artisan ? '' : q)}</small>` : ''}`)).join('')}${r ? option({ plus: b.k }, `Voir les ${r} autres`, ' rplus') : ''}</div>`;
-  }).join('');
+  const q = champ().value, vide = !q.trim(), sans = (f: Fiche): Trouve => ({ f, note: 0, s: '' });
+  let R: Trouve[];
+  if (artisan) R = ranger(deArtisan(artisan, F)).flatMap((x) => x.L);
+  else if (vide) {
+    const la = ici(), V = recents().filter((c) => c !== la && !c.startsWith('depense:')).map((c) => F.find((f) => f.c === c)).filter(Boolean).slice(0, RECENTS) as Fiche[];
+    R = [...V, ...F.filter((f) => (f.g === 'action' || f.g === 'ecran') && f.c !== la && !V.includes(f))].map(sans);
+  } else R = chercher(q, F, recents());
+  const max = LIGNES(), V = tout || R.length <= max + 1 ? R : R.slice(0, max), r = R.length - V.length;
+  L = V.map(({ f }) => ({ f })); if (r) L.push({ plus: 'tout' });
+  const option = (j: number, h: string, cls = '') => `<div role="option" class="ropt${cls}" id="rech-${j}" data-ri="${j}" aria-selected="false">${h}</div>`;
   const l = d!.querySelector('#rech-l') as HTMLElement;
-  l.innerHTML = h; l.hidden = !h; l.scrollTop = 0;
-  const rien = d!.querySelector('.rnul') as HTMLElement; rien.hidden = !!h;
-  if (!h) rien.textContent = `Rien ne correspond à « ${q.trim()} ». Essayez un seul mot : le nom d'une pièce, d'une tâche ou d'un artisan.`;
-  (d!.querySelector('[role=status]') as HTMLElement).textContent = vide && !artisan ? '' : n ? pl(n, 'résultat') : 'Aucun résultat';
+  l.innerHTML = V.map(({ f, x }, j) => { const s = x || (f.g === 'depense' ? f.s : ''); return option(j, `${App.phone ? '' : `<svg width="26" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[f.i] || IC.piece}"/></svg>`}<span><b>${esc(f.n)}</b>${s ? `<small>${esc(s)}</small>` : ''}</span><em>${esc(f.p)}</em>`); }).join('') + (r ? option(V.length, `Voir les ${r} autres`, ' rplus') : '');
+  l.hidden = !R.length; l.scrollTop = 0;
+  (d!.querySelector('.rnul') as HTMLElement).hidden = !!R.length;
+  (d!.querySelector('[role=status]') as HTMLElement).textContent = vide && !artisan ? '' : R.length ? pl(R.length, 'résultat') : 'Aucun résultat';
   choisir(0);
 }
 function choisir(j: number, voir = false): void {
@@ -114,7 +130,7 @@ function choisir(j: number, voir = false): void {
   d!.querySelectorAll('[role=option]').forEach((o, k) => o.setAttribute('aria-selected', String(k === i)));
   const o = document.getElementById('rech-' + i);
   if (o) champ().setAttribute('aria-activedescendant', o.id); else champ().removeAttribute('aria-activedescendant');
-  if (voir) (i ? o : o?.parentElement)?.scrollIntoView({ block: 'nearest' });
+  if (voir) o?.scrollIntoView({ block: 'nearest' });
 }
 function valider(j: number): void {
   const x = L[j]; if (!x) return;
@@ -125,8 +141,12 @@ function valider(j: number): void {
   if (f.fais) faire(f.fais).catch(() => toast('Cette action n\'a pas abouti. Vérifiez votre connexion, puis réessayez.', false)); else if (f.h !== adresse(0)) void aller(f.h!);
 }
 const fermer = () => d?.close();
-/** Au téléphone, la fenêtre s'arrête au-dessus du clavier. */
-function hauteur(): void { const v = visualViewport; if (d && v && App.phone) { d.style.height = v.height + 'px'; d.style.top = v.offsetTop + 'px'; } }
+/** Au téléphone, la fiche se pose sur le clavier. Sa hauteur ne dépend pas des résultats : le champ ne bouge pas sous le doigt. */
+function hauteur(): void {
+  const v = visualViewport; if (!d || !v || !App.phone) return;
+  const clavier = innerHeight - v.height > 120;
+  d.style.height = Math.round(clavier || v.height < 500 ? v.height - 8 : v.height * .78) + 'px'; d.style.bottom = Math.max(0, innerHeight - v.height - v.offsetTop) + 'px';
+}
 
 /** Ouvre la recherche, ou la ferme si elle est déjà là. Rien si une autre fenêtre attend une réponse. */
 export function ouvrir(): void {
@@ -137,12 +157,11 @@ export function ouvrir(): void {
   tout = ''; artisan = '';
   const x = d = document.createElement('dialog');
   x.className = 'rech'; x.setAttribute('aria-label', 'Chercher dans la maison');
-  x.innerHTML = `<div class="rhaut"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M13 13l4.5 4.5M14.5 8.5a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-   <input type="text" role="combobox" aria-expanded="true" aria-controls="rech-l" aria-autocomplete="list" aria-label="Chercher dans la maison" placeholder="${App.phone ? 'Pièce, tâche, dépense…' : 'Une pièce, une tâche, un artisan, un montant…'}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" autofocus>
-   <button type="button" class="b s" data-refin>Fermer</button></div>
-   <p class="vh" role="status"></p><p class="rnul" hidden></p>
-   <div id="rech-l" role="listbox" aria-label="Résultats"></div>
-   ${App.phone ? '' : '<p class="raide" aria-hidden="true"><kbd>↑</kbd> <kbd>↓</kbd> pour choisir · <kbd>Entrée</kbd> pour ouvrir · <kbd>Échap</kbd> pour fermer</p>'}`;
+  const saisie = (n: string, p: string) => `<input type="text" role="combobox" aria-expanded="true" aria-controls="rech-l" aria-autocomplete="list" aria-label="${n}" placeholder="${p}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" autofocus>`;
+  x.innerHTML = `${App.phone ? `<div class="rhaut"><h2>Chercher</h2><button type="button" data-refin aria-label="Fermer"><svg width="15" height="15" viewBox="0 0 14 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2 2 12"/></svg></button></div>${saisie('Chercher', 'Une pièce, un artisan, une tâche…')}`
+    : `<label>Une pièce, une action, un réglage${saisie('Une pièce, une action, un réglage', 'Façade, fenêtre, paiement…')}</label>`}
+   <p class="vh" role="status"></p><p class="rnul" hidden>Rien à ce nom. Essayez un mot plus court.</p>
+   <div id="rech-l" role="listbox" aria-label="Résultats"></div>`;
   // ce qui se passe ici ne va pas jusqu'au plan ni aux raccourcis de l'application
   x.addEventListener('keydown', (e) => {
     e.stopPropagation();
@@ -160,7 +179,7 @@ export function ouvrir(): void {
   x.addEventListener('close', () => { x.remove(); if (d === x) d = null; });
   document.body.append(x);
   x.showModal(); // rend le reste inerte, et le focus à la fermeture ; un champ en cours de saisie s'enregistre ici
-  F = fiches({ mode: mode?.kind, partage: ['proprietaire', 'coproprietaire'].includes((mode as any)?.role), renommer: canRename(), theme: sombre() ? 'dark' : 'light' });
+  F = fiches({ mode: mode?.kind, partage: ['proprietaire', 'coproprietaire'].includes((mode as any)?.role), renommer: canRename(), theme: sombre() ? 'dark' : 'light', maisons: !$('#homeb').hidden });
   hauteur(); dessiner(); champ().focus();
 }
 visualViewport?.addEventListener('resize', hauteur);

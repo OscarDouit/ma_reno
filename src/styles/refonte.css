@@ -75,3 +75,31 @@ body.bas header{min-height:45px;gap:6px}body.bas :is(.haide,.hcher,.hpart,.homeb
 /* zone du plan juste assez large : les barres du haut se serrent un peu plus */
 .tz-top.serre{gap:4px}.tz-top.serre .grp{padding-inline:3px}.tz-top.serre .grp button{padding-inline:6px;font-size:14px}
 body.phone header .homeb{min-width:48px;justify-content:center}
+
+/* ---- téléphone : ce qui se voit avant que ses écrans soient chargés (la suite est dans refonte-tel.css) ---- */
+body.phone header{min-height:56px;gap:0;padding-inline:max(8px,env(safe-area-inset-left,0px)) max(4px,env(safe-area-inset-right,0px))}
+body.phone .hac{gap:0}body.phone .hpart{display:grid;place-items:center;width:48px;min-width:48px;height:48px;padding:0;border-color:transparent}body.phone .hpart span,body.phone .hist{display:none}
+/* « ‹ Mes maisons » au-dessus du nom de la maison : un seul endroit à toucher */
+body.phone .htg{position:relative;align-self:stretch}
+body.phone header #homeb:not([hidden]){position:absolute;inset:0;width:auto;height:auto;margin:0;display:block;padding:0;border-radius:10px;text-align:left}
+body.phone header .homeb .hbm{position:absolute;left:8px;top:calc(50% - 12px);width:24px;height:24px}
+body.phone header .homeb span{display:block;position:absolute;left:42px;top:calc(50% - 18px);font-size:13px;font-weight:600;line-height:1.15;color:var(--mute)}body.phone header .homeb span::before{content:'‹ '}
+body.phone header .homeb:not([hidden])+.brand{position:relative;pointer-events:none;height:auto;min-height:0;margin:17px 0 0 34px;padding:0 8px;font-variation-settings:'wdth' 112}
+body.phone header .homeb:not([hidden])+.brand #bname{max-width:none;font-size:17px;font-weight:750;line-height:1.15;-webkit-line-clamp:1}
+body.phone .ptabs button[aria-current=true] svg{background:none;padding:0}
+/* mise en page du téléphone : ici, et non dans refonte-tel.css qui arrive avec les écrans, pour que rien ne saute au chargement */
+body.phone .ptabs{grid-template-columns:repeat(3,1fr) 84px;align-items:center;padding:0 6px env(safe-area-inset-bottom,0px);min-height:76px}
+body.phone .app{padding-bottom:calc(77px + env(safe-area-inset-bottom,0px))}
+body.phone .ptabs button{gap:3px;min-height:64px;font-size:14px;font-weight:550;color:var(--mute)}
+body.phone .ptabs button>span:first-child{position:relative;display:grid;place-items:center;width:52px;height:30px;border-radius:10px;background:var(--gris)}
+body.phone .ptabs button[aria-current=true]{color:var(--ink);font-weight:750;outline:0}body.phone .ptabs button[aria-current=true]>span:first-child{box-shadow:0 0 0 2.5px var(--acc)}
+body.phone .ptabs button:focus-visible{outline:3px solid var(--foc)}
+body.phone .ptabs svg{background:none!important;padding:0!important}
+#pretard{position:absolute;top:-4px;right:2px;display:grid;place-items:center;min-width:19px;height:19px;padding:0 4px;border-radius:10px;background:#b91c1c;color:#fff;font-size:12.5px;font-style:normal;font-weight:750}#pretard[hidden]{display:none}
+body.phone .ptabs #pajout{justify-self:center;display:grid;place-items:center;width:56px;height:56px;min-height:56px;border-radius:50%;background:var(--acc);color:var(--on-acc)}body.phone .ptabs #pajout[hidden]{display:none}
+body.phone:is([data-ptab=plan],[data-ptab='3d']) main{grid-template:minmax(0,1fr)/minmax(0,1fr)!important}
+body.phone:is([data-ptab=plan],[data-ptab='3d']) .sheet{position:fixed;inset:0;margin:0;padding:0;border:0;background:none;box-shadow:none;overflow:visible;outline:0;pointer-events:none}
+body.phone:is([data-ptab=plan],[data-ptab='3d']) #sc>.banner,body.phone:is([data-ptab=plan],[data-ptab='3d']) .grip{display:none}
+body.phone[data-ptab=page] .app .sheet{padding:20px 16px 28px;background:var(--grid)}
+@media(orientation:landscape) and (max-height:500px){body.phone .ptabs{min-height:56px;padding-block:0 env(safe-area-inset-bottom,0px)}body.phone .ptabs button{min-height:48px;gap:8px}body.phone .ptabs #pajout{width:48px;height:48px;min-height:48px}
+ body.phone .app{padding-bottom:calc(57px + env(safe-area-inset-bottom,0px))}}
