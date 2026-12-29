@@ -1,6 +1,6 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from './base-simulee';
-import { erreurs, exemple, vers } from './outils';
+import { erreurs, exemple, vers, menu, partie } from './outils';
 
 // Lot 2A (audit passe 4) : gestes sûrs sur le plan. Q10 Échap, Q13 doigt, Q14 focus, Q11 annuler, Q55 vue stable.
 
@@ -158,7 +158,7 @@ test.describe('Q13 : au doigt', () => {
     const { page, glisse } = await tablette(browser);
     const s = await boite(page, 'Séjour');
     const cibles: [string, () => Promise<readonly [number, number]>, RegExp][] = [
-      ['mur', async () => { const b = await boite(page, 'Séjour'); return [b.x + b.width * .2, b.y + b.height]; }, /Entre/],
+      ['mur', async () => { const b = await boite(page, 'Séjour'); return [b.x + b.width * .2, b.y + b.height]; }, /Mur/],
       ['fenêtre', async () => centre((await page.locator('#plan [data-open=o-ex0]').boundingBox())!), /./],
       ['escalier', async () => centre((await page.locator('#plan [data-item=i-ex0]').boundingBox())!), /Escalier/],
     ];
@@ -169,8 +169,8 @@ test.describe('Q13 : au doigt', () => {
       await expect(page.locator('#hundo'), nom).toBeDisabled();
       [x, y] = await ou();
       await page.touchscreen.tap(x, y);
-      await expect(page.locator('#sc h2').first(), nom).toHaveText(titre);
-      await expect(page.locator('#sc [data-back]').first(), nom).toBeVisible();
+      await expect(page.locator('#fmenu h2'), nom).toHaveText(titre);
+      await expect(page.locator('#fmenu [data-fmferme]'), nom).toBeVisible();
       await glisse(x, y, x + 50, y + 50);
       await expect(page.locator('#hundo'), nom).toBeEnabled();
       while (await page.locator('#hundo').isEnabled()) await page.click('#hundo');
@@ -185,7 +185,7 @@ test.describe('Q14 : les touches du plan', () => {
     await plan(page);
     await choisir(page, 'Bureau');
     const avant = await place(page, 'Bureau'), n = await pieces(page);
-    await page.locator('#sc button', { hasText: 'Voir en 3D' }).first().focus();
+    await partie(page, 'travaux'); await page.locator('#sc button', { hasText: 'Voir en 3D' }).first().focus();
     for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowDown');
     expect(await place(page, 'Bureau')).toEqual(avant);
     // focus sur un onglet : ni suppression, ni changement d'outil ou de calque, ni fenêtre
@@ -193,7 +193,7 @@ test.describe('Q14 : les touches du plan', () => {
     for (const k of ['Backspace', 'Delete', 'd', 'e', 'a', 'r', 'Home']) await page.keyboard.press(k);
     await expect(page.locator('#plan [data-room]')).toHaveCount(n);
     await expect(page.locator('#tools [data-tool=select]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#tools [data-layer=archi]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#tools [data-disp]')).toContainText('Pièces');
     await expect(page.locator('#dimpop')).toHaveCount(0);
     // souris sur le plan, Espace active bien le bouton qui a le focus
     await page.mouse.move(...centre(await boite(page, 'Bureau')));
@@ -227,7 +227,7 @@ test.describe('Q14 : les touches du plan', () => {
 
   test('toiture : Retour arrière sur un onglet ne supprime pas le pan, Échap abandonne le glisser', async ({ page }) => {
     await plan(page);
-    await page.click('#tools [data-roofed]');
+    await menu(page, '#tools [data-roofed]');
     const pan = page.locator('#plan [data-rsec]').first();
     await expect(pan).toBeVisible();
     const n = await page.locator('#plan [data-rsec]').count(), b = (await pan.boundingBox())!, x = b.x + b.width * .3, y = b.y + b.height * .3;

@@ -269,7 +269,7 @@ label.b{display:inline-flex;align-items:center;justify-content:center}
 .mod b{font-size:14px}.mod span{flex:1;overflow:hidden;word-break:break-word;hyphens:auto}.mod em{font-style:normal;color:#61646d}
 .mod.id{width:96px;background:#16171b;color:#fff;box-shadow:none;cursor:pointer}.mod.id em{color:#ffd23f;font-weight:700}
 #toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--paper);border-radius:12px;padding:6px 6px 6px 16px;display:none;align-items:center;gap:10px;z-index:20;font-size:15px;white-space:nowrap;max-width:calc(100vw - 24px)}
-@media(min-width:861px){#toast{left:calc((100% - 440px)/2);transform:translateX(-50%);bottom:126px;max-width:440px}#toast.wtoast{left:auto;right:24px;bottom:24px;transform:none}}
+@media(min-width:861px){#toast{left:calc((100% - var(--col,440px))/2);transform:translateX(-50%);bottom:126px;max-width:440px}#toast.wtoast{left:auto;right:24px;bottom:24px;transform:none}}
 @media(max-width:860px){#toast{bottom:calc((100dvh - 52px)*.45 + 26px)}.tall #toast{bottom:calc((100dvh - 52px)*.78 + 26px)}}
 #toast.on{display:grid;grid-template-columns:minmax(0,1fr) auto}
 #toast span{overflow:hidden;padding:8px 0;white-space:normal;line-height:1.35}

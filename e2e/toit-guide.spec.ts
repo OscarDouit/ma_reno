@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { erreurs } from './outils';
+import { erreurs, menu } from './outils';
 
 /* Toiture guidée (demande d'Oscar, 2026-12-28) : une liste qui s'ouvre sur place, un numéro et une couleur par toit, la maison en 3D dans une vignette. */
 async function maison(page: Page) {
@@ -15,7 +15,7 @@ async function maison(page: Page) {
   });
   await page.goto('/?m=local'); await expect(page.locator('#plan [data-room]').first()).toBeVisible();
 }
-const entrer = async (page: Page) => { await page.click('#tools [data-roofed]'); await expect(page.locator('#sc [data-tl]').first()).toBeVisible(); await expect(page.locator('#toit3 canvas')).toBeVisible({ timeout: 40_000 }); };
+const entrer = async (page: Page) => { await menu(page, '#tools [data-roofed]'); await expect(page.locator('#sc [data-tl]').first()).toBeVisible(); await expect(page.locator('#toit3 canvas')).toBeVisible({ timeout: 40_000 }); };
 
 test('chaque partie de la maison choisit son toit, les numéros suivent dans la liste et sur le plan', async ({ page }) => {
   const errs = erreurs(page); await maison(page); await entrer(page);
@@ -52,6 +52,6 @@ test('le bouton de la vignette reste à la même place et échange le plan et la
   const b = page.locator('#toit3b'), ou = () => b.boundingBox(), a = await ou(), l = async (s: string) => (await page.locator(s).boundingBox())!.width;
   expect(await l('#toit3')).toBeLessThan(400); await b.click(); await expect.poll(() => l('#toit3')).toBeGreaterThan(800); expect(await l('#plan')).toBeLessThan(400); expect(await ou()).toEqual(a);
   await b.click(); await expect.poll(() => l('#plan')).toBeGreaterThan(800); expect(await ou()).toEqual(a);
-  await page.click('#tools [data-lvl=l1]'); await expect(b).toBeHidden(); await expect(page.locator('#toit3')).toBeHidden(); await expect(page.locator('#plan')).toBeVisible();
+  await menu(page, '#tools [data-lvl=l1]'); await expect(b).toBeHidden(); await expect(page.locator('#toit3')).toBeHidden(); await expect(page.locator('#plan')).toBeVisible();
   expect(errs).toEqual([]);
 });

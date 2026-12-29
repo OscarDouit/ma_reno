@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { erreurs, vers } from './outils';
+import { erreurs, vers, menu } from './outils';
 
 /* Tuiles en volume (demande d'Oscar, 2026-12-28) : motif à plat de loin, chaque tuile de près, choisi quand la vue s'arrête. */
 const etat = (page: Page) => page.evaluate(() => { const T = (window as any).__app.scene3d.G3.toit; return T ? [T.plein, T.pans.length] : null; });
@@ -30,7 +30,7 @@ test('une maison enregistrée avec l\'ancienne tuile canal garde son nom dans la
     put('meta', { id: 'house', roof: { secs: [{ id: 'main', n: 'Maison', x0: -.3, y0: -.3, x1: 9.3, y1: 7.3, type: '2p', dir: 'x', flip: false, pente: 30, deb: .4, mat: 'tcanal', matP: '', ph: 'garde', rid: .5 }] } });
     await new Promise((ok) => (tx.oncomplete = ok));
   });
-  await page.goto('/?m=local'); await expect(page.locator('#plan [data-room]').first()).toBeVisible(); await page.click('#tools [data-roofed]'); await expect(page.locator('#sc h2')).toHaveText('Toiture'); await page.locator('#sc [data-rsel]').first().click();
+  await page.goto('/?m=local'); await expect(page.locator('#plan [data-room]').first()).toBeVisible(); await menu(page, '#tools [data-roofed]'); await expect(page.locator('#sc h2')).toHaveText('Toiture'); await page.locator('#sc [data-rsel]').first().click();
   const e = page.locator('#sc [data-tr="mat"]'); if (await e.getAttribute('aria-expanded') !== 'true') await e.click();
   await expect(e).toContainText('tige de botte'); await expect(page.locator('#sc [data-rsf="mat:tcanal"]')).toHaveAttribute('aria-pressed', 'true');
   expect(errs).toEqual([]);

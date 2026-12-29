@@ -157,7 +157,7 @@ test('tirer un côté vers une pièce voisine : il s\'y colle, et la fusion est 
   await expect(page.locator('#toast')).toContainText('Mur collé à « Chambre »');
   await page.keyboard.press('Escape');
   await page.mouse.click(450, bb.y + 40);
-  await page.locator('[data-rmerge]').click();
+  await page.click('#fmenu .fm-plus > summary'); await page.locator('[data-rmerge]').click();
   await expect(page.locator('#plan')).toHaveAttribute('aria-label', /1 pièce/);
   expect(errs).toEqual([]);
 });

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './base-simulee';
-import { erreurs, exemple, toutDeplier, vers } from './outils';
+import { erreurs, exemple, menu, piece, toutDeplier, vers } from './outils';
 
 // Lot 5B de la passe 4 : relecture des textes. Un mot par notion (Q29), espaces insécables (Q72), bulles du lexique (Q74),
 // listes et noms annoncés (Q70). Les textes du code sont relus dans tests/textes.test.ts ; ici, ce que la page affiche.
@@ -31,11 +31,12 @@ test('Q29, Q72 : ordinateur, textes relus sur tous les écrans', async ({ page }
     await relire(page, k);
   }
   await vers(page, 'plan');
-  for (const [quoi, sel] of [['fiche', '#sc [data-go=fiche]'], ['plan de fond', '#sc .acts [data-calque]'], ['pièce', '#sc .rooms [data-room]']]) {
-    await page.locator(sel).first().click(); await page.waitForTimeout(400); await relire(page, quoi);
+  for (const [quoi, sel] of [['niveaux', '#tools [data-lvlmenu]'], ['affichage', '#tools [data-disp]'], ['plan de fond', '#tools [data-calque]'], ['pièce', '#plan [data-room]'], ['travaux de la pièce', '#fmenu [data-partie=travaux]']]) {
+    if (quoi === 'travaux de la pièce') await page.locator('#plan [data-room]').first().click();
+    await menu(page, sel); await page.waitForTimeout(400); await relire(page, quoi);
     await vers(page, 'plan'); await page.waitForTimeout(200);
   }
-  for (const l of ['elec', 'plomb']) { await page.click(`#tools [data-layer=${l}]`); await page.waitForTimeout(400); await relire(page, l); }
+  for (const l of ['elec', 'plomb']) { await menu(page, `#tools [data-layer=${l}]`); await page.waitForTimeout(400); await relire(page, l); }
   await vers(page, 'planning'); await page.locator('.gtr').first().locator('.gtl').click(); await page.waitForTimeout(400); await relire(page, 'tâche');
   await vers(page, 'budget'); await page.click('[data-t4menu]'); await page.locator('[data-goqty]').click(); await page.waitForTimeout(400); await relire(page, 'quantités');
   await page.click('#hmenu'); await relire(page, 'menu');
@@ -92,8 +93,8 @@ test('Q74 : les mots du bâtiment ont leur bulle, sans prendre le nom du champ',
 
 test('Q70 : listes, titres et groupes annoncés', async ({ page }) => {
   await exemple(page);
-  await vers(page, 'plan');
-  const n = await page.locator('#sc .rooms [data-room]').count(); expect(n).toBeGreaterThan(1);
+  await vers(page, 'maison');
+  await page.locator('#sc .rooms [data-room]').first().waitFor(); const n = await page.locator('#sc .rooms [data-room]').count(); expect(n).toBeGreaterThan(1);
   await expect(page.locator('#sc .rooms').getByRole('listitem')).toHaveCount(n);
   await expect(page.locator('#sc').getByRole('list').first()).toBeVisible();
   await vers(page, 'chantier');

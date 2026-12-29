@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { erreurs, exemple, vers } from './outils';
+import { erreurs, exemple, vers, piece } from './outils';
 
 // Demandes d'Oscar du 25 décembre : menu flottant avec un croquis coté, des couleurs par famille, et partout le même espacement.
 
@@ -13,7 +13,7 @@ const mesures = () => {
   const c = document.querySelector('#fmenu .fm-c')!, vu = (e: Element) => e.checkVisibility(), r1 = (x: number) => Math.round(x * 10) / 10;
   const traits: number[] = [], lignes: number[] = [];
   for (const s of c.querySelectorAll(':scope > .fm-s, :scope > .fm-d')) {
-    const R = s.getBoundingClientRect(), V = [...s.querySelectorAll('.fm-lo, .fm-gt, .fm-f')].filter(vu).map((e) => e.getBoundingClientRect());
+    const R = s.getBoundingClientRect(), V = [...s.querySelectorAll('.fm-lo, .fm-gt, .fm-f, .fm-ct')].filter(vu).map((e) => e.getBoundingClientRect());
     traits.push(r1(Math.min(...V.map((v) => v.top)) - R.top - 1), r1(R.bottom - Math.max(...V.map((v) => v.bottom))));
     const L = [...s.querySelectorAll('.fm-li .fm-lo, summary .fm-lo')].filter(vu).map((e) => e.getBoundingClientRect());
     for (let i = 1; i < L.length; i++) lignes.push(r1(L[i].top - L[i - 1].bottom));
@@ -21,7 +21,7 @@ const mesures = () => {
   const q = c.querySelector('.fm-cq')!.getBoundingClientRect(), s0 = c.querySelector('.fm-s')!.getBoundingClientRect();
   return { traits: [...new Set([...traits, r1(s0.top - q.bottom)])], lignes: [...new Set(lignes)], defile: c.scrollHeight - c.clientHeight, coupes: [...c.querySelectorAll<HTMLInputElement>('.fm-cq input')].filter((e) => e.scrollWidth > e.clientWidth).length };
 };
-const uniforme = { traits: [14], lignes: [6], defile: 0, coupes: 0 };
+const uniforme = { traits: [14], lignes: [14], defile: 0, coupes: 0 };
 
 test('même espacement partout, sans défiler : porte, fenêtre, mur, pièce, escalier', async ({ page }) => {
   const errs = erreurs(page); await plan(page);
@@ -39,7 +39,7 @@ test('même espacement partout, sans défiler : porte, fenêtre, mur, pièce, es
   await expect(fm(page, 'h2')).toHaveText('Mur intérieur'); expect(await page.evaluate(mesures)).toEqual(uniforme);
   await page.keyboard.press('Escape'); await page.mouse.click(s.x + s.width, s.y + s.height * .3);
   await expect(fm(page, 'h2')).toHaveText('Mur intérieur'); expect(await page.evaluate(mesures)).toEqual(uniforme);
-  await page.keyboard.press('Escape'); await page.locator('#sc [data-room=r-sejour]').click();
+  await page.keyboard.press('Escape'); await piece(page, 'r-sejour');
   await expect(fm(page, 'h2')).toHaveText('Séjour'); expect(await page.evaluate(mesures)).toEqual(uniforme);
   await page.keyboard.press('Escape'); const e = await boite(page, '#plan [data-item=i-ex0]'); await page.mouse.click(e.x + e.width / 2, e.y + e.height / 2);
   await expect(fm(page, 'h2')).toHaveText('Escalier'); expect(await page.evaluate(mesures)).toEqual(uniforme);
@@ -69,7 +69,7 @@ test('la rubrique repliée dit sa valeur actuelle, et la suit', async ({ page })
 test('au doigt et sur petit écran, les champs du croquis restent grands et entiers', async ({ browser }) => {
   for (const o of [{ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true }, { viewport: { width: 820, height: 1000 } }]) {
     const c = await browser.newContext({ ...o, baseURL: 'http://localhost:4173' }), page = await c.newPage(); await plan(page);
-    await page.locator('#sc [data-room=r-sejour]').click(); await expect(fm(page, '[data-rf=w]')).toBeVisible();
+    await piece(page, 'r-sejour'); await expect(fm(page, '[data-rf=w]')).toBeVisible();
     const etat = () => page.evaluate(() => { const q = document.querySelector('#fmenu .fm-cq')!, R = q.getBoundingClientRect(); return [...q.querySelectorAll('input')].map((e) => { const r = e.getBoundingClientRect(); return r.height >= 43.9 && r.left >= R.left && r.right <= R.right && r.bottom <= R.bottom && r.top >= R.top; }); });
     expect(await etat()).toEqual([true, true, true]);
     await c.close();

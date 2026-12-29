@@ -1,28 +1,31 @@
 import { test, expect, type Page } from '@playwright/test';
-import { contraste, erreurs, exemple, vers } from './outils';
+import { contraste, erreurs, exemple, vers, menu, piece, partie } from './outils';
 
-// Passe 6, étape 3 : les réglages de dessin sont dans un menu flottant, le volet de droite n'en a plus.
+// Refonte, étape 2 : les réglages du dessin sont dans une seule fiche, à droite du plan, avec deux parties : « Dessin » et « Travaux ».
 
-const menu = (p: Page) => p.locator('#fmenu');
+const fiche = (p: Page) => p.locator('#fmenu');
 const titre = (p: Page) => p.locator('#fmenu h2');
 async function plan(page: Page) { await exemple(page); await vers(page, 'plan'); await expect(page.locator('#plan [data-room]').first()).toBeAttached(); }
 /** Choisit une porte ou une fenêtre du plan. */
 const ouvrir = (page: Page, id: string) => page.locator(`#plan [data-open=${id}]`).click({ force: true });
-const boite = async (page: Page) => (await menu(page).boundingBox())!;
+const boite = async (page: Page) => (await fiche(page).boundingBox())!;
 
-test('le menu suit l\'outil et l\'élément choisi, le volet de droite n\'a aucun réglage de dessin', async ({ page }) => {
+test('la fiche suit l\'outil et l\'élément choisi ; « Travaux » n\'a aucun réglage de dessin', async ({ page }) => {
   const errs = erreurs(page); await plan(page);
-  await expect(menu(page)).toBeHidden();
+  await expect(fiche(page)).toBeHidden();
   for (const [k, t] of [['wall', 'Tracer'], ['draw', 'Pièce'], ['door', 'Porte'], ['win', 'Fenêtre']]) { await page.click(`#tools [data-tool=${k}]`); await expect(titre(page)).toHaveText(t); }
-  await page.click('#tools [data-passage]'); await expect(titre(page)).toHaveText('Passage');
+  // le passage est un choix de l'outil Porte
+  await page.click('#tools [data-tool=door]'); await page.click('#fmenu [data-okpick=passage]');
   await expect(page.locator('#fmenu [data-okpick=passage]')).toHaveAttribute('aria-pressed', 'true');
-  await page.click('#tools [data-tool=select]'); await expect(menu(page)).toBeHidden();
+  await page.click('#tools [data-tool=select]'); await expect(fiche(page)).toBeHidden();
   // restent dans le volet : le sol actuel et les notes, qui ne se dessinent pas
   const reglages = '#sc [data-rf]:not([data-rf=floor], [data-rf=notes], [data-rf=surfR]), #sc [data-of]:not([data-of=notes]), #sc [data-wf], #sc [data-sf]:not([data-sf=notes]), #sc [data-if], #sc [data-okind], #sc [data-wk], #sc [data-sk], #sc [data-sprof], #sc [data-lf]';
-  await page.locator('#sc [data-room=r-sejour]').click(); await expect(titre(page)).toHaveText('Séjour');
+  await piece(page, 'r-sejour'); await expect(titre(page)).toHaveText('Séjour');
+  await partie(page, 'travaux'); await expect(page.locator('#fmenu [data-rf=w]')).toBeHidden(); await expect(page.locator('#sc .rmore')).toBeVisible();
   await expect(page.locator(reglages)).toHaveCount(0);
   await page.keyboard.press('Escape'); // les poignées de la pièce passent devant ses fenêtres
   await ouvrir(page, 'o-ex0'); await expect(page.locator('#fmenu [data-of=w]')).toBeVisible();
+  await partie(page, 'travaux'); await expect(page.locator('#fmenu [data-of=w]')).toBeHidden();
   await expect(page.locator(reglages)).toHaveCount(0);
   expect(errs).toEqual([]);
 });
@@ -50,61 +53,39 @@ test('les listes sont alignées : un choix par ligne, un logo devant chaque nom'
   }
 });
 
-test('le menu se déplace à la souris et au clavier, garde sa place, puis se replace', async ({ page }) => {
-  await plan(page); await page.click('#tools [data-tool=door]');
-  const a = await boite(page), auto = page.locator('[data-fmauto]');
-  await expect(auto).toHaveCount(0);
-  await page.mouse.move(a.x + 120, a.y + 20); await page.mouse.down(); await page.mouse.move(a.x - 60, a.y + 110, { steps: 6 }); await page.mouse.up();
-  const b = await boite(page); expect(Math.abs(b.x - a.x + 180) + Math.abs(b.y - a.y - 90)).toBeLessThan(4);
-  await page.locator('[data-fmgrip]').focus(); await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('[data-fmgrip]')).toBeFocused();
-  const c = await boite(page); expect(Math.round(b.x - c.x)).toBe(20);
-  await page.reload(); await vers(page, 'plan'); await page.click('#tools [data-tool=win]');
-  await expect(titre(page)).toHaveText('Fenêtre');
-  const d = await boite(page); expect(Math.abs(d.x - c.x) + Math.abs(d.y - c.y)).toBeLessThan(3);
-  await auto.click(); await expect(auto).toHaveCount(0);
-  await page.click('[data-fmmin]'); await expect(page.locator('#fmenu .fm-c')).toBeHidden();
-  await page.click('[data-fmmin]'); await expect(page.locator('#fmenu .fm-c')).toBeVisible();
-});
-
-test('le menu ne se pose pas sur l\'élément choisi, et laisse passer la souris pendant un tracé', async ({ page }) => {
+test('la fiche reste à droite et le plan ne bouge pas, quoi qu\'on choisisse', async ({ page }) => {
   await plan(page);
-  for (const id of await page.locator('#sc .rooms [data-room]').evaluateAll((L) => L.map((e) => (e as HTMLElement).dataset.room!))) {
-    await page.locator(`#sc .rooms [data-room="${id}"]`).click(); await page.waitForTimeout(150);
+  const cadre = () => page.locator('#plan').evaluate((e) => e.getAttribute('viewBox')), depart = await cadre();
+  await page.click('#tools [data-tool=door]'); const a = await boite(page); expect(a.x).toBeGreaterThan(1440 / 2);
+  for (const id of await page.locator('#plan g[data-room]').evaluateAll((L) => L.map((e) => (e as SVGElement).dataset.room!))) {
+    await page.keyboard.press('Escape'); await piece(page, id); await expect(fiche(page)).toBeVisible();
     const m = await boite(page), r = (await page.locator(`#plan g[data-room="${id}"]`).first().boundingBox())!;
-    const w = Math.min(m.x + m.width, r.x + r.width) - Math.max(m.x, r.x), h = Math.min(m.y + m.height, r.y + r.height) - Math.max(m.y, r.y);
-    expect(w > 4 && h > 4, `${id} recouverte`).toBe(false);
-    await page.keyboard.press('Escape');
+    expect(Math.abs(m.x - a.x), id).toBeLessThan(1); expect(r.x + r.width, `${id} recouverte`).toBeLessThanOrEqual(m.x); expect(await cadre(), id).toBe(depart);
   }
-  await page.click('#tools [data-tool=wall]');
-  const p = (await page.locator('#plan').boundingBox())!;
-  await page.mouse.click(p.x + p.width / 2, p.y + p.height / 2);
-  await expect(menu(page)).toHaveClass(/\btrait\b/); await expect(menu(page)).toHaveCSS('pointer-events', 'none');
-  await expect(page.locator('#fmenu [data-wlen]')).toBeVisible();
-  await page.keyboard.press('Escape'); await expect(menu(page)).not.toHaveClass(/\btrait\b/);
+  await page.click('[data-fmferme]'); await expect(fiche(page)).toBeHidden(); expect(await cadre()).toBe(depart);
 });
 
-test('barre d\'outils : l\'essentiel visible, le reste dans « Plus », dont « Murs et niveaux »', async ({ page }) => {
+test('barre d\'outils : l\'essentiel visible, le reste dans « Autres », les murs et les hauteurs avec les niveaux', async ({ page }) => {
   await plan(page);
-  for (const q of ['[data-tool=draw]', '[data-tool=wall]', '[data-tool=door]', '[data-tool=win]', '[data-passage]']) await expect(page.locator(`#tools ${q}`)).toBeVisible();
+  for (const q of ['[data-tool=draw]', '[data-tool=wall]', '[data-tool=door]', '[data-tool=win]']) await expect(page.locator(`#tools ${q}`)).toBeVisible();
   await expect(page.locator('#tools [data-tool=struct]')).toBeHidden();
   await page.click('[data-tmenu=plus]'); await expect(page.locator('#tools [data-tool=struct]')).toBeVisible();
-  await page.click('#tools [data-nivset]');
+  await menu(page, '#tools [data-nivset]');
   await expect(titre(page)).toHaveText('Murs et niveaux'); await expect(page.locator('#fmenu [data-lf=ext]')).toBeFocused();
   await page.locator('#fmenu [data-lf=ext]').fill('45'); await page.keyboard.press('Tab');
   await expect(page.locator('#fmenu [data-lf=int]')).toBeFocused(); await expect(page.locator('#fmenu [data-lf=ext]')).toHaveValue('45');
-  await page.click('[data-fmferme]'); await expect(menu(page)).toBeHidden();
+  await page.click('[data-fmferme]'); await expect(fiche(page)).toBeHidden();
 });
 
 for (const [nom, width, height] of [['tablette étroite', 800, 900], ['zoom 200 %', 720, 450], ['zoom 400 %', 360, 225]] as const) {
-  test(`${nom} : le menu se range sous le plan, rien ne dépasse`, async ({ page }) => {
+  test(`${nom} : la fiche est sous le plan, rien ne dépasse`, async ({ page }) => {
     const errs = erreurs(page); await plan(page);
-    await page.locator('#sc [data-room=r-sejour]').click();
+    await piece(page, 'r-sejour');
     await page.setViewportSize({ width, height });
-    await expect(menu(page)).toHaveClass(/\bsous\b/); await expect(page.locator('#sheet > #fmenu')).toHaveCount(1);
+    await expect(page.locator('#sheet > #fmenu')).toBeVisible();
     await page.locator('#fmenu [data-rf=w]').scrollIntoViewIfNeeded(); await expect(page.locator('#fmenu [data-rf=w]')).toBeInViewport();
-    expect(await menu(page).evaluate((e) => [...e.querySelectorAll('button,input')].filter((b) => b.getBoundingClientRect().right > innerWidth + 1).length)).toBe(0);
-    await page.setViewportSize({ width: 1440, height: 900 }); await expect(page.locator('#stage > #fmenu')).toHaveCount(1);
+    expect(await fiche(page).evaluate((e) => [...e.querySelectorAll('button,input')].filter((b) => b.getBoundingClientRect().right > innerWidth + 1).length)).toBe(0);
+    await page.setViewportSize({ width: 1440, height: 900 }); await expect(page.locator('#fmenu [data-rf=w]')).toBeInViewport();
     expect(errs).toEqual([]);
   });
 }

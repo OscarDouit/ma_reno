@@ -1,7 +1,7 @@
 import { test, expect, devices, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { erreurs, exemple, etapeDossier } from './outils';
+import { erreurs, etapeDossier, exemple, partie } from './outils';
 
 // Mesures d'efficacité (audit, rôle « mesureur ») : combien coûte chaque tâche clé, en gestes, en écrans et en temps.
 // Le test ne juge pas les chiffres : il vérifie que la tâche aboutit, puis écrit les mesures en JSON,

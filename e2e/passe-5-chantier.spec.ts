@@ -1,6 +1,6 @@
 import { devices, type Browser, type Page } from '@playwright/test';
 import { test, expect, MAISON, type Compte } from './base-simulee';
-import { contraste, erreurs, vers, versSansViser, allume } from './outils';
+import { contraste, erreurs, vers, versSansViser, allume, piece } from './outils';
 
 // Audit de la navigation (passe 5), étape 3 sur ordinateur, NO8 : l'onglet « Chantier ».
 
@@ -14,7 +14,7 @@ async function maison(page: Page, hash = '#chantier') {
   await page.waitForTimeout(1500);
   await expect(page.locator('#svst')).toHaveAttribute('data-st', 'ok', { timeout: 20_000 });
   await page.waitForTimeout(800);
-  await page.goto('/?m=local' + hash); await page.locator('#sc h2, #sc .tt').first().waitFor();
+  await page.goto('/?m=local' + hash); await page.locator('#sc :is(h2, .tt):visible, .app.colonne [data-lvlmenu]:visible').first().waitFor();
 }
 async function enLigne(base: any, browser: Browser, compte: Compte, hash = '') {
   const page: Page = await (await base.contexte(browser, compte, { viewport: { width: 1440, height: 900 } })).newPage(), errs = erreurs(page);
@@ -49,7 +49,7 @@ test('NO8 : tâches rangées par urgence ; chaque ligne mène à son objet, et l
 });
 
 test('NO8 : la dernière pièce ouverte se reprend en un clic', async ({ page }) => {
-  await maison(page, '#plan'); await page.click('#sc [data-room=r-cuisine]'); await expect(page.locator('#r-n')).toHaveValue('Cuisine');
+  await maison(page, '#plan'); await piece(page, 'r-cuisine'); await expect(page.locator('#r-n')).toHaveValue('Cuisine');
   await onglet(page, 'chantier'); const r = page1(page).locator('[data-reprendre]'); await expect(r).toContainText('Reprendre : Cuisine');
   await page.waitForTimeout(300); await page.reload(); await expect(r).toContainText('Reprendre : Cuisine');
   await r.click(); await expect(page.locator('#r-n')).toHaveValue('Cuisine'); await adresse(page).toBe('#plan/l1/r-cuisine');
@@ -123,6 +123,7 @@ test('NO8 : une tâche qui devait commencer le dit, comme au téléphone (NT13)'
 test('NO8 : version complète sur un téléphone : l\'onglet et la vue allumés restent visibles en entier', async ({ browser }) => {
   const { defaultBrowserType: _, ...tel } = devices['iPhone 13'], page = await (await browser.newContext({ ...tel, locale: 'fr-FR' })).newPage();
   await page.goto('/?m=exemple&appareil=complet'); await expect(page.locator('header nav [data-onglet=travaux]')).toBeVisible();
+  await page.locator('.sous [data-go]').first().waitFor({ state: 'attached' }); // avant, l'application n'écoute pas encore les onglets
   // clic envoyé à l'onglet lui-même : seule sa place ensuite compte, pas un défilement fait par le test
   for (const k of ['dossier', 'planning', 'chantier', 'budget', 'plan']) {
     await versSansViser(page, k);

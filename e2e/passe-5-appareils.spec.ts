@@ -16,7 +16,7 @@ async function ouvrir(base: BaseSimulee, browser: Browser, compte: Compte, ou = 
   const ctx = await base.contexte(browser, compte, options), page = await ctx.newPage(), errs = erreurs(page);
   await page.goto(base.url + ou);
   await expect(page.locator('#bname')).toHaveText(MAISON.nom);
-  await expect(page.locator('#sheet h2, #sheet .tt, #sheet .pro').first()).toBeVisible();
+  await expect(page.locator('#sheet :is(h2, .tt, .pro):visible, .app.colonne #tools [data-lvlmenu]:visible').first()).toBeVisible();
   return { ctx, page, errs };
 }
 /** Lien et destinataire d'un « M'envoyer… par e-mail ». */
@@ -167,7 +167,7 @@ async function quitter(page: Page, heures: number) {
   await page.goto('/icon.svg');
   await page.evaluate((h) => { for (const k of Object.keys(localStorage)) if (k.startsWith('mareno.visite.')) { const v = JSON.parse(localStorage.getItem(k)!); v.at = new Date(Date.now() - h * 36e5).toISOString(); localStorage.setItem(k, JSON.stringify(v)); } }, heures);
 }
-const rouvrir = async (page: Page, base: BaseSimulee, ou = '#chantier') => { await page.goto(base.url + ou); await expect(page.locator('#sheet h2, #sheet .tt, #sheet .pro').first()).toBeVisible(); };
+const rouvrir = async (page: Page, base: BaseSimulee, ou = '#chantier') => { await page.goto(base.url + ou); await expect(page.locator('#sheet :is(h2, .tt, .pro):visible, .app.colonne #tools [data-lvlmenu]:visible').first()).toBeVisible(); };
 const nouv = (page: Page) => page.locator('.nouv [role=listitem]');
 
 test('NT20 : le propriétaire retrouve ce que les autres ont changé, et chaque ligne mène à sa tâche', async ({ base, browser }) => {
