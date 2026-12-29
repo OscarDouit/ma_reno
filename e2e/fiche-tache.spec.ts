@@ -152,6 +152,7 @@ test.describe('Q6 : la saisie n\'est jamais interrompue', () => {
     await vers(page, 'plan');
     await agir('#tools [data-tool=door]', ['Enter'], /data-tool=door/);
     await agir('#tools [data-zoom="1"]', ['Enter'], /data-zoom=1/);
+    await agir('#tools [data-lvlmenu]', ['Enter'], /data-lvlmenu/); await page.keyboard.press('Escape');
     await agir('#tools [data-disp]', ['Enter'], /data-disp/);
     await agir('#tools [data-layer=elec]', ['Enter']);
     await menu(page, '#tools [data-layer=archi]');
@@ -227,7 +228,7 @@ test.describe('Q7 : « Terminé » ne déclare rien payé', () => {
     await exemple(page);
     await vers(page, 'maison');
     await page.waitForTimeout(1500);
-    await piece(page, 'r-chauff');
+    await page.click('#sc [data-room=r-chauff]');
     const etat = page.locator('[data-cyc=t-ex7]');
     await etat.click(); await expect(etat).toHaveText('En cours');
     await etat.click(); await expect(etat).toHaveText('Terminée');

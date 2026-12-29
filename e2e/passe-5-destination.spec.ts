@@ -259,17 +259,17 @@ test.describe('NO11 : le niveau suit entre le plan et la 3D', () => {
   const vue = (page: Page) => page.evaluate(() => { const { scene3d: s, state } = (window as any).__app, t = s.G3.ctl.target, c = s.G3.cam.position; return { y: t.y, d: Math.hypot(c.x - t.x, c.y - t.y, c.z - t.z), lvl: state.S.lvl, v3: state.S.view3 }; });
   const trois = async (page: Page) => { await vers(page, 'maison'); await expect(page.locator('#three canvas')).toBeVisible(); await page.waitForTimeout(900); };
   async function maison(page: Page) {
-    await page.goto('/?m=exemple&debug'); await vers(page, 'plan'); await expect(page.locator('#tools [data-lvl]').first()).toBeVisible();
+    await page.goto('/?m=exemple&debug'); await vers(page, 'plan'); await expect(page.locator('#tools [data-lvlmenu]')).toBeVisible();
   }
 
   test('de la 3D au plan : le niveau isolé s\'ouvre, sauf si une pièce d\'un autre niveau est choisie', async ({ page }) => {
     await maison(page);
     await menu(page, '#tools [data-lvl=l1]'); await trois(page);
-    await page.click('#tools [data-v3=l3]');
+    await menu(page, '#tools [data-v3=l3]');
     await vers(page, 'plan');
     await expect(page.locator('#tools [data-lvlmenu]')).toContainText('Combles');
     // toute la maison affichée : le plan garde son niveau
-    await trois(page); await page.click('#tools [data-v3=all]');
+    await trois(page); await menu(page, '#tools [data-v3=all]');
     await vers(page, 'plan');
     await expect(page.locator('#tools [data-lvlmenu]')).toContainText('Combles');
   });

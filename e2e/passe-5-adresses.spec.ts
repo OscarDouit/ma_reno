@@ -71,7 +71,7 @@ test('NO4 : le niveau et le calque se rechargent, sans allonger « Précédent �
 
 test('NO4 : d\'une pièce à l\'autre, « Précédent » ferme la fiche ; fermée à l\'écran, elle ne revient pas', async ({ page }) => {
   await maison(page); await onglet(page, 'budget'); await onglet(page, 'plan');
-  for (const r of ['r-cuisine', 'r-sejour', 'r-bureau']) { await page.evaluate((id) => (window as any).document.querySelector(`#plan [data-room="${id}"]`).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 1, clientY: 1 })), r); await page.waitForTimeout(80); await page.evaluate(() => dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))); }
+  for (const r of ['r-cuisine', 'r-sejour', 'r-bureau']) { await piece(page, r); await page.waitForTimeout(80); }
   await page.keyboard.press('Escape'); await expect(planSeul(page)).toBeVisible();
   await piece(page, 'r-cuisine'); await adresse(page).toBe('#plan/l1/r-cuisine');
   await page.click('#fmenu [data-fmferme]'); await adresse(page).toBe('#plan');

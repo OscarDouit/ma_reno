@@ -14,6 +14,7 @@ const couverts = (quoi = '#tools button, #tools input, #hint button, #fmenu butt
     const cs = getComputedStyle(b);
     if (!r.width || !r.height || cs.visibility === 'hidden') continue;
     // menu flottant : transparent pendant un tracé, la souris passe au travers ; ses réglages défilent, on amène chacun sous les yeux avant de le juger
+    if (b.closest('.dispm')) { b.scrollIntoView({ block: 'nearest' }); r = b.getBoundingClientRect(); }
     if (b.closest('#fmenu')) { if (cs.pointerEvents === 'none') continue; b.scrollIntoView({ block: 'nearest' }); r = b.getBoundingClientRect(); }
     const st = b.closest('#stage, #sheet')!.getBoundingClientRect();
     const nom = (b.innerText || b.getAttribute('aria-label') || b.className).trim().replace(/\s+/g, ' ');
@@ -234,7 +235,7 @@ test('chaque bouton réagit au survol et à l’appui', async ({ page }) => {
   await page.waitForTimeout(500);
   for (const q of ['header nav [data-go=budget]', '#tools [data-tool=draw]', '#tools [data-disp]', '#tools [data-lvlmenu]', '#tools [data-zoom="1"]', '#tools [data-tmenu]:visible', '#hmenu', '#sheet .b.p']) await essai(q);
   await page.locator('#plan [data-room]').first().click();
-  for (const q of ['#fmenu [data-partie=travaux]', '#fmenu [data-fmferme]', '#fmenu .fm-li']) await essai(q);
+  for (const q of ['#fmenu [data-partie=travaux]', '#fmenu [data-fmferme]', '#fmenu .fm-d summary']) await essai(q);
   await vers(page, 'planning');
   await page.waitForTimeout(500);
   await essai('#sheet .b:not(.p):visible');

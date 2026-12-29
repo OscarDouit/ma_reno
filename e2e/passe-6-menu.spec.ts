@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { contraste, erreurs, exemple, vers, piece, partie } from './outils';
+import { contraste, erreurs, exemple, vers, menu, piece, partie } from './outils';
 
 // Refonte, étape 2 : les réglages du dessin sont dans une seule fiche, à droite du plan, avec deux parties : « Dessin » et « Travaux ».
 
@@ -21,7 +21,7 @@ test('la fiche suit l\'outil et l\'élément choisi ; « Travaux » n\'a aucun r
   // restent dans le volet : le sol actuel et les notes, qui ne se dessinent pas
   const reglages = '#sc [data-rf]:not([data-rf=floor], [data-rf=notes], [data-rf=surfR]), #sc [data-of]:not([data-of=notes]), #sc [data-wf], #sc [data-sf]:not([data-sf=notes]), #sc [data-if], #sc [data-okind], #sc [data-wk], #sc [data-sk], #sc [data-sprof], #sc [data-lf]';
   await piece(page, 'r-sejour'); await expect(titre(page)).toHaveText('Séjour');
-  await partie(page, 'travaux'); await expect(page.locator('#fmenu [data-rf=w]')).toBeHidden(); await expect(page.locator('#sc [data-rf=notes]')).toBeVisible();
+  await partie(page, 'travaux'); await expect(page.locator('#fmenu [data-rf=w]')).toBeHidden(); await expect(page.locator('#sc .rmore')).toBeVisible();
   await expect(page.locator(reglages)).toHaveCount(0);
   await page.keyboard.press('Escape'); // les poignées de la pièce passent devant ses fenêtres
   await ouvrir(page, 'o-ex0'); await expect(page.locator('#fmenu [data-of=w]')).toBeVisible();
@@ -58,7 +58,7 @@ test('la fiche reste à droite et le plan ne bouge pas, quoi qu\'on choisisse', 
   const cadre = () => page.locator('#plan').evaluate((e) => e.getAttribute('viewBox')), depart = await cadre();
   await page.click('#tools [data-tool=door]'); const a = await boite(page); expect(a.x).toBeGreaterThan(1440 / 2);
   for (const id of await page.locator('#plan g[data-room]').evaluateAll((L) => L.map((e) => (e as SVGElement).dataset.room!))) {
-    await page.keyboard.press('Escape'); await piece(page, id); await expect(page.locator('#fmenu [data-rf=n]')).toBeVisible();
+    await page.keyboard.press('Escape'); await piece(page, id); await expect(fiche(page)).toBeVisible();
     const m = await boite(page), r = (await page.locator(`#plan g[data-room="${id}"]`).first().boundingBox())!;
     expect(Math.abs(m.x - a.x), id).toBeLessThan(1); expect(r.x + r.width, `${id} recouverte`).toBeLessThanOrEqual(m.x); expect(await cadre(), id).toBe(depart);
   }

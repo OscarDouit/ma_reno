@@ -14,7 +14,7 @@ async function maison(page: Page, hash = '#chantier') {
   await page.waitForTimeout(1500);
   await expect(page.locator('#svst')).toHaveAttribute('data-st', 'ok', { timeout: 20_000 });
   await page.waitForTimeout(800);
-  await page.goto('/?m=local' + hash); await page.locator('#sc h2, #sc .tt').first().waitFor();
+  await page.goto('/?m=local' + hash); await page.locator('#sc :is(h2, .tt):visible, .app.colonne [data-lvlmenu]:visible').first().waitFor();
 }
 async function enLigne(base: any, browser: Browser, compte: Compte, hash = '') {
   const page: Page = await (await base.contexte(browser, compte, { viewport: { width: 1440, height: 900 } })).newPage(), errs = erreurs(page);
@@ -125,6 +125,7 @@ test('NO8 : une tâche qui devait commencer le dit, comme au téléphone (NT13)'
 test('NO8 : version complète sur un téléphone : l\'onglet et la vue allumés restent visibles en entier', async ({ browser }) => {
   const { defaultBrowserType: _, ...tel } = devices['iPhone 13'], page = await (await browser.newContext({ ...tel, locale: 'fr-FR' })).newPage();
   await page.goto('/?m=exemple&appareil=complet'); await expect(page.locator('header nav [data-onglet=travaux]')).toBeVisible();
+  await page.locator('.sous [data-go]').first().waitFor({ state: 'attached' }); // avant, l'application n'écoute pas encore les onglets
   // clic envoyé à l'onglet lui-même : seule sa place ensuite compte, pas un défilement fait par le test
   for (const k of ['dossier', 'planning', 'chantier', 'budget', 'plan']) {
     await versSansViser(page, k);

@@ -1,7 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { erreurs } from './outils';
 
 // Accroches, survol, fermeture des pièces et ouvertures suivent le mur dessiné, avec son épaisseur, pas la ligne qui a servi à le tracer. Maisons inventées.
+/** « Couper un coin » est rangé sous « Plus de réglages ». */
+const coin = async (menu: Locator) => { const plus = menu.locator('.fm-plus'); if ((await plus.getAttribute('open')) === null) await plus.locator('> summary').click(); await menu.getByText('Couper un coin').click(); };
 type Mur = [string, [number, number], [number, number], number, number, string?]; // id, a, b, côté de l'épaisseur, épaisseur
 async function maison(page: Page, murs: Mur[], pieces: any[] = [], ouvertures: any[] = []) {
   await page.goto('/?m=local');
@@ -255,7 +257,7 @@ test('une pièce déjà enregistrée dont le contour entrait dans un mur : cadre
   const choisir = async (x, y) => { await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.mouse.click(...await ecran(page, x, y)); }, menu = page.locator('#fmenu');
   await choisir(1, 4.6); await expect(menu.locator('[data-rf=w]')).toHaveValue('300'); await expect(menu.locator('[data-rf=d]')).toHaveValue('580'); await expect(menu).not.toContainText('Forme libre'); await expect(menu.locator('[data-rrect]')).toHaveCount(0);
  
-  await menu.getByText('Couper un coin').click(); await menu.getByRole('button', { name: 'Coin haut gauche' }).click(); await expect(menu.locator('[data-coinf$=":0"]')).toHaveValue('90'); await expect(menu.locator('[data-rf=w]')).toHaveValue('300');
+  await coin(menu); await menu.getByRole('button', { name: 'Coin haut gauche' }).click(); await expect(menu.locator('[data-coinf$=":0"]')).toHaveValue('90'); await expect(menu.locator('[data-rf=w]')).toHaveValue('300');
  
   await page.keyboard.press('Escape'); await page.keyboard.press('Control+z'); await choisir(1, 4.6);
   await menu.locator('[data-rf=w]').fill('320'); await page.keyboard.press('Enter'); await expect(menu.locator('[data-rf=w]')).toHaveValue('320'); await expect(menu.locator('[data-rf=d]')).toHaveValue('580');
@@ -268,7 +270,7 @@ test('une pièce déjà enregistrée dont le contour entrait dans un mur : cadre
 test('couper un coin entre des murs tracés : l\'ancien angle disparaît, « Annuler » remet tout, et un angle resté d\'avant s\'enlève', async ({ page }) => {
   const errs = erreurs(page), M: Mur[] = [['g', [-.6, 5.8], [-.6, 0], 1, .6], ['h', [-.6, 0], [3.6, 0], -1, .6], ['b', [3.6, 5.8], [-.6, 5.8], -1, .6], ['d', [3, 0], [3, 5.8], -1, .6]];
   const P = { id: 'p', n: 'Atelier', type: 'autre', col: 1, x: -.6, y: 0, w: 3.6, d: 5.8 }, menu = page.locator('#fmenu');
-  const choisir = async () => { await pose(page); const [x, y] = await ecran(page, 1.8, 5); await page.mouse.click(x, y); await expect(page.locator('#r-n')).toHaveValue('Atelier'); if (!await menu.getByRole('button', { name: 'Coin haut gauche' }).isVisible()) await menu.getByText('Couper un coin').click(); };
+  const choisir = async () => { await pose(page); const [x, y] = await ecran(page, 1.8, 5); await page.mouse.click(x, y); await expect(page.locator('#r-n')).toHaveValue('Atelier'); if (!await menu.getByRole('button', { name: 'Coin haut gauche' }).isVisible()) await coin(menu); };
   // un mur est-il dessiné à cet endroit ? Lu sur l'écran : son motif ou son trait
   const noir = (x: number, y: number) => page.evaluate(([x, y]) => { const s = document.querySelector('#plan') as SVGSVGElement, p = s.createSVGPoint(); p.x = x; p.y = y; return [...s.querySelectorAll<SVGGeometryElement>('path[fill="url(#hpw)"]')].some((e) => e.isPointInFill(p)) || [...s.querySelectorAll<SVGGeometryElement>('[data-wall] line:not([stroke=transparent])')].some((e) => e.isPointInStroke(p)); }, [x, y]);
   await maison(page, M, [P]); await choisir(); expect(await noir(-.3, .5)).toBe(true);

@@ -1,7 +1,7 @@
 // @ts-nocheck
 /* Affichage du plan : chaque type de détail ajouté peut être masqué pour alléger le plan (réglage gardé sur l'appareil).
    Un détail masqué n'accroche plus et ne se sélectionne plus ; l'outil qui le crée le réaffiche le temps de s'en servir. */
-import { S } from './state';
+import { $, S } from './state';
 
 export const SHOW = {
   noms: 'Noms et surfaces des pièces',
@@ -49,6 +49,6 @@ export function init() {
     redraw();
   });
   // le menu se ferme dès qu'on touche ailleurs (le plan compris)
-  document.addEventListener('pointerdown', e => { if (S.dispOpen && !e.target.closest('.dispm,[data-disp]')) { S.dispOpen = false; import('./tools').then(m => m.toolsUI()) } }, true);
+  document.addEventListener('pointerdown', e => { if (S.dispOpen && !e.target.closest('.dispm,[data-disp]')) { S.dispOpen = false; if (e.target.closest('#tools')) { $('#tools').querySelector('.dispm')?.remove(); $('#tools').querySelector('[data-disp]')?.setAttribute('aria-expanded', 'false'); return } import('./tools').then(m => m.toolsUI()) } }, true);
   document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.show; if (!k) return; setShow(k, e.target.checked); redraw() });
 }

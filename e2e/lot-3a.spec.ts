@@ -218,7 +218,7 @@ test('Q24 : maison de trois pièces avec portes, fenêtre, mur et escalier, au c
   // les ouvertures figurent dans la fiche de la pièce
   await k.press('v');
   await page.locator('#fmenu [data-fmferme]').focus(); await k.press('Enter');
-  await page.locator('#plan [data-room]', { hasText: 'Cuisine' }).focus(); await k.press('Enter');
+  await k.press('Control+k'); await expect(page.locator('dialog.rech input')).toBeFocused(); await k.type('cuisine'); await k.press('Enter');
   await page.locator('#fmenu [data-partie=travaux]').focus(); await k.press('Enter');
   await expect(page.locator('.rops button')).toHaveCount(2);
   await page.locator('.rops button').first().focus(); await k.press('Enter');
@@ -287,7 +287,7 @@ test('Q54 : valeurs impossibles refusées sous le champ, l\'ancienne revient', a
   await expect(err).toHaveCount(0);
   await page.keyboard.press('Control+z');
   // ouverture : plus large que son mur
-  await page.locator('.rops button').first().click();
+  await partie(page, 'travaux'); await page.locator('.rops button').first().click();
   const l = page.locator('[data-of=w]'), l0 = await l.inputValue();
   await l.fill('4000'); await page.keyboard.press('Enter');
   await expect(err).toContainText('Largeur : entre');

@@ -263,7 +263,10 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=nu
  if(d.mode==='box'){if(!d.moved&&d.tog){toggleMulti(...d.tog);sheet();drawPlan();return}if(!d.moved){S.sel=null;S.selW=null;S.selO=null;S.multi=null;if(S.v.k!=='home'&&['room','wall','open','item','side','annot','multi'].includes(S.v.k)){S.v={k:'home'};sheet()}drawPlan();return}
   const M=boxPick(S.lvl,d.a,d.b);if(d.add&&S.multi&&S.v.k==='multi')for(const k of Object.keys(M))M[k]=[...new Set([...S.multi[k],...M[k]])];setMulti(M);sheet();drawPlan();return}
  if(d.mode==='omove'){const o=C.openings[d.id],no=o&&d.moved&&omoveNo(d);if(no){toast(no,false);drawPlan();return}if(o&&d.moved&&['x','y','dir','side'].some(k=>d.r[k]!==d.o[k]))commit('Ouverture déplacée',()=>put('openings',{...o,dir:d.r.dir,x:d.r.x,y:d.r.y,side:d.r.side}));else drawPlan();return}
- if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(S.phone&&!d.moved){Z.free=false;S.sel=d.tap&&C.rooms[d.tap]?d.tap:null;S.v=S.sel?{k:'proom',id:S.sel}:{k:'home'};sheet();drawPlan();return}if(d.keep){drawPlan();toolsUI();return}if(!d.moved&&(S.sel||S.selD||S.selW||S.v.k==='item'||S.v.k==='side')){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
+ if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(S.phone&&!d.moved){Z.free=false;S.sel=d.tap&&C.rooms[d.tap]?d.tap:null;S.v=S.sel?{k:'proom',id:S.sel}:{k:'home'};sheet();drawPlan();return}if(d.keep){drawPlan();toolsUI();return}
+  // lecture seule : un clic montre la pièce ou l'ouverture, sans rien pouvoir changer
+  if(d.lu&&!d.moved&&(d.tapO||d.tap)){S.selW=null;S.selO=d.tapO||null;S.sel=d.tapO?null:d.tap;S.v=d.tapO?{k:'open',id:d.tapO}:{k:'room',id:d.tap};sheet();drawPlan();return}
+  if(!d.moved&&(S.sel||S.selD||S.selW||S.v.k==='item'||S.v.k==='side')){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
  if(d.mode==='dmove'){const q=C[DC()][d.id];if(q&&d.moved&&(d.r.x!==d.o.x||d.r.y!==d.o.y))commit('Équipement déplacé',()=>put(DC(),{...q,x:d.r.x,y:d.r.y,wd:d.r.wd}));else drawPlan();return}
  if(d.mode==='new'){d.r.w=r3(d.r.w);d.r.d=r3(d.r.d);if(d.r.w>=.5&&d.r.d>=.5){
    const make=(r,host)=>{const n=roomsOf(S.lvl).length+1,id=uid('r');const R={...r,id,...neuve(S.lvl),n:'Pièce '+n,type:'autre',...newCond(),notes:'',floor:'',ph:newPh()};
@@ -296,7 +299,7 @@ function press(e){
  const p=pt(e);
  if(e.button===1||V.space||S.tool==='pan'){e.preventDefault();V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false,keep:true};$('#plan').style.cursor='grabbing';try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}return}
  if(e.button>1)return;
- if(S.ro||S.phone){const tr=S.phone&&e.target.closest('[data-room]');V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false,tap:tr?tr.dataset.room:null};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}return}
+ if(S.ro||S.phone){const tr=e.target.closest('[data-room]'),lu=S.ro&&!S.phone&&S.tool==='select'&&!NET();V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false,tap:tr?tr.dataset.room:null,lu,tapO:lu&&e.target.closest('[data-open]')?.dataset.open};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}return}
  // au doigt, seul ce qui est déjà sélectionné se glisse : ailleurs, on fait défiler, et un simple appui sélectionne (audit passe 4, Q13)
  // un outil qui pose dès l'appui attend que le doigt se lève : pincer pour zoomer ou faire défiler ne pose rien
  if(e.pointerType!=='mouse'&&(S.tool==='select'?!isHeld(e,p):TAP.includes(S.tool)||S.tool==='wall'&&V.wc)){V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false,touch:true};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}return}

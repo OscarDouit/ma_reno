@@ -9,7 +9,7 @@ import { TYPES } from './ref';
 import { NET } from './plomb';
 import './entre-murs';
 import { longueurs } from './cotes-mur';
-import { OCOL, OGLZ, OK, OMAT, OSHUT, defCol, opGeo, opWhere, pushLeft, setDist, tailler, wallSide as cote } from './openings';
+import { OCOL, OGLZ, OK, OMAT, OSHUT, defCol, opGeo, opWhere, pushLeft, setDist, tailler, wallSide as coteMur } from './openings';
 import { PMAT, PROF, SK, beamLen, beamW, beamWall, isStruct, onBearing, structName } from './struct';
 import { stairOf } from './items';
 import { WT, flipSide, mergeBtn, mursDesPieces, setWallT, sideKind, voisinesDe, wallSide, wallT, wlen } from './walls';
@@ -35,10 +35,12 @@ import { logo, tuile } from './logos';
 import { base } from './forme';
 import { coinsBloc, panOf, rectBloc } from './coins';
 import { askLen, lenCheck } from './saisie';
+import { pl } from './typo';
+import { backTo } from './nav';
 import { blocEcart, brancher, pastille } from './releve-placer';
 import { blocEpaisseur, brancherEpaisseur, oublier } from './sens-mur';
 import { tacheDOu, tachesDe } from './relier';
-import { multiBar } from './select';
+import { multi, multiBar, multiCount } from './select';
 import { croquisEscalier, croquisForme, croquisMur, croquisOuverture, croquisPiece } from './croquis-menu';
 
 // ------------------------------------------------------------------ présentation
@@ -150,7 +152,7 @@ const teinte = (nom, k, cur, sans) => pillL(nom, 'fset', [[`of:${k}:`, sans], ..
 function ouverture(o) {
   const K = OK[o.kind] || OK.porte, G = opGeo(o, S.oview), vitre = K.t === 'win' && K.s > 0 || K.sym === 'glass' || +o.sill > 0, bm = beamOverOf(o), ro = S.ro;
   const F = (nom, k, v, m = '') => champ(nom, `${m === '' ? '' : `min="${m}" `}data-of="${k}"`, v === '' ? '' : toU(v)), P = (nom, k, opts, cur) => pillL(nom, 'fset', opts.map(([v, n]) => [`of:${k}:${v}`, n]), `of:${k}:${cur}`);
-  const rs = G ? G.rooms : [], vers = (s) => { const r = rs.find((x) => cote(o, x).n === s); return r ? r.n : rs.length ? "l'extérieur" : s > 0 ? 'un côté' : "l'autre côté"; }, glisse = K.sym === 'slide' || K.sym === 'pocket', g = pushLeft(o);
+  const rs = G ? G.rooms : [], vers = (s) => { const r = rs.find((x) => coteMur(o, x).n === s); return r ? r.n : rs.length ? "l'extérieur" : s > 0 ? 'un côté' : "l'autre côté"; }, glisse = K.sym === 'slide' || K.sym === 'pocket', g = pushLeft(o);
   const sens = (K.swing ? groupe(glisse ? 'Coulisse côté' : "S'ouvre vers", [1, -1].map((s) => li(`data-oside="${s}"`, logo(s > 0 ? 'haut' : 'bas'), esc(vers(s)), (o.side || 1) === s)).join('')) : '')
     + (glisse ? groupe('Se range', ["D'un côté", "De l'autre"].map((n, i) => li(`data-ohinge="${i}"`, logo(i ? 'droite' : 'gauche'), n, +!!o.hinge === i)).join('')) : '')
     + (K.door && K.hinge ? groupe('Gonds', li('data-opush="l" title="En poussant la porte, ses gonds sont à votre gauche."', logo('gauche'), 'Poussant gauche', g) + li('data-opush="r" title="En poussant la porte, ses gonds sont à votre droite."', logo('droite'), 'Poussant droit', !g)) : '');
@@ -236,7 +238,7 @@ function choisi() {
   if (v.k === 'side') return coteDePiece(v);
   if (v.k === 'item') return C.items?.[v.id] && element(C.items[v.id]);
   if (v.k === 'annot') return annotation(v);
-  const q = v.k === 'multi' && blocEpaisseur(), g = v.k === 'multi' && groupes(li, plier, groupe, sec), h = q ? q + plier('reglages', logo('plusieurs'), 'Réglages de la sélection', g, 'Type, état, épaisseur') : g; return h ? { t: 'Sélection', logo: logo('plusieurs'), h } : null;
+  const q = v.k === 'multi' && blocEpaisseur(), g = v.k === 'multi' && groupes(li, plier, groupe, sec), h = q ? q + plier('reglages', logo('plusieurs'), 'Réglages de la sélection', g, 'Type, état, épaisseur') : g; return h ? { t: pl(multiCount(multi()), 'élément'), logo: logo('plusieurs'), h } : null;
 }
 function contenu() {
   if (S.mode !== 'plan' || S.phone || S.walk || !S.ready || !levels().length || NET() || S.roofEd || $('#app').classList.contains('dos')) return null;
@@ -267,7 +269,7 @@ export function dessiner(force = false) {
   const cv = `${S.tool}|${cleVue()}`; if (cv !== vue) { vue = cv; repli = ''; plusOuvert = false; cote = S.v.k === 'room' && tacheDOu() ? 'travaux' : 'dessin'; oublier(); }
   const m = contenu(), avait = E.contains(document.activeElement);
   if (!m) { delete F.dataset.cote; if (!E.hidden) { E.hidden = true; E.innerHTML = dernier = cle = ''; if (avait && S.mode === 'plan') focusPlan(); } return; }
-  const c = `${S.tool}|${cleVue()}|${m.t}`, seg = m.choisi && aTravaux(), n = seg && S.v.k === 'room' ? tachesDe(S.v.id).length : 0;
+  const c = `${S.tool}|${cleVue()}|${m.t}`, seg = (m.choisi || S.v.k === 'room' && S.tool === 'draw') && aTravaux(), n = seg && S.v.k === 'room' ? tachesDe(S.v.id).length : 0;
   F.dataset.cote = seg ? cote : m.choisi ? 'deux' : 'dessin';
   const retour = m.choisi ? multiBar() : '', b = (k, t) => `<button type="button" data-partie="${k}" aria-pressed="${cote === k}">${t}</button>`;
   const h = `<div class="fm-h"><i class="fm-lo" aria-hidden="true">${m.logo}</i><h2>${m.t}</h2><button type="button" class="fm-b" data-fmferme aria-label="${m.choisi || m.ferme ? 'Fermer' : 'Poser l\'outil'}" title="${m.choisi || m.ferme ? 'Fermer (Échap)' : 'Poser l\'outil (Échap)'}">${petit('M4 4l10 10M14 4L4 14')}</button>${seg ? `<div class="fm-seg" role="group" aria-label="Partie de la fiche">${b('dessin', 'Dessin')}${b('travaux', n ? `Travaux (${n})` : 'Travaux')}</div>` : ''}</div>${retour}<div class="fm-c">${m.h}</div>`;
@@ -292,7 +294,7 @@ E.addEventListener('toggle', (e) => {
 function fermer() {
   if (niveau && !cleVue()) { niveau = false; dessiner(); focusPlan(); return; }
   if (S.tool !== 'select') { prendreOutil('select'); focusPlan(); if (S.v.k !== 'room') return; }
-  void import('./nav').then((n) => n.backTo());
+  backTo();
 }
 E.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;

@@ -13,9 +13,9 @@ const replis = (p: Page) => fm(p, 'details[open]');
 test('à chaque sélection, toutes les rubriques sont visibles et repliées', async ({ page }) => {
   await plan(page);
   await choisir(page, 'r-sejour');
-  await fm(page, '[data-fmd=position] summary').click(); await expect(replis(page)).toHaveCount(1);
+  await fm(page, '.fm-plus > summary').click(); await fm(page, '[data-fmd=position] summary').click(); await expect(replis(page)).toHaveCount(2);
   // un réglage changé sur la même pièce ne referme rien
-  await fm(page, '[data-rf=x]').press('ArrowUp'); await page.keyboard.press('Tab'); await expect(replis(page)).toHaveCount(1);
+  await fm(page, '[data-rf=x]').press('ArrowUp'); await page.keyboard.press('Tab'); await expect(replis(page)).toHaveCount(2);
   for (const id of ['r-cuisine', 'r-sejour']) {
     await page.click('#fmenu [data-fmferme]');
     await choisir(page, id); await expect(replis(page)).toHaveCount(0);

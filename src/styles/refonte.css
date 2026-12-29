@@ -78,7 +78,8 @@ body.phone header .homeb{min-width:48px;justify-content:center}
 
 
 /* ---- étape 2 : le plan. Une seule fiche à droite, posée sur le quadrillage ; sa place est gardée, le plan ne bouge donc jamais ---- */
-#sheet[data-cote=dessin]>#sc,#sheet[data-cote=travaux]>#fmenu>.fm-c,#sheet[data-cote]>#sc>:is(.back:not(.bret),.kick,.kick+h2,.banner,.gpas,.kick+h2+.note:empty){display:none}
+#sheet[data-cote=dessin]>#sc>:not(.gpas),#sheet[data-cote=travaux]>#fmenu>.fm-c,#sheet[data-cote]>#sc>:is(.back:not(.bret),.kick,.kick+h2,.banner,.kick+h2+.note:empty){display:none}
+#sheet[data-cote]>#sc>.gpas{margin:4px 0 0}
 @media(min-width:861px){
  :root:has(body:not(.bas) .app.colonne:not(.dos)){--col:352px}
  body:not(.bas) .colonne:not(.dos){
@@ -116,9 +117,16 @@ body:not(.phone,.bas) .lvls>.dell{flex:none;min-height:36px;padding:0 8px;font-s
 .tools:has(.tz-lvl:not([hidden]) .open){z-index:7}
 .dispm .dispq{display:grid;gap:2px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--rule)}
 .dispm .dispq button{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 10px;border:0;border-radius:9px;background:none;font:inherit;font-size:15px;font-weight:600;color:var(--ink);text-align:left}
+@media(min-width:861px){body:not(.bas) .dispm{max-height:calc(100dvh - 150px);overflow:auto;scrollbar-width:thin}}
+/* dernier recours sur une fenêtre étroite : la barre du haut passe sur deux lignes, sans rien cacher */
+.tz-top.deux{flex-wrap:wrap;row-gap:8px}
+@media(min-width:861px) and (max-width:1000px){.stage:has(.tz-dock [data-layer=archi]) .hint{bottom:142px}}
+#tools .tz-dock:has([data-layer=archi]){flex-wrap:wrap;gap:8px}
 .dispm .dispa{margin:0 0 4px;padding:0;border:0}
 /* lignes de la fiche : de l'air, toutes de la même hauteur */
-.fm-li{min-height:max(38px,var(--h))}:is(.fm-s,.fm-g,.fm-dc)>.fm-d>summary{min-height:max(40px,var(--h))}
+/* souris : des lignes de 38 px, et 14 px partout autour des pastilles, traits compris */
+@media(min-width:861px) and (pointer:fine){body:not(.bas) .fmenu{--l:14px}body:not(.bas) :is(.fm-li,:is(.fm-s,.fm-g,.fm-dc)>.fm-d>summary){min-height:38px;margin-block:-4px}body:not(.bas) .fm-c>.fm-s:first-child{padding-top:6px}}
 .fm-dc>.fm-d>.fm-dc{padding:var(--l) 0 8px}
 /* le zoom, à l'opposé de la fiche */
 @media(min-width:1180px){body:not(.bas) .colonne .tz-zoom{left:12px;right:auto}body:not(.bas) .colonne .tz-zoom .vert{flex-direction:row-reverse}body:not(.bas) .colonne .tz-dock{left:76px}}
+.replie.ouv .lvls .dell{flex:none}

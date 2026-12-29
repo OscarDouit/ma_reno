@@ -76,6 +76,7 @@ public/               icônes de l'application
 | `panels` | Panneaux latéraux (maison, pièce, tâches, planning, budget) |
 | `nav` | Navigation, événements, raccourcis |
 | `onglets` | Trois onglets de l'ordinateur (Maison, Travaux, Budget) et leurs vues ; `choixVue` dessine le choix en haut de l'écran, `vueDe` retrouve la dernière vue ouverte. Les adresses ne changent pas |
+| `menu-plan` | Fiche de droite du plan (`#fmenu`, dans `#sheet`), chargée au premier besoin : un en-tête, puis deux parties, « Dessin » (ses réglages) et « Travaux » (ce que rend `panels`, dans `#sc`). `#sheet[data-cote]` vaut `dessin`, `travaux` ou `deux` ; `partie()` change de partie ; les réglages rares sont sous « Plus de réglages » (`plus`). `menu.colonne()` pose la classe `colonne` sur `#app` quand la fiche flotte sur le quadrillage : sa place est toujours réservée, le plan ne bouge pas quand on choisit. Rien de choisi : la colonne disparaît ; ce qu'elle montrait est dans la fiche de la maison (clic sur son nom), « Murs et hauteurs » (menu des niveaux) et « Autres » |
 | `bienvenue` | Page « Comment ça marche », à l'arrivée puis par le « ? » (chargée au premier besoin) |
 | `plafond` | Hauteur sous plafond et toiture pour les quantités et la 3D, sans charger les façades (`elev`) au démarrage |
 | `boot` | Démarrage |

@@ -64,6 +64,7 @@ import { piecesTache, tacheDOu, tachesDe, travauxPiece } from './relier';
 import { ecran } from './noms-ecrans';
 import { vChantierBureau, versChantier } from './chantier';
 import { choixVue, ongletDeVue } from './onglets';
+import { ligneEstimation } from './fourchette';
 
 export const roomsTxt=t=>(t.rooms||[]).length?(t.rooms.map(r=>C.rooms[r]?.n).filter(Boolean).join(', ')||'Pièce supprimée'):'Toute la maison';
 export const row=(t,track)=>{const d=pd(t.d),L=LOTS[t.lot]||LOTS.autre;return`<div class="tk"><button class="tkb" data-task="${esc(t.id)}"><span class="dt"><b>${new Date(d).getDate()}</b>${fd(d,{month:'short'})}</span><span class="tx"><b>${esc(t.t)}</b><small><span class="sw" style="--c:${L.c}"></span>${t.rep?'<em class="grep">À reprendre</em>':L.n} · ${esc(roomsTxt(t))}${lateTxt(t)?` · <span class="gst late">${lateTxt(t)}</span>`:''}</small></span></button><button class="st ${esc(t.st)}" data-cyc="${esc(t.id)}" aria-label="${esc(t.t)} : ${(STL[t.st]||'').toLowerCase()}. Changer l'état">${STL[t.st]||''}</button></div>${V.justDone===t.id?restNote(t):''}${track||''}`};
@@ -195,7 +196,7 @@ export function vFiche(){const M=meta();
   <label class="full">Assainissement<input class="f" data-mf="sewer" value="${esc(M.sewer)}" placeholder="Tout-à-l'égout, fosse septique…"></label>
   <label class="full">Notes<textarea class="f" data-mf="notes" placeholder="Diagnostics, servitudes, points d'attention…">${esc(M.notes)}</textarea></label>
  </div>
- ${Object.keys(C.rooms).length?facBlock()+surfHome()+checkBlock():''}
+ ${Object.keys(C.rooms).length?facBlock()+surfHome()+ligneEstimation()+checkBlock():''}
  ${levels().length?nivBlock():''}
  <h3>Repartir de zéro</h3><p class="note" style="margin-top:0">Efface tous les niveaux, pièces, tâches et le budget, pour tout le monde.</p>
  ${S.confirm?.k==='wipe'?'<button class="b" data-wipe2 style="border-color:var(--acc);color:var(--acc-t)">Oui, tout effacer</button>':'<button class="del" data-wipe style="margin-top:4px">Effacer toute la maison</button>'}`}

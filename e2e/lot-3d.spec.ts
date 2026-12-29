@@ -232,7 +232,7 @@ test('Q46 : les calques du téléphone montrent les mêmes appareils que l\'ordi
     await tel.locator(`[data-pcalq=${calque}]`).tap();
     await expect(tel.locator(`[data-pcalq=${calque}]`)).toHaveAttribute('aria-pressed', 'true');
     for (const l of await niveaux(pc)) {
-      if (!(await pc.locator(`#tools [data-lvl="${l}"][aria-pressed=true]`).count())) await pc.locator(`#tools [data-lvl="${l}"]`).click();
+      if (!(await pc.locator(`#tools [data-lvl="${l}"][aria-pressed=true]`).count())) await menu(pc, `#tools [data-lvl="${l}"]`);
       if (!(await tel.locator(`#tools [data-lvl="${l}"][aria-pressed=true]`).count())) {
         if (!(await tel.locator(`#tools [data-lvl="${l}"]`).isVisible())) await tel.locator('#tools [data-lvl][aria-pressed=true]').tap();
         await tel.locator(`#tools [data-lvl="${l}"]`).tap();

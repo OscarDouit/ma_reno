@@ -158,7 +158,7 @@ test.describe('Q13 : au doigt', () => {
     const { page, glisse } = await tablette(browser);
     const s = await boite(page, 'Séjour');
     const cibles: [string, () => Promise<readonly [number, number]>, RegExp][] = [
-      ['mur', async () => { const b = await boite(page, 'Séjour'); return [b.x + b.width * .2, b.y + b.height]; }, /Entre/],
+      ['mur', async () => { const b = await boite(page, 'Séjour'); return [b.x + b.width * .2, b.y + b.height]; }, /Mur/],
       ['fenêtre', async () => centre((await page.locator('#plan [data-open=o-ex0]').boundingBox())!), /./],
       ['escalier', async () => centre((await page.locator('#plan [data-item=i-ex0]').boundingBox())!), /Escalier/],
     ];

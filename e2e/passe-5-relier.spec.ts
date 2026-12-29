@@ -16,7 +16,7 @@ async function maison(page: Page, hash = '#plan') {
   await page.waitForTimeout(1500);
   await expect(page.locator('#svst')).toHaveAttribute('data-st', 'ok', { timeout: 20_000 });
   await page.waitForTimeout(800);
-  await page.goto('/?m=local' + hash); await page.locator('#sc h2, #sc .tt').first().waitFor();
+  await page.goto('/?m=local' + hash); await page.locator('#sc :is(h2, .tt):visible, .app.colonne [data-lvlmenu]:visible').first().waitFor();
 }
 async function enLigne(base: any, browser: Browser, compte: Compte, hash: string) {
   const page: Page = await (await base.contexte(browser, compte, { viewport: { width: 1440, height: 900 } })).newPage(), errs = erreurs(page);
@@ -117,6 +117,7 @@ test('NO7 : contraste, et rien ne déborde à 200 et 400 %', async ({ page }) =>
     await page.setViewportSize({ width: w, height: h });
     for (const hash of ['#plan/l1/r-bureau', '#planning/tache/t-ex15']) {
       await page.goto('about:blank'); await page.goto('/?m=local' + hash);
+      if (hash.startsWith('#plan/')) await partie(page, 'travaux');
       const bloc = hash.startsWith('#plan/') ? travaux(page) : pieces(page); await bloc.scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
       const b = (await bloc.boundingBox())!; expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(w + 1);
       expect(await bloc.evaluate((e) => [e, ...e.querySelectorAll('*')].filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== 'inline' && !x.closest('svg')).length)).toBe(0);
