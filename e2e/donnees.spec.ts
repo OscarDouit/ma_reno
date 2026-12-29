@@ -1,5 +1,5 @@
 import { test, expect, devices } from '@playwright/test';
-import { erreurs, exemple } from './outils';
+import { erreurs, exemple, vers } from './outils';
 
 // Vague A de la 3e passe : les chiffres et le plan ne s'abîment pas sur une saisie ordinaire.
 
@@ -46,7 +46,7 @@ test('téléphone : une dépense du montant prévu solde le paiement en retard',
 
 test('montants libres : 3 250 € est accepté, sans pas de 100', async ({ page }) => {
   await exemple(page);
-  await page.click('nav [data-go=planning]');
+  await vers(page, 'planning');
   await page.locator('[data-task]').first().click();
   const b = page.locator('[data-f=b]');
   await b.fill('3250');
@@ -55,12 +55,12 @@ test('montants libres : 3 250 € est accepté, sans pas de 100', async ({ page 
 
 test('Nouvelle tâche abandonnée sans saisie : elle ne reste pas', async ({ page }) => {
   await exemple(page);
-  await page.click('nav [data-go=planning]');
+  await vers(page, 'planning');
   const n = () => page.evaluate(() => document.querySelectorAll('[data-task]').length);
   const avant = await n();
   await page.locator('[data-new]').first().click();
   await expect(page.locator('#e-t')).toBeVisible();
-  await page.click('nav [data-go=planning]');
+  await vers(page, 'planning');
   await page.waitForTimeout(600);
   expect(await n()).toBe(avant);
 });

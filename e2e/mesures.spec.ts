@@ -51,7 +51,7 @@ class Acteur {
   private signature() {
     return this.page.evaluate(() => {
       const vis = (e: Element | null) => !!e && !!(e as HTMLElement).offsetParent;
-      const o = document.querySelector('#ptabs:not([hidden]) [aria-current=true], nav [data-go][aria-current=true]');
+      const o = document.querySelector('#ptabs:not([hidden]) [aria-current=true], header nav [data-go=budget][aria-current=true], .sous [aria-pressed=true]');
       const onglet = (o as HTMLElement)?.dataset.ptab || (o as HTMLElement)?.dataset.go || '';
       const h = [...document.querySelectorAll('h1,h2,textarea.tt')].filter(vis).pop();
       const page = onglet === 'plan' && !document.body.classList.contains('phone') ? '' : h ? (h.matches('textarea') ? 'fiche tâche' : /\d|€/.test(h.textContent!) ? '' : h.textContent!.trim()) : '';
@@ -88,6 +88,13 @@ class Acteur {
     }
     expect(await dedans(), `cible cachée : ${l}`).toBe(true);
     await this.point(b.x + b.width / 2, b.y + b.height / 2);
+  }
+  /** Une vue : son onglet dans l'en-tête, puis le choix en haut de l'écran s'il n'est pas déjà le bon. */
+  async vers(vue: string) {
+    const o = this.page.locator(`header nav [data-onglet=${vue === 'budget' ? vue : vue === 'plan' || vue === 'maison' ? 'maison' : 'travaux'}]`), dedans = (await o.getAttribute('aria-current')) === 'true';
+    if (!dedans || vue === 'budget') await this.cliquer(o);
+    const c = this.page.locator(`.sous [data-go=${vue}]:visible`);
+    if (vue !== 'budget') { await c.waitFor({ timeout: 1500 }).catch(() => this.cliquer(o)); await c.waitFor(); if (dedans || (await c.getAttribute('aria-pressed')) !== 'true') await this.cliquer(c); }
   }
   async glisser(x0: number, y0: number, x1: number, y1: number) {
     this.viser(x0, y0); this.viser(x1, y1); this.n.glisser++;
@@ -242,7 +249,7 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
     await a.debut();
     let reste = TACHES;
     if (!expert) {
-      await a.cliquer('nav [data-go=plan]');
+      await a.vers('plan');
       // l'étape 5 de « Vos premiers pas » ; à défaut, le bouton du planning
       const pas = page.locator('#sc [data-first]').first();
       if (await pas.isVisible()) {
@@ -252,7 +259,7 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
         await a.cliquer('[data-firstf] [type=submit]'); reste = TACHES.slice(1);
       }
     }
-    if (!(await page.locator('nav [data-go=planning][aria-current=true]').count())) await a.cliquer('nav [data-go=planning]');
+    if (!(await page.locator('.sous [data-go=planning][aria-pressed=true]').count())) await a.vers('planning');
     // la ligne « Ajouter une tâche » de la frise (passe 4, Q39) : lot deviné, début à la suite de la tâche précédente
     await a.cliquer('#qa-t');
     for (const [i, [t, lot, d, w, b]] of reste.entries()) {
@@ -319,9 +326,9 @@ test('téléphone, débutant : maison, 10 ouvertures et 5 tâches par la version
   a.fin({ tache: 2, nom: 'Poser 5 portes et 5 fenêtres', appareil: 'téléphone', variante: 'version complète' });
   await capture(page, 't2-tel');
 
-  await a.debut(); await a.cliquer('nav [data-go=planning]');
+  await a.debut(); await a.vers('planning');
   for (const [i, t] of TACHES.entries()) { if (i) await a.cliquer('.crumb button, #sc [data-back]'); await a.cliquer('#sc [data-new]'); await fiche(a, t); }
-  await a.cliquer('nav [data-go=planning]');
+  await a.vers('planning');
   await expect(page.locator('#sc [data-task]')).toHaveCount(5);
   a.fin({ tache: 3, nom: 'Créer 5 tâches avec budget et dates', appareil: 'téléphone', variante: 'version complète' });
   await capture(page, 't3-tel');
@@ -351,7 +358,7 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
   test(`ordinateur, ${profil} : noter une dépense, solder un paiement`, async ({ browser }) => {
     const { ctx, page, errs } = await ouvrir(browser, ORDI), a = new Acteur(page, profil);
     await exemple(page); await a.debut();
-    a.decider(); await a.cliquer('nav [data-go=planning]'); a.decider(); await a.cliquer(page.locator('.gtr:has(.doing)'));
+    a.decider(); await a.vers('planning'); a.decider(); await a.cliquer(page.locator('.gtr:has(.doing)'));
     await a.cliquer('[data-tpaynew]'); const l = page.locator('.pay:not(.ok) [data-tpf$="|m"]').last(); await l.waitFor();
     // nouvelle ligne : montant, puis « payé »
     const id = (await l.getAttribute('data-tpf'))!.split('|')[0];
@@ -363,7 +370,7 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
     await expect(paye).toHaveAttribute('aria-pressed', 'true');
     a.fin({ tache: 4, nom: 'Noter une dépense, solder un paiement', appareil: 'ordinateur', variante: 'dépense' });
     await capture(page, `t4-ordi-${profil === 'débutant' ? 'debutant' : 'habitue'}`);
-    await a.debut(); a.decider(); await a.cliquer('nav [data-go=budget]');
+    await a.debut(); a.decider(); await a.vers('budget');
     const R = page.locator('.pay.late [data-tpaytog]'), n = await R.count(); a.decider(); await a.cliquer(R.first());
     await expect.poll(() => R.count()).toBeLessThan(n);
     a.fin({ tache: 4, nom: 'Noter une dépense, solder un paiement', appareil: 'ordinateur', variante: 'paiement' });
@@ -388,9 +395,9 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
     await expect(page.locator('.pcard')).toContainText('à revoir sur grand écran'); await capture(page, `t5-notee-${expert ? 'habitue' : 'debutant'}`);
     await page.waitForTimeout(800);
     const o = await ctx.newPage(); await o.setViewportSize({ width: 1440, height: 900 }); const e2 = erreurs(o);
-    await o.goto('/?m=local&appareil=complet'); await o.locator('nav [data-go=plan]').waitFor(); await o.locator('#plan g[data-room]').waitFor();
+    await o.goto('/?m=local&appareil=complet'); await o.locator('header nav [data-onglet=maison]').waitFor(); await o.locator('#plan g[data-room]').waitFor();
     await a.passerA(o, false);
-    if (!(await o.locator('[data-mapply]').isVisible())) await a.cliquer('nav [data-go=plan]');
+    if (!(await o.locator('[data-mapply]').isVisible())) await a.vers('plan');
     await o.locator('[data-mapply]').waitFor(); await capture(o, `t5-revue-${expert ? 'habitue' : 'debutant'}`);
     a.decider(); await a.cliquer('[data-mapply]'); await expect(o.locator('[data-mapply]')).toHaveCount(0);
     a.fin({ tache: 5, nom: 'Mesure au téléphone appliquée au plan', appareil: 'téléphone puis ordinateur', variante: expert ? 'saisie en centimètres' : 'saisie en mètres, corrigée' });
@@ -431,13 +438,13 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
       a.n.defilements++; await a.glisser(b.x + b.width / 2, b.y + b.height * 0.85, b.x + b.width / 2, b.y + b.height * 0.6);
       await expect(page.locator(`.pvc:has([data-pvmap=${k}]) .dps`)).toHaveText('Prête');
     };
-    await a.debut(); a.decider(); await a.cliquer('nav [data-go=dossier]');
+    await a.debut(); a.decider(); await a.vers('dossier');
     if (!expert) { await a.cliquer('.dpwhy summary'); await capture(page, 't6-arrivee'); }
     // terrain
     a.decider(); await a.cliquer('[data-gosite]'); await a.champ('#s-q', '12 rue des lilas exempleville'); await a.touche('Enter');
     a.decider(); await a.cliquer('[data-spick]'); await expect(page.locator('[data-sclear]')).toBeVisible();
     await capture(page, `t6-terrain-${expert ? 'habitue' : 'debutant'}`);
-    await a.cliquer('nav [data-go=dossier]');
+    await a.vers('dossier');
     // les deux photos demandées, puis le calage de la maquette
     await photo('dpc7'); await photo('dpc8');
     a.decider(); await a.cliquer('[data-insok]');
@@ -465,7 +472,7 @@ test('partage avec un artisan : non mesuré, il faut un compte', async ({ browse
   // Sans compte, la fenêtre explique que le partage est réservé aux comptes : on vérifie seulement qu'elle s'ouvre.
   const { ctx, page } = await ouvrir(browser, ORDI);
   await page.goto('/'); await page.click('[data-begin]'); await page.locator('.how').waitFor(); await page.click('#hmenu');
-  await capture(page, 't7-menu'); await page.locator('#hmpop button', { hasText: /compte|partag/i }).first().click();
+  await capture(page, 't7-menu'); await page.locator('#hmpop button', { hasText: /^compte/i }).first().click();
   await expect(page.locator('body')).toContainText('sur invitation'); await capture(page, 't7-sans-compte');
   await ctx.close();
 });

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { erreurs } from './outils';
+import { erreurs, vers } from './outils';
 
 // Demandes d'Oscar du 24 décembre : marges et « Centrer » sur tout mur, y compris un mur tracé seul ; cotes en direct quand on déplace un élément.
 
@@ -45,7 +45,7 @@ for (const [outil, nom] of [['[data-tool=door]', 'porte'], ['[data-tool=win]', '
 }
 
 test('escalier glissé : ses distances aux murs s\'affichent, puis disparaissent', async ({ page }) => {
-  const errs = erreurs(page); await page.goto('/?m=exemple'); await page.click('nav [data-go=plan]');
+  const errs = erreurs(page); await page.goto('/?m=exemple'); await vers(page, 'plan');
   const e = page.locator('#plan [data-item=i-ex0]'); await expect(e).toBeAttached(); await page.waitForTimeout(400);
   const b = (await e.boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
   await page.mouse.click(x, y); await expect(page.locator('#plan [data-ecart]')).toHaveCount(0);

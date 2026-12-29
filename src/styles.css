@@ -836,8 +836,6 @@ textarea.tt{resize:none;field-sizing:content;overflow:hidden;color:inherit;displ
 .tsum{margin:14px 0 4px}
 .hsh{display:inline-flex;align-items:center;gap:6px;margin:0;flex:none}
 @media (max-width:900px){.hsh span{display:none}.hsh{padding:0 10px}}
-.brand.ren::after{content:'✎';flex:none;font-size:16px;font-weight:400;color:var(--mute);margin-left:2px}
-.brand.ren:hover::after{color:var(--acc-t)}
 
 .dpwhy{margin:8px 0 0}.dpwhy summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--acc-t)}.dpwhy .dpw{margin-top:6px}
 .dtn{display:block;font-size:12px;color:var(--mute);margin-top:2px}

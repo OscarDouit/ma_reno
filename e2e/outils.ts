@@ -14,7 +14,7 @@ export const cloisonPx = (page: Page) => page.evaluate(() => .07 * document.quer
 /** Ouvre la maison d'exemple et attend qu'elle soit prête. */
 export async function exemple(page: Page) {
   await page.goto('/?m=exemple');
-  await page.locator('#ptabs [data-ptab=chantier]:visible, nav [data-go=plan]:visible').first().waitFor();
+  await page.locator('#ptabs [data-ptab=chantier]:visible, header nav [data-onglet=maison]:visible').first().waitFor();
   await page.waitForTimeout(2500);
 }
 
@@ -46,3 +46,23 @@ export const contraste = () => {
   }
   return [...new Set(out)];
 };
+
+/* ---- les trois onglets de l'ordinateur (Maison, Travaux, Budget) et leurs vues ---- */
+const ONGLET: Record<string, string> = { plan: 'maison', maison: 'maison', chantier: 'travaux', planning: 'travaux', dossier: 'travaux', budget: 'budget' };
+/** Va à une vue comme une personne : l'onglet de l'en-tête, puis le choix en haut de l'écran. Déjà ouverte, elle revient à sa vue d'ensemble. */
+export async function vers(page: Page, vue: string) {
+  const o = page.locator(`header nav [data-onglet=${ONGLET[vue]}]`), dedans = (await o.getAttribute('aria-current')) === 'true';
+  if (!dedans || vue === 'budget') await o.click();
+  if (vue === 'budget') return;
+  const c = page.locator(`.sous [data-go=${vue}]:visible`);
+  await c.or(page.locator('.how')).first().waitFor({ timeout: 1500 }).catch(() => o.click()); // page sans ces choix : l'onglet allumé ramène à la vue d'ensemble
+  if (await page.locator('.how').isVisible()) return; // maison vide : le plan propose par où commencer
+  if (dedans || (await c.getAttribute('aria-pressed')) !== 'true') await c.click();
+}
+/** Vue ouverte : le choix allumé en haut de l'écran, ou l'onglet Budget, qui n'a qu'une vue. */
+export const allume = (page: Page) => page.locator('.sous [aria-pressed=true]:visible, header nav [data-go=budget][aria-current=true]');
+/** Le même chemin en clics envoyés aux boutons eux-mêmes, pour les fenêtres où un onglet peut être replié ou hors de l'écran. */
+export async function versSansViser(page: Page, vue: string) {
+  await page.evaluate((o) => { const b = document.querySelector<HTMLElement>(`header nav [data-onglet=${o}]`)!; if (b.getAttribute('aria-current') !== 'true') b.click(); }, ONGLET[vue]);
+  if (vue !== 'budget') { await page.locator(`.sous [data-go=${vue}]`).first().waitFor({ state: 'attached' }); await page.locator(`.sous [data-go=${vue}]`).first().evaluate((b) => (b as HTMLElement).click()); }
+}

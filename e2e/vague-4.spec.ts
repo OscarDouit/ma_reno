@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, CONTENU, MAISON, type BaseSimulee, type Compte } from './base-simulee';
-import { erreurs } from './outils';
+import { erreurs, vers } from './outils';
 
 // Vague 4 : là où la saisie rapide, l'agenda et l'estimation (lot 4A) rencontrent les rôles (lot 4C).
 
@@ -9,7 +9,7 @@ const [, ELEC, PEINT] = CONTENU.tasks as any[];
 async function ouvrir(base: BaseSimulee, browser: Browser, compte: Compte): Promise<Page> {
   const page = await (await base.contexte(browser, compte, { viewport: { width: 1440, height: 900 } })).newPage();
   await page.goto(base.url); await expect(page.locator('#bname')).toHaveText(MAISON.nom);
-  await page.click('nav [data-go=planning]'); await page.locator('.gtr[data-task]').first().waitFor();
+  await vers(page, 'planning'); await page.locator('.gtr[data-task]').first().waitFor();
   return page;
 }
 /** Contenu du fichier d'agenda donné par ce bouton, lignes dépliées. */
@@ -45,9 +45,9 @@ test('Q40 et Q42 : l\'agenda de l\'artisan ne contient que ses échéances, mais
 
 test('Q58, Q42 et Q43 : l\'estimation est montrée au maître d\'œuvre, pas à l\'artisan', async ({ base, browser }) => {
   for (const t of CONTENU.tasks as any[]) await base.ecrire('proprietaire', 'tasks', t.id, { ...t, b: 0, s: 0, pay: [], dv: [] });
-  const moe = await ouvrir(base, browser, 'maitre_oeuvre'); await moe.click('nav [data-go=budget]');
+  const moe = await ouvrir(base, browser, 'maitre_oeuvre'); await vers(moe, 'budget');
   await expect(moe.locator('.est h3')).toContainText('Première estimation : de');
-  const artisan = await ouvrir(base, browser, 'artisan'); await artisan.click('nav [data-go=budget]');
+  const artisan = await ouvrir(base, browser, 'artisan'); await vers(artisan, 'budget');
   await expect(artisan.locator('#sc h1, #sc h2').first()).toBeVisible();
   await expect(artisan.locator('.est, .estl')).toHaveCount(0);
 });

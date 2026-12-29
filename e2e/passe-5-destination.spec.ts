@@ -1,6 +1,6 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, COMPTES, MAISON, MOT_DE_PASSE, type BaseSimulee, type Compte } from './base-simulee';
-import { erreurs } from './outils';
+import { erreurs, vers, allume } from './outils';
 
 // Audit de la navigation (passe 5), étape 2, lot 2B : garder la destination.
 // NT8 : à travers le choix du mot de passe. NT9 : au lancement. NO12 : en sortant de l'exemple. NO11 : entre le plan et la 3D.
@@ -53,7 +53,7 @@ test.describe('NT8 : le mot de passe ne fait pas perdre la maison', () => {
     await lien.click('[data-golink]');
     await choisir(lien);
     await expect(lien.locator('#bname')).toHaveText(MAISON.nom);
-    await expect(lien.locator('header nav [aria-current=true]')).toHaveText('Budget');
+    await expect(allume(lien)).toHaveText('Budget');
     expect(await lien.evaluate(() => localStorage.getItem('mareno.destination'))).toBeNull(); // servie une fois
   });
 
@@ -101,7 +101,7 @@ test.describe('NT8 : le mot de passe ne fait pas perdre la maison', () => {
     await connecter(c, 'artisan'); // le mot de passe du lecteur vient de changer
     await expect(c.locator('#bname')).toHaveText(MAISON.nom, { timeout: 20_000 }); // connexion lente sur les machines de vérification
     expect(new URL(c.url()).hash).toBe('#planning');
-    await expect(c.locator('header nav [aria-current=true]')).toHaveText('Planning');
+    await expect(allume(c)).toHaveText('Calendrier');
   });
 });
 
@@ -130,11 +130,11 @@ test.describe('NT9 : la dernière maison au lancement', () => {
 
   test("sur ordinateur, le lancement rouvre l'écran quitté", async ({ base, browser }) => {
     const ctx = await base.contexte(browser, 'proprietaire'), p = await ctx.newPage();
-    await p.goto(base.url); await p.click('header nav [data-go=budget]'); await expect(p.locator('#sc .kpis')).toBeVisible();
+    await p.goto(base.url); await vers(p, 'budget'); await expect(p.locator('#sc .kpis')).toBeVisible();
     await p.goto('about:blank'); await p.close();
     const page = await ctx.newPage();
     await page.goto('/');
-    await expect(page.locator('header nav [aria-current=true]')).toHaveText('Budget');
+    await expect(allume(page)).toHaveText('Budget');
     await page.click('#homeb');
     await expect(accueil(page)).toBeVisible();
   });
@@ -190,7 +190,7 @@ test.describe('NT9 : la dernière maison au lancement', () => {
     await connecter(page, 'lecteur');
     await expect(page.locator('#bname')).toHaveText(MAISON.nom);
     expect(new URL(page.url()).hash).toBe('#planning');
-    await expect(page.locator('header nav [aria-current=true]')).toHaveText('Planning');
+    await expect(allume(page)).toHaveText('Calendrier');
   });
 
   test('session expirée : la maison est nommée ; « Continuer sans compte » ne la redemande plus', async ({ base, browser }) => {
@@ -235,7 +235,7 @@ test.describe("NO12 : sortir de l'exemple", () => {
     await page.goto('/?m=exemple');
     const sortir = page.locator('.exb .b');
     await expect(sortir).toHaveText('Revenir à « Chez nous »');
-    await page.click('#brand');
+    await page.click('#hmenu'); await page.click('[data-hm=acc]');
     await expect(page.locator('.gcard .b.p')).toHaveText('Revenir à « Chez nous »');
     await page.click('[data-close]');
     await sortir.click();
@@ -257,20 +257,20 @@ test.describe("NO12 : sortir de l'exemple", () => {
 
 test.describe('NO11 : le niveau suit entre le plan et la 3D', () => {
   const vue = (page: Page) => page.evaluate(() => { const { scene3d: s, state } = (window as any).__app, t = s.G3.ctl.target, c = s.G3.cam.position; return { y: t.y, d: Math.hypot(c.x - t.x, c.y - t.y, c.z - t.z), lvl: state.S.lvl, v3: state.S.view3 }; });
-  const trois = async (page: Page) => { await page.click('header nav [data-go=maison]'); await expect(page.locator('#three canvas')).toBeVisible(); await page.waitForTimeout(900); };
+  const trois = async (page: Page) => { await vers(page, 'maison'); await expect(page.locator('#three canvas')).toBeVisible(); await page.waitForTimeout(900); };
   async function maison(page: Page) {
-    await page.goto('/?m=exemple&debug'); await page.locator('header nav [data-go=plan]').click(); await expect(page.locator('#tools [data-lvl]').first()).toBeVisible();
+    await page.goto('/?m=exemple&debug'); await vers(page, 'plan'); await expect(page.locator('#tools [data-lvl]').first()).toBeVisible();
   }
 
   test('de la 3D au plan : le niveau isolé s\'ouvre, sauf si une pièce d\'un autre niveau est choisie', async ({ page }) => {
     await maison(page);
     await page.click('#tools [data-lvl=l1]'); await trois(page);
     await page.click('#tools [data-v3=l3]');
-    await page.click('header nav [data-go=plan]');
+    await vers(page, 'plan');
     await expect(page.locator('#tools [data-lvl=l3]')).toHaveAttribute('aria-pressed', 'true');
     // toute la maison affichée : le plan garde son niveau
     await trois(page); await page.click('#tools [data-v3=all]');
-    await page.click('header nav [data-go=plan]');
+    await vers(page, 'plan');
     await expect(page.locator('#tools [data-lvl=l3]')).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -284,7 +284,7 @@ test.describe('NO11 : le niveau suit entre le plan et la 3D', () => {
     await maison(page);
     await page.click('#tools [data-lvl=l1]'); await trois(page);
     const tout = await vue(page);
-    await page.click('header nav [data-go=plan]'); await page.click('#tools [data-lvl=l2]'); await trois(page);
+    await vers(page, 'plan'); await page.click('#tools [data-lvl=l2]'); await trois(page);
     const etage = await vue(page);
     expect(etage.v3).toBe('all');
     expect(etage.d).toBeLessThan(tout.d * 0.95);

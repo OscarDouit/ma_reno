@@ -446,7 +446,7 @@ function welcomeScreen() {
   const steps = [
     ['Tracez vos pièces', 'En glissant le doigt ou la souris, au centimètre près.'],
     ['Voyez-la en 3D', 'Et visitez-la à hauteur d\'yeux.'],
-    ['Suivez le chantier', 'Tâches, artisans, budget, dossier de mairie.'],
+    ['Suivez le chantier', 'Tâches, artisans, budget, autorisations.'],
   ];
   const q = new URLSearchParams(location.search).get('appareil');
   const phone = q === 'telephone' || (q !== 'complet' && matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600);
@@ -455,7 +455,7 @@ function welcomeScreen() {
    <section class="welpro">
     <div class="glogo">${logo}<span>Ma Réno</span></div>
     <h1>Dessinez votre maison, pilotez vos travaux.</h1>
-    <p class="lead">Un plan simple pièce par pièce, la maison en 3D, le planning, le budget et les démarches de mairie, sans rien installer et sans savoir dessiner.</p>
+    <p class="lead">Un plan simple pièce par pièce, la maison en 3D, le calendrier, le budget et les autorisations, sans rien installer et sans savoir dessiner.</p>
     <ol class="welsteps">${steps.map(([t, d], i) => `<li><span>${i + 1}</span><b>${t}</b><small>${d}</small></li>`).join('')}</ol>
     <div class="welplan" aria-hidden="true">${thumb(EX_PLAN as any)}</div>
    </section>
@@ -675,7 +675,7 @@ function exampleCard() {
    <a class="hthumb" href="?m=exemple" aria-label="Visiter la maison d'exemple">${thumb(EX_PLAN as any)}</a>
    <div class="hbody">
     <div class="htop"><h3>Maison de 1920</h3><span class="hexb">Exemple</span></div>
-    <p class="hfacts">Rénovation complète : 16 pièces, 16 tâches, budget, dossier de mairie.</p>
+    <p class="hfacts">Rénovation complète : 16 pièces, 16 tâches, budget, autorisations.</p>
     <p class="hfoot">À visiter librement · vos essais ne sont pas gardés</p>
     <a class="b s hexgo" href="?m=exemple">Visiter l'exemple</a>
    </div>
@@ -1176,7 +1176,7 @@ function shareScreen(m: { house: string; name: string; role: Role; email: string
         : `${email} a maintenant accès à « ${m.name} » : la maison apparaît dans ses maisons.`;
       const mail = r.mail === 'sent' ? ' Un e-mail l\'invite à rejoindre la maison.'
         : (console.warn('e-mail', r.mail, r.mail_error), " L'e-mail n'est pas parti : prévenez cette personne vous-même.");
-      const suite = role === 'artisan' ? ' Pour lui montrer ses montants, confiez-lui ses tâches : ouvrez une tâche du planning, puis « Confiée à ».' : '';
+      const suite = role === 'artisan' ? ' Pour lui montrer ses montants, confiez-lui ses tâches : ouvrez une tâche, puis « Confiée à ».' : '';
       return tell(base + mail + suite, r.mail === 'sent');
     }
     tell({ email: 'Cette adresse e-mail n\'est pas complète. Exemple : prenom@exemple.fr.', self: "C'est votre propre adresse.", member: `${email} fait déjà partie de cette maison${r.role ? ` (${ROLES[r.role as Role]?.n.toLowerCase()})` : ''}.`, role: 'Seul le propriétaire peut nommer un co-propriétaire.', migration: MIGRATION, rate: "Trop d'e-mails envoyés : réessayez dans une heure.", forbidden: 'Seuls le propriétaire et les co-propriétaires peuvent partager cette maison.' }[r.code as string]

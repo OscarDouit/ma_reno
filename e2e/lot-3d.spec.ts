@@ -1,6 +1,6 @@
 import { devices, type Browser, type Page } from '@playwright/test';
 import { test, expect, CONTENU, MAISON, BaseSimulee, type Compte } from './base-simulee';
-import { erreurs, exemple } from './outils';
+import { erreurs, exemple, vers } from './outils';
 
 // Lot 3D des correctifs de la passe 4 : photo tout de suite, « C'est où ? », « À reprendre », photo gardée hors ligne (Q45) ;
 // calques Pièces, Électricité et Plomberie au téléphone (Q46).
@@ -223,7 +223,7 @@ test('Q46 : les calques du téléphone montrent les mêmes appareils que l\'ordi
   const niveaux = (page: Page) => page.evaluate(() => [...new Set([...document.querySelectorAll<HTMLElement>('#tools [data-lvl]')].map((b) => b.dataset.lvl!))]);
   const pc = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage(), tel = await (await browser.newContext(TEL)).newPage(), errs = erreurs(tel);
   await exemple(pc); await exemple(tel);
-  await pc.locator('nav [data-go=plan]').first().click();
+  await vers(pc, 'plan');
   await tel.locator('#ptabs [data-ptab=plan]').tap();
   await expect(tel.locator('.pcalq [aria-pressed=true]')).toHaveText('Pièces');
   let total = 0;

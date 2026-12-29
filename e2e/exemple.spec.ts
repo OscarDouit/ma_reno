@@ -1,5 +1,5 @@
 import { test, expect, devices } from '@playwright/test';
-import { contraste, erreurs, exemple } from './outils';
+import { contraste, erreurs, exemple, vers } from './outils';
 
 const VUES = ['chantier', 'maison', 'plan', 'planning', 'budget', 'dossier'];
 const ONGLETS = ['chantier', 'plan', 'taches', 'depenses', 'plus'];
@@ -10,7 +10,7 @@ for (const scheme of ['light', 'dark'] as const) {
     const errs = erreurs(page);
     await exemple(page);
     for (const v of VUES) {
-      await page.click(`nav [data-go=${v}]`);
+      await vers(page, v);
       await page.waitForTimeout(1200);
       expect(await page.evaluate(contraste), `contraste, vue ${v}`).toEqual([]);
     }
@@ -40,10 +40,10 @@ test('pages pleine largeur sur iPad et fenêtre étroite', async ({ browser }) =
     const errs = erreurs(page);
     await exemple(page);
     for (const v of ['budget', 'planning']) {
-      await page.click(`nav [data-go=${v}]`);
+      await vers(page, v);
       await expect(page.locator('#app')).toHaveClass(/\bwide\b/);
     }
-    await page.click('nav [data-go=plan]');
+    await vers(page, 'plan');
     await expect(page.locator('#app')).not.toHaveClass(/\bwide\b/);
     expect(errs).toEqual([]);
     await ctx.close();
@@ -53,14 +53,14 @@ test('pages pleine largeur sur iPad et fenêtre étroite', async ({ browser }) =
 test('planning : titre, mois et légende', async ({ page }) => {
   const errs = erreurs(page);
   await exemple(page);
-  await page.click('nav [data-go=planning]');
+  await vers(page, 'planning');
   await expect(page.locator('.progl').first()).toContainText('terminée');
   const mois = await page.locator('.gth .gtk i').allInnerTexts();
   for (const m of mois) expect(m[0], `mois « ${m} »`).toBe(m[0].toUpperCase());
   expect(errs).toEqual([]);
 });
 
-test('menu ⋯ au clavier', async ({ page }) => {
+test('menu « Partager ou imprimer » au clavier', async ({ page }) => {
   await exemple(page);
   await page.click('#hmenu');
   const actif = () => page.evaluate(() => document.activeElement?.closest('#hmpop') ? document.activeElement.textContent!.trim() : '');
@@ -68,7 +68,7 @@ test('menu ⋯ au clavier', async ({ page }) => {
   await page.keyboard.press('ArrowDown');
   expect(await actif()).not.toBe(premier);
   await page.keyboard.press('End');
-  expect(await actif()).toBe('Sombre');
+  expect(await actif()).toBe('Les dates dans mon agenda');
   await page.keyboard.press('Home');
   expect(await actif()).toBe(premier);
   await page.keyboard.press('Escape');

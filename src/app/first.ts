@@ -37,7 +37,7 @@ export function vFirst() {
   const lot = S.first?.lot || '', rs = levels().flatMap((l) => roomsOf(l.id).map((r) => ({ r, l })));
   const chip = (k) => `<button type="button" class="fchip" data-flot="${k}" aria-pressed="${lot === k}" style="--c:${LOTS[k].c}"><i></i>${LOTS[k].n}</button>`;
   return `<p class="kick">Première tâche</p><h2>Que voulez-vous faire en premier ?</h2>
-  <p class="lead">Un corps de métier, les pièces concernées, une date et un budget approximatif : le planning et le budget se remplissent tout seuls. Tout se modifie ensuite.</p>
+  <p class="lead">Un corps de métier, les pièces concernées, une date et un budget approximatif : le calendrier et le budget se remplissent tout seuls. Tout se modifie ensuite.</p>
   <form class="first" data-firstf>
    <p class="plbl">Le travail${pj ? ` <small>· suggestions pour « ${pj.n} »</small>` : ''}</p>
    <div class="fchips">${sug.map(chip).join('')}</div>
@@ -71,7 +71,7 @@ document.addEventListener('submit', (e) => {
   const t = { id, t: LOTS[lot].n + (names.length ? ' · ' + (names.length > 2 ? names.length + ' pièces' : names.join(', ')) : ''), lot, rooms, d: f.d.value || ymd(TODAY), w: Math.max(1, +f.w.value || 2), b: +f.b.value || 0, s: 0, st: 'todo', a: '' };
   S.first = null;
   commit('Première tâche ajoutée', () => put('tasks', t));
-  toast(`« ${t.t} » est au planning${t.b ? ' et au budget' : ''}`, true);
+  toast(`« ${t.t} » est au calendrier${t.b ? ' et au budget' : ''}`, true);
   import('./nav').then((n) => n.go('planning'));
 });
 document.addEventListener('click', (e) => { if (e.target.closest?.('[data-first]') && !S.ro) { S.v = { k: 'first', from: { ...S.v } }; import('./panels').then((x) => { x.sheet(); document.getElementById('sheet').scrollTop = 0; }); } });

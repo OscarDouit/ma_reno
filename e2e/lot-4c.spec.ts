@@ -1,7 +1,7 @@
 import { devices, type Browser, type Page } from '@playwright/test';
 import { test, expect, BaseSimulee, COMPTES, CONTENU, MAISON, type Compte } from './base-simulee';
 import { ADRESSE_FICTIVE, CLE_FICTIVE, CLE_SECRETE_FICTIVE } from './preparation';
-import { erreurs } from './outils';
+import { erreurs, vers } from './outils';
 
 // Lot 4C des correctifs de la passe 4 : l'artisan ne reçoit que ses montants (Q42), rôle « Maître d'œuvre » (Q43).
 // Les règles de la base, rôle par rôle, sont dans tests/roles-sql.test.ts.
@@ -21,7 +21,7 @@ async function ouvrir(base: BaseSimulee, browser: Browser, compte: Compte, tel =
   if (tel) await expect(page.locator('#ptabs')).toBeVisible(); else await expect(page.locator('#plan')).toHaveAttribute('aria-label', /3 pièces/);
   return page;
 }
-const fiche = async (page: Page, id: string) => { await page.click('nav [data-go=planning]'); await page.locator(`.gtr[data-task=${id}]`).click(); await expect(page.locator('#e-t')).toBeVisible(); };
+const fiche = async (page: Page, id: string) => { await vers(page, 'planning'); await page.locator(`.gtr[data-task=${id}]`).click(); await expect(page.locator('#e-t')).toBeVisible(); };
 const taches = async (page: Page) => { await page.locator('#ptabs [data-ptab=taches]').click(); await expect(page.locator('[data-pchk]').first()).toBeVisible(); const T = page.getByRole('button', { name: /^Toutes/ }); if (await T.count()) await T.tap(); /* l'artisan voit d'abord les siennes (NT4) */ await expect(page.locator('[data-pchk]')).toHaveCount(3); };
 const peindre = (base: BaseSimulee, plus = {}) => base.ecrire('proprietaire', 'tasks', 't-peint', { ...PEINT, ...plus });
 /** Tout ce que l'appareil garde de la maison, en texte. */
@@ -99,7 +99,7 @@ test('Q42 : aucun montant d\'un autre n\'est envoyé, gardé ni affiché à l\'a
   page.on('websocket', (w) => w.on('framereceived', (f) => recu.push(String(f.payload))));
   await page.goto(base.url);
   await expect(page.locator('#plan')).toHaveAttribute('aria-label', /3 pièces/);
-  await page.click('nav [data-go=budget]');
+  await vers(page, 'budget');
   await expect(page.locator('.wph h2')).toHaveText('Vos montants');
   await expect(page.locator('.kpis')).toContainText(/Prévu5\s000\s€Payé1\s500\s€Reste à payer3\s500\s€/);
   await expect(page.locator('#sc')).not.toContainText(/Enveloppe|Imprévus|Aides|Peinture/);
@@ -108,12 +108,12 @@ test('Q42 : aucun montant d\'un autre n\'est envoyé, gardé ni affiché à l\'a
   await expect(page.locator('[data-f=b],[data-f=s],.tsum,.pays,[data-depnew]')).toHaveCount(0);
   await expect(page.locator('#sc')).not.toContainText(MONTANTS);
   // sa tâche : ses montants, et il note un paiement
-  await page.click('nav [data-go=planning]'); await page.locator('.gtr[data-task=t-elec]').click();
+  await vers(page, 'planning'); await page.locator('.gtr[data-task=t-elec]').click();
   await expect(page.locator('.tsum')).toContainText(/5\s000/);
   page.once('dialog', (d) => d.accept());
   await page.locator('.pays .pck:not([disabled])').click();
   await expect.poll(async () => (await base.doc('tasks', 't-elec'))!.s).toBe(5000);
-  await page.click('nav [data-go=maison]');
+  await vers(page, 'maison');
   await expect(page.locator('#sc')).not.toContainText(MONTANTS);
   await page.goto('/');
   await expect(page.locator('.hcard').first()).toContainText(/5\s000\s€ prévus pour vous, 5\s000\s€ payés/);
@@ -153,7 +153,7 @@ test('Q42 : le propriétaire confie une tâche, l\'artisan reçoit ses montants 
   await peindre(base);
   await base.ecrire('proprietaire', 'tasks', 't-demol', { ...CONTENU.tasks[0], a: 'peinture exemple ' });
   const lea = await ouvrir(base, browser, 'proprietaire'), thierry = await ouvrir(base, browser, 'artisan'), errs = erreurs(lea);
-  await thierry.click('nav [data-go=budget]');
+  await vers(thierry, 'budget');
   await expect(thierry.locator('#sc')).not.toContainText('Peinture');
   await fiche(lea, 't-peint');
   await lea.locator('.mbb button').first().click();
@@ -242,7 +242,7 @@ test('Q43 : le maître d\'œuvre change une date et un lien, et c\'est en base',
 
 test('Q43 : il glisse une barre, crée une tâche et la supprime ; le plan et le partage restent fermés', async ({ base, browser }) => {
   const page = await ouvrir(base, browser, 'maitre_oeuvre');
-  await page.click('nav [data-go=planning]');
+  await vers(page, 'planning');
   await page.locator('.gtr[data-task=t-peint]').focus();
   await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter');
   await expect.poll(async () => (await base.doc('tasks', 't-peint'))!.d).toBe('2027-03-02');
@@ -252,7 +252,7 @@ test('Q43 : il glisse une barre, crée une tâche et la supprime ; le plan et le
   await expect.poll(neuve).toBeTruthy();
   await page.click('[data-del]');
   await expect.poll(neuve).toBeUndefined();
-  await page.click('nav [data-go=budget]');
+  await vers(page, 'budget');
   await expect(page.locator('[data-mf=marge]')).toBeDisabled();
   await expect(page.locator('[data-depnew]')).toHaveCount(0);
   expect(base.requetes.filter((r) => r.statut >= 400)).toEqual([]);

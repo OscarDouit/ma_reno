@@ -1,11 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
-import { erreurs, exemple } from './outils';
+import { erreurs, exemple, vers } from './outils';
 
 // Demandes d'Oscar du 24 décembre : choisir plusieurs murs, voir toutes les rubriques du menu, régler d'un coup l'épaisseur des murs d'une pièce.
 
 const fm = (p: Page, q: string) => p.locator(`#fmenu ${q}`);
 const piece = async (p: Page, id: string) => (await p.locator(`#plan g[data-room="${id}"]`).first().boundingBox())!;
-async function plan(page: Page) { await exemple(page); await page.click('nav [data-go=plan]'); await expect(page.locator('#plan [data-room]').first()).toBeAttached(); await page.waitForTimeout(400); }
+async function plan(page: Page) { await exemple(page); await vers(page, 'plan'); await expect(page.locator('#plan [data-room]').first()).toBeAttached(); await page.waitForTimeout(400); }
 /** Bouton « Annuler » de l'en-tête (celui du message sert aussi à rétablir). */
 const annuler = (p: Page) => p.locator('header [aria-label^="Annuler"]').first().click();
 const replis = (p: Page) => fm(p, 'details[open]');

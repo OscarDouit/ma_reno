@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { erreurs } from './outils';
+import { erreurs, vers } from './outils';
 
 /* Toit qui suit la forme de la maison, et valeur exacte à taper à côté de chaque curseur (demandes d'Oscar, 2026-12-25). */
 /** Une maison de 12 m dont la partie droite avance de 2 m vers le bas du plan ; combles éventuels dans le toit. */
@@ -38,7 +38,7 @@ test('le toit rectangulaire est signalé, puis suit la maison dans toutes les vu
   await page.locator('#sc [data-rsel]').first().click(); await expect(champ(page, 'pente')).toBeVisible();
   await expect(page.locator('#sc .rfb')).toHaveCount(3);
   await vue(page, '2-suit');
-  await page.click('nav [data-go=maison]'); await expect(page.locator('#three canvas')).toBeVisible({ timeout: 30_000 });
+  await vers(page, 'maison'); await expect(page.locator('#three canvas')).toBeVisible({ timeout: 30_000 });
   await vue(page, '3-3d');
   expect(errs).toEqual([]);
 });

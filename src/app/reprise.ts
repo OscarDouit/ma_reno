@@ -8,7 +8,7 @@ import { V } from './vars';
 import { etapeLue } from './retour-dossier';
 
 const App = S as any, Data = C as any;
-const ONGLETS: Record<string, string> = { chantier: 'Chantier', plan: 'Plan', maison: 'Maison 3D', planning: 'Planning', budget: 'Budget', dossier: 'Dossier' };
+const ONGLETS: Record<string, string> = { chantier: 'Tâches', plan: 'Plan', maison: '3D', planning: 'Calendrier', budget: 'Budget', dossier: 'Autorisations' };
 /** o : onglet · h : adresse de l'écran, absente des places notées avant l'étape 2 · n : nom de la pièce ouverte.
     q : quand (ms) · c : chantier lancé · r : dernière pièce ouverte (audit passe 5, NO8). */
 type Place = { o: string; h?: string; n?: string; q?: number; c?: 1; r?: string };

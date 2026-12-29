@@ -1,11 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
-import { erreurs, exemple } from './outils';
+import { erreurs, exemple, vers } from './outils';
 
 // Demandes d'Oscar du 25 décembre : menu flottant avec un croquis coté, des couleurs par famille, et partout le même espacement.
 
 const fm = (p: Page, q = '') => p.locator(`#fmenu ${q}`);
 const boite = async (p: Page, q: string) => (await p.locator(q).first().boundingBox())!;
-async function plan(page: Page) { await exemple(page); await page.click('nav [data-go=plan]'); await expect(page.locator('#plan [data-room]').first()).toBeAttached(); await page.waitForTimeout(400); }
+async function plan(page: Page) { await exemple(page); await vers(page, 'plan'); await expect(page.locator('#plan [data-room]').first()).toBeAttached(); await page.waitForTimeout(400); }
 async function ouverture(page: Page, id: string) { const b = await boite(page, `#plan [data-open="${id}"]`); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await expect(fm(page, '[data-of=w]')).toBeVisible(); }
 
 /** Écarts en pixels : autour de chaque trait, entre deux lignes d'une liste, sous la dernière ligne ; et ce qui ne tient pas. */

@@ -1,20 +1,20 @@
 import { test, expect } from '@playwright/test';
-import { erreurs, exemple } from './outils';
+import { allume, erreurs, exemple, vers } from './outils';
 
 // Vague B de la 3e passe : la tâche centrale sans souris, Échap prévisible.
 
-test('Échap ferme le menu ⋯ sans quitter Dossier, Budget ou Planning', async ({ page }) => {
+test('Échap ferme le menu sans quitter Autorisations, Budget ou Calendrier', async ({ page }) => {
   await exemple(page);
   for (const v of ['dossier', 'budget', 'planning']) {
-    await page.click(`nav [data-go=${v}]`);
+    await vers(page, v);
     await page.click('#hmenu');
     await expect(page.locator('#hmpop')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('#hmpop')).toHaveCount(0);
-    await expect(page.locator(`nav [data-go=${v}]`)).toHaveAttribute('aria-current', 'true');
+    await expect(allume(page)).toHaveAttribute('data-go', v);
     // Échap seul sur la page ne la quitte pas non plus
     await page.locator('body').press('Escape');
-    await expect(page.locator(`nav [data-go=${v}]`)).toHaveAttribute('aria-current', 'true');
+    await expect(allume(page)).toHaveAttribute('data-go', v);
   }
 });
 

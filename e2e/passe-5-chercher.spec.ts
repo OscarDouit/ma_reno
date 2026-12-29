@@ -1,6 +1,6 @@
 import { devices, type Browser, type Page } from '@playwright/test';
 import { test, expect, type Compte } from './base-simulee';
-import { contraste, erreurs, exemple } from './outils';
+import { contraste, erreurs, exemple, vers } from './outils';
 
 // Audit de la navigation (passe 5), étape 4, lot 4A : chercher dans la maison, sur ordinateur (NO15) et au téléphone (NT19).
 
@@ -19,7 +19,7 @@ async function enLigne(base: any, browser: Browser, compte: Compte, hash: string
 }
 
 test('NO15 : Ctrl+K, trois lettres, Entrée ; « Précédent » ramène d\'où l\'on vient', async ({ page }) => {
-  const errs = erreurs(page); await exemple(page); await page.click('nav [data-go=budget]'); await adresse(page).toBe('#budget');
+  const errs = erreurs(page); await exemple(page); await vers(page, 'budget'); await adresse(page).toBe('#budget');
   await ouvrir(page); await page.keyboard.type('pei');
   await expect(choisi(page)).toContainText('Peinture de toute la maison'); await expect(champ(page)).toHaveAttribute('aria-activedescendant', (await choisi(page).getAttribute('id'))!);
   await page.keyboard.press('Enter'); await expect(fenetre(page)).toHaveCount(0);
@@ -48,7 +48,7 @@ test('NO15 : les derniers ouverts en premier ; Ctrl+K puis Entrée ramène au pr
 });
 
 test('NO15 : la loupe ouvre, Échap ferme et rend le focus, Ctrl+K ferme aussi ; rien n\'atteint le plan', async ({ page }) => {
-  await exemple(page); await page.click('nav [data-go=plan]'); await page.click('#hcher'); await expect(champ(page)).toBeFocused();
+  await exemple(page); await vers(page, 'plan'); await page.click('#hcher'); await expect(champ(page)).toBeFocused();
   await page.keyboard.type('ro'); await page.keyboard.press('Delete'); await page.keyboard.press('Escape'); await expect(fenetre(page)).toHaveCount(0); await expect(page.locator('#hcher')).toBeFocused(); await adresse(page).toBe('#plan');
   await ouvrir(page); await page.keyboard.press('Control+k'); await expect(fenetre(page)).toHaveCount(0);
   await ouvrir(page); await page.mouse.click(20, 500); await expect(fenetre(page)).toHaveCount(0);
@@ -144,7 +144,7 @@ test('NO15 : sur « Mes maisons », Ctrl+K n\'ouvre rien', async ({ base, browse
 });
 
 for (const scheme of ['light', 'dark'] as const) test(`NO15 et NT19 : contraste, zoom et en-tête (${scheme})`, async ({ page, browser }) => {
-  await page.emulateMedia({ colorScheme: scheme }); await exemple(page); await page.click('nav [data-go=planning]');
+  await page.emulateMedia({ colorScheme: scheme }); await exemple(page); await vers(page, 'planning');
   for (const [w, h] of [[1440, 900], [1200, 800], [861, 700], [720, 450], [600, 900], [360, 225]]) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300);
     const r = (await page.locator('#hcher').boundingBox())!, m = (await page.locator('#hmenu').boundingBox())!; expect(r.x, `${w}`).toBeGreaterThanOrEqual(0); expect(r.x + r.width, `${w}`).toBeLessThanOrEqual(m.x);

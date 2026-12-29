@@ -1,6 +1,6 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from './base-simulee';
-import { erreurs, exemple } from './outils';
+import { erreurs, exemple, vers } from './outils';
 
 // Lot 2A (audit passe 4) : gestes sûrs sur le plan. Q10 Échap, Q13 doigt, Q14 focus, Q11 annuler, Q55 vue stable.
 
@@ -17,7 +17,7 @@ const surLePlan = (page: Page) => page.locator('#plan').focus();
 
 async function plan(page: Page) {
   await exemple(page);
-  await page.click('nav [data-go=plan]');
+  await vers(page, 'plan');
   await expect(forme(page, 'Bureau')).toBeVisible();
 }
 const choisir = async (page: Page, n: string) => {
@@ -189,7 +189,7 @@ test.describe('Q14 : les touches du plan', () => {
     for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowDown');
     expect(await place(page, 'Bureau')).toEqual(avant);
     // focus sur un onglet : ni suppression, ni changement d'outil ou de calque, ni fenêtre
-    await page.locator('nav [data-go=budget]').focus();
+    await page.locator('header nav [data-go=budget]').focus();
     for (const k of ['Backspace', 'Delete', 'd', 'e', 'a', 'r', 'Home']) await page.keyboard.press(k);
     await expect(page.locator('#plan [data-room]')).toHaveCount(n);
     await expect(page.locator('#tools [data-tool=select]')).toHaveAttribute('aria-pressed', 'true');
@@ -198,7 +198,7 @@ test.describe('Q14 : les touches du plan', () => {
     // souris sur le plan, Espace active bien le bouton qui a le focus
     await page.mouse.move(...centre(await boite(page, 'Bureau')));
     await page.keyboard.press('Space');
-    await expect(page.locator('nav [data-go=budget]')).toHaveAttribute('aria-current', 'true');
+    await expect(page.locator('header nav [data-go=budget]')).toHaveAttribute('aria-current', 'true');
   });
 
   test('le plan prend le focus au clic et au clavier, et ses touches marchent', async ({ page }) => {
@@ -211,7 +211,7 @@ test.describe('Q14 : les touches du plan', () => {
     expect(await bas()).toEqual([x, +(y + .01).toFixed(3)]);
     await page.keyboard.press('ArrowUp');
     // au clavier, le focus sur le plan se voit
-    await page.locator('nav [data-go=plan]').focus();
+    await page.locator('#tools .sous button').first().focus();
     await page.keyboard.press('Shift+Tab');
     await surLePlan(page);
     expect(await page.locator('#plan').evaluate((e) => getComputedStyle(e).outlineStyle)).not.toBe('none');
@@ -232,7 +232,7 @@ test.describe('Q14 : les touches du plan', () => {
     await expect(pan).toBeVisible();
     const n = await page.locator('#plan [data-rsec]').count(), b = (await pan.boundingBox())!, x = b.x + b.width * .3, y = b.y + b.height * .3;
     await page.mouse.click(x, y);
-    await page.locator('nav [data-go=budget]').focus();
+    await page.locator('header nav [data-go=budget]').focus();
     await page.keyboard.press('Backspace');
     await expect(page.locator('#plan [data-rsec]')).toHaveCount(n);
     await tirer(page, x, y, x + 70, y + 50);
@@ -317,7 +317,7 @@ test.describe('Q11 : à deux', () => {
   test('l\'autre renomme la pièce entre deux flèches : annuler ne défait que mes déplacements', async ({ base, browser }) => {
     const page = await (await base.contexte(browser, 'coproprietaire', { viewport: { width: 1440, height: 900 } })).newPage();
     await page.goto(base.url);
-    await page.click('nav [data-go=plan]');
+    await vers(page, 'plan');
     await page.locator('#plan [data-room]', { hasText: 'Chambre' }).click();
     await expect(page.locator('#r-n')).toHaveValue('Chambre');
     await page.keyboard.press('ArrowDown');
@@ -384,7 +384,7 @@ test.describe('Q55 : la vue ne saute plus', () => {
     const errs = erreurs(page);
     await plan(page);
     expect(await page.evaluate(() => { (document.querySelector('#tools [data-lvl=l2]') as HTMLElement).click(); return document.querySelector('#plan')!.getAnimations().length; })).toBe(1);
-    await page.click('nav [data-go=maison]');
+    await vers(page, 'maison');
     await expect(page.locator('#three canvas')).toBeVisible();
     await page.waitForTimeout(1500);
     // souris hors des boutons : leur couleur au survol (Q56) ne compte pas dans la comparaison

@@ -98,7 +98,7 @@ export async function flush(){if(V.flushing)return;V.flushing=true;let bad=false
    if(c==='unavailable'){V.cut=wait>600||navigator.onLine===false;svState('saving');await pause(wait+Math.random()*wait);wait=Math.min(wait*2,15000);continue}
    if(c==='invalid_argument'){drop();
     if(mode&&mode.kind==='house'&&mode.role==='artisan')toast(/confiée/.test(x.message)?'Paiement non enregistré : cette tâche ne vous est pas confiée. Demandez au propriétaire de vous la confier.':/existe plus/.test(x.message)?'Cette tâche vient d\'être supprimée par une autre personne : votre changement n\'est pas gardé.':'Votre rôle permet de changer l\'avancement des tâches et de noter vos dépenses. Pour le reste, demandez au propriétaire.',false);
-    else if(moe())toast(/chiffrée/.test(x.message)?'Seul le propriétaire peut supprimer une tâche chiffrée ou confiée. La tâche reste en place.':'Votre rôle permet de modifier le planning. Pour le plan et les montants, demandez au propriétaire.',false);
+    else if(moe())toast(/chiffrée/.test(x.message)?'Seul le propriétaire peut supprimer une tâche chiffrée ou confiée. La tâche reste en place.':'Votre rôle permet de modifier le calendrier. Pour le plan et les montants, demandez au propriétaire.',false);
     else{S.ro=true;toast("Vous pouvez consulter cette maison, pas la modifier. Demandez au propriétaire de changer votre rôle.",false);safeSheet()}
     continue}
    bad=true;tried.add(e);console.warn('enregistrement',c||'',x&&x.message||'');

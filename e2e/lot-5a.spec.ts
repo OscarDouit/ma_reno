@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './base-simulee';
-import { erreurs, exemple } from './outils';
+import { erreurs, exemple, versSansViser } from './outils';
 
 // Lot 5A de la passe 4 : page zoomée à 200 et 400 % (Q25), titres de page et lien d'évitement (Q67).
 // Un écran de 1440 × 900 zoomé à 200 % donne une fenêtre de 720 × 450, et à 400 % de 360 × 225.
@@ -15,9 +15,9 @@ async function etroite(page: Page) {
 }
 /** Va à un onglet, en dépliant la liste si elle est repliée. */
 async function onglet(page: Page, k: string) {
-  const b = page.locator(`header nav [data-go=${k}]`);
-  if (!(await b.isVisible())) await page.click('header nav [aria-current=true]');
-  await b.click();
+  const o = ({ plan: 'maison', maison: 'maison', budget: 'budget' } as Record<string, string>)[k] || 'travaux', b = page.locator(`header nav [data-onglet=${o}]`);
+  if ((await b.getAttribute('aria-current')) !== 'true') { if (!(await b.isVisible())) await page.click('header nav [aria-current=true]'); await b.click(); }
+  const c = page.locator(`.sous [data-go=${k}]:visible`); if (k !== 'budget') { await c.waitFor(); if ((await c.getAttribute('aria-pressed')) !== 'true') await c.click(); }
   await page.waitForTimeout(k === 'maison' ? 2000 : 500);
 }
 
@@ -123,7 +123,7 @@ test('Q25 : à 400 %, les onglets se replient et se manient au clavier', async (
   await expect(page.locator('header nav button:visible')).toHaveCount(1);
   await cur.focus(); await page.keyboard.press('Enter');
   await expect(cur).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.locator('header nav button:visible')).toHaveCount(6);
+  await expect(page.locator('header nav button:visible')).toHaveCount(3);
   await page.keyboard.press('Escape');
   await expect(page.locator('header nav button:visible')).toHaveCount(1);
   await expect(cur).toBeFocused();
@@ -139,14 +139,14 @@ test('Q25 : Planning et Budget en pleine page à toute largeur, et la barre des 
   for (const width of [320, 480, 700, 900]) {
     await page.setViewportSize({ width, height: 900 });
     for (const k of ['chantier', 'planning', 'budget']) {
-      await page.evaluate((v) => (document.querySelector(`header nav [data-go=${v}]`) as HTMLElement).click(), k);
+      await versSansViser(page, k);
       await expect(page.locator('.wpage')).toBeVisible();
       await expect(page.locator('#stage')).toBeHidden();
       expect(await page.evaluate(depassent), `${k} à ${width} px`).toEqual([]);
     }
   }
   await page.setViewportSize({ width: 1440, height: 450 });
-  await page.evaluate(() => (document.querySelector('header nav [data-go=plan]') as HTMLElement).click());
+  await versSansViser(page, 'plan');
   await expect(page.locator('#tools [data-outils]')).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.locator('#tools [data-outils]')).toHaveCount(0);
@@ -156,16 +156,16 @@ test('Q25 : Planning et Budget en pleine page à toute largeur, et la barre des 
 test('Q67 : chaque écran a son titre, avec le nom de la maison', async ({ page }) => {
   await exemple(page);
   const M = 'Maison de 1920 (exemple) · Ma Réno';
-  for (const [k, t] of [['chantier', 'Chantier'], ['plan', 'Plan'], ['maison', 'Maison 3D'], ['planning', 'Planning'], ['budget', 'Budget'], ['dossier', 'Dossier de mairie']]) {
+  for (const [k, t] of [['chantier', 'Tâches'], ['plan', 'Plan'], ['maison', 'Maison 3D'], ['planning', 'Calendrier'], ['budget', 'Budget'], ['dossier', 'Autorisations']]) {
     await onglet(page, k);
     await expect(page).toHaveTitle(`${t} · ${M}`);
   }
-  await expect(page.locator('h1')).toHaveText('Dossier de mairie · Maison de 1920 (exemple)');
+  await expect(page.locator('h1')).toHaveText('Autorisations · Maison de 1920 (exemple)');
   await onglet(page, 'planning');
   await page.locator('.gtr', { hasText: 'Parquet chêne' }).locator('.gtl').click();
   await expect(page).toHaveTitle(`Parquet chêne · ${M}`);
   await page.goBack();
-  await expect(page).toHaveTitle(`Planning · ${M}`);
+  await expect(page).toHaveTitle(`Calendrier · ${M}`);
 });
 
 test('Q67 : les écrans de compte ont aussi leur titre', async ({ base, browser }) => {

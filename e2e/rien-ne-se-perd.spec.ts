@@ -1,5 +1,6 @@
 import { devices, type Page } from '@playwright/test';
 import { test, expect, CONTENU, MAISON, type BaseSimulee, type Compte } from './base-simulee';
+import { vers } from './outils';
 
 // Lot 1A des correctifs de la passe 4 : Q3, Q2, Q9, Q4. Rien de ce qui est saisi ne se perd.
 
@@ -9,7 +10,7 @@ const envois = (base: BaseSimulee) => base.requetes.filter((r) => r.methode === 
 const ordi = async (base: BaseSimulee, browser: any, compte: Compte) => {
   const page: Page = await (await base.contexte(browser, compte, { viewport: { width: 1440, height: 900 } })).newPage();
   await page.goto(base.url);
-  await page.click('nav [data-go=planning]');
+  await vers(page, 'planning');
   await expect(page.locator('.gtr[data-task]')).toHaveCount(3);
   await expect(etat(page)).toHaveAttribute('data-st', 'ok');
   return page;
@@ -173,7 +174,7 @@ test('Q9 : droits retirés ou changés depuis la dernière ouverture, la base a 
 
 test('Q9 : sur ordinateur, dessiner le plan ne fait pas passer la copie de l\'appareil pour à jour', async ({ base, browser }) => {
   const page = await ordi(base, browser, 'proprietaire');
-  await page.click('nav [data-go=plan]');
+  await vers(page, 'plan');
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => 0));
   await page.reload(); // la page passe désormais par le service worker
   await expect(page.locator('#plan')).toBeVisible();
@@ -254,7 +255,7 @@ test('Q4 : une tâche supprimée par l\'autre ne revient pas quand on annule', a
   await saisir(page, 'b', '1450');
   await expect.poll(async () => (await base.doc('tasks', 't-peint'))!.b).toBe(1450);
   await base.ecrire('proprietaire', 'tasks', 't-peint', null);
-  await page.click('nav [data-go=planning]');
+  await vers(page, 'planning');
   await expect(page.locator('.gtr[data-task]')).toHaveCount(2);
   await page.click('#hundo');
   await expect(page.locator('#tmsg')).toContainText('supprimé');
@@ -264,7 +265,7 @@ test('Q4 : une tâche supprimée par l\'autre ne revient pas quand on annule', a
 
 test('Q4 : pièce déplacée par l\'un, renommée par l\'autre', async ({ base, browser }) => {
   const page = await ordi(base, browser, 'coproprietaire');
-  await page.click('nav [data-go=plan]');
+  await vers(page, 'plan');
   await page.locator('#plan [data-room]', { hasText: 'Chambre' }).click();
   await expect(page.locator('#r-n')).toHaveValue('Chambre');
   await page.locator('#r-n').evaluate((e: HTMLElement) => e.blur());

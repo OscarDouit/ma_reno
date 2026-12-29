@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './base-simulee';
-import { erreurs, exemple } from './outils';
+import { erreurs, exemple, vers } from './outils';
 
 // Lot 1B des correctifs de la passe 4 : fiche de tâche fiable (Q6, Q7, Q8, Q43a).
 // Le navigateur de test affiche les dates dans l'ordre mois, jour, année : 03042027 est le 4 mars 2027.
@@ -8,7 +8,7 @@ import { erreurs, exemple } from './outils';
 /** Ouvre une tâche de la maison d'exemple depuis le planning. */
 async function tache(page: Page, id: string) {
   await exemple(page);
-  await page.click('nav [data-go=planning]');
+  await vers(page, 'planning');
   await page.click(`.gtr[data-task="${id}"]`);
   await expect(page.locator('#e-t')).toBeVisible();
 }
@@ -46,7 +46,7 @@ test.describe('Q6 : la saisie n\'est jamais interrompue', () => {
     await pose(page);
     await expect(ech).toHaveValue('2027-06-15');
     expect(await actif(page)).toBe('data-tpf=p-ex7-2|d');
-    await page.click('nav [data-go=planning]');
+    await vers(page, 'planning');
     await page.click('.gtr[data-task="t-ex7"]');
     await expect(ech).toHaveValue('2027-06-15');
   });
@@ -145,11 +145,11 @@ test.describe('Q6 : la saisie n\'est jamais interrompue', () => {
     await expect(page.locator('label:has([data-f=lot]) button.sx')).toBeFocused();
     await agir('.crumb [data-back]', ['Enter']); // retour au planning
     // budget
-    await page.click('nav [data-go=budget]');
+    await vers(page, 'budget');
     await agir('[data-mf=marge]', ['5', 'Tab']);
     await agir('.pay [data-tpaytog]', ['Enter'], /data-/);
     // plan : barres et fiche d'une pièce
-    await page.click('nav [data-go=plan]');
+    await vers(page, 'plan');
     await agir('#tools [data-tool=door]', ['Enter'], /data-tool=door/);
     await agir('#tools [data-zoom="1"]', ['Enter'], /data-zoom=1/);
     await agir('#tools [data-layer=elec]', ['Enter'], /data-layer=elec/);
@@ -163,7 +163,7 @@ test.describe('Q6 : la saisie n\'est jamais interrompue', () => {
 
   test('Dossier : Tab de champ en champ dans le formulaire du cerfa', async ({ page }) => {
     await exemple(page);
-    await page.click('nav [data-go=dossier]');
+    await vers(page, 'dossier');
     await page.locator('details:has([data-dpd=nom])').first().evaluate((d: HTMLDetailsElement) => { d.open = true; });
     await page.locator('[data-dpd=nom]').focus();
     await page.keyboard.type('Martin');
@@ -182,7 +182,7 @@ test.describe('Q6 : la saisie n\'est jamais interrompue', () => {
 
   test('sur le plan, les raccourcis marchent encore après Entrée dans un champ', async ({ page }) => {
     await exemple(page);
-    await page.click('nav [data-go=plan]');
+    await vers(page, 'plan');
     await page.click('#sc [data-room=r-sejour]');
     await page.locator('[data-rf=w]').fill('480');
     await page.keyboard.press('Enter');
@@ -224,7 +224,7 @@ test.describe('Q7 : « Terminé » ne déclare rien payé', () => {
 
   test('statut changé depuis la liste d\'une pièce : même règle', async ({ page }) => {
     await exemple(page);
-    await page.click('nav [data-go=maison]');
+    await vers(page, 'maison');
     await page.waitForTimeout(1500);
     await page.click('#sc [data-room=r-chauff]');
     const etat = page.locator('[data-cyc=t-ex7]');
@@ -240,7 +240,7 @@ test('Q8 : « Chantier terminé » seulement quand toutes les tâches le sont', 
   for (const id of ['t-elec', 't-peint', 't-demol']) await base.ecrire('proprietaire', 'tasks', id, { ...(await base.doc('tasks', id)), d: '2020-03-02', w: 2, st: 'todo' });
   const page = await (await base.contexte(browser, 'proprietaire', { viewport: { width: 1440, height: 900 } })).newPage();
   await page.goto(base.url);
-  await page.click('nav [data-go=planning]');
+  await vers(page, 'planning');
   const titre = page.locator('.wph h2');
   await expect(titre).toHaveText('3 tâches en retard · fin prévue le 16 mars 2020');
   await base.ecrire('proprietaire', 'tasks', 't-elec', { ...(await base.doc('tasks', 't-elec')), st: 'done' });
@@ -253,7 +253,7 @@ test('Q8 : « Chantier terminé » seulement quand toutes les tâches le sont', 
 test('Q6 : une liste ouverte garde son choix quand l\'autre personne modifie la tâche', async ({ base, browser }) => {
   const page = await (await base.contexte(browser, 'proprietaire', { viewport: { width: 1440, height: 900 } })).newPage();
   await page.goto(base.url);
-  await page.click('nav [data-go=planning]');
+  await vers(page, 'planning');
   await page.click('.gtr[data-task="t-peint"]');
   await page.locator('label:has([data-f=lot]) button.sx').click();
   await expect(page.locator('.pmenu')).toBeVisible();
@@ -269,7 +269,7 @@ test.describe('Q43a : ce que la base refuse est grisé', () => {
   const ouvrir = async (base: any, browser: any, compte: 'artisan' | 'lecteur' | 'coproprietaire') => {
     const page: Page = await (await base.contexte(browser, compte, { viewport: { width: 1440, height: 900 } })).newPage();
     await page.goto(base.url);
-    await page.click('nav [data-go=planning]');
+    await vers(page, 'planning');
     await page.click('.gtr[data-task="t-elec"]');
     return page;
   };
@@ -290,7 +290,7 @@ test.describe('Q43a : ce que la base refuse est grisé', () => {
     const page = await ouvrir(base, browser, 'lecteur');
     for (const c of [...CHAMPS, '[data-st=done]']) await expect(page.locator(c).first(), c).toBeDisabled();
     await expect(page.locator('[data-rt]')).toHaveCount(0);
-    await page.click('nav [data-go=plan]');
+    await vers(page, 'plan');
     await page.click('#sc [data-room=r-sejour]');
     for (const c of ['[data-rf=n]', '[data-rf=w]', '[data-rdel]']) await expect(page.locator(c).first(), c).toBeDisabled();
   });

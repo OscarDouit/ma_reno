@@ -3,6 +3,7 @@
    baies, escaliers, toit à deux pans de la vue 3D). Coordonnées en mètres : h horizontal, et y = -z (altitude).
    Conventions : altitudes relatives au plancher du rez-de-chaussée (±0,00), éléments coupés hachurés,
    éléments vus en trait, parties enterrées en tirets. */
+import { ceilAt, roofModel } from './plafond';
 import { C, esc, elevs, levels, roomsOf, rpts } from './state';
 import { placed, wallModel, wallShift, netPts } from './thick';
 import { OK, opens } from './openings';
@@ -14,6 +15,7 @@ import { hsp, lowH } from './surfaces';
 import { roofCeil, underRoof } from './roof';
 import { atticH, panAt, roofGeom, roofWins, roofZ, winCorners, zOn } from './roof';
 
+export { ceilAt, roofModel };
 const FONT = 'Helvetica, Arial, sans-serif';
 const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${o.fs}"${o.b ? ' font-weight="bold"' : ''}${o.it ? ' font-style="italic"' : ''} fill="${o.c || '#000'}"${o.a ? ` text-anchor="${o.a}"` : ''}>${esc(s)}</text>`;
 const Ln = (x1, y1, x2, y2, w, x = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#000" stroke-width="${w}"${x}/>`;
@@ -25,9 +27,6 @@ export const alt = z => Math.abs(z) < .005 ? '±0,00' : (z > 0 ? '+' : '-') + Ma
 const LV = () => levels();
 const topLevel = () => { const L = LV().filter(l => roomsOf(l.id).some(r => r.type !== 'exterieur')); return L[L.length - 1] || null };
 
-/** Toit à deux pans de la vue 3D : faîtage dans la grande longueur, débord de 45 cm. */
-/** Toiture (roof.ts) ; ridge = sous-face au faîtage, ridge + th = point le plus haut. */
-export function roofModel() { const G = roofGeom(); return G ? { ...G, ridge: G.ridge - G.th } : null }
 /** Faces de toiture projetées sur une vue : h(x, y) abscisse, d(x, y) éloignement. Renvoie du SVG (y = -z). */
 export function roofSvg(G, h, d, q, wins = roofWins()) {
   if (!G) return { svg: '', pts: [], items: [] };
@@ -213,15 +212,6 @@ function cross(P, ax, at) {
   ts.sort((p, r) => p - r); const out = [];
   for (let i = 0; i + 1 < ts.length; i += 2) if (ts[i + 1] - ts[i] > 1e-4) out.push([ts[i], ts[i + 1]]);
   return out;
-}
-/** Hauteur sous plafond d'une pièce en un point (rampants compris). */
-export function ceilAt(r, x, y) {
-  if (underRoof(r)) return roofCeil(r, x, y);
-  const H = hsp(r); if (!r.plaf) return H;
-  const lo = lowH(r), P = netPts(r), ax = /x|w|e/.test(r.plaf) ? 0 : 1, vs = P.map(p => p[ax]), v0 = Math.min(...vs), v1 = Math.max(...vs), v = ax ? y : x;
-  if (r.plaf[0] === '2') { const D = (v1 - v0) / 2; return lo + (H - lo) * Math.min(1, Math.max(0, Math.min(v - v0, v1 - v) / D)) }
-  const f = Math.min(1, Math.max(0, (v - v0) / (v1 - v0)));
-  return lo + (H - lo) * (r.plaf === '1n' || r.plaf === '1w' ? f : 1 - f);
 }
 /** Coupe : { svg, box, marks }. Éléments coupés hachurés (motif hpp à définir dans la planche). */
 export function section(cut, q) {

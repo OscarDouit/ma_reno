@@ -41,7 +41,9 @@ import { ouvrirRaccourcis } from './raccourcis';
 import { suivreNiveau } from './scene3d';
 import { remonter } from './retour-bureau';
 import { tacheDOu } from './relier';
-import { PAGES_ENTIERES } from './adresse';
+import { PAGES_ENTIERES, section } from './adresse';
+import { ongletDeVue, retenirVue, vueDe } from './onglets';
+import { renommer } from './hmenu';
 
 export const VIEWS={chantier:{mode:'plan',v:'chantier'},plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'},dossier:{mode:'plan',v:'dossier'}};
 /** Hauteur rendue au retour sur un écran déjà lu (audit passe 5, NO10). Au téléphone, voir retour.ts. */
@@ -52,13 +54,15 @@ export function go(name,encore=false){
  // Le message de l'écran précédent ne suit pas l'utilisateur dans un autre onglet (audit passe 2, N6).
  if(Date.now()-(V.tAt||0)>400)$('#toast').classList.remove('on');
  if(name==='gloss'){document.getElementById('tippop')?.remove();S.v={k:'gloss',from:S.v.k==='gloss'?S.v.from:{...S.v}};sheet();$('#sheet').scrollTop=0;return}
- if(name==='fiche'){S.mode='plan';S.v={k:'fiche'};renderAll();$('#sheet').scrollTop=0;return}
+ if(name==='fiche'){exitRoof();S.mode='plan';S.sec='plan';S.layer='archi';S.v={k:'fiche'};renderAll();$('#sheet').scrollTop=0;return}
  exitRoof();if(encore){S.sel=S.selO=S.selW=S.selD=null;if(name==='plan')S.layer='archi'}
- const t=VIEWS[name]||VIEWS.plan,was=S.mode;S.sec=VIEWS[name]?name:'plan';S.mode=['planning','budget','chantier'].includes(name)&&isWide()?S.mode:t.mode;S.v={k:t.v};suivreNiveau(was);S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';
+ const t=VIEWS[name]||VIEWS.plan,was=S.mode;S.sec=VIEWS[name]?name:'plan';retenirVue(S.sec);S.mode=['planning','budget','chantier'].includes(name)&&isWide()?S.mode:t.mode;S.v={k:t.v};suivreNiveau(was);S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';
  if(t.v==='home'&&S.sel&&C.rooms[S.sel])S.v={k:'room',id:S.sel};
  if(S.phone)$('#sheet').scrollTop=0;else encore?repartirDuHaut(S.v):reprendreOnglet(S.v);
  if(was!==S.mode&&S.mode==='3d'){navCur(name);busy('Construction de la maison en 3D…',()=>{renderAll(true);if(S.phone)$('#sheet').scrollTop=0});return}
  renderAll()}
+/** Onglet de l'en-tête : la vue où on l'avait laissé ; déjà ouvert, sa vue d'ensemble. */
+export function ouvrirOnglet(o){const s=section();if(ongletDeVue(s)===o)go(s,true);else go(vueDe(o))}
 /** Plans en PDF, d'où que l'on vienne et quel que soit le calque resté ouvert (audit passe 5, NO2). */
 export function ouvrirPdf(){exitRoof();go('plan');S.v={k:'print'};sheet();$('#sheet').scrollTop=0}
 export function backTo(){const v=S.v;S.confirm=null;
@@ -208,9 +212,10 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
  if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&(e.key==='+'||e.key==='='))zoomAt(1.4);if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&e.key==='-')zoomAt(1/1.4)});
 document.addEventListener('click',e=>{
  const g=e.target.closest('[data-go],[data-task],[data-cyc],[data-new],[data-back],[data-st],[data-rt],[data-dv],[data-del],[data-room],[data-start],[data-startcal],[data-stepshide],[data-sample],[data-addup],[data-adddown],[data-copybelow],[data-picktool],[data-shbelow],[data-shrect],[data-shclear],[data-shdel],[data-shroom],[data-shfreeze],[data-lvlgo],[data-lvldel],[data-lvldel2],[data-rdel],[data-dup],[data-editplan],[data-wipe],[data-wipe2],[data-dvadd],[data-aiadd],[data-calque],[data-tool2],[data-calok],[data-bghide],[data-bgdel],[data-bgdel2],[data-detect],[data-detstop],[data-adj],[data-okind],[data-oflip],[data-devk],[data-etab],[data-emat],[data-circ],[data-dst],[data-ddup],[data-ddel],[data-cfocus],[data-cdel],[data-cdel2],[data-csug],[data-idt],[data-eauto],[data-ephbal],[data-gotoelec],[data-pk],[data-pdev],[data-gotoplomb],[data-pmat],[data-oside],[data-opush],[data-ohinge],[data-oview],[data-ocenter],[data-ocorner],[data-odel],[data-odup],[data-pdev3]');
- if(!g||g.closest('#tools')||g.closest('#plan'))return;const d=g.dataset;
+ const o=e.target.closest('header nav [data-onglet]');if(o){ouvrirOnglet(o.dataset.onglet);return}
+ if(!g||g.closest('#plan')||g.closest('#tools')&&g.dataset.go===undefined)return;const d=g.dataset;
  const ro=()=>{if(S.ro){toast('Lecture seule',false);return true}return false};
- if(d.go!==undefined)go(d.go,!!g.closest('header nav')&&g.getAttribute('aria-current')==='true');
+ if(d.go!==undefined)go(d.go,!!g.closest('.sous')&&g.getAttribute('aria-pressed')==='true');
  else if(d.room!==undefined)selectRoom(d.room);
  else if(d.task!==undefined){S.v={k:'task',id:d.task,from:S.v.k==='task'?S.v.from:{...S.v}};sheet();$('#sheet').scrollTop=0}
  else if(d.back!==undefined)backTo();
@@ -336,6 +341,7 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.r
   if(k==='dl'||k==='dr'){if(!g)return;v=askLen(el,'Distance '+(o.dir==='h'?k==='dl'?'à gauche':'à droite':k==='dl'?'au-dessus':'en dessous'),0,Math.max(0,r3(L-g.w)));if(v===null)return;const n=setDist(o,g,k==='dl'?'l':'r',v),no=newClash(o,n);if(no){refuse(el,no);return}commit('Ouverture déplacée',()=>put('openings',n));return}
   if(k==='pos'){const n=askLen(el,'Position',-200,200);if(n===null)return;commit('Ouverture déplacée',()=>put('openings',o.dir==='h'?{...o,x:n}:{...o,y:n}));return}
   commit(k==='exist'?(v?'Ouverture existante : linteau en place':'Ouverture à créer'):'Ouverture modifiée',()=>put('openings',{...o,[k]:v}));if(k==='exist'){sheet();drawPlan()}}
+ else if(d.mf==='name')renommer(el.value).then(ok=>{if(!ok)sheet()});
  else if(d.mf){const M=meta();let v=el.value;if(d.mf==='env'||d.mf==='marge')v=Math.max(0,+v||0);commit('Fiche mise à jour',()=>put('meta',{...M,id:'house',[d.mf]:v}))}
  else if(d.lf&&C.levels[d.id]){const l=C.levels[d.id];let v=el.value;if(d.lf==='h'){v=askLen(el,'Hauteur du niveau',1.5,6);if(v===null)return}else if(d.lf==='ext'||d.lf==='int'){v=askLen(el,'Épaisseur',.03,d.lf==='ext'?1.2:.6);if(v===null)return}else v=v.trim()||l.n;commit('Niveau modifié',()=>put('levels',{...l,[d.lf]:v}))}
 });

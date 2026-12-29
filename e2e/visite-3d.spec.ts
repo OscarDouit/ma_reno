@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { erreurs } from './outils';
+import { erreurs, vers } from './outils';
 
 // Lot 1D (audit passe 4) : ombres figées (Q22), visite face à la fenêtre (Q53), entrée en visite préparée (Q76).
 
@@ -20,7 +20,7 @@ async function prete(page: Page, url: string) {
   await page.waitForTimeout(1500);
 }
 async function en3d(page: Page) {
-  await page.click('nav [data-go=maison]');
+  await vers(page, 'maison');
   await page.waitForFunction(() => (window as any).__app.scene3d.G3.fitted && document.getElementById('busy')?.hidden);
   await page.waitForTimeout(1500);
 }

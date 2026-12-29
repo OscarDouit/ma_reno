@@ -1,11 +1,10 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './base-simulee';
-import { erreurs } from './outils';
+import { erreurs, vers, allume } from './outils';
 
 // Audit de la navigation sur ordinateur (passe 5), étape 1 : supprimer les pièges.
 
-const onglet = (page: Page, k: string) => page.click(`header nav [data-go=${k}]`);
-const allume = (page: Page) => page.locator('header nav [aria-current=true]');
+const onglet = vers;
 const haut = (page: Page) => page.locator('#sheet').evaluate((e) => e.scrollTop);
 
 /** Maison de l'appareil, remplie avec la maison d'exemple, rouverte sur le Plan. */
@@ -49,7 +48,7 @@ test('NO2 : « Plans en PDF » et « Raccourcis » répondent avec un calque ou 
   await maison(page);
   for (const reste of ['[data-layer=elec]', '[data-layer=plomb]', '[data-roofed]']) {
     await onglet(page, 'plan'); await page.click(`#tools ${reste}`); await onglet(page, 'budget');
-    await page.click('#hmenu'); await page.click('[data-hm=keys]');
+    await page.click('#haide'); await page.click('[data-bv=touches]');
     const d = page.getByRole('dialog', { name: 'Raccourcis clavier et souris' });
     await expect(d).toBeVisible(); await expect(allume(page)).toHaveText('Budget');
     await page.keyboard.press('Escape'); await expect(d).toHaveCount(0); await expect(allume(page)).toHaveText('Budget');
@@ -72,9 +71,9 @@ for (const [quoi, bouton, titre] of [['Situer la maison', '[data-gosite]', 'Situ
     await b.scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
     const y = (await b.boundingBox())!.y;
     await b.click();
-    const fil = page.locator('#sc .crumb'); await expect(fil).toContainText('Dossier'); await expect(fil).toContainText(titre);
+    const fil = page.locator('#sc .crumb'); await expect(fil).toContainText('Autorisations'); await expect(fil).toContainText(titre);
     await fil.locator('[data-back]').click();
-    await expect(page.locator('#sc .dosc')).toBeVisible(); await expect(allume(page)).toHaveText(/Dossier/); await expect.poll(() => new URL(page.url()).hash).toMatch(/^#dossier(\/\d+)?$/);
+    await expect(page.locator('#sc .dosc')).toBeVisible(); await expect(allume(page)).toHaveText('Autorisations'); await expect.poll(() => new URL(page.url()).hash).toMatch(/^#dossier(\/\d+)?$/);
     await expect.poll(async () => Math.abs((await b.boundingBox())!.y - y)).toBeLessThan(6);
     await expect(b).toBeFocused();
   });
@@ -99,8 +98,8 @@ test('NO5 : « Continuer » rouvre l\'onglet, le niveau et la fiche', async ({ p
   // une tâche ouverte depuis le planning : « Précédent » la ferme
   await onglet(page, 'planning'); await page.locator('#sc [data-task]').first().click();
   const t = await page.locator('#e-t').inputValue(); await quitter(); await continuer.click();
-  await expect(page.locator('#e-t')).toHaveValue(t); await expect(allume(page)).toHaveText('Planning');
-  await page.goBack(); await expect(page.locator('#e-t')).toHaveCount(0); await expect(allume(page)).toHaveText('Planning');
+  await expect(page.locator('#e-t')).toHaveValue(t); await expect(allume(page)).toHaveText('Calendrier');
+  await page.goBack(); await expect(page.locator('#e-t')).toHaveCount(0); await expect(allume(page)).toHaveText('Calendrier');
 });
 
 test('NO6 : première session, recharger garde la maison et « Précédent » ramène à l\'accueil', async ({ page }) => {
@@ -138,7 +137,7 @@ test('NO9 : la prochaine étape reste affichée sur tous les écrans, jusqu\'à 
   for (const k of ['planning', 'dossier', 'budget']) { await onglet(page, k); await expect(l).toContainText('Noter une première tâche'); }
   await l.locator('.gpn').click(); await expect(page.locator('#sc h2')).toHaveText('Que voulez-vous faire en premier ?');
   await page.locator('[data-flot]').first().click(); await page.click('[data-firstf] [type=submit]');
-  await expect(allume(page)).toHaveText('Planning'); await expect(l).toHaveCount(0);
+  await expect(allume(page)).toHaveText('Calendrier'); await expect(l).toHaveCount(0);
 });
 test('NO9 : « Masquer » le retire partout', async ({ page }) => {
   await commencer(page); await page.click('[data-start]'); await piece(page, '500', '400');

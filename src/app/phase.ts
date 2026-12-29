@@ -1,7 +1,7 @@
 // @ts-nocheck
 /* Existant et projet : chaque ouverture et chaque mur tracé a un statut (conservé, à reprendre, à remplacer, à supprimer, à créer).
    Le plan se regarde en « Existant » (la maison telle qu'achetée : ce qui est à créer n'y est pas) ou en « Projet »
-   (la maison après travaux, avec en couleur ce qui change : jaune = à supprimer, rouge = à créer, comme sur un plan d'architecte).
+   (la maison après travaux, avec en couleur ce qui change : jaune = à supprimer, bleu = à créer).
    On dessine l'existant en mode Existant ; en mode Projet, ce qu'on ajoute est « à créer » et supprimer un élément existant le marque « à supprimer ». */
 import { C, S, rpts } from './state';
 import { del, put } from './save';
@@ -12,8 +12,8 @@ export const PH_NOTE = {
   garde: 'Existante, gardée telle quelle.', reprise: 'Existante, gardée : révision, réglage, peinture.', remplace: 'Existante : la menuiserie est changée (même baie).',
   demol: 'Existante, supprimée : l\'ouverture est rebouchée.', neuf: 'Nouvelle ouverture : il faut percer le mur.',
 };
-/** Couleurs conventionnelles des plans de travaux. */
-export const COL_DEMOL = '#e0b100', COL_NEUF = '#d8322a';
+/** Couleurs des travaux à l'écran : bleu à créer, jaune à démolir. Le PDF garde le rouge des plans d'architecte (murs-pdf.ts). */
+export const COL_DEMOL = '#e0b100', COL_NEUF = '#1f4fbf';
 
 /** Statut d'une ouverture (les anciennes données sont reprises : « existante » / état). */
 export const opPh = o => o.ph || (o.exist === false ? 'neuf' : ({ bon: 'garde', rafraichir: 'reprise', renover: 'remplace' })[o.cond] || 'garde');
@@ -47,11 +47,11 @@ export const demolWalls = lid => Object.values(C.walls || {}).filter(w => w.lvl 
 /** Supprimer une ouverture : [message, action] pour commit (en projet, une ouverture existante est marquée « à supprimer »). */
 export const delOp = o => keepAsDemol(o) ? ['Ouverture à supprimer (en jaune)', () => put('openings', { ...o, ph: 'demol' })] : ['Ouverture supprimée', () => del('openings', o.id)];
 
-/** Surimpression du mode Projet : ouvertures à créer cerclées de rouge, ouvertures à supprimer en jaune (cliquables). */
+/** Surimpression du mode Projet : ouvertures à créer cerclées de bleu, ouvertures à supprimer en jaune (cliquables). */
 export function phaseSvg(lid, u, band) {
   if (phase() !== 'projet') return '';
   let o = '';
-  // pièces : à créer (extension) cerclées de rouge, à démolir en jaune (cliquables pour revenir dessus)
+  // pièces : à créer (extension) cerclées de bleu, à démolir en jaune (cliquables pour revenir dessus)
   for (const r of Object.values(C.rooms || {})) {
     if (r.lvl !== lid || (r.ph !== 'neuf' && r.ph !== 'demol')) continue; const P = rpts(r); if (P.length < 3) continue;
     const d = 'M' + P.map(p => p.join(' ')).join('L') + 'Z';
@@ -64,7 +64,7 @@ export function phaseSvg(lid, u, band) {
     o += ph === 'neuf' ? `<rect x="${x - 2 * u}" y="${y - 2 * u}" width="${W + 4 * u}" height="${H + 4 * u}" fill="none" stroke="${COL_NEUF}" stroke-width="${2 * u}" pointer-events="none"/>`
       : `<g data-open="${q.id}" style="cursor:pointer"><rect x="${x}" y="${y}" width="${W}" height="${H}" fill="${COL_DEMOL}" fill-opacity=".85" stroke="${S.selO === q.id ? 'var(--acc)' : '#16171b'}" stroke-width="${(S.selO === q.id ? 3 : 1) * u}" stroke-dasharray="${S.selO === q.id ? '' : `${4 * u} ${3 * u}`}"/></g>`;
   }
-  // poutres et poteaux : à poser en rouge, à déposer en jaune
+  // poutres et poteaux : à poser en bleu, à déposer en jaune
   for (const it of Object.values(C.items || {})) {
     if (it.lvl !== lid || !isStr(it)) continue; const ph = sPh(it); if (ph !== 'neuf' && ph !== 'demol') continue;
     const col = ph === 'neuf' ? COL_NEUF : COL_DEMOL, sel = S.v.k === 'item' && S.v.id === it.id;
@@ -127,7 +127,7 @@ export function init() {
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-rph]'); if (!b || S.ro || S.v.k !== 'room') return; const r = C.rooms[S.v.id], v = b.dataset.rph; if (!r || (r.ph || 'garde') === v) return;
     import('./save').then(m => { m.commit((r.n || 'Pièce') + (v === 'garde' ? ' : on la garde' : ' ' + PH_R[v].toLowerCase()), () => put('rooms', { ...r, ph: v }));
-      if (!inState(v)) { S.sel = null; S.v = { k: 'home' }; m.toast(v === 'neuf' ? 'Pièce à créer. Elle s\'affiche en rouge dans « Après travaux ».' : 'Pièce à démolir. Elle s\'affiche en jaune dans « Après travaux ».', true) }
+      if (!inState(v)) { S.sel = null; S.v = { k: 'home' }; m.toast(v === 'neuf' ? 'Pièce à créer. Elle s\'affiche en bleu dans « Après travaux ».' : 'Pièce à démolir. Elle s\'affiche en jaune dans « Après travaux ».', true) }
       import('./panels').then(p => p.renderAll()) });
   });
   // choix d'une pastille relayé comme la saisie d'un champ : data-fset="attribut:clé:valeur"
@@ -144,7 +144,7 @@ export function init() {
     const b = e.target.closest('[data-phase]'); if (!b) return; const p = b.dataset.phase; if (p === phase()) return;
     setPhase(p); S.selO = null; S.selW = null; S.multi = null;
     if (['open', 'wall', 'multi', 'annot', 'side'].includes(S.v.k)) S.v = { k: 'home' };
-    import('./save').then(m => m.toast(p === 'projet' ? 'Vous dessinez la maison après travaux : vos ajouts s\'affichent en rouge, vos suppressions en jaune.' : 'Vous dessinez la maison telle qu\'elle est aujourd\'hui.', false));
+    import('./save').then(m => m.toast(p === 'projet' ? 'Vous dessinez la maison après travaux : vos ajouts s\'affichent en bleu, vos suppressions en jaune.' : 'Vous dessinez la maison telle qu\'elle est aujourd\'hui.', false));
     import('./panels').then(m => m.renderAll());
   });
 }

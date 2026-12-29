@@ -19,7 +19,7 @@ for (const outil of ['door', 'win', 'draw']) {
     const { page, errs } = await ouvrir(browser);
     await page.addInitScript(() => localStorage.setItem('mareno.full', '1'));
     await exemple(page);
-    await page.locator('nav [data-go=plan]').tap();
+    await page.locator('header nav [data-onglet=maison]').tap(); if (!(await page.locator('.sous [data-go=plan][aria-pressed=true]').count())) await page.locator('.sous [data-go=plan]:visible').tap();
     await page.locator(`#tools [data-tool=${outil}]`).first().tap();
     await page.evaluate(() => { document.getElementById('toast')!.classList.add('on'); document.getElementById('tmsg')!.textContent = 'Porte posée · la suivante au même endroit, ou choisissez un autre outil'; document.getElementById('undo')!.hidden = false; });
     // les réglages d'affichage (barre du haut, légende) peuvent passer un instant sous le message : ce ne sont pas des outils

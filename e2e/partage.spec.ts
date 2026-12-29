@@ -1,6 +1,6 @@
 import { devices } from '@playwright/test';
 import { test, expect, COMPTES, CONTENU, MAISON, MOT_DE_PASSE, type Compte } from './base-simulee';
-import { erreurs } from './outils';
+import { erreurs, vers } from './outils';
 
 // Lot 0B des correctifs de la passe 4 : la maison partagée, ouverte avec chaque rôle sur la base simulée.
 
@@ -16,7 +16,7 @@ for (const compte of Object.keys(COMPTES) as Compte[]) {
     await expect(page.locator('#plan')).toHaveAttribute('aria-label', /3 pièces/);
     if (compte === 'proprietaire') await expect(page.locator('#who')).toBeHidden();
     else await expect(page.locator('#who')).toHaveText(NOM_ROLE[compte]);
-    await page.click('nav [data-go=planning]');
+    await vers(page, 'planning');
     await expect(page.locator('.gtr[data-task]')).toHaveCount(3);
     expect(base.requetes.filter((r) => r.statut >= 400)).toEqual([]);
     expect(new Set(base.requetes.filter((r) => r.chemin.startsWith('/rest/')).map((r) => r.compte))).toEqual(new Set([compte]));
@@ -51,7 +51,7 @@ test('connexion par le formulaire, puis « Mes maisons »', async ({ base, brows
 });
 
 test('une modification part en base et arrive chez l\'autre en temps réel', async ({ base, browser }) => {
-  const ouvrir = async (c: Compte) => { const p = await (await base.contexte(browser, c)).newPage(); await p.goto(base.url); await p.click('nav [data-go=planning]'); await expect(p.locator('.gtr[data-task]')).toHaveCount(3); return p; };
+  const ouvrir = async (c: Compte) => { const p = await (await base.contexte(browser, c)).newPage(); await p.goto(base.url); await vers(p, 'planning'); await expect(p.locator('.gtr[data-task]')).toHaveCount(3); return p; };
   const lea = await ouvrir('proprietaire'), karim = await ouvrir('coproprietaire');
   await lea.locator('.gtr[data-task=t-peint]').click();
   await lea.locator('[data-f=t]').fill('Peinture de la chambre');

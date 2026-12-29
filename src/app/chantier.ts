@@ -47,7 +47,7 @@ export function vChantierBureau() {
   <div class="wcols"><section class="wcard" aria-label="Tâches">
    ${bloc('À reprendre', rep)}${bloc('En retard', tard)}${bloc('Devait commencer', du)}${bloc('À faire cette semaine', semaine)}${bloc('Ensuite', suite.slice(0, SUITE))}
    ${ouvertes.length ? '' : '<h3>Tâches</h3><p class="note">Toutes les tâches sont terminées.</p>'}
-   <button class="lnk chplus" data-go="planning">${suite.length > SUITE ? `Voir les ${suite.length - SUITE} autres dans le planning` : 'Voir le planning'}</button>
+   <button class="lnk chplus" data-go="planning">${suite.length > SUITE ? `Voir les ${suite.length - SUITE} autres dans le calendrier` : 'Voir le calendrier'}</button>
   </section><section class="wcard" aria-label="Paiements et reprise">
    ${R ? `<button class="lnkrow chrep" data-reprendre="${esc(R.h)}"><span><b>Reprendre : ${esc(R.n)}</b>${R.s ? `<small>${esc(R.s)}</small>` : ''}</span><i aria-hidden="true">›</i></button>` : ''}
    <h3>${S.art ? 'Vos prochains paiements' : 'Prochains paiements'}</h3>

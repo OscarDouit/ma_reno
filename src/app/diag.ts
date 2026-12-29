@@ -3,7 +3,7 @@
    niveaux, pièces et toiture (sans adresse ni nom de personne), à copier pour le support. */
 import { C, elevs, levels, rlabel, isPoly } from './state';
 import { isAttic, atticH, topLevel, roofGeomC, underRoof, roofCfg } from './roof';
-import { ceilAt } from './elev';
+import { ceilAt } from './plafond';
 
 const n2 = v => (v == null || isNaN(+v)) ? v : Math.round(+v * 100) / 100;
 export function diagText() {

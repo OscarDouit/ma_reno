@@ -16,7 +16,7 @@ import { PK, ROT, pBack, pCalc, pNear, pdevs, plive } from './plomb';
 import { $, C, S, elevs, inRoom, isPoly, levels, rlabel, roomsOf, rpts, rroom, rsides } from './state';
 import { netPts, opBand, wallModel } from './thick';
 import { finMat, finNow, finColor } from './finish';
-import { ceilAt } from './elev';
+import { ceilAt } from './plafond';
 import { facNow, facTex } from './facade';
 import { toolsUI } from './tools';
 import { corps, wallUnder } from './walls';

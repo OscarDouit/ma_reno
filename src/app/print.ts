@@ -611,6 +611,13 @@ export async function downloadDossier(D, after = null) {
   await savePdf(svgs, opt.fmt, `${name} — déclaration préalable, pièces graphiques`, `${name} - Dossier DP - pieces DPC.pdf`, after);
   toast(`Dossier prêt : ${svgs.length} planche${svgs.length > 1 ? 's' : ''}`, false);
 }
+/** Tableau des portes et fenêtres changées, seul, à donner au menuisier. */
+export async function downloadMenuis() {
+  const opt = { ...popt(), north: 0 }, L = menuiseries(); if (!L.length) { toast('Aucune porte ni fenêtre de façade à créer, à remplacer ou à supprimer.', false); return }
+  const sp = tabSheets(L, DA(FMT[opt.fmt] || FMT.A3)), name = meta().name || 'Ma maison';
+  await savePdf(withPhase('projet', () => sp.map((x, i) => sheet(opt, x.sc, i, sp.length, x.p))), opt.fmt, `${name} — portes et fenêtres`, `${name} - portes et fenetres.pdf`);
+  toast('Portes et fenêtres téléchargées en PDF', false);
+}
 export async function downloadPdf() {
   const opt = popt(); if (site() && opt.situ) { toast('Chargement du fond de carte…', false); await prepareMaps(opt) }
   const { svgs, L, sc } = pages(opt), F = FMT[opt.fmt] || FMT.A3;
