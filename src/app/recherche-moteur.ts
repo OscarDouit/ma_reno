@@ -79,16 +79,16 @@ function ecrans(): Fiche[] {
   const E = [
     ...(L.length > 1 || tel ? [...L].reverse().map((l) => e(versAdresse('plan', l.id), l.n || 'Niveau', 'Maison, niveau', 'niveaux', 'niveau étage plan')) : []),
     e('#plan', 'Plan', 'Maison', 'piece', 'dessiner pièces niveaux'),
-    ...(R ? [e('#maison', 'Maison en 3D', 'Maison', 'cube', 'trois dimensions voir' + (tel ? ' visite' : ''))] : []),
+    ...(R ? [e('#maison', 'Maison en 3D', 'Maison', 'cube', 'trois dimensions voir' + (tel ? ' visite façade extérieur' : ''))] : []),
     ...(L.length ? [
       e(versAdresse('plan', niv, 'electricite'), 'Électricité', 'Maison', 'eclair', 'prises lumières interrupteurs tableau électrique circuits'),
       e(versAdresse('plan', niv, 'plomberie'), 'Plomberie', 'Maison', 'goutte', 'tuyaux eau évier douche évacuations sanitaires'),
     ] : []),
     e('#chantier', 'Travaux', 'Toutes les tâches', 'coche', 'chantier tâches avancement retard accueil aujourd\'hui'),
     ...(!App.art && lire(['artisans']).v.k === 'artisans' ? [e('#artisans', 'Artisans', 'Travaux', 'personne', 'devis chiffrage entreprise contact téléphone')] : []),
-    e('#planning', nom('planning'), 'Travaux', 'calendrier', 'planning agenda dates'),
+    e('#planning', nom('planning'), 'Travaux', 'calendrier', 'planning agenda dates échéance'),
     e('#dossier', nom('dossier'), 'Travaux', 'pdf', 'mairie dossier permis déclaration préalable cerfa urbanisme'),
-    e('#budget', App.art ? 'Vos montants' : 'Paiements à faire', 'Budget', 'euro', 'budget payer dépenses argent payé facture' + (App.art ? '' : ' enveloppe aides')),
+    e('#budget', App.art ? 'Vos montants' : 'Paiements à faire', 'Budget', 'euro', 'budget payer dépenses argent payé facture échéance échéancier' + (App.art ? '' : ' enveloppe aides')),
     ...(tel ? [] : [
       ...(R ? [e('#maison/visite', 'Visiter la maison', 'Maison, en 3D', 'cube', 'visite hauteur d\'yeux marcher')] : []),
       ...(L.length ? [e('#plan/toiture', 'Toit', 'Maison', 'maison', 'toiture pente combles fenêtre de toit')] : []),
@@ -102,6 +102,8 @@ function ecrans(): Fiche[] {
 }
 /** Ce que l'on sait faire d'ici, selon le rôle. `mode` : maison en ligne, exemple ou appareil. */
 export type Contexte = { mode?: string; partage?: boolean; renommer?: boolean; theme?: string; maisons?: boolean };
+/** Au téléphone, les deux images n'existent qu'à partir de deux pièces et d'une porte. */
+const deux = () => Object.keys(C.openings).length > 0 && (Object.values(C.rooms) as any[]).filter((r) => r.type !== 'exterieur').length > 1;
 function actions({ mode, partage, renommer, theme, maisons }: Contexte): Fiche[] {
   const tel = !!App.phone, ro = !!App.ro, T = tasks().length > 0, ici = mode !== 'house' && mode !== 'sample', L = levels().length > 0, R = Object.keys(C.rooms).length > 0;
   const a = (fais: string, n: string, p: string, i: string, mots: string, h?: string): Fiche => ({ c: 'action:' + fais, g: 'action', n, p, i, m: [['', mots]], ...(h ? { h } : { fais }) });
@@ -110,28 +112,29 @@ function actions({ mode, partage, renommer, theme, maisons }: Contexte): Fiche[]
     !tel && !ro && L && a('fenetre', 'Poser une fenêtre', 'Maison', 'fenetre', 'ouverture baie ajouter'),
     !tel && !ro && L && a('tracer', 'Tracer une pièce', 'Maison', 'piece', 'dessiner'),
     !tel && !ro && L && a('piece', 'Ajouter une pièce', 'Maison, par ses dimensions', 'piece', 'nouvelle créer dessiner'),
-    !tel && !ro && L && a('cote', 'Écrire une cote', 'Maison', 'metre', 'mesurer longueur distance dimension'),
+    !tel && !ro && L && a('cote', 'Écrire une cote', 'Maison', 'metre', 'mesurer longueur distance dimension mètre'),
     tel && R && a('toit', 'Toit', 'Maison en 3D', 'maison', 'toiture couverture combles'),
     !roT() && a('tache', 'Ajouter une tâche', tel ? 'Bouton +' : 'Travaux', 'outils', 'nouvelle créer travaux'),
     !ro && T && a('devis', 'Ajouter un devis', tel ? 'Bouton +' : 'Travaux, Artisans', 'pdf', 'nouveau chiffrage prix'),
     !ro && a('artisan', 'Ajouter un artisan', 'Travaux, Artisans', 'personne', 'nouveau entreprise contact'),
     tel && !ro && a('photo', 'Prendre une photo', 'Bouton +', 'image', 'appareil image'),
     (!ro || App.art) && T && a('depense', 'Noter une dépense', tel ? 'Bouton +' : 'Budget', 'euro', 'nouvelle ajouter ticket facture achat payer', tel ? '#depenses/nouvelle' : undefined),
-    tel && !ro && R && a('mesure', 'Prendre une mesure', 'Bouton +', 'metre', 'cote mètre dimension noter'),
+    tel && !ro && R && a('mesure', 'Prendre une mesure', 'Bouton +', 'metre', 'cote mètre dimension hauteur plafond noter'),
     tel && !roT() && a('reprise', 'Noter un point à reprendre', 'Bouton +', 'note', 'défaut réserve malfaçon', '#chantier/reprise'),
-    L && a('cotes', 'Voir les cotes', 'Maison', 'metre', 'dimensions mesures longueur afficher'),
-    !tel && !ro && L && a('murs', 'Épaisseur des murs', 'Maison', 'epaisseur', 'mur hauteur plafond niveau unité'),
+    L && a('cotes', 'Voir les cotes', 'Maison', 'metre', 'dimensions mesures longueur afficher mètre'),
+    !tel && !ro && L && a('murs', 'Épaisseur des murs', 'Maison', 'epaisseur', 'mur niveau unité'),
+    !tel && !ro && L && a('hauteurs', 'Hauteur sous plafond', 'Maison, « Murs et hauteurs »', 'metre', 'plafond hauteur niveau étage'),
     !tel && R && a('facades', 'Façades', 'Maison', 'maison', 'enduit couleur extérieur'),
     R && a('couleurs', 'Couleurs des pièces', 'Maison', 'oeil', 'afficher légende'),
-    ...(R && (!tel || document.querySelector('#pmbas [data-phase]')) ? [a('projet', 'Après travaux', 'Maison', 'marteau', 'projet démolir créer avenir'), a('existant', 'Avant travaux', 'Maison', 'marteau', 'existant aujourd\'hui actuel')] : []),
+    ...(R && (!tel || deux()) ? [a('projet', 'Après travaux', 'Maison', 'marteau', 'projet démolir créer avenir'), a('existant', 'Avant travaux', 'Maison', 'marteau', 'existant aujourd\'hui actuel')] : []),
     !tel && !ro && L && a('importer', 'Importer un plan', 'Maison', 'image', 'photo pdf décalquer plan de fond'),
     a('partage', 'Partager ou imprimer', tel ? 'En haut' : 'En haut à droite', 'partage', 'exporter export pdf tableur excel csv agenda copie inviter'),
     mode === 'house' && a('compte', partage ? 'Partage et membres' : 'Membres et compte', 'Partager ou imprimer', 'personne', 'inviter partager artisan déconnexion'),
     mode === 'house' && !tel && a('telephone', 'Ouvrir sur mon téléphone', 'Partager ou imprimer', 'telephone', 'code QR viser appareil mobile'),
-    !tel && ici && a('compte', 'Compte et sauvegarde', 'Partager ou imprimer', 'personne', 'connexion partager'),
+    !tel && ici && a('compte', 'Compte et sauvegarde', 'Partager ou imprimer', 'personne', 'connexion partager enregistré enregistrer'),
     !tel && renommer && a('renommer', 'Renommer la maison', 'En haut à gauche', 'crayon', 'nom changer'),
     maisons && a('maisons', 'Mes maisons', 'En haut à gauche', 'maison', 'changer accueil projet'),
-    ici && a('copie', 'Télécharger une copie', 'Partager ou imprimer', 'pdf', 'sauvegarde fichier exporter'),
+    ici && a('copie', 'Télécharger une copie', 'Partager ou imprimer', 'pdf', 'sauvegarde fichier exporter enregistré enregistrer'),
     a('theme', theme === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre', '« ? » en haut à droite', 'oeil', 'affichage nuit jour'),
     !tel && a('raccourcis', 'Raccourcis clavier et souris', '« ? » en haut à droite', 'aide', 'touches'),
   ];

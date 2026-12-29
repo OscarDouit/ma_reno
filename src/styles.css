@@ -673,12 +673,6 @@ details.lset{margin-top:18px}
 .fstep.cur{border-color:var(--ink);border-width:2px}.fstep:not(:disabled):hover{border-color:var(--ink)}
 .fstep.ok{cursor:default;opacity:.7}.fstep.ok i{background:#15803d;border-color:#15803d;color:#fff}
 /* écran de départ : comment voulez-vous commencer ? */
-.empty .how{max-width:880px;width:100%}.empty .how h2{margin-bottom:4px}
-.howc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px;text-align:left}
-.howc>div{position:relative;border:1.5px solid var(--rule);border-radius:16px;background:var(--paper);padding:20px;display:flex;flex-direction:column;gap:8px}
-.howc>div.rec{border:2px solid var(--ink)}.howc .tag{position:absolute;top:-12px;left:16px;background:var(--tape);color:#16171b;font-size:12px;font-weight:800;padding:3px 10px;border-radius:8px}
-.howc h3{margin:0;font-size:18px}.howc p{margin:0;color:var(--mute);font-size:14px;flex:1}.howc .b{margin:6px 0 0;width:100%}
-@media(max-width:760px){.howc{grid-template-columns:1fr}}
 .fsteps{margin-top:14px}
 /* bulle « Quelle pièce est-ce ? » (constat 5) */
 .rqpop{position:fixed;z-index:55;width:min(390px,calc(100vw - 16px));background:var(--paper);border:1.5px solid var(--ink);border-radius:18px;padding:18px;box-shadow:0 18px 44px #0003}
@@ -940,7 +934,6 @@ body.wkh .hintx.walkh{visibility:hidden}
 /* Pièce par ses dimensions (audit passe 3, P5) */
 .rqpop.dimpop{position:fixed;left:50%;top:max(80px,18vh);transform:translateX(-50%);width:min(440px,calc(100% - 32px));z-index:60}
 .dimpop .fg{margin-top:10px}.dimpop .full{grid-column:1/-1}.dimpop .rqb{display:flex;gap:8px;margin-top:4px}
-.howk{display:block;margin:10px auto 0;font-size:14px}
 .tz-top.tight{gap:5px}.tz-top.tight .grp button{padding-left:9px;padding-right:9px}
 .tz-top .nolbl .lbl{display:none}
 @media(pointer:coarse){.pck{position:relative}.pck::after{content:"";position:absolute;inset:-9px}}

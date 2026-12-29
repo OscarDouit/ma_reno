@@ -225,7 +225,7 @@ test.describe("NO12 : sortir de l'exemple", () => {
     const sortir = page.locator('.exb .b');
     await expect(sortir).toHaveText('Créer ma maison');
     await sortir.click();
-    await expect(page.getByRole('heading', { name: 'Comment voulez-vous commencer ?' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Avez-vous déjà un plan ?' })).toBeVisible();
   });
 
   test('avec une maison, il la nomme et y ramène ; le menu du compte aussi', async ({ page }) => {

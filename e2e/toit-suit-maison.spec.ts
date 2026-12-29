@@ -80,7 +80,7 @@ test('un toit déjà réglé ne change pas, et ses fenêtres gardent leur place 
   const errs = erreurs(page), s = { id: 'main', n: 'Maison', x0: -0.3, y0: -0.3, x1: 12.3, y1: 8.3, type: '2p', dir: 'x', flip: false, pente: 38, deb: 0.4, mat: 'ardoise', matP: '', ph: 'garde', rid: 0.4 };
   await maison(page, [s]);
   expect(await toit(page)).toEqual(s); await expect(page.locator('#plan [data-rsec]')).toHaveCount(1); expect(await page.locator('#plan [data-rsec]').evaluate((e) => e.tagName)).toBe('rect');
-  await page.click('#tools [data-radd=win]'); const c = await page.evaluate(() => { const g = document.querySelector('#plan') as any, p = g.createSVGPoint(); p.x = 3; p.y = 5; const q = p.matrixTransform(g.getScreenCTM()); return [q.x, q.y]; });
+  await page.click('#sc [data-radd=win]'); const c = await page.evaluate(() => { const g = document.querySelector('#plan') as any, p = g.createSVGPoint(); p.x = 3; p.y = 5; const q = p.matrixTransform(g.getScreenCTM()); return [q.x, q.y]; });
   await page.mouse.click(c[0], c[1]); await expect(page.locator('#plan [data-rwin]')).toHaveCount(1);
   const centre = () => page.locator('#plan [data-rwin]').evaluate((e: any) => { const b = e.getBBox(); return [b.x + b.width / 2, b.y + b.height / 2]; });
   const a = await centre();

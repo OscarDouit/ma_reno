@@ -15,7 +15,7 @@ const piece = async (page: Page, w: string, d: string, type: string, cote?: stri
 const ouvre = async (page: Page, t: string) => { await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.locator('#plan [data-room]', { hasText: t }).click(); };
 const mesure = async (page: Page, t: string, w: string, d: string) => { await ouvre(page, t); await expect(page.locator('[data-rf=w]')).toHaveValue(w); await expect(page.locator('[data-rf=d]')).toHaveValue(d); };
 const maison = async (page: Page) => {
-  await page.goto('/'); await page.click('[data-begin]'); await page.click('[data-dimafter]');
+  await page.goto('/'); await page.click('[data-begin]'); await page.locator('[data-dimafter]').press('Enter');
   await page.fill('#dimpop [name=w]', '500'); await page.fill('#dimpop [name=d]', '700'); await page.click('#dimpop [type=submit]'); await page.click('#rqpop [data-rq=sejour]');
   await piece(page, '300', '300', 'chambre', 'droite', 'Séjour'); await piece(page, '300', '361', 'cuisine', 'dessous', 'Chambre');
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
@@ -44,7 +44,7 @@ test('un écart se place dans le mur choisi, avec aperçu, sans changer une mesu
 
 test('le mur se tape avec la largeur et la profondeur, et son épaisseur ne change aucune mesure', async ({ page }) => {
   const errs = erreurs(page);
-  await page.goto('/'); await page.click('[data-begin]'); await page.click('[data-dimafter]');
+  await page.goto('/'); await page.click('[data-begin]'); await page.locator('[data-dimafter]').press('Enter');
   await page.fill('#dimpop [name=w]', '400'); await page.fill('#dimpop [name=d]', '300'); await page.click('#dimpop [type=submit]');
   await expect(page.locator('#rqpop [data-rqmur]')).toHaveCount(0); await page.click('#rqpop [data-rq=sejour]');
   await piece(page, '300', '300', 'cuisine', 'droite', 'Séjour', '20');

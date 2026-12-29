@@ -93,10 +93,10 @@ test('Q74 : les mots du bâtiment ont leur bulle, sans prendre le nom du champ',
 
 test('Q70 : listes, titres et groupes annoncés', async ({ page }) => {
   await exemple(page);
-  await vers(page, 'maison');
+  await vers(page, 'maison'); await page.setViewportSize({ width: 860, height: 900 }); // sur grand écran, la 3D n'a plus de liste
   await page.locator('#sc .rooms [data-room]').first().waitFor(); const n = await page.locator('#sc .rooms [data-room]').count(); expect(n).toBeGreaterThan(1);
   await expect(page.locator('#sc .rooms').getByRole('listitem')).toHaveCount(n);
-  await expect(page.locator('#sc').getByRole('list').first()).toBeVisible();
+  await expect(page.locator('#sc').getByRole('list').first()).toBeVisible(); await page.setViewportSize({ width: 1440, height: 900 });
   await vers(page, 'chantier');
   await expect(page.getByRole('heading', { level: 3, name: 'En cours' })).toBeVisible(); await expect(page.locator('.t4').getByRole('listitem').first()).toBeVisible();
   await vers(page, 'budget');

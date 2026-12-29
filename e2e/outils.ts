@@ -18,6 +18,20 @@ export async function exemple(page: Page) {
   await page.waitForTimeout(2500);
 }
 
+/** La maison d'exemple sans ses travaux dessinés : l'après est identique à l'avant. */
+export async function exempleSansTravaux(page: Page) {
+  await page.goto('/?m=exemple&debug');
+  await page.locator('#ptabs [data-ptab=travaux]:visible, header nav [data-onglet=maison]:visible').first().waitFor();
+  await page.waitForTimeout(2500);
+  await page.evaluate(() => {
+    const a = (window as any).__app, { C, brut } = a.state;
+    delete C.rooms['r-buand']; delete C.walls['w-ex0']; delete C.openings['o-ex20']; delete C.openings['o-ex21'];
+    const sans = (c: string, id: string, cles: string[]) => { const o = { ...brut(C[c][id]) }; for (const k of cles) delete o[k]; C[c][id] = o; };
+    sans('rooms', 'r-sejour', ['ap']); sans('rooms', 'r-bureau', ['nul']); sans('openings', 'o-ex10', ['ph', 'phA', 'avec']);
+    a.panels.renderAll();
+  });
+}
+
 /**
  * Textes visibles dont le contraste est sous 4,5:1 (3:1 pour les grands textes), fond calculé en
  * remontant les parents (fonds semi-transparents composés). Renvoie une ligne par élément fautif.

@@ -189,17 +189,20 @@ export function wiresSvg(lid,u){if(!S.wires)return'';let o='';const hl=S.circFoc
  return o}
 // ---------- vues ----------
 export const ckIc='<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.5 5.5 11 12 3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
-export function vElec(){const L=levels(),cl=C.levels[S.lvl],rs=roomsOf(S.lvl).filter(r=>r.type!=='exterieur'),cs=circs(),hw=houseChecks(),G=grpCount();
+export function vElec(){const tete=S.v.k==='reseau'?back('Électricité')+'<h2>Circuits et vérifications</h2>':'';return tete+corpsElec()}
+function corpsElec(){const L=levels(),cl=C.levels[S.lvl],rs=roomsOf(S.lvl).filter(r=>r.type!=='exterieur'),cs=circs(),hw=houseChecks(),G=grpCount();
  const pal=Object.entries(EF).map(([f,fn])=>`<p class="note" style="margin:12px 0 6px;font-weight:700;color:var(--ink)">${fn}</p><div class="pal">${Object.entries(EK).filter(([,k])=>k.f===f).map(([k,K])=>`<button data-devk="${k}" aria-pressed="${S.tool==='dev'&&S.devKind===k}"><svg viewBox="-12 -12 24 24" width="26" height="26" aria-hidden="true">${devSvg({id:'_',kind:k,x:0,y:0,st:'neuf',wd:''},1,false).replace(/data-dev="[^"]*"/,'')}</svg><span>${esc(K.n)}</span></button>`).join('')}</div>`).join('');
- return`<p class="kick">Réseau électrique · ${esc(cl?cl.n:'')}</p><h2>Électricité</h2>
+ // le plan suffit : ce volet ne s'ouvre que par « Circuits et vérifications » ; sous le plan, sur une petite fenêtre, il reste entier
+ const seul=S.v.k==='reseau';
+ return`<div class="${seul?'res':'etr'}">${seul?'':`<p class="kick">Réseau électrique · ${esc(cl?cl.n:'')}</p><h2>Électricité</h2>
  <p class="lead">Choisissez un équipement puis touchez le plan : prises et interrupteurs se calent contre le mur, les points lumineux au centre de la pièce. Chaque équipement rejoint automatiquement un circuit conforme.</p>
- ${S.ro?'':pal}
+ ${S.ro?'':pal}`}
  <div class="row2" style="margin-top:20px"><button class="b" data-etab>Tableau électrique</button><button class="b" data-emat>Liste de matériel</button></div>
  <label class="ck2"><input type="checkbox" data-wires${S.wires?' checked':''}> Afficher le tracé des circuits</label>
  ${hw.length?`<div class="warnb">${hw.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`:''}
  <h3>Pièces de ce niveau</h3>${rs.length?rs.map(r=>{const k=roomCheck(r);return`<button class="chk" data-room="${esc(r.id)}"><span class="ok${k.ok?'':' no'}">${k.ok?ckIc:'!'}</span><span><b>${esc(r.n)}</b><small>${k.ok?'Conforme'+([k.P?pl(k.P,'prise'):'',k.L?pl(k.L,'point')+' lumineux':''].filter(Boolean).map((x,i)=>(i?', ':' : ')+x).join('')):'Manque '+esc(k.m.join(', '))}</small></span></button>`}).join(''):'<p class="note">Aucune pièce sur ce niveau.</p>'}
  <h3>Circuits</h3>${cs.length?cs.map(c=>{const w=cWarn(c),n=cdevs(c).length;return`<button class="crow" data-circ="${esc(c.id)}"><i style="--c:${ccol(c)}"></i><span><b>${esc(c.n)}</b><small>${c.type==='com'?pl(n,'prise'):`${isTri(c)?'Triphasé · ':''}${fr(c.sec)} mm² · ${c.A} A · ${CT[c.type]?.max<99?`${cPts(c)}/${cMax(c)} points`:pl(n,'équipement')} · ${cRun(c).len} m`}</small></span>${w.length?'<em>!</em>':''}</button>`}).join(''):'<p class="note">Les circuits apparaissent quand vous placez des équipements.</p>'}
- <p class="note">Repères simplifiés de la norme NF C 15-100 pour un logement. Faites valider votre installation par un électricien ; en rénovation complète, l'attestation Consuel est obligatoire pour la remise sous tension.</p>`}
+ <p class="note">Repères simplifiés de la norme NF C 15-100 pour un logement. Faites valider votre installation par un électricien ; en rénovation complète, l'attestation Consuel est obligatoire pour la remise sous tension.</p></div>`}
 export function vDev(d){const K=EK[d.kind]||EK.prise,r=roomAt(d.lvl,d.x,d.y),c=C.circuits[d.circ],cs=circs().filter(x=>K.ct&&(x.type===K.ct||(K.f==='prise'&&x.type==='prises')));
  return`${back('Électricité')}<p class="kick">${esc(lvlName(d.lvl))}${r?' · '+esc(r.n):''}</p><h2>${esc(K.n)}</h2>
  <div class="pills">${pillL('État','dst',Object.entries(EST),d.st||'neuf')}</div>

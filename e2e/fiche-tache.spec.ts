@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './base-simulee';
-import { erreurs, etapeDossier, exemple, menu, ouvrirTache, piece, toutDeplier, vers } from './outils';
+import { erreurs, etapeDossier, exemple, menu, ouvrirTache, partie, piece, toutDeplier, vers } from './outils';
 
 // Lot 1B des correctifs de la passe 4 : fiche de tâche fiable (Q6, Q7, Q8, Q43a).
 // Le navigateur de test affiche les dates dans l'ordre mois, jour, année : 03042027 est le 4 mars 2027.
@@ -224,9 +224,7 @@ test.describe('Q7 : « Terminé » ne déclare rien payé', () => {
 
   test('statut changé depuis la liste d\'une pièce : même règle', async ({ page }) => {
     await exemple(page);
-    await vers(page, 'maison');
-    await page.waitForTimeout(1500);
-    await page.click('#sc [data-room=r-chauff]');
+    await vers(page, 'plan'); await menu(page, '#tools [data-lvl=l0]'); await piece(page, 'r-chauff'); await partie(page, 'travaux');
     const etat = page.locator('[data-cyc=t-ex7]');
     await etat.click(); await expect(etat).toHaveText('En cours');
     await etat.click(); await expect(etat).toHaveText('Terminée');

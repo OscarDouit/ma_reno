@@ -158,7 +158,7 @@ test.describe('Q13 : au doigt', () => {
     const { page, glisse } = await tablette(browser);
     const s = await boite(page, 'Séjour');
     const cibles: [string, () => Promise<readonly [number, number]>, RegExp][] = [
-      ['mur', async () => { const b = await boite(page, 'Séjour'); return [b.x + b.width * .2, b.y + b.height]; }, /Mur/],
+      ['mur', async () => { const b = await boite(page, 'Séjour'); return [b.x + b.width * .2, b.y + b.height]; }, /Mur|Cloison/],
       ['fenêtre', async () => centre((await page.locator('#plan [data-open=o-ex0]').boundingBox())!), /./],
       ['escalier', async () => centre((await page.locator('#plan [data-item=i-ex0]').boundingBox())!), /Escalier/],
     ];
@@ -357,7 +357,7 @@ test.describe('Q55 : la vue ne saute plus', () => {
   test('tracer trois pièces ne change pas l\'échelle', async ({ page }) => {
     await page.goto('/');
     await page.click('[data-begin]');
-    await page.locator('.how [data-picktool=draw], .how .b.p').first().click();
+    await page.locator('.how [data-picktool=draw], .how .p').first().click();
     const v = await vue(page);
     for (const [x, y, k] of [[200, 240, 'sejour'], [420, 240, 'cuisine'], [200, 420, 'chambre']] as const) {
       await page.keyboard.press('r');

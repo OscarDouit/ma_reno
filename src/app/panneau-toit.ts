@@ -10,7 +10,7 @@ import { RMATS, RSHUT, RTEI, RWIN, ROOFLIVE, atticH, matCol, matTxt, roofCfg, ro
 import { basPan } from './toit-contour';
 import { OCOL, OGLZ, OMAT } from './openings';
 import { tip } from './gloss';
-import { crumb } from './panels';
+import { back, crumb } from './panels';
 import { askLen, lenCheck, refuse } from './saisie';
 import { baseZ0, both, choisir, dirOf, editable, etat, hidden, plan, saveR, saveSecs, secById, secLine, sheet } from './roofui';
 import * as TP from './toit-parties';
@@ -224,18 +224,22 @@ export function vue() {
   // un toit rectangulaire posé sur une maison qui ne l'est pas : proposé une fois, jamais appliqué d'office
   const tr = ro ? null : (s ? [s] : T).find(x => x.type === '2p' && x.suit === undefined && TP.vide(x) > 1), attic = levels().some(l => atticH(l) != null), libre = G && G.parts.find(p => p.G.type !== 'plat');
   const lead = ro ? 'Les façades, la coupe, la 3D et les autorisations suivent la toiture.' : fait === L.length ? so.length ? 'Tout est réglé, sauf ce qui est signalé ici.' : 'Tous les toits sont réglés et la maison est couverte.' : fait ? `${fait} sur ${L.length} réglés. Le bouton orange passe au suivant.` : 'Réglez les lignes dans l\'ordre, le bouton orange passe à la suivante. Chaque toit garde son numéro dans la liste, sur le plan et en 3D.';
-  const h = `${crumb(FROM ? 'Autorisations' : 'Plan', 'Toiture')}<p class="kick">Plan · ${pj ? 'après travaux' : 'aujourd\'hui'}</p><h2>Toiture</h2><p class="lead">${lead}</p>
+  // à droite du plan : une fiche, avec la maison en 3D dedans ; sous le plan (petite fenêtre), l'image reste sur le plan
+  const f = V3.enFiche();
+  const h = `${f && !FROM ? back('Plan') : crumb(FROM ? 'Autorisations' : 'Plan', 'Toiture')}${f ? '' : `<p class="kick">Plan · ${pj ? 'après travaux' : 'aujourd\'hui'}</p>`}<h2>Toiture</h2>${f ? '<div id="toit3s"></div>' : ''}<p class="lead">${lead}</p>
   <div class="toit"><div class="tet">${tr ? `<div class="tban w" data-trop>Le toit ${num(tr.id)} dépasse de la maison : il couvre ${Math.round(TP.vide(tr))} m² où il n'y a pas de maison dessous. Il peut suivre sa forme, avec un seul faîtage et une seule pente.<button class="lnk" data-rsuit="${esc(tr.id)}">Suivre la forme de la maison</button></div>` : ''}${so.map((x, i) => `<div class="tban w">${esc(x.t)}<button class="lnk" data-tfix="${i}">${x.b}</button></div>`).join('')}</div>
   ${P.length > 1 ? ligne('parts', 'data-tl="parts"', ps(IC.parts, 'position'), 'Parties de la maison', T.length > 1 ? T.length + ' toits' : T.length ? 'Un seul toit' : 'Aucun toit', () => ligneParties(P, T1)) : ''}
   ${T.map(x => ligne('t:' + x.id, `data-rsel="${x.id === s?.id ? '' : esc(x.id)}"`, `<i class="tp" style="background:color-mix(in srgb,${coul(x.id)} 24%,var(--paper))" aria-hidden="true">${forme(x.type, coul(x.id))}</i>`, esc(nomToit(x)), esc(secLine(x)), () => ligneToit(x), num(x.id), x.ph !== 'garde' ? `<em class="tph" style="--c:${PH_COL[x.ph]}">${SPH[x.ph]}</em>` : '')).join('')}
   ${W.map((x, i) => { const t = T.find(y => y.id === (x.r || 'main')); return ligne('f:' + x.id, `data-rwsel="${x.id === w?.id ? '' : esc(x.id)}"`, ps(IC.fen, 'type'), 'Fenêtre de toit ' + (i + 1), `${winLabel(x)} cm, ${t ? 'toit ' + num(t.id) : 'sans toit'}`, () => ligneFenetre(x), 0, x.ph && x.ph !== 'garde' ? `<em class="tph" style="--c:${PH_COL[x.ph]}">${WPH[x.ph]}</em>` : '') }).join('')}
   ${libre ? ligne('comb', 'data-tl="comb"', ps(IC.comb, 'matiere'), 'Combles', `${fz(Math.max(...G.parts.map(p => p.G.ridge - p.G.th - p.G.zb)))} de haut au faîtage`, () => ligneCombles(G, attic)) : ''}
-  ${ro ? '' : `<div class="tadd"><button class="b" data-radd="sec" aria-pressed="${ADD === 'sec'}">+ Toit</button><button class="b" data-radd="win" aria-pressed="${ADD === 'win'}">+ Fenêtre de toit</button></div>${ADD === 'sec' ? '<p class="tban">Tracez sur le plan le rectangle que ce toit couvre : il s\'aimante aux murs.</p>' : ADD === 'win' ? '<p class="tban">Touchez un pan du toit sur le plan pour y poser la fenêtre.</p>' : ''}`}
+  ${ro ? '' : `<div class="tadd">${[['sec', 'Ajouter un toit', IC.forme], ['win', 'Ajouter une fenêtre de toit', IC.fen], ...(f ? [['mes', 'Mesurer sur le toit', IC.mes]] : [])].map(([k, n, i]) => `<button class="tl" data-ton="gris" data-radd="${k}" aria-pressed="${ADD === k}">${ps(i)}<span>${n}</span></button>`).join('')}</div>${ADD === 'sec' ? '<p class="tban">Tracez sur le plan le rectangle que ce toit couvre : il s\'aimante aux murs.</p>' : ADD === 'win' ? '<p class="tban">Touchez un pan du toit sur le plan pour y poser la fenêtre.</p>' : ''}`}
   <p class="note">${roofDrawn() ? 'Pour une aile ou une avancée, un toit par partie : ils se croisent comme dans la réalité.' : 'Toits déduits de la maison. Modifiez-les librement.'}${pj ? '' : ' Choisissez « Après travaux » pour dessiner les toits à créer.'}</p>
   ${roofDrawn() && !ro ? '<button class="lnk" data-rreset>Revenir aux toits déduits de la maison</button>' : ''}</div>`;
-  requestAnimationFrame(apres); return h;
+  queueMicrotask(poser); requestAnimationFrame(apres); return h;
 }
 let ALERTES = [];
+/** L'image 3D reprend sa place dans la fiche avant que l'écran ne se dessine : elle ne clignote pas. */
+const poser = () => V3.montrer(surParties());
 /** Après chaque affichage : textures, vignette 3D, et la ligne ouverte amenée sous les yeux. */
 function apres() {
   V3.montrer(surParties());

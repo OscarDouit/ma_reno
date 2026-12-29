@@ -14,7 +14,7 @@ async function maison(page: Page, hash = '#chantier') {
   await page.waitForTimeout(1500);
   await expect(page.locator('#svst')).toHaveAttribute('data-st', 'ok', { timeout: 20_000 });
   await page.waitForTimeout(800);
-  await page.goto('/?m=local' + hash); await page.locator('#sc :is(h2, .tt):visible, .app.colonne [data-lvlmenu]:visible').first().waitFor();
+  await page.goto('/?m=local' + hash); await page.locator('#sc :is(h2, .tt):visible, .app.colonne [data-lvlmenu]:visible, .app.large [data-walk]:visible').first().waitFor();
 }
 async function enLigne(base: any, browser: Browser, compte: Compte, hash = '') {
   const page: Page = await (await base.contexte(browser, compte, { viewport: { width: 1440, height: 900 } })).newPage(), errs = erreurs(page);
@@ -82,6 +82,7 @@ test('NO8 : « Continuer » reprend l\'écran quitté, puis « Chantier » aprè
 
 test('NO8 : la 3D garde ses pièces et mène au chantier', async ({ page }) => {
   await maison(page, '#maison'); const s = page.locator('#sc');
+  await expect(s.locator('h2')).toBeHidden(); await page.setViewportSize({ width: 860, height: 900 }); // grand écran : la 3D seule
   await expect(s.locator('.rooms [data-room]').first()).toBeVisible(); await expect(s.locator('.tk')).toHaveCount(0); await expect(s).not.toContainText('Payé à ce jour');
   await s.locator('[data-go=chantier]').click(); await expect(page1(page)).toBeVisible();
 });

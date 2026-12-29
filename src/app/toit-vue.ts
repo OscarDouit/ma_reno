@@ -30,7 +30,7 @@ export function dessus(G, u, eg) {
     g.pans.forEach(pn => {
       const H = G.pans.filter(q => q.r !== r).map(q => cache(pn, q)).filter(Boolean), id = `tm${pn.i}`;
       if (H.length) d += `<mask id="${id}" maskUnits="userSpaceOnUse" x="${G.box.x0 - 1}" y="${G.box.y0 - 1}" width="${G.box.x1 - G.box.x0 + 2}" height="${G.box.y1 - G.box.y0 + 2}"><rect x="${G.box.x0 - 1}" y="${G.box.y0 - 1}" width="100%" height="100%" fill="#fff"/>${H.map(q => `<path d="${path(q)}" fill="#000"/>`).join('')}</mask>`;
-      o += `<g${H.length ? ` mask="url(#${id})"` : ''}><path d="${path(pn.P)}" fill="${c}" fill-opacity="${on ? .28 : .08}" stroke="${c}" stroke-opacity="${on ? 1 : .45}" stroke-width="${(on ? 2.4 : 1.4) * u}" stroke-linejoin="round"/></g>`;
+      o += `<g${H.length ? ` mask="url(#${id})"` : ''}><path d="${path(pn.P)}" fill="${c}" fill-opacity="${on ? .18 : .06}" stroke="${c}" stroke-opacity="${on ? 1 : .45}" stroke-width="${(on ? 2.4 : 1.4) * u}" stroke-linejoin="round"/></g>`;
       // le creux entre deux toits qui se croisent
       for (const q of H) o += `<path d="${path(q)}" fill="none" stroke="${c}" stroke-opacity="${on ? .55 : .25}" stroke-width="${1.2 * u}" stroke-dasharray="${5 * u} ${4 * u}"/>`;
       const vu = (x, y) => inPoly(pn.P, x, y) && panAt(G, x, y) === pn, bord = p => Math.min(...pn.P.map((a, i) => segDist(p, a, pn.P[(i + 1) % pn.P.length]))), c0 = labelPt(pn.P), B = [0, 1].map(k => [Math.min(...pn.P.map(p => p[k])), Math.max(...pn.P.map(p => p[k]))]);

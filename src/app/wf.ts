@@ -40,7 +40,7 @@ const fdt = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month
 export function wfBlock(x) {
   if (!isTicket(x)) return '';
   const L = steps(typeOf(x)), cur = stepOf(x), i = L.indexOf(cur), ro = S.ro ? ' disabled' : '', nx = L[i + 1];
-  return `<div class="pl"><span>Avancement</span><span class="pw">${pill('wfs', L.map(s => [s.id, esc(s.n), s.c]), cur.id, ' data-wf="1"')}${nx ? `<button class="pbtn" data-wfs="${nx.id}" title="Passer à « ${esc(nx.n)} »" aria-label="Passer à « ${esc(nx.n)} »"${ro}>›</button>` : ''}<button class="pbtn${x.blk ? ' on' : ''}" data-wfb="${x.blk ? 0 : 1}" title="${x.blk ? 'Débloquer' : 'Signaler bloqué (en attente d\'un artisan, d\'un matériau…)'}" aria-pressed="${!!x.blk}"${ro}>⚑</button></span></div>${x.blk ? '<p class="note wfbn">Bloqué : en attente.</p>' : ''}`;
+  return `<div class="pl wfl"><span>Où en est-on ?</span><span class="pw">${pill('wfs', L.map((s, j) => [s.id, esc(s.n), j === L.length - 1 ? '#15803d' : '']), cur.id, ' data-wf="1"')}</span></div><div class="pw wfa">${nx ? `<button class="b s" data-wfs="${nx.id}"${ro}>Passer à « ${esc(nx.n)} »</button>` : ''}<button class="b s${x.blk ? ' on' : ''}" data-wfb="${x.blk ? 0 : 1}" title="En attente d'un artisan, d'un matériau…" aria-pressed="${!!x.blk}"${ro}>${x.blk ? 'Débloquer' : 'Signaler un blocage'}</button></div>${x.blk ? '<p class="note wfbn">Bloqué : en attente.</p>' : ''}`;
 }
 /** Historique complet des actions, tout en bas de la fiche, replié. */
 export function wfHist(x) {

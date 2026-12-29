@@ -4,7 +4,7 @@ import { erreurs, partie } from './outils';
 /* Passe 6, étape 4 : la mesure tapée est celle entre les murs (T2), les écarts sont signalés. */
 test('T2 : une pièce garde la mesure tapée et sa surface quand on lui colle une voisine ; un écart est signalé', async ({ page }) => {
   const errs = erreurs(page);
-  await page.goto('/'); await page.click('[data-begin]'); await page.click('[data-dimafter]');
+  await page.goto('/'); await page.click('[data-begin]'); await page.locator('[data-dimafter]').press('Enter');
   const piece = async (w: string, d: string, type: string, cote?: string) => {
     await page.fill('#dimpop [name=w]', w); await page.fill('#dimpop [name=d]', d);
     if (cote) await page.locator('#dimpop [name=s]').selectOption(cote, { force: true });

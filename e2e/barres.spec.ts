@@ -69,7 +69,9 @@ for (const [width, height] of TAILLES) {
     for (const c of await page.evaluate(couverts, '.dispm button, .dispm input')) faute.push(`menu Pièces · ${c}`);
     expect(await page.locator('.dispm').isVisible()).toBe(true);
     await page.click('#tools [data-disp]');
-    for (const l of ['elec', 'plomb']) { await menu(page, `#tools [data-layer=${l}]`); await page.waitForTimeout(100); await voir(`calque ${l}`); }
+    for (const l of ['elec', 'plomb']) { await menu(page, `#tools [data-layer=${l}]`); await page.waitForTimeout(100); await voir(`calque ${l}`);
+      await page.click('#tools [data-tmenu=plus]'); const m = page.locator('#tools .tmres'); expect(await m.evaluate((e) => e.scrollWidth - e.clientWidth), `« Autres » de ${l}, en largeur`).toBeLessThanOrEqual(0);
+      await m.locator('button').last().scrollIntoViewIfNeeded(); await expect(m.locator('button').last()).toBeInViewport(); await page.keyboard.press('Escape'); }
     await menu(page, '#tools [data-layer=archi]');
     await menu(page, '#tools [data-roofed]');
     await page.waitForTimeout(300);

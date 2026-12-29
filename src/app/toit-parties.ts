@@ -26,7 +26,7 @@ export const base = s => { const za = Math.round(baseZ(s) * 1000) / 1000; return
 
 // ------------------------------------------------------------------ toits, numéros, couleurs
 /** Une couleur par toit, la même sur le plan, dans la liste et en 3D. */
-export const COUL = ['#2b62c9', '#b4477c', '#0b7f6f', '#8547b8', '#95630b'];
+export const COUL = ['#b3340a', '#0b7f6f', '#8547b8', '#2b62c9', '#95630b'];
 /** Toits de l'état affiché, dans l'ordre de leurs numéros. */
 export const toits = () => roofSecs().filter(x => x.ph !== hidden());
 export const num = id => toits().findIndex(x => x.id === id) + 1;

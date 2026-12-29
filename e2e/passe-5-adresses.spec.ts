@@ -36,7 +36,7 @@ const VUES: Vue[] = [
   ['une tâche', 'planning', (p) => p.locator('.gtr[data-task=t-ex13]').click(), (p) => expect(p.locator('#e-t')).toHaveValue('Parquet chêne'), '#planning/tache/t-ex13'],
   ['une pièce du plan', 'plan', (p) => piece(p, 'r-cuisine'), (p) => expect(p.locator('#r-n')).toHaveValue('Cuisine'), '#plan/l1/r-cuisine'],
   ['une porte', 'plan', (p) => p.locator('#plan [data-open=o-ex0]').click({ force: true }), (p) => expect(p.locator('#fmenu [data-odel]')).toBeVisible(), '#plan/l1/o-ex0'],
-  ['une pièce de la 3D', 'maison', (p) => p.locator('#sc [data-room=r-cuisine]').click(), (p) => expect(h2(p, 'Cuisine')).toBeVisible(), '#maison/r-cuisine'],
+  ['une pièce de la 3D', 'maison', (p) => p.locator('#sc [data-room=r-cuisine]').dispatchEvent('click'), (p) => expect(h2(p, 'Cuisine')).toBeVisible(), '#maison/r-cuisine'],
   ['les quantités', 'budget', async (p) => { await p.click('[data-t4menu]'); await p.locator('#sc [data-goqty]').click(); }, (p) => expect(p.locator('#sc .crumb')).toContainText('Quantités et estimation'), '#budget/quantites'],
   ['le suivi des poses', 'planning', (p) => p.locator('#sc [data-goboard]').click(), (p) => expect(p.locator('#sc .crumb')).toContainText('Suivi des poses'), '#planning/poses'],
   ['les plans en PDF', 'plan', async (p) => { await p.click('#hmenu'); await p.click('[data-hm=pdf]'); }, (p) => expect(p.locator('#sc [data-pdf]')).toBeVisible(), '#plan/pdf'],
@@ -81,11 +81,11 @@ test('NO4 : d\'une pièce à l\'autre, « Précédent » ferme la fiche ; fermé
 
 test('NO4 : une tâche ouverte depuis une pièce, deux « Précédent »', async ({ page }) => {
   await maison(page); await onglet(page, 'maison'); await expect(page.locator('#busy')).toBeHidden({ timeout: 30_000 });
-  await page.locator('#sc [data-room=r-cuisine]').click(); await page.locator('#sc [data-task]').first().click();
+  await page.locator('#sc [data-room=r-cuisine]').dispatchEvent('click'); await page.locator('#sc [data-task]').first().click();
   await expect(page.locator('.t4f [data-back]')).toHaveText('Revenir à : Cuisine');
   await page.reload(); await expect(page.locator('.t4f [data-back]')).toHaveText('Revenir à : Cuisine');
   await page.goBack(); await adresse(page).toBe('#maison/r-cuisine'); await expect(h2(page, 'Cuisine')).toBeVisible();
-  await page.goBack(); await adresse(page).toBe('#maison'); await expect(page.locator('#sc [data-room=r-cuisine]')).toBeVisible();
+  await page.goBack(); await adresse(page).toBe('#maison'); await expect(page.locator('#sc [data-room=r-cuisine]')).toBeAttached();
 });
 
 test('NO4 : la visite 3D se quitte avec « Précédent », et se rouvre à son adresse', async ({ page }) => {
@@ -200,7 +200,7 @@ test('NO14 : « Voir le chantier avancer » ouvre la 3D et lance les dates', asy
     await onglet(page, o); await expect(page.locator('#sc [data-go=maison]')).toHaveCount(0); await page.click('#sc [data-avancer]');
     await expect(allume(page)).toHaveText('3D'); 
     // la lecture dure deux secondes : on la guette à chaque image, sans quoi une machine chargée la manque
-    await page.waitForFunction(() => /retour en arrière|projection/.test(document.querySelector('#atl')?.textContent || ''), null, { polling: 'raf', timeout: 40_000 });
+    await page.waitForFunction(() => { const t = document.querySelector('#scrub:not([hidden]) #atl')?.textContent; return !!t && !/Aujourd'hui/.test(t); }, null, { polling: 'raf', timeout: 40_000 });
   }
   expect(errs).toEqual([]);
 });

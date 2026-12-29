@@ -87,10 +87,10 @@ async function faire(k: string): Promise<void> {
   if (k === 'fenetre') return outil('win');
   if (k === 'tracer') return outil('draw');
   if (k === 'cote') return outil('cote');
-  if (k === 'murs') { await aller('#plan'); bouton(['data-nivset']); return; }
+  if (k === 'murs' || k === 'hauteurs') { await aller('#plan'); bouton(['data-nivset']); return; }
   if (k === 'importer') { await aller('#plan'); (await import('./calque')).openCalque(); return; }
   if (k === 'facades') { for (const h of ['#plan/fiche', '#plan']) { await aller(h); if (montrer('#sc .facb')) return; } return; }
-  if (k === 'projet' || k === 'existant') { if (App.v.k !== 'home') await aller('#plan'); bouton(['data-phase', k]); return; }
+  if (k === 'projet' || k === 'existant') { if (App.v.k !== 'home') await aller('#plan'); if (App.phone) { (await import('./phase')).setPhase(k); (await import('./panels')).renderAll(); } else bouton(['data-phase', k]); return; }
   if (k === 'toit') { App.view3 = 'all'; App.roof = true; App.n3 = { e: false, p: false }; await aller('#maison'); return; }
   if (k === 'cotes' || k === 'couleurs') { (await import('./display')).setShow(k, true); await aller('#plan'); return; }
   if (k === 'copie') { downloadCopy(); return; }
