@@ -80,6 +80,9 @@ public/               icônes de l'application
 | `onglets` | Trois onglets de l'ordinateur (Maison, Travaux, Budget) et leurs vues ; `choixVue` dessine le choix en haut de l'écran, `vueDe` retrouve la dernière vue ouverte. Les adresses ne changent pas |
 | `menu-plan` | Fiche de droite du plan (`#fmenu`, dans `#sheet`), chargée au premier besoin : un en-tête, puis deux parties, « Dessin » (ses réglages) et « Travaux » (ce que rend `panels`, dans `#sc`). `#sheet[data-cote]` vaut `dessin`, `travaux` ou `deux` ; `partie()` change de partie ; les réglages rares sont sous « Plus de réglages » (`plus`). `menu.colonne()` pose la classe `colonne` sur `#app` quand la fiche flotte sur le quadrillage : sa place est toujours réservée, le plan ne bouge pas quand on choisit. Rien de choisi : la colonne disparaît ; ce qu'elle montrait est dans la fiche de la maison (clic sur son nom), « Murs et hauteurs » (menu des niveaux) et « Autres » |
 | `bienvenue` | Page « Comment ça marche », à l'arrivée puis par le « ? » (chargée au premier besoin) |
+| `phone`, `tel`, `tel-fiches`, `tel-maison` | Téléphone : `phone` au démarrage (onglets du bas, choix de l'écran), le reste chargé à part. `tel` : écrans Travaux et Budget, bouton +, fiches qui montent du bas ; `tel-fiches` : artisans, autorisations, pièce, formulaires ; `tel-maison` : barre Plan / 3D et niveaux |
+| `retour` | Geste retour du téléphone : une entrée d'historique par vue, × ferme toutes les fiches ouvertes |
+| `recherche`, `recherche-moteur` | Recherche (Ctrl+K, loupe) : `recherche-moteur` classe les pièces, tâches, artisans, dépenses, écrans et actions, `recherche` affiche la fenêtre et exécute l'action choisie |
 | `plafond` | Hauteur sous plafond et toiture pour les quantités et la 3D, sans charger les façades (`elev`) au démarrage |
 | `boot` | Démarrage |
 

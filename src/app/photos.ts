@@ -82,7 +82,8 @@ async function addPhoto(k, file) {
   if (!v.p && old && old.p) { v.p = old.p; v.a = old.a; v.src = old.src }
   if (old && old.f && old.f.id !== a.id) CAP.assets.delete(old.f.id).catch(() => {});
   savePh(k, v, 'Photo ajoutée');
-  toast(v.src === 'gps' ? 'Photo ajoutée : point et direction lus dans la photo' : v.src === 'gps-pos' ? 'Photo ajoutée : point lu dans la photo, direction vers la maison' : 'Photo ajoutée : placez le point de prise de vue sur la carte', true);
+  toast(v.src === 'gps' ? 'Photo ajoutée : point et direction lus dans la photo' : v.src === 'gps-pos' ? 'Photo ajoutée : point lu dans la photo, direction vers la maison' : S.phone ? 'Photo ajoutée. Sur ordinateur, montrez d\'où elle est prise' : 'Photo ajoutée : placez le point de prise de vue sur la carte', true);
+  if (S.phone) await preparePhotos();
   import('./panels').then(m => m.sheet());
 }
 

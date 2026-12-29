@@ -38,17 +38,19 @@ export function dispUI(reseau = false) {
 }
 
 export function init() {
-  const redraw = () => { import('./tools').then(m => m.toolsUI()); import('./plan').then(m => m.drawPlan()) };
+  // demandés une fois pour toutes : le menu s'ouvre dans le même geste, sans repasser par le chargement
+  const outils = import('./tools'), plan = import('./plan');
+  const redraw = () => { outils.then(m => m.toolsUI()); plan.then(m => m.drawPlan()) };
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-disp],[data-showall]');
     if (!b) return;
-    if (b.dataset.disp !== undefined) { S.dispOpen = !S.dispOpen; S.lvlOpen = false; import('./tools').then(m => m.toolsUI()); return }
+    if (b.dataset.disp !== undefined) { S.dispOpen = !S.dispOpen; S.lvlOpen = false; outils.then(m => m.toolsUI()); return }
     showAll(b.dataset.showall === '1');
     // un plan épuré garde l'essentiel : les noms des pièces
     if (b.dataset.showall === '0') setShow('noms', true);
     redraw();
   });
   // le menu se ferme dès qu'on touche ailleurs (le plan compris)
-  document.addEventListener('pointerdown', e => { if (S.dispOpen && !e.target.closest('.dispm,[data-disp]')) { S.dispOpen = false; if (e.target.closest('#tools')) { $('#tools').querySelector('.dispm')?.remove(); $('#tools').querySelector('[data-disp]')?.setAttribute('aria-expanded', 'false'); return } import('./tools').then(m => m.toolsUI()) } }, true);
+  document.addEventListener('pointerdown', e => { if (S.dispOpen && !e.target.closest('.dispm,[data-disp]')) { S.dispOpen = false; if (e.target.closest('#tools')) { $('#tools').querySelector('.dispm')?.remove(); $('#tools').querySelector('[data-disp]')?.setAttribute('aria-expanded', 'false'); return } outils.then(m => m.toolsUI()) } }, true);
   document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.show; if (!k) return; setShow(k, e.target.checked); redraw() });
 }

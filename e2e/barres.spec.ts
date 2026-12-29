@@ -1,5 +1,5 @@
 import { test, expect, devices, type Page } from '@playwright/test';
-import { erreurs, exemple, vers, menu } from './outils';
+import { erreurs, exemple, tel, vers, menu } from './outils';
 
 // Lot 2D de la passe 4 (Q15) : aucun bouton des barres du plan et de la 3D ne passe sous un autre panneau.
 
@@ -168,13 +168,13 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.addInitScript(mesure);
     const faute: string[] = [];
     await exemple(page);
-    await page.click('#ptabs [data-ptab=taches]');
+    await tel.onglet(page, 'travaux');
     await page.waitForTimeout(500);
     await page.locator('.ptb').first().click();
     await page.waitForTimeout(500);
     for (const c of await page.evaluate(bordsPales)) faute.push(`tâche · ${c}`);
-    await page.click('#ptabs [data-ptab=depenses]');
-    await page.click('[data-pgo=pexp]');
+    await tel.fermer(page);
+    await tel.ajouter(page, 'Une dépense');
     await page.waitForTimeout(500);
     for (const c of await page.evaluate(bordsPales)) faute.push(`dépense · ${c}`);
     expect(faute).toEqual([]);

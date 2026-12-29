@@ -1,7 +1,7 @@
 import { devices, type Browser, type Page } from '@playwright/test';
 import { test, expect, BaseSimulee, COMPTES, CONTENU, MAISON, type Compte } from './base-simulee';
 import { ADRESSE_FICTIVE, CLE_FICTIVE, CLE_SECRETE_FICTIVE } from './preparation';
-import { erreurs, ouvrirTache, vers } from './outils';
+import { erreurs, tel as telephone, vers, ouvrirTache } from './outils';
 
 // Lot 4C des correctifs de la passe 4 : l'artisan ne reçoit que ses montants (Q42), rôle « Maître d'œuvre » (Q43).
 // Les règles de la base, rôle par rôle, sont dans tests/roles-sql.test.ts.
@@ -22,7 +22,7 @@ async function ouvrir(base: BaseSimulee, browser: Browser, compte: Compte, tel =
   return page;
 }
 const fiche = async (page: Page, id: string) => { await vers(page, 'planning'); await ouvrirTache(page, id); };
-const taches = async (page: Page) => { await page.locator('#ptabs [data-ptab=taches]').click(); await expect(page.locator('[data-pchk]').first()).toBeVisible(); const T = page.getByRole('button', { name: /^Toutes/ }); if (await T.count()) await T.tap(); /* l'artisan voit d'abord les siennes (NT4) */ await expect(page.locator('[data-pchk]')).toHaveCount(3); };
+const taches = async (page: Page) => { await telephone.travaux(page); await expect(page.locator('[data-pchk]').first()).toBeVisible(); const T = page.getByRole('button', { name: /^Toutes/ }); if (await T.count()) await T.tap(); /* l'artisan voit d'abord les siennes (NT4) */ const f = page.locator('[data-pfinies]'); if ((await f.getAttribute('aria-expanded')) === 'false') await f.tap(); await expect(page.locator('[data-pchk]')).toHaveCount(3); };
 const peindre = (base: BaseSimulee, plus = {}) => base.ecrire('proprietaire', 'tasks', 't-peint', { ...PEINT, ...plus });
 /** Tout ce que l'appareil garde de la maison, en texte. */
 const appareil = (page: Page) => page.evaluate(async () => {
@@ -175,18 +175,18 @@ test('Q42 : le propriétaire confie une tâche, l\'artisan reçoit ses montants 
 test('Q42 : au téléphone, l\'artisan ne note une dépense que sur ses tâches', async ({ base, browser }) => {
   await peindre(base);
   const page = await ouvrir(base, browser, 'artisan', true);
-  await page.locator('#ptabs [data-ptab=depenses]').click();
+  await telephone.onglet(page, 'budget');
   await expect(page.locator('#sc')).toContainText('Vos montants');
   await expect(page.locator('#sc')).not.toContainText(MONTANTS);
-  await page.locator('[data-pgo=pexp]').first().click();
+  await telephone.ajouter(page, 'Une dépense');
   await expect(page.locator('[data-pexpt]')).toHaveCount(1);
   await page.locator('[name=m]').fill('80,50'); await page.locator('[name=n]').fill('Câbles');
   await page.locator('[data-pexpform] [type=submit]').click();
   await expect.poll(async () => (await base.doc('tasks', 't-elec'))!.s).toBe(1580.5);
   await expect(page.locator('#undo')).toBeHidden();
   await taches(page); await page.locator('.ptb[data-id=t-peint]').tap();
-  await expect(page.locator('[data-mbno]')).toBeVisible();
-  await expect(page.locator('[data-pgo=pexp]')).toHaveCount(0);
+  await expect(page.locator('.pfeu [data-mbno]')).toBeVisible();
+  await expect(page.locator('.pfeu [data-pgo=pexp]')).toHaveCount(0);
 });
 
 // ------------------------------------------------------------------ avant la migration 0011
@@ -198,9 +198,9 @@ test('Q42 : avant la migration, l\'écran cache déjà les montants et « Termin
   expect(await base.doc('tasks', 't-peint')).toEqual({ ...PEINT, st: 'done' });
   await peindre(base, { t: 'Peinture mate' }); // temps réel, par l'ancienne table
   await expect(page.locator('.ptb[data-id=t-peint]')).toContainText('Peinture mate');
-  await page.locator('#ptabs [data-ptab=depenses]').click();
+  await telephone.onglet(page, 'budget');
   await expect(page.locator('#sc')).not.toContainText(MONTANTS);
-  await page.locator('[data-pgo=pexp]').first().click();
+  await telephone.ajouter(page, 'Une dépense');
   await page.locator('[name=m]').fill('10'); await page.locator('[data-pexpform] [type=submit]').click();
   await expect.poll(async () => (await base.doc('tasks', 't-elec'))!.s).toBe(1510);
   expect(await appareil(page)).not.toMatch(/7777|3333|4444/);
@@ -265,11 +265,12 @@ test('Q43 : au téléphone, il change un état et note un point à reprendre', a
   const page = await ouvrir(base, browser, 'maitre_oeuvre', true); await taches(page);
   await page.locator('[data-pchk=t-peint]').tap();
   await expect.poll(async () => (await base.doc('tasks', 't-peint'))!.st).toBe('done');
-  await page.locator('[data-pgo=prep]').click();
+  await telephone.ajouter(page, 'Un point à reprendre');
   await page.locator('[data-prform] [name=x]').fill('Joint à refaire');
   await page.locator('[data-prform] [type=submit]').click();
   await expect.poll(async () => (await base.sql("select 1 from public.docs where data->>'t' = 'Joint à refaire'")).length).toBe(1);
-  await expect(page.locator('[data-pact=mesure]')).toHaveCount(0);
+  await telephone.fermer(page); await page.locator('#pajout').tap();
+  await expect(page.locator('.pajouts button b')).toHaveText(['Une tâche', 'Une photo', 'Un point à reprendre']);
 });
 
 test('Q43 : inviter un maître d\'œuvre par e-mail, avec la vraie fonction de partage', async ({ base, browser }) => {

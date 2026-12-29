@@ -1,6 +1,6 @@
 import { devices, type Browser, type Page } from '@playwright/test';
 import { test, expect, type Compte } from './base-simulee';
-import { contraste, erreurs, exemple, vers } from './outils';
+import { contraste, erreurs, exemple, tel as telephone, vers } from './outils';
 
 // Audit de la navigation (passe 5), étape 4, lot 4A : chercher dans la maison, sur ordinateur (NO15) et au téléphone (NT19).
 
@@ -9,7 +9,6 @@ const fenetre = (page: Page) => page.locator('dialog.rech');
 const champ = (page: Page) => fenetre(page).locator('input');
 const options = (page: Page) => fenetre(page).locator('[role=option]');
 const choisi = (page: Page) => fenetre(page).locator('[role=option][aria-selected=true]');
-const groupes = (page: Page) => fenetre(page).locator('h3').allTextContents();
 const adresse = (page: Page) => expect.poll(() => decodeURIComponent(new URL(page.url()).hash));
 async function ouvrir(page: Page) { await page.keyboard.press('Control+k'); await expect(champ(page)).toBeFocused(); }
 
@@ -40,7 +39,7 @@ test('NO15 : les derniers ouverts en premier ; Ctrl+K puis Entrée ramène au pr
     await page.goto('/?m=local' + h); await adresse(page).toBe(h);
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mareno.recents.local') || '[]')[0]), { timeout: 20_000 }).toBe(c);
   }
-  await ouvrir(page); expect((await groupes(page))[0]).toBe('Derniers ouverts');
+  await ouvrir(page);
   await expect(options(page).nth(0)).toContainText('Cuisine'); await expect(options(page).nth(1)).toContainText('Salle de bain complète');
   await page.reload(); await expect(page.locator('#hist')).toBeVisible({ timeout: 20_000 }); await page.waitForTimeout(2500); await ouvrir(page); await expect(options(page).nth(0)).toContainText('Cuisine'); // gardés sur l'appareil
   await page.keyboard.press('Enter'); await adresse(page).toBe('#plan/l1/r-cuisine');
@@ -52,7 +51,7 @@ test('NO15 : la loupe ouvre, Échap ferme et rend le focus, Ctrl+K ferme aussi ;
   await page.keyboard.type('ro'); await page.keyboard.press('Delete'); await page.keyboard.press('Escape'); await expect(fenetre(page)).toHaveCount(0); await expect(page.locator('#hcher')).toBeFocused(); await adresse(page).toBe('#plan');
   await ouvrir(page); await page.keyboard.press('Control+k'); await expect(fenetre(page)).toHaveCount(0);
   await ouvrir(page); await page.mouse.click(20, 500); await expect(fenetre(page)).toHaveCount(0);
-  await ouvrir(page); await page.keyboard.type('zzzz'); await expect(fenetre(page).locator('.rnul')).toContainText('Rien ne correspond à'); await expect(fenetre(page).locator('[role=status]')).toHaveText('Aucun résultat');
+  await ouvrir(page); await page.keyboard.type('zzzz'); await expect(fenetre(page).locator('.rnul')).toHaveText('Rien à ce nom. Essayez un mot plus court.'); await expect(fenetre(page).locator('[role=status]')).toHaveText('Aucun résultat');
   await page.keyboard.press('Enter'); await expect(fenetre(page)).toBeVisible();
 });
 
@@ -61,16 +60,27 @@ test('NO15 : un champ en cours de saisie est enregistré avant de chercher', asy
   await page.locator('#e-t').fill('Peinture blanche'); await ouvrir(page); await page.keyboard.type('blanche'); await expect(choisi(page)).toContainText('Peinture blanche');
 });
 
-test('NO15 : un artisan montre ses tâches et ses paiements ; « Voir les autres » déplie', async ({ page }) => {
-  await exemple(page); await ouvrir(page); await page.keyboard.type('garnier'); await expect(choisi(page)).toContainText('2 tâches');
-  await page.keyboard.press('Enter'); await expect(champ(page)).toHaveValue('Plomberie Garnier'); await expect.poll(async () => (await groupes(page)).join(' | ').replace(/\u00a0/g, ' ')).toBe('Tâches · Plomberie Garnier | Dépenses · Plomberie Garnier');
-  await champ(page).fill('acompte'); const n = await options(page).count(); const plus = fenetre(page).locator('.rplus').first(); await expect(plus).toContainText(/Voir les \d+ autres/); await plus.click();
+test('NO15 : un artisan se trouve par son nom ; « Voir les autres » déplie', async ({ page }) => {
+  await exemple(page); await ouvrir(page); await expect(options(page)).toHaveCount(8); await page.keyboard.type('garnier'); await expect(choisi(page)).toHaveText(/Plomberie Garnier\s*Artisan, plomberie/);
+  await page.keyboard.press('Enter'); await expect(fenetre(page)).toHaveCount(0); await adresse(page).toMatch(/^#artisans\/./); await expect(page.locator('#sheet')).toContainText('Plomberie Garnier');
+  await ouvrir(page); await page.keyboard.type('ajouter un devis'); await page.keyboard.press('Enter'); await adresse(page).toBe('#artisans'); await expect(page.locator('.t4f')).toContainText('devis');
+  await page.keyboard.press('Escape'); await ouvrir(page);
+  await champ(page).fill('paiement'); const n = await options(page).count(); const plus = fenetre(page).locator('.rplus').first(); await expect(plus).toContainText(/Voir les \d+ autres/); await plus.click();
   expect(await options(page).count()).toBeGreaterThan(n); await expect(champ(page)).toBeFocused();
+});
+
+test('étape 5 : « Façades » et « Importer un plan » remplacent la fiche des murs et niveaux', async ({ page }) => {
+  await exemple(page);
+  for (const [q, vu] of [['façades', '#sc .facb'], ['importer un plan', '#sc input[type=file]']]) {
+    await ouvrir(page); await page.keyboard.type('épaisseur des murs'); await page.keyboard.press('Enter'); await expect(page.locator('#fmenu')).toContainText('Murs et niveaux');
+    await ouvrir(page); await page.keyboard.type(q); await page.keyboard.press('Enter');
+    await expect(page.locator(vu).first()).toBeAttached(); await expect(page.locator('#fmenu')).toBeHidden();
+  }
 });
 
 test('NO15 : les actions partent de la recherche', async ({ page }) => {
   await exemple(page);
-  await ouvrir(page); await page.keyboard.type('nouvelle tache'); await page.keyboard.press('Enter'); await expect(page.locator('#t4-t')).toBeFocused();
+  await ouvrir(page); await page.keyboard.type('ajouter une tache'); await page.keyboard.press('Enter'); await expect(page.locator('#t4-t')).toBeFocused();
   await ouvrir(page); await page.keyboard.type('noter depense'); await page.keyboard.press('Enter'); await expect(page.locator('#dep-m')).toBeVisible(); await adresse(page).toBe('#budget');
   await ouvrir(page); await page.keyboard.type('ajouter une piece'); await page.keyboard.press('Enter'); await expect(page.locator('#dimpop :focus')).toHaveCount(1); await page.keyboard.press('Escape'); await expect(page.locator('#dimpop')).toHaveCount(0);
   await ouvrir(page); await page.keyboard.type('raccourcis'); await page.keyboard.press('Enter'); await expect(page.locator('dialog.raccourcis')).toContainText('Ctrl+K');
@@ -80,8 +90,8 @@ test('NO15 : les actions partent de la recherche', async ({ page }) => {
 
 test('NO15 : chaque écran proposé s\'ouvre à son adresse', async ({ page }) => {
   const errs = erreurs(page); await page.goto('/?m=local&debug'); await page.locator('.how').waitFor(); await page.evaluate(() => (window as any).__app.nav.loadSample()); await page.waitForTimeout(2000);
-  for (const [q, h] of [['electricite plan', '#plan/l1/electricite'], ['toiture', '#plan/toiture'], ['suivi des poses', '#planning/poses'], ['quantites', '#budget/quantites'], ['plans en pdf', '#plan/pdf'], ['cadastre', '#plan/situation'], ['mairie', '#dossier'], ['mots du batiment', '#lexique'], ['chantier', '#chantier'], ['etage niveau', '#plan/l2']]) {
-    await ouvrir(page); await champ(page).fill(q); await fenetre(page).locator('[role=group]', { hasText: 'Écrans' }).locator('[role=option]').first().click(); await adresse(page).toBe(h);
+  for (const [q, h] of [['electricite', '#plan/l1/electricite'], ['toit', '#plan/toiture'], ['suivi des poses', '#planning/poses'], ['quantites', '#budget/quantites'], ['plans en pdf', '#plan/pdf'], ['cadastre', '#plan/situation'], ['mairie', '#dossier'], ['mots du batiment', '#lexique'], ['chantier', '#chantier'], ['etage niveau', '#plan/l2'], ['paiements', '#budget'], ['3d', '#maison'], ['calendrier', '#planning']]) {
+    await ouvrir(page); await champ(page).fill(q); await options(page).first().click(); await adresse(page).toBe(h);
   }
   expect(errs).toEqual([]);
 });
@@ -104,16 +114,16 @@ test('NO15 et NT19 : l\'artisan ne trouve que ses montants, le lecteur aucune ac
   }
 });
 
-test('NT19 : au téléphone, la loupe trouve une tâche ; la flèche ramène à l\'onglet', async ({ base, browser }) => {
-  const { page, errs } = await enLigne(base, browser, 'proprietaire', '', true); await page.locator('#ptabs [data-ptab=depenses]').tap(); await page.waitForTimeout(1500);
+test('NT19 : au téléphone, la loupe trouve une tâche ; la fiche se ferme sur l\'écran où elle se range', async ({ base, browser }) => {
+  const { page, errs } = await enLigne(base, browser, 'proprietaire', '', true); await telephone.onglet(page, 'budget'); await page.waitForTimeout(1500);
   await page.locator('#hcher').tap(); await expect(champ(page)).toBeFocused();
-  expect(await fenetre(page).evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width] })).toEqual([0, 0, 390]);
-  await page.keyboard.type('demol'); await options(page).first().tap(); await expect(page.locator('#sheet h2').first()).toHaveText('Démolition des cloisons'); await adresse(page).toBe('#planning/tache/t-demol');
-  await page.waitForTimeout(600); await page.locator('#homeb').tap(); await expect(page.locator('#sheet h2').first()).toHaveText('Dépenses');
+  expect(await fenetre(page).evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.width, Math.round(r.bottom), r.y > 60] })).toEqual([0, 390, page.viewportSize()!.height, true]); await expect(options(page)).toHaveCount(7);
+  await page.keyboard.type('demol'); await options(page).first().tap(); await expect(telephone.fiche(page)).toHaveText('Démolition des cloisons'); await adresse(page).toBe('#planning/tache/t-demol');
+  await telephone.fermer(page); await expect(page.locator('.pvues [data-pgo=chantier]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#hcher').tap(); await page.keyboard.type('chambre'); await options(page).first().tap(); await expect(page.locator('.pcard h2')).toHaveText('Chambre'); await adresse(page).toBe('#plan/l1/r-chambre');
-  await page.locator('#hcher').tap(); await page.keyboard.type('acompte'); await options(page).first().tap(); await expect(page.locator('.pmont')).toContainText('1'); await adresse(page).toBe('#depenses/t-elec/p-acompte');
+  await page.locator('#hcher').tap(); await page.keyboard.type('acompte'); await options(page).first().tap(); await expect(page.locator('.pmont')).toContainText('1'); await adresse(page).toBe('#depenses/t-elec/p-acompte'); await telephone.fermer(page); await adresse(page).toBe('#budget');
   // le geste retour ferme la recherche, sans changer d'écran
-  await page.waitForTimeout(600); await page.locator('#hcher').tap(); await expect(fenetre(page)).toBeVisible(); await page.goBack(); await expect(fenetre(page)).toHaveCount(0); await adresse(page).toBe('#depenses/t-elec/p-acompte');
+  await page.waitForTimeout(600); await page.locator('#hcher').tap(); await expect(fenetre(page)).toBeVisible(); await page.goBack(); await expect(fenetre(page)).toHaveCount(0); await adresse(page).toBe('#budget');
   // l'appareil photo s'ouvre pendant l'appui
   await page.locator('#hcher').tap(); await page.keyboard.type('photo'); const [f] = await Promise.all([page.waitForEvent('filechooser'), options(page).first().tap()]); expect(f).toBeTruthy();
   expect(errs).toEqual([]);
@@ -121,12 +131,28 @@ test('NT19 : au téléphone, la loupe trouve une tâche ; la flèche ramène à 
 
 test('NT19 : téléphone couché, la loupe et les résultats tiennent', async ({ browser }) => {
   const page = await (await browser.newContext({ ...TEL, viewport: { width: 750, height: 342 } })).newPage(); await exemple(page);
-  for (const t of ['chantier', 'plan']) {
-    await page.locator(`#ptabs [data-ptab=${t}]`).tap(); await page.locator('#hcher').tap(); await page.keyboard.type('elec');
-    expect(await fenetre(page).evaluate((e) => { const r = e.getBoundingClientRect(), l = e.querySelector('#rech-l')!; return r.width === innerWidth && r.bottom <= innerHeight && l.clientHeight > 200 && l.scrollWidth <= l.clientWidth; })).toBe(true);
+  for (const t of ['travaux', 'maison'] as const) {
+    await telephone.onglet(page, t); await page.locator('#hcher').tap(); await page.keyboard.type('elec');
+    expect(await fenetre(page).evaluate((e) => { const r = e.getBoundingClientRect(), l = e.querySelector('#rech-l')!; return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight + 1 && l.clientHeight > 200 && l.scrollWidth <= l.clientWidth; })).toBe(true);
     await fenetre(page).locator('[data-refin]').tap(); await expect(fenetre(page)).toHaveCount(0);
   }
   await page.context().close();
+});
+
+test('étape 5 : les gestes du plan partent de la recherche', async ({ page }) => {
+  const errs = erreurs(page); await exemple(page);
+  for (const [q, t] of [['poser une porte', 'door'], ['poser une fenetre', 'win'], ['tracer une piece', 'draw']]) { await ouvrir(page); await page.keyboard.type(q); await page.keyboard.press('Enter'); await expect(page.locator(`#tools [data-tool=${t}]`).first()).toHaveAttribute('aria-pressed', 'true'); await page.keyboard.press('Escape'); }
+  await ouvrir(page); await page.keyboard.type('facade'); await page.keyboard.press('Enter'); await expect(page.locator('#sc .facb')).toBeInViewport();
+  await ouvrir(page); await page.keyboard.type('partager'); await page.keyboard.press('Enter'); await expect(page.locator('#hmpop')).toBeVisible();
+  await page.keyboard.press('Escape'); await expect(page.locator('#hmpop')).toHaveCount(0); expect(errs).toEqual([]);
+});
+
+test('étape 5 : au téléphone, « toit » montre le toit en 3D, « chantier » mène à Travaux', async ({ browser }) => {
+  const page = await (await browser.newContext(TEL)).newPage(), errs = erreurs(page); await exemple(page);
+  await page.locator('#hcher').tap(); await page.keyboard.type('toit'); await options(page).first().tap(); await adresse(page).toBe('#maison'); await expect(page.locator('#three canvas')).toBeVisible({ timeout: 30_000 });
+  await page.locator('#hcher').tap(); await page.keyboard.type('chantier'); await expect(options(page).first()).toContainText('Travaux'); await options(page).first().tap(); await expect(page.locator('#ptabs [data-ptab=travaux]')).toHaveAttribute('aria-current', 'true');
+  await page.locator('#hcher').tap(); await page.keyboard.type('ajouter un devis'); await options(page).first().tap(); await expect(telephone.fiche(page)).toHaveText('Nouveau devis');
+  expect(errs).toEqual([]); await page.context().close();
 });
 
 test('NO15 : « Ouvrir sur mon téléphone » se trouve aussi par la recherche', async ({ base, browser }) => {

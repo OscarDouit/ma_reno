@@ -38,7 +38,7 @@ export function ouvrir(revue: boolean): void {
   <ol>${ETAPES.map(([o, t, x, s, L], i) => `<li><svg viewBox="0 0 240 120" aria-hidden="true"${i === 1 ? ' class="ap"' : ''}>${s}</svg><div><small>${o}</small><h3><i aria-hidden="true">${i + 1}</i>${t}</h3><p>${x}</p></div><ul hidden>${L.map((l) => `<li>${l}</li>`).join('')}</ul></li>`).join('')}</ol>
   <ul class="bva"><li><b>Et aussi</b></li>${AUSSI.map(([n, p]) => `<li>${trait(p)}${n}</li>`).join('')}</ul>
   <div class="bvb">${revue
-    ? `<div class="bvl"><button type="button" data-bv="mots">Mots du bâtiment</button>${(S as any).phone ? '' : '<button type="button" data-bv="touches">Raccourcis</button>'}<button type="button" data-bv="theme">${nomTheme()}</button></div>`
+    ? `<div class="bvl"><button type="button" data-bv="mots">Mots du bâtiment</button>${(S as any).phone ? '<button type="button" data-bv="complet">Version complète</button>' : '<button type="button" data-bv="touches">Raccourcis</button>'}<button type="button" data-bv="theme">${nomTheme()}</button></div>`
     : '<div class="bvc"><label><input type="checkbox">Ne plus afficher</label><span>Pour revoir cette page, touchez « ? » en haut à droite.</span></div>'}
    <button type="button" class="b" data-bv="detail" aria-expanded="false">Voir le détail des étapes</button><button type="button" class="b p" data-bv="ok" autofocus>OK</button></div>`;
   const retenir = () => {
@@ -57,7 +57,7 @@ export function ouvrir(revue: boolean): void {
     } else if (k === 'theme') { setTheme(({ '': 'light', light: 'dark', dark: '' } as Record<string, string>)[theme()] ?? ''); b.textContent = nomTheme(); }
     else {
       d.close();
-      if (k === 'mots') void import('./nav').then((n) => n.go('gloss')); else if (k === 'touches') ouvrirRaccourcis();
+      if (k === 'complet') void import('./tel').then((t) => t.versionComplete()); else if (k === 'mots') void import('./nav').then((n) => n.go('gloss')); else if (k === 'touches') ouvrirRaccourcis();
     }
   });
   d.addEventListener('close', () => { retenir(); d.remove(); });

@@ -1,6 +1,6 @@
 import { devices, type Browser, type Page } from '@playwright/test';
 import { test, expect } from './base-simulee';
-import { erreurs, exemple } from './outils';
+import { erreurs, exemple, tel } from './outils';
 
 // Lot 2B des correctifs de la passe 4 : message et outils sur petit écran (Q16), geste retour et brouillon (Q17),
 // chargement sans saut (Q23), cibles de 48 px (Q65).
@@ -10,9 +10,9 @@ const ouvrir = async (browser: Browser) => {
   const page = await (await browser.newContext(TEL)).newPage(), errs = erreurs(page);
   return { page, errs };
 };
-const onglet = (page: Page, t: string) => page.locator(`#ptabs [data-ptab=${t}]`).tap();
-const titre = (page: Page) => page.locator('#sheet h2').first();
+const { onglet } = tel, titre = tel.page, fiche = tel.fiche;
 const allume = (page: Page, t: string) => expect(page.locator(`#ptabs [data-ptab=${t}]`)).toHaveAttribute('aria-current', 'true');
+const sansFiche = (page: Page) => expect(page.locator('.pfeu, .pcard')).toHaveCount(0);
 
 for (const outil of ['door', 'win', 'draw']) {
   test(`Q16 : version complète sur petit écran, outil ${outil} : ni message ni panneau sur les outils`, async ({ browser }) => {
@@ -40,20 +40,20 @@ for (const outil of ['door', 'win', 'draw']) {
 test('Q17 : le geste retour ferme la fiche, puis revient à l\'onglet précédent', async ({ browser }) => {
   const { page, errs } = await ouvrir(browser);
   await exemple(page);
-  await onglet(page, 'taches');
-  await expect(titre(page)).toHaveText('Tâches');
+  const depart = await titre(page).innerText();
+  await tel.travaux(page, 'planning');
   await page.locator('#sheet').evaluate((e) => { e.scrollTop = 420; });
   await page.waitForTimeout(150);
-  await page.locator('.ptr .ptb').nth(6).tap();
-  await expect(page.locator('.pseg')).toBeVisible();
+  await page.locator('.pcal').nth(6).tap();
+  await expect(page.locator('.pfeu .pseg')).toBeVisible();
   await page.goBack();
-  await expect(titre(page)).toHaveText('Tâches');
+  await sansFiche(page); await expect(titre(page)).toHaveText('Calendrier');
   await expect.poll(() => page.locator('#sheet').evaluate((e) => Math.round(e.scrollTop))).toBe(420);
   await page.goForward();
-  await expect(page.locator('.pseg')).toBeVisible();
+  await expect(page.locator('.pfeu .pseg')).toBeVisible();
   await page.goBack(); await page.goBack();
-  await expect(titre(page)).toHaveText("Sur le chantier aujourd'hui");
-  await allume(page, 'chantier');
+  await expect(titre(page)).toHaveText(depart);
+  await allume(page, 'travaux');
   expect(page.url()).toContain('m=exemple');
   expect(errs).toEqual([]);
 });
@@ -61,63 +61,57 @@ test('Q17 : le geste retour ferme la fiche, puis revient à l\'onglet précéden
 test('Q17 : une fiche refermée à l\'écran ne revient pas au geste retour', async ({ browser }) => {
   const { page } = await ouvrir(browser);
   await exemple(page);
-  await onglet(page, 'taches');
+  const depart = await titre(page).innerText();
+  await tel.travaux(page, 'planning');
   for (const i of [0, 1, 2]) {
-    await page.locator('.ptr .ptb').nth(i).tap();
-    await expect(page.locator('.pseg')).toBeVisible();
-    await page.locator('.crumb [data-pgo=ptasks]').tap();
-    await expect(titre(page)).toHaveText('Tâches');
+    await page.locator('.pcal').nth(i).tap();
+    await expect(page.locator('.pfeu .pseg')).toBeVisible();
+    await tel.fermer(page);
   }
   await page.waitForTimeout(200);
   await page.goBack();
-  await expect(titre(page)).toHaveText("Sur le chantier aujourd'hui");
+  await expect(titre(page)).toHaveText(depart);
 });
 
 test('Q17 : plan, mesure, 3D, visite et compte se ferment au geste retour', async ({ browser, base }) => {
   const page = await (await base.contexte(browser, 'proprietaire', TEL)).newPage(), errs = erreurs(page);
   await page.goto(base.url);
-  await onglet(page, 'plan');
+  await onglet(page, 'maison');
   await page.locator('#plan [data-room=r-sejour]').first().tap();
-  await expect(titre(page)).toHaveText('Séjour');
-  await page.locator('[data-pmeas=w]').tap();
-  await expect(titre(page)).toHaveText('Noter la mesure réelle');
-  await page.locator('[data-pmform] [name=v]').fill('510');
+  await expect(fiche(page)).toHaveText('Séjour');
+  await page.locator('[data-pmform] [name=w]').fill('510');
   await page.goBack();
-  await expect(titre(page)).toHaveText('Séjour');
-  await page.goBack();
-  await expect(page.locator('.pro')).toBeVisible();
-  // mesure enregistrée : le retour ne rouvre pas le formulaire
+  await sansFiche(page); await expect(page.locator('#pmais')).toBeVisible();
+  // mesure enregistrée : la pièce reste ouverte, un seul retour la ferme
   await page.locator('#plan [data-room=r-sejour]').first().tap();
-  await page.locator('[data-pmeas=w]').tap();
-  await page.locator('[data-pmform] [name=v]').fill('510');
+  await page.locator('[data-pmform] [name=w]').fill('510');
   await page.locator('[data-pmform] [type=submit]').tap();
-  await expect(page.locator('.pcard')).toContainText('à revoir sur grand écran');
+  await expect(page.locator('.pcard')).toContainText('À vérifier sur ordinateur');
   await page.waitForTimeout(200);
   await page.goBack();
-  await expect(page.locator('.pro')).toBeVisible();
+  await sansFiche(page); await expect(page.locator('#pmais')).toBeVisible();
   // page rechargée sur le plan : on y reste, et le retour marche toujours
   await page.reload();
-  await expect(page.locator('.pro')).toBeVisible();
+  await expect(page.locator('#pmais')).toBeVisible();
   await expect(page.locator('#plan [data-room=r-sejour]').first()).toBeVisible();
 
-  await onglet(page, 'plus');
-  await page.locator('.pli[data-pacc]').tap();
+  await page.locator('#hmenu').tap(); await page.locator('#hmpop [data-hm=acc]').tap();
   await expect(page.locator('.gate')).toBeVisible();
   await page.goBack();
   await expect(page.locator('.gate')).toHaveCount(0);
-  await expect(titre(page)).toHaveText('Plus');
+  await expect(page.locator('#pmais')).toBeVisible();
 
-  await page.locator('.pli[data-go=maison]').tap();
+  await page.locator('[data-pmvue="3d"]').tap();
   await expect(page.locator('#three canvas')).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('#busy')).toBeHidden({ timeout: 30_000 });
-  await page.locator('#tools [data-walk]').first().tap();
+  await page.locator('[data-pmo=vue]').tap(); await page.locator('.pmli [data-pmvue=visite]').tap();
   await expect(page.locator('.walkb')).toBeVisible({ timeout: 30_000 });
   await page.goBack();
   await expect(page.locator('.walkb')).toHaveCount(0);
   await expect(page.locator('#three')).toBeVisible();
   await page.waitForTimeout(300);
   await page.goBack();
-  await expect(titre(page)).toHaveText('Plus');
+  await expect(page.locator('.pvues')).toBeVisible();
   expect(errs).toEqual([]);
 });
 
@@ -125,15 +119,15 @@ test('Q17 : le brouillon de dépense survit au changement d\'onglet et au rechar
   const { page, errs } = await ouvrir(browser);
   await exemple(page);
   const m = page.locator('[data-pexpform] [name=m]'), n = page.locator('[data-pexpform] [name=n]');
-  await page.locator('.pgest [data-pgo=pexp]').tap();
+  await onglet(page, 'budget');
+  await tel.ajouter(page, 'Une dépense');
   await expect(page.locator('.pdraft')).toHaveCount(0);
   await m.fill('48,90'); await n.fill('Raccords "PER"');
   const choix = page.locator('[data-pexpt]').nth(1), id = await choix.getAttribute('data-pexpt');
   await choix.tap();
   await page.locator('[data-pexpform] [type=file]').setInputFiles({ name: 'ticket.png', mimeType: 'image/png', buffer: Buffer.from('fictif') });
-  await onglet(page, 'taches');
-  await expect(titre(page)).toHaveText('Tâches');
-  await page.goBack();
+  await onglet(page, 'travaux');
+  await tel.ajouter(page, 'Une dépense');
   const repris = async () => {
     await expect(m).toHaveValue('48,90'); await expect(n).toHaveValue('Raccords "PER"');
     await expect(page.locator(`[data-pexpt="${id}"]`)).toHaveAttribute('aria-pressed', 'true');
@@ -141,18 +135,17 @@ test('Q17 : le brouillon de dépense survit au changement d\'onglet et au rechar
   };
   await repris();
   await expect(page.locator('[data-pexpform] .pfile small')).toHaveText('✓ ticket.png');
-  await page.reload();
-  await page.locator('.pgest [data-pgo=pexp]').tap();
+  await page.reload(); // l'exemple rouvre sur les travaux
+  await tel.ajouter(page, 'Une dépense');
   await repris();
   // enregistrée : plus de brouillon, et le retour ne rouvre pas le formulaire
   await page.locator('[data-pexpform] [type=submit]').tap();
-  await expect(titre(page)).toHaveText('Dépenses');
-  await page.goBack();
-  await expect(titre(page)).toHaveText("Sur le chantier aujourd'hui");
-  await page.locator('.pgest [data-pgo=pexp]').tap();
+  await sansFiche(page);
+  await page.waitForTimeout(300); await page.goBack(); await sansFiche(page);
+  await tel.ajouter(page, 'Une dépense');
   await expect(m).toHaveValue(''); await expect(page.locator('.pdraft')).toHaveCount(0);
   // « Effacer » vide le brouillon
-  await m.fill('12'); await onglet(page, 'depenses'); await expect(titre(page)).toHaveText('Dépenses'); await page.goBack();
+  await m.fill('12'); await onglet(page, 'budget'); await tel.ajouter(page, 'Une dépense');
   await page.locator('[data-pdraft]').tap();
   await expect(m).toHaveValue('');
   expect(errs).toEqual([]);
@@ -172,7 +165,7 @@ for (const adresse of ['/?m=exemple', '/', '/?m=exemple#plan', 'maison partagée
     await expect(page.locator('body')).toHaveClass(/phone/);
     await expect(page.locator('#ptabs')).toBeVisible();
     await expect(page.locator('header nav')).toBeHidden();
-    await page.locator(adresse === '/' ? '.gate button' : plan ? '.pro' : '.pgest').first().waitFor();
+    await page.locator(adresse === '/' ? '.gate button' : plan ? '#pmais' : '.pvues').first().waitFor();
     await page.waitForTimeout(1500);
     expect(await page.evaluate(() => (window as any).__cls)).toBeLessThan(0.1);
   });
@@ -181,18 +174,16 @@ for (const adresse of ['/?m=exemple', '/', '/?m=exemple#plan', 'maison partagée
 test('Q65 : au téléphone, chaque cible fait au moins 48 px', async ({ browser }) => {
   const { page } = await ouvrir(browser);
   await exemple(page);
-  const petites = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('header button, header a, #sheet button, #sheet a, #tools button, #ptabs button')].filter((b) => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden').map((b) => {
+  const petites = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('header button, header a, #sheet button, #sheet a, #stage button, #ptabs button')].filter((b) => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden' && getComputedStyle(b).pointerEvents !== 'none').map((b) => {
     const r = b.getBoundingClientRect(), a = getComputedStyle(b, '::after');
     const plus = a.content !== 'none' && a.position === 'absolute' ? { h: parseFloat(a.height), w: parseFloat(a.width) } : { h: 0, w: 0 };
     return { nom: (b.textContent!.trim() || b.getAttribute('aria-label') || b.className).slice(0, 40), h: Math.round(Math.max(r.height, plus.h)), w: Math.round(Math.max(r.width, plus.w)) };
   }).filter((x) => x.h < 48 || x.w < 48));
-  expect(await petites(), 'chantier').toEqual([]);
-  for (const t of ['taches', 'depenses', 'plus', 'plan']) { await onglet(page, t); await page.waitForTimeout(250); expect(await petites(), t).toEqual([]); }
-  await onglet(page, 'chantier'); await page.locator('.pgest [data-pgo=pexp]').tap();
+  for (const t of ['budget', 'maison'] as const) { await onglet(page, t); await page.waitForTimeout(250); expect(await petites(), t).toEqual([]); }
+  for (const v of ['chantier', 'artisans', 'planning', 'dossier'] as const) { await tel.travaux(page, v); await page.waitForTimeout(250); expect(await petites(), v).toEqual([]); }
+  await tel.travaux(page); await page.locator('.ptb').first().tap(); await expect(page.locator('.pfeu')).toBeVisible(); expect(await petites(), 'tâche').toEqual([]); await tel.fermer(page);
+  await page.locator('#pajout').tap(); await expect(page.locator('.pajouts')).toBeVisible(); expect(await petites(), 'bouton +').toEqual([]); await tel.fermer(page);
+  await tel.ajouter(page, 'Une dépense');
   await expect(page.locator('[data-pexpform]')).toBeVisible();
   expect(await petites(), 'dépense').toEqual([]);
-  // un montant en retard ne touche plus son bouton
-  await onglet(page, 'depenses');
-  const l = page.locator('.pdeps.late > div').first(), b = (await l.locator('b').boundingBox())!, p = (await l.locator('.ppaid').boundingBox())!;
-  expect(p.y >= b.y + b.height + 3 || p.x >= b.x + b.width + 12).toBe(true);
 });

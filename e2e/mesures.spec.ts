@@ -305,8 +305,8 @@ test('téléphone, débutant : maison, 10 ouvertures et 5 tâches par la version
   await page.goto('/'); await page.locator('[data-begin]').waitFor();
   await a.debut();
   a.decider(); await a.cliquer('[data-begin]'); await capture(page, 't1-tel-arrivee');
-  a.decider(); await a.cliquer('#ptabs [data-ptab=plus]');
-  a.decider(); await a.cliquer('[data-pfull]');
+  a.decider(); await a.cliquer('#haide');
+  a.decider(); await a.cliquer('[data-bv=complet]');
   // la maison commencée sur le téléphone n'est plus là : « Mes maisons » propose d'en créer une
   await page.locator('.how, .hnew [data-new]').first().waitFor();
   if (await page.locator('.hnew [data-new]').isVisible()) {
@@ -342,14 +342,14 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
     await exemple(page);
     await a.debut();
     // le débutant range sa dépense et la décrit ; l'habitué garde le chantier en cours, proposé d'office
-    a.decider(); await a.cliquer('[data-pgo=pexp]'); await a.champ('[data-pexpform] [name=m]', '48,90');
+    a.decider(); await a.cliquer('#pajout'); await a.cliquer('.pajouts [data-pgo=pexp]'); await a.champ('[data-pexpform] [name=m]', '48,90');
     if (!expert) { a.decider(); await a.cliquer(page.locator('[data-pexpform] .rqps:not([hidden]) [data-pexpt]').nth(1)); await a.champ('[data-pexpform] [name=n]', 'Raccords'); await capture(page, 't4-depense'); }
     await a.cliquer('[data-pexpform] [type=submit]'); await expect(page.locator('#toast')).toContainText('48,90');
     a.fin({ tache: 4, nom: 'Noter une dépense, solder un paiement', appareil: 'téléphone', variante: 'dépense' });
 
-    await page.click('#ptabs [data-ptab=chantier]'); await a.debut();
-    const L = page.locator('.pdeps.late > div');
-    a.decider(); await a.cliquer(expert ? '#ptabs [data-ptab=depenses]' : '.plate'); await L.first().waitFor(); const n = await L.count();
+    await page.click('#ptabs [data-ptab=travaux]'); await a.debut();
+    const L = page.locator('.pcarte .ptr:has([data-ppaid]):has(small.mal)');
+    a.decider(); await a.cliquer('#ptabs [data-ptab=budget]'); await L.first().waitFor(); const n = await L.count();
     await capture(page, 't4-retards');
     a.decider(); await a.cliquer(L.first().locator('[data-ppaid]')); await expect(L).toHaveCount(n - 1);
     a.fin({ tache: 4, nom: 'Noter une dépense, solder un paiement', appareil: 'téléphone', variante: 'paiement' });
@@ -385,15 +385,16 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
     await page.click('[data-begin]'); await page.locator('[data-dimafter]').click();
     await page.fill('#dimpop [name=w]', '400'); await page.fill('#dimpop [name=d]', '350'); await page.press('#dimpop [name=d]', 'Enter');
     await page.click('[data-rq=sejour]'); await page.waitForTimeout(1200);
-    await page.evaluate(() => localStorage.removeItem('mareno.full')); await page.goto('/?m=local'); await page.locator('#ptabs [data-ptab=chantier]').waitFor();
+    await page.evaluate(() => localStorage.removeItem('mareno.full')); await page.goto('/?m=local'); await page.locator('#ptabs [data-ptab=travaux]').waitFor();
     await a.debut();
-    a.decider(); await a.cliquer(expert ? '#ptabs [data-ptab=plan]' : '[data-pact=mesure]');
-    await page.waitForTimeout(300); const r = (await cadres(page))[0]; a.decider(); await a.point(r.x + r.w / 2, r.y + r.h / 2);
-    a.decider(); await a.cliquer('[data-pmeas=w]'); await a.cliquer('[data-pmform] [name=v]');
+    a.decider();
+    if (expert) { await a.cliquer('#ptabs [data-ptab=maison]'); await page.waitForTimeout(300); const r = (await cadres(page))[0]; a.decider(); await a.point(r.x + r.w / 2, r.y + r.h / 2); }
+    else { await a.cliquer('#pajout'); await a.cliquer('.pajouts [data-pgo=pmes]'); a.decider(); await a.cliquer('.pfeu [data-ppiece]'); }
+    a.decider(); await a.cliquer('[data-pmform] [name=w]');
     // le débutant tape ce qu'il lit sur le mètre et dans la fiche : des mètres
     await a.taper(expert ? '390' : '3,90'); await a.cliquer('[data-pmform] [type=submit]');
     if (!expert) { a.decider(); await expect(page.locator('[data-pmfix]')).toBeVisible(); await capture(page, 't5-metres'); await a.cliquer('[data-pmfix]'); }
-    await expect(page.locator('.pcard')).toContainText('à revoir sur grand écran'); await capture(page, `t5-notee-${expert ? 'habitue' : 'debutant'}`);
+    await expect(page.locator('.pcard')).toContainText('À vérifier sur ordinateur'); await capture(page, `t5-notee-${expert ? 'habitue' : 'debutant'}`);
     await page.waitForTimeout(800);
     const o = await ctx.newPage(); await o.setViewportSize({ width: 1440, height: 900 }); const e2 = erreurs(o);
     await o.goto('/?m=local&appareil=complet'); await o.locator('header nav [data-onglet=maison]').waitFor(); await o.locator('#plan g[data-room]').waitFor();

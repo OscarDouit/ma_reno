@@ -48,10 +48,11 @@ function menu() {
   const grp = (n, L) => (L = L.filter(Boolean)).length ? `<div class="hmg" role="group" aria-label="${n}"><p aria-hidden="true">${n}</p>${L.join('')}</div>` : '';
   const p = document.createElement('div'); p.id = 'hmpop'; p.className = 'hmpop'; p.setAttribute('role', 'menu'); p.setAttribute('aria-label', 'Partager ou imprimer');
   p.innerHTML = [
-    document.body.dataset.complet ? it('data-ptel', 'Revenir au mode téléphone', 'Les onglets Chantier, Plan, Tâches et Dépenses') : '',
+    S.phone ? '<button role="menuitem" class="hmx" aria-label="Fermer"><svg width="15" height="15" viewBox="0 0 14 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2 2 12"/></svg></button>' : '',
+    document.body.dataset.complet ? it('data-ptel', 'Revenir au mode téléphone', 'Les onglets Maison, Travaux et Budget') : '',
     grp('Partager', [
       part ? it('data-hm="acc"', 'Inviter un artisan ou un proche', 'Il voit ses tâches. Demande un compte') : it('data-hm="acc"', ligne ? 'Compte et partage' : ex ? 'À propos de l\'exemple' : 'Compte et sauvegarde', ligne || ex ? '' : 'Un compte est nécessaire pour partager'),
-      ligne && !document.body.dataset.complet ? it('data-hm="tel"', 'Ouvrir sur mon téléphone', 'Un code à viser : le même écran s\'y ouvre') : '',
+      ligne && !S.phone && !document.body.dataset.complet ? it('data-hm="tel"', 'Ouvrir sur mon téléphone', 'Un code à viser : le même écran s\'y ouvre') : '',
     ]),
     grp('Imprimer en PDF', [
       it('data-hm="pdf"', 'Les plans', 'Cotés, à l\'échelle'),
@@ -68,7 +69,8 @@ function menu() {
   const r = $('#hmenu').getBoundingClientRect();
   p.style.top = r.bottom + 6 + 'px'; p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, r.right - p.offsetWidth)) + 'px';
   $('#hmenu').setAttribute('aria-expanded', 'true');
-  p.querySelector('button')?.focus();
+  p.querySelector('button:not(.hmx)')?.focus();
+  const x = p.querySelector('.hmx'); if (x) x.onclick = () => { closeMenu(); $('#hmenu').focus(); };
   // Clavier d'un vrai menu (audit passe 2, N19) : flèches, Début / Fin, lettre initiale ; Tab referme
   p.onkeydown = (e) => {
     const B = [...p.querySelectorAll('button')], i = B.indexOf(document.activeElement);
