@@ -66,7 +66,9 @@ test('NO2 : « Plans en PDF » et « Raccourcis » répondent avec un calque ou 
 
 for (const [quoi, bouton, titre] of [['Situer la maison', '[data-gosite]', 'Situation et cadastre'], ['Dessiner la toiture', '[data-roofgo]', 'Toiture']]) {
   test(`NO3 : « ${quoi} » ramène au Dossier, à la même étape`, async ({ page }) => {
-    await maison(page); await onglet(page, 'dossier'); await etapeDossier(page, 'plan');
+    await maison(page); await onglet(page, 'dossier');
+    if (titre === 'Toiture') { await etapeDossier(page, 'rep'); await page.click('[data-dpq="toit:oui"]'); }
+    await etapeDossier(page, 'plan');
     const b = page.locator(`#sc ${bouton}`).first(); await b.waitFor(); await page.waitForTimeout(800);
     await b.scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
     const y = (await b.boundingBox())!.y;

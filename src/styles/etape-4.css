@@ -122,7 +122,7 @@ body.bas .t4f{top:45px;right:0;bottom:0;left:0;width:auto;max-width:none!importa
  .t4cal :is(.gth,.gtr){grid-template-columns:minmax(0,1fr)}.t4cal .gth .gtl{display:none}.t4cal .gtr{height:auto}.t4cal .gtr .gtl{padding:8px 12px 0}.t4cal .gbody::after{content:none}.t4cal .gbody .gtk{background:linear-gradient(var(--ink),var(--ink)) calc(1% * var(--today)) 0/2px 100% no-repeat}.t4cal .gtr .gtl b{white-space:normal}.t4auj{left:12px}
 }
 @media(pointer:coarse){.t4cal .gtr{height:44px;min-height:44px}.t4cal .gb,.t4j{top:13px}.t4cal .gtr .gtk{height:44px}.t4l button,.t4a{min-height:44px}}
-@media(forced-colors:active){.t4m,.t4bu i,.t4k i{forced-color-adjust:none;border:1px solid CanvasText}.t4 .on,.t4 .t4o[aria-current]{outline:2px solid Highlight;outline-offset:-2px}.t4f{border:1px solid CanvasText}}
+@media(forced-colors:active){.t4cal .gb{border:1.5px solid CanvasText}.t4cal .gb:is(.doing,.done){background:CanvasText;forced-color-adjust:none}.t4m,.t4bu i,.t4k i{forced-color-adjust:none;border:1px solid CanvasText}.t4 .on,.t4 .t4o[aria-current]{outline:2px solid Highlight;outline-offset:-2px}.t4f{border:1px solid CanvasText}}
 
 /* ---- autorisations : la réponse, puis une étape à la fois ---- */
 .dosc .dpv{display:block;margin:0;padding:26px 28px;border-radius:16px;background:var(--gris);color:var(--ink)}.dosc:not(:has(.t4c)) .dpv{margin-top:16px}.dosc .dpv::before{content:none}
@@ -145,3 +145,4 @@ body.bas .t4f{top:45px;right:0;bottom:0;left:0;width:auto;max-width:none!importa
 body.phone .dosc{padding:14px 12px 28px}
 @media(forced-colors:active){.dsn{border:1px solid CanvasText}.dpyn button[aria-pressed=true]{background:Highlight;color:HighlightText}}
 .t4vp{margin-top:10px}
+.t4cal .gtl:has(.grep) b{line-height:1.2}.t4n .grep{margin-right:6px}

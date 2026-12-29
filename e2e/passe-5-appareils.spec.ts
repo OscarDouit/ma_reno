@@ -99,9 +99,9 @@ test('NT17 : un point à reprendre garde son nom sur ordinateur', async ({ base,
   await expect(page.locator('.gtr[data-task=t-rep] .grep')).toHaveText('À reprendre');
   await expect(page.locator('.gantt .grep')).toHaveCount(1);
   await page.locator('.gtr[data-task=t-rep]').click();
-  await expect(page.locator('.kick .grep')).toHaveText('À reprendre');
+  await expect(page.locator('.t4fh .grep')).toHaveText('À reprendre');
   await vers(page, 'chantier');
-  await expect(page.locator('.tk', { has: page.locator('[data-task=t-rep]') }).locator('.grep')).toHaveText('À reprendre');
+  await expect(page.locator('.t4t', { has: page.locator('[data-task=t-rep]') }).locator('.grep')).toHaveText('À reprendre');
   expect(await page.evaluate(contraste)).toEqual([]);
   expect(errs).toEqual([]);
 });

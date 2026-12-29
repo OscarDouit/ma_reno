@@ -66,7 +66,7 @@ export function ficheTache(t) {
   const qui = String(t.a || '').trim(), lui = aChoisir(qui) || nous(qui) || S.art ? null : artisansDe().find((a) => a.T.some((x) => x.id === t.id));
   const attend = Array.isArray(t.after) && t.after.length ? pl(t.after.length, 'tâche') : '', pics = t.pics || [];
   const titre = `<textarea class="tt" id="e-t" data-f="t" rows="1" aria-label="Intitulé de la tâche"${lim ? ' disabled' : ''}>${esc(t.t)}</textarea>`;
-  const sous = r ? `<p class="tard">${retardTxt(r)}</p>` : t.rep ? '<p>À reprendre</p>' : '';
+  const sous = (t.rep ? '<p class="grep">À reprendre</p>' : '') + (r ? `<p class="tard">${retardTxt(r)}</p>` : '');
   const plus = [
     rub('lot', 'outils', 'Métier', lot(t.lot), lim ? `<p class="note">${lot(t.lot)}</p>` : choix(Object.keys(LOTS).map((k) => [`data-t4lot="${k}"`, LOTS[k].n, k === t.lot]))),
     voit(t) && !(t.pay || []).length ? rub('gp', 'euro', 'Paiements', +t.s ? `${eur(t.s)} déjà payés` : 'Aucun prévu', gererPaie(t)) : '',
