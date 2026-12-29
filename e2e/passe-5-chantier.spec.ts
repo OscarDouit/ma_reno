@@ -1,6 +1,6 @@
 import { devices, type Browser, type Page } from '@playwright/test';
 import { test, expect, MAISON, type Compte } from './base-simulee';
-import { contraste, erreurs, vers, versSansViser, allume } from './outils';
+import { contraste, erreurs, vers, versSansViser, allume, piece } from './outils';
 
 // Audit de la navigation (passe 5), étape 3 sur ordinateur, NO8 : l'onglet « Chantier ».
 
@@ -51,7 +51,7 @@ test('NO8 : retards, semaine et paiements ; chaque ligne mène à son objet, et 
 });
 
 test('NO8 : la dernière pièce ouverte se reprend en un clic', async ({ page }) => {
-  await maison(page, '#plan'); await page.click('#sc [data-room=r-cuisine]'); await expect(page.locator('#r-n')).toHaveValue('Cuisine');
+  await maison(page, '#plan'); await piece(page, 'r-cuisine'); await expect(page.locator('#r-n')).toHaveValue('Cuisine');
   await onglet(page, 'chantier'); const r = page1(page).locator('.chrep'); await expect(r).toContainText('Reprendre : Cuisine');
   await page.waitForTimeout(300); await page.reload(); await expect(r).toContainText('Reprendre : Cuisine');
   await r.click(); await expect(page.locator('#r-n')).toHaveValue('Cuisine'); await adresse(page).toBe('#plan/l1/r-cuisine');

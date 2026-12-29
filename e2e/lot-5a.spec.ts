@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './base-simulee';
-import { erreurs, exemple, versSansViser } from './outils';
+import { erreurs, exemple, versSansViser, piece } from './outils';
 
 // Lot 5A de la passe 4 : page zoomée à 200 et 400 % (Q25), titres de page et lien d'évitement (Q67).
 // Un écran de 1440 × 900 zoomé à 200 % donne une fenêtre de 720 × 450, et à 400 % de 360 × 225.
@@ -108,7 +108,7 @@ test('Q25 : la poignée mène au panneau et ramène au plan ; une fiche se lit d
   await clic();
   expect(Math.abs(await haut())).toBeLessThan(2);
   await expect(g).toHaveAccessibleName('Revenir au plan');
-  const p = page.locator('#sc [data-room]').first();
+  const p = page.locator('#sc .rooms [data-room]').first();
   await p.scrollIntoViewIfNeeded(); await p.click();
   await expect.poll(async () => Math.abs(await haut())).toBeLessThan(2);
   await clic();

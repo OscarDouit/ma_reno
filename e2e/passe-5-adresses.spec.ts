@@ -1,6 +1,6 @@
 import { devices, type Browser, type Page } from '@playwright/test';
 import { test, expect, COMPTES, type Compte } from './base-simulee';
-import { erreurs, exemple, vers, allume } from './outils';
+import { erreurs, exemple, vers, allume, menu, planSeul, piece } from './outils';
 
 // Audit de la navigation (passe 5), étape 2, lot 2A : une adresse par écran (NO4, NT7), les onglets du téléphone (NT11),
 // la hauteur de lecture (NO10) et la vue d'ensemble (NO14).
@@ -20,7 +20,7 @@ async function maison(page: Page) {
   await page.waitForTimeout(1500);
   await expect(page.locator('#svst')).toHaveAttribute('data-st', 'ok', { timeout: 20_000 });
   await page.waitForTimeout(800);
-  await page.goto('/?m=local#plan'); await page.locator('#sc .lvh').waitFor();
+  await page.goto('/?m=local#plan'); await planSeul(page).waitFor();
 }
 async function enLigne(base: any, browser: Browser, compte: Compte, hash = '', tel = false) {
   const ctx = await base.contexte(browser, compte, tel ? TEL : { viewport: { width: 1440, height: 900 } });
@@ -33,14 +33,14 @@ async function enLigne(base: any, browser: Browser, compte: Compte, hash = '', t
 type Vue = [string, string, (p: Page) => Promise<unknown>, (p: Page) => Promise<unknown>, string];
 const VUES: Vue[] = [
   ['une tâche', 'planning', (p) => p.locator('.gtr[data-task=t-ex13]').click(), (p) => expect(p.locator('#e-t')).toHaveValue('Parquet chêne'), '#planning/tache/t-ex13'],
-  ['une pièce du plan', 'plan', (p) => p.locator('#sc [data-room=r-cuisine]').click(), (p) => expect(p.locator('#r-n')).toHaveValue('Cuisine'), '#plan/l1/r-cuisine'],
+  ['une pièce du plan', 'plan', (p) => piece(p, 'r-cuisine'), (p) => expect(p.locator('#r-n')).toHaveValue('Cuisine'), '#plan/l1/r-cuisine'],
   ['une porte', 'plan', (p) => p.locator('#plan [data-open=o-ex0]').click({ force: true }), (p) => expect(p.locator('#fmenu [data-odel]')).toBeVisible(), '#plan/l1/o-ex0'],
   ['une pièce de la 3D', 'maison', (p) => p.locator('#sc [data-room=r-cuisine]').click(), (p) => expect(h2(p, 'Cuisine')).toBeVisible(), '#maison/r-cuisine'],
   ['les quantités', 'budget', (p) => p.locator('#sc [data-goqty]').first().click(), (p) => expect(p.locator('#sc .crumb')).toContainText('Quantités et estimation'), '#budget/quantites'],
   ['le suivi des poses', 'planning', (p) => p.locator('#sc [data-goboard]').click(), (p) => expect(p.locator('#sc .crumb')).toContainText('Suivi des poses'), '#planning/poses'],
-  ['les plans en PDF', 'plan', (p) => p.locator('#sc [data-gopdf]').click(), (p) => expect(p.locator('#sc [data-pdf]')).toBeVisible(), '#plan/pdf'],
-  ['la toiture', 'plan', (p) => p.locator('#tools [data-roofed]').click(), (p) => expect(h2(p, /^Toiture$/)).toBeVisible(), '#plan/toiture'],
-  ['le plan de fond', 'plan', (p) => p.locator('#sc [data-calque]').first().click(), (p) => expect(h2(p, 'Partir d\'un plan existant')).toBeVisible(), '#plan/l1/fond'],
+  ['les plans en PDF', 'plan', async (p) => { await p.click('#hmenu'); await p.click('[data-hm=pdf]'); }, (p) => expect(p.locator('#sc [data-pdf]')).toBeVisible(), '#plan/pdf'],
+  ['la toiture', 'plan', (p) => menu(p, '#tools [data-roofed]'), (p) => expect(h2(p, /^Toiture$/)).toBeVisible(), '#plan/toiture'],
+  ['le plan de fond', 'plan', (p) => menu(p, '#tools [data-calque]'), (p) => expect(h2(p, 'Partir d\'un plan existant')).toBeVisible(), '#plan/l1/fond'],
   ['le lexique', 'budget', async (p) => { await p.click('#haide'); await p.click('[data-bv=mots]'); }, (p) => expect(h2(p, 'Les mots du bâtiment')).toBeVisible(), '#lexique'],
 ];
 for (const [nom, o, ouvrir, vu, hash] of VUES) test(`NO4 : ${nom} : adresse, rechargement et « Précédent »`, async ({ page, context }) => {
@@ -62,9 +62,9 @@ for (const [nom, o, ouvrir, vu, hash] of VUES) test(`NO4 : ${nom} : adresse, rec
 
 test('NO4 : le niveau et le calque se rechargent, sans allonger « Précédent »', async ({ page }) => {
   await maison(page); await onglet(page, 'budget'); await onglet(page, 'plan');
-  await page.click('#tools [data-lvl=l2]'); await adresse(page).toBe('#plan/l2');
-  await page.click('#tools [data-layer=elec]'); await adresse(page).toBe('#plan/l2/electricite');
-  await page.reload(); await expect(page.locator('#tools [data-layer=elec]')).toHaveAttribute('aria-pressed', 'true');
+  await menu(page, '#tools [data-lvl=l2]'); await adresse(page).toBe('#plan/l2');
+  await menu(page, '#tools [data-layer=elec]'); await adresse(page).toBe('#plan/l2/electricite');
+  await page.reload(); await expect(page.locator('#tools [data-disp]')).toContainText('Électricité');
   await expect(page.locator('#plan')).toHaveAttribute('aria-label', /Étage/);
   await page.goBack(); await expect(allume(page)).toHaveText('Budget');
 });
@@ -72,9 +72,9 @@ test('NO4 : le niveau et le calque se rechargent, sans allonger « Précédent �
 test('NO4 : d\'une pièce à l\'autre, « Précédent » ferme la fiche ; fermée à l\'écran, elle ne revient pas', async ({ page }) => {
   await maison(page); await onglet(page, 'budget'); await onglet(page, 'plan');
   for (const r of ['r-cuisine', 'r-sejour', 'r-bureau']) { await page.evaluate((id) => (window as any).document.querySelector(`#plan [data-room="${id}"]`).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 1, clientY: 1 })), r); await page.waitForTimeout(80); await page.evaluate(() => dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))); }
-  await page.keyboard.press('Escape'); await expect(page.locator('#sc .lvh')).toBeVisible();
-  await page.locator('#sc [data-room=r-cuisine]').click(); await adresse(page).toBe('#plan/l1/r-cuisine');
-  await page.click('#sc [data-back]'); await adresse(page).toBe('#plan');
+  await page.keyboard.press('Escape'); await expect(planSeul(page)).toBeVisible();
+  await piece(page, 'r-cuisine'); await adresse(page).toBe('#plan/l1/r-cuisine');
+  await page.click('#fmenu [data-fmferme]'); await adresse(page).toBe('#plan');
   await page.goBack(); await expect(allume(page)).toHaveText('Budget');
 });
 
@@ -179,16 +179,16 @@ test('NO10 : lexique, quantités et onglets rendent la hauteur ; un second clic 
 });
 
 test('NO14 : recliquer sur « Plan » ramène aux pièces, au niveau en cours', async ({ page }) => {
-  await maison(page); await page.click('#tools [data-lvl=l2]');
+  await maison(page); await menu(page, '#tools [data-lvl=l2]');
   for (const reste of ['[data-layer=elec]', '[data-layer=plomb]', '[data-roofed]']) {
     const niveau = reste === '[data-roofed]' ? /Combles/ : /Étage/;
-    await page.click(`#tools ${reste}`); await onglet(page, 'plan');
-    await expect(page.locator('#sc .lvh')).toBeVisible(); await expect(page.locator('#tools [data-layer=archi]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#plan')).toHaveAttribute('aria-label', niveau); await expect(page.locator('#tools [data-roofed]')).toHaveAttribute('aria-pressed', 'false');
+    await menu(page, `#tools ${reste}`); await onglet(page, 'plan');
+    await expect(planSeul(page)).toBeVisible(); await expect(page.locator('#tools [data-disp]')).toContainText('Pièces');
+    await expect(page.locator('#plan')).toHaveAttribute('aria-label', niveau); await expect(page.locator('#tools [data-lvlmenu]')).not.toContainText('Toit');
   }
-  await page.locator('#sc [data-room]').first().click(); await onglet(page, 'plan'); await expect(page.locator('#sc .lvh')).toBeVisible();
+  await page.locator('#plan [data-room]').first().click(); await onglet(page, 'plan'); await expect(planSeul(page)).toBeVisible();
   // après un détour par un autre onglet, les pièces plutôt que la toiture
-  await page.click('#tools [data-roofed]'); await onglet(page, 'budget'); await onglet(page, 'plan'); await expect(page.locator('#sc .lvh')).toBeVisible();
+  await menu(page, '#tools [data-roofed]'); await onglet(page, 'budget'); await onglet(page, 'plan'); await expect(planSeul(page)).toBeVisible();
 });
 
 test('NO14 : « Voir le chantier avancer » ouvre la 3D et lance les dates', async ({ page }) => {

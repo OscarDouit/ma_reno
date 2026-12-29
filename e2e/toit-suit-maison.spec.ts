@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { erreurs, vers } from './outils';
+import { erreurs, vers, menu } from './outils';
 
 /* Toit qui suit la forme de la maison, et valeur exacte à taper à côté de chaque curseur (demandes d'Oscar, 2026-12-25). */
 /** Une maison de 12 m dont la partie droite avance de 2 m vers le bas du plan ; combles éventuels dans le toit. */
@@ -15,7 +15,7 @@ async function maison(page: Page, secs: any[] | null = null) {
     await new Promise((ok) => (tx.oncomplete = ok));
   }, secs);
   await page.goto('/?m=local'); await expect(page.locator('#plan [data-room]').first()).toBeVisible();
-  await page.click('#tools [data-roofed]'); await expect(page.locator('#sc h2')).toHaveText('Toiture');
+  await menu(page, '#tools [data-roofed]'); await expect(page.locator('#sc h2')).toHaveText('Toiture');
 }
 /** Le toit enregistré. */
 const toit = (page: Page) => page.evaluate(async () => {

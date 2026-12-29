@@ -1,16 +1,24 @@
-/* Menu flottant du plan : croquis coté, puis des sections de couleur. Un seul espacement : --e de chaque côté de chaque trait et en bas du menu,
+/* Fiche du plan : croquis coté, puis des sections de couleur. Un seul espacement : --e de chaque côté de chaque trait et en bas du menu,
    --l entre deux lignes d'une liste. Une ligne a la hauteur de sa pastille (--h). */
-.fmenu{--e:14px;--l:6px;--h:30px;--trait:light-dark(#dedbd4,#3d404a);position:absolute;z-index:6;width:276px;display:flex;flex-direction:column;background:var(--paper);border-radius:16px;box-shadow:0 0 0 1px light-dark(#0000000f,#ffffff24),0 14px 36px #00000033;overflow:hidden;transition:opacity .12s}
+.fmenu{--e:14px;--l:6px;--h:30px;--trait:light-dark(#dedbd4,#3d404a);display:flex;flex-direction:column;background:var(--paper)}
 .fmenu[hidden]{display:none}
 .fmenu [data-ton=position]{--ton:light-dark(#cfe0fb,#27436f)}.fmenu [data-ton=type]{--ton:light-dark(#bfe8d4,#1d5441)}.fmenu [data-ton=sens]{--ton:light-dark(#ddd0f7,#48387a)}
 .fmenu [data-ton=matiere]{--ton:light-dark(#f8dca8,#634611)}.fmenu [data-ton=gris]{--ton:light-dark(#e9e7e1,#3b3e47)}.fmenu [data-ton=rouge]{--ton:light-dark(#fbd3cb,#6b2320)}
-.fm-h{display:flex;align-items:center;gap:8px;flex:none;min-height:42px;padding:0 6px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
-.fmenu.pris,.fmenu.pris .fm-h{cursor:grabbing}
-.fm-h h2{flex:1;margin:0;font-size:16.5px;line-height:1.15;font-weight:750;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;outline-offset:2px}
-.fm-dp,.fm-b{flex:none;display:grid;place-items:center;width:30px;height:34px;padding:0;border:0;border-radius:9px;background:none;color:var(--mute)}
-.fm-dp{width:20px;cursor:inherit}.fm-b:hover{background:var(--soft);color:var(--ink)}
-.fmenu.plie .fm-c{display:none}
-.fm-c{overflow-y:auto;overscroll-behavior:contain;padding:0 10px;scrollbar-width:thin}
+.fm-h{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;flex:none;padding:0 0 10px}
+.fm-h h2{flex:1;margin:0;font-size:18px;line-height:1.2;font-weight:750;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.fm-b{flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:10px;background:none;color:var(--ink)}
+.fm-b:hover{background:var(--soft)}
+/* une fiche, deux parties : le dessin et les travaux */
+.fm-seg{flex:1 0 100%;display:grid;grid-template-columns:1fr 1fr;margin-top:8px;padding:4px;border-radius:12px;background:var(--soft)}
+.fm-seg button{height:40px;border:0;border-radius:9px;background:none;color:var(--mute);font:inherit;font-size:15px;font-weight:650}
+.fm-seg button:hover{color:var(--ink)}
+.fm-seg button[aria-pressed=true]{background:var(--choix);color:var(--ink);box-shadow:inset 0 0 0 2px var(--acc)}
+/* caler d'un côté, centrer, caler de l'autre */
+.fm-ct{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;gap:8px}
+.fm-ct button{display:grid;place-items:center;height:38px;border:0;border-radius:10px;background:var(--gris);color:var(--ink);font:inherit;font-size:14.5px;font-weight:650}.fm-ct svg{height:20px}
+.fm-ct button:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}
+/* réglages rares, à la suite des autres */
+.fm-plus>.fm-dc{padding-left:0}.fm-plus>summary small{white-space:normal}
 .fm-lo{flex:none;display:grid;place-items:center;width:36px;height:var(--h);font-style:normal;color:var(--ink)}
 .fm-lo svg{display:block;height:20px;max-width:32px}.fm-lo svg[viewBox="0 0 36 24"]{width:30px}
 .fm-h .fm-lo svg{height:23px;max-width:36px}.fm-h .fm-lo svg[viewBox="0 0 36 24"]{width:34px}
@@ -28,7 +36,7 @@
 .fm-li[aria-pressed=true]::after{content:'';justify-self:center;width:6px;height:11px;border:solid currentColor;border-width:0 2.2px 2.2px 0;transform:rotate(45deg) translate(-1px,-2px)}
 .fm-li[data-ton=rouge]{color:light-dark(#b91c1c,#ff9d92)}.fm-li[data-ton=rouge] .fm-lo{color:light-dark(#8f1414,#ffd9d4)}
 .fm-li:disabled{opacity:.5;cursor:not-allowed}
-.fm-li:focus-visible,.fm-d>summary:focus-visible,.fm-dp:focus-visible,.fm-b:focus-visible{outline:2px solid var(--foc);outline-offset:-2px}
+.fm-li:focus-visible,.fm-d>summary:focus-visible,.fm-ct button:focus-visible,.fm-seg button:focus-visible,.fm-b:focus-visible{outline:2px solid var(--foc);outline-offset:-2px}
 /* rubriques repliées : seules entre deux traits, ou à la suite dans une section */
 .fm-d>summary{min-height:calc(var(--h) + 2*var(--e));list-style:none;font-weight:650}
 :is(.fm-s,.fm-g)>.fm-d>summary{min-height:var(--h)}
@@ -76,24 +84,15 @@
 .fmenu .fm-cq input.f:disabled{background:#f4f3ef;border:1px solid #c9c6be;color:#16171b;opacity:1;-webkit-text-fill-color:#16171b}
 .fmenu .fm-cq .ftip>.tip{top:-4px;right:-2px}
 .fm-cq+.ferr{margin:calc(var(--e)*-1 + 6px) 4px var(--e)}
-/* pendant un geste, le menu s'efface ; entre deux clics, seule la longueur reste nette */
-.fmenu.geste{opacity:.22;pointer-events:none}
-.fmenu.trait:not(.sous){pointer-events:none;background:transparent;box-shadow:none}
-.fmenu.trait:not(.sous)>.fm-h,.fmenu.trait:not(.sous)>.fm-c>:not(.fm-len){opacity:.22}
-.fmenu.trait:not(.sous) .fm-len{pointer-events:auto;padding:6px 0;margin-bottom:8px;border-radius:12px;background:var(--paper);box-shadow:0 6px 18px #00000024}
-/* petit écran, fenêtre basse : sous le plan, en haut du panneau */
-.fmenu.sous{--h:44px;position:static;width:auto;max-height:none!important;margin:0 0 14px;border-bottom:1px solid var(--trait);border-radius:0;box-shadow:none;overflow:visible}
-.fmenu.sous .fm-dp{display:none}.fmenu.sous .fm-h{cursor:default;padding-left:0;touch-action:auto}
-.fmenu.sous .fm-c{overflow:visible;padding:0}
-.fmenu.sous input.f,.fmenu.sous button.sx.f,.fmenu.sous .fm-b{min-height:44px}
-.fmenu.sous .fm-cq input.f{height:44px!important;min-height:44px}
-.fmenu.sous .fm-b{width:44px}
+/* petit écran, fenêtre basse : la même fiche, sous le plan, avec des lignes plus hautes */
+body.bas .fmenu{--h:44px}
+@media(max-width:860px){.fmenu{--h:44px}.fmenu input.f,.fmenu button.sx.f{min-height:44px}.fmenu .fm-cq input.f{height:44px!important;min-height:44px}.fm-b{width:44px;height:44px}}
+body.bas .fmenu input.f,body.bas .fmenu button.sx.f{min-height:44px}body.bas .fmenu .fm-cq input.f{height:44px!important;min-height:44px}
 /* la poignée du panneau reste collée en haut : un réglage amené sous les yeux s'arrête dessous */
-.fmenu.sous :is(button,input,summary){scroll-margin:56px 0 8px}
-@media(pointer:coarse){.fmenu{--h:44px}.fmenu input.f,.fmenu button.sx.f{min-height:44px}.fmenu .fm-cq input.f{height:44px!important;min-height:44px}.fm-b,.fm-dp{width:44px;height:44px}}
-@media(min-width:520px){.fmenu.sous :is(.fm-s:not(:has(.fm-g,.fm-f,.fm-d,.bmb,.unitp)),.fm-g:not(:has(.fm-f,.fm-p,.fm-d)),.fm-dc:not(:has(.fm-f,.fm-g,.fm-p))){grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}.fmenu.sous :is(.fm-gt,.note,.fm-aide){grid-column:1/-1}}
+@media(max-width:860px){.fmenu :is(button,input,summary){scroll-margin:56px 0 8px}}body.bas .fmenu :is(button,input,summary){scroll-margin:56px 0 8px}
+@media(pointer:coarse){.fmenu{--h:44px}.fmenu input.f,.fmenu button.sx.f{min-height:44px}.fmenu .fm-cq input.f{height:44px!important;min-height:44px}.fm-b{width:44px;height:44px}.fm-ct button{height:44px}}
+@media(min-width:520px) and (max-width:860px){.fmenu :is(.fm-s:not(:has(.fm-g,.fm-f,.fm-d,.bmb,.unitp,.fm-ct)),.fm-g:not(:has(.fm-f,.fm-p,.fm-d)),.fm-dc:not(:has(.fm-f,.fm-g,.fm-p,.fm-d))){grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}.fmenu :is(.fm-gt,.note,.fm-aide){grid-column:1/-1}}
 @media(forced-colors:active){.fmenu{border:1px solid CanvasText}.fm-li[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-2px}}
-@media(prefers-reduced-motion:reduce){.fmenu{transition:none}}
 
 /* toutes les listes : une ligne par choix, repère à gauche, noms alignés, coche à droite */
 .pmo{display:grid;grid-template-columns:minmax(0,1fr) 16px;column-gap:10px}

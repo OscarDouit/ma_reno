@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { erreurs } from './outils';
+import { erreurs, menu } from './outils';
 
 /* Plan de toiture : on y cale les pans sur le plan dessiné, avec ses vrais murs, jamais sur le plan importé (demande d'Oscar, 2026-12-25). */
 const IMAGE = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="red"/></svg>');
@@ -30,7 +30,7 @@ test('la toiture montre les murs dessinés, sans le plan importé', async ({ pag
   await expect(page.locator('#plan image')).toHaveCount(1); const large = await cadre(page);
   if (process.env.VUES) await page.waitForTimeout(600);
   if (process.env.VUES) await page.screenshot({ path: `${process.env.VUES}/plan.png` });
-  await page.click('#tools [data-roofed]');
+  await menu(page, '#tools [data-roofed]');
   await expect(page.locator('#plan [data-soustoit]')).toHaveCount(1);
   await expect(page.locator('#plan image')).toHaveCount(0);
   await expect.poll(() => cadre(page), 'le cadrage ne compte plus l\'image').toBeLessThan(large / 1.5);
@@ -41,13 +41,13 @@ test('la toiture montre les murs dessinés, sans le plan importé', async ({ pag
   expect((await page.locator('#plan [data-nomstoit] text').allTextContents()).sort()).toEqual(['Bain', 'Chambre', 'Garage']);
   if (process.env.VUES) await page.waitForTimeout(600);
   if (process.env.VUES) await page.screenshot({ path: `${process.env.VUES}/toit.png` });
-  await page.click('#tools [data-roofed]'); await expect(page.locator('#plan image')).toHaveCount(1);
+  await menu(page, '#tools [data-roofed]'); await expect(page.locator('#plan image')).toHaveCount(1);
   expect(errs).toEqual([]);
 });
 
 test('un toit tracé se cale sur la face extérieure des murs dessinés', async ({ page }) => {
   const errs = erreurs(page); await maison(page);
-  await page.click('#tools [data-roofed]'); await page.click('#tools [data-radd=sec]');
+  await menu(page, '#tools [data-roofed]'); await page.click('#tools [data-radd=sec]');
   const px = (x: number, y: number) => page.evaluate(([x, y]) => { const s = document.querySelector('#plan') as any, p = s.createSVGPoint(); p.x = x; p.y = y; const q = p.matrixTransform(s.getScreenCTM()); return [q.x, q.y]; }, [x, y]);
   // à 8 cm des angles du garage : façades de 30 cm, donc de -0,30 à 9,30 et de -0,30 à 4,30
   const a = await px(9.36, -0.36), b = await px(5.05, 4.36);

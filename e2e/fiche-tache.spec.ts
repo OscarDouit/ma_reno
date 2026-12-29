@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './base-simulee';
-import { erreurs, exemple, vers } from './outils';
+import { erreurs, exemple, vers, menu, piece } from './outils';
 
 // Lot 1B des correctifs de la passe 4 : fiche de tâche fiable (Q6, Q7, Q8, Q43a).
 // Le navigateur de test affiche les dates dans l'ordre mois, jour, année : 03042027 est le 4 mars 2027.
@@ -152,9 +152,10 @@ test.describe('Q6 : la saisie n\'est jamais interrompue', () => {
     await vers(page, 'plan');
     await agir('#tools [data-tool=door]', ['Enter'], /data-tool=door/);
     await agir('#tools [data-zoom="1"]', ['Enter'], /data-zoom=1/);
-    await agir('#tools [data-layer=elec]', ['Enter'], /data-layer=elec/);
-    await agir('#tools [data-layer=archi]', ['Enter'], /data-layer=archi/);
-    await agir('#sc [data-room=r-sejour]', ['Enter']);
+    await agir('#tools [data-disp]', ['Enter'], /data-disp/);
+    await agir('#tools [data-layer=elec]', ['Enter']);
+    await menu(page, '#tools [data-layer=archi]');
+    await piece(page, 'r-sejour'); await pose(page);
     await agir('[data-rf=w]', ['Control+a', '5', '1', '0', 'Tab'], /data-rf=d/);
     await agir('[data-rf=d]', ['Control+a', '4', '6', '0', 'Enter']);
     expect(n).toBe(24);
@@ -183,7 +184,7 @@ test.describe('Q6 : la saisie n\'est jamais interrompue', () => {
   test('sur le plan, les raccourcis marchent encore après Entrée dans un champ', async ({ page }) => {
     await exemple(page);
     await vers(page, 'plan');
-    await page.click('#sc [data-room=r-sejour]');
+    await piece(page, 'r-sejour');
     await page.locator('[data-rf=w]').fill('480');
     await page.keyboard.press('Enter');
     await pose(page);
@@ -226,7 +227,7 @@ test.describe('Q7 : « Terminé » ne déclare rien payé', () => {
     await exemple(page);
     await vers(page, 'maison');
     await page.waitForTimeout(1500);
-    await page.click('#sc [data-room=r-chauff]');
+    await piece(page, 'r-chauff');
     const etat = page.locator('[data-cyc=t-ex7]');
     await etat.click(); await expect(etat).toHaveText('En cours');
     await etat.click(); await expect(etat).toHaveText('Terminée');
@@ -291,7 +292,7 @@ test.describe('Q43a : ce que la base refuse est grisé', () => {
     for (const c of [...CHAMPS, '[data-st=done]']) await expect(page.locator(c).first(), c).toBeDisabled();
     await expect(page.locator('[data-rt]')).toHaveCount(0);
     await vers(page, 'plan');
-    await page.click('#sc [data-room=r-sejour]');
+    await piece(page, 'r-sejour');
     for (const c of ['[data-rf=n]', '[data-rf=w]', '[data-rdel]']) await expect(page.locator(c).first(), c).toBeDisabled();
   });
 

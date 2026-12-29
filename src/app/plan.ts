@@ -111,11 +111,13 @@ export function panBy(dx,dy){Z.free=true;Z.cx+=dx;Z.cy+=dy;reframe()}
 /** La vue bouge, le dessin non : seuls le cadre et le quadrillage changent (audit passe 4, Q47).
     Le plan est redessiné à la fin du geste ou après une courte pause. L'épaisseur des traits dépend de l'échelle :
     pendant un zoom, un plan vite dessiné l'est à chaque pas, un grand plan seulement quand l'échelle a trop changé. */
+/** Le quadrillage continue sous la colonne de réglages, transparente quand rien n'est choisi. */
+const sousColonne=w=>$('#app').classList.contains('colonne')&&innerWidth>860?w*360/Math.max(1,$('#stage').clientWidth):0;
 function reframe(){const st=$('#stage');if(!st.clientWidth||!st.clientHeight)return;const D=V.drawn;if(!D){drawPlan();return}
  const vb=planVB(),q=vb[2]/D.vb[2];
  if(Math.abs(q-1)>1e-9&&(D.ms<8||q>1.5||q<1/1.5)||Math.hypot(vb[0]+vb[2]/2-D.vb[0]-D.vb[2]/2,vb[1]+vb[3]/2-D.vb[1]-D.vb[3]/2)>vb[2]){drawPlan();return}
  V.gl=null;V.vbP=vb;V.redessiner=true;const svg=$('#plan'),g=svg.querySelector('[data-bg]');svg.setAttribute('viewBox',vb.join(' '));
- if(g)['x','y','width','height'].forEach((k,i)=>g.setAttribute(k,vb[i]));
+ if(g)[vb[0],vb[1],vb[2]+sousColonne(vb[2]),vb[3]].forEach((v,i)=>g.setAttribute(['x','y','width','height'][i],v));
  clearTimeout(V.late);V.late=setTimeout(()=>{if(V.redessiner&&S.mode==='plan'&&!V.pinch&&V.drag?.mode!=='pan')drawPlan()},120)}
 /** Niveaux affichés en calque par-dessus le niveau qu'on modifie (vue Plan). */
 export const pshow=()=>(S.planShow||[]).filter(id=>C.levels[id]&&id!==S.lvl);
@@ -157,7 +159,7 @@ export function drawPlan(){
  // changement de niveau : court fondu
  if(cur&&V.lvlSeen!==cur.id){if(V.lvlSeen&&C.levels[V.lvlSeen]&&!V.drag&&!calm())svg.animate([{opacity:.15},{opacity:1}],{duration:200,easing:'ease-out'});V.lvlSeen=cur.id}
  // pendant une transition, le quadrillage couvre aussi le cadre de départ
- const G=V.gl?V.gl.a:V.vbP,gx=Math.min(x0,G[0]),gy=Math.min(y0,G[1]),gw=Math.max(x0+w,G[0]+G[2])-gx,gh=Math.max(y0+h,G[1]+G[3])-gy;
+ const G=V.gl?V.gl.a:V.vbP,gx=Math.min(x0,G[0]),gy=Math.min(y0,G[1]),gw=Math.max(x0+w,G[0]+G[2])-gx+sousColonne(w),gh=Math.max(y0+h,G[1]+G[3])-gy;
  const ms=[.05,.1,.25,.5,1].find(m=>m/u>=10)||1,MJ=[1,5].find(m=>m/u>=30)||5,mn=ms<MJ?ms:MJ/5;
  let o=`<defs><pattern id="g1" x="0" y="0" width="${mn}" height="${mn}" patternUnits="userSpaceOnUse"><path d="M${mn} 0H0V${mn}" fill="none" stroke="var(--gl)" stroke-width="${u}"/></pattern>
  <pattern id="g2" x="0" y="0" width="${MJ}" height="${MJ}" patternUnits="userSpaceOnUse"><rect width="${MJ}" height="${MJ}" fill="url(#g1)"/><path d="M${MJ} 0H0V${MJ}" fill="none" stroke="var(--gl2)" stroke-width="${u*1.3}"/></pattern>

@@ -37,7 +37,6 @@
 #ecp:hover{background:#ffdca6}
 #ecp:focus-visible{outline:3px solid var(--foc);outline-offset:2px}
 /* écart à placer : une réponse par carte, numéro, croquis, ce qu'elle change */
-.fmenu:not(.sous):has(.fm-pr){width:312px}
 .fmenu .fm-ec{display:grid;gap:6px;margin:0 0 var(--e)}.fm-s .fm-ec{margin:0}
 .fm-ec>b{padding:0 6px;font-size:16px;line-height:1.25}
 .fmenu .fm-ec .note{margin:-4px 6px 2px;color:inherit}

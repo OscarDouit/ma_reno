@@ -75,3 +75,50 @@ body.bas header{min-height:45px;gap:6px}body.bas :is(.haide,.hcher,.hpart,.homeb
 /* zone du plan juste assez large : les barres du haut se serrent un peu plus */
 .tz-top.serre{gap:4px}.tz-top.serre .grp{padding-inline:3px}.tz-top.serre .grp button{padding-inline:6px;font-size:14px}
 body.phone header .homeb{min-width:48px;justify-content:center}
+
+
+/* ---- étape 2 : le plan. Une seule fiche à droite, posée sur le quadrillage ; sa place est gardée, le plan ne bouge donc jamais ---- */
+#sheet[data-cote=dessin]>#sc,#sheet[data-cote=travaux]>#fmenu>.fm-c,#sheet[data-cote]>#sc>:is(.back:not(.bret),.kick,.kick+h2,.banner,.gpas,.kick+h2+.note:empty){display:none}
+@media(min-width:861px){
+ :root:has(body:not(.bas) .app.colonne:not(.dos)){--col:352px}
+ body:not(.bas) .colonne:not(.dos){
+  &>main{grid-template-columns:minmax(0,1fr) var(--col);background:var(--grid);overflow:hidden}
+  .stage{overflow:visible;clip-path:inset(0 calc(-1*var(--col)) 0 0)}
+  #plan{overflow:visible}
+  .sheet{position:relative;z-index:4;align-self:start;box-sizing:border-box;max-height:calc(100% - 24px);margin:12px 12px 12px 0;padding:12px 14px 16px;border:0;border-radius:18px;box-shadow:0 1px 0 #00000014,0 14px 40px #00000029;scrollbar-width:thin}
+  /* rien de choisi, rien à dire : la colonne s'efface */
+  .sheet:has(>#fmenu[hidden]):not(:has(>#sc>:not(.etr))){visibility:hidden}
+  .etr{display:none}
+  #sc>:first-child{margin-top:0}#sc h2{font-size:24px}
+  .fm-h{position:sticky;top:-12px;z-index:3;margin:-12px -14px 0;padding:12px 8px 10px 14px;background:var(--paper)}
+  .fm-seg{margin-right:6px}
+  #sc .tt{font-size:22px}
+  #sheet[data-cote=travaux]>#sc>.ptrav>h3,#sheet[data-cote=travaux]>#sc>.kick+h2+h3{margin-top:6px}
+  .tz-top{right:0}
+  .hint{left:12px;right:76px}
+  .banner.exb{margin:0;padding:2px;background:none}
+ }
+}
+/* barre du bas : cinq outils et « Autres », dessin au-dessus du nom */
+.gros5{gap:2px}
+.grp button.gros{display:grid;justify-items:center;align-content:center;gap:2px;min-width:74px;height:58px;padding:0 6px;border-radius:11px;font-size:14px;line-height:1.2;color:var(--ink)}
+.gros i{display:grid;place-items:center;height:24px;font-style:normal}.gros i svg{width:21px;height:21px}
+.tz-dock.tight .grp button.gros{min-width:0;padding:0 7px;font-size:13px}
+.tz-dock:has(.gros)~.tz-zoom{bottom:14px}.stage:not(.d3):has(.gros) .hint{bottom:calc(86px + var(--okh,0px))}
+.tmw-plus .tmenu{right:0;left:auto;max-height:calc(100dvh - 170px);overflow:auto}
+.chev{flex:none;color:var(--mute)}
+.lvlg button,.dispg>button{color:var(--ink)}
+.lvlg .lbl{max-width:190px;overflow:hidden;text-overflow:ellipsis}
+.tz-lvl[hidden]{display:none}.tz-lvl{z-index:8}
+body:not(.phone,.bas) .tz-lvl .lvls{min-width:236px;max-width:300px;max-height:calc(100dvh - 220px);overflow:auto;box-shadow:0 1px 0 #0000001a,0 14px 34px #0003}
+body:not(.phone,.bas) .tz-lvl :is(.ln){display:block}body:not(.phone,.bas) .tz-lvl .ls{display:none}
+body:not(.phone,.bas) .lvls>.dell{flex:none;min-height:36px;padding:0 8px;font-size:13px;border-top:1px solid var(--rule);border-radius:0 0 9px 9px}
+.tools:has(.tz-lvl:not([hidden]) .open){z-index:7}
+.dispm .dispq{display:grid;gap:2px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--rule)}
+.dispm .dispq button{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 10px;border:0;border-radius:9px;background:none;font:inherit;font-size:15px;font-weight:600;color:var(--ink);text-align:left}
+.dispm .dispa{margin:0 0 4px;padding:0;border:0}
+/* lignes de la fiche : de l'air, toutes de la même hauteur */
+.fm-li{min-height:max(38px,var(--h))}:is(.fm-s,.fm-g,.fm-dc)>.fm-d>summary{min-height:max(40px,var(--h))}
+.fm-dc>.fm-d>.fm-dc{padding:var(--l) 0 8px}
+/* le zoom, à l'opposé de la fiche */
+@media(min-width:1180px){body:not(.bas) .colonne .tz-zoom{left:12px;right:auto}body:not(.bas) .colonne .tz-zoom .vert{flex-direction:row-reverse}body:not(.bas) .colonne .tz-dock{left:76px}}

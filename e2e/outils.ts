@@ -66,3 +66,20 @@ export async function versSansViser(page: Page, vue: string) {
   await page.evaluate((o) => { const b = document.querySelector<HTMLElement>(`header nav [data-onglet=${o}]`)!; if (b.getAttribute('aria-current') !== 'true') b.click(); }, ONGLET[vue]);
   if (vue !== 'budget') { await page.locator(`.sous [data-go=${vue}]`).first().waitFor({ state: 'attached' }); await page.locator(`.sous [data-go=${vue}]`).first().evaluate((b) => (b as HTMLElement).click()); }
 }
+
+/* ---- le plan : niveaux, calques et outils moins courants sont dans des menus ; la fiche de droite a deux parties ---- */
+/** Clique un choix des barres du plan, en ouvrant d'abord le menu où il est rangé (niveaux, « Pièces » ou « Autres »). */
+export async function menu(page: Page, q: string) {
+  const c = page.locator(q).first();
+  if (!(await c.isVisible())) {
+    const m = /data-(lvl|addlvl|roofed|nivset|v3)/.test(q) ? '[data-lvlmenu]' : /data-(layer|show)/.test(q) ? '[data-disp]' : '[data-tmenu=plus]';
+    await page.locator(`#tools ${m}`).click();
+  }
+  await c.click();
+}
+/** Partie « Travaux » (ou « Dessin ») de la fiche ouverte à droite du plan. */
+export const partie = (page: Page, p: 'dessin' | 'travaux') => page.locator(`#fmenu [data-partie=${p}]`).click();
+/** Choisit une pièce sur le plan, en cliquant sur son nom. */
+export const piece = (page: Page, id: string) => page.locator(`#plan [data-room="${id}"]`).first().click({ force: true });
+/** Bouton du niveau affiché, quand le plan est à l'écran sans fiche ouverte ni toiture ni réseau : c'est la vue d'ensemble du plan. */
+export const planSeul = (page: Page) => page.locator('.app.colonne:not(:has(#sheet[data-cote])) [data-lvlmenu]');

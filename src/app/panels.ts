@@ -18,14 +18,14 @@ import { shellBelow } from './shell';
 import { houseSurf, hsp, lowH, roofOut, roomSurf } from './surfaces';
 import { isAttic, underRoof } from './roof';
 import { finBlock } from './finish';
-import { checkAll, issueBox } from './rules';
+import { checkAll } from './rules';
 import { vCalque } from './calque';
 import { area, roomInfo, roomState, span } from './derive';
 import { vCirc, vDev, vElec, vMat, vTab } from './elec';
 import { scrub } from './frise';
 import { OK, opSummary, roomOpens, vOpen, wallSide as wallOf } from './openings';
 import { wallChoices } from './kbpose';
-import { menuPlan } from './menu';
+import { colonne, menuPlan } from './menu';
 import { Q_W, wPh } from './phase';
 import { wfBlock, wfHist } from './wf';
 import { WT, wallSide } from './walls';
@@ -47,7 +47,7 @@ import { projLine, vFirst } from './first';
 import { champTip, tip, vGloss } from './gloss';
 import { V } from './vars';
 import { vAnnot } from './guides';
-import { multiBar, vMulti } from './select';
+import { vMulti } from './select';
 import { vItem } from './items';
 import { isSup } from './suppose';
 import { drafts, mark, refocus } from './focus';
@@ -55,7 +55,6 @@ import { depButton, depForm } from './depense';
 import { lateTxt } from './etat';
 import { liste } from './liste';
 import { pl } from './typo';
-import { listeRaccourcis } from './raccourcis';
 import { guider } from './steps';
 import { section } from './adresse';
 import { placer } from './arrivee';
@@ -102,26 +101,23 @@ export function vPlanHome(){
    <div class="fg"><label>Largeur${uin('id="sh-w" min="0"',toU(8))}</label><label>Profondeur${uin('id="sh-d" min="0"',toU(6))}</label></div><button class="b s p" data-shrect>Poser les façades</button></details>`:''}
  </div>`:'';
  const none=!Object.keys(C.rooms).length;
- const fs=stepsBlock();
- return`<p class="kick">Plan · ${esc(M.name)}</p>
- <div class="lvh"><span class="lvb" aria-hidden="true">${HI.lvl}</span><div><h2>${esc(cl?cl.n:'Plan')}</h2><p>${rs.length?`${pl(rs.length,'pièce')} · ${m2(lt)}`:'Niveau vide'}${sh.length?' · <em>façades fixes</em>':''}</p></div></div>
- ${duTelephone()}
+ // le guide complet tant que la maison est vide ; ensuite, sa prochaine étape sur une ligne (guider)
+ const fs=none?stepsBlock():'';
+ return`${duTelephone()}
  ${fs}
  ${start}
- ${rs.length?`${liste(rs.map(r=>`<button data-room="${esc(r.id)}" style="--c:${(TYPES[r.type]||TYPES.autre).c}"><b>${esc(r.n)}</b><small>${esc((TYPES[r.type]||TYPES.autre).n)} · ${m2(area(r))}</small></button>`),'rooms')}
- `:''}
- <h3>La maison</h3>
- <div class="acts">${act('data-go="fiche"',HI.home,'#3b6fd8','Fiche de la maison',pl(L.length,'niveau')+', '+pl(Object.keys(C.rooms).length,'pièce'))}${act('data-calque',HI.img,'#0e8f8f',cl&&cl.bg?'Plan de fond':'Importer un plan','Une photo ou un PDF à décalquer')}${none?'':act('data-nivset',HI.lvl,'#7b52d6','Murs et niveaux','Épaisseurs, hauteurs, unité')}${act('data-gopdf',HI.pdf,'#d8322a','Plans en PDF','Cotés, à l\'échelle, prêts à imprimer',none?' wide':'')}</div>
- ${none?'':facBlock()}
- ${none?'':surfHome()}
- ${none?'':checkBlock()}
- <h3>Niveaux</h3>
+ <div class="etr"><p class="kick">Plan · ${esc(M.name)}</p>
+ <h2>${esc(cl?cl.n:'Plan')}</h2><p class="note">${rs.length?`${pl(rs.length,'pièce')} · ${m2(lt)}`:'Niveau vide'}${sh.length?' · <em>façades fixes</em>':''}</p>
+ ${rs.length?liste(rs.map(r=>`<button data-room="${esc(r.id)}"><b>${esc(r.n)}</b><small>${esc((TYPES[r.type]||TYPES.autre).n)} · ${m2(area(r))}</small></button>`),'rooms'):''}
+ <div class="acts">${act('data-go="fiche"',HI.home,'','Fiche de la maison',pl(L.length,'niveau')+', '+pl(Object.keys(C.rooms).length,'pièce'),' wide')}</div></div>`;
+}
+/** Niveaux de la maison : noms, hauteurs, ajout et suppression (fiche de la maison). */
+function nivBlock(){const L=levels();
+ return`<h3>Niveaux</h3>
  ${L.slice().reverse().map(l=>`<div class="lv"><label><span class="note" style="margin:0 0 2px;display:block">${l.ground?'Niveau du sol':'Nom'}</span><input class="f" data-lf="n" data-id="${esc(l.id)}" value="${esc(l.n)}" aria-label="Nom du niveau"></label><span class="lvht"><span class="note" style="margin:0 0 2px;display:block">Hauteur</span>${mm(+l.h||2.5)}</span><div style="display:flex;gap:6px;align-self:end"><button class="ic" data-lvlgo="${esc(l.id)}" aria-label="Afficher ${esc(l.n)}" title="Afficher"${l.id===S.lvl?' style="border-color:var(--ink)"':''}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M7 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>${L.length>1&&!S.ro?`<button class="ic" data-lvldel="${esc(l.id)}" aria-label="Supprimer ${esc(l.n)}" title="Supprimer"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M6 4V2h4v2M4.5 4l.8 10h5.4l.8-10" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>`:''}</div></div>`).join('')}
  ${S.confirm?.k==='lvl'&&C.levels[S.confirm.id]?`<p class="banner" style="margin-top:8px">Supprimer « ${esc(lvlName(S.confirm.id))} » et ses ${pl(roomsOf(S.confirm.id).length,'pièce')} ? <button class="b s" data-lvldel2="${esc(S.confirm.id)}" style="margin-left:6px;border-color:var(--acc);color:var(--acc-t)">Supprimer</button></p>`:''}
  <div class="row2" style="margin-top:8px"><button class="b s" data-addup>Ajouter un étage</button><button class="b s" data-adddown>Ajouter un sous-sol</button></div>
- <button class="lnk" data-go="gloss" style="margin-top:14px">Les mots du bâtiment expliqués</button>
- <details class="add keys"><summary>Raccourcis clavier et souris</summary>${listeRaccourcis()}</details>`;
-}
+ <button class="b s w" data-nivset style="margin-top:8px">Épaisseurs des murs, hauteurs, unité</button>`}
 const HI={
  fac:'<svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 4h14v12H3z" fill="none" stroke="currentColor" stroke-width="3"/></svg>',
  copy:'<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="6" width="11" height="11" rx="2"/><path d="M3 13V4a1 1 0 0 1 1-1h9"/></svg>',
@@ -158,7 +154,7 @@ function roomOpenList(r){if(r.type==='exterieur')return'';const L=roomOpens(r),W
  return`<h3 class="roph">Portes et fenêtres</h3>${L.length?`<div class="rops">${L.map(o=>`<button data-chk="open:${esc(o.id)}"><b>${esc((OK[o.kind]||OK.porte).n)}</b> <small>${[mur(o),mm(+o.w||.8)].filter(Boolean).join(' · ')}</small></button>`).join('')}</div>`:'<p class="note" style="margin:4px 0 0">Aucune pour l\'instant.</p>'}`}
 export function vRoomPlan(r){const pv=planOf(r),de=tacheDOu(),trav=travauxPiece(r),aFaire=tachesDe(r.id).length;
  return`${de?back(esc(de.t||'Tâche')).replace('"back"','"back bret"'):back('Plan')}<p class="kick">${esc(lvlName(r.lvl))} · ${m2(area(r))}${tip('murs')}${isPoly(r)&&!base(r)&&!solDroit(r)?'':` · ${fmtN(netDims(r).w)} × ${mm(netDims(r).d)} entre murs`}</p>
- <h2>${esc(r.n)}</h2>${issueBox('room',r.id)}${r.n===(TYPES[r.type]||TYPES.autre).n?'':`<p class="note" style="margin:2px 0 0">${esc((TYPES[r.type]||TYPES.autre).n)}</p>`}
+ <h2>${esc(r.n)}</h2>${r.n===(TYPES[r.type]||TYPES.autre).n?'':`<p class="note" style="margin:2px 0 0">${esc((TYPES[r.type]||TYPES.autre).n)}</p>`}
  ${aFaire?trav:''}
  <h3 class="rplh">Que prévoyez-vous dans cette pièce ?</h3>
  <div class="rplan" role="group" aria-label="Que prévoyez-vous dans cette pièce ?">${RPLAN.map(([k,t,d])=>`<button data-rplan="${k}" aria-pressed="${pv===k&&!isSup(r)}"${S.ro?' disabled':''}><b>${t}${pv===k&&isSup(r)?' <em class="supt">supposé</em>':''}</b><small>${d}</small></button>`).join('')}</div>
@@ -199,6 +195,8 @@ export function vFiche(){const M=meta();
   <label class="full">Assainissement<input class="f" data-mf="sewer" value="${esc(M.sewer)}" placeholder="Tout-à-l'égout, fosse septique…"></label>
   <label class="full">Notes<textarea class="f" data-mf="notes" placeholder="Diagnostics, servitudes, points d'attention…">${esc(M.notes)}</textarea></label>
  </div>
+ ${Object.keys(C.rooms).length?facBlock()+surfHome()+checkBlock():''}
+ ${levels().length?nivBlock():''}
  <h3>Repartir de zéro</h3><p class="note" style="margin-top:0">Efface tous les niveaux, pièces, tâches et le budget, pour tout le monde.</p>
  ${S.confirm?.k==='wipe'?'<button class="b" data-wipe2 style="border-color:var(--acc);color:var(--acc-t)">Oui, tout effacer</button>':'<button class="del" data-wipe style="margin-top:4px">Effacer toute la maison</button>'}`}
 export function vHome(){
@@ -273,7 +271,7 @@ export function vBudget(){const M=meta(),{tb,ts}=totals(),mg=Math.round(tb*(+M.m
  <p class="note">Montants d'aides indicatifs : vos droits dépendent de vos revenus et des travaux, à vérifier sur france-renov.gouv.fr.</p>`}
 
 function drawSheet(){
- const sc=$('#sc');if(!S.ready){sc.innerHTML='<div class="skel" aria-hidden="true"><i style="width:30%"></i><i class="skt" style="width:70%"></i><i style="width:85%"></i><i style="width:60%"></i><i class="skb"></i><i class="skb"></i></div>';return}
+ const sc=$('#sc');colonne();if(!S.ready){sc.innerHTML='<div class="skel" aria-hidden="true"><i style="width:30%"></i><i class="skt" style="width:70%"></i><i style="width:85%"></i><i style="width:60%"></i><i class="skb"></i><i class="skb"></i></div>';return}
  prechargerDossier();
  const v=S.v;let h;const WP=widePage(v);$('#app').classList.toggle('dos',v.k==='dossier'||WP);$('#app').classList.toggle('wide',WP);
  {const ph=phoneSheet(v);if(ph!=null){sc.innerHTML=banner()+ph;$('#bname').textContent=meta().name||'Ma maison';afterPhoneSheet();return}}
@@ -305,7 +303,7 @@ function drawSheet(){
  else if((S.mode==='plan'||v.k==='dev'||v.k==='circ')&&S.layer==='elec'){h=v.k==='dev'&&C.elec[v.id]?vDev(C.elec[v.id]):v.k==='circ'&&C.circuits[v.id]?vCirc(C.circuits[v.id]):v.k==='tab'?vTab():v.k==='mat'?vMat():(v.k==='room'||v.k==='home'||v.k==='dev'||v.k==='circ')?vElec():null;if(!h)h=vElec()}
  else if(v.k==='room'&&C.rooms[v.id])h=S.mode==='plan'?vRoomPlan(C.rooms[v.id]):vRoom3(C.rooms[v.id]);
  else h=S.mode==='plan'?vPlanHome():vHome();
- sc.innerHTML=sortieComplete()+banner()+multiBar()+(!S.phone&&(WP||v.k==='dossier')&&ongletDeVue(section(v))==='travaux'?`<div class="sousw">${choixVue('travaux',section(v))}</div>`:'')+h;
+ sc.innerHTML=sortieComplete()+banner()+(!S.phone&&(WP||v.k==='dossier')&&ongletDeVue(section(v))==='travaux'?`<div class="sousw">${choixVue('travaux',section(v))}</div>`:'')+h;
  if(S.ro)for(const e of sc.querySelectorAll(RO_OFF))if(!(moe()&&e.matches(MOE_OK)))e.disabled=true;
  guider(sc);
  // onglet allumé : la section d'où l'on vient reste active pour ses vues filles (tâche, suivi, paiements…)
@@ -380,7 +378,7 @@ export function emptyUI(){const e=$('#empty');
 }
 /** b3 : true = recadrer la vue 3D, 'skip' = ne pas reconstruire la 3D (l'appelant s'en charge). */
 export function renderAll(b3?){
- placer();
+ placer();colonne();
  if(V.freshT&&!(S.v.k==='task'&&S.v.id===V.freshT.id)){const f=V.freshT,t=C.tasks[f.id];V.freshT=null;if(t&&JSON.stringify(t)===f.snap){import('./save').then(m=>m.commit('Tâche vide retirée',()=>m.del('tasks',f.id))).catch(()=>{})}}
  histUi();if(S.mode==='3d'&&Object.keys(C.rooms).length)seen('d3');
  if(S.ready&&levels().length&&!C.levels[S.lvl]){const L=levels();S.lvl=(L.find(l=>l.ground)||L[0]).id}
