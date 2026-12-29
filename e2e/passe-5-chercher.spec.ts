@@ -42,7 +42,7 @@ test('NO15 : les derniers ouverts en premier ; Ctrl+K puis Entrée ramène au pr
   }
   await ouvrir(page); expect((await groupes(page))[0]).toBe('Derniers ouverts');
   await expect(options(page).nth(0)).toContainText('Cuisine'); await expect(options(page).nth(1)).toContainText('Salle de bain complète');
-  await page.reload(); await page.waitForTimeout(2500); await ouvrir(page); await expect(options(page).nth(0)).toContainText('Cuisine'); // gardés sur l'appareil
+  await page.reload(); await expect(page.locator('#hist')).toBeVisible({ timeout: 20_000 }); await page.waitForTimeout(2500); await ouvrir(page); await expect(options(page).nth(0)).toContainText('Cuisine'); // gardés sur l'appareil
   await page.keyboard.press('Enter'); await adresse(page).toBe('#plan/l1/r-cuisine');
   expect(await page.evaluate(() => localStorage.getItem('mareno.recents.local'))).not.toContain('Cuisine');
 });
