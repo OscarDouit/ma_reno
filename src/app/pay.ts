@@ -159,7 +159,7 @@ export function budgetBlocks() {
 // ------------------------------------------------------------------ actions
 const val = id => document.getElementById(id)?.value ?? '';
 /** past : déjà payé sans détail, gardé à part ; l'échéancier ne répartit que le reste. */
-function schedule(t, past = 0) {
+export function schedule(t, past = 0) {
   const tot = Math.round(((retained(t) ? +retained(t).m : +t.b) - past) * 100) / 100, du = past ? ' du reste' : ''; if (!(tot > 0)) return null;
   const st = pd(t.d), sig = ymd(Math.max(Date.now(), st - 14 * 864e5)), mid = ymd(st + (+t.w || 1) * 7 * 864e5 / 2), fin = ymd(end(t));
   const a = Math.round(tot * .3), b2 = Math.round(tot * .4);

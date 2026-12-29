@@ -7,7 +7,7 @@ import type { Json } from './types';
 
 /** Champs d'une tâche qui sont des montants. Tout nouveau champ de ce genre s'ajoute ici et dans tache_artisan (SQL). */
 export const MONTANTS = ['b', 's', 'pay', 'dv'] as const;
-const FICHE = ['env', 'marge', 'devis', 'aides', 'qty'];
+const FICHE = ['env', 'marge', 'devis', 'aides', 'qty', 'arts'];
 /** Collections que l'artisan ne lit pas telles quelles. */
 export const RESERVEES = ['tasks', 'meta'];
 

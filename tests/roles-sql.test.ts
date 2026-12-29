@@ -135,7 +135,7 @@ describe('Q42 : l\'artisan n\'écrit que son avancement et ses paiements', () =>
       const [r] = await b.sql('select public.tache_artisan($1::text::jsonb, $2) as d', [JSON.stringify(d), qui]);
       expect(r.d).toEqual(masquer('tasks', d, qui));
     }
-    const maison = { id: 'house', name: 'x', env: 1, marge: 2, devis: [1], aides: [1], qty: { a: 1 }, ranger: [] };
+    const maison = { id: 'house', name: 'x', env: 1, marge: 2, devis: [1], aides: [1], qty: { a: 1 }, arts: [{ id: 'x', n: 'Élec Exemple', tel: '1' }], ranger: [] };
     expect((await b.sql('select public.fiche_artisan($1::text::jsonb) as d', [JSON.stringify(maison)]))[0].d).toEqual(masquer('meta', maison, THIERRY));
     for (const depart of [ELEC, { ...ELEC, s: 700, pay: [] }, { ...ELEC, s: 700, pay: undefined }].map((d) => JSON.parse(JSON.stringify(d)))) {
       const vue = masquer('tasks', depart, THIERRY) as any;
