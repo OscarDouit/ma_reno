@@ -175,10 +175,12 @@ export function etat(t) {
 const ton = (t) => (t.st === 'done' ? 'ok' : lateDays(t) ? 'mal' : '');
 /** Une tâche dans une fiche : sans case à cocher. */
 export const ligneTache = (t, plus = '') => `<div role="listitem"><button class="pli2" data-pgo="ptask" data-id="${esc(t.id)}"><i class="pbar ${ton(t)}"></i><span><b>${esc(t.t || 'Tâche')}</b><small class="${lateDays(t) ? 'mal' : ''}">${etat(t)}</small>${plus ? `<small>${plus}</small>` : ''}</span></button></div>`;
+/** « C'est commencé » : à partir du jour prévu, pour qui peut changer l'avancement (audit passe 5, NT13). */
+const commencer = (t) => (t.st === 'todo' && groupe(t) === 'Ensuite' && t.d && pd(t.d) <= TODAY && !stRo() ? `<button class="b s pcomm" data-pcomm="${esc(t.id)}" aria-label="C'est commencé : ${esc(t.t || 'Tâche')}">C'est commencé</button>` : '');
 function ligne(t) {
   const fait = t.st === 'done';
   return `<div class="ptr" role="listitem"><button class="pchk" data-pchk="${esc(t.id)}" aria-pressed="${fait}" aria-label="${fait ? 'Rouvrir' : 'Marquer terminée'} : ${esc(t.t)}"${stRo()}><i>${fait ? COCHE : ''}</i></button>
-   <button class="ptb" data-pgo="ptask" data-id="${esc(t.id)}"><span><b>${esc(t.t || 'Tâche')}</b><small class="${lateDays(t) ? 'mal' : fait ? 'bon' : ''}">${fait && !gardees.has(t.id) && t.a ? esc(t.a) : etat(t)}</small></span><i class="pbar ${ton(t)}"></i></button></div>`;
+   <button class="ptb" data-pgo="ptask" data-id="${esc(t.id)}"><span><b>${esc(t.t || 'Tâche')}</b><small class="${lateDays(t) ? 'mal' : fait ? 'bon' : ''}">${fait && !gardees.has(t.id) && t.a ? esc(t.a) : etat(t)}</small></span><i class="pbar ${ton(t)}"></i></button>${commencer(t)}</div>`;
 }
 export const carte = (L) => `<div class="pcarte" role="list">${L.join('')}</div>`;
 
@@ -211,7 +213,7 @@ function vTravaux() {
 function vCalendrier() {
   const T = tasks().filter((t) => open(t) && t.d).sort(byStart), G = [];
   for (const t of T) { const m = fd(pd(t.d), { month: 'long', year: 'numeric' }); if (G.at(-1)?.m !== m) G.push({ m, L: [] }); G.at(-1).L.push(t); }
-  return tete('Calendrier', G.map((g) => `<h3>${g.m[0].toUpperCase() + g.m.slice(1)}</h3>${carte(g.L.map((t) => `<div role="listitem"><button class="pli2 pcal" data-pgo="ptask" data-id="${esc(t.id)}"><em>${new Date(pd(t.d)).getDate()}</em><i class="pbar ${ton(t)}"></i><span><b>${esc(t.t || 'Tâche')}</b><small class="${lateDays(t) ? 'mal' : ''}">${lateDays(t) ? etat(t) + ', ' : pl(+t.w || 1, 'semaine') + ', '}${aChoisir(t.a) ? 'à confier' : esc(t.a)}</small></span></button></div>`))}`).join('') || '<p class="lead">Rien de prévu pour l\'instant.</p>');
+  return tete('Calendrier', G.map((g) => `<h3>${g.m[0].toUpperCase() + g.m.slice(1)}</h3>${carte(g.L.map((t) => `<div role="listitem"><button class="pli2 pcal" data-pgo="ptask" data-id="${esc(t.id)}"><em>${new Date(pd(t.d)).getDate()}</em><i class="pbar ${ton(t)}"></i><span><b>${esc(t.t || 'Tâche')}</b><small class="${lateDays(t) ? 'mal' : ''}">${lateDays(t) ? etat(t) + ', ' : pl(+t.w || 1, 'semaine') + ', '}${aChoisir(t.a) ? 'à confier' : esc(t.a)}</small></span></button></div>`))}`).join('') || '<p class="lead">Rien de prévu pour l\'instant.</p>') + envoi("M'envoyer le calendrier par e-mail", '#planning', 'Calendrier');
 }
 
 const vignette = (p) => { const b = photosBloquees().has(p.id); return `<button class="ppic${b ? ' att' : ''}" data-ppic="${esc(p.id)}" aria-label="Ouvrir la photo du ${fd(pd(p.d || ymd(TODAY)))}${b ? ', pas encore envoyée' : ''}"><img alt="" data-blob="${esc(p.id)}"></button>`; };
@@ -237,7 +239,7 @@ function vTask(id) {
   ${photos(t, 'id', roT())}
   ${rs.length ? `<h3>Voir sur le plan${CALQUE[t.lot] ? `, ${CALQUE[t.lot][1]}` : ''}</h3><div class="rqps">${rs.map((r) => `<button type="button" class="rqp" data-ppiece="${esc(r.id)}" data-lot="${esc(t.lot || '')}" ${pointPiece(r)}</button>`).join('')}</div>` : ''}
   ${t.notes ? `<h3>Notes</h3><p class="pnotes">${esc(t.notes)}</p>` : ''}
-  ${lienTache(t)}`, n > 0);
+  ${lienTache(t)}${envoi("M'envoyer cette tâche par e-mail", '#planning/tache/' + encodeURIComponent(t.id), t.t || 'Tâche')}`, n > 0);
 }
 
 // ------------------------------------------------------------------ budget
@@ -272,7 +274,7 @@ function vBudget() {
   <div class="pcarte pbarre"><div aria-hidden="true"><i class="ok" style="width:${ts / sur * 100}%"></i><i style="width:${reste / sur * 100}%"></i></div><dl><div><dt><i class="ok"></i>Payé</dt><dd>${eur(ts)}</dd></div><div><dt><i></i>Reste à payer</dt><dd>${eur(reste)}</dd></div></dl></div>
   ${sec('En retard', L.filter(({ x }) => tard(x)), 'mal')}${sec('À venir', L.filter(({ x }) => !tard(x)))}
   ${L.length ? '' : '<p class="lead">Aucun paiement à venir.</p>'}
-  ${F.length ? `<button class="pvoir" data-pdepv aria-expanded="${depVues}">${depVues ? 'Cacher les dépenses payées' : F.length > 1 ? `Voir les ${F.length} dépenses payées` : 'Voir la dépense payée'}</button>${depVues ? faites(F) : ''}` : ''}`;
+  ${F.length ? `<button class="pvoir" data-pdepv aria-expanded="${depVues}">${depVues ? 'Cacher les dépenses payées' : F.length > 1 ? `Voir les ${F.length} dépenses payées` : 'Voir la dépense payée'}</button>${depVues ? faites(F) : ''}` : ''}${envoi("M'envoyer le budget par e-mail", '#budget', 'Budget')}`;
 }
 /** Paiement affiché par une fiche, s'il existe et si le rôle le voit. */
 export const paiement = (v) => { const t = C.tasks[v.id]; return t && voit(t) ? (t.pay || []).find((x) => x.id === v.m) : null; };
@@ -409,6 +411,8 @@ function loadThumbs() {
 const lien = (h) => location.origin + location.pathname + (mode?.kind === 'house' ? '?m=' + encodeURIComponent(mode.house) : '') + h;
 /** E-mail à soi-même, avec le lien de l'écran. */
 const courrier = (h, quoi) => esc(`mailto:${mode?.kind === 'house' ? encodeURIComponent(mode.email) : ''}?subject=${encodeURIComponent('Ma Réno · ' + quoi)}&body=${encodeURIComponent(fr('À ouvrir sur tablette ou ordinateur : ') + lien(h))}`);
+/** Sous un écran qui se modifie sur ordinateur ; rien en lecture seule, ni sans compte (la maison n'est pas ailleurs). */
+const envoi = (txt, h, quoi) => (mode?.kind === 'house' && !roT() ? `<a class="pvoir penv" href="${courrier(h, quoi)}">${txt}</a>` : '');
 function vBig(v) {
   const h = '#' + (v.id || ''), loc = mode?.kind !== 'house';
   return feuille('Ceci se prépare sur un grand écran', '', `<p class="lead">Dessiner le plan, la toiture ou les réseaux demande de la précision : ouvrez la maison sur une tablette ou un ordinateur.</p>
@@ -430,7 +434,7 @@ function reculerOuFermer() {
   recule = Date.now();
   if (!reculer()) { formulaireFini(); fermer(); }
 }
-const ACTIONS = '[data-pferme],[data-pgo],[data-pchk],[data-pst],[data-pact],[data-pfull],[data-pshare],[data-pexpt],[data-ppic],[data-pdraft],[data-pautre],[data-pout],[data-poup],[data-poux],[data-prr],[data-pret],[data-pphoto],[data-pfil],[data-pfinies],[data-pdepv],[data-ptout],[data-ppdel],[data-ppiece],[data-pdvok],[data-ppaid],[data-psolde],[data-go]';
+const ACTIONS = '[data-pferme],[data-pgo],[data-pchk],[data-pst],[data-pcomm],[data-pact],[data-pfull],[data-pshare],[data-pexpt],[data-ppic],[data-pdraft],[data-pautre],[data-pout],[data-poup],[data-poux],[data-prr],[data-pret],[data-pphoto],[data-pfil],[data-pfinies],[data-pdepv],[data-ptout],[data-ppdel],[data-ppiece],[data-pdvok],[data-ppaid],[data-psolde],[data-go]';
 function agir(b, e) {
   const d = b.dataset;
   if (d.pferme !== undefined) { if (b.closest('.pcard') || S.v.k === 'proom') { S.sel = null; go({ k: 'home' }); } else fermer(); return; }
@@ -446,6 +450,12 @@ function agir(b, e) {
     if (!gardees.has(t.id)) gardees.set(t.id, groupe(t));
     remember(t, st);
     commit(st === 'done' ? '« ' + t.t + ' » terminée' : '« ' + t.t + ' » rouverte', () => put('tasks', { ...t, st }));
+    return;
+  }
+  if (d.pcomm) {
+    const t = C.tasks[d.pcomm]; if (!t || stRo() || t.st !== 'todo') return;
+    if (!gardees.has(t.id)) gardees.set(t.id, groupe(t));
+    commit('« ' + t.t + ' » commencée', () => put('tasks', { ...t, st: 'doing' }));
     return;
   }
   if (d.pst) {

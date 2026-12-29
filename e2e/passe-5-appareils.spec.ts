@@ -28,16 +28,22 @@ async function courrier(page: Page, nom: string) {
 // ------------------------------------------------------------------ NT16
 test('NT16 : au téléphone, le lien envoyé mène à ce qu\'on faisait', async ({ base, browser }) => {
   const { page, errs } = await ouvrir(base, browser, 'proprietaire', '#planning/tache/t-elec');
-  // la tâche : son lien se copie, et s'ouvre aussi sur l'ordinateur
   await expect(page.locator('[data-lient]')).toBeVisible();
+  const e = await courrier(page, 'M\'envoyer cette tâche par e-mail');
+  expect(e.a).toBe(COMPTES.proprietaire.email); expect(e.sujet).toContain(ELEC.t);
+  expect(e.lien).toBe(`http://localhost:4173${base.url}#planning/tache/t-elec`);
+  await telephone.fermer(page); await telephone.travaux(page, 'planning');
+  expect((await courrier(page, 'M\'envoyer le calendrier par e-mail')).lien).toContain('#planning');
+  await telephone.onglet(page, 'budget');
+  expect((await courrier(page, 'M\'envoyer le budget par e-mail')).lien).toContain('#budget');
   // un écran réservé au grand écran : le lien y mène, et l'adresse tient au rechargement
   await page.goto('/icon.svg'); await page.goto(base.url + '#plan/toiture');
   await expect(telephone.fiche(page)).toHaveText('Ceci se prépare sur un grand écran');
   const c = await courrier(page, 'M\'envoyer le lien par e-mail');
   expect(c.a).toBe(COMPTES.proprietaire.email); expect(c.lien).toBe(`http://localhost:4173${base.url}#plan/toiture`);
   await adresse(page).toBe('#plan/toiture');
-  // l'adresse de la tâche, ouverte sur l'ordinateur
-  const o = await ouvrir(base, browser, 'proprietaire', '#planning/tache/t-elec', BUREAU);
+  // le lien de la tâche, ouvert sur l'ordinateur
+  const o = await ouvrir(base, browser, 'proprietaire', new URL(e.lien).hash, BUREAU);
   await expect(o.page.locator('#e-t')).toHaveValue(ELEC.t);
   expect([...errs, ...o.errs]).toEqual([]);
 });
@@ -45,6 +51,7 @@ test('NT16 : pas de fausse promesse à qui ne modifie pas le planning', async ({
   for (const compte of ['artisan', 'lecteur'] as Compte[]) {
     const { page } = await ouvrir(base, browser, compte, '#planning/tache/t-elec');
     await expect(page.locator('#sheet')).not.toContainText(/se (modifient|changent) sur tablette/);
+    await expect(page.getByRole('link', { name: /^M'envoyer/ })).toHaveCount(0);
   }
   const { page } = await ouvrir(base, browser, 'maitre_oeuvre', '#planning/tache/t-elec');
   await expect(page.locator('.banner')).toContainText('Les dates se changent sur tablette ou ordinateur.');

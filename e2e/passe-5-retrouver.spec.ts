@@ -233,17 +233,19 @@ test('NT10 : d\'une tâche au plan de sa pièce, et de la pièce à ses tâches'
 
 // ------------------------------------------------------------------ NT13
 for (const compte of ['proprietaire', 'maitre_oeuvre', 'artisan', 'lecteur'] as Compte[]) {
-  test(`NT13 : une tâche qui devait commencer se dit, et se commence depuis sa fiche (${compte})`, async ({ base, browser }) => {
+  test(`NT13 : une tâche qui devait commencer se dit, et se commence d'un appui (${compte})`, async ({ base, browser }) => {
     await tache(base, 't-elec', { ...ELEC, d: jour(-10) });
     const { page, errs } = await ouvrir(base, browser, compte);
     const l = page.locator('.ptr', { has: page.locator('[data-id=t-elec]') });
     await expect(l).toContainText('Devait commencer le');
     await l.locator('.ptb').tap();
     if (compte === 'lecteur') { await expect(page.locator('[data-pst=doing]')).toBeDisabled(); return; }
-    await page.locator('[data-pst=doing]').tap();
+    await expect(page.locator('.pfeu')).toBeVisible(); await tel.fermer(page);
+    await l.getByRole('button', { name: /^C'est commencé/ }).tap();
+    await expect(page.locator('[data-pcomm]')).toHaveCount(0);
     await expect.poll(async () => (await base.doc('tasks', 't-elec'))!.st).toBe('doing');
-    await tel.fermer(page);
-    await expect(l).toContainText('Jusqu\'au');
+    await expect(l).toContainText('Jusqu\'au'); // la ligne garde sa place jusqu'au changement d'écran
+    await tel.travaux(page, 'planning'); await tel.travaux(page);
     await expect(page.locator('h3:has-text("En cours") + .pcarte .ptr')).toHaveCount(1);
     expect((await base.doc('tasks', 't-elec'))!.b).toBe(5000);
     expect(errs).toEqual([]);
