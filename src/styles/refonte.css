@@ -28,7 +28,7 @@ header nav button svg{flex:none}
 body.phone header{display:flex;gap:4px}body.phone .htg{flex:1}body.phone .hpart{display:none}
 body.phone header .brand{display:flex}body.phone .bcr{display:none}
 body.phone header .homeb.ret .hbm{display:none}body.phone header .homeb.ret .hbf{display:block}
-body.phone :is(.haide,.hcher){width:48px;min-width:48px;height:48px;margin:0}
+body.phone :is(.haide,.hcher){width:48px;min-width:48px;height:48px;margin:0}body.phone .hmenu :focus-visible,body.phone header button:focus-visible{z-index:2}
 body.bas header{min-height:45px;gap:6px}body.bas :is(.haide,.hcher,.hpart,.homeb,.brand){height:40px;min-height:40px}
 
 /* menu « Partager ou imprimer » : trois groupes */

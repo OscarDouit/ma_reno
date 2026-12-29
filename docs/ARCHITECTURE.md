@@ -77,6 +77,9 @@ public/               icônes de l'application
 | `nav` | Navigation, événements, raccourcis |
 | `onglets` | Trois onglets de l'ordinateur (Maison, Travaux, Budget) et leurs vues ; `choixVue` dessine le choix en haut de l'écran, `vueDe` retrouve la dernière vue ouverte. Les adresses ne changent pas |
 | `bienvenue` | Page « Comment ça marche », à l'arrivée puis par le « ? » (chargée au premier besoin) |
+| `phone`, `tel`, `tel-fiches`, `tel-maison` | Téléphone : `phone` au démarrage (onglets du bas, choix de l'écran), le reste chargé à part. `tel` : écrans Travaux et Budget, bouton +, fiches qui montent du bas ; `tel-fiches` : artisans, autorisations, pièce, formulaires ; `tel-maison` : barre Plan / 3D et niveaux |
+| `retour` | Geste retour du téléphone : une entrée d'historique par vue, × ferme toutes les fiches ouvertes |
+| `recherche`, `recherche-moteur` | Recherche (Ctrl+K, loupe) : `recherche-moteur` classe les pièces, tâches, artisans, dépenses, écrans et actions, `recherche` affiche la fenêtre et exécute l'action choisie |
 | `plafond` | Hauteur sous plafond et toiture pour les quantités et la 3D, sans charger les façades (`elev`) au démarrage |
 | `boot` | Démarrage |
 
