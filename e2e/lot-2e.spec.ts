@@ -1,6 +1,6 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, COMPTES, type Compte } from './base-simulee';
-import { contraste, erreurs, exemple, vers } from './outils';
+import { contraste, erreurs, exemple, ouvrirTache, vers } from './outils';
 
 // Lot 2E des correctifs de la passe 4 : lots enchaînés (Q20), état et retard écrits (Q26),
 // boutons qui disent sur quoi ils agissent (Q27), « Noter une dépense » sur ordinateur (Q62).
@@ -22,7 +22,7 @@ const doubles = (L: string[]) => L.filter((n, i) => L.indexOf(n) !== i);
 
 test('Q20 : les lots reportés du métré se suivent dans l\'ordre du chantier, et le message le dit', async ({ base, browser }) => {
   const page = await ouvrir(base, browser, 'proprietaire');
-  await page.click('[data-goqty]');
+  await page.click('[data-t4menu]'); await page.click('[data-goqty]');
   await page.click('[data-qbud]');
   await expect(page.locator('#tmsg')).toContainText('dans l\'ordre du chantier');
   await expect(page.locator('#tmsg')).toContainText('Vérifiez les dates');
@@ -53,13 +53,12 @@ test('Q26 : la frise écrit l\'état et le retard sur chaque ligne', async ({ ba
   await base.ecrire('proprietaire', 'tasks', 't-elec', { ...(await tache(base, 't-elec')), st: 'doing', d: jour(-30), w: 2 });
   await base.ecrire('proprietaire', 'tasks', 't-peint', { ...(await tache(base, 't-peint')), d: jour(30) });
   const page = await ouvrir(base, browser, 'lecteur', 'planning');
-  const ligne = (id: string) => page.locator(`.gtr[data-task=${id}] .gst`);
-  await expect(ligne('t-elec')).toHaveText('En cours · en retard de 16 jours');
-  await expect(ligne('t-peint')).toHaveText('À faire');
-  await expect(ligne('t-demol')).toHaveText('Terminée');
-  await expect(ligne('t-elec')).toBeVisible();
+  const ligne = (id: string) => page.locator(`.gtr[data-task=${id}] .gtl em`);
+  await expect(ligne('t-elec')).toHaveText(/^, En cours · en retard de 16 jours, du /);
+  await expect(ligne('t-peint')).toHaveText(/^, À faire, du /);
+  await expect(ligne('t-demol')).toHaveText(/^, Terminée, du /);
   // le retard se voit aussi sans la couleur
-  expect(await page.locator('.gtr[data-task=t-elec] .gb').evaluate((e) => getComputedStyle(e, '::after').content)).toBe('"!"');
+  await expect(page.locator('.gtr[data-task=t-elec] .gtk')).toContainText('+ 16 j'); await expect(page.locator('.gtr[data-task=t-demol] .gtk')).toContainText('Terminée');
   expect(await page.evaluate(contraste)).toEqual([]);
 });
 
@@ -68,22 +67,22 @@ test('Q27 : aucun nom de bouton en double dans Budget, Maison et la fiche d\'une
   await page.setViewportSize(ECRAN.viewport);
   await exemple(page);
   await vers(page, 'budget');
-  await page.locator('.pay [data-tpaytog]').first().waitFor();
+  await page.locator('.t4y [data-tpaytog]').first().waitFor(); await page.click('[data-t4tous]');
   let L = await noms(page);
-  expect(L.filter((n) => n.startsWith('Marquer comme payé : ')).length).toBeGreaterThan(3);
-  expect(L).not.toContain('Marquer comme payé');
+  expect(L.filter((n) => n.startsWith('Noter comme payé : ')).length).toBeGreaterThan(3);
+  expect(L).not.toContain('Noter comme payé');
   expect(doubles(L)).toEqual([]);
   await vers(page, 'maison');
   await page.locator('#sc .rooms [data-room]').first().waitFor();
   expect(doubles(await noms(page))).toEqual([]);
   // les états des tâches ont quitté la 3D pour « Chantier » (audit passe 5, NO8)
   await vers(page, 'chantier');
-  await page.locator('[data-cyc]').first().waitFor();
+  await page.locator('button.t4e').first().waitFor();
   L = await noms(page);
-  expect(L.filter((n) => /: (en cours|à faire)\. Changer l'état$/.test(n)).length).toBeGreaterThan(1);
+  expect(L.filter((n) => /^État : /.test(n)).length).toBeGreaterThan(1);
   expect(doubles(L)).toEqual([]);
   await vers(page, 'planning');
-  await page.click('.gtr[data-task="t-ex7"]');
+  await ouvrirTache(page, 't-ex7');
   await page.locator('[data-tpaydel]').first().waitFor();
   expect(doubles(await noms(page))).toEqual([]);
   expect(errs).toEqual([]);
@@ -150,7 +149,7 @@ test('Q62 : l\'artisan note une dépense et un paiement, la base les accepte', a
   await expect(page.locator('#hundo')).toBeDisabled();
   // depuis la fiche : dépense, puis paiement prévu coché
   await vers(page, 'planning');
-  await page.click('.gtr[data-task=t-elec]');
+  await ouvrirTache(page, 't-elec');
   await expect(page.locator('[data-tpaytog="t-elec|p-acompte"]')).toBeDisabled();
   await page.click('[data-depnew]');
   await page.fill('#dep-m', '12,5');
@@ -166,8 +165,8 @@ test('Q62 : l\'artisan note une dépense et un paiement, la base les accepte', a
 test('Q62 : le lecteur ne note rien', async ({ base, browser }) => {
   const page = await ouvrir(base, browser, 'lecteur');
   await expect(page.locator('[data-depnew]')).toHaveCount(0);
-  await expect(page.locator('.pay [data-tpaytog]').first()).toBeDisabled();
-  await page.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('.pay [data-tpaytog]')!; b.disabled = false; b.click(); });
+  await expect(page.locator('.t4y [data-tpaytog]').first()).toBeDisabled();
+  await page.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('.t4y [data-tpaytog]')!; b.disabled = false; b.click(); });
   await page.waitForTimeout(800);
   expect((await tache(base, 't-elec')).s).toBe(1500);
 });

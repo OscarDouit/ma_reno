@@ -3,6 +3,7 @@
      #plan · #plan/<niveau> · #plan/<niveau>/<pièce ou élément> · #plan/<niveau>/electricite · #plan/toiture, pdf, situation, fiche
      #maison · #maison/<niveau>/<pièce> · #maison/visite
      #planning · #planning/toutes (artisan : pas seulement les siennes) · #planning/tache/<tâche> · #planning/poses · #planning/poses/etapes
+     #artisans · #artisans/<artisan> (un identifiant, jamais son nom)
      #budget · #budget/quantites · #dossier · #dossier/<étape>
      #chantier · #chantier/reprise · #depenses · #depenses/nouvelle · #depenses/<tâche>/<paiement> · #plus · #lexique
    Des identifiants, jamais un nom ni un montant. Les liens d'e-mail (#access_token=…) ne sont pas des adresses d'écran.
@@ -18,11 +19,14 @@ export type Place = { mode: 'plan' | '3d'; sec: string; v: Vue; lvl?: string; vi
 /** Vues d'un élément du plan ou de la maison : elles allument Plan ou Maison 3D, pas la section d'origine. */
 const ELEMENTS = new Set(['home', 'room', 'wall', 'open', 'dev', 'circ', 'item', 'annot', 'multi', 'side', 'calque', 'mat', 'tab', 'net3', 'elev', 'roof', 'fac']);
 /** Onglets qui sont des pages entières : leur vue porte le nom de l'onglet. */
-export const PAGES_ENTIERES = ['chantier', 'planning', 'budget', 'dossier'];
+export const PAGES_ENTIERES = ['chantier', 'artisans', 'planning', 'budget', 'dossier'];
 /** Onglet allumé sur ordinateur. */
 export function section(v: Vue = App.v): string {
   if (v.k === 'board') return 'planning';
   if (v.k === 'qty') return 'budget';
+  if (v.k === 'artisan') return 'artisans';
+  // sur ordinateur, la fiche d'une tâche s'ouvre à côté d'une page des Travaux ou du Budget
+  if (v.k === 'task' && !App.phone) return v.from && v.from.k !== 'dossier' && PAGES_ENTIERES.includes(v.from.k) ? v.from.k : 'chantier';
   if (PAGES_ENTIERES.includes(v.k)) return v.k;
   return ELEMENTS.has(v.k) || !App.sec ? (App.mode === 'plan' ? 'plan' : 'maison') : App.sec;
 }
@@ -46,7 +50,7 @@ const DE_VUE: Record<string, string[]> = {
   planning: ['planning'], ptasks: ['planning'], board: ['planning', 'poses'], wfcfg: ['planning', 'poses', 'etapes'],
   budget: ['budget'], pbud: ['budget'], qty: ['budget', 'quantites'], gloss: ['lexique'],
   fiche: ['plan', 'fiche'], print: ['plan', 'pdf'], site: ['plan', 'situation'],
-  chantier: ['chantier'], pou: ['chantier'], pphoto: ['chantier'], prep: ['chantier', 'reprise'], pdep: ['depenses'], pplus: ['plus'],
+  chantier: ['chantier'], artisans: ['artisans'], pou: ['chantier'], pphoto: ['chantier'], prep: ['chantier', 'reprise'], pdep: ['depenses'], pplus: ['plus'],
 };
 /** Adresse de l'écran affiché. `etape` : étape du Dossier en cours de lecture. */
 export function adresse(etape = 0): string {
@@ -54,6 +58,7 @@ export function adresse(etape = 0): string {
   if (App.walk) return versAdresse('maison', 'visite');
   if (enToit()) return versAdresse('plan', 'toiture');
   if (v.k === 'task' || v.k === 'ptask') return versAdresse('planning', 'tache', v.id);
+  if (v.k === 'artisan') return versAdresse('artisans', v.id);
   if (v.k === 'pexp') return versAdresse('depenses', 'nouvelle', v.id);
   if (v.k === 'ppay') return versAdresse('depenses', v.id, v.m);
   if (v.k === 'pbig' && v.id) return '#' + v.id; // l'écran demandé, à ouvrir sur un plus grand
@@ -70,7 +75,7 @@ export function adresse(etape = 0): string {
 }
 
 // ------------------------------------------------------------------ lire
-const PREMIERS = ['plan', 'maison', 'planning', 'budget', 'dossier', 'chantier', 'taches', 'depenses', 'plus', 'lexique'];
+const PREMIERS = ['plan', 'maison', 'planning', 'budget', 'dossier', 'chantier', 'artisans', 'taches', 'depenses', 'plus', 'lexique'];
 /** Morceaux d'une adresse d'écran, ou null si ce n'en est pas une. */
 export function morceaux(hash: string): string[] | null {
   const h = hash.replace(/^#\/?/, '');
@@ -113,6 +118,8 @@ export function lire(s: string[], tel: boolean = !!App.phone): Place {
     if (a === 'poses') return page('planning', b === 'etapes' ? { k: 'wfcfg', from: { k: 'board' } } : { k: 'board' }, { k: 'pbig', id: s.join('/') });
     return page('planning', { k: 'planning' }, { k: 'ptasks', ...(a === 'toutes' ? { m: a } : {}) });
   }
+  // un artisan qui ouvre ce lien n'a que ses propres tâches à voir
+  if (o === 'artisans') return App.art ? lire(['chantier'], tel) : page('artisans', a ? { k: 'artisan', id: a } : { k: 'artisans' }, { k: 'ptasks' });
   if (o === 'budget') return page('budget', a === 'quantites' ? { k: 'qty', from: { k: 'budget' } } : { k: 'budget' }, { k: 'pbud' });
   if (o === 'depenses' && a && b && a !== 'nouvelle') { // sur ordinateur, une dépense se lit dans la fiche de sa tâche
     const la = (Data.tasks[a]?.pay || []).some((x: any) => x.id === b);

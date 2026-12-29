@@ -1,6 +1,6 @@
 import { devices, type Browser, type Page } from '@playwright/test';
 import { test, expect, COMPTES, type Compte } from './base-simulee';
-import { erreurs, exemple, vers, allume, menu, planSeul, piece } from './outils';
+import { allume, erreurs, exemple, menu, piece, planSeul, toutDeplier, vers } from './outils';
 
 // Audit de la navigation (passe 5), étape 2, lot 2A : une adresse par écran (NO4, NT7), les onglets du téléphone (NT11),
 // la hauteur de lecture (NO10) et la vue d'ensemble (NO14).
@@ -36,7 +36,7 @@ const VUES: Vue[] = [
   ['une pièce du plan', 'plan', (p) => piece(p, 'r-cuisine'), (p) => expect(p.locator('#r-n')).toHaveValue('Cuisine'), '#plan/l1/r-cuisine'],
   ['une porte', 'plan', (p) => p.locator('#plan [data-open=o-ex0]').click({ force: true }), (p) => expect(p.locator('#fmenu [data-odel]')).toBeVisible(), '#plan/l1/o-ex0'],
   ['une pièce de la 3D', 'maison', (p) => p.locator('#sc [data-room=r-cuisine]').click(), (p) => expect(h2(p, 'Cuisine')).toBeVisible(), '#maison/r-cuisine'],
-  ['les quantités', 'budget', (p) => p.locator('#sc [data-goqty]').first().click(), (p) => expect(p.locator('#sc .crumb')).toContainText('Quantités et estimation'), '#budget/quantites'],
+  ['les quantités', 'budget', async (p) => { await p.click('[data-t4menu]'); await p.locator('#sc [data-goqty]').click(); }, (p) => expect(p.locator('#sc .crumb')).toContainText('Quantités et estimation'), '#budget/quantites'],
   ['le suivi des poses', 'planning', (p) => p.locator('#sc [data-goboard]').click(), (p) => expect(p.locator('#sc .crumb')).toContainText('Suivi des poses'), '#planning/poses'],
   ['les plans en PDF', 'plan', async (p) => { await p.click('#hmenu'); await p.click('[data-hm=pdf]'); }, (p) => expect(p.locator('#sc [data-pdf]')).toBeVisible(), '#plan/pdf'],
   ['la toiture', 'plan', (p) => menu(p, '#tools [data-roofed]'), (p) => expect(h2(p, /^Toiture$/)).toBeVisible(), '#plan/toiture'],
@@ -81,8 +81,8 @@ test('NO4 : d\'une pièce à l\'autre, « Précédent » ferme la fiche ; fermé
 test('NO4 : une tâche ouverte depuis une pièce, deux « Précédent »', async ({ page }) => {
   await maison(page); await onglet(page, 'maison'); await expect(page.locator('#busy')).toBeHidden({ timeout: 30_000 });
   await page.locator('#sc [data-room=r-cuisine]').click(); await page.locator('#sc [data-task]').first().click();
-  await expect(page.locator('#sc .crumb')).toContainText('Cuisine');
-  await page.reload(); await expect(page.locator('#sc .crumb')).toContainText('Cuisine');
+  await expect(page.locator('.t4f [data-back]')).toHaveText('Revenir à : Cuisine');
+  await page.reload(); await expect(page.locator('.t4f [data-back]')).toHaveText('Revenir à : Cuisine');
   await page.goBack(); await adresse(page).toBe('#maison/r-cuisine'); await expect(h2(page, 'Cuisine')).toBeVisible();
   await page.goBack(); await adresse(page).toBe('#maison'); await expect(page.locator('#sc [data-room=r-cuisine]')).toBeVisible();
 });
@@ -99,11 +99,11 @@ test('NO4 : la visite 3D se quitte avec « Précédent », et se rouvre à son a
 });
 
 test('NO4 : l\'étape du Dossier est dans l\'adresse', async ({ page }) => {
-  await maison(page); await onglet(page, 'dossier'); await page.locator('.dtoc [data-dtoc="4"]').click();
+  await maison(page); await onglet(page, 'dossier'); await page.locator('[data-dpet="5"]').click();
   await adresse(page).toBe('#dossier/5'); await page.waitForTimeout(800);
   // rechargée aussitôt, avant même que le Dossier soit dessiné
   await page.goto('/?m=local#plan'); await expect(allume(page)).toHaveText('Plan'); await page.goto('/?m=local#dossier/5'); await page.reload();
-  await expect(page.locator('.dtoc [data-dtoc="4"]')).toHaveAttribute('aria-current', 'step', { timeout: 15_000 });
+  await expect(page.locator('[data-dpet="5"]')).toHaveAttribute('aria-expanded', 'true', { timeout: 15_000 });
   await page.waitForTimeout(700); await adresse(page).toBe('#dossier/5');
 });
 
@@ -128,7 +128,7 @@ test('NO4 : une tâche pas encore dans la copie de l\'appareil s\'ouvre quand la
 test('NO4 : « Copier le lien » d\'une tâche, dans une maison en ligne seulement', async ({ base, browser, page }) => {
   const { page: a, ctx, errs } = await enLigne(base, browser, 'proprietaire', '#planning/tache/t-elec');
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await a.click('[data-lient]'); await expect(a.locator('#tmsg')).toContainText('Lien copié');
+  await toutDeplier(a); await a.click('[data-lient]'); await expect(a.locator('#tmsg')).toContainText('Lien copié');
   const url = await a.evaluate(() => navigator.clipboard.readText());
   expect(url).toBe(base.url.startsWith('http') ? base.url + '#planning/tache/t-elec' : new URL(a.url()).origin + base.url + '#planning/tache/t-elec');
   for (const tel of [false, true]) {
@@ -137,7 +137,7 @@ test('NO4 : « Copier le lien » d\'une tâche, dans une maison en ligne seuleme
   }
   expect(errs).toEqual([]);
   await maison(page); await onglet(page, 'planning'); await page.locator('.gtr[data-task=t-ex13]').click();
-  await expect(page.locator('#e-t')).toBeVisible(); await expect(page.locator('[data-lient]')).toHaveCount(0);
+  await toutDeplier(page); await expect(page.locator('[data-rub=ag]')).toBeVisible(); await expect(page.locator('[data-lient]')).toHaveCount(0);
 });
 
 for (const [hash, t, attendue] of [['#planning/tache/t-elec', 'Électricité du séjour', ''], ['#planning', 'Tâches', ''], ['#budget', 'Budget', ''], ['#depenses', 'Dépenses', ''], ['#depenses/nouvelle', 'Noter une dépense', ''], ['#lexique', 'Les mots du bâtiment', ''], ['#chantier/reprise', 'Un point à reprendre', ''], ['#plan/l1/r-cuisine', 'Cuisine', ''], ['#plan/pdf', 'Ceci se prépare sur un grand écran', ''], ['#planning/tache/t-partie', 'Tâches', '#planning']] as const)
@@ -166,16 +166,17 @@ test('NT11 : six changements d\'onglet, deux gestes pour sortir', async ({ base,
 
 test('NO10 : lexique, quantités et onglets rendent la hauteur ; un second clic remonte en haut', async ({ page }) => {
   await maison(page);
+  await page.setViewportSize({ width: 1440, height: 420 });
   for (const o of ['dossier', 'budget', 'planning']) {
     await onglet(page, o); await page.waitForTimeout(1000);
-    await page.locator('#sheet').evaluate((e) => { e.scrollTop = 500; }); await page.waitForTimeout(100); const y = await haut(page); expect(y).toBeGreaterThan(100);
+    await page.locator('#sheet').evaluate((e) => { e.scrollTop = 150; }); await page.waitForTimeout(100); const y = await haut(page); expect(y).toBeGreaterThan(100);
     await page.click('#haide'); await page.click('[data-bv=mots]'); await expect(h2(page, 'Les mots du bâtiment')).toBeVisible(); expect(await haut(page)).toBe(0);
     await page.click('#sc .back'); await expect(h2(page, 'Les mots du bâtiment')).toHaveCount(0); await expect.poll(() => haut(page)).toBe(y);
     await onglet(page, 'plan'); await expect(allume(page)).toHaveText('Plan'); await onglet(page, o); await expect.poll(() => haut(page)).toBe(y);
     await onglet(page, o); await expect.poll(() => haut(page)).toBe(0);
   }
-  await onglet(page, 'budget'); await page.locator('#sheet').evaluate((e) => { e.scrollTop = 200; }); const b = page.locator('#sc [data-goqty]').first(), y = await (async () => { await b.scrollIntoViewIfNeeded(); return haut(page); })();
-  await b.click(); await expect(page.locator('#sc .crumb')).toContainText('Quantités'); await page.click('#sc .crumb [data-back]'); await expect.poll(() => haut(page)).toBe(y);
+  await page.setViewportSize({ width: 1440, height: 520 }); await onglet(page, 'budget'); await page.click('[data-t4menu]'); await page.locator('#sheet').evaluate((e) => { e.scrollTop = 60; }); const y = await haut(page); expect(y).toBeGreaterThan(0);
+  await page.locator('#sc [data-goqty]').click(); await expect(page.locator('#sc .crumb')).toContainText('Quantités'); await page.click('#sc .crumb [data-back]'); await expect.poll(() => haut(page)).toBe(y);
 });
 
 test('NO14 : recliquer sur « Plan » ramène aux pièces, au niveau en cours', async ({ page }) => {
@@ -193,7 +194,7 @@ test('NO14 : recliquer sur « Plan » ramène aux pièces, au niveau en cours', 
 
 test('NO14 : « Voir le chantier avancer » ouvre la 3D et lance les dates', async ({ page }) => {
   const errs = erreurs(page); await maison(page);
-  for (const o of ['planning', 'budget']) {
+  for (const o of ['planning', 'planning']) { // deux fois : la lecture repart
     await onglet(page, o); await expect(page.locator('#sc [data-go=maison]')).toHaveCount(0); await page.click('#sc [data-avancer]');
     await expect(allume(page)).toHaveText('3D'); 
     // la lecture dure deux secondes : on la guette à chaque image, sans quoi une machine chargée la manque

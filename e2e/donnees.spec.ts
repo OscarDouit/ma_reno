@@ -59,8 +59,8 @@ test('Nouvelle tâche abandonnée sans saisie : elle ne reste pas', async ({ pag
   const n = () => page.evaluate(() => document.querySelectorAll('[data-task]').length);
   const avant = await n();
   await page.locator('[data-new]').first().click();
-  await expect(page.locator('#e-t')).toBeVisible();
-  await vers(page, 'planning');
+  await page.fill('#t4-t', 'Abandonnée'); await page.keyboard.press('Escape');
+  await expect(page.locator('.t4f')).toHaveCount(0);
   await page.waitForTimeout(600);
   expect(await n()).toBe(avant);
 });

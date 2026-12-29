@@ -32,15 +32,19 @@ export function depForm() {
   if (!T.length) return `<section class="wcard depc" aria-label="Noter une dépense"><p class="note">Une dépense se rattache à une tâche. ${S.ro ? 'Le propriétaire ne vous en a pas encore confié.' : 'Créez d\'abord la tâche concernée.'}</p>${S.ro ? '' : '<button class="b p s" data-new>Nouvelle tâche</button>'}</section>`;
   if (fixed) D.t = S.v.id; else if (!C.tasks[D.t]) D.t = T[0].id;
   const grp = (st, n) => { const L = T.filter((t) => (t.st || 'todo') === st); return L.length ? `<optgroup label="${n}">${L.map((t) => `<option value="${esc(t.id)}"${t.id === D.t ? ' selected' : ''}>${esc(t.t || 'Tâche')}</option>`).join('')}</optgroup>` : ''; };
-  return `<section class="${fixed ? 'depc in' : 'wcard depc'}" aria-labelledby="dep-h"><h3 id="dep-h">Nouvelle dépense</h3><form data-depform novalidate>
-   <div class="depg${fixed ? ' one' : ''}"><label>Montant payé (€)<input class="f" id="dep-m" inputmode="decimal" autocomplete="off" placeholder="Ex. : 48,90" value="${esc(D.m)}"></label>
+  // dans la fiche à droite, le titre et la croix sont ceux de la fiche
+  const seul = S.art && !fixed;
+  return `<section class="${seul ? 'wcard depc' : 'depc in'}" aria-label="Nouvelle dépense">${seul ? '<h3>Nouvelle dépense</h3>' : ''}<form data-depform novalidate>
+   <div class="depg${seul ? '' : ' one'}"><label>Montant payé (€)<input class="f" id="dep-m" inputmode="decimal" autocomplete="off" placeholder="Ex. : 48,90" value="${esc(D.m)}"></label>
    ${fixed ? '' : `<label>Tâche<select class="f" id="dep-t" aria-label="Tâche">${grp('doing', 'En cours')}${grp('todo', 'À faire')}${grp('done', 'Terminées')}</select></label>`}
    <label>Note (facultatif)<input class="f" id="dep-n" maxlength="80" autocomplete="off" placeholder="Ex. : raccords, magasin de bricolage" value="${esc(D.n)}"></label>
    ${S.ro || !CAP.assets ? '' : `<label>Ticket ou facture (facultatif)<input class="f" id="dep-f" type="file" accept="image/*,application/pdf"><small id="dep-fn">${D.f ? '✓ ' + esc(D.f.name) : ''}</small></label>`}</div>
    <div class="depm" role="alert">${msgHtml()}</div>
-   <div class="depa"><button type="submit" class="b p s"${D.busy ? ' disabled' : ''}>Enregistrer la dépense</button><button type="button" class="b s" data-depx>Fermer</button></div>
+   <div class="depa"><button type="submit" class="b p s"${D.busy ? ' disabled' : ''}>Enregistrer la dépense</button>${seul ? '<button type="button" class="b s" data-depx>Fermer</button>' : ''}</div>
    <p class="note">Notée payée aujourd'hui, dans les paiements de la tâche et le budget.${S.art ? ' Ensuite, seul le propriétaire peut la corriger.' : ''}</p></form></section>`;
 }
+/** Ferme la saisie sans redessiner. Vrai si elle était ouverte. */
+export const fermerDepense = () => { const o = D.at === here(); if (o) { reset(); V.typing = null; } return o; };
 const say = () => { const e = document.querySelector('.depm'); if (e) e.innerHTML = msgHtml(); };
 /** Ferme le formulaire et rend le focus au bouton qui l'ouvre. */
 function close() {
