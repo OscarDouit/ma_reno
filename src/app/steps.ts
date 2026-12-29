@@ -16,7 +16,7 @@ export function steps() {
     { t: 'Tracer une première pièce', d: 'Le séjour, par exemple', ok: rs.length >= 1, a: 'data-picktool="draw"' },
     { t: 'Ajouter les pièces voisines', d: ov ? 'Deux pièces se chevauchent : touchez-en une pour la corriger' : 'Elles se collent au mur commun', ok: rs.length >= 2 && !ov, a: 'data-picktool="draw"' },
     { t: 'Poser portes et fenêtres', d: 'Puis touchez un mur', ok: Object.keys(C.openings).length > 0, a: 'data-picktool="door"' },
-    { t: 'Voir la maison en 3D', d: 'Et la visiter à hauteur d\'yeux', ok: !!f.d3, a: 'data-go="maison"' },
+    { t: 'Dessiner ce qui va changer', d: 'Dans « Après travaux » : votre maison d\'aujourd\'hui ne bouge pas', ok: !!f.ap, a: 'data-gpas="ap"' },
     { t: 'Noter une première tâche', d: 'Calendrier et budget se remplissent', ok: Object.keys(C.tasks).length > 0, a: 'data-first' },
   ];
 }
@@ -56,5 +56,6 @@ document.addEventListener('click', async (e) => {
   // l'outil n'existe que sur le plan, hors toiture et hors réseaux
   const [nav, { setLayer }, { exitRoof }] = await Promise.all([import('./nav'), import('./calque'), import('./roofui')]);
   exitRoof(); setLayer('archi'); nav.go('plan');
+  if (b.dataset.gpas === 'ap') { document.querySelector('[data-phase=projet]')?.click(); return; }
   document.querySelector(`#tools [data-tool="${b.dataset.gpas}"]`)?.click();
 });

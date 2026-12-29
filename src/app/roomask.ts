@@ -94,6 +94,8 @@ function done(type, n) {
   closeAsk();
   if (!r) return;
   commit('', () => put('rooms', { ...r, type, n: n || sameName(type) }));
+  // à créer après travaux : ses travaux viennent tout de suite
+  if (r.ph === 'neuf' && !S.phone && S.v.k === 'room') { S.tool = 'select'; renderAll(); import('./menu-plan').then((m) => m.partie('travaux')); toast('Pièce à créer. Notez maintenant ses travaux.', false); return; }
   const L = steps(), k = L.filter((x) => x.ok).length, next = L.find((x) => !x.ok);
   const lv = roomsOf(r.lvl).filter((x) => x.type !== 'exterieur');
   if (lv.length === 3) { const a = lv.reduce((s, x) => s + area(x), 0); toast(`Votre ${(C.levels[r.lvl]?.n || 'niveau').toLowerCase()} fait ${m2(a)}. ${Object.keys(C.openings).length ? 'Voyez-le en volume avec le bouton « 3D », en haut.' : 'Ajoutez portes et fenêtres : outil Porte ou Fenêtre, puis touchez un mur.'}`, false); return; }
@@ -133,7 +135,7 @@ function place(p, r) {
   p.style.top = Math.round(Math.max(st.top + 8, Math.min(y, innerHeight - H - 8))) + 'px';
 }
 addEventListener('resize', closeAsk);
-document.addEventListener('pointerdown', (e) => { if (cur && !e.target.closest('#rqpop')) closeAsk(); }, true);
+document.addEventListener('pointerdown', (e) => { if (cur && !e.target.closest('#rqpop,[data-phase]')) closeAsk(); }, true);
 
 // « Que prévoyez-vous dans cette pièce ? » : une réponse règle statut et état actuel ensemble.
 document.addEventListener('click', (e) => {

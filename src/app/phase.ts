@@ -5,6 +5,7 @@
    On dessine l'existant en mode Existant ; en mode Projet, ce qu'on ajoute est « à créer » et supprimer un élément existant le marque « à supprimer ». */
 import { C, S, rpts } from './state';
 import { del, put } from './save';
+import { V } from './vars';
 
 export const PH_O = { garde: 'Conservée', reprise: 'À reprendre', remplace: 'À remplacer', demol: 'À supprimer', neuf: 'À créer' };
 export const PH_W = { garde: 'Conservé', demol: 'À démolir', neuf: 'À construire' };
@@ -38,8 +39,8 @@ export function setPhase(p) { S.phase = p; try { localStorage.setItem(LS, p) } c
 export const inState = (ph, mode = phase()) => mode === 'existant' ? ph !== 'neuf' : ph !== 'demol';
 /** Statut donné à ce qu'on dessine maintenant. */
 export const newPh = () => phase() === 'projet' ? 'neuf' : 'garde';
-/** Supprimer : en projet, un élément existant n'est pas effacé mais marqué « à supprimer ». */
-export const keepAsDemol = x => phase() === 'projet' && phOf(x) !== 'neuf';
+/** Supprimer : en projet, un élément existant n'est pas effacé mais marqué « à supprimer » (`ne` : né après travaux, il n'y a rien à démolir). */
+export const keepAsDemol = x => phase() === 'projet' && phOf(x) !== 'neuf' && !x.ne;
 /** Éléments masqués dans le mode courant, dessinés en surimpression en projet. */
 export const demolOps = lid => Object.values(C.openings || {}).filter(o => o.lvl === lid && opPh(o) === 'demol');
 export const demolWalls = lid => Object.values(C.walls || {}).filter(w => w.lvl === lid && wPh(w) === 'demol');
@@ -66,12 +67,13 @@ export function phaseSvg(lid, u, band) {
   }
   // poutres et poteaux : à poser en bleu, à déposer en jaune
   for (const it of Object.values(C.items || {})) {
-    if (it.lvl !== lid || !isStr(it)) continue; const ph = sPh(it); if (ph !== 'neuf' && ph !== 'demol') continue;
+    if (it.lvl !== lid) continue; const ph = isStr(it) ? sPh(it) : it.ph; if (ph !== 'neuf' && ph !== 'demol') continue;
     const col = ph === 'neuf' ? COL_NEUF : COL_DEMOL, sel = S.v.k === 'item' && S.v.id === it.id;
-    if (it.kind === 'poteau') { const r = (+it.c || .2) / 2 + 3 * u; o += ph === 'neuf' ? `<rect x="${it.x - r}" y="${it.y - r}" width="${2 * r}" height="${2 * r}" fill="none" stroke="${col}" stroke-width="${2 * u}" pointer-events="none"/>` : `<g data-item="${it.id}" style="cursor:pointer"><rect x="${it.x - r}" y="${it.y - r}" width="${2 * r}" height="${2 * r}" fill="${col}" fill-opacity=".85" stroke="${sel ? 'var(--acc)' : '#16171b'}" stroke-width="${(sel ? 3 : 1) * u}" stroke-dasharray="${sel ? '' : `${4 * u} ${3 * u}`}"/></g>` }
+    if (!isStr(it)) { const v = (+it.rot || 0) % 180, L = Math.max(.5, +it.l || 3), F = Math.max(.4, +it.w || .9), w = v ? F : L, h = v ? L : F; o += `<g${ph === 'neuf' ? ' pointer-events="none"' : ` data-item="${it.id}" style="cursor:pointer"`}><rect x="${it.x - w / 2}" y="${it.y - h / 2}" width="${w}" height="${h}" fill="${ph === 'neuf' ? 'none' : col}" fill-opacity=".5" stroke="${sel ? 'var(--acc)' : col}" stroke-width="${2 * u}"/></g>` }
+    else if (it.kind === 'poteau') { const r = (+it.c || .2) / 2 + 3 * u; o += ph === 'neuf' ? `<rect x="${it.x - r}" y="${it.y - r}" width="${2 * r}" height="${2 * r}" fill="none" stroke="${col}" stroke-width="${2 * u}" pointer-events="none"/>` : `<g data-item="${it.id}" style="cursor:pointer"><rect x="${it.x - r}" y="${it.y - r}" width="${2 * r}" height="${2 * r}" fill="${col}" fill-opacity=".85" stroke="${sel ? 'var(--acc)' : '#16171b'}" stroke-width="${(sel ? 3 : 1) * u}" stroke-dasharray="${sel ? '' : `${4 * u} ${3 * u}`}"/></g>` }
     else { const L = `x1="${it.a[0]}" y1="${it.a[1]}" x2="${it.b[0]}" y2="${it.b[1]}"`; o += ph === 'neuf' ? `<line ${L} stroke="${col}" stroke-opacity=".35" stroke-width="${14 * u}" pointer-events="none"/>` : `<g data-item="${it.id}" style="cursor:pointer"><line ${L} stroke="transparent" stroke-width="${16 * u}"/><line ${L} stroke="${sel ? 'var(--acc)' : col}" stroke-opacity=".9" stroke-width="${8 * u}"/><line ${L} stroke="#16171b" stroke-width="${1.2 * u}" stroke-dasharray="${6 * u} ${4 * u}"/></g>` }
   }
-  return o;
+  return o + (V.etiquettes?.(lid, u, band) || '');
 }
 
 /** Couleur de fond de chaque statut. */
@@ -142,9 +144,12 @@ export function init() {
   });
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-phase]'); if (!b) return; const p = b.dataset.phase; if (p === phase()) return;
-    setPhase(p); S.selO = null; S.selW = null; S.multi = null;
-    if (['open', 'wall', 'multi', 'annot', 'side'].includes(S.v.k)) S.v = { k: 'home' };
-    import('./save').then(m => m.toast(p === 'projet' ? 'Vous dessinez la maison après travaux : vos ajouts s\'affichent en bleu, vos suppressions en jaune.' : 'Vous dessinez la maison telle qu\'elle est aujourd\'hui.', false));
+    if (document.getElementById('rqpop')) { import('./save').then(m => m.toast('Choisissez d\'abord le nom de la pièce.', false)); return }
+    setPhase(p); S.multi = null; S.tool = 'select';
+    // ce qui est choisi le reste s'il se voit aussi de l'autre côté : après travaux, un élément à démolir se voit en jaune
+    const c = { room: 'rooms', open: 'openings', wall: 'walls', item: 'items' }[S.v.k], x = c && C[c][S.v.id];
+    if (x ? p === 'existant' && (x.ne || (c === 'items' && !isStr(x) ? x.ph : c === 'rooms' ? x.ph : phOf(x)) === 'neuf') : S.v.k !== 'home') { S.sel = S.selO = S.selW = null; S.v = { k: 'home' } }
+    import('./save').then(m => p === 'projet' && !V.vuAp ? (V.vuAp = 1, m.toast('Ce que vous dessinez ici ne change pas l\'avant travaux.', false)) : m.hideToast());
     import('./panels').then(m => m.renderAll());
   });
 }

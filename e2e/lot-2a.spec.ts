@@ -246,7 +246,7 @@ test.describe('Q11 : « Annuler » dit vrai', () => {
     await plan(page);
     const n = await pieces(page);
     await choisir(page, 'Terrasse');
-    await page.keyboard.press('Delete');
+    await page.keyboard.press('Delete'); await page.click('[data-avq=faux]');
     await expect(msg(page)).toHaveText('Pièce supprimée');
     await choisir(page, 'Cuisine');
     const avant = await place(page, 'Cuisine');
@@ -273,7 +273,7 @@ test.describe('Q11 : « Annuler » dit vrai', () => {
   test('un message ne survit pas à une action sans message', async ({ page }) => {
     await plan(page);
     await choisir(page, 'Terrasse');
-    await page.keyboard.press('Delete');
+    await page.keyboard.press('Delete'); await page.click('[data-avq=faux]');
     await expect(msg(page)).toHaveText('Pièce supprimée');
     await page.keyboard.press('a');
     await page.locator('#dimpop [name=w]').fill('200'); await page.locator('#dimpop [name=d]').fill('200');
@@ -388,7 +388,7 @@ test.describe('Q55 : la vue ne saute plus', () => {
     await expect(page.locator('#three canvas')).toBeVisible();
     await page.waitForTimeout(1500);
     // souris hors des boutons : leur couleur au survol (Q56) ne compte pas dans la comparaison
-    const image = async () => { await page.mouse.move(1, 1); await page.waitForTimeout(200); return page.locator('#three').screenshot(); };
+    const image = async () => { await page.mouse.move(1, 1); await page.evaluate(() => (document.activeElement as HTMLElement)?.blur()); await page.waitForTimeout(200); return page.locator('#three').screenshot(); };
     /** Nombre de pixels nettement différents entre deux images. */
     const ecart = (x: Buffer, y: Buffer) => page.evaluate(async (L) => {
       const [p, q] = await Promise.all(L.map(async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d')!; g.drawImage(i, 0, 0); return g.getImageData(0, 0, c.width, c.height).data; }));
@@ -396,15 +396,15 @@ test.describe('Q55 : la vue ne saute plus', () => {
       return n;
     }, [x.toString('base64'), y.toString('base64')]);
     const reunie = await image();
-    await page.click('#tools [data-ex]'); await page.waitForTimeout(1500);
+    await menu(page, '#tools [data-ex]'); await page.keyboard.press('Escape'); await page.waitForTimeout(1500);
     const a = await image(); await page.waitForTimeout(400);
     expect((await image()).equals(a)).toBe(true); // au repos
     expect(await ecart(reunie, a)).toBeGreaterThan(5000);
     // retour, puis la même vue sans animation : l'arrivée est la même, ombres comprises
-    await page.click('#tools [data-ex]'); await page.waitForTimeout(1500);
+    await menu(page, '#tools [data-ex]'); await page.keyboard.press('Escape'); await page.waitForTimeout(1500);
     expect(await ecart(await image(), reunie)).toBeLessThan(50);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.click('#tools [data-ex]'); await page.waitForTimeout(1500);
+    await menu(page, '#tools [data-ex]'); await page.keyboard.press('Escape'); await page.waitForTimeout(1500);
     expect(await ecart(await image(), a)).toBeLessThan(50);
     expect(errs).toEqual([]);
   });

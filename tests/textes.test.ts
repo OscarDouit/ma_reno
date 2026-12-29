@@ -35,12 +35,12 @@ const TOUT = [...SRC.flatMap(chaines), { ou: 'index.html', t: fs.readFileSync('i
 
 /** mot interdit → ce qu'il faut écrire ; sauf : textes où le mot est juste. */
 const BANNIS: { re: RegExp; dire: string; sauf?: RegExp }[] = [
-  { re: /\bmodes? (Projet|Existant)|Existant \/ Projet|état existant/i, dire: '« Aujourd\'hui » ou « Après travaux »', sauf: /^état existant$/i /* mots attendus par la mairie sur les planches */ },
+  { re: /\bmodes? (Projet|Existant)|Existant \/ Projet|état existant/i, dire: '« Avant travaux » ou « Après travaux »', sauf: /^état existant$/i /* mots attendus par la mairie sur les planches */ },
   { re: /workflow/i, dire: '« suivi des poses »' },
   { re: /\bmigration\b|ADMIN_EMAILS|\bbase de données\b/i, dire: 'ce que la personne perd et ce qu\'elle peut faire' },
   { re: /\bmétrés?\b/i, dire: '« quantités »' },
   { re: /\bmaquette\b|\bvue 3D\b/i, dire: '« Maison 3D »' },
-  { re: /\b(re)?cliqu(ez|er)\b/i, dire: '« touchez »' },
+  { re: /\b(re)?cliqu(ez|er)\b/i, dire: '« touchez »', sauf: /^Cliquez pour voir$/ /* texte validé par Oscar pour les deux images de la maison */ },
   { re: /\bpans? de toit\b/i, dire: '« toit » (un pan est un versant)' },
   { re: /\bappareils? (électriques?|sanitaires?)\b/i, dire: '« équipement »' },
   { re: /dossier d'(autorisation|urbanisme)/i, dire: '« dossier de mairie »' },

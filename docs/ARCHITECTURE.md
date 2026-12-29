@@ -22,7 +22,7 @@ public/               icônes de l'application
 | Module | Rôle |
 |---|---|
 | `ref` | Référentiels : types de pièces, états, lots, étiquettes |
-| `state` | État de l'application (`S`), données (`C`), utilitaires de formatage |
+| `state` | État de l'application (`S`), données (`C`), utilitaires de formatage. Un élément a deux faces, avant et après travaux : la valeur d'avant est la base, `ap` garde seulement ce qui change après (`brut` = le document enregistré, `vue` = l'élément lu selon la phase affichée, `ranger` = où va un changement). Un changement fait avant suit dans l'après, jamais l'inverse. `ne` : pièce née d'un partage après travaux ; `nul` : pièce réunie à une autre après travaux |
 | `save` | Enregistrement, annulation, abonnement aux données |
 | `derive` | Valeurs calculées : avancement des pièces, couleurs |
 | `plan` | Éditeur de plan : grille, aimantation, zoom, navigation clavier |
@@ -79,6 +79,7 @@ public/               icônes de l'application
 | `nav` | Navigation, événements, raccourcis |
 | `onglets` | Trois onglets de l'ordinateur (Maison, Travaux, Budget) et leurs vues ; `choixVue` dessine le choix en haut de l'écran, `vueDe` retrouve la dernière vue ouverte. Les adresses ne changent pas |
 | `menu-plan` | Fiche de droite du plan (`#fmenu`, dans `#sheet`), chargée au premier besoin : un en-tête, puis deux parties, « Dessin » (ses réglages) et « Travaux » (ce que rend `panels`, dans `#sc`). `#sheet[data-cote]` vaut `dessin`, `travaux` ou `deux` ; `partie()` change de partie ; les réglages rares sont sous « Plus de réglages » (`plus`). `menu.colonne()` pose la classe `colonne` sur `#app` quand la fiche flotte sur le quadrillage : sa place est toujours réservée, le plan ne bouge pas quand on choisit. Rien de choisi : la colonne disparaît ; ce qu'elle montrait est dans la fiche de la maison (clic sur son nom), « Murs et hauteurs » (menu des niveaux) et « Autres » |
+| `avant-apres` | Avant et après travaux, chargé par `menu` : les deux images de la maison (`deuxMaisons()` rend le HTML, `monter()` les pose sur le plan et la 3D), les noms « À créer » et « À démolir » sur le plan, la fiche d'un élément à démolir, la question posée quand on supprime une pièce d'avant travaux. `V.apres` complète chaque `commit` fait en après : ouverture, mur, poutre ou escalier changé = l'ancien à démolir et le nouveau à créer |
 | `bienvenue` | Page « Comment ça marche », à l'arrivée puis par le « ? » (chargée au premier besoin) |
 | `phone`, `tel`, `tel-fiches`, `tel-maison` | Téléphone : `phone` au démarrage (onglets du bas, choix de l'écran), le reste chargé à part. `tel` : écrans Travaux et Budget, bouton +, fiches qui montent du bas ; `tel-fiches` : artisans, autorisations, pièce, formulaires ; `tel-maison` : barre Plan / 3D et niveaux |
 | `retour` | Geste retour du téléphone : une entrée d'historique par vue, × ferme toutes les fiches ouvertes |

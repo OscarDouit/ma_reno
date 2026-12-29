@@ -114,11 +114,11 @@ export async function etapeDossier(page: Page, k: string) {
 }
 
 /* ---- le plan : niveaux, calques et outils moins courants sont dans des menus ; la fiche de droite a deux parties ---- */
-/** Clique un choix des barres du plan, en ouvrant d'abord le menu où il est rangé (niveaux, « Pièces » ou « Autres »). */
+/** Clique un choix des barres du plan, en ouvrant d'abord le menu où il est rangé (niveaux, « Pièces », « Autres », ou « Vue » en 3D). */
 export async function menu(page: Page, q: string) {
   const c = page.locator(q).first();
   if (!(await c.isVisible())) {
-    const m = /data-(lvl|addlvl|roofed|nivset|v3)/.test(q) ? '[data-lvlmenu]' : /data-(layer|show)/.test(q) ? '[data-disp]' : '[data-tmenu=plus]';
+    const m = /data-(lvl|addlvl|roofed|nivset|v3)/.test(q) ? '[data-lvlmenu]' : /data-(layer|show)/.test(q) ? '[data-disp]' : /data-(ex|det|col|roof|n3|pnt)\b/.test(q) ? '[data-tmenu=vue3]' : '[data-tmenu=plus]';
     await page.locator(`#tools ${m}`).click();
   }
   await c.click();

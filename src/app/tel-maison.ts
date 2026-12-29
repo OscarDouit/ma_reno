@@ -50,9 +50,11 @@ export function maison() {
     const liste = (q, X) => (ouvert === q ? `<div class="pmli ${q}" role="group" aria-label="${q === 'niv' ? 'Niveau' : 'Ce que l\'on voit'}">${X.map(([id, n, on, coche]) => `<button data-pm${q}="${esc(id)}"${on === undefined ? '' : ` aria-pressed="${!!on}"`}>${esc(n)}${coche && on ? '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m3 8.5 3.500 3.500L13 4.500"/></svg>' : ''}</button>`).join('')}</div>` : '');
     haut.innerHTML = `<div class="pmseg" role="group" aria-label="Vue de la maison">${[['plan', 'Plan', 'piece'], ['3d', '3D', 'cube']].map(([m, n, i]) => `<button data-pmvue="${m}" aria-pressed="${S.mode === m}"><span>${trait(i, 20)}</span>${n}</button>`).join('')}</div>
     ${tac ? `<div class="pmdeux"><button data-pmo="niv" aria-expanded="${ouvert === 'niv'}" aria-label="Niveau : ${esc(nom)}"><span>${trait('niveaux', 17)}</span><b>${esc(nom)}</b>${CHEVRON}</button><button data-pmo="vue" aria-expanded="${ouvert === 'vue'}" aria-label="Voir : ${vu}"><span>${trait(icone(), 17)}</span><b>${vu}</b>${CHEVRON}</button></div>${liste('niv', L)}${liste('vue', W)}` : ''}`;
-    bas.innerHTML = legende();
+    // un seul dessin par changement : les images restent en place, le bouton touché aussi
+    const h = legende() + (S.mode === 'plan' || S.mode === '3d' ? V.deuxTel?.() || '' : ''), q = bas.contains(document.activeElement) && document.activeElement.dataset.phase;
+    if (bas.vu !== h || !bas.firstChild) { bas.innerHTML = h; bas.vu = h; if (q) bas.querySelector(`[data-phase=${q}]`)?.focus({ preventScroll: true }); }
     // place prise par ces commandes : le plan se cadre entre elles (plan.ts)
-    V.pmh = [(tac ? haut.querySelector('.pmdeux').offsetTop + 48 : 52) + haut.offsetTop + 8, bas.offsetHeight + 24];
+    V.pmh = [(tac ? haut.querySelector('.pmdeux').offsetTop + 48 : 52) + haut.offsetTop + 8, bas.offsetWidth < innerWidth / 2 ? 20 : bas.offsetHeight + 24];
   }
   if (avant !== JSON.stringify(V.pmh) && S.mode === 'plan') requestAnimationFrame(() => import('./plan').then((p) => p.drawPlan()));
 }
@@ -81,6 +83,7 @@ function choisir(q, k) {
   }
   toolsUI(); build3(k !== 'trav'); maison();
 }
+V.maison = maison;
 export function initMaison() {
   S.color = 'type'; // la maison d'abord ; « Où sont les travaux » s'allume dans la liste
   const h = document.createElement('div'), b = document.createElement('div');

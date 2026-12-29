@@ -77,7 +77,7 @@ for (const [width, height] of TAILLES) {
     await vers(page, 'maison');
     await page.waitForTimeout(1500);
     await voir('3D');
-    await page.click('#tools [data-n3=e]');
+    await menu(page, '#tools [data-n3=e]'); for (const c of await page.evaluate(couverts, '.tmvue button')) faute.push(`menu Vue · ${c}`); await page.keyboard.press('Escape');
     await page.waitForTimeout(500);
     await voir('3D, électricité');
     expect(faute).toEqual([]);

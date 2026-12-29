@@ -87,7 +87,7 @@ export function delMulti() {
   S.multi = null; S.v = { k: 'home' };
   commit(n > 1 ? `${n} éléments supprimés` : 'Élément supprimé', () => {
     for (const id of M.openings) { const o = C.openings[id]; if (o && keepAsDemol(o)) put('openings', { ...o, ph: 'demol' }); else del('openings', id) }
-    for (const id of M.items) { const it = C.items[id]; if (it && isStr(it) && keepAsDemol(it)) put('items', { ...it, ph: 'demol' }); else del('items', id) }
+    for (const id of M.items) { const it = C.items[id]; if (it && keepAsDemol(it)) put('items', { ...it, ph: 'demol' }); else del('items', id) }
     if (O) oteDe(O); else for (const id of M.walls) { const w = C.walls[id]; if (w && keepAsDemol(w)) put('walls', { ...w, ph: 'demol' }); else del('walls', id) }
     // pièces : comme une suppression simple, murs qui les entouraient compris ; la façade reste où elle est
     const gonePts = roomPts(M.rooms.filter(id => C.rooms[id] && !keepAsDemol(C.rooms[id])));

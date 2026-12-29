@@ -9,6 +9,7 @@ import { corps, moveSide, wallsOf } from './walls';
 import { freezeShell, pruneShell, roomPts } from './shell';
 import { shellOf, bridges, netDims, netPts, neuve, nuSuit, wallModel } from './thick';
 import { newCond } from './suppose';
+import { V } from './vars';
 import { vides } from './vides';
 import { without } from './forme';
 
@@ -27,7 +28,7 @@ export function mergeRooms(aid, bid) {
     put('rooms', n);
     for (const t of Object.values(C.tasks)) if ((t.rooms || []).includes(b.id)) put('tasks', { ...t, rooms: [...new Set(t.rooms.map(x => x === b.id ? a.id : x))] });
     for (const o of between) if (!onWall(o, n)) del('openings', o.id);
-    del('rooms', b.id);
+    keepAsDemol(b) ? put('rooms', { ...b, nul: a.id }) : del('rooms', b.id); // après travaux : la pièce reste dans l'avant
   });
 }
 
@@ -48,7 +49,7 @@ export function autoRooms(lid) {
     if (parts.length < 2 || parts.some(P => polyArea(P) < .8) || !parts.some(onWall)) continue;
     parts.sort((p, q) => polyArea(q) - polyArea(p));
     put('rooms', nuSuit([r], { ...r, ...fromPoly(parts[0]) }));
-    for (const P of parts.slice(1)) { put('rooms', nuSuit([r], { id: uid('r'), lvl: lid, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', cond: r.cond || 'renover', ...(r.sup ? { sup: 1 } : {}), ...(r.rk ? { rk: r.rk } : {}), notes: '', floor: '', ph: r.ph, ...fromPoly(P) })); made++ }
+    for (const P of parts.slice(1)) { put('rooms', nuSuit([r], { id: uid('r'), lvl: lid, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', cond: r.cond || 'renover', ...(r.sup ? { sup: 1 } : {}), ...(r.rk ? { rk: r.rk } : {}), notes: '', floor: '', ph: r.ph, ...(keepAsDemol(r) || r.ne ? { ne: 1 } : {}), ...fromPoly(P) })); made++ }
   }
   // espace fermé par les murs dessinés, avec leur épaisseur, même si leurs lignes ne se touchent pas
   for (let i = 0; i < 20; i++) {
@@ -132,8 +133,8 @@ function holdDims(was) {
   }
 }
 /** Supprime une pièce et les murs tracés qui l'entouraient (ceux partagés avec une voisine restent, raccourcis s'il le faut). */
-export function delRoom(id) {
-  const r = C.rooms[id]; if (!r) return;
+export function delRoom(id, sur = false) {
+  const r = C.rooms[id]; if (!r || !sur && V.demander?.(r)) return;
   const { gone, cut } = wallCuts(r), n = gone.filter(g => !cut.some(c => c.id === g.id)).length;
   S.sel = null; S.v = { k: 'home' };
   if (keepAsDemol(r)) { commit('Pièce à démolir (en jaune)', () => put('rooms', { ...r, ph: 'demol' })); return }
