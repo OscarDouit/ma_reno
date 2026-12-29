@@ -34,7 +34,7 @@ function devis(t) {
     const perime = v.v && v.v < auj() && !v.ok, e = v.ok ? 'Accepté' : pris ? 'Écarté' : 'Accepter';
     const haut = `<b>${esc(v.a || 'Artisan')}</b><small>${eur(v.m)}${L.length > 1 && +v.m === bas && !pris ? ', le moins cher' : ''}${perime ? '. <em class="tard">Il n\'est plus valable</em>' : ''}</small>`;
     const corps = `${files(t, 'dv', v, 'Joindre le devis')}<div class="t4ch"><label>Reçu le<input class="f" type="date" data-t4dv="${esc(v.id)}|d" value="${esc(v.d || '')}"${S.ro ? ' disabled' : ''}></label><label>Valable jusqu'au<input class="f" type="date" data-t4dv="${esc(v.id)}|v" value="${esc(v.v || '')}"${S.ro ? ' disabled' : ''}></label></div>
-     ${S.ro ? '' : `${v.ok ? `<button class="lnk" data-tdvok="${esc(v.id)}">Revenir sur cet accord</button>` : pris ? `<button class="lnk" data-t4acc="${esc(v.id)}">Accepter celui-ci à la place</button>` : ''}<button class="lnk tard" data-tdvdel="${esc(v.id)}" aria-label="Supprimer le devis : ${esc(v.a || 'Artisan')}, ${eur(v.m)}">Supprimer ce devis</button>`}`;
+     ${S.ro ? '' : `${v.ok ? `<button class="lnk" data-tdvok="${esc(v.id)}">Revenir sur cet accord</button>` : pris ? `<button class="lnk" data-t4acc="${esc(v.id)}" aria-label="Accepter à la place le devis de ${esc(v.a || 'Artisan')}, ${eur(v.m)}">Accepter celui-ci à la place</button>` : ''}<button class="lnk tard" data-tdvdel="${esc(v.id)}" aria-label="Supprimer le devis : ${esc(v.a || 'Artisan')}, ${eur(v.m)}">Supprimer ce devis</button>`}`;
     return `<div class="t4x2">${detail('dv' + v.id, haut, corps)}${v.ok || pris || S.ro ? `<span class="t4s2${v.ok ? '' : ' non'}">${S.ro && !v.ok && !pris ? 'Reçu' : e}</span>` : `<button class="t4s2 acc" data-t4acc="${esc(v.id)}" aria-label="Accepter le devis de ${esc(v.a || 'Artisan')}, ${eur(v.m)}">Accepter</button>`}</div>`;
   };
   return `<section class="t4z" aria-label="Devis"><h3>Devis</h3>${L.map(lig).join('')}${L.length ? '' : '<p class="note">Aucun devis reçu.</p>'}${S.ro ? '' : `<button class="b t4w" data-t4new="devis">${PLUS}Ajouter un devis</button>`}</section>`;
@@ -58,8 +58,8 @@ function paiements(t) {
 function pieces(t) {
   const R = (t.rooms || []).map((id) => C.rooms[id]).filter(Boolean), par = levels().map((l) => ({ l, rs: roomsOf(l.id) })).filter((x) => x.rs.length);
   const val = !R.length ? 'Toute la maison' : R.length > 2 ? pl(R.length, 'pièce') : R.map((r) => esc(r.n)).join(', ');
-  return rub('tp', 'piece', 'Pièces', val, `${R.length ? `<div class="t4l">${R.map((r) => `<button type="button" data-surplan="${esc(r.id)}">Voir ${esc(r.n)} sur le plan</button>`).join('')}</div>` : ''}
-   ${roT() ? '' : par.length ? `<p class="note">Où se passe cette tâche ? Sans choix, elle concerne toute la maison.</p>${par.map(({ l, rs }) => `<p class="t4lv">${esc(l.n)}</p><div class="rt">${rs.map((r) => `<button data-rt="${esc(r.id)}" aria-pressed="${(t.rooms || []).includes(r.id)}" aria-label="${esc(r.n)}, ${esc(l.n)}">${esc(r.n)}</button>`).join('')}</div>`).join('')}` : '<p class="note">Tracez des pièces sur le plan pour les rattacher.</p>'}`);
+  return rub('tp', 'piece', 'Pièces', val, `${roT() ? '' : par.length ? `<p class="note">Où se passe cette tâche ? Sans choix, elle concerne toute la maison.</p>${par.map(({ l, rs }) => `<p class="t4lv">${esc(l.n)}</p><div class="rt">${rs.map((r) => `<button data-rt="${esc(r.id)}" aria-pressed="${(t.rooms || []).includes(r.id)}" aria-label="${esc(r.n)}, ${esc(l.n)}">${esc(r.n)}</button>`).join('')}</div>`).join('')}` : '<p class="note">Tracez des pièces sur le plan pour les rattacher.</p>'}
+   ${R.length ? `<div class="t4l t4vp">${R.map((r) => `<button type="button" data-surplan="${esc(r.id)}">Voir ${esc(r.n)} sur le plan</button>`).join('')}</div>` : ''}`);
 }
 export function ficheTache(t) {
   const lim = roT(), r = lateDays(t), f = S.v.from, duPlan = f && ['room', 'home', 'open', 'wall', 'item', 'board'].includes(f.k) && (f.k !== 'room' || C.rooms[f.id]) && f.k !== 'home';

@@ -230,6 +230,6 @@ test('NT20 : les nouvelles se voient aussi sur l\'ordinateur', async ({ base, br
   await page.locator('.nouvl').click();
   await expect(page.locator('#e-t')).toHaveValue(PEINT.t);
   await page.goBack();
-  await expect(page.locator('#sc .chant')).toBeVisible(); await expect(page.locator('.nouv')).toHaveCount(0);
+  await expect(page.locator('#sc .t4')).toBeVisible(); await expect(page.locator('.nouv')).toHaveCount(0);
   expect(errs).toEqual([]);
 });

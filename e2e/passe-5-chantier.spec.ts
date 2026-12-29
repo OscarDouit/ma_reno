@@ -6,7 +6,7 @@ import { contraste, erreurs, vers, versSansViser, allume } from './outils';
 
 const onglet = vers;
 const adresse = (page: Page) => expect.poll(() => decodeURIComponent(new URL(page.url()).hash));
-const page1 = (page: Page) => page.locator('#sc .chant');
+const page1 = (page: Page) => page.locator('#sc .t4');
 
 async function maison(page: Page, hash = '#chantier') {
   await page.goto('/?m=local&debug'); await page.locator('.how').waitFor();
@@ -24,35 +24,33 @@ async function enLigne(base: any, browser: Browser, compte: Compte, hash = '') {
 test('NO8 : « Travaux » s\'ouvre sur les tâches, même vide, et revient à la vue quittée', async ({ page }) => {
   await page.goto('/?m=local'); await page.locator('.how').waitFor(); await expect(page.locator('header nav [aria-current=true]')).toHaveText('Maison');
   await page.click('header nav [data-onglet=travaux]'); await expect(allume(page)).toHaveText('Tâches');
-  await onglet(page, 'planning'); await page.click('#sc .wph [data-new]'); await expect(page.locator('#e-t')).toBeFocused();
-  await page.keyboard.type('Peindre'); await page.keyboard.press('Enter');
+  await onglet(page, 'planning'); await page.click('#sc .t4b [data-new]'); await expect(page.locator('#t4-t')).toBeFocused();
+  await page.keyboard.type('Peindre'); await page.keyboard.press('Enter'); await expect(page.locator('.gtr')).toHaveCount(1);
   await onglet(page, 'plan'); await page.click('header nav [data-onglet=travaux]'); await expect(allume(page)).toHaveText('Calendrier');
   await onglet(page, 'chantier'); await expect(page1(page)).toContainText('Peindre'); await adresse(page).toBe('#chantier');
 });
 
-test('NO8 : retards, semaine et paiements ; chaque ligne mène à son objet, et le retour garde la place', async ({ page }) => {
+test('NO8 : tâches rangées par urgence ; chaque ligne mène à son objet, et le retour garde la place', async ({ page }) => {
   const errs = erreurs(page); await maison(page);
   await expect(allume(page)).toHaveText('Tâches'); await expect(page).toHaveTitle(/^Tâches · /);
-  await expect(page1(page).locator('.kpi').nth(0)).toContainText(/4\ssur 16/);
-  const L = page1(page).locator('.wcard').first();
-  await expect(L.locator('h3')).toHaveText(['En retard', 'À faire cette semaine', 'Ensuite'], { timeout: 3000 });
-  await expect(page1(page).locator('.chpay')).toHaveCount(5);
+  await expect(page1(page).locator('.t4s')).toContainText(/^4 terminées sur 16\. Fin prévue le /);
+  await expect(page1(page).locator('.t4g h3').first()).toHaveText('En retard');
   await page.locator('#sheet').evaluate((e) => { e.scrollTop = 90; });
-  await L.locator('[data-task=t-ex7]').click();
+  await page1(page).locator('[data-task=t-ex7]').click();
   await expect(page.locator('#e-t')).toHaveValue('Pompe à chaleur et radiateurs'); await expect(allume(page)).toHaveText('Tâches');
-  await expect(page.locator('#sc .crumb [data-back]')).toHaveText('Tâches');
-  await page.click('#sc .crumb [data-back]'); await expect(page1(page)).toBeVisible(); expect(await page.locator('#sheet').evaluate((e) => e.scrollTop)).toBe(90);
+  await expect(page1(page)).toBeVisible(); // la liste reste à côté de la fiche
+  await page.click('[data-t4x]'); await expect(page.locator('.t4f')).toHaveCount(0); expect(await page.locator('#sheet').evaluate((e) => e.scrollTop)).toBe(90);
   await page.keyboard.press('Escape'); await expect(page1(page)).toBeVisible(); // onglet : Échap n'en sort pas
-  await page1(page).locator('.chpay').first().click(); await expect(page.locator('#e-t')).toHaveValue('Électricité RDC (mise aux normes)');
-  await page.waitForTimeout(300); await page.goBack(); await expect(page1(page)).toBeVisible();
-  await page1(page).locator('[data-go=budget]').click(); await expect(allume(page)).toHaveText('Budget');
-  await page.waitForTimeout(300); await page.reload(); await page.goBack(); await expect(page1(page)).toBeVisible();
+  // les paiements sont dans Budget, chacun mène à sa tâche
+  await onglet(page, 'budget'); await page1(page).locator('.t4y .t4o').first().click(); await expect(page.locator('#e-t')).toHaveValue('Électricité RDC (mise aux normes)');
+  await page.waitForTimeout(300); await page.goBack(); await expect(page.locator('.t4f')).toHaveCount(0); await expect(allume(page)).toHaveText('Budget');
+  await page.waitForTimeout(300); await page.reload(); await expect(page1(page).locator('.t4y').first()).toBeVisible(); await page.goBack(); await expect(allume(page)).toHaveText('Tâches');
   expect(errs).toEqual([]);
 });
 
 test('NO8 : la dernière pièce ouverte se reprend en un clic', async ({ page }) => {
   await maison(page, '#plan'); await page.click('#sc [data-room=r-cuisine]'); await expect(page.locator('#r-n')).toHaveValue('Cuisine');
-  await onglet(page, 'chantier'); const r = page1(page).locator('.chrep'); await expect(r).toContainText('Reprendre : Cuisine');
+  await onglet(page, 'chantier'); const r = page1(page).locator('[data-reprendre]'); await expect(r).toContainText('Reprendre : Cuisine');
   await page.waitForTimeout(300); await page.reload(); await expect(r).toContainText('Reprendre : Cuisine');
   await r.click(); await expect(page.locator('#r-n')).toHaveValue('Cuisine'); await adresse(page).toBe('#plan/l1/r-cuisine');
 });
@@ -78,8 +76,8 @@ test('NO8 : « Continuer » reprend l\'écran quitté, puis « Chantier » aprè
   await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('mareno.place.local')!); p.q -= 5 * 864e5; localStorage.setItem('mareno.place.local', JSON.stringify(p)); });
   await page.goto('/'); await expect(page.locator('.hgo [data-open]').first()).toHaveText('Continuer · Tâches');
   await page.locator('.hgo [data-open]').first().click(); await expect(page1(page)).toBeVisible();
-  await expect(page1(page).locator('.chrep')).toContainText('Reprendre : Autorisations');
-  await page1(page).locator('.chrep').click(); await expect(allume(page)).toHaveText('Autorisations');
+  await expect(page1(page).locator('[data-reprendre]')).toContainText('Reprendre : Autorisations');
+  await page1(page).locator('[data-reprendre]').click(); await expect(allume(page)).toHaveText('Autorisations');
 });
 
 test('NO8 : la 3D garde ses pièces et mène au chantier', async ({ page }) => {
@@ -92,8 +90,8 @@ test('NO8 : chaque rôle voit ce à quoi il a droit', async ({ base, browser }) 
   for (const compte of ['proprietaire', 'artisan', 'lecteur', 'maitre_oeuvre'] as Compte[]) {
     const { page, errs } = await enLigne(base, browser, compte); await expect(page1(page)).toBeVisible();
     await expect(page1(page).locator('[data-new]')).toHaveCount(['proprietaire', 'maitre_oeuvre'].includes(compte) ? 1 : 0);
-    await expect(page1(page).locator('.kpi').nth(2)).toContainText(compte === 'artisan' ? 'Vos montants' : 'Payé à ce jour');
-    if (compte === 'artisan') { await expect(page1(page)).toContainText(/sur 5\s000/); await expect(page1(page).locator('.chpay')).toHaveCount(1); }
+    await onglet(page, 'budget'); await expect(page.locator('#sc')).toContainText(compte === 'artisan' ? 'Vos montants' : 'Mon budget');
+    if (compte === 'artisan') { await expect(page.locator('.kpis')).toContainText(/5\s000/); await expect(page.locator('#sc')).not.toContainText('Mon budget'); }
     expect(errs).toEqual([]); await page.context().close();
   }
 });
@@ -117,8 +115,8 @@ test('NO8 : une tâche qui devait commencer le dit, comme au téléphone (NT13)'
   const jour = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   await base.sql("update public.docs set data = data || $1::jsonb where house_id = $2 and coll = 'tasks' and id = 't-elec'", [JSON.stringify({ st: 'todo', d: jour(-10), w: 4 }), MAISON.id]);
   const { page, errs } = await enLigne(base, browser, 'proprietaire', '#chantier');
-  const L = page1(page).locator('.wcard').first(), h = L.locator('h3', { hasText: 'Devait commencer' });
-  await expect(h).toBeVisible(); await expect(h.locator('+ *')).toContainText('Électricité du séjour');
+  const L = page1(page).locator('.t4t', { has: page.locator('[data-task=t-elec]') });
+  await expect(L).toContainText('Devait commencer');
   expect(errs).toEqual([]);
 });
 

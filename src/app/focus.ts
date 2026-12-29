@@ -5,7 +5,8 @@
 
 const FIELD = 'input,textarea,select';
 const GO = 'button:not(:disabled),a[href],summary,[tabindex="0"]';
-const seen = e => !!e.getClientRects().length;
+/** À l'écran, et pas dans une rubrique repliée : son contenu a une place, mais ne prend pas le focus. */
+const seen = e => { const d = e.closest('details:not([open])'); return !!e.getClientRects().length && (!d || e.parentElement === d && e.tagName === 'SUMMARY' && !d.parentElement.closest('details:not([open])')) };
 
 /** Texte sans égard aux espaces insécables, posées juste après le dessin (typo-ecran.ts). */
 const plat = t => (t || '').replace(/\s+/g, ' ').trim();

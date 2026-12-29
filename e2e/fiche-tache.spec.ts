@@ -94,7 +94,7 @@ test.describe('Q6 : la saisie n\'est jamais interrompue', () => {
     await rond.click();
     await expect(rond).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('[data-tpf="p-ex7-0|m"]')).toHaveValue('4000');
-    await expect(page.locator('[data-rub=gp]')).toContainText(/Payé : 4\s000\s€/);
+    await expect(page.locator('[data-rub=gp]')).toContainText(/Payé\s:\s4\s000\s€/);
   });
 
   test('un devis en cours de saisie survit à un changement fait à côté', async ({ page }) => {
@@ -137,7 +137,7 @@ test.describe('Q6 : la saisie n\'est jamais interrompue', () => {
     await agir('[data-tpf="p-ex7-1|m"]', ['9', 'Enter'], /p-ex7-1\|m/);
     await agir('[data-tpaynew]', ['Enter'], /data-tpaynew/);
     await agir('[data-tpaydel]', ['Enter'], /data-/);
-    await agir('[data-tdvok="d-ex7-1"]', ['Enter'], /data-tdvok=d-ex7-1/);
+    await agir('[data-t4acc="d-ex7-1"]', ['Enter']); await toutDeplier(page);
     await agir('[data-t4lot=elec]', ['Enter']);
     await expect(page.locator('[data-rub=lot] summary')).toContainText('Électricité');
     await agir('[data-t4x]', ['Enter'], /data-task=t-ex7/); // retour au calendrier
@@ -195,17 +195,17 @@ test.describe('Q7 : « Terminé » ne déclare rien payé', () => {
   test('le payé reste intact, puis « Noter le paiement » mène aux paiements prévus', async ({ page }) => {
     await tache(page, 't-ex7');
     const paye = page.locator('[data-rub=gp]');
-    await expect(paye).toContainText(/Payé : 0\s€/);
+    await expect(paye).toContainText(/Payé\s:\s0\s€/);
     await page.click('[data-st=done]');
     await expect(page.locator('#tmsg')).toHaveText(/Tâche terminée · reste 12\s500\s€ à régler/);
-    await expect(paye).toContainText(/Payé : 0\s€/);
+    await expect(paye).toContainText(/Payé\s:\s0\s€/);
     await expect(page.locator('.restn')).toContainText(/Reste 12\s500\s€ à régler/);
     await page.click('[data-tpayrest]');
     await expect(page.locator('[data-tpaytog="t-ex7|p-ex7-0"]')).toBeFocused(); // trois paiements : à cocher un par un
-    await expect(paye).toContainText(/Payé : 0\s€/);
+    await expect(paye).toContainText(/Payé\s:\s0\s€/);
     await page.click('[data-st=todo]');
     await expect(page.locator('.restn')).toHaveCount(0);
-    await expect(paye).toContainText(/Payé : 0\s€/);
+    await expect(paye).toContainText(/Payé\s:\s0\s€/);
   });
 
   test('sans échéancier : le reste est noté en un clic, le déjà payé est conservé', async ({ page }) => {
@@ -215,7 +215,7 @@ test.describe('Q7 : « Terminé » ne déclare rien payé', () => {
     await expect(page.locator('.restn')).toContainText(/Reste 3\s000\s€ à régler/);
     await expect(page.locator('[data-f=s]')).toHaveValue('500');
     await page.click('[data-tpayrest]');
-    await toutDeplier(page); await expect(page.locator('[data-rub=gp]')).toContainText(/Payé : 3\s500\s€/);
+    await toutDeplier(page); await expect(page.locator('[data-rub=gp]')).toContainText(/Payé\s:\s3\s500\s€/);
     await expect(page.locator('.pays .t4x2')).toHaveCount(2);
     await expect(page.locator('.restn')).toHaveCount(0);
   });
@@ -230,7 +230,7 @@ test.describe('Q7 : « Terminé » ne déclare rien payé', () => {
     await etat.click(); await expect(etat).toHaveText('Terminée');
     await expect(page.locator('#sc .restn')).toContainText(/Reste 12\s500\s€ à régler/);
     await page.click('[data-tpayrest]');
-    await toutDeplier(page); await expect(page.locator('[data-rub=gp]')).toContainText(/Payé : 0\s€/);
+    await toutDeplier(page); await expect(page.locator('[data-rub=gp]')).toContainText(/Payé\s:\s0\s€/);
   });
 });
 

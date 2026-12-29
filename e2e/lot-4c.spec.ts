@@ -1,7 +1,7 @@
 import { devices, type Browser, type Page } from '@playwright/test';
 import { test, expect, BaseSimulee, COMPTES, CONTENU, MAISON, type Compte } from './base-simulee';
 import { ADRESSE_FICTIVE, CLE_FICTIVE, CLE_SECRETE_FICTIVE } from './preparation';
-import { erreurs, vers } from './outils';
+import { erreurs, ouvrirTache, vers } from './outils';
 
 // Lot 4C des correctifs de la passe 4 : l'artisan ne reçoit que ses montants (Q42), rôle « Maître d'œuvre » (Q43).
 // Les règles de la base, rôle par rôle, sont dans tests/roles-sql.test.ts.
@@ -21,7 +21,7 @@ async function ouvrir(base: BaseSimulee, browser: Browser, compte: Compte, tel =
   if (tel) await expect(page.locator('#ptabs')).toBeVisible(); else await expect(page.locator('#plan')).toHaveAttribute('aria-label', /3 pièces/);
   return page;
 }
-const fiche = async (page: Page, id: string) => { await vers(page, 'planning'); await page.locator(`.gtr[data-task=${id}]`).click(); await expect(page.locator('#e-t')).toBeVisible(); };
+const fiche = async (page: Page, id: string) => { await vers(page, 'planning'); await ouvrirTache(page, id); };
 const taches = async (page: Page) => { await page.locator('#ptabs [data-ptab=taches]').click(); await expect(page.locator('[data-pchk]').first()).toBeVisible(); const T = page.getByRole('button', { name: /^Toutes/ }); if (await T.count()) await T.tap(); /* l'artisan voit d'abord les siennes (NT4) */ await expect(page.locator('[data-pchk]')).toHaveCount(3); };
 const peindre = (base: BaseSimulee, plus = {}) => base.ecrire('proprietaire', 'tasks', 't-peint', { ...PEINT, ...plus });
 /** Tout ce que l'appareil garde de la maison, en texte. */
@@ -105,13 +105,13 @@ test('Q42 : aucun montant d\'un autre n\'est envoyé, gardé ni affiché à l\'a
   await expect(page.locator('#sc')).not.toContainText(/Enveloppe|Imprévus|Aides|Peinture/);
   await fiche(page, 't-peint');
   await expect(page.locator('[data-mbno]')).toContainText('elle ne vous est pas confiée');
-  await expect(page.locator('[data-f=b],[data-f=s],.tsum,.pays,[data-depnew]')).toHaveCount(0);
+  await expect(page.locator('[data-f=b],[data-f=s],[data-rub=gp],.pays,[data-depnew]')).toHaveCount(0);
   await expect(page.locator('#sc')).not.toContainText(MONTANTS);
   // sa tâche : ses montants, et il note un paiement
-  await vers(page, 'planning'); await page.locator('.gtr[data-task=t-elec]').click();
-  await expect(page.locator('.tsum')).toContainText(/5\s000/);
+  await fiche(page, 't-elec');
+  await expect(page.locator('[data-rub=gp]')).toContainText(/5\s000/);
   page.once('dialog', (d) => d.accept());
-  await page.locator('.pays .pck:not([disabled])').click();
+  await page.locator('.pays .t4k:not([disabled])').click();
   await expect.poll(async () => (await base.doc('tasks', 't-elec'))!.s).toBe(5000);
   await vers(page, 'maison');
   await expect(page.locator('#sc')).not.toContainText(MONTANTS);
@@ -233,9 +233,9 @@ test('Q43 : le maître d\'œuvre change une date et un lien, et c\'est en base',
   await page.click('#hundo');
   await expect.poll(async () => (await base.doc('tasks', 't-elec'))!.after ?? null).toBeNull();
   // il voit les montants, sans pouvoir les changer ni solder
-  await expect(page.locator('.tsum')).toContainText(/5\s000/);
+  await expect(page.locator('[data-rub=gp]')).toContainText(/5\s000/);
   for (const s of ['[data-f=b]', '[data-tpf]', '[data-tpaytog]', '[data-del]']) for (const e of await page.locator(s).all()) await expect(e).toBeDisabled();
-  await expect(page.locator('[data-tdvadd],[data-tpaynew],[data-tsched],[data-depnew],.mbb')).toHaveCount(0);
+  await expect(page.locator('[data-t4new=devis],[data-t4acc],[data-tpaynew],[data-tsched],[data-depnew],.mbb')).toHaveCount(0);
   expect(await base.doc('tasks', 't-elec')).toMatchObject({ b: 5000, s: 1500, pay: ELEC.pay, mb: THIERRY });
   expect(errs).toEqual([]);
 });
@@ -246,14 +246,15 @@ test('Q43 : il glisse une barre, crée une tâche et la supprime ; le plan et le
   await page.locator('.gtr[data-task=t-peint]').focus();
   await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter');
   await expect.poll(async () => (await base.doc('tasks', 't-peint'))!.d).toBe('2027-03-02');
-  await page.locator('.wph [data-new]').click();
-  await page.locator('#e-t').fill('Réception des travaux'); await page.locator('#e-t').press('Tab');
+  await page.locator('.t4b [data-new]').click();
+  await page.locator('#t4-t').fill('Réception des travaux'); await page.click('.t4ok');
   const neuve = async () => (await base.sql("select id from public.docs where coll = 'tasks' and not deleted and data->>'t' = 'Réception des travaux'"))[0]?.id;
   await expect.poll(neuve).toBeTruthy();
-  await page.click('[data-del]');
+  await page.locator('.gtr', { hasText: 'Réception des travaux' }).click(); await page.click('[data-del]');
   await expect.poll(neuve).toBeUndefined();
   await vers(page, 'budget');
-  await expect(page.locator('[data-mf=marge]')).toBeDisabled();
+  await expect(page.locator('[data-mf=env]')).toBeDisabled();
+  await page.click('[data-t4menu]'); await page.click('[data-t4new=imprevus]'); await expect(page.locator('[data-mf=marge]')).toBeDisabled();
   await expect(page.locator('[data-depnew]')).toHaveCount(0);
   expect(base.requetes.filter((r) => r.statut >= 400)).toEqual([]);
   await page.goto('/');

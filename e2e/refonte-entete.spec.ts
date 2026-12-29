@@ -32,7 +32,7 @@ test('trois onglets ; chacun retrouve la vue où on l\'avait laissé', async ({ 
   await page.click('header nav [data-onglet=travaux]'); await expect(allume(page)).toHaveText('Tâches');
   await page.locator('.sous').getByRole('button', { name: 'Autorisations' }).click(); await expect(allume(page)).toHaveText('Autorisations');
   await page.click('header nav [data-onglet=maison]'); await page.locator('.sous [data-go=plan]').click(); await expect(allume(page)).toHaveText('Plan');
-  await page.click('header nav [data-onglet=budget]'); await expect(page.locator('.kpis')).toBeVisible();
+  await page.click('header nav [data-onglet=budget]'); await expect(page.locator('.t4bu')).toBeVisible();
   await page.click('header nav [data-onglet=travaux]'); await expect(allume(page)).toHaveText('Autorisations');
   await page.click('header nav [data-onglet=maison]'); await expect(allume(page)).toHaveText('Plan');
 });

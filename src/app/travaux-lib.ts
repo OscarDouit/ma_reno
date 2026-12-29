@@ -94,7 +94,9 @@ const maj = (t, msg) => commit(msg, () => put('tasks', sync(t)));
 /** Garde sa place à ce qu'on vient de cocher, jusqu'au changement d'écran. */
 document.addEventListener('click', (e) => {
   if (!E.page) return;
-  const b = e.target.closest?.('[data-tpaytog],[data-st],[data-depnew],[data-aiadd]'); if (!b) return;
+  const b = e.target.closest?.('[data-tpaytog],[data-st],[data-depnew],[data-aiadd],[data-tpaynew]'); if (!b) return;
+  // un paiement ajouté s'ouvre tout de suite : son nom, sa date et son montant restent à vérifier
+  if (b.dataset.tpaynew !== undefined) { const id = S.v.id, avant = new Set((C.tasks[id]?.pay || []).map((x) => x.id)); setTimeout(() => { const n = (C.tasks[id]?.pay || []).filter((x) => !avant.has(x.id)).pop(); if (n && S.v.id === id) { E.rub.add('p' + n.id); sheet(); } }, 0); return; }
   if (b.dataset.depnew !== undefined) { E.B = null; E.menu = ''; return; }
   if (b.dataset.aiadd !== undefined) { if (E.B?.ain?.trim()) E.B.ain = E.B.aim = E.B.ais = ''; return; }
   if (b.dataset.tpaytog) E.figeP.add(b.dataset.tpaytog.split('|')[1]); else if (S.v.k === 'task') figer(S.v.id);

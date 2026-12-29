@@ -5,7 +5,7 @@ import { DAY, LOTS, STL, TODAY } from './ref';
 import { span } from './derive';
 import { artisansDe, aChoisir, aConfier, devisDe } from './artisans';
 import { lateDays, stateTxt } from './etat';
-import { roT } from './droits';
+import { roT, voit } from './droits';
 import { pl } from './typo';
 import { liste } from './liste';
 import { V } from './vars';
@@ -33,16 +33,17 @@ const etat = (t) => (roT() && !S.art ? `<span class="t4e ${t.st}">${STL[t.st] ||
   : `<select class="f t4e ${esc(t.st)}" data-t4st="${esc(t.id)}" aria-label="État : ${esc(t.t)}">${Object.entries(STL).map(([k, n]) => `<option value="${k}"${k === t.st ? ' selected' : ''}>${n}</option>`).join('')}</select>`);
 function ligne(t) {
   const r = lateDays(t), qui = aChoisir(t.a) ? 'À confier à un artisan' : esc(t.a);
-  return `<div class="t4t${choisie(t.id) ? ' on' : ''}"><button class="t4o" data-task="${esc(t.id)}"${choisie(t.id) ? ' aria-current="true"' : ''}><span class="t4d">${t.d ? `<b>${new Date(pd(t.d)).getDate()}</b>${fd(pd(t.d), { month: 'short' })}` : '<b>?</b>'}</span><i class="t4m ${t.st === 'done' ? 'fait' : r ? 'tard' : ''}"></i><span class="t4n"><b>${esc(t.t)}</b><small>${t.rep ? 'À reprendre. ' : ''}${qui}${r ? ` <em class="tard">${retardTxt(r)}</em>` : ''}</small></span></button>${etat(t)}</div>`;
+  return `<div class="t4t${choisie(t.id) ? ' on' : ''}"><button class="t4o" data-task="${esc(t.id)}"${choisie(t.id) ? ' aria-current="true"' : ''}><span class="t4d">${t.d ? `<b>${new Date(pd(t.d)).getDate()}</b>${fd(pd(t.d), { month: 'short' })}` : '<b>?</b>'}</span><i class="t4m ${t.st === 'done' ? 'fait' : r ? 'tard' : ''}"></i><span class="t4n"><b>${esc(t.t)}</b><small>${t.rep ? 'À reprendre. ' : ''}${qui}${r ? ` <em class="tard">${retardTxt(r)}</em>` : t.st === 'todo' && t.d && pd(t.d) < TODAY ? ' <em>Devait commencer</em>' : ''}</small></span></button>${etat(t)}</div>`;
 }
 export function vTaches() {
   const T = tasks().sort(debut), R = S.art ? null : aReprendre(), G = { 'En retard': [], 'En cours': [], Ensuite: [], Terminées: [] };
   for (const t of T) G[E.figeT.get(t.id) || groupe(t)].push(t);
   const f = G['Terminées'].length;
   return `${titres(T, 'chantier')}${V.nouveau?.() || ''}${duTelephone(true)}
+  ${S.art && T.length && !T.some(voit) ? '<p class="note">Aucune tâche ne vous est confiée pour l\'instant. Demandez au propriétaire de vous confier les vôtres, depuis leur fiche.</p>' : ''}
   ${Object.entries(G).filter(([n, L]) => L.length && (n !== 'Terminées' || E.finies)).map(([n, L]) => `<section class="t4g"><h3>${n}</h3>${liste(L.map(ligne))}</section>`).join('')}
   ${f ? `<button class="t4p" data-t4finies aria-expanded="${E.finies}">${E.finies ? 'Masquer les tâches terminées' : f > 1 ? `Voir les ${f} tâches terminées` : 'Voir la tâche terminée'}</button>` : ''}
-  <p class="t4u">${R ? `<button class="t4p" data-reprendre="${esc(R.h)}">Reprendre : ${esc(R.n)}</button>` : ''}<button class="t4p" data-goboard>Suivi des poses</button></p>`;
+  ${R ? `<p class="t4u"><button class="t4p" data-reprendre="${esc(R.h)}">Reprendre : ${esc(R.n)}</button></p>` : ''}`;
 }
 
 // ------------------------------------------------------------------ artisans
@@ -85,5 +86,5 @@ export function vCalendrier() {
    <div class="gbody" style="--today:${pc(TODAY).toFixed(2)}">${T.map(barre).join('')}${TODAY > a && TODAY < b ? '<span class="t4auj" aria-hidden="true">Aujourd\'hui</span>' : ''}</div></section>
   ${sans.length ? `<p class="note">${pl(sans.length, 'tâche')} sans date : ${sans.map((t) => `<button class="lnk" data-task="${esc(t.id)}">${esc(t.t)}</button>`).join(', ')}</p>` : ''}
   ${roT() ? '' : '<p class="note gaide" id="gaide">Glissez une barre pour changer ses dates, ou son bord droit pour sa durée. Au clavier : flèches gauche et droite pour un jour, avec Maj pour une semaine, + et − pour la durée.</p>'}
-  ${S.v.k === 'task' && V.suite?.id === S.v.id ? '' : blocSuite()}${vite}<p class="t4u">${voirAvancer().replace('class="b s"', 'class="t4p"')}</p>`;
+  ${S.v.k === 'task' && V.suite?.id === S.v.id ? '' : blocSuite()}${vite}<p class="t4u">${voirAvancer().replace('class="b s"', 'class="t4p"')}<button class="t4p" data-goboard>Suivi des poses</button></p>`;
 }

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './base-simulee';
-import { erreurs, vers, allume } from './outils';
+import { allume, erreurs, etapeDossier, vers } from './outils';
 
 // Audit de la navigation sur ordinateur (passe 5), étape 1 : supprimer les pièges.
 
@@ -60,13 +60,13 @@ test('NO2 : « Plans en PDF » et « Raccourcis » répondent avec un calque ou 
   await onglet(page, 'planning'); await page.keyboard.press('?');
   await expect(page.locator('dialog.raccourcis')).toBeVisible(); await page.click('[data-raccfin]');
   await expect(page.locator('dialog.raccourcis')).toHaveCount(0);
-  await page.locator('#qa-t').focus(); await page.keyboard.press('?');
+  await page.click('[data-rub=vite] summary'); await page.locator('#qa-t').focus(); await page.keyboard.press('?');
   await expect(page.locator('dialog.raccourcis')).toHaveCount(0); await expect(page.locator('#qa-t')).toHaveValue('?');
 });
 
 for (const [quoi, bouton, titre] of [['Situer la maison', '[data-gosite]', 'Situation et cadastre'], ['Dessiner la toiture', '[data-roofgo]', 'Toiture']]) {
   test(`NO3 : « ${quoi} » ramène au Dossier, à la même étape`, async ({ page }) => {
-    await maison(page); await onglet(page, 'dossier');
+    await maison(page); await onglet(page, 'dossier'); await etapeDossier(page, 'plan');
     const b = page.locator(`#sc ${bouton}`).first(); await b.waitFor(); await page.waitForTimeout(800);
     await b.scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
     const y = (await b.boundingBox())!.y;
@@ -90,7 +90,7 @@ test('NO5 : « Continuer » rouvre l\'onglet, le niveau et la fiche', async ({ p
   const continuer = page.locator('.hcard[data-id=local] .hgo [data-open]');
   await onglet(page, 'budget'); await quitter();
   await expect(continuer).toHaveText('Continuer · Budget'); await continuer.click();
-  await expect(page.locator('#sc .kpis')).toBeVisible(); await expect(allume(page)).toHaveText('Budget');
+  await expect(page.locator('#sc .t4bu')).toBeVisible(); await expect(allume(page)).toHaveText('Budget');
   // une pièce à l'étage
   await onglet(page, 'plan'); await page.click('#tools [data-lvl=l2]'); await page.locator('#sc [data-room=r-sdb]').click(); await quitter();
   await expect(continuer).toHaveText('Continuer · Salle de bain'); await continuer.click();
@@ -148,7 +148,9 @@ test('NO9 : « Masquer » le retire partout', async ({ page }) => {
 for (const l of [1024, 1440, 1920]) test(`NO13 : la fiche de tâche est alignée, à ${l} px`, async ({ page }) => {
   await page.setViewportSize({ width: l, height: 900 }); await maison(page);
   await onglet(page, 'planning'); await page.locator('#sc [data-task]').first().click(); await page.locator('#e-t').waitFor();
-  const bords = await page.locator('#sc > *').evaluateAll((L) => L.filter((e) => (e as HTMLElement).offsetWidth).map((e) => [Math.round(e.getBoundingClientRect().left), e.className + ' ' + e.textContent!.trim().slice(0, 30)] as const));
-  const x = await page.locator('#e-t').evaluate((e) => Math.round(e.getBoundingClientRect().left));
-  expect(bords.filter(([g]) => Math.abs(g - x) > 2)).toEqual([]);
+  const bords = await page.locator('.t4f > :not(.t4fh), .t4fh').evaluateAll((L) => L.filter((e) => (e as HTMLElement).offsetWidth).map((e) => [Math.round(e.getBoundingClientRect().left), e.className + ' ' + e.textContent!.trim().slice(0, 30)] as const));
+  expect(bords.length).toBeGreaterThan(3); expect(bords.filter(([g]) => Math.abs(g - bords[0][0]) > 2)).toEqual([]);
+  if (l < 1180) return; // fenêtre étroite : la fiche passe devant la liste
+  // la fiche est à droite de la liste, sans la recouvrir
+  const p = (await page.locator('.wpage.t4').boundingBox())!, f = (await page.locator('.t4f').boundingBox())!; expect(f.x).toBeGreaterThanOrEqual(p.x + p.width - 1); expect(f.x + f.width).toBeLessThanOrEqual(l + 1);
 });

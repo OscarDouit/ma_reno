@@ -90,7 +90,7 @@ test('budget : payer, dépasser, mettre de côté', async ({ page }) => {
   await page.fill('#t4-marge', '0'); await page.keyboard.press('Enter'); await expect(page.locator('.t4bv').last()).toHaveText(/^Gardé pour les imprévus\s*0\s€$/);
   await page.locator('.t4x').click(); await page.locator('[data-t4menu]').click(); await page.getByRole('menuitem', { name: 'Aides et subventions' }).click();
   await page.fill('#ai-n', 'MaPrimeRénov\''); await page.fill('#ai-m', '2000'); await page.locator('[data-aiadd]').click();
-  await expect(fiche(page)).toContainText('2 000 € attendus'); await expect(page.locator('#ai-n')).toHaveValue('');
+  await expect(fiche(page)).toContainText('13 500 € attendus'); await expect(page.locator('#ai-n')).toHaveValue('');
   expect(err).toEqual([]);
 });
 
