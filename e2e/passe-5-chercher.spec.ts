@@ -62,9 +62,20 @@ test('NO15 : un champ en cours de saisie est enregistré avant de chercher', asy
 
 test('NO15 : un artisan se trouve par son nom ; « Voir les autres » déplie', async ({ page }) => {
   await exemple(page); await ouvrir(page); await expect(options(page)).toHaveCount(8); await page.keyboard.type('garnier'); await expect(choisi(page)).toHaveText(/Plomberie Garnier\s*Artisan, plomberie/);
-  await page.keyboard.press('Enter'); await expect(champ(page)).toHaveValue('Plomberie Garnier'); await expect(options(page).first()).toContainText('Tâche');
+  await page.keyboard.press('Enter'); await expect(fenetre(page)).toHaveCount(0); await adresse(page).toMatch(/^#artisans\/./); await expect(page.locator('#sheet')).toContainText('Plomberie Garnier');
+  await ouvrir(page); await page.keyboard.type('ajouter un devis'); await page.keyboard.press('Enter'); await adresse(page).toBe('#artisans'); await expect(page.locator('.t4f')).toContainText('devis');
+  await page.keyboard.press('Escape'); await ouvrir(page);
   await champ(page).fill('paiement'); const n = await options(page).count(); const plus = fenetre(page).locator('.rplus').first(); await expect(plus).toContainText(/Voir les \d+ autres/); await plus.click();
   expect(await options(page).count()).toBeGreaterThan(n); await expect(champ(page)).toBeFocused();
+});
+
+test('étape 5 : « Façades » et « Importer un plan » remplacent la fiche des murs et niveaux', async ({ page }) => {
+  await exemple(page);
+  for (const [q, vu] of [['façades', '#sc .facb'], ['importer un plan', '#sc input[type=file]']]) {
+    await ouvrir(page); await page.keyboard.type('épaisseur des murs'); await page.keyboard.press('Enter'); await expect(page.locator('#fmenu')).toContainText('Murs et niveaux');
+    await ouvrir(page); await page.keyboard.type(q); await page.keyboard.press('Enter');
+    await expect(page.locator(vu).first()).toBeAttached(); await expect(page.locator('#fmenu')).toBeHidden();
+  }
 });
 
 test('NO15 : les actions partent de la recherche', async ({ page }) => {
