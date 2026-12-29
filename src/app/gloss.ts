@@ -3,8 +3,8 @@
 import { esc } from './state';
 
 export const GLOSS = {
-  phase: ['Aujourd\'hui / Après travaux', 'Deux versions du même plan. « Aujourd\'hui » (l\'existant) : la maison telle qu\'elle est. « Après travaux » (le projet) : ce que vous allez créer (en bleu) ou démolir (en jaune). La demande d\'autorisation compare les deux.'],
-  existant: ['Aujourd\'hui (l\'existant)', 'La maison telle qu\'elle est avant travaux. C\'est la base des demandes d\'autorisation.'],
+  phase: ['Avant et après travaux', 'Deux versions du même plan. « Avant travaux » (l\'existant) : la maison telle qu\'elle est. « Après travaux » (le projet) : ce que vous allez créer (en bleu) ou démolir (en jaune). Un changement fait avant se retrouve après, jamais l\'inverse. La demande d\'autorisation compare les deux.'],
+  existant: ['Avant travaux (l\'existant)', 'La maison telle qu\'elle est aujourd\'hui. C\'est la base des demandes d\'autorisation.'],
   projet: ['Après travaux (le projet)', 'La maison une fois les travaux faits : pièces créées (en bleu) et démolies (en jaune). La demande d\'autorisation compare les deux versions.'],
   porteur: ['Mur porteur', 'Il soutient les planchers ou la toiture. Ne l\'ouvrez jamais sans l\'avis d\'un professionnel (bureau d\'études, maçon).'],
   cloison: ['Cloison', 'Mur fin qui sépare deux pièces sans rien porter : on peut le déplacer ou le supprimer.'],

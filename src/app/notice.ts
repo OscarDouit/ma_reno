@@ -106,7 +106,7 @@ export function vNotice(F, need) {
   const prow = p => {
     const v = N.p[p.k] || {};
     return `<div class="ntp"><b>${p.n}</b>
-    ${p.ex.length ? `<label><span>Aujourd'hui</span>${pill('nset', [['np:' + p.k + ':ex:', '—'], ...p.ex.map(t => ['np:' + p.k + ':ex:' + t, t])], 'np:' + p.k + ':ex:' + (v.ex || ''))}</label>` : ''}
+    ${p.ex.length ? `<label><span>Avant travaux</span>${pill('nset', [['np:' + p.k + ':ex:', '—'], ...p.ex.map(t => ['np:' + p.k + ':ex:' + t, t])], 'np:' + p.k + ':ex:' + (v.ex || ''))}</label>` : ''}
     <label><span>Après travaux</span>${pill('nset', [['np:' + p.k + ':pr:', '—'], ...p.pr.map(t => ['np:' + p.k + ':pr:' + t, t])], 'np:' + p.k + ':pr:' + (v.pr || ''))}</label>
     ${p.ph !== '' ? `<input class="f" placeholder="Teinte, précision : ${esc(p.ph)}" data-ntx="p:${p.k}:col" value="${esc(v.col || '')}"${ro ? ' disabled' : ''}>` : ''}</div>`;
   };

@@ -1,0 +1,26 @@
+/* Avant et après travaux (refonte, étape 3) : deux images de la maison à gauche, en bas au téléphone ; fond bleu en après. */
+:root{--c-neuf:#1f4fbf;--c-demol:#ffd84d}
+body.ap{--grid:light-dark(#e6eefc,#1b2740)}
+#deux{position:absolute;z-index:5;left:12px;top:76px;width:var(--dw,176px);pointer-events:none}
+.deux{display:grid;gap:12px}
+.deux button{display:block;width:100%;padding:0;overflow:hidden;border:3px solid light-dark(#d8d5cd,#474b57);border-radius:14px;background:light-dark(#f7f6f2,#d9d8d3);color:var(--ink);font:inherit;text-align:left;cursor:pointer;pointer-events:auto;box-shadow:0 6px 18px #00000017}
+.deux [data-phase=projet]{background:light-dark(#e6eefc,#c9d6f0)}
+.deux button:hover{border-color:var(--ink)}.deux [aria-pressed=true],.deux [aria-pressed=true]:hover{border-color:var(--acc)}
+.deux svg{display:block;box-sizing:border-box;width:100%;height:clamp(64px,calc((100dvh - 470px)/2),132px);padding:6px}
+.ddt{display:block;padding:6px 10px 8px;background:var(--paper);line-height:1.28}.deux [aria-pressed=true] .ddt{background:var(--choix)}
+.ddt :is(b,small,em){display:block;font-size:14px;font-style:normal}.ddt b{font-size:15.5px;font-weight:750}.deux [data-phase=projet] b{color:var(--cree)}
+.ddt em{font-weight:650}
+@media(min-width:861px) and (max-width:1179.98px){#deux{--dw:140px}.ddt :is(small,em){font-size:13px}.ddt b{font-size:14.5px}}
+/* téléphone : côte à côte en bas, l'image à gauche du nom */
+body.phone{
+ .deux{grid-template-columns:1fr 1fr;gap:8px}
+ .deux button{display:flex;align-items:center;gap:8px;min-width:0;height:72px;padding:5px;background:var(--paper)}.deux [aria-pressed=true]{background:var(--choix)}
+ .deux svg{flex:none;width:54px;height:56px;padding:3px;border-radius:7px;background:light-dark(#f7f6f2,#d9d8d3)}.deux [data-phase=projet] svg{background:light-dark(#e6eefc,#c9d6f0)}
+ .ddt,.deux [aria-pressed=true] .ddt{min-width:0;padding:0;background:none}.ddt b{font-size:14.5px}.ddt :is(small,em){font-size:13px}.ddt small~em{display:none}
+}
+.tmenu.tmvue{top:calc(100% + 10px);bottom:auto;left:0;right:auto;max-height:calc(100dvh - 160px);overflow:auto}
+.tmw-vue{position:relative}
+@media(max-width:1179.98px){.tmenu.tmvue{left:auto;right:0}}
+.fm-li[data-ton=jaune] .fm-lo{background:#ffd84d;color:#16171b}
+.fm-li span>small{display:block;font-weight:400}
+@media(forced-colors:active){.deux [aria-pressed=true]{border-color:Highlight}}

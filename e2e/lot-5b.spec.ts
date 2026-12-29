@@ -16,11 +16,11 @@ const espaces = () => {
   if (RE.test(document.title)) out.push('titre : ' + document.title);
   return out;
 };
-/** Mots que le glossaire bannit, sur l'écran affiché. */
+/** Mots que le glossaire bannit, sur l'écran affiché (« Cliquez pour voir » : texte validé pour les deux images de la maison). */
 const BANNIS = /mode (Projet|Existant)|workflow|migration \d|maquette|recliquez|\bcliquez|pan de toit|appareil (électrique|sanitaire)|dossier d'autorisation|\(s\)|·e\b|chantiers? en cours/i;
 async function relire(page: Page, ou: string) {
   expect(await page.evaluate(espaces), ou).toEqual([]);
-  expect((await page.locator('body').innerText()).match(BANNIS)?.[0], ou).toBeUndefined();
+  expect((await page.locator('body').innerText()).replace(/Cliquez pour voir/g, '').match(BANNIS)?.[0], ou).toBeUndefined();
 }
 
 test('Q29, Q72 : ordinateur, textes relus sur tous les écrans', async ({ page }) => {

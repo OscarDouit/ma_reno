@@ -3,7 +3,7 @@
 import { bas } from './zoom';
 import { platform } from '../platform/platform';
 import { renderAll, safeSheet } from './panels';
-import { $, C, S, esc, eur, mm } from './state';
+import { $, C, S, brut, esc, eur, mm, ranger, vue, vues } from './state';
 import { V } from './vars';
 import { mode } from '../account/session';
 import { acted } from './hint';
@@ -49,7 +49,7 @@ export function wq(path,data){if(S.local||!V.DB)return;const p=pend.get(path),e=
 /** Montre ce qui vient d'être enregistré, si la fusion y a ajouté le travail de l'autre. */
 function show(path,d){const[c,i]=cut(path);if(V.drag&&c==='rooms')return;
  if(c==='meta'){if(same(C.meta,d))return;C.meta=clone(d)}
- else{if(same(C[c][i],d))return;if(d)C[c][i]=clone(d);else delete C[c][i]}
+ else{if(same(brut(C[c][i]),d))return;if(d)C[c][i]=vue(clone(d));else delete C[c][i]}
  schedule()}
 /** Envoie une modification, puis la retire de la file si rien ne l'a changée entre-temps. */
 async function send(path,e){const ref=V.DB.doc(path),out=()=>{if(pend.get(path)===e)pend.delete(path)};
@@ -110,14 +110,14 @@ V.ops=null;export const hist=[];
 export const clone=o=>o?JSON.parse(JSON.stringify(o)):null;
 // Artisan et maître d'œuvre : seules les tâches s'écrivent (comme les règles Supabase, audit passe 2, N11)
 const canW=col=>!S.ro||(S.art||moe())&&col==='tasks';
-export function put(col,o){if(!canW(col))return;const before=col==='meta'?C.meta:C[col][o.id];V.ops&&V.ops.push({col,id:o.id,before:clone(before),after:clone(o)});
- if(col==='meta'){C.meta=o;wq('meta/house',o)}else{C[col][o.id]=o;wq(col+'/'+o.id,o)}}
-export function del(col,id){if(!canW(col))return;const before=C[col][id];if(!before)return;V.ops&&V.ops.push({col,id,before:clone(before),after:null});delete C[col][id];wq(col+'/'+id,null)}
+export function put(col,o){if(!canW(col))return;const before=col==='meta'?C.meta:brut(C[col][o.id]);o=ranger(col,o,same);V.ops&&V.ops.push({col,id:o.id,before:clone(before),after:clone(o)});
+ if(col==='meta'){C.meta=o;wq('meta/house',o)}else{C[col][o.id]=vue(o);wq(col+'/'+o.id,o)}}
+export function del(col,id){if(!canW(col))return;const before=brut(C[col][id]);if(!before)return;V.ops&&V.ops.push({col,id,before:clone(before),after:null});delete C[col][id];wq(col+'/'+id,null)}
 export const redoSt=[];
 /** Enregistre une action, annulable d'un bloc. Chaque entrée d'historique garde son nom (audit passe 4, Q11).
     g : appuis rapprochés du même geste (flèches), réunis en une seule entrée · label : nom si l'action n'a pas de message
     say(avant, après) : message calculé sur l'ensemble du groupe. */
-export function commit(msg,fn,{g=null,label='',say=null}={}){V.ops=[];fn();const o=V.ops,did=o.length;V.ops=null;
+export function commit(msg,fn,{g=null,label='',say=null}={}){V.ops=[];fn();V.apres?.(V.ops);const o=V.ops,did=o.length;V.ops=null;
  if(did){let h=hist[hist.length-1];const now=Date.now();
   // (si l'autre a écrit entre deux appuis, on ouvre une autre entrée : annuler ne doit pas défaire son travail)
   if(g&&h&&h.g===g&&now-h.at<800&&o.every(x=>h.every(z=>z.col!==x.col||z.id!==x.id||same(z.after,x.before)))){for(const x of o){const y=h.find(z=>z.col===x.col&&z.id===x.id);if(y)y.after=x.after;else h.push(x)}}
@@ -139,7 +139,7 @@ const titleOf=h=>{if(h.msg)return h.msg.split(' · ')[0];const o=h[0],k=KIND[o.c
     conf : ce que l'autre a changé au même endroit depuis · gone : éléments que l'autre a supprimés. */
 function plan(o,choix){const now=new Map(),inv=[],conf=[],gone=[],multi=online();
  for(const op of o.slice().reverse()){const path=op.col+'/'+op.id;
-  const cur=now.has(path)?now.get(path):clone(op.col==='meta'?C.meta:C[op.col][op.id]),was=op.before||null,mine=op.after||null;let to=was;
+  const cur=now.has(path)?now.get(path):clone(op.col==='meta'?C.meta:brut(C[op.col][op.id])),was=op.before||null,mine=op.after||null;let to=was;
   if(multi&&!same(cur,mine)){
    if(was&&mine&&!cur){gone.push(mine);continue}
    if(was&&mine){const f=fusion(op.col,mine,was,cur,choix);to=f.data;for(const c of f.conflits)conf.push({...c,col:op.col,doc:cur})}
@@ -149,7 +149,7 @@ function plan(o,choix){const now=new Map(),inv=[],conf=[],gone=[],multi=online()
  return{now,inv:inv.reverse(),conf,gone}}
 function step(from,to,choix){const o=from[from.length-1];if(!o)return;const p=plan(o,choix||'mien');
  if(p.conf.length&&!choix)return askUndo(p.conf,from===hist,c=>{if(from[from.length-1]===o)step(from,to,c)});
- from.pop();for(const[path,d]of p.now){const[c,i]=cut(path);if(c==='meta')C.meta=clone(d);else if(d)C[c][i]=clone(d);else delete C[c][i];wq(path,d)}
+ from.pop();for(const[path,d]of p.now){const[c,i]=cut(path);if(c==='meta')C.meta=clone(d);else if(d)C[c][i]=vue(clone(d));else delete C[c][i];wq(path,d)}
  for(const L of[hist,redoSt])if(L.length)L[L.length-1].at=0;// la suite ne se regroupe pas avec ce qui précède
  const told=p.inv.length&&!p.gone.length;if(p.inv.length){p.inv.msg=titleOf(o);to.push(p.inv)}held(()=>after(told));reveal(p.inv.filter(x=>x.col==='rooms').map(x=>x.after));
  if(told)toast(`${from===hist?'Annulé':'Rétabli'} : ${p.inv.msg}`,from===hist?'redo':true);
@@ -220,7 +220,7 @@ export async function connect(){
   const docs={};for(const d of s.docs){const o=d.data();if(o)docs[d.id]={...o,id:d.id}}
   const all=overlay(k,docs);
   if(V.drag&&k==='rooms'){V.pendingSnap={docs:Object.values(all).map(o=>({id:o.id,data:()=>o}))};return}
-  const idem=S.ready&&same(C[k],all);C[k]=all;
+  const idem=S.ready&&Object.keys(all).length===Object.keys(C[k]).length&&Object.keys(all).every(i=>same(brut(C[k][i]),all[i]));C[k]=vues(k,all);
   if(!s.metadata.fromCache){S.slow=false;done(k,idem)}else copy(k)},()=>fail(k));
  V.DB.doc('meta/house').onSnapshot(s=>{const m=overlay('meta',s.exists?{house:{...s.data()}}:{}).house||null,idem=S.ready&&same(C.meta,m);C.meta=m;if(!s.metadata.fromCache)done('meta',idem);else copy('meta')},()=>fail('meta'));
  if(pend.size)flush();
@@ -252,6 +252,6 @@ function svPop(){let p=document.getElementById('svpop');if(p){p.remove();return}
  p.querySelector('[data-svacc]')?.addEventListener('click',()=>{localStorage.removeItem('mareno.local');location.assign('/')});
  p.querySelector('button,a')?.focus()}
 export function downloadCopy(){const name=(C.meta&&C.meta.name)||'Ma maison',data={};
- for(const k of['levels','rooms','tasks','openings','elec','circuits','plomb','walls','items'])data[k]=Object.values(C[k]);if(C.meta)data.meta=[{...C.meta,id:'house'}];
+ for(const k of['levels','rooms','tasks','openings','elec','circuits','plomb','walls','items'])data[k]=Object.values(C[k]).map(brut);if(C.meta)data.meta=[{...C.meta,id:'house'}];
  const blob=new Blob([JSON.stringify({app:'ma-reno',v:1,name,saved:new Date().toISOString(),data},null,1)],{type:'application/json'});
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${name.replace(/[\\/:*?"<>|]/g,'')} - copie Ma Reno ${new Date().toISOString().slice(0,10)}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}

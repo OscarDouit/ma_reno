@@ -267,7 +267,7 @@ document.addEventListener('click',e=>{
   newRoom({x:g.x,y:g.y,w:r3(g.w),d:r3(g.d)})}
  else if(d.cyc!==undefined)setSt(d.cyc,NXT[C.tasks[d.cyc]?.st]||'todo');
  else if(d.new!==undefined){const id=uid('t'),room=d.new||(S.v.k==='room'?S.v.id:''),from={...S.v};
-  const t0={id,t:'Nouvelle tâche',lot:'autre',rooms:room?[room]:[],d:ymd(TODAY),w:2,b:0,s:0,st:'todo',a:''};
+  const t0={id,t:d.titre||'Nouvelle tâche',lot:d.lot||'autre',rooms:room?[room]:[],d:ymd(TODAY),w:2,b:0,s:0,st:'todo',a:''};
   // Tâche quittée sans aucune saisie : retirée (audit passe 3, P9)
   V.freshT={id,snap:JSON.stringify(t0)};
   S.v={k:'task',id,from};commit('Tâche créée',()=>put('tasks',t0));
@@ -323,7 +323,7 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.r
   if(k==='surfR'){const n=parseFloat(v.replace(/\s/g,'').replace(',','.'));if(v.trim()&&!(n>0&&n<2000)){toast('Surface à noter en m², par exemple 14,5',false);sheet();return}v=v.trim()?n:null}
   if(k==='type'&&/^Pièce \d+$/.test(r.n))commit('Pièce modifiée',()=>put('rooms',{...r,type:v,n:TYPES[v].n.split(' /')[0]}));else if((k==='w'||k==='d')&&(base(r)||solDroit(r))&&r.type!=='exterieur'){if(Math.abs(v-netDims(r)[k])<5e-4)return;
    // la suite de la maison se décale, les mesures des voisines ne changent pas (audit passe 6, T1)
-   if(V.pousser)V.pousser(r,k,v);else import('./push').then(m=>{const q=C.rooms[r.id];if(q)m.push(q,k,v)}).catch(()=>{toast('Mesure non enregistrée : vérifiez la connexion, puis retapez-la',false);sheet()})}else{const n={...r,[k]:v},f=followOpens(r,n);commit('Pièce modifiée'+followTxt(f),()=>{putWalls(r,n);put('rooms',n);f.ops.forEach(o=>put('openings',o))})}}
+   if(V.pousser)V.pousser(r,k,v);else import('./push').then(m=>{const q=C.rooms[r.id];if(q)m.push(q,k,v)}).catch(()=>{toast('Mesure non enregistrée : vérifiez la connexion, puis retapez-la',false);sheet()})}else{const n={...r,[k]:v},f=followOpens(r,n);commit(k==='n'?'Nom changé':'Pièce modifiée'+followTxt(f),()=>{putWalls(r,n);put('rooms',n);f.ops.forEach(o=>put('openings',o))})}}
  else if(d.pf&&PL()&&S.v.k==='dev'&&C.plomb[S.v.id]){const q=C.plomb[S.v.id],k=d.pf;let v=el.type==='checkbox'?(el.checked?1:0):el.value;
   if(k==='slope')v=Math.min(5,Math.max(.5,+v||2));if(k==='vol')v=Math.max(0,Math.round(+v||0));commit('Équipement modifié',()=>put('plomb',{...q,[k]:v}))}
  else if(d.df&&S.layer==='elec'&&S.v.k==='dev'&&C.elec[S.v.id]){const q=C.elec[S.v.id],k=d.df;let v=el.value;

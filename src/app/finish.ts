@@ -57,7 +57,7 @@ export function finBlock(r) {
   };
   return `<details class="add lset finb"${FOPEN ? ' open' : ''}><summary>Sol, murs et plafond <small>${esc([finTxt('sol', finNow(r, 'sol', 'existant').k, finNow(r, 'sol', 'existant').t), finTxt('mur', r.mur, r.murT), finTxt('pla', r.pla, r.plaT)].filter(Boolean).join(' · ').toLowerCase() || 'à préciser')}</small></summary>
   ${row('sol', 'Sol')}${row('mur', 'Murs')}${row('pla', 'Plafond')}
-  <p class="note" style="margin-top:6px">Visible en 3D (vue normale ; le plafond se voit en zoomant dans la pièce ; la vue « couleur par type » garde la couleur du type de pièce). La 3D montre les finitions d'« Aujourd'hui » ou d'« Après travaux », selon le bouton choisi.</p></details>`;
+  <p class="note" style="margin-top:6px">Visible en 3D (vue normale ; le plafond se voit en zoomant dans la pièce ; la vue « couleur par type » garde la couleur du type de pièce). La 3D montre les finitions d'« Avant travaux » ou d'« Après travaux », selon l'image choisie.</p></details>`;
 }
 let FOPEN = false;
 

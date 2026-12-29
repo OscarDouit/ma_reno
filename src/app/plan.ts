@@ -17,7 +17,7 @@ import { renderAll, sheet } from './panels';
 import { DC, NET, PL, dKind, dList, dPos, dSvg, pipesSvg, placeP } from './plomb';
 import { TYPES } from './ref';
 import { commit, hist, put, toast, undo } from './save';
-import { $, C, S, esc, isPoly, levels, m2, mm, r3, rlabel, roomsOf, rpts, rroom, snap, toU, uid, unit } from './state';
+import { $, C, S, esc, isPoly, levels, m2, mm, r3, rlabel, roomsOf, rpts, rroom, snap, toU, uid, unit, vue } from './state';
 /** Forme d'une pièce en SVG (rectangle ou contour libre). */
 export const shapeSvg=(r,at)=>isPoly(r)?`<polygon points="${rpts(r).map(p=>p.join(',')).join(' ')}" ${at}/>`:`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" ${at}/>`;
 import { toolsUI } from './tools';
@@ -57,6 +57,8 @@ export function planVB(){
  // (fenêtre basse : les barres sont repliées ; audit passe 4, Q25)
  // (toiture : la vignette 3D en bas à droite ; plan réduit à la place de la vignette : toute sa surface)
  const mini=el.id==='plan',top=(mini?4:S.phone?56:bas()?(H<240?46:58):110)/H,bot=(mini?4:S.phone||bas()?8:t3?Math.min(innerWidth<1180?300:240,H*.36):60)/H;h=h/(1-top-bot);y0-=h*top;
+ // les deux images de la maison, à gauche : leur place est toujours gardée, pour que le plan ne bouge pas quand elles arrivent
+ if(!S.phone&&!S.roofEd&&!bas()&&innerWidth>860){const g=(innerWidth<1180?164:200)/W;w/=1-g;x0-=w*g}
  const A=W/H;if(w/h<A){const n=h*A;x0-=(n-w)/2;w=n}else{const n=w/A;y0-=(n-h)/2;h=n}
  // vue libre : elle garde son échelle quand la maison change d'emprise (Z.k se compte par rapport au cadrage d'ensemble)
  {const sz=W+'x'+H;if(Z.free&&!S.phone&&Z.fs===sz&&w!==Z.fw)Z.k*=w/Z.fw;Z.fs=sz;Z.fw=w}
@@ -242,7 +244,7 @@ function askMoved(r,f){const h=hist[hist.length-1];
 export const pu=()=>V.vbP[2]/Math.max(1,$('#stage').clientWidth);
 export function pt(e){const svg=$('#plan'),p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return{x:q.x,y:q.y}}
 /** Pièces reçues de la base pendant un geste : appliquées quand il finit. */
-function lateRooms(){if(!V.pendingSnap)return false;const s=V.pendingSnap;V.pendingSnap=null;C.rooms={};for(const x of s.docs){const o=x.data();if(o)C.rooms[x.id]={...o,id:x.id}}return true}
+function lateRooms(){if(!V.pendingSnap)return false;const s=V.pendingSnap;V.pendingSnap=null;C.rooms={};for(const x of s.docs){const o=x.data();if(o)C.rooms[x.id]=vue({...o,id:x.id})}return true}
 /** Abandonne le geste en cours : rien n'est enregistré, la sélection et l'outil restent (audit passe 4, Q10 et Q13).
     `back` : une vue en cours de déplacement revient aussi à son départ. */
 export function cancelDrag(back=true){const d=V.drag;if(!d)return false;V.drag=null;V.algn=null;

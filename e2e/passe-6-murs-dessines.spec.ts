@@ -174,7 +174,7 @@ test('un mur choisi a le même contour orange, sur le mur dessiné, quel que soi
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await clic(5.15, 4.5); await page.keyboard.down('Shift'); await clic(0, 4.55); await page.keyboard.up('Shift');
   const L = await contours(); expect(L.map((c) => c.b).sort()).toEqual([[-2, 4.4, 2, 4.7], [5, 4.1, 5.3, 5.2]].sort()); expect(new Set([...vus, ...L.map((c) => JSON.stringify([c.fill, c.stroke, c.trait]))]).size).toBe(1);
   // un mur à démolir, vu « Après travaux », garde lui aussi son contour
-  await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'Après travaux', exact: true }).click(); await clic(3.35, 4.4);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.locator('[data-phase=projet]').click(); await clic(3.35, 4.4);
   const J = await contours(); expect(J.map((c) => c.b)).toEqual([[3.2, 4.1, 3.5, 5.2]]); expect(vus).toContain(JSON.stringify([J[0].fill, J[0].stroke, J[0].trait]));
   expect(errs).toEqual([]);
 });

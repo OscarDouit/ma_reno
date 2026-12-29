@@ -10,7 +10,7 @@
    les pièces. Une pièce qui donne sur un espace vide de l'enveloppe y a une cloison ; supprimer une pièce laisse la façade.
    On en tire : les bandes de mur à dessiner, le contour extérieur (cotes hors-tout), la position des baies
    dans l'épaisseur, et le contour net de chaque pièce (faces intérieures : cotes et surfaces réelles). */
-import { inState, wPh } from './phase';
+import { inState, phase, wPh } from './phase';
 import { C, S, axSides, isPoly, r3, roomIn, roomsOf, rpts } from './state';
 import { WT, wallsOf } from './walls';
 import { faces, inPoly, labelPt, orient, polyArea, segDist, simplify } from './geom';
@@ -81,9 +81,9 @@ export function wallModel(lid, rs = roomsOf(lid), ws = wallsOf(lid), sh = shellO
   // murs tracés absents de l'état affiché (démolis en projet, à construire en existant) : sur un côté de pièce, il n'y a pas de mur
   const hid = Object.values(C.walls || {}).filter(w => w.lvl === lid && !inState(wPh(w)));
   const key = JSON.stringify([T, rs.map(r => [r.id, r.type === 'exterieur', rpts(r), r.rk, r.dr, r.col, nuDe(r)]), ws.map(w => [w.id, w.a, w.b, w.t, w.k, w.cal]), hid.map(w => [w.id, w.a, w.b, w.t, w.cal, w.ph]), sh, hidR, coupes]);
-  const hit = memo.get(lid); if (hit && hit.key === key) return hit.m;
+  const mk = lid + phase(), hit = memo.get(mk); if (hit && hit.key === key) return hit.m;
   let m; try { m = build(rs, ws, T, hid, sh, hidR, coupes); m.free = new Map([...m.free, ...freeShifts(m, rs, ws)]); m.couv = couverts(m, ws) } catch (e) { console.warn('Calcul des murs impossible', lid, e); m = plain(rs, T); m.couv = new Set() }
-  memo.set(lid, { key, m }); return m;
+  memo.set(mk, { key, m }); return m;
 }
 /** Repli si le calcul des murs échoue (audit passe 4, Q1) : chaque côté de pièce devient un mur simple, sans façade.
     La maison s'ouvre et se corrige toujours ; `failed` prévient l'utilisateur sur le plan. */

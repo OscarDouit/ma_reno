@@ -14,7 +14,7 @@ import { PMAT, PROF, SK, beamLen, beamW, beamWall, isStruct, onBearing, structNa
 import { stairOf } from './items';
 import { WT, flipSide, mergeBtn, mursDesPieces, setWallT, sideKind, voisinesDe, wallSide, wallT, wlen } from './walls';
 import { beamBtns, beamOverOf, issueBox, openWarn, sansHauteur } from './rules';
-import { opPh, pillL } from './phase';
+import { keepAsDemol, opPh, phase, pillL } from './phase';
 import { area } from './derive';
 import { CMB, PLAF, hsp, lowH } from './surfaces';
 import { atticH, underRoof } from './roof';
@@ -60,6 +60,8 @@ const champ = (nom, attrs, v, u = unit()) => `<label>${nom}<span class="uin"><in
 const champs = (...L) => `<div class="fg fm-f">${L.join('')}</div>`;
 const note = (t) => `<p class="note">${t}</p>`;
 const suppr = (attrs, nom) => li(attrs, logo('supprimer'), nom, undefined, 'rouge');
+/** Après travaux, ce qui existe déjà ne s'efface pas : il est démoli, ou retiré. */
+const oterEl = (x, attrs, nom, nomA = 'Retirer pendant les travaux') => (x ? keepAsDemol(x) : phase() === 'projet') ? li(attrs, logo('supprimer'), nomA) : suppr(attrs, nom);
 const doubler = (attrs) => li(attrs, logo('dupliquer'), 'Dupliquer', undefined, 'gris');
 /** Une valeur sur la même ligne que les choix : logo, nom aligné, petite case à droite. */
 const ligne = (dessin, nom, attrs, titre, u = unit()) => `<label class="fm-v" title="${titre}"><i class="fm-lo" aria-hidden="true">${dessin}</i><span>${nom}</span><span class="uin"><input class="f" ${attrs}><i>${u}</i></span></label>`;
@@ -143,7 +145,7 @@ function piece(r) {
         + plier('accoler', logo('autre'), 'Accoler une pièce', [['w', 'gauche', 'À gauche', 'Accoler à gauche'], ['n', 'haut', 'Au-dessus', 'Accoler au-dessus'], ['s', 'bas', 'En dessous', 'Accoler en dessous'], ['e', 'droite', 'À droite', 'Accoler à droite']].map(([k, d, n, a]) => li(`data-adj="${k}" aria-label="${a}"`, logo(d), n)).join(''), "Sur l'un de ses côtés")
         + (M.length === 1 ? li(`data-rmerge="${esc(M[0].id)}" title="Les deux ne font plus qu'une. « ${esc(r.n)} » garde son nom."`, logo('reunir'), `Fusionner avec ${esc(M[0].n || 'la pièce voisine')}`, undefined, 'matiere')
           : M.length ? plier('reunir', logo('reunir'), 'Fusionner', M.map((o) => li(`data-rmerge="${esc(o.id)}"`, tuile(o.type), esc(o.n || 'Pièce'))).join('') + note(`Les deux ne font plus qu'une. « ${esc(r.n)} » garde son nom.`), `${M.length} pièces voisines`) : ''))))
-    + sec(doubler(`data-dup="${esc(r.id)}"`) + suppr(`data-rdel="${esc(r.id)}"`, 'Supprimer cette pièce')) };
+    + sec(doubler(`data-dup="${esc(r.id)}"`) + oterEl(r, `data-rdel="${esc(r.id)}"`, 'Supprimer cette pièce', 'Démolir cette pièce')) };
 }
 
 // ------------------------------------------------------------------ porte, fenêtre
@@ -173,7 +175,7 @@ function ouverture(o) {
     + (fini ? plier('fini', logo('finition'), 'Matière, vitrage, teinte', fini, o.mat ? esc(OMAT[o.mat] || o.mat) : 'Menuiserie non précisée') : '')
     + sec(bm ? li(`data-iview="${esc(bm.id)}"`, logo('linteau'), `Voir ${nomP}`) + (ro ? '' : li(`data-idel="${esc(bm.id)}"`, logo('effacer'), `Supprimer ${nomP}`, undefined, 'rouge')) : '')
     + sec(!bm && !ro && opPh(o) === 'neuf' && (onBearing(o) || openWarn(o)) && !issueBox('open', o.id).includes('data-ipnover') ? beamBtns(o.id, 'b s') : '')
-    + sec(doubler(`data-odup="${esc(o.id)}"`) + suppr(`data-odel="${esc(o.id)}"`, `Supprimer ${K.cat === 'passage' ? 'ce passage' : K.bare ? 'cette ouverture' : K.t === 'door' ? 'cette porte' : 'cette fenêtre'}`)) };
+    + sec(doubler(`data-odup="${esc(o.id)}"`) + oterEl(o, `data-odel="${esc(o.id)}"`, `Supprimer ${K.cat === 'passage' ? 'ce passage' : K.bare ? 'cette ouverture' : K.t === 'door' ? 'cette porte' : 'cette fenêtre'}`)) };
 }
 
 // ------------------------------------------------------------------ murs, structure, escalier, cotes
@@ -186,22 +188,22 @@ const longs = (v, a, b) => { const l = longueurs(v); return Math.abs(l.total - l
 function mur(w) {
   const k = w.k === 'porteur' ? 'porteur' : 'cloison', c = wallSide(w), t = +w.t || WT[k].t;
   return { t: WT[k].n, logo: logo(k), h: ecartPuis(S.v, k, t, croquisMur({ ...w, t }, champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-wf="t"`, toU(t)), longs(w, `min="${toU(.01)}" data-wf="len"`, `min="${toU(.01)}" data-wf="tot"`), !!c?.out) + sec(types('data-wk', k), 'type'),
-    sec(autres() + (c && !S.ro ? li('data-wdef', logo('epaisseur'), "Remettre l'épaisseur du niveau") : '') + suppr(`data-wdel="${esc(w.id)}"`, 'Supprimer ce mur'))) };
+    sec(autres() + (c && !S.ro ? li('data-wdef', logo('epaisseur'), "Remettre l'épaisseur du niveau") : '') + oterEl(w, `data-wdel="${esc(w.id)}"`, 'Supprimer ce mur', 'Démolir ce mur'))) };
 }
 function coteDePiece(v) {
   const k = sideKind(v), seul = v.out && !v.rids.some((id) => C.rooms[id]), m = [(v.a[0] + v.b[0]) / 2, (v.a[1] + v.b[1]) / 2], b = seul ? loopNear(v.lvl, m) : -1;
   return { t: v.out ? 'Mur de façade' : 'Mur intérieur', logo: logo(k), h: ecartPuis(v, k, v.t, croquisMur(v, champ('Épaisseur', `min="${toU(.02)}" max="${toU(1.2)}" data-sf="t"`, toU(v.t)), panOf(v) ? [champ('Longueur du biais', S.ro ? 'disabled' : 'data-panl min="0"', toU(wlen(v)))] : longs(v, 'disabled', 'disabled'), v.out) + sec(types('data-sk', k), 'type'),
-    sec((b >= 0 && !S.ro && emptyLoops(v.lvl).some(([, i]) => i === b) ? note("Ces façades n'entourent plus aucune pièce.") + suppr(`data-shdel="${m[0]},${m[1]}"`, 'Supprimer ces façades') : '') + autres() + mergeBtn(v, { li, note, logo }) + (S.ro || !v.rids.length ? '' : suppr('data-sdel', 'Supprimer ce mur')))) };
+    sec((b >= 0 && !S.ro && emptyLoops(v.lvl).some(([, i]) => i === b) ? note("Ces façades n'entourent plus aucune pièce.") + suppr(`data-shdel="${m[0]},${m[1]}"`, 'Supprimer ces façades') : '') + autres() + mergeBtn(v, { li, note, logo }) + (S.ro || !v.rids.length ? '' : oterEl(null, 'data-sdel', 'Supprimer ce mur', 'Démolir ce mur')))) };
 }
 const FL = { 270: ['haut', 'Vers le haut du plan'], 0: ['droite', 'Vers la droite'], 90: ['bas', 'Vers le bas du plan'], 180: ['gauche', 'Vers la gauche'] };
 function element(s) {
   if (!isStruct(s)) {
     const g = stairOf(s);
     return { t: 'Escalier', logo: logo('escalier'), h: croquisEscalier(s, champ('Largeur', `min="${toU(.4)}" max="${toU(3)}" data-if="w"`, toU(g.fw)), champ('Longueur au sol', `min="${toU(.5)}" max="${toU(12)}" data-if="l"`, toU(g.L)))
-      + sec(groupe('Sens de montée', [270, 0, 90, 180].map((r) => li(`data-irot="${r}"`, logo(FL[r][0]), FL[r][1], g.rot === r)).join('')), 'sens') + sec(suppr(`data-idel="${esc(s.id)}"`, 'Supprimer cet escalier')) };
+      + sec(groupe('Sens de montée', [270, 0, 90, 180].map((r) => li(`data-irot="${r}"`, logo(FL[r][0]), FL[r][1], g.rot === r)).join('')), 'sens') + sec(oterEl(s, `data-idel="${esc(s.id)}"`, 'Supprimer cet escalier')) };
   }
   if (s.kind === 'poteau') return { t: esc(structName(s)), logo: logo('poteau'), h: issueBox('item', s.id) + sec(groupe('Matériau', Object.entries(PMAT).map(([k, x]) => li(`data-fset="sf:p:${k}"`, logo(k), x.n, k === s.p)).join('')), 'type')
-    + sec(champs(champ('Section', `min="${toU(.05)}" max="${toU(1)}" data-sf="c"`, toU(+s.c || .2)))) + sec(suppr(`data-idel="${esc(s.id)}"`, 'Supprimer ce poteau')) };
+    + sec(champs(champ('Section', `min="${toU(.05)}" max="${toU(1)}" data-sf="c"`, toU(+s.c || .2)))) + sec(oterEl(s, `data-idel="${esc(s.id)}"`, 'Supprimer ce poteau')) };
   const P = PROF[s.p] || PROF.IPN, B = beamWall(s), droit = B && (Math.abs(B.ux) < .05 || Math.abs(B.uy) < .05);
   return { t: esc(structName(s)), logo: logo(s.p) || logo('poutre'), h: issueBox('item', s.id) + sec(note(`Longueur ${mm(beamLen(s))} · largeur ${Math.round(beamW(s) * 1000)} mm`)
     + champs(champ('Longueur', `min="${toU(.2)}" max="${toU(20)}" data-sf="len"`, toU(beamLen(s))), P.metal ? '' : `<label>Largeur<span class="uin"><input class="f" type="number" step="10" min="40" max="600" inputmode="numeric" data-sf="bw" value="${+s.bw || P.bw}"><i>mm</i></span></label>`))
@@ -209,7 +211,7 @@ function element(s) {
     + plier('hprofil', logo('hauteur'), 'Hauteur', P.sizes.map((h) => li(`data-fset="sf:sz:${h}"`, '', `${h} mm`, h === (+s.sz || 200))).join(''), `${+s.sz || 200} mm`)
     + sec(B && B.wt && !B.under.length && !S.ro && droit ? li('data-sopen', logo('passage'), 'Ouvrir le mur sous la poutre') + note(`Crée un passage de ${mm(Math.max(.5, B.L - .4))} entre les appuis.`) : '')
     + sec(B && B.under.length ? groupe('Sous la poutre', B.under.map((u) => li(`data-osel="${esc(u.o.id)}"`, logo(u.o.kind), `${esc(OK[u.o.kind]?.n || 'Ouverture')} · ${mm(+u.o.w || .8)}`)).join('')) : '')
-    + sec(suppr(`data-idel="${esc(s.id)}"`, 'Supprimer cette poutre')) };
+    + sec(oterEl(s, `data-idel="${esc(s.id)}"`, 'Supprimer cette poutre')) };
 }
 function annotation(v) {
   const d = v.g === 'd' && dimsOf(v.lvl).find((x) => x.id === v.id), g = v.g === 'g' && guidesOf(v.lvl).find((x) => x.id === v.id);
@@ -231,7 +233,7 @@ function duNiveau() {
 const cleVue = () => { const v = S.v || {}; return ['room', 'open', 'wall', 'side', 'item', 'annot', 'multi'].includes(v.k) ? `${v.k}:${v.id || v.a + '' + v.b}` : ''; };
 let pris = { t: '', v: '' }; // outil en main, et élément choisi quand on l'a pris
 function choisi() {
-  const v = S.v;
+  const v = S.v, f = V.fiche?.({ li, sec, note, logo, tuile }); if (f) return f;
   if (v.k === 'room') return C.rooms[v.id] && piece(C.rooms[v.id]);
   if (v.k === 'open') return C.openings[v.id] && ouverture(C.openings[v.id]);
   if (v.k === 'wall') return C.walls[v.id] && mur(C.walls[v.id]);
@@ -269,8 +271,8 @@ export function dessiner(force = false) {
   const cv = `${S.tool}|${cleVue()}`; if (cv !== vue) { vue = cv; repli = ''; plusOuvert = false; cote = S.v.k === 'room' && tacheDOu() ? 'travaux' : 'dessin'; oublier(); }
   const m = contenu(), avait = E.contains(document.activeElement);
   if (!m) { delete F.dataset.cote; if (!E.hidden) { E.hidden = true; E.innerHTML = dernier = cle = ''; if (avait && S.mode === 'plan') focusPlan(); } return; }
-  const c = `${S.tool}|${cleVue()}|${m.t}`, seg = (m.choisi || S.v.k === 'room' && S.tool === 'draw') && aTravaux(), n = seg && S.v.k === 'room' ? tachesDe(S.v.id).length : 0;
-  F.dataset.cote = seg ? cote : m.choisi ? 'deux' : 'dessin';
+  const c = `${S.tool}|${cleVue()}|${m.t}`, seg = !m.seul && (m.choisi || S.v.k === 'room' && S.tool === 'draw') && aTravaux(), n = seg && S.v.k === 'room' ? tachesDe(S.v.id).length : 0;
+  F.dataset.cote = seg ? cote : m.choisi && !m.seul ? 'deux' : 'dessin';
   const retour = m.choisi ? multiBar() : '', b = (k, t) => `<button type="button" data-partie="${k}" aria-pressed="${cote === k}">${t}</button>`;
   const h = `<div class="fm-h"><i class="fm-lo" aria-hidden="true">${m.logo}</i><h2>${m.t}</h2><button type="button" class="fm-b" data-fmferme aria-label="${m.choisi || m.ferme ? 'Fermer' : 'Poser l\'outil'}" title="${m.choisi || m.ferme ? 'Fermer (Échap)' : 'Poser l\'outil (Échap)'}">${petit('M4 4l10 10M14 4L4 14')}</button>${seg ? `<div class="fm-seg" role="group" aria-label="Partie de la fiche">${b('dessin', 'Dessin')}${b('travaux', n ? `Travaux (${n})` : 'Travaux')}</div>` : ''}</div>${retour}<div class="fm-c">${m.h}</div>`;
   const meme = c === cle; cle = c;

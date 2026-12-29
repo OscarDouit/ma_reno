@@ -80,6 +80,6 @@ function applyMulti(key, raw, el) {
       if (k === 'rooms' && f === 'type' && /^Pièce \d+$/.test(x.n)) n.n = TYPES[v].n.split(' /')[0]; // nom provisoire : comme pour une pièce seule
       put(col, n) }
   });
-  if (f === 'ph' && !inState(v)) import('./save').then(m => m.toast('Les éléments passés dans l\'autre état restent sélectionnés : choisissez « Aujourd\'hui » ou « Après travaux » pour les voir.', true));
+  if (f === 'ph' && !inState(v)) import('./save').then(m => m.toast('Les éléments passés dans l\'autre état restent sélectionnés : choisissez « Avant travaux » ou « Après travaux » pour les voir.', true));
 }
 document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.ms; if (!k || S.v.k !== 'multi') return; if (applyMulti(k, e.target.value, e.target) !== false) refresh() });
