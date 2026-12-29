@@ -1,6 +1,6 @@
 import type { Browser, Locator, Page } from '@playwright/test';
 import { test, expect, type Compte } from './base-simulee';
-import { contraste, erreurs, exemple } from './outils';
+import { contraste, erreurs, exemple, vers } from './outils';
 
 // Lot 3B des correctifs de la passe 4 : un retard propose de décaler la suite (Q37), les barres se glissent (Q38).
 
@@ -10,7 +10,7 @@ const dates = (page: Page, id: string) => ligne(page, id).locator('small');
 async function planning(page: Page) {
   await page.setViewportSize(ECRAN.viewport);
   await exemple(page);
-  await page.click('nav [data-go=planning]');
+  await vers(page, 'planning');
   await ligne(page, 't-ex8').waitFor();
 }
 /** Dates de toutes les tâches, lues sur la frise. */
@@ -27,7 +27,7 @@ async function tirer(page: Page, quoi: Locator, dx: number, lacher = true) {
 async function ouvrir(base: any, browser: Browser, compte: Compte): Promise<Page> {
   const page = await (await base.contexte(browser, compte, ECRAN)).newPage();
   await page.goto(base.url);
-  await page.click('nav [data-go=planning]');
+  await vers(page, 'planning');
   await ligne(page, 't-elec').waitFor();
   return page;
 }
@@ -192,7 +192,7 @@ for (const compte of ['artisan', 'lecteur'] as Compte[]) test(`Q38 : un compte $
 
 test('Q38 : au doigt, glisser de côté déplace la barre ; l\'autre personne voit la nouvelle date', async ({ base, browser }) => {
   const ctx = await base.contexte(browser, 'proprietaire', { viewport: { width: 1194, height: 834 }, hasTouch: true }), page = await ctx.newPage();
-  await page.goto(base.url); await page.click('nav [data-go=planning]');
+  await page.goto(base.url); await vers(page, 'planning');
   const b = (await ligne(page, 't-peint').locator('.gb').boundingBox())!, cdp = await ctx.newCDPSession(page), dx = Math.round(await px(page, 28));
   const doigt = (type: string, x: number, y: number) => cdp.send('Input.dispatchTouchEvent', { type: type as any, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   const x = b.x + 4, y = b.y + b.height / 2;
@@ -205,7 +205,7 @@ test('Q38 : au doigt, glisser de côté déplace la barre ; l\'autre personne vo
 test('Q38 : un lot du budget ouvre ses tâches, à la souris et au clavier', async ({ page }) => {
   const errs = erreurs(page);
   await planning(page);
-  await page.click('nav [data-go=budget]');
+  await vers(page, 'budget');
   const lot = page.locator('[data-lotgo=elec]');
   await lot.focus(); await page.keyboard.press('Enter');
   await expect(lot).toHaveAttribute('aria-expanded', 'true');

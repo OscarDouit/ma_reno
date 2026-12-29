@@ -1,11 +1,10 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, type Compte } from './base-simulee';
-import { contraste, erreurs } from './outils';
+import { contraste, erreurs, vers, allume } from './outils';
 
 // Audit de la navigation (passe 5), étape 3 sur ordinateur, NO7 : le plan et les travaux se répondent.
 
-const onglet = (page: Page, k: string) => page.click(`header nav [data-go=${k}]`);
-const allume = (page: Page) => page.locator('header nav [aria-current=true]');
+const onglet = vers;
 const adresse = (page: Page) => expect.poll(() => decodeURIComponent(new URL(page.url()).hash));
 const travaux = (page: Page) => page.locator('#sc .ptrav');
 const pieces = (page: Page) => page.locator('#sc .tpie');
@@ -60,7 +59,7 @@ test('NO7 : d\'une tâche à sa pièce sur le plan en un clic, et retour à la m
   await expect(page.locator('#plan')).toContainText('Salle de bain');
   await expect(page.locator('#sc>.back')).toHaveText('Salle de bain complète');
   await page.click('#sc>.back');
-  await expect(page.locator('#e-t')).toHaveValue('Salle de bain complète'); await expect(allume(page)).toHaveText('Planning'); await adresse(page).toBe('#planning/tache/t-ex9');
+  await expect(page.locator('#e-t')).toHaveValue('Salle de bain complète'); await expect(allume(page)).toHaveText('Calendrier'); await adresse(page).toBe('#planning/tache/t-ex9');
   await expect.poll(() => page.locator('#sheet').evaluate((e) => e.scrollTop)).toBe(60);
   // au clavier, puis « Précédent » : une seule entrée par écran
   await pieces(page).locator('.tpn button').focus(); await page.keyboard.press('Enter'); await expect(page.locator('#r-n')).toHaveValue('Salle de bain');

@@ -1,13 +1,12 @@
 import { devices, type Browser, type Page } from '@playwright/test';
 import { test, expect, COMPTES, type Compte } from './base-simulee';
-import { erreurs, exemple } from './outils';
+import { erreurs, exemple, vers, allume } from './outils';
 
 // Audit de la navigation (passe 5), étape 2, lot 2A : une adresse par écran (NO4, NT7), les onglets du téléphone (NT11),
 // la hauteur de lecture (NO10) et la vue d'ensemble (NO14).
 
 const { defaultBrowserType: _, ...TEL } = devices['iPhone 13'];
-const onglet = (page: Page, k: string) => page.click(`header nav [data-go=${k}]`);
-const allume = (page: Page) => page.locator('header nav [aria-current=true]');
+const onglet = vers;
 const adresse = (page: Page) => expect.poll(() => decodeURIComponent(new URL(page.url()).hash));
 const haut = (page: Page) => page.locator('#sheet').evaluate((e) => Math.round(e.scrollTop));
 const h2 = (page: Page, t: string | RegExp) => page.locator('#sc h2', { hasText: t }).first();
@@ -42,7 +41,7 @@ const VUES: Vue[] = [
   ['les plans en PDF', 'plan', (p) => p.locator('#sc [data-gopdf]').click(), (p) => expect(p.locator('#sc [data-pdf]')).toBeVisible(), '#plan/pdf'],
   ['la toiture', 'plan', (p) => p.locator('#tools [data-roofed]').click(), (p) => expect(h2(p, /^Toiture$/)).toBeVisible(), '#plan/toiture'],
   ['le plan de fond', 'plan', (p) => p.locator('#sc [data-calque]').first().click(), (p) => expect(h2(p, 'Partir d\'un plan existant')).toBeVisible(), '#plan/l1/fond'],
-  ['le lexique', 'budget', async (p) => { await p.click('#hmenu'); await p.click('[data-hm=gloss]'); }, (p) => expect(h2(p, 'Les mots du bâtiment')).toBeVisible(), '#lexique'],
+  ['le lexique', 'budget', async (p) => { await p.click('#haide'); await p.click('[data-bv=mots]'); }, (p) => expect(h2(p, 'Les mots du bâtiment')).toBeVisible(), '#lexique'],
 ];
 for (const [nom, o, ouvrir, vu, hash] of VUES) test(`NO4 : ${nom} : adresse, rechargement et « Précédent »`, async ({ page, context }) => {
   const errs = erreurs(page); await maison(page);
@@ -92,7 +91,7 @@ test('NO4 : la visite 3D se quitte avec « Précédent », et se rouvre à son a
   const errs = erreurs(page); await maison(page); await onglet(page, 'maison'); await expect(page.locator('#busy')).toBeHidden({ timeout: 30_000 });
   await page.locator('#tools [data-walk]').first().click(); await expect(page.locator('#wkmap')).toBeVisible({ timeout: 30_000 });
   await adresse(page).toBe('#maison/visite'); await page.waitForTimeout(600);
-  await page.goBack(); await expect(page.locator('#wkmap')).toHaveCount(0); await adresse(page).toBe('#maison'); await expect(allume(page)).toHaveText('Maison 3D');
+  await page.goBack(); await expect(page.locator('#wkmap')).toHaveCount(0); await adresse(page).toBe('#maison'); await expect(allume(page)).toHaveText('3D');
   await page.goto('/?m=local#planning'); await expect(page.locator('.gantt')).toBeVisible();
   await page.goto('/?m=local#maison/visite'); await page.reload(); await expect(page.locator('#wkmap')).toBeVisible({ timeout: 40_000 });
   await page.click('[data-walkx]'); await expect(page.locator('#wkmap')).toHaveCount(0); await adresse(page).toMatch(/^#maison(?!\/visite)/);
@@ -110,7 +109,7 @@ test('NO4 : l\'étape du Dossier est dans l\'adresse', async ({ page }) => {
 
 test('NO4 : une tâche ou une pièce disparue : un message, puis l\'onglet', async ({ page }) => {
   await maison(page);
-  for (const [hash, m, o] of [['#planning/tache/t-parti', 'Cette tâche n\'existe plus.', 'Planning'], ['#plan/l1/r-partie', 'Cette pièce n\'existe plus.', 'Plan']]) {
+  for (const [hash, m, o] of [['#planning/tache/t-parti', 'Cette tâche n\'existe plus.', 'Calendrier'], ['#plan/l1/r-partie', 'Cette pièce n\'existe plus.', 'Plan']]) {
     await page.goto('about:blank'); await page.goto('/?m=local' + hash);
     await expect(page.locator('#tmsg')).toHaveText(m); await expect(page.locator('#toast')).toHaveClass(/on/); await expect(allume(page)).toHaveText(o);
   }
@@ -170,7 +169,7 @@ test('NO10 : lexique, quantités et onglets rendent la hauteur ; un second clic 
   for (const o of ['dossier', 'budget', 'planning']) {
     await onglet(page, o); await page.waitForTimeout(1000);
     await page.locator('#sheet').evaluate((e) => { e.scrollTop = 500; }); await page.waitForTimeout(100); const y = await haut(page); expect(y).toBeGreaterThan(100);
-    await page.click('#hmenu'); await page.click('[data-hm=gloss]'); await expect(h2(page, 'Les mots du bâtiment')).toBeVisible(); expect(await haut(page)).toBe(0);
+    await page.click('#haide'); await page.click('[data-bv=mots]'); await expect(h2(page, 'Les mots du bâtiment')).toBeVisible(); expect(await haut(page)).toBe(0);
     await page.click('#sc .back'); await expect(h2(page, 'Les mots du bâtiment')).toHaveCount(0); await expect.poll(() => haut(page)).toBe(y);
     await onglet(page, 'plan'); await expect(allume(page)).toHaveText('Plan'); await onglet(page, o); await expect.poll(() => haut(page)).toBe(y);
     await onglet(page, o); await expect.poll(() => haut(page)).toBe(0);
@@ -196,7 +195,7 @@ test('NO14 : « Voir le chantier avancer » ouvre la 3D et lance les dates', asy
   const errs = erreurs(page); await maison(page);
   for (const o of ['planning', 'budget']) {
     await onglet(page, o); await expect(page.locator('#sc [data-go=maison]')).toHaveCount(0); await page.click('#sc [data-avancer]');
-    await expect(allume(page)).toHaveText('Maison 3D'); 
+    await expect(allume(page)).toHaveText('3D'); 
     // la lecture dure deux secondes : on la guette à chaque image, sans quoi une machine chargée la manque
     await page.waitForFunction(() => /retour en arrière|projection/.test(document.querySelector('#atl')?.textContent || ''), null, { polling: 'raf', timeout: 40_000 });
   }
@@ -231,5 +230,5 @@ test('NO4 et NO11 : une adresse avec un niveau garde ce niveau, du plan à la 3D
   await maison(page); await page.goto('/?m=local#plan/l2'); await expect(page.locator('#plan')).toHaveAttribute('aria-label', /Étage/);
   await onglet(page, 'maison'); await expect(page.locator('#busy')).toBeHidden({ timeout: 30_000 });
   await onglet(page, 'plan'); await adresse(page).toBe('#plan/l2');
-  await page.goBack(); await expect(allume(page)).toHaveText('Maison 3D'); await page.goBack(); await adresse(page).toBe('#plan/l2');
+  await page.goBack(); await expect(allume(page)).toHaveText('3D'); await page.goBack(); await adresse(page).toBe('#plan/l2');
 });

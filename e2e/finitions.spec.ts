@@ -1,5 +1,5 @@
 import { test, expect, devices } from '@playwright/test';
-import { erreurs, exemple } from './outils';
+import { erreurs, exemple, vers } from './outils';
 
 // Vagues D et E de la 3e passe : retards visibles tâche par tâche, maison du téléphone gardée, dossier honnête.
 
@@ -31,7 +31,7 @@ test('téléphone : une maison commencée sans rien saisir est encore là après
 test('dossier : les réponses non données sont marquées « supposé, à confirmer »', async ({ page }) => {
   const errs = erreurs(page);
   await exemple(page);
-  await page.click('nav [data-go=dossier]');
+  await vers(page, 'dossier');
   await expect(page.locator('.dpq')).toBeVisible();
   const sup = page.locator('.dpq .dpg', { hasText: 'Supposé' });
   const n = await sup.count();
@@ -139,7 +139,7 @@ test('ouverture sans fenêtre : un trou dans le mur, sans menuiserie ni vitrage'
     await expect(page.locator(ou)).not.toContainText('Menuiserie');
   }
   await expect(page.locator('#fmenu [data-odel]')).toContainText('cette ouverture');
-  await page.click('nav [data-go=maison]');
+  await vers(page, 'maison');
   await page.locator('canvas').first().waitFor();
   await page.waitForTimeout(800);
   expect(errs).toEqual([]);

@@ -1,0 +1,77 @@
+/* Refonte de l'interface (décembre 2026) : en-tête, trois onglets, choix du haut des écrans, couleurs.
+   Cinq couleurs, un seul sens chacune, toujours avec un mot : orange, ce qui est choisi et l'action principale ;
+   bleu, à créer ; jaune, à démolir ; vert, payé ou terminé ; rouge, en retard ou supprimer. Le reste est gris. */
+:root{--choix:light-dark(#ffe6da,#4d2a1b);--gris:light-dark(#ecebe7,#2b2f38);--barre:#a3a19a;--cree:light-dark(#1f4fbf,#8fb0ff)}
+
+/* ---- en-tête : la maison à gauche, les onglets au milieu, les outils à droite ---- */
+header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;min-height:60px;box-sizing:border-box;padding-block:0;padding-top:env(safe-area-inset-top,0px)}
+.htg,.hac{display:flex;align-items:center;gap:8px;min-width:0}.hac{justify-content:flex-end}
+header .homeb{gap:7px;margin:0;padding:0 8px;background:none;font-size:15px;white-space:nowrap}header .homeb:hover{background:var(--soft);color:var(--ink)}
+header .homeb .hbm{display:block}header .homeb .hbf{display:none}
+header .brand{flex:0 1 auto;min-width:0;height:44px;gap:7px;padding:0 8px;border-radius:10px;font-size:17px}
+header .brand:hover{background:var(--soft)}header .bcr{color:var(--mute)}header .brand:not(.ren) .bcr{display:none}
+header nav{display:flex;align-self:stretch;gap:4px}
+header nav button{display:flex;align-items:center;gap:8px;padding:0 16px;font-size:17px;font-weight:650;white-space:nowrap}
+header nav button svg{flex:none}
+.haide,header .hcher{flex:none;display:grid;place-items:center;width:44px;height:44px;min-width:44px;padding:0;border:0;border-radius:10px;background:none;color:var(--ink)}
+.haide:hover,header .hcher:hover{background:var(--soft)}
+.hpart{flex:none;display:flex;align-items:center;gap:8px;height:44px;padding:0 14px;border:1.5px solid var(--field);border-radius:12px;background:var(--paper);font-size:15px;font-weight:650;white-space:nowrap}
+.hpart:hover,.hpart[aria-expanded=true]{border-color:var(--ink);background:var(--soft)}
+.hist button{width:40px;height:40px}
+/* tout est enregistré : rien à dire ; la pastille ne vient que s'il y a un souci */
+.svst:is([data-st=ok],[data-st=saving],[data-st=sync],[data-ex]){display:none}
+@media(max-width:1280px){header .homeb span,.hpart span{display:none}.hpart{width:44px;padding:0;justify-content:center;border-color:transparent}header{gap:10px}}
+@media(min-width:861px) and (max-width:1180px){.svst{width:auto;padding:0 10px}.svst span{display:inline;overflow:hidden;text-overflow:ellipsis}.hist #hredo{display:grid}header nav{margin:0}}
+@media(max-width:860px){header{grid-template-columns:minmax(0,1fr) auto auto;gap:4px;padding-inline:8px;min-height:52px}header nav button{padding:0 8px;font-size:16px}header nav svg,header .bcr{display:none}.htg,.hac{gap:0}}
+@media(max-width:760px){header .brand{display:none}header:has(#hredo) #hredo{display:none}}
+@media(max-width:560px){.haide,header .hcher,.hpart,.hist button{width:36px;min-width:36px}header .homeb{padding:0 4px}header nav{overflow:visible}header nav button{padding:0 5px;font-size:15px}}
+body.phone header{display:flex;gap:4px}body.phone .htg{flex:1}body.phone .hpart{display:none}
+body.phone header .brand{display:flex}body.phone .bcr{display:none}
+body.phone header .homeb.ret .hbm{display:none}body.phone header .homeb.ret .hbf{display:block}
+body.phone :is(.haide,.hcher){width:48px;min-width:48px;height:48px;margin:0}
+body.bas header{min-height:45px;gap:6px}body.bas :is(.haide,.hcher,.hpart,.homeb,.brand){height:40px;min-height:40px}
+
+/* menu « Partager ou imprimer » : trois groupes */
+.hmpop{min-width:300px;max-height:calc(100dvh - 76px);overflow:auto}
+.hmg{display:grid}.hmg+.hmg,.hmpop>button+.hmg{margin-top:4px;padding-top:4px;border-top:1px solid var(--rule)}
+.hmg p{margin:0;padding:8px 12px 2px;font-size:13px;font-weight:600;color:var(--mute)}
+.hmg button{display:grid;text-align:left;border:0;background:none;padding:8px 12px;border-radius:9px;font:inherit;color:var(--ink)}.hmg button:is(:hover,:focus-visible){background:var(--soft)}
+
+/* ---- façons de voir, en haut de l'écran : Plan et 3D ; Tâches, Calendrier et Autorisations ---- */
+.sous{flex:none;flex-wrap:nowrap}.sous button{font-weight:650}
+.sousw{display:flex;margin:0 auto 16px}.sousw .sous{display:flex;width:max-content;max-width:100%;overflow-x:auto;border:1px solid var(--rule);box-shadow:none}
+.app.dos #sc>.sousw{max-width:1120px;margin-inline:auto}.app.wide #sc>.sousw:has(~ .crumb){max-width:760px}.app.wide #sc>:is(.sousw,.banner,.gpas):has(~ .wpage){max-width:1240px}
+
+/* ---- choisi : fond pêche et bord orange, plus jamais de bouton noir ---- */
+:is(.grp,.lvls,.seg3,.qseg,.pseg,.projp,.lgp,.okg,.phs,.rt,.pal,.rplan) button[aria-pressed=true]:not(.lvc,:disabled),
+:is(.fchip,.rqp,.fm-li,.tl,.b)[aria-pressed=true]:not(:disabled),
+.seg3 button.doing[aria-pressed=true],.phs button[aria-pressed=true]:is(.ph-neuf,.ph-demol,:not(.x)){background:var(--choix);color:var(--ink);border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
+:is(.grp,.lvls,.seg3,.qseg,.pseg,.projp,.lgp,.okg,.phs) button[aria-pressed=true]:disabled{background:var(--choix);color:var(--ink);border-color:var(--acc);box-shadow:none}
+:is(.grp,.lvls,.lgp,.okg,.rplan) button[aria-pressed=true] small{color:inherit}
+[aria-pressed=true] .wsw{border-color:var(--ink)}
+.lgx{background:var(--choix);color:var(--ink);box-shadow:inset 0 0 0 2px var(--acc)}
+.st.done{background:var(--ok);border-color:var(--ok);color:var(--paper)}
+
+/* ---- gris partout où une couleur ne disait rien ---- */
+.act{--c:var(--ink)!important}.act:hover{border-color:var(--ink);background:var(--soft)}.act i{background:var(--gris)}
+.act.p{border-color:var(--rule);background:var(--paper)}.act.p i{background:var(--gris);color:var(--ink)}
+:is(.fmenu,.toit) [data-ton]:not([data-ton=rouge]){--ton:var(--gris)}
+:is(.rqp,.fchip,.tpie,.pdot,.trk i,.lr,.gb){--c:var(--barre)!important}.qlots i{background:var(--barre)!important}
+.sw,.rooms button[style*="--c"]::before,:is(.rqp,.fchip) i{display:none!important}.rooms button{padding-left:4px}
+:is(.wbar,.lr .bar) i{background:var(--ok)!important;box-shadow:none}
+.lvls .all[aria-pressed=true]{border-radius:9px;border-width:0}
+.pdot{display:none!important}
+.gb:not(.todo,.doing){background:var(--ok);box-shadow:none}
+.wvig polygon.on{fill:color-mix(in srgb,var(--acc) 45%,var(--paper))}
+@media(forced-colors:active){:is(.wbar,.lr .bar) i{background:var(--ok)!important;box-shadow:none}
+.lvls .all[aria-pressed=true]{border-radius:9px;border-width:0}
+.pdot{display:none!important}
+.gb:not(.todo,.doing){background:CanvasText}:is(.grp,.lvls,.seg3) button[aria-pressed=true]{background:Highlight;color:HighlightText;box-shadow:none}}
+/* fenêtre basse : Plan et 3D restent à côté du bouton « Outils » */
+.replie .tz-bas .sous{display:flex;border:0;border-left:1px solid var(--rule);border-radius:0;box-shadow:none}
+/* tout étroit : le zoom passe sous cette barre */
+@media(max-width:619.98px){.replie:not(.ouv) .tz-zoom,.replie:not(.ouv) .tz-zoom.tz-v3{top:54px}.replie .tz-cur{display:none}}
+@media(max-width:619.98px) and (max-height:299.98px){.replie:not(.ouv) .tz-zoom,.replie:not(.ouv) .tz-zoom.tz-v3{top:46px}}
+/* zone du plan juste assez large : les barres du haut se serrent un peu plus */
+.tz-top.serre{gap:4px}.tz-top.serre .grp{padding-inline:3px}.tz-top.serre .grp button{padding-inline:6px;font-size:14px}
+body.phone header .homeb{min-width:48px;justify-content:center}

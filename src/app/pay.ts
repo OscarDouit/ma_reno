@@ -152,7 +152,7 @@ export function budgetBlocks() {
     const opts = T.slice().sort((a, b) => pd(a.d) - pd(b.d)).map(t => `<option value="${esc(t.id)}">${esc(t.t)}</option>`).join('');
     h += `<h3>Devis à rattacher à une tâche</h3><p class="note">Les devis se gèrent maintenant dans la fiche de chaque tâche. Choisissez la tâche de chaque groupe :</p>${Object.entries(G).map(([g, ds]) => `<div class="dvmv"><span>${esc(g)}<small>${ds.length} devis · ${ds.map(d => esc(d.a)).join(', ')}</small></span><select class="f" data-dvmvsel="${esc(g)}" aria-label="Tâche pour les devis « ${esc(g)} »"><option value="">Choisir…</option><option value="+">Nouvelle tâche « ${esc(g)} »</option>${opts}</select></div>`).join('')}`;
   }
-  h += `<p class="note">Ajoutez devis et paiements depuis la fiche de chaque tâche (onglet Planning ou fiche d'une pièce).</p>`;
+  h += `<p class="note">Ajoutez devis et paiements depuis la fiche de chaque tâche (dans « Travaux » ou la fiche d'une pièce).</p>`;
   return h;
 }
 

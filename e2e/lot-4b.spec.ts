@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './base-simulee';
-import { erreurs, exemple } from './outils';
+import { erreurs, exemple, vers } from './outils';
 
 // Lot 4B (audit passe 4, Q47) : déplacer la vue ou survoler avec un outil ne redessine pas tout le plan.
 
 async function plan(page: Page) {
   await exemple(page);
-  await page.click('nav [data-go=plan]');
+  await vers(page, 'plan');
   await expect(page.locator('#plan [data-room]').first()).toBeVisible();
 }
 const centre = async (page: Page) => { const b = (await page.locator('#plan').boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] as const; };

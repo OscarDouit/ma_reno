@@ -6,7 +6,7 @@ import { C, S, esc, eur, levels, roomsOf, rpts, meta, uid, ymd } from './state';
 import { LOTS, TYPES } from './ref';
 import { netPts, netArea, wallModel } from './thick';
 import { hsp, lowH, roofCeilArea } from './surfaces';
-import { ceilAt, roofModel } from './elev';
+import { ceilAt, roofModel } from './plafond';
 import { roofArea, underRoof } from './roof';
 import { OK, opens } from './openings';
 import { beamOverOf, opAt } from './rules';
@@ -260,7 +260,7 @@ function toBudget() {
     }
   });
   const a = neufs.length, maj = n ? ` ${n} autre${n > 1 ? 's' : ''} mise${n > 1 ? 's' : ''} à jour.` : '';
-  if (a) toast(a > 1 ? `${a} tâches ajoutées au budget et au planning, l'une après l'autre dans l'ordre du chantier.${maj} Vérifiez les dates.` : `1 tâche ajoutée au budget et au planning.${maj} Vérifiez ses dates.`, true);
+  if (a) toast(a > 1 ? `${a} tâches ajoutées au budget et au calendrier, l'une après l'autre dans l'ordre du chantier.${maj} Vérifiez les dates.` : `1 tâche ajoutée au budget et au calendrier.${maj} Vérifiez ses dates.`, true);
   else if (n) toast(`${n} tâche${n > 1 ? 's' : ''} du budget mise${n > 1 ? 's' : ''} à jour`, true);
 }
 function csv() {

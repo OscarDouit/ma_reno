@@ -1,6 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import { test, expect, type Page } from '@playwright/test';
-import { erreurs } from './outils';
+import { erreurs, vers } from './outils';
 
 // Lot 3C (audit passe 4) : démarrage léger (Q48), vue 3D nommée et utilisable au clavier (Q68).
 
@@ -31,7 +31,7 @@ const surPlan = async (page: Page) => { await preparer(page); await ouvrir(page)
 const dossierExemple = async (page: Page) => {
   await page.goto('/?m=exemple&debug');
   await page.waitForFunction(() => (window as any).__app?.state.S.ready);
-  await page.click('nav [data-go=dossier]');
+  await vers(page, 'dossier');
   await page.locator('[data-dpdf]').waitFor({ timeout: 15_000 });
 };
 const prete3d = (page: Page) => page.waitForFunction(() => (window as any).__app.scene3d.G3.fitted && document.getElementById('busy')?.hidden, null, { timeout: 30_000 });
@@ -61,7 +61,7 @@ test('Q48 : la 3D se charge au premier clic, l’attente est dite', async ({ pag
   const errs = erreurs(page);
   await page.route('**/assets/trois-lib-*.js', async (r) => { await new Promise((ok) => setTimeout(ok, 2500)); await r.continue(); });
   await surPlan(page);
-  await page.click('nav [data-go=maison]');
+  await vers(page, 'maison');
   await expect(page.locator('#busy')).toContainText('Chargement de la 3D…');
   await prete3d(page);
   await expect(page.locator('#three canvas')).toBeVisible();
@@ -84,7 +84,7 @@ test('Q48 : après une première visite, la 3D s’ouvre hors ligne ; les outils
   expect(await outilsGardes(page)).toEqual([]);
   await context.setOffline(true);
   await ouvrir(page);
-  await page.click('nav [data-go=maison]');
+  await vers(page, 'maison');
   await prete3d(page);
   // un PDF jamais créé sur cet appareil : le message dit quoi faire
   await dossierExemple(page);
@@ -123,7 +123,7 @@ test.describe('coupure pendant un chargement', () => {
   test('Q48 : 3D impossible à charger, on réessaie sans perdre la page', async ({ page }) => {
     await page.route('**/assets/trois-lib-*.js*', (r) => r.abort());
     await surPlan(page);
-    await page.click('nav [data-go=maison]');
+    await vers(page, 'maison');
     await expect(page.locator('#empty')).toContainText('La 3D n\'a pas pu se charger');
     await page.unroute('**/assets/trois-lib-*.js*');
     await page.click('[data-re3]');
@@ -141,7 +141,7 @@ test.describe('coupure pendant un chargement', () => {
     await page.unroute('**/dossier-lib-*.js*');
     await re.click();
     await expect(page.locator('#sheet [data-pdf]')).toBeVisible();
-    await page.click('nav [data-go=dossier]');
+    await vers(page, 'dossier');
     await expect(page.locator('.dosc').first()).toBeVisible();
     expect(L.filter((u) => /dossier-lib/.test(u)).length).toBeGreaterThan(1);
   });
@@ -151,7 +151,7 @@ test('Q68 : la vue 3D a un nom, se tourne et se zoome aux boutons et au clavier'
   const errs = erreurs(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await surPlan(page);
-  await page.click('nav [data-go=maison]');
+  await vers(page, 'maison');
   await prete3d(page);
   const vue = page.getByRole('img', { name: 'Maison en 3D : 1 niveau, 2 pièces, 1 en travaux' });
   await expect(vue).toBeVisible();

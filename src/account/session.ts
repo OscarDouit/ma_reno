@@ -12,9 +12,9 @@ export type Mode =
 export const ROLES: Record<Role, { n: string; d: string; vous: string }> = {
   proprietaire: { n: 'Propriétaire', d: 'Modifie tout et gère les membres.', vous: 'Vous pouvez tout modifier et gérer les membres.' },
   coproprietaire: { n: 'Co-propriétaire', d: "Modifie tout et invite d'autres personnes.", vous: "Vous pouvez tout modifier et inviter d'autres personnes." },
-  maitre_oeuvre: { n: "Maître d'œuvre", d: 'Voit tout, montants compris, et modifie tout le planning : tâches, dates et liens.', vous: 'Vous voyez tout et vous modifiez tout le planning : tâches, dates et liens.' },
-  artisan: { n: 'Artisan', d: "Voit le plan et le planning, met à jour l'avancement des tâches et note ses dépenses. Ne voit que les montants des tâches que vous lui confiez.", vous: "Vous voyez le plan et le planning, vous mettez à jour l'avancement des tâches et vous notez vos dépenses. Vous ne voyez que les montants des tâches qui vous sont confiées." },
-  lecteur: { n: 'Lecteur', d: 'Voit tout : plan, 3D, planning et budget.', vous: 'Vous voyez tout, sans rien modifier.' },
+  maitre_oeuvre: { n: "Maître d'œuvre", d: 'Voit tout, montants compris, et modifie tout le calendrier : tâches, dates et liens.', vous: 'Vous voyez tout et vous modifiez tout le calendrier : tâches, dates et liens.' },
+  artisan: { n: 'Artisan', d: "Voit le plan et le calendrier, met à jour l'avancement des tâches et note ses dépenses. Ne voit que les montants des tâches que vous lui confiez.", vous: "Vous voyez le plan et le calendrier, vous mettez à jour l'avancement des tâches et vous notez vos dépenses. Vous ne voyez que les montants des tâches qui vous sont confiées." },
+  lecteur: { n: 'Lecteur', d: 'Voit tout : plan, 3D, calendrier et budget.', vous: 'Vous voyez tout, sans rien modifier.' },
 };
 
 let resolve!: (m: Mode) => void;

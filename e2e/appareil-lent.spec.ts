@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { exemple } from './outils';
+import { exemple, vers } from './outils';
 
 // Sur un appareil lent, la fenêtre « Ajouter une pièce » donne le focus au premier champ avec du retard :
 // il ne doit pas être repris à la personne qui écrit déjà dans un autre champ.
@@ -24,7 +24,7 @@ test('Ajouter une pièce : le focus n\'est pas repris pendant la saisie', async 
 
 test('Liste ouverte au clavier : un défilement en retard ne la ferme pas, un vrai défilement rend le focus à son bouton', async ({ page }) => {
   await exemple(page);
-  await page.click('nav [data-go=planning]');
+  await vers(page, 'planning');
   await page.locator('[data-task=t-ex7]').first().click();
   const b = page.locator('label:has([data-f=lot]) button.sx');
   await b.focus();

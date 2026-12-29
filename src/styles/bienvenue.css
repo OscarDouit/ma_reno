@@ -1,0 +1,33 @@
+/* Page « Comment ça marche » (bienvenue.ts). */
+.bienv{width:min(1060px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);box-sizing:border-box;margin:auto;padding:30px 38px 24px;overflow:auto;border:0;border-radius:24px;background:var(--paper);color:var(--ink);box-shadow:0 24px 70px #0005}
+.bienv::backdrop{background:#16171b80}
+.bienv h2{margin:0;font-size:32px;line-height:1.12;font-weight:800;font-variation-settings:'wdth' 114;text-wrap:balance}
+.bienv .bvi{margin:10px 0 0;font-size:16.5px;line-height:1.4}
+.bienv ol{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin:24px 0 0;padding:0;list-style:none}
+.bienv ol>li{display:grid;align-content:start}
+.bienv ol svg{display:block;width:100%;border-radius:14px;background:#f3f2ee}.bienv ol svg.ap{background:#e6eefc}
+.bienv ol small{display:block;margin-top:14px;font-size:14.5px;font-weight:650;color:var(--mute)}
+.bienv h3{display:flex;align-items:center;gap:8px;margin:3px 0 5px;font-size:18px;line-height:1.25;font-weight:750}
+.bienv h3 i{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--paper);font-size:14px;font-style:normal;line-height:1}
+.bienv ol p{margin:0;font-size:15.5px;line-height:1.4}
+.bienv ol ul{display:grid;gap:7px;margin:12px 0 0;padding:0;list-style:none;font-size:15px;line-height:1.35}.bienv ol ul[hidden]{display:none}
+.bienv ol ul li{position:relative;padding-left:20px}.bienv ol ul li::before{content:'';position:absolute;left:4px;top:3px;width:5px;height:9px;border:solid;border-width:0 2.2px 2.2px 0;transform:rotate(45deg)}
+.bva{display:flex;flex-wrap:wrap;gap:8px 26px;margin:22px 0 0;padding:18px 0 0;border-top:1px solid var(--rule);list-style:none;font-size:15.5px}.bva li{display:flex;align-items:center;gap:8px}
+.bienv.det .bva{display:none}
+.bvb{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;margin-top:16px}
+.bvb .b{min-height:52px;margin:0;font-size:16px}.bvb .b.p{min-width:130px;font-size:18px}
+.bvc,.bvl{display:flex;align-items:center;flex-wrap:wrap;gap:4px 22px;margin-right:auto;font-size:15px;color:var(--mute)}
+.bvc label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;color:var(--ink);cursor:pointer}.bvc input{width:22px;height:22px;margin:0;accent-color:var(--ink)}
+.bvl{gap:8px}.bvl button{min-height:44px;padding:0 12px;border:0;border-radius:10px;background:var(--soft);color:var(--ink);font:inherit;font-weight:600}
+@media(max-width:860px){
+ .bienv{padding:22px 18px 16px}.bienv h2{font-size:27px}.bienv .bvi{font-size:15.5px}
+ .bienv ol{grid-template-columns:minmax(0,1fr);gap:16px;margin-top:20px}
+ .bienv ol>li{grid-template-columns:124px minmax(0,1fr);gap:0 14px;align-items:center}
+ .bienv ol small{margin:0}.bienv h3{font-size:16.5px}.bienv ol p{font-size:14.5px}
+ .bienv ol ul{grid-column:1/-1}
+ .bvb .b{flex:1 1 100%}.bvb .b.p{order:3}
+}
+/* téléphone : plein écran, le bouton OK reste sous le pouce */
+body.phone .bienv{width:100vw;height:100dvh;max-height:none;margin:0;border-radius:0;padding:calc(18px + env(safe-area-inset-top,0px)) 18px 0}
+body.phone .bienv .bva{display:none}
+body.phone .bvb{position:sticky;bottom:0;padding:8px 0 calc(12px + env(safe-area-inset-bottom,0px));background:var(--paper)}

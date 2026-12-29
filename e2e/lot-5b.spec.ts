@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './base-simulee';
-import { erreurs, exemple } from './outils';
+import { erreurs, exemple, vers } from './outils';
 
 // Lot 5B de la passe 4 : relecture des textes. Un mot par notion (Q29), espaces insécables (Q72), bulles du lexique (Q74),
 // listes et noms annoncés (Q70). Les textes du code sont relus dans tests/textes.test.ts ; ici, ce que la page affiche.
@@ -27,17 +27,17 @@ test('Q29, Q72 : ordinateur, textes relus sur tous les écrans', async ({ page }
   test.setTimeout(120_000); page.setDefaultTimeout(10_000);
   const errs = erreurs(page); await exemple(page);
   for (const k of ['chantier', 'plan', 'maison', 'planning', 'budget', 'dossier']) {
-    await page.click(`header nav [data-go=${k}]`); await page.waitForTimeout(k === 'maison' ? 2000 : 600);
+    await vers(page, k); await page.waitForTimeout(k === 'maison' ? 2000 : 600);
     await relire(page, k);
   }
-  await page.click('header nav [data-go=plan]');
+  await vers(page, 'plan');
   for (const [quoi, sel] of [['fiche', '#sc [data-go=fiche]'], ['plan de fond', '#sc .acts [data-calque]'], ['pièce', '#sc .rooms [data-room]']]) {
     await page.locator(sel).first().click(); await page.waitForTimeout(400); await relire(page, quoi);
-    await page.click('header nav [data-go=plan]'); await page.waitForTimeout(200);
+    await vers(page, 'plan'); await page.waitForTimeout(200);
   }
   for (const l of ['elec', 'plomb']) { await page.click(`#tools [data-layer=${l}]`); await page.waitForTimeout(400); await relire(page, l); }
-  await page.click('header nav [data-go=planning]'); await page.locator('.gtr').first().locator('.gtl').click(); await page.waitForTimeout(400); await relire(page, 'tâche');
-  await page.click('header nav [data-go=budget]'); await page.locator('[data-goqty]').first().click(); await page.waitForTimeout(400); await relire(page, 'quantités');
+  await vers(page, 'planning'); await page.locator('.gtr').first().locator('.gtl').click(); await page.waitForTimeout(400); await relire(page, 'tâche');
+  await vers(page, 'budget'); await page.locator('[data-goqty]').first().click(); await page.waitForTimeout(400); await relire(page, 'quantités');
   await page.click('#hmenu'); await relire(page, 'menu');
   expect(errs).toEqual([]);
 });
@@ -61,14 +61,14 @@ test('Q72 : accueil et partage, une maison en ligne', async ({ base, browser }) 
 
 test('Q72 : le texte saisi garde ses espaces, à l\'écran comme en mémoire', async ({ page }) => {
   await exemple(page);
-  await page.click('header nav [data-go=planning]'); await page.locator('.gtr').first().locator('.gtl').click();
+  await vers(page, 'planning'); await page.locator('.gtr').first().locator('.gtl').click();
   const t = page.locator('#sc [data-f=t]'); await t.fill('Peinture : salon ?'); await t.press('Tab'); await page.waitForTimeout(400);
   await expect(page.locator('#sc [data-f=t]')).toHaveValue('Peinture : salon ?');
 });
 
 test('Q74 : les mots du bâtiment ont leur bulle, sans prendre le nom du champ', async ({ page }) => {
   await exemple(page);
-  await page.click('header nav [data-go=plan]');
+  await vers(page, 'plan');
   // la fiche d'une fenêtre : allège, vantail, menuiserie, petits bois
   await page.locator('#plan [data-open=o-ex0]').waitFor({ state: 'attached' });
   const o = (await page.locator('#plan [data-open=o-ex0]').boundingBox())!;
@@ -86,24 +86,22 @@ test('Q74 : les mots du bâtiment ont leur bulle, sans prendre le nom du champ',
   for (const m of ['Allège', 'Vantail', 'Petits bois', 'Porte à galandage', 'Rampant', 'Faîtage', 'Égout', 'Rive', 'Giron', 'Menuiserie', 'Situation de travaux', 'Réserves', 'RGE'])
     await expect(page.locator('.gloss dt').getByText(m, { exact: true })).toBeVisible();
   // le corps de métier d'une tâche porte bien le nom de sa liste, pas celui de la bulle
-  await page.click('header nav [data-go=planning]'); await page.locator('.gtr').first().locator('.gtl').click();
+  await vers(page, 'planning'); await page.locator('.gtr').first().locator('.gtl').click();
   expect(await page.locator('#sc select[data-f=lot]').evaluate((s: HTMLSelectElement) => s.closest('label')!.querySelector('button.tip'))).toBeNull();
 });
 
 test('Q70 : listes, titres et groupes annoncés', async ({ page }) => {
   await exemple(page);
-  await page.click('header nav [data-go=plan]');
+  await vers(page, 'plan');
   const n = await page.locator('#sc .rooms [data-room]').count(); expect(n).toBeGreaterThan(1);
   await expect(page.locator('#sc .rooms').getByRole('listitem')).toHaveCount(n);
   await expect(page.locator('#sc').getByRole('list').first()).toBeVisible();
-  await page.click('header nav [data-go=planning]');
+  await vers(page, 'planning');
   await expect(page.getByRole('heading', { level: 3, name: 'Électricité' })).toBeVisible();
-  await page.click('header nav [data-go=budget]');
+  await vers(page, 'budget');
   await expect(page.getByRole('columnheader', { name: 'Corps de métier' })).toHaveAttribute('scope', 'col');
   await expect(page.getByRole('group', { name: 'Pièces concernées par chaque corps de métier' })).toBeVisible();
-  await page.click('#hmenu');
-  const th = page.getByRole('menuitemradio'); await expect(th).toHaveCount(3);
-  await expect(page.locator('[role=menuitemradio][aria-pressed]')).toHaveCount(0);
-  await th.filter({ hasText: 'Sombre' }).click();
+  await page.click('#haide'); const th = page.locator('.bienv [data-bv=theme]');
+  await expect(th).toHaveText('Thème : auto'); await th.click(); await expect(th).toHaveText('Thème : clair'); await th.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });

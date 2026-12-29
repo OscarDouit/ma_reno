@@ -17,6 +17,9 @@ export const vDossier = () => vue('Dossier', 'vDossier');
 export const vSite = () => vue('Situation et cadastre', 'vSite');
 export const vPrint = () => vue('Plans en PDF', 'vPrint');
 
+/** Portes et fenêtres changées, en PDF. */
+export const pdfMenuiseries = () => charger().then(() => D!.downloadMenuis());
+
 let vu = false;
 /** Préchargement discret après l'affichage de la maison, sauf si l'appareil économise les données. */
 export function prechargerDossier(): void {

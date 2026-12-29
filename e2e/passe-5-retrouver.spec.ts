@@ -1,6 +1,6 @@
 import { devices, type Browser, type Page } from '@playwright/test';
 import { test, expect, COMPTES, CONTENU, MAISON, type BaseSimulee, type Compte } from './base-simulee';
-import { erreurs, exemple } from './outils';
+import { erreurs, exemple, allume } from './outils';
 
 // Audit de la navigation (passe 5), étape 3, lot 3B : retrouver ses tâches et ses dépenses au téléphone (NT4, NT6, NT10, NT13, NT14).
 
@@ -311,7 +311,7 @@ test('NT14 : sur ordinateur, le retard de paiement ouvre le budget', async ({ ba
   await page.goto(base.url); await expect(page.locator('#bname')).toHaveText(MAISON.nom);
   await page.goto('/');
   await page.getByRole('button', { name: /1.paiement en retard/ }).click();
-  await expect(page.locator('header nav [aria-current=true]')).toHaveText('Budget');
+  await expect(allume(page)).toHaveText('Budget');
 });
 
 test('NT14 : sans plan mais avec des tâches, « Continuer » et non « Commencer le plan »', async ({ base, browser }) => {

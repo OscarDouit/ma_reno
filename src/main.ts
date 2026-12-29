@@ -32,6 +32,7 @@ import './styles/passe-5-chercher.css';
 import './styles/passe-5-appareils.css';
 import './styles/passe-6-menu.css';
 import './styles/passe-6-plan.css';
+import './styles/refonte.css';
 import { setAssetListener } from './platform/platform';
 import { start } from './account/gate';
 import { garderOutils } from './app/outils-pdf';

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './base-simulee';
-import { erreurs, exemple } from './outils';
+import { erreurs, exemple, vers } from './outils';
 
 // Lot 3A (audit passe 4) : ouvertures et saisie du plan.
 
@@ -11,7 +11,7 @@ const centre = (b: Boite) => [b.x + b.width / 2, b.y + b.height / 2] as const;
 const msg = (page: Page) => page.locator('#toast.on #tmsg');
 async function plan(page: Page) {
   await exemple(page);
-  await page.click('nav [data-go=plan]');
+  await vers(page, 'plan');
   await expect(forme(page, 'Bureau')).toBeVisible();
 }
 const choisir = async (page: Page, n: string) => {
@@ -126,7 +126,7 @@ test('Q19 : travaux supposés, à confirmer avant le budget', async ({ page }) =
   await page.click('[data-qbud]');
   await expect(msg(page)).toContainText('au budget');
   // la réponse est cochée dans la fiche
-  await page.click('nav [data-go=plan]');
+  await vers(page, 'plan');
   await choisir(page, 'Pièce 1');
   await expect(page.locator('[data-rplan=renover]')).toHaveAttribute('aria-pressed', 'true');
   expect(errs).toEqual([]);

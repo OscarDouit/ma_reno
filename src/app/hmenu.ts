@@ -1,11 +1,10 @@
 // @ts-nocheck
 /* En-tête d'une maison (audit, constat 24) :
-   - toucher le nom de la maison : le renommer sur place ;
-   - menu « ⋯ » : compte et partage, plans en PDF, copie, raccourcis, glossaire, thème, version complète. */
+   - « Partager ou imprimer » : tout ce qui sort de l'application (invitation, PDF, tableur, agenda, copie) ;
+   - « ? » : la page « Comment ça marche », avec les mots du bâtiment, les raccourcis et le thème. */
 import { $, C, S, esc, meta } from './state';
 import { commit, put, toast, downloadCopy } from './save';
 import { mode } from '../account/session';
-import { ouvrirRaccourcis } from './raccourcis';
 
 const THEME = 'mareno.theme';
 export function applyTheme(t = localStorage.getItem(THEME) || '') { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
@@ -15,6 +14,19 @@ export function setTheme(v) { v ? localStorage.setItem(THEME, v) : localStorage.
 
 export const canRename = () => !S.ro && mode?.kind !== 'sample' && (mode?.kind !== 'house' || ['proprietaire', 'coproprietaire'].includes(mode.role));
 
+/** Change le nom de la maison, en ligne aussi. Faux si rien n'a changé. */
+export async function renommer(nom) {
+  const n = nom.trim(); if (!n || n === (meta().name || 'Ma maison')) return false;
+  if (mode?.kind === 'house') {
+    if (!canRename()) return false;
+    const g = await import('../account/gate'); const ok = await g.renameHouse(mode.house, n);
+    if (!ok) { toast("Le nom n'a pas changé. Vérifiez votre connexion, puis réessayez.", false); return false; }
+    mode.name = n;
+  }
+  commit(`Maison renommée « ${n} »`, () => put('meta', { ...meta(), id: 'house', name: n }));
+  $('#bname').textContent = n;
+  return true;
+}
 /** Renommer la maison dans l'en-tête. */
 export function renameInline() {
   const b = $('#bname'); if (!b || document.getElementById('bren')) return;
@@ -25,35 +37,32 @@ export function renameInline() {
   const i = f.querySelector('input'); i.focus(); i.select();
   const close = () => { f.remove(); brand.hidden = false; };
   i.onkeydown = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
-  f.onsubmit = async (e) => {
-    e.preventDefault(); const n = i.value.trim(); close();
-    if (!n || n === old) return;
-    if (mode?.kind === 'house') {
-      const g = await import('../account/gate'); const ok = await g.renameHouse(mode.house, n);
-      if (!ok) return toast("Le nom n'a pas changé. Vérifiez votre connexion, puis réessayez.", false);
-      mode.name = n;
-    }
-    commit(`Maison renommée « ${n} »`, () => put('meta', { ...meta(), id: 'house', name: n }));
-    $('#bname').textContent = n; 
-  };
+  f.onsubmit = (e) => { e.preventDefault(); const n = i.value; close(); void renommer(n); };
   i.onblur = () => setTimeout(() => { if (document.getElementById('bren') && !f.contains(document.activeElement)) f.requestSubmit(); }, 150);
 }
 
 function menu() {
   document.getElementById('hmpop')?.remove();
-  const t = localStorage.getItem(THEME) || '', loc = mode?.kind !== 'house' && mode?.kind !== 'sample';
+  const ex = mode?.kind === 'sample', ligne = mode?.kind === 'house', part = ligne && ['proprietaire', 'coproprietaire'].includes(mode.role), argent = !S.art && !!Object.keys(C.tasks).length, dates = Object.values(C.tasks).some((t) => t.d), plan = !!(Object.keys(C.rooms).length || Object.keys(C.walls).length);
   const it = (a, n, s = '') => `<button role="menuitem" ${a}><b>${n}</b>${s ? `<small>${s}</small>` : ''}</button>`;
-  const p = document.createElement('div'); p.id = 'hmpop'; p.className = 'hmpop'; p.setAttribute('role', 'menu');
+  const grp = (n, L) => (L = L.filter(Boolean)).length ? `<div class="hmg" role="group" aria-label="${n}"><p aria-hidden="true">${n}</p>${L.join('')}</div>` : '';
+  const p = document.createElement('div'); p.id = 'hmpop'; p.className = 'hmpop'; p.setAttribute('role', 'menu'); p.setAttribute('aria-label', 'Partager ou imprimer');
   p.innerHTML = [
     document.body.dataset.complet ? it('data-ptel', 'Revenir au mode téléphone', 'Les onglets Chantier, Plan, Tâches et Dépenses') : '',
-    canRename() ? it('data-hm="ren"', 'Renommer la maison') : '',
-    it('data-hm="acc"', mode?.kind === 'house' ? 'Partage et membres' : mode?.kind === 'sample' ? 'À propos de l\'exemple' : 'Compte et sauvegarde'),
-    mode?.kind === 'house' && !document.body.dataset.complet ? it('data-hm="tel"', 'Ouvrir sur mon téléphone', 'Un code à viser : le même écran s\'y ouvre') : '',
-    it('data-hm="pdf"', 'Plans en PDF', 'Cotés, à l\'échelle, à imprimer'),
-    loc ? it('data-hm="copy"', 'Télécharger une copie', 'Fichier à garder ou à rouvrir ailleurs') : '',
-    Object.keys(C.rooms).length ? it('data-hm="keys"', 'Raccourcis clavier et souris') : '',
-    it('data-hm="gloss"', 'Les mots du bâtiment'),
-    `<div class="hmth" role="group" aria-label="Thème"><span>Thème</span>${[['', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([k, n]) => `<button role="menuitemradio" data-hmt="${k}" aria-checked="${t === k}" aria-label="Thème ${n.toLowerCase()}">${n}</button>`).join('')}</div>`,
+    grp('Partager', [
+      part ? it('data-hm="acc"', 'Inviter un artisan ou un proche', 'Il voit ses tâches. Demande un compte') : it('data-hm="acc"', ligne ? 'Compte et partage' : ex ? 'À propos de l\'exemple' : 'Compte et sauvegarde', ligne || ex ? '' : 'Un compte est nécessaire pour partager'),
+      ligne && !document.body.dataset.complet ? it('data-hm="tel"', 'Ouvrir sur mon téléphone', 'Un code à viser : le même écran s\'y ouvre') : '',
+    ]),
+    grp('Imprimer en PDF', [
+      it('data-hm="pdf"', 'Les plans', 'Cotés, à l\'échelle'),
+      dates ? it('data-planpdf', 'Le calendrier') : '',
+      plan ? it('data-hm="menuis"', 'Les portes et fenêtres à poser', 'Celles des façades, avec leurs mesures') : '',
+    ]),
+    grp('Envoyer ailleurs', [
+      argent ? it('data-csv', 'Le budget dans un tableur') : '',
+      dates ? it('data-agenda="planning"', 'Les dates dans mon agenda') : '',
+      ex ? '' : it('data-hm="copy"', 'Une copie complète de la maison', 'Fichier à garder ou à rouvrir ailleurs'),
+    ]),
   ].join('');
   document.body.append(p);
   const r = $('#hmenu').getBoundingClientRect();
@@ -78,25 +87,30 @@ let rech;
 const charger = () => import('./recherche').then((m) => (rech = m));
 const chercher = () => { rech ? rech.ouvrir() : charger().then((m) => m.ouvrir(), () => toast("La recherche ne s'ouvre pas. Vérifiez votre connexion, puis réessayez.", false)); };
 
+/** Page « Comment ça marche » (bienvenue.ts), chargée au premier besoin. */
+const aide = (revue) => import('./bienvenue').then((m) => m.ouvrir(revue), () => { if (revue) toast("Cette page ne s'ouvre pas. Vérifiez votre connexion, puis réessayez.", false); });
+let vue = false;
+try { vue = !!(localStorage.getItem('mareno.bienvenue') || sessionStorage.getItem('mareno.bienvenue')); } catch (_) { vue = true; }
+/** À l'arrivée dans une maison, tant que « Ne plus afficher » n'est pas coché. Pas pour un artisan ni un lecteur. */
+export const accueillir = () => { if (!vue && !S.ro) { vue = true; void aide(false); } };
+
 export function initHeader() {
   setTimeout(() => charger().catch(() => {}), 1500);
   $('#hcher').onclick = chercher;
   document.addEventListener('keydown', (e) => { if (S.ready && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); chercher(); } });
+  $('#haide').onclick = () => aide(true);
   const h = $('#hmenu'); if (h) h.onclick = (e) => { e.stopPropagation(); document.getElementById('hmpop') ? closeMenu() : menu(); };
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.getElementById('hmpop')) { e.preventDefault(); e.stopPropagation(); closeMenu(); $('#hmenu').focus(); } }, true);
   document.addEventListener('click', async (e) => {
     const pop = document.getElementById('hmpop'); if (!pop) return;
-    const b = e.target.closest('[data-hm],[data-hmt]');
+    const b = e.target.closest('#hmpop button');
     if (!b) { if (!pop.contains(e.target)) closeMenu(); return; }
-    if (b.dataset.hmt !== undefined) { setTheme(b.dataset.hmt); pop.querySelectorAll('[data-hmt]').forEach((x) => { x.setAttribute('aria-checked', String(x === b)); }); return; }
     closeMenu();
     const k = b.dataset.hm, nav = await import('./nav');
-    if (k === 'ren') renameInline();
-    else if (k === 'tel') import('./vers-telephone').then((m) => m.ouvrir(), () => toast('Le code ne s\'affiche pas. Vérifiez votre connexion, puis réessayez.', false));
+    if (k === 'tel') import('./vers-telephone').then((m) => m.ouvrir(), () => toast('Le code ne s\'affiche pas. Vérifiez votre connexion, puis réessayez.', false));
     else if (k === 'acc') (await import('../account/gate')).accountMenu();
     else if (k === 'copy') downloadCopy();
-    else if (k === 'gloss') nav.go('gloss');
     else if (k === 'pdf') nav.ouvrirPdf();
-    else if (k === 'keys') ouvrirRaccourcis();
+    else if (k === 'menuis') (await import('./dossier-vue')).pdfMenuiseries().catch((x) => { console.warn(x); toast('Le PDF n\'a pas pu se préparer. Vérifiez votre connexion, puis réessayez.', false); });
   });
 }

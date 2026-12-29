@@ -1,6 +1,6 @@
 import { devices, type Browser, type Page } from '@playwright/test';
 import { test, expect, COMPTES, CONTENU, MAISON, type BaseSimulee, type Compte } from './base-simulee';
-import { contraste, erreurs } from './outils';
+import { contraste, erreurs, vers } from './outils';
 
 // Audit de la navigation (passe 5), étape 4, lot 4B : d'un appareil à l'autre (NT16, NT17, NT18, NT20).
 
@@ -33,7 +33,7 @@ test('NT16 : au téléphone, le lien envoyé mène à ce qu\'on faisait', async 
   expect(c.sujet).toContain(ELEC.t);
   expect(c.lien).toBe(`http://localhost:4173${base.url}#planning/tache/t-elec`);
   await page.locator('#ptabs [data-ptab=taches]').tap();
-  expect((await courrier(page, 'M\'envoyer le planning par e-mail')).lien).toContain('#planning');
+  expect((await courrier(page, 'M\'envoyer le calendrier par e-mail')).lien).toContain('#planning');
   // un écran réservé au grand écran : le lien y mène, et l'adresse tient au rechargement
   await page.goto('/icon.svg'); await page.goto(base.url + '#plan/toiture');
   await expect(page.locator('#sheet h2')).toHaveText('Ceci se prépare sur un grand écran');
@@ -100,7 +100,7 @@ test('NT17 : un point à reprendre garde son nom sur ordinateur', async ({ base,
   await expect(page.locator('.gantt .grep')).toHaveCount(1);
   await page.locator('.gtr[data-task=t-rep]').click();
   await expect(page.locator('.kick .grep')).toHaveText('À reprendre');
-  await page.click('header nav [data-go=chantier]');
+  await vers(page, 'chantier');
   await expect(page.locator('.tk', { has: page.locator('[data-task=t-rep]') }).locator('.grep')).toHaveText('À reprendre');
   expect(await page.evaluate(contraste)).toEqual([]);
   expect(errs).toEqual([]);
@@ -121,7 +121,7 @@ test('NT17 : les photos à ranger se rangent aussi sur ordinateur', async ({ bas
   await page.click('#undo'); await expect(P).toHaveCount(3);
   await expect.poll(async () => (await base.doc('tasks', 't-peint'))!.pics?.length ?? 0).toBe(0);
   // la même liste sur le plan ; une pièce, puis une suppression
-  await page.click('header nav [data-go=plan]');
+  await vers(page, 'plan');
   await expect(P).toHaveCount(3);
   await P.first().locator('button.sx').click(); await page.getByRole('option', { name: 'Cuisine' }).click();
   await expect(page.locator('.pprises summary')).toContainText('1 photo dans les pièces');

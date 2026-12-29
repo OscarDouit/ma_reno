@@ -19,18 +19,20 @@ const TOOL = { cotes: 'cote', reperes: 'metre', structure: 'struct' };
 const LS = 'mareno.show';
 let cur = null;
 const load = () => cur || (cur = (() => { try { return JSON.parse(localStorage.getItem(LS) || '{}') || {} } catch (_) { return {} } })());
+/** Masqué au départ : les couleurs des pièces, pour ne garder à l'écran que celles qui ont un sens (refonte). */
+const mis = k => load()[k] ?? k !== 'couleurs';
 /** Détail affiché ? */
-export const show = k => load()[k] !== false || (TOOL[k] && S.tool === TOOL[k]);
-export const hiddenCount = () => Object.keys(SHOW).filter(k => load()[k] === false).length;
+export const show = k => mis(k) || (TOOL[k] && S.tool === TOOL[k]);
+export const hiddenCount = () => Object.keys(SHOW).filter(k => k !== 'couleurs' && !mis(k)).length;
 export function setShow(k, v) { const o = { ...load(), [k]: !!v }; cur = o; try { localStorage.setItem(LS, JSON.stringify(o)) } catch (_) {} }
 export function showAll(v) { const o = {}; for (const k of Object.keys(SHOW)) o[k] = !!v; cur = o; try { localStorage.setItem(LS, JSON.stringify(o)) } catch (_) {} }
 
 const EYE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
 /** Bouton et menu « Affichage » de la barre du plan. */
 export function dispUI() {
-  const n = hiddenCount(), op = !!S.dispOpen, o = load();
+  const n = hiddenCount(), op = !!S.dispOpen;
   return `<div class="grp dispg"><button data-disp aria-expanded="${op}" aria-label="Affichage${n ? ` (${n} masqué${n > 1 ? 's' : ''})` : ''}" title="Choisir les détails affichés sur le plan">${EYE}<span class="lbl">Affichage</span>${n ? `<small class="dispn">${n} masqué${n > 1 ? 's' : ''}</small>` : ''}</button>
-  ${op ? `<div class="dispm" role="menu"><b>Afficher sur le plan</b>${Object.entries(SHOW).map(([k, t]) => `<label><input type="checkbox" data-show="${k}"${o[k] !== false ? ' checked' : ''}> ${t}</label>`).join('')}
+  ${op ? `<div class="dispm" role="menu"><b>Afficher sur le plan</b>${Object.entries(SHOW).map(([k, t]) => `<label><input type="checkbox" data-show="${k}"${mis(k) ? ' checked' : ''}> ${t}</label>`).join('')}
   <div class="dispa"><button data-showall="1">Tout afficher</button><button data-showall="0">Plan épuré</button></div></div>` : ''}</div>`;
 }
 

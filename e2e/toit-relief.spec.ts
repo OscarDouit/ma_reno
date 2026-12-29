@@ -1,11 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
-import { erreurs } from './outils';
+import { erreurs, vers } from './outils';
 
 /* Tuiles en volume (demande d'Oscar, 2026-12-28) : motif à plat de loin, chaque tuile de près, choisi quand la vue s'arrête. */
 const etat = (page: Page) => page.evaluate(() => { const T = (window as any).__app.scene3d.G3.toit; return T ? [T.plein, T.pans.length] : null; });
 async function ouvrir(page: Page, roof: object) {
   await page.goto('/?m=exemple&debug'); await page.waitForFunction(() => (window as any).__app?.state.S.ready);
-  await page.click('nav [data-go=maison]'); await page.waitForFunction(() => (window as any).__app.scene3d.G3.fitted && document.getElementById('busy')?.hidden);
+  await vers(page, 'maison'); await page.waitForFunction(() => (window as any).__app.scene3d.G3.fitted && document.getElementById('busy')?.hidden);
   await page.evaluate((roof) => { const a = (window as any).__app; a.state.C.meta = { ...a.state.meta(), roof }; Object.assign(a.state.S, { roof: true, view3: 'all' }); a.scene3d.build3(true); }, roof);
 }
 /** Place l'œil à d mètres du milieu du toit. */

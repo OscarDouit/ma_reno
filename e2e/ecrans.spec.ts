@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { erreurs, exemple } from './outils';
+import { erreurs, exemple, vers } from './outils';
 
 // Vague C de la 3e passe : écrans moyens et thème sombre.
 
@@ -19,10 +19,10 @@ for (const width of [1000, 1080, 1180]) {
     const page = await browser.newPage({ viewport: { width, height: 800 } });
     const errs = erreurs(page);
     await exemple(page);
-    await page.click('nav [data-go=plan]');
+    await vers(page, 'plan');
     await page.waitForTimeout(500);
     expect(await page.evaluate(coupes), 'plan').toEqual([]);
-    await page.click('nav [data-go=maison]');
+    await vers(page, 'maison');
     await page.waitForTimeout(1500);
     expect(await page.evaluate(coupes), '3D').toEqual([]);
     expect(errs).toEqual([]);

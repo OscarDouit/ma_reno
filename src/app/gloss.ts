@@ -3,12 +3,12 @@
 import { esc } from './state';
 
 export const GLOSS = {
-  phase: ['Aujourd\'hui / Après travaux', 'Deux versions du même plan. « Aujourd\'hui » (l\'existant) : la maison telle qu\'elle est. « Après travaux » (le projet) : ce que vous allez créer (en rouge) ou démolir (en jaune). Le dossier de mairie compare les deux.'],
-  existant: ['Aujourd\'hui (l\'existant)', 'La maison telle qu\'elle est avant travaux. C\'est la base du dossier de mairie.'],
-  projet: ['Après travaux (le projet)', 'La maison une fois les travaux faits : pièces créées (en rouge) et démolies (en jaune). Le dossier de mairie compare les deux versions.'],
+  phase: ['Aujourd\'hui / Après travaux', 'Deux versions du même plan. « Aujourd\'hui » (l\'existant) : la maison telle qu\'elle est. « Après travaux » (le projet) : ce que vous allez créer (en bleu) ou démolir (en jaune). La demande d\'autorisation compare les deux.'],
+  existant: ['Aujourd\'hui (l\'existant)', 'La maison telle qu\'elle est avant travaux. C\'est la base des demandes d\'autorisation.'],
+  projet: ['Après travaux (le projet)', 'La maison une fois les travaux faits : pièces créées (en bleu) et démolies (en jaune). La demande d\'autorisation compare les deux versions.'],
   porteur: ['Mur porteur', 'Il soutient les planchers ou la toiture. Ne l\'ouvrez jamais sans l\'avis d\'un professionnel (bureau d\'études, maçon).'],
   cloison: ['Cloison', 'Mur fin qui sépare deux pièces sans rien porter : on peut le déplacer ou le supprimer.'],
-  lot: ['Corps de métier (lot)', 'Électricité, plomberie, peinture… Sur un devis ou un plan d\'architecte, on dit aussi « lot ». Chaque tâche en a un, ce qui regroupe le planning et le budget par métier.'],
+  lot: ['Corps de métier (lot)', 'Électricité, plomberie, peinture… Sur un devis ou un plan d\'architecte, on dit aussi « lot ». Chaque tâche en a un, ce qui regroupe le calendrier et le budget par métier.'],
   cote: ['Cote', 'Une longueur écrite sur le plan, avec ses flèches. Elle apparaît à l\'impression et dans le dossier.'],
   ipn: ['IPN (poutre)', 'Poutre métallique en forme de I, posée quand on ouvre un mur porteur pour reprendre la charge.'],
   habitable: ['Surface habitable', 'Surface des pièces de vie, sans les murs, les escaliers, ni les parties de moins de 1,80 m de hauteur. Les caves et garages n\'en font pas partie.'],

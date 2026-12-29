@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { cloisonPx, erreurs, exemple } from './outils';
+import { cloisonPx, erreurs, exemple, vers } from './outils';
 
 // Q1 (audit passe 4) : une pièce décalée sur sa voisine ne bloque plus la maison.
 
@@ -57,7 +57,7 @@ test('flèche : pièce décalée de 1 cm, la maison se rouvre', async ({ page })
   await page.keyboard.press('ArrowUp');
   await rouvrir(page);
   // la 3D s'ouvre aussi
-  await page.click('nav [data-go=maison]');
+  await vers(page, 'maison');
   await page.waitForTimeout(1500);
   expect(errs).toEqual([]);
 });
@@ -119,9 +119,9 @@ test('sans réponse, le déplacement est gardé et la question se ferme', async 
   const [x, y] = centre(await boite(page, 'Chambre'));
   await glisser(page, x, y, x + 37, y - 45);
   await expect(page.locator('#ovpop')).toBeVisible();
-  await page.click('nav [data-go=budget]');
+  await vers(page, 'budget');
   await expect(page.locator('#ovpop')).toHaveCount(0);
-  await page.click('nav [data-go=plan]');
+  await vers(page, 'plan');
   await rouvrir(page);
   // bas de la pièce : la façade du séjour passe en son centre
   const b = await boite(page, 'Chambre');
@@ -139,7 +139,7 @@ test('sans réponse, le déplacement est gardé et la question se ferme', async 
 test("maison d'exemple : les 20 décalages de l'audit, sans erreur", async ({ page }) => {
   const errs = erreurs(page);
   await exemple(page);
-  await page.click('nav [data-go=plan]');
+  await vers(page, 'plan');
   for (const n of ['Séjour', 'Cuisine', 'Entrée', 'WC', 'Bureau']) {
     for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
       await choisir(page, n);

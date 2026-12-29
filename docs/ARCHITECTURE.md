@@ -75,6 +75,9 @@ public/               icônes de l'application
 | `frise` | Frise du planning |
 | `panels` | Panneaux latéraux (maison, pièce, tâches, planning, budget) |
 | `nav` | Navigation, événements, raccourcis |
+| `onglets` | Trois onglets de l'ordinateur (Maison, Travaux, Budget) et leurs vues ; `choixVue` dessine le choix en haut de l'écran, `vueDe` retrouve la dernière vue ouverte. Les adresses ne changent pas |
+| `bienvenue` | Page « Comment ça marche », à l'arrivée puis par le « ? » (chargée au premier besoin) |
+| `plafond` | Hauteur sous plafond et toiture pour les quantités et la 3D, sans charger les façades (`elev`) au démarrage |
 | `boot` | Démarrage |
 
 Ces modules proviennent du prototype mono-fichier, découpé automatiquement (analyse syntaxique des déclarations et des références) pour garantir un comportement identique. Ils portent encore `// @ts-nocheck` : le typage strict sera ajouté module par module, en commençant par les règles métier. Les variables mutables partagées entre modules sont regroupées dans `src/app/vars.ts`.

@@ -194,9 +194,9 @@ function vChantier() {
 function vTasks() {
   const A = tasks().sort(byStart), M = A.filter(aMoi), choix = M.length && M.length < A.length, T = choix && !toutes ? M : A, rep = aReprendre(T), g = (st) => T.filter((t) => !rep.includes(t) && secOf(t) === st);
   const sec = (st, n) => (g(st).length ? `<h3>${n} (${g(st).length})</h3>${liste(g(st).map((t) => row(t, { moi: choix && toutes })))}` : '');
-  return `<p class="kick">Planning</p><h2>Tâches</h2>${choix ? `<div class="pseg pfil" role="group" aria-label="Tâches affichées">${[['', `Les miennes (${M.length})`], ['1', `Toutes (${A.length})`]].map(([k, n]) => `<button data-pfil="${k}" aria-pressed="${toutes === !!k}">${n}</button>`).join('')}</div>` : ''}${T.length ? (rep.length ? `<h3>À reprendre (${rep.length})</h3>${liste(rep.map((t) => row(t, { moi: choix && toutes })))}` : '') + sec('doing', 'En cours') + sec('todo', 'À faire') + sec('done', 'Terminées') : '<p class="lead">Aucune tâche pour l\'instant.</p>'}
+  return `<p class="kick">Travaux</p><h2>Tâches</h2>${choix ? `<div class="pseg pfil" role="group" aria-label="Tâches affichées">${[['', `Les miennes (${M.length})`], ['1', `Toutes (${A.length})`]].map(([k, n]) => `<button data-pfil="${k}" aria-pressed="${toutes === !!k}">${n}</button>`).join('')}</div>` : ''}${T.length ? (rep.length ? `<h3>À reprendre (${rep.length})</h3>${liste(rep.map((t) => row(t, { moi: choix && toutes })))}` : '') + sec('doing', 'En cours') + sec('todo', 'À faire') + sec('done', 'Terminées') : '<p class="lead">Aucune tâche pour l\'instant.</p>'}
   ${roT() ? '' : '<button class="b w prepb" data-pgo="prep"><span aria-hidden="true">⚠︎</span>Noter un point à reprendre</button>'}
-  ${roT() ? '' : `<p class="note">Planifier une tâche, changer ses dates${moe() ? '' : ' ou son budget'} : sur tablette ou ordinateur.</p>${envoi("M'envoyer le planning par e-mail", 'Planning')}`}`;
+  ${roT() ? '' : `<p class="note">Planifier une tâche, changer ses dates${moe() ? '' : ' ou son budget'} : sur tablette ou ordinateur.</p>${envoi("M'envoyer le calendrier par e-mail", 'Calendrier')}`}`;
 }
 /** Calque du plan utile à un corps de métier (audit passe 5, NT10). */
 const CALQUE = { elec: ['elec', 'avec l\'électricité'], plomb: ['plomb', 'avec la plomberie'] };
@@ -271,7 +271,7 @@ function vExp(tid) {
   const repris = (D.m || D.n || ticket) && (!document.querySelector('[data-pexpform]') || document.querySelector('.pdraft'));
   const pill = (t) => `<button type="button" class="rqp" data-pexpt="${esc(t.id)}" aria-pressed="${t.id === sel}" style="--c:${(LOTS[t.lot] || LOTS.autre).c}"><i aria-hidden="true"></i>${esc(t.t)}</button>`;
   if (S.art && !tasks().some(voit)) return `<h2>Noter une dépense</h2><p class="lead">Une dépense se note sur une tâche qui vous est confiée. Demandez au propriétaire de vous confier les vôtres, depuis leur fiche.</p>`;
-  if (!tasks().length) return `<h2>Noter une dépense</h2><p class="lead">Une dépense se rattache à une tâche du planning. Créez d'abord vos tâches sur tablette ou ordinateur.</p>`;
+  if (!tasks().length) return `<h2>Noter une dépense</h2><p class="lead">Une dépense se rattache à une tâche du calendrier. Créez d'abord vos tâches sur tablette ou ordinateur.</p>`;
   return `${fil('Nouvelle dépense', 'pdep')}<h2>Noter une dépense</h2>${repris ? '<p class="note pdraft">Votre brouillon est repris. <button type="button" class="lnk" data-pdraft>Effacer</button></p>' : ''}
   <form class="pform" data-pexpform data-t="${esc(sel)}">
    <label>Montant<input class="f pamount" name="m" inputmode="decimal" placeholder="0,00 €" autocomplete="off" required value="${esc(D.m || '')}"></label>
@@ -364,7 +364,7 @@ function vPlus() {
   return `<h2>Plus</h2><div class="plist">
    ${it('data-go="maison"', 'Maison 3D', 'La voir et la visiter à hauteur d\'yeux')}
    ${it('data-pgo="pbud"', 'Budget', 'Résumé par corps de métier')}
-   ${it('data-go="dossier"', 'Dossier de mairie', 'État du dossier, en consultation')}
+   ${it('data-go="dossier"', 'Autorisations', 'État de la demande, en consultation')}
    ${mode?.kind === 'house' ? it('data-pacc', part ? 'Partager et compte' : 'Membres et compte', part ? 'Inviter quelqu\'un, voir les membres' : 'Votre rôle et les personnes qui ont accès à la maison') : ''}
    ${loc ? it('data-pdl', 'Télécharger une copie', 'Pour rouvrir la maison sur un ordinateur') : ''}
    ${it('data-go="gloss"', 'Les mots du bâtiment', 'Les termes techniques expliqués')}

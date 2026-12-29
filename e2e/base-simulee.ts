@@ -159,7 +159,7 @@ export class BaseSimulee {
     const session = compte && this.session(COMPTES[compte].id, COMPTES[compte].email);
     const ctx = await browser.newContext({
       ...options,
-      ...(session ? { storageState: { cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'sb-base-auth-token', value: JSON.stringify(session) }] }] } } : {}),
+      ...(session ? { storageState: { cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'mareno.bienvenue', value: '1' }, { name: 'sb-base-auth-token', value: JSON.stringify(session) }] }] } } : {}),
     });
     await this.brancher(ctx);
     return ctx;

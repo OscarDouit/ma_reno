@@ -17,7 +17,7 @@ export function steps() {
     { t: 'Ajouter les pièces voisines', d: ov ? 'Deux pièces se chevauchent : touchez-en une pour la corriger' : 'Elles se collent au mur commun', ok: rs.length >= 2 && !ov, a: 'data-picktool="draw"' },
     { t: 'Poser portes et fenêtres', d: 'Puis touchez un mur', ok: Object.keys(C.openings).length > 0, a: 'data-picktool="door"' },
     { t: 'Voir la maison en 3D', d: 'Et la visiter à hauteur d\'yeux', ok: !!f.d3, a: 'data-go="maison"' },
-    { t: 'Noter une première tâche', d: 'Planning et budget se remplissent', ok: Object.keys(C.tasks).length > 0, a: 'data-first' },
+    { t: 'Noter une première tâche', d: 'Calendrier et budget se remplissent', ok: Object.keys(C.tasks).length > 0, a: 'data-first' },
   ];
 }
 /** Liste affichée tant qu'elle n'est pas finie ni masquée (jamais dans l'exemple ni en lecture seule). */

@@ -64,6 +64,7 @@ import { lienSortie } from '../account/sortie';
 import { piecesTache, tacheDOu, tachesDe, travauxPiece } from './relier';
 import { ecran } from './noms-ecrans';
 import { vChantierBureau, versChantier } from './chantier';
+import { choixVue, ongletDeVue } from './onglets';
 
 export const roomsTxt=t=>(t.rooms||[]).length?(t.rooms.map(r=>C.rooms[r]?.n).filter(Boolean).join(', ')||'Pièce supprimée'):'Toute la maison';
 export const row=(t,track)=>{const d=pd(t.d),L=LOTS[t.lot]||LOTS.autre;return`<div class="tk"><button class="tkb" data-task="${esc(t.id)}"><span class="dt"><b>${new Date(d).getDate()}</b>${fd(d,{month:'short'})}</span><span class="tx"><b>${esc(t.t)}</b><small><span class="sw" style="--c:${L.c}"></span>${t.rep?'<em class="grep">À reprendre</em>':L.n} · ${esc(roomsTxt(t))}${lateTxt(t)?` · <span class="gst late">${lateTxt(t)}</span>`:''}</small></span></button><button class="st ${esc(t.st)}" data-cyc="${esc(t.id)}" aria-label="${esc(t.t)} : ${(STL[t.st]||'').toLowerCase()}. Changer l'état">${STL[t.st]||''}</button></div>${V.justDone===t.id?restNote(t):''}${track||''}`};
@@ -73,14 +74,14 @@ function checkBlock(){const A=checkAll();if(!A.length)return`<h3>Vérification</
  return`<h3>Vérification</h3><p class="note">${ne?pl(ne,'élément')+' à déplacer ou changer':''}${ne&&nw?' · ':''}${nw?pl(nw,'point')+' à compléter':''}. Touchez une ligne pour y aller.</p>
  <div class="chk">${A.sort((a,b)=>(a.k==='err'?0:1)-(b.k==='err'?0:1)).map(c=>`<button data-chk="${c.ref.k}:${esc(c.ref.id)}" class="${c.k}"><i aria-hidden="true">!</i><span><b>${esc(nm(c))}</b> <small>${esc(lvlName(c.lvl))}</small><br>${esc(c.msg)}</span></button>`).join('')}</div>`}
 /** Fil d'Ariane cliquable : « Planning › Démolition des cloisons ». Le premier maillon ramène en arrière. */
-export const crumb=(up,here)=>`<nav class="crumb" aria-label="Fil d'Ariane"><button data-back>${up}</button><span aria-hidden="true">›</span><span aria-current="page">${here}</span></nav>`;
+export const crumb=(up,here)=>`<nav class="crumb" aria-label="Fil d'Ariane"><button data-back aria-label="Retour : ${up}">${up}</button><span aria-hidden="true">›</span><span aria-current="page">${here}</span></nav>`;
 export const back=lbl=>`<button class="back" data-back><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>${lbl}</button>`;
 export const totals=()=>({tb:tasks().reduce((a,t)=>a+(+t.b||0),0),ts:tasks().reduce((a,t)=>a+(+t.s||0),0)});
 export const opt=(o,v)=>Object.entries(o).map(([k,x])=>`<option value="${k}"${k===v?' selected':''}>${esc(x.n||x)}</option>`).join('');
 export const banner=()=>mode&&mode.kind==='sample'?'<p class="banner exb"><span>'+(S.phone?'<b>Exemple</b> · rien n\'est gardé':'<b>Maison d\'exemple</b> · essayez tout : rien n\'est gardé.')+'</span>'+lienSortie('b s p')+'</p>':S.art?'<p class="banner">Accès artisan : vous mettez à jour l\'avancement des tâches et notez vos dépenses. Vous voyez les montants des tâches qui vous sont confiées.</p>':moe()?'<p class="banner">Accès maître d\'œuvre : vous modifiez tout le planning ; le plan et les montants restent en lecture.'+(S.phone?' Les dates se changent sur tablette ou ordinateur.':'')+'</p>':S.ro?'<p class="banner">Lecture seule : vous pouvez consulter la maison mais pas la modifier.</p>':S.local?'<p class="banner">Aperçu : les modifications ne sont pas enregistrées ici.</p>':S.slow?'<p class="banner">Connexion lente : les données affichées ne sont peut-être pas à jour.</p>':'';
 
 export function vStart(){return`<p class="kick">Bienvenue</p><h2>Vos premiers pas</h2>
- <p class="lead">Dessinez la maison pièce par pièce, voyez-la en 3D, puis notez vos travaux : le planning et le budget se remplissent tout seuls.</p>
+ <p class="lead">Dessinez la maison pièce par pièce, voyez-la en 3D, puis notez vos travaux : le calendrier et le budget se remplissent tout seuls.</p>
  ${stepsBlock(true).replace('<h3>Vos premiers pas</h3>','<h3>Votre parcours</h3>')}
  <p class="note">Façades, vérification, réglages des niveaux et unités apparaissent dès qu'il y a une pièce.</p>
  <p class="note">${mode&&mode.kind==='house'?'Tout ce que vous saisissez est enregistré en ligne, et visible par les personnes avec qui vous partagez cette maison.':"Tout ce que vous saisissez est enregistré dans ce navigateur, sur cet appareil seulement : personne d'autre ne le voit."}</p>`}
@@ -162,7 +163,7 @@ export function vRoomPlan(r){const pv=planOf(r),de=tacheDOu(),trav=travauxPiece(
  <h3 class="rplh">Que prévoyez-vous dans cette pièce ?</h3>
  <div class="rplan" role="group" aria-label="Que prévoyez-vous dans cette pièce ?">${RPLAN.map(([k,t,d])=>`<button data-rplan="${k}" aria-pressed="${pv===k&&!isSup(r)}"${S.ro?' disabled':''}><b>${t}${pv===k&&isSup(r)?' <em class="supt">supposé</em>':''}</b><small>${d}</small></button>`).join('')}</div>
  ${isSup(r)?`<p class="note supn">Pas encore de réponse. En attendant, l'estimation suppose « ${RPLAN.find(x=>x[0]===pv)[1]} » : touchez votre choix, ou celui-ci pour le confirmer.</p>`:''}
- <p class="note" style="margin:6px 0 0">Sert au budget, au planning et au dossier de mairie. « Créer » et « Démolir » se voient dans « Après travaux ».</p>
+ <p class="note" style="margin:6px 0 0">Sert au budget, au calendrier et aux autorisations. « Créer » et « Démolir » se voient dans « Après travaux ».</p>
  <div class="row2" style="margin-top:14px"><button class="b s" data-go="maison">Voir en 3D</button>${r.type!=='exterieur'?`<button class="b s" data-walk="${esc(r.id)}">Visiter en 3D</button>`:''}</div>
  ${aFaire?'':trav}
  ${roomOpenList(r)}
@@ -210,7 +211,7 @@ export function vHome(){
  ${M.year||M.dpe?`<div class="facts">${M.year?`<div>Construite en<b>${esc(M.year)}</b></div>`:''}${M.dpe?`<div>DPE<b>${esc(M.dpe)}${M.dpeGoal?' → '+esc(M.dpeGoal):''}</b></div>`:''}</div>`:''}
  ${!suivi&&T.length&&(!S.art||tb||ts)?`<button class="big" data-go="budget"><span>${S.art?'Vos montants : payé à ce jour':'Payé à ce jour'}</span><b>${eur(ts)}</b><div class="prog"><i style="width:${tb?Math.min(100,ts/tb*100):0}%"></i></div><span style="display:block;margin-top:8px">sur ${eur(tb)} ${S.art?'prévus pour vos tâches':'de travaux prévus'}</span></button>`:''}
  ${!suivi&&doing.length?`<h3>En ce moment</h3>${liste(doing.map(t=>row(t)))}`:''}
- ${!suivi&&next.length?`<h3>À venir</h3>${liste(next.slice(0,3).map(t=>row(t)))}<button class="back" data-go="planning" style="margin-top:4px">Tout le planning →</button>`:''}
+ ${!suivi&&next.length?`<h3>À venir</h3>${liste(next.slice(0,3).map(t=>row(t)))}<button class="back" data-go="planning" style="margin-top:4px">Tout le calendrier →</button>`:''}
  ${levels().slice().reverse().map(l=>{const rs=roomsOf(l.id);return rs.length?`<h3>${esc(l.n)}</h3>${liste(rs.map(r=>{const i=roomInfo(r.id);return`<button data-room="${esc(r.id)}" aria-label="${esc(r.n)} ${esc(roomState(r))}, ${esc(l.n)}"><b>${esc(r.n)}</b><small>${esc(roomState(r))}</small>${i.n?`<div class="prog"><i style="width:${i.p*100}%"></i></div>`:''}</button>`}),'rooms')}`:''}).join('')}
  ${S.phone?'':'<button class="b p w" data-new>Nouvelle tâche</button>'}`}
 export function vRoom3(r){const i=roomInfo(r.id),ts=tasks().filter(t=>(t.rooms||[]).includes(r.id)).sort((a,b)=>pd(a.d)-pd(b.d)),dn=ts.filter(t=>t.st==='done').length;
@@ -248,7 +249,7 @@ const boardBtn=()=>{const T=tickets(),d=T.filter(isDone).length,b=T.filter(x=>x.
  return`${K.length?`<div class="big" role="group" aria-label="Avancement des tâches"><span>Avancement des travaux</span><b>${kd} tâche${kd>1?'s':''} terminée${kd>1?'s':''} sur ${K.length}</b><div class="prog two" aria-hidden="true"><i style="width:${kd/K.length*100}%"></i><i class="c" style="width:${kc/K.length*100}%"></i></div><small class="progl"><span><i class="d"></i>${kd} terminée${kd>1?'s':''}</span><span><i class="c"></i>${kc} en cours</span><span><i class="t"></i>${K.length-kd-kc} à venir</span></small></div>`:''}
  <button class="lnkrow" data-goboard><span><b>Suivi des poses</b><small>portes, fenêtres, murs, poutres${b?` · <em class="bad">${b} bloqué${b>1?'s':''}</em>`:''}</small></span><b>${!T.length?'—':d||T.some(x=>stepOf(x).id!==steps(typeOf(x))[0].id)?`${d} / ${T.length} posés`:`${T.length} à suivre`}</b><i aria-hidden="true">›</i></button>`};
 export function vPlanning(){const T=tasks().sort((x,y)=>pd(x.d)-pd(y.d));
- if(!T.length)return`<p class="kick">Planning</p><h2>Aucune tâche pour l'instant</h2><p class="lead">Ajoutez les travaux prévus : ils se placent sur la frise et dans les pièces.</p><button class="b p w" data-new>Nouvelle tâche</button>${boardBtn()}`;
+ if(!T.length)return`<p class="kick">Calendrier</p><h2>Aucune tâche pour l'instant</h2><p class="lead">Ajoutez les travaux prévus : ils se placent sur la frise et dans les pièces.</p><button class="b p w" data-new>Nouvelle tâche</button>${boardBtn()}`;
  const[a,b]=span(),pc=t=>(t-a)/(b-a)*100,last=Math.max(...T.map(end)),wk=Math.max(0,Math.ceil((last-TODAY)/(7*DAY)));
  let o=`<p class="kick">Du ${fd(Math.min(...T.map(t=>pd(t.d))),{day:'numeric',month:'long'})} au ${fd(last,{day:'numeric',month:'long',year:'numeric'})}</p><h2>${planTitle(T)}</h2>
  <p class="lead">Faites glisser la frise sous la maison pour la voir à une date donnée.</p>${boardBtn()}`;let m='';
@@ -281,7 +282,7 @@ function drawSheet(){
  else if(v.k==='first')h=back('Retour')+vFirst();
  else if(v.k==='task')h=vTask(v.id);
  else if(v.k==='planning')h=WP?vPlanningWide(boardBtn):vPlanning();
- else if(v.k==='board')h=crumb('Planning','Suivi des poses')+vBoard();
+ else if(v.k==='board')h=crumb('Calendrier','Suivi des poses')+vBoard();
  else if(v.k==='wfcfg')h=(v.from&&v.from.k==='board'?crumb('Suivi des poses','Étapes du suivi'):back('Retour'))+vWfCfg();
  else if(S.art&&(v.k==='budget'||v.k==='qty'))h=vMontants(WP);
  else if(v.k==='budget')h=WP?vBudgetWide():vBudget();
@@ -292,7 +293,7 @@ function drawSheet(){
  else if(S.mode==='plan'&&S.roofEd&&!NET()&&['home','roof','room'].includes(v.k))h=vRoofEd();
  else if(v.k==='calque'&&S.mode==='plan')h=vCalque();
  else if(v.k==='print'&&S.mode==='plan')h=vPrint();
- else if(v.k==='site'&&S.mode==='plan')h=(v.from?.k==='dossier'?crumb('Dossier','Situation et cadastre'):back('Plans en PDF'))+vSite();
+ else if(v.k==='site'&&S.mode==='plan')h=(v.from?.k==='dossier'?crumb('Autorisations','Situation et cadastre'):back('Plans en PDF'))+vSite();
  else if(v.k==='open'&&S.mode==='plan'&&C.openings[v.id])h=vOpen(C.openings[v.id]);
  else if(v.k==='wall'&&S.mode==='plan'&&C.walls[v.id])h=vWall(C.walls[v.id]);
  else if(v.k==='side'&&S.mode==='plan')h=vSide(v);
@@ -304,13 +305,11 @@ function drawSheet(){
  else if((S.mode==='plan'||v.k==='dev'||v.k==='circ')&&S.layer==='elec'){h=v.k==='dev'&&C.elec[v.id]?vDev(C.elec[v.id]):v.k==='circ'&&C.circuits[v.id]?vCirc(C.circuits[v.id]):v.k==='tab'?vTab():v.k==='mat'?vMat():(v.k==='room'||v.k==='home'||v.k==='dev'||v.k==='circ')?vElec():null;if(!h)h=vElec()}
  else if(v.k==='room'&&C.rooms[v.id])h=S.mode==='plan'?vRoomPlan(C.rooms[v.id]):vRoom3(C.rooms[v.id]);
  else h=S.mode==='plan'?vPlanHome():vHome();
- sc.innerHTML=sortieComplete()+banner()+multiBar()+h;
+ sc.innerHTML=sortieComplete()+banner()+multiBar()+(!S.phone&&(WP||v.k==='dossier')&&ongletDeVue(section(v))==='travaux'?`<div class="sousw">${choixVue('travaux',section(v))}</div>`:'')+h;
  if(S.ro)for(const e of sc.querySelectorAll(RO_OFF))if(!(moe()&&e.matches(MOE_OK)))e.disabled=true;
  guider(sc);
  // onglet allumé : la section d'où l'on vient reste active pour ses vues filles (tâche, suivi, paiements…)
  const cur=section(v);if(v.k==='room')V.piece=v.id;
- // « Chantier » arrive avec la première tâche (audit passe 5, NO8)
- document.querySelector('header nav [data-go=chantier]').hidden=!tasks().length&&cur!=='chantier';
  navCur(cur);
  $('#bname').textContent=meta().name||'Ma maison';
  afterPhoneSheet();
@@ -375,8 +374,8 @@ export function emptyUI(){const e=$('#empty');
    <div><span aria-hidden="true">${HI.home}</span><h3>Voir d'abord un exemple</h3><p>Une maison de 1920 en rénovation, à explorer sans risque.</p><button class="b" data-sample>Ouvrir l'exemple</button></div>
   </div></div>`;return}
  if(S.mode==='3d'&&!Object.keys(C.rooms).length){e.hidden=false;e.innerHTML='<div><h2>Pas encore de pièces</h2><p>Tracez vos pièces sur le plan pour voir la maison en 3D.</p><button class="b p" data-go="plan">Aller au plan</button></div>';return}
- if(S.mode==='3d'&&G3.net){e.hidden=false;e.innerHTML='<div><h2>La 3D n\'a pas pu se charger</h2><p>Vérifiez votre connexion, puis réessayez. Vos données sont intactes : le plan, le planning et le budget fonctionnent normalement.</p><button class="b p" data-re3>Réessayer</button> <button class="b" data-go="plan">Aller au plan</button></div>';return}
- if(S.mode==='3d'&&!G3.ok){e.hidden=false;e.innerHTML='<div><h2>La 3D ne peut pas s\'afficher</h2><p>Ce navigateur ne permet pas la 3D ici. Le plan, le planning et le budget fonctionnent normalement.</p><button class="b" data-go="plan">Aller au plan</button></div>';return}
+ if(S.mode==='3d'&&G3.net){e.hidden=false;e.innerHTML='<div><h2>La 3D n\'a pas pu se charger</h2><p>Vérifiez votre connexion, puis réessayez. Vos données sont intactes : le plan, le calendrier et le budget fonctionnent normalement.</p><button class="b p" data-re3>Réessayer</button> <button class="b" data-go="plan">Aller au plan</button></div>';return}
+ if(S.mode==='3d'&&!G3.ok){e.hidden=false;e.innerHTML='<div><h2>La 3D ne peut pas s\'afficher</h2><p>Ce navigateur ne permet pas la 3D ici. Le plan, le calendrier et le budget fonctionnent normalement.</p><button class="b" data-go="plan">Aller au plan</button></div>';return}
  e.hidden=true;
 }
 /** b3 : true = recadrer la vue 3D, 'skip' = ne pas reconstruire la 3D (l'appelant s'en charge). */

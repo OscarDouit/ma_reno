@@ -17,6 +17,8 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: 'http://localhost:4173',
+    // page « Comment ça marche » déjà vue : seul refonte-entete.spec.ts la montre
+    storageState: { cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'mareno.bienvenue', value: '1' }] }] },
     trace: 'off',
     // WebGL logiciel : la 3D tourne aussi sans carte graphique (intégration continue)
     launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'] },

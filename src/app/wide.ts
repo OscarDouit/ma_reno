@@ -87,7 +87,7 @@ export function planTitle(T) {
 const capM = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export function vPlanningWide(boardBtn) {
   const T = tasks().sort((x, y) => pd(x.d) - pd(y.d));
-  if (!T.length) return `<div class="wpage">${head('Planning', 'Aucune tâche pour l\'instant', 'Ajoutez les travaux prévus : ils se placent sur la frise et dans les pièces.', roT() ? '' : '<button class="b p s" data-new>Nouvelle tâche</button>')}${roT() ? '' : `<section class="wcard qa0">${ligneAjout()}</section>`}${boardBtn()}</div>`;
+  if (!T.length) return `<div class="wpage">${head('Calendrier', 'Aucune tâche pour l\'instant', 'Ajoutez les travaux prévus : ils se placent sur la frise et dans les pièces.', roT() ? '' : '<button class="b p s" data-new>Nouvelle tâche</button>')}${roT() ? '' : `<section class="wcard qa0">${ligneAjout()}</section>`}${boardBtn()}</div>`;
   const R = reports(); // décalages proposés : montrés en pointillé avant d'être acceptés
   let [a, b] = span(); b = Math.max(b, ...R.map(x => end({ ...tasks().find(t => t.id === x.id), d: x.d }))); const d0 = new Date(a); d0.setDate(1); a = +d0; const d1 = new Date(b); d1.setMonth(d1.getMonth() + 1, 1); b = +d1;
   const pc = t => (t - a) / (b - a) * 100, last = Math.max(...T.map(end)), wk = Math.max(0, Math.ceil((last - TODAY) / (7 * DAY)));

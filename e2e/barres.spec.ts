@@ -1,5 +1,5 @@
 import { test, expect, devices, type Page } from '@playwright/test';
-import { erreurs, exemple } from './outils';
+import { erreurs, exemple, vers } from './outils';
 
 // Lot 2D de la passe 4 (Q15) : aucun bouton des barres du plan et de la 3D ne passe sous un autre panneau.
 
@@ -45,8 +45,10 @@ for (const [width, height] of TAILLES) {
     const page = await browser.newPage({ viewport: { width, height } });
     const errs = erreurs(page), faute: string[] = [];
     const voir = async (ou: string) => { for (const c of await page.evaluate(couverts, undefined)) faute.push(`${ou} · ${c}`); };
+    // les couleurs des pièces sont éteintes au départ : allumées, elles amènent la légende
+    await page.addInitScript(() => localStorage.setItem('mareno.show', '{"couleurs":true}'));
     await exemple(page);
-    await page.click('nav [data-go=plan]');
+    await vers(page, 'plan');
     await page.waitForTimeout(400);
     // la légende ouverte et repliée : elle ne prend pas la même place
     for (const legende of ['1', '0']) {
@@ -76,7 +78,7 @@ for (const [width, height] of TAILLES) {
     await page.click('#tools [data-roofed]');
     await page.waitForTimeout(300);
     await voir('toit');
-    await page.click('nav [data-go=maison]');
+    await vers(page, 'maison');
     await page.waitForTimeout(1500);
     await voir('3D');
     await page.click('#tools [data-n3=e]');
@@ -139,15 +141,15 @@ for (const scheme of ['light', 'dark'] as const) {
     const voir = async (ou: string) => { for (const c of [...await page.evaluate(bordsPales), ...await page.evaluate(barresPales)]) faute.push(`${ou} · ${c}`); };
     await exemple(page);
     for (const v of ['chantier', 'maison', 'plan', 'planning', 'budget', 'dossier']) {
-      await page.click(`nav [data-go=${v}]`);
+      await vers(page, v);
       await page.waitForTimeout(700);
       await voir(v);
     }
-    await page.click('nav [data-go=planning]');
+    await vers(page, 'planning');
     await page.locator('.gtr').first().click();
     await page.waitForTimeout(500);
     await voir('fiche de tâche');
-    await page.click('nav [data-go=budget]');
+    await vers(page, 'budget');
     await page.locator('[data-goqty]').first().click();
     await page.waitForTimeout(700);
     await voir('quantités');
@@ -199,12 +201,12 @@ test('« Première pièce tracée » reste lisible en sombre', async ({ browser 
 test('contraste élevé de Windows : barres et choix visibles', async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, forcedColors: 'active' });
   await exemple(page);
-  await page.click('nav [data-go=planning]');
+  await vers(page, 'planning');
   await page.waitForTimeout(500);
   const bords = await page.locator('.gb').evaluateAll((l) => l.map((e) => getComputedStyle(e)).map((s) => s.borderTopStyle !== 'none' && s.borderTopColor !== s.backgroundColor || s.backgroundImage !== 'none' || s.backgroundColor !== getComputedStyle(document.body).backgroundColor));
   expect(bords.length).toBeGreaterThan(5);
   expect(bords.every(Boolean)).toBe(true);
-  await page.click('nav [data-go=plan]');
+  await vers(page, 'plan');
   await page.waitForTimeout(500);
   const fond = (q: string) => page.locator(q).evaluate((e) => getComputedStyle(e).backgroundColor);
   expect(await fond('#tools [data-tool=select]')).not.toBe(await fond('#tools [data-tool=draw]'));
@@ -232,10 +234,10 @@ test('chaque bouton réagit au survol et à l’appui', async ({ page }) => {
     expect(survol, `survol de ${q}`).not.toBe(repos);
     expect(appui, `appui sur ${q}`).not.toBe(survol);
   };
-  await page.click('nav [data-go=plan]');
+  await vers(page, 'plan');
   await page.waitForTimeout(500);
-  for (const q of ['nav [data-go=budget]', '#tools [data-tool=draw]', '#tools [data-layer=elec]', '#tools [data-zoom="1"]', '#tools [data-tmenu]:visible', '#hmenu', '#sheet .b.p', '#sheet .act']) await essai(q);
-  await page.click('nav [data-go=planning]');
+  for (const q of ['header nav [data-go=budget]', '#tools [data-tool=draw]', '#tools [data-layer=elec]', '#tools [data-zoom="1"]', '#tools [data-tmenu]:visible', '#hmenu', '#sheet .b.p', '#sheet .act']) await essai(q);
+  await vers(page, 'planning');
   await page.waitForTimeout(500);
   await essai('#sheet .b:not(.p):visible');
   await essai('.gtr');
@@ -247,7 +249,7 @@ test('chaque bouton réagit au survol et à l’appui', async ({ page }) => {
 
 test('la pièce survolée ressort sur le plan', async ({ page }) => {
   await exemple(page);
-  await page.click('nav [data-go=plan]');
+  await vers(page, 'plan');
   await page.waitForTimeout(500);
   const piece = page.locator('#plan [data-room] > rect').first(), op = () => piece.evaluate((e) => getComputedStyle(e).fillOpacity);
   const avant = await op();
@@ -260,7 +262,7 @@ for (const width of [1280, 1440, 1920]) {
   test(`« Reporter dans le budget » aligné sur la page à ${width} px`, async ({ browser }) => {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await exemple(page);
-    await page.click('nav [data-go=budget]');
+    await vers(page, 'budget');
     await page.locator('[data-goqty]').first().click();
     const b = (await page.locator('[data-qbud]').boundingBox())!, t = (await page.locator('.qtot').boundingBox())!;
     expect(Math.abs(b.x - t.x)).toBeLessThanOrEqual(1);
@@ -273,7 +275,7 @@ test('petit écran, version complète : choix du mur, longueur et message ne se 
   for (const viewport of [{ width: 390, height: 664 }, { width: 800, height: 900 }]) {
     const page = await browser.newPage({ viewport });
     await exemple(page);
-    await page.click('nav [data-go=plan]');
+    await vers(page, 'plan');
     await page.waitForTimeout(400);
     await page.click('#tools [data-tool=wall]');
     const r = (await page.locator('#plan').boundingBox())!;

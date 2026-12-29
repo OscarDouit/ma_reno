@@ -1,6 +1,6 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, COMPTES, type Compte } from './base-simulee';
-import { contraste, erreurs, exemple } from './outils';
+import { contraste, erreurs, exemple, vers } from './outils';
 
 // Lot 2E des correctifs de la passe 4 : lots enchaînés (Q20), état et retard écrits (Q26),
 // boutons qui disent sur quoi ils agissent (Q27), « Noter une dépense » sur ordinateur (Q62).
@@ -10,7 +10,7 @@ const jour = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); 
 async function ouvrir(base: any, browser: Browser, compte: Compte, onglet = 'budget'): Promise<Page> {
   const page = await (await base.contexte(browser, compte, ECRAN)).newPage();
   await page.goto(base.url);
-  await page.click(`nav [data-go=${onglet}]`);
+  await vers(page, onglet);
   await page.locator('.wpage').waitFor();
   return page;
 }
@@ -67,22 +67,22 @@ test('Q27 : aucun nom de bouton en double dans Budget, Maison et la fiche d\'une
   const errs = erreurs(page);
   await page.setViewportSize(ECRAN.viewport);
   await exemple(page);
-  await page.click('nav [data-go=budget]');
+  await vers(page, 'budget');
   await page.locator('.pay [data-tpaytog]').first().waitFor();
   let L = await noms(page);
   expect(L.filter((n) => n.startsWith('Marquer comme payé : ')).length).toBeGreaterThan(3);
   expect(L).not.toContain('Marquer comme payé');
   expect(doubles(L)).toEqual([]);
-  await page.click('nav [data-go=maison]');
+  await vers(page, 'maison');
   await page.locator('#sc .rooms [data-room]').first().waitFor();
   expect(doubles(await noms(page))).toEqual([]);
   // les états des tâches ont quitté la 3D pour « Chantier » (audit passe 5, NO8)
-  await page.click('nav [data-go=chantier]');
+  await vers(page, 'chantier');
   await page.locator('[data-cyc]').first().waitFor();
   L = await noms(page);
   expect(L.filter((n) => /: (en cours|à faire)\. Changer l'état$/.test(n)).length).toBeGreaterThan(1);
   expect(doubles(L)).toEqual([]);
-  await page.click('nav [data-go=planning]');
+  await vers(page, 'planning');
   await page.click('.gtr[data-task="t-ex7"]');
   await page.locator('[data-tpaydel]').first().waitFor();
   expect(doubles(await noms(page))).toEqual([]);
@@ -149,7 +149,7 @@ test('Q62 : l\'artisan note une dépense et un paiement, la base les accepte', a
   await expect(page.locator('#undo')).toBeHidden();
   await expect(page.locator('#hundo')).toBeDisabled();
   // depuis la fiche : dépense, puis paiement prévu coché
-  await page.click('nav [data-go=planning]');
+  await vers(page, 'planning');
   await page.click('.gtr[data-task=t-elec]');
   await expect(page.locator('[data-tpaytog="t-elec|p-acompte"]')).toBeDisabled();
   await page.click('[data-depnew]');

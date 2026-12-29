@@ -1,5 +1,6 @@
 import { devices } from '@playwright/test';
 import { test, expect, COMPTES, type BaseSimulee } from './base-simulee';
+import { vers } from './outils';
 
 // Une tâche peut avoir un « Déjà payé » noté sans détail : ajouter un paiement ne doit pas effacer ce montant.
 // t-peint : 1 200 € prévus, 400 € déjà payés, aucun paiement détaillé.
@@ -9,7 +10,7 @@ const lignes = async (base: BaseSimulee) => ((await tache(base)).pay || []).map(
 const prevoir = async (base: BaseSimulee) => base.ecrire('proprietaire', 'tasks', 't-peint', { ...(await tache(base)), s: 400, mb: COMPTES.artisan.id }); // confiée à l'artisan : sinon il n'y note rien (lot 4C)
 const fiche = async (base: BaseSimulee, browser: any) => {
   const page = await (await base.contexte(browser, 'proprietaire', { viewport: { width: 1440, height: 900 } })).newPage();
-  await page.goto(base.url); await page.click('nav [data-go=planning]'); await page.click('.gtr[data-task=t-peint]');
+  await page.goto(base.url); await vers(page, 'planning'); await page.click('.gtr[data-task=t-peint]');
   return page;
 };
 

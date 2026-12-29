@@ -1,6 +1,7 @@
 /* Fenêtre basse (moins de 500 px de haut) : c'est ce que donne un zoom de 200 à 400 % sur un ordinateur (audit passe 4, Q25).
    Le plan et le panneau s'empilent dans une seule colonne qui défile (main), et les barres du plan se replient dans « Outils ».
    Les pages entières (Planning, Budget, Dossier) défilent comme d'habitude, dans #sheet. Styles : lot-5a.css, sous body.bas. */
+import { choixVue } from './onglets';
 import { $, S } from './state';
 
 const App = S as any;
@@ -38,7 +39,7 @@ export function replier(t: HTMLElement, aide = ''): void {
   if (!plie) return;
   const outil = App.mode === 'plan' ? t.querySelector('.tz-dock [data-tool][aria-pressed=true]:not([data-tool=select])') : null;
   const nom = outil?.querySelector('.lbl,b')?.firstChild?.textContent || '';
-  t.insertAdjacentHTML('afterbegin', `<div class="tz-bas grp"><button data-outils aria-expanded="${ouvert}">${ouvert ? 'Fermer les outils' : App.mode === 'plan' ? 'Outils' : 'Affichage'}<span class="car" aria-hidden="true">${ouvert ? '×' : '▾'}</span></button>${nom && !ouvert ? '<span class="tz-cur"></span>' : ''}</div>`);
+  t.insertAdjacentHTML('afterbegin', `<div class="tz-bas grp"><button data-outils aria-expanded="${ouvert}">${ouvert ? 'Fermer les outils' : App.mode === 'plan' ? 'Outils' : 'Affichage'}<span class="car" aria-hidden="true">${ouvert ? '×' : '▾'}</span></button>${nom && !ouvert ? '<span class="tz-cur"></span>' : ''}${ouvert ? '' : choixVue('maison')}</div>`);
   const c = t.querySelector('.tz-cur'); if (c) c.textContent = nom;
   if (aide) t.insertAdjacentHTML('beforeend', `<p class="note tz-aide">${aide}</p>`);
 }

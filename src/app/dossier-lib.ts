@@ -13,5 +13,5 @@ import * as photos from './photos';
 
 for (const m of [print, dossier, cerfa, insert, notice, derog, aspect, terrain, menuis, photos]) m.init();
 export const { vDossier } = dossier;
-export const { vPrint } = print;
+export const { vPrint, downloadMenuis } = print;
 export const { vSite } = terrain;

@@ -1,11 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
-import { contraste, erreurs, exemple } from './outils';
+import { contraste, erreurs, exemple, vers } from './outils';
 
 // Passe 6, étape 3 : les réglages de dessin sont dans un menu flottant, le volet de droite n'en a plus.
 
 const menu = (p: Page) => p.locator('#fmenu');
 const titre = (p: Page) => p.locator('#fmenu h2');
-async function plan(page: Page) { await exemple(page); await page.click('nav [data-go=plan]'); await expect(page.locator('#plan [data-room]').first()).toBeAttached(); }
+async function plan(page: Page) { await exemple(page); await vers(page, 'plan'); await expect(page.locator('#plan [data-room]').first()).toBeAttached(); }
 /** Choisit une porte ou une fenêtre du plan. */
 const ouvrir = (page: Page, id: string) => page.locator(`#plan [data-open=${id}]`).click({ force: true });
 const boite = async (page: Page) => (await menu(page).boundingBox())!;
@@ -59,7 +59,7 @@ test('le menu se déplace à la souris et au clavier, garde sa place, puis se re
   await page.locator('[data-fmgrip]').focus(); await page.keyboard.press('ArrowLeft');
   await expect(page.locator('[data-fmgrip]')).toBeFocused();
   const c = await boite(page); expect(Math.round(b.x - c.x)).toBe(20);
-  await page.reload(); await page.locator('nav [data-go=plan]').click(); await page.click('#tools [data-tool=win]');
+  await page.reload(); await vers(page, 'plan'); await page.click('#tools [data-tool=win]');
   await expect(titre(page)).toHaveText('Fenêtre');
   const d = await boite(page); expect(Math.abs(d.x - c.x) + Math.abs(d.y - c.y)).toBeLessThan(3);
   await auto.click(); await expect(auto).toHaveCount(0);

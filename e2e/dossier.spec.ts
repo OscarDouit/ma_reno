@@ -1,11 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
-import { erreurs, exemple } from './outils';
+import { erreurs, exemple, vers } from './outils';
 
 // Lot 1E (audit passe 4) : dossier de mairie juste.
 
 async function dossier(page: Page) {
   await exemple(page);
-  await page.click('nav [data-go=dossier]');
+  await vers(page, 'dossier');
   await expect(page.locator('.dpm').first()).toBeVisible();
 }
 const etatDpc4 = (page: Page) => page.locator('.dpp', { hasText: 'Façades et toitures' }).locator('.dps');
