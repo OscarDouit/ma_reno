@@ -120,10 +120,16 @@ function suivent(el) {
 }
 
 // ------------------------------------------------------------------ couvertures
-const FAM = { Ardoise: ['ardoise', 'ardfc'], Tuile: ['tuilep', 'tuilepg', 'tcanal', 'tromane', 'tmeca', 'tflam', 'tuileb', 'tuile'], 'Métal': ['zinc', 'bac'], Autres: ['chaume', 'vegetal', 'membrane'] };
+const FAM = { Ardoise: ['ardoise', 'ardfc'], 'Tuile mécanique': ['tmec', 'tcote', 'tlos', 'tmars', 'tpetit', 'tgrand', 'tromane', 'tflam', 'tuileb', 'tuile', 'tmeca'], 'Tuile canal': ['tige', 'tcanp', 'tcanal'], 'Tuile plate': ['tuilep', 'tuilepg', 'tecaille', 'tvern'], 'Pierre et bois': ['lauze', 'bardeau', 'chaume'], 'Métal': ['zinc', 'cuivre', 'bac'], Autres: ['onde', 'shingle', 'solaire', 'vegetal', 'membrane'] };
 /** « Tuile plate » et « petit moule ». */
 const matN = k => { const m = RMATS[k][0].match(/^([^(,]+?)(?:,\s*([^(]+?))?(?:\s*\((.+)\))?$/); return m ? [m[1], [m[2], m[3]].filter(Boolean).join(', ')] : [RMATS[k][0], ''] };
-const couvertures = (key, s) => Object.entries(FAM).map(([n, L]) => [n, L.filter(k => !RMATS[k][2] || s[key] === k)]).map(([n, L]) => `<span class="tg">${n}</span>` + L.map(k => { const [a, b] = matN(k); return li(`data-rsf="${key}:${k}"`, tuile(k), a + (b ? `<small>${b}</small>` : ''), s[key] === k) }).join('')).join('');
+/** Les plus posées d'abord ; le reste par famille, sous « Toutes les couvertures ». */
+const COURANTES = ['tmec', 'tcanp', 'tige', 'tuilep', 'ardoise', 'zinc', 'bac'];
+let tout = false;
+const couvLi = (key, s) => k => { const [a, b] = matN(k); return li(`data-rsf="${key}:${k}"`, tuile(k), a + (b ? `<small>${b}</small>` : ''), s[key] === k) };
+const couvertures = (key, s) => { const f = couvLi(key, s), L = COURANTES.includes(s[key]) || !s[key] ? COURANTES : [s[key], ...COURANTES];
+  return L.map(f).join('') + `<details class="tplus"${tout ? ' open' : ''}><summary>Toutes les couvertures</summary>` + Object.entries(FAM).map(([n, L2]) => [n, L2.filter(k => !L.includes(k) && !RMATS[k][2])]).filter(([, L2]) => L2.length).map(([n, L2]) => `<span class="tg">${n}</span>` + L2.map(f).join('')).join('') + '</details>' };
+document.addEventListener('toggle', e => { if (e.target.matches?.('.tplus')) tout = e.target.open }, true);
 const teintes = (key, k, cur, none) => li(`data-rsf="${key}:"`, teinte(RMATS[k][1]), none, !roofTeis(k).includes(cur)) + roofTeis(k).map(t => li(`data-rsf="${key}:${t}"`, teinte(RTEI[t][1]), RTEI[t][0], cur === t)).join('');
 const matV = k => { const [a, b] = matN(k); return a + (b ? ', ' + b : '') };
 /** Une couverture de toit plat ne va pas sur une pente, et l'inverse. */

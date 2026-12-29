@@ -56,7 +56,7 @@ function rendu() {
   const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, .62 * Math.PI)); const dl = new THREE.DirectionalLight(0xffffff, .6 * Math.PI); dl.castShadow = true; dl.shadow.mapSize.set(2048, 2048); dl.shadow.bias = -.0012; dl.shadow.normalBias = .05; sc.add(dl, dl.target);
   const grp = new THREE.Group(), num3 = new THREE.Group(); sc.add(grp, num3); const c = new THREE.PerspectiveCamera(FOV, 1, .5, 900), ctl = new THREE.OrbitControls(c, r.domElement); ctl.enableDamping = false; ctl.enablePan = false; ctl.enableZoom = false; ctl.minPolarAngle = .15; ctl.maxPolarAngle = 1.45;
   ctl.addEventListener('change', () => { oeil = c.position.clone().sub(ctl.target).normalize(); dessiner() });
-  r.domElement.addEventListener('webglcontextrestored', () => { cle = ''; suivre() });
+  r.domElement.addEventListener('webglcontextrestored', () => { MQ.oublier(X.r); cle = ''; suivre() });
   X = { r, sc, dl, grp, num3, c, ctl }; taille(); return X;
 }
 const dessiner = () => { if (X && visible()) X.r.render(X.sc, X.c) };
@@ -94,7 +94,7 @@ function taille() { if (!X || !visible()) return; const e = B.querySelector('.t3
 
 // ------------------------------------------------------------------ échantillons de couverture
 const ECH = {}, FILE = [];
-/** Image d'une couverture (sa vraie texture), ou null ; `pret` est appelé quand elle est calculée. */
+/** Image d'une couverture (un coin de toit en relief), ou null ; `pret` est appelé quand elle est calculée. */
 export function echantillon(k, c = matCol(k), pret = null) {
   const id = k + c; if (ECH[id]) { pret?.(ECH[id]); return ECH[id] } if (!pret) return null;
   FILE.push([id, k, c, pret]); if (FILE.length === 1) load3().then(() => requestAnimationFrame(suite), () => { FILE.length = 0 }); return null;
@@ -102,6 +102,7 @@ export function echantillon(k, c = matCol(k), pret = null) {
 /** Une à la fois, pour ne pas figer la liste qui s'ouvre. */
 function suite() {
   const x = FILE[0]; if (!x) return; const [id, k, c, pret] = x;
-  if (!ECH[id]) { const T = MQ.roofTex(k, c), i = T.m.map.image, d = document.createElement('canvas'); d.width = 108; d.height = 90; const L = Math.min(T.W, /^(zinc|bac)$/.test(k) ? 1 : .62), l = L / T.W * i.width, h = Math.min(i.height, l * 90 / 108); d.getContext('2d').drawImage(i, 0, i.height - h, l, h, 0, 0, 108, 90); ECH[id] = d.toDataURL('image/jpeg', .85) }
-  pret(ECH[id]); FILE.shift(); if (FILE.length) setTimeout(suite);
+  // sans carte graphique, la pastille garde sa couleur unie
+  try { ECH[id] ||= MQ.echantillonReel(k, c); pret(ECH[id]) } catch (e) { console.warn('Échantillon impossible', e); FILE.length = 0; return }
+  FILE.shift(); if (FILE.length) setTimeout(suite); else setTimeout(() => { if (!FILE.length) MQ.fermerAtelier() }, 3000);
 }

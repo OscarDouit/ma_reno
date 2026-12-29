@@ -35,9 +35,11 @@ test('la liste s\'ouvre sur place, bien alignée, avec le type exact de couvertu
   const errs = erreurs(page); await maison(page); await entrer(page);
   await page.locator('#sc [data-rsel]').first().click();
   for (const k of ['forme', 'mes', 'mat', 'ph']) { const e = page.locator(`#sc [data-tr="${k}"]`); if (await e.getAttribute('aria-expanded') !== 'true') await e.click(); await expect(page.locator(`#sc [data-tr="${k}"]`)).toHaveAttribute('aria-expanded', 'true'); }
-  await expect(page.locator('#sc select')).toHaveCount(0); await expect(page.locator('#sc [data-rsf^="mat:"]')).toHaveCount(14);
+  await expect(page.locator('#sc select')).toHaveCount(0); // sept couvertures courantes, le reste sous « Toutes les couvertures »
+  const M = page.locator('#sc [data-rsf^="mat:"]'); await expect(M.filter({ visible: true })).toHaveCount(7);
+  await page.click('#sc .tplus summary'); await expect(M.filter({ visible: true })).toHaveCount(28);
   const bords = await page.locator('#sc .ts :is(.tsh,.tl)>span').evaluateAll((L) => [...new Set(L.map((e) => Math.round(e.getBoundingClientRect().left)))]); expect(bords.length, bords.join()).toBe(1);
-  await page.click('#sc [data-rsf="mat:tcanal"]'); await expect(page.locator('#sc [data-tr="mat"]')).toContainText('Tuile canal');
+  await page.click('#sc [data-rsf="mat:tcanp"]'); await expect(page.locator('#sc [data-tr="mat"]')).toContainText('Tuile canal'); await expect(page.locator('#sc [data-rsf="mat:tcanal"]')).toHaveCount(0);
   // pente et haut du toit se suivent ; une valeur impossible est refusée avec la raison
   const pente = page.locator('#sc [data-rsv="pente"]'), haut = page.locator('#sc [data-rsv="haut"]'), avant = await haut.inputValue();
   await pente.fill('30'); await pente.press('Enter'); await expect(haut).not.toHaveValue(avant); await haut.fill(avant); await haut.press('Enter'); await expect(pente).toHaveValue(/^(40|39,9|40,0)/);

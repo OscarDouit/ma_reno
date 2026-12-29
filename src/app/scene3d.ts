@@ -13,7 +13,7 @@ import { V } from './vars';
 import { play3, stop3 } from './move3';
 import { roofOnce, roofDrawn } from './roof';
 
-export const G3={ok:true};
+export const G3={ok:true,toit:null};
 /** three.js n'est pas encore là : le chargement s'affiche sur la scène, puis la maison se construit (audit passe 4, Q48). */
 let attend=false;
 function attendre3(){if(attend||G3.net)return;attend=true;const L=load3().then(()=>true,()=>false);
@@ -26,12 +26,12 @@ export function init3(){
   G3.r.shadowMap.enabled=true;G3.r.shadowMap.type=THREE.PCFSoftShadowMap;
   // ombres figées : recalculées seulement quand la maquette, la lumière ou un repère change (shadows3), pas à chaque image (audit passe 4, Q22)
   G3.r.shadowMap.autoUpdate=false;G3.r.shadowMap.needsUpdate=true;
-  G3.r.domElement.addEventListener('webglcontextrestored',()=>{shadows3();render3()});
+  G3.r.domElement.addEventListener('webglcontextrestored',()=>{MQ.oublier(G3.r);build3()});
   // rendu identique au prototype (three r128) : couleurs non converties, intensités ×π
   THREE.ColorManagement.enabled=false;G3.r.outputColorSpace=THREE.LinearSRGBColorSpace;el.appendChild(G3.r.domElement);
   G3.sc=new THREE.Scene();G3.cam=new THREE.PerspectiveCamera(FOV,1,.1,3000);
-  G3.sc.add(new THREE.HemisphereLight(0xffffff,0x8a7a66,.62*Math.PI));
-  const dl=new THREE.DirectionalLight(0xffffff,.6*Math.PI);dl.castShadow=true;{const mx=G3.r.capabilities.maxTextureSize||2048,n=Math.min(matchMedia('(pointer:coarse)').matches?2048:4096,mx);dl.shadow.mapSize.set(n,n)}dl.shadow.normalBias=.015;
+  G3.sc.add(new THREE.HemisphereLight(0xf4f8ff,0x97886f,.7*Math.PI));
+  const dl=new THREE.DirectionalLight(0xfff1dd,.68*Math.PI);dl.castShadow=true;{const mx=G3.r.capabilities.maxTextureSize||2048,n=Math.min(matchMedia('(pointer:coarse)').matches?2048:4096,mx);dl.shadow.mapSize.set(n,n)}dl.shadow.normalBias=.015;
   Object.assign(dl.shadow.camera,{left:-25,right:25,top:25,bottom:-25,near:1,far:120});dl.shadow.bias=-.0008;G3.sc.add(dl);G3.sc.add(dl.target);G3.dl=dl;
   G3.grp=new THREE.Group();G3.sc.add(G3.grp);
   G3.ctl=new THREE.OrbitControls(G3.cam,G3.r.domElement);G3.ctl.enableDamping=false;G3.ctl.minPolarAngle=.15;G3.ctl.maxPolarAngle=1.45;G3.ctl.screenSpacePanning=true;
@@ -63,7 +63,7 @@ export const FOV=28;
 /** Outils de dessin de la maquette (maquette.ts, chargé avec three.js), pour openings.ts et walk.ts : à n'appeler qu'une fois la 3D prête. */
 /** Matériaux déjà créés, par couleur et réglages. */
 export const MAT={};
-export const mat=(c,o)=>MQ.mat(c,o),box=(...a)=>MQ.box(...a),rbox=(...a)=>MQ.rbox(...a),roofTex=(k,col)=>MQ.roofTex(k,col),rwBasis=(G,w)=>MQ.rwBasis(G,w);
+export const mat=(c,o)=>MQ.mat(c,o),box=(...a)=>MQ.box(...a),rbox=(...a)=>MQ.rbox(...a),rwBasis=(G,w)=>MQ.rwBasis(G,w);
 export const roomOf=h=>h.object.userData.room||(h.object.userData.tri?.[h.faceIndex])||(h.object.userData.rooms&&h.instanceId!=null?h.object.userData.rooms[h.instanceId]:null);
 /** Niveaux choisis en vue Maison : 'all' ou une liste d'identifiants (on en ajoute ou retire un par clic). */
 export const v3set=()=>Array.isArray(S.view3)?S.view3.filter(id=>C.levels[id]):[];
@@ -145,13 +145,13 @@ export function vNet3(t){const L=plive().filter(d=>t==='ev'?PK[d.kind]?.ev:t==='
  <h3>${pl(L.length,'équipement')}</h3>${L.map(d=>{const c=pCalc(d),x=c[t];return`<button class="crow" data-pdev3="${esc(d.id)}"><i style="--c:${PCOL[t]}"></i><span><b>${esc(PK[d.kind].n)}</b><small>${esc(lvlName(d.lvl))}${x?` · ${t==='ev'?`PVC Ø${x.dia}${x.len?' · '+x.len+' m':''}`:`${pipe(x.per)}${x.len?' · '+x.len+' m':''}`}`:''}</small></span></button>`}).join('')}`}
 export function vCond(cd,sec,K,d){if(!cd)return'';const mt=cd.mate,mr=mt?roomAt(mt.lvl,mt.x,mt.y):null,mw=mt?`${mr?mr.n:'?'}${mt.lvl!==d.lvl?' ('+lvlName(mt.lvl)+')':''}`:'';return`<h3>Raccordement</h3><div class="conds">${cd.map(k=>`<div><i style="background:${CND[k][1]}"></i><span><b>${CND[k][0]}</b><small>Fil ${CND[k][2]} · ${fr(sec)} mm²</small></span></div>`).join('')}</div>
  ${mt?`<p class="note">Va-et-vient couplé avec celui de <b>${esc(mw)}</b> : deux navettes relient les deux interrupteurs en passant par les boîtes de dérivation. ${cd[0]==='P'?'Ce côté reçoit la phase.':'Ce côté renvoie le retour lampe vers les points lumineux.'}</p>`:K&&K.f==='cmd'?'<p class="note">L\'interrupteur coupe la phase : le retour lampe repart vers le point lumineux. Pas de neutre à l\'interrupteur.</p>':K&&K.f==='light'&&cd[0]==='R'?'<p class="note">La phase arrive commandée par l\'interrupteur (retour lampe) ; neutre et terre viennent directement du circuit.</p>':'<p class="note">Couleurs imposées : bleu clair pour le neutre, vert/jaune pour la terre ; la phase peut être de toute autre couleur.</p>'}`}
-/* Repères d'état posés au milieu des pièces (mode « Couleurs des travaux ») : panneau de chantier, cône, drapeau. */
-export const MARK={
- doing:['En travaux','<path d="M32 3Q34 3 35 5L61 52Q63 57 58 57H6Q1 57 3 52L29 5Q30 3 32 3Z" fill="#e3242b" stroke="#16171b" stroke-width="1.4"/><path d="M32 15 51 49H13Z" fill="#ffd400"/><circle cx="28" cy="27.5" r="2.8" fill="#16171b"/><path d="M28 31 30.5 39M30.5 39 27 46M30.5 39 33 46M28.5 33 34 39.5" stroke="#16171b" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="M33 38 39.5 44.5" stroke="#16171b" stroke-width="1.3"/><path d="M37 47Q41 40 46 47Z" fill="#16171b"/><path d="M19 47H45" stroke="#16171b" stroke-width="1.2"/><rect x="30.6" y="57" width="2.8" height="17" fill="#7d828a"/><rect x="21" y="73" width="22" height="5" rx="2.5" fill="#16171b"/>'],
- todo:['Travaux à venir','<rect x="12" y="72" width="40" height="6" rx="2" fill="#2b2b2b"/><path d="M28 10Q32 6 36 10L48 72H16Z" fill="#ff6a1a" stroke="#b8430a" stroke-width="1"/><path d="M24.2 28H39.8L41.6 38H22.4ZM20.4 50H43.6L45.4 60H18.6Z" fill="#fff"/>'],
- done:['Terminée','<ellipse cx="20" cy="76" rx="10" ry="3" fill="#16171b55"/><path d="M20 8V76" stroke="#5b5f66" stroke-width="3" stroke-linecap="round"/><path d="M21 9H55L48 21L55 33H21Z" fill="#1f8a4c"/><path d="M29 21 34 26 44 15" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>']};
-export const markSvg=(k,w=64,h=80)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 80" width="${w}" height="${h}">${MARK[k][1]}</svg>`;
-/** Le panneau et le fanion se tournent vers la caméra (rotation autour de la verticale seulement). */
+/* Repères d'état posés au milieu des pièces (mode « Couleurs des travaux ») : un jeton, avec une pastille rouge s'il y a une tâche en retard. */
+const ICO={todo:'<rect x="35" y="40" width="58" height="52" rx="7"/><path d="M35 58H93M51 32V46M77 32V46"/>',doing:'<path d="M42 92 72 58" stroke-width="13"/><path d="M57 39 87 65" stroke-width="25" stroke-linecap="butt"/>',done:'<path d="M42 66 57 81 87 49"/>',late:'<path d="M64 38V70M64 86V87"/>'};
+/** Face d'un jeton (128 × 128). p : part des travaux faite, de 0 à 1. */
+export const markFace=(k,p=0,s=20)=>{const C=2*Math.PI*56,sg='fill="none" stroke-linecap="round" stroke-linejoin="round"';return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="${s}" height="${s}"><circle cx="64" cy="64" r="64" fill="${{todo:'#ffffff',doing:'#ffffff',done:'#1f8a4c',late:'#c62828'}[k]}"/>${k==='todo'?'<circle cx="64" cy="64" r="58" fill="none" stroke="#6b7078" stroke-width="11"/>':k==='doing'?`<circle cx="64" cy="64" r="56" fill="none" stroke="#dddddb" stroke-width="13"/><circle cx="64" cy="64" r="56" fill="none" stroke="#16171b" stroke-width="13" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 64 64)"/>`:''}<g ${sg} stroke="${{todo:'#4b4f56',doing:'#16171b',done:'#fff',late:'#fff'}[k]}" stroke-width="${{todo:8,doing:9,done:13,late:14}[k]}">${ICO[k]}</g></svg>`};
+export const MARK={todo:['Travaux à venir'],doing:['En travaux'],done:['Terminée'],late:['En retard']};
+export const markSvg=k=>markFace(k,.5);
+/** Les jetons se tournent vers la caméra (rotation autour de la verticale seulement). */
 function faceMarks(){if(!G3.marks)return;const c=G3.cam.position;G3.marks=G3.marks.filter(g=>g.parent);for(const g of G3.marks){const p=new THREE.Vector3();g.getWorldPosition(p);g.rotation.y=Math.atan2(c.x-p.x,c.z-p.z)}}
 let roofInit=false;
 /** Reconstruit la maquette ; le toit y est vérifié une seule fois (roofOnce). */
@@ -178,12 +178,15 @@ const V3D={left:[-Math.PI/6,0,1],right:[Math.PI/6,0,1],up:[0,-Math.PI/18,1],down
 export function view3(k,doux){if(k==='fit'){niv3=null;build3(true)}else turn3(...V3D[k],doux)}
 const KEY3={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down','+':'in','=':'in','-':'out',Home:'fit'};
 /** Vue de dessus : caméra à la verticale, nord en haut comme sur le plan (pas de perspective : un carré reste carré). */
-export function render3(){if(!G3.r||S.mode!=='3d'||G3.hold)return;faceMarks();markShadows();G3.r.render(G3.sc,G3.cam);labels3();REST.f?.()}
+export function render3(){if(!G3.r||S.mode!=='3d'||G3.hold)return;faceMarks();markShadows();G3.r.render(G3.sc,G3.cam);labels3();REST.f?.();
+ // toit : relief léger ou complet, choisi quand la vue s'arrête (toit-relief.ts)
+ clearTimeout(reliefT);if(G3.toit){MQ.rythme();reliefT=setTimeout(()=>{if(G3.r&&S.mode==='3d'&&MQ.relief()){shadows3();render3()}},200)}}
+let reliefT=0;
 /** Prévenu après chaque image : la visite se prépare quand la 3D ne bouge plus (walk.ts). G3.hold : construire sans dessiner. */
 export const REST={f:null};
 /** Les ombres seront recalculées à la prochaine image. */
 export function shadows3(){if(G3.r)G3.r.shadowMap.needsUpdate=true}
-/** Les panneaux et fanions tournent avec la caméra, donc leur ombre aussi : elle est remise à jour une fois, quand la vue s'arrête. */
+/** Les jetons tournent avec la caméra, donc leur ombre aussi : elle est remise à jour une fois, quand la vue s'arrête. */
 let markT=0;
 function markShadows(){clearTimeout(markT);const M=G3.marks||[];
  if(G3.r.shadowMap.needsUpdate||G3.r.shadowMap.autoUpdate){for(const g of M)g.userData.sh=g.rotation.y;return}
@@ -195,7 +198,7 @@ export function labels3(){
  if(N3())show=V;else if(det)show=V;else if(stack){const sl=S.sel&&C.rooms[S.sel]?C.levels[C.rooms[S.sel].lvl]:null;show=sl?[sl]:[]}else if(v3set().length)show=[V[V.length-1]];
  let o='';const gap=stack?3.4:0,cand=[];
  V.forEach((l,i)=>{if(!show.includes(l))return;for(const r of roomsOf(l.id)){if(area(r)<1.5&&r.id!==S.sel)continue;
-  const mk=!N3()&&S.color!=='type'&&MARK[roomCat(r)],lp=rlabel(r),v=new THREE.Vector3(lp[0],E[l.id]+i*gap+(mk?Math.max(.55,Math.min(1.1,rroom(r)*1.1))*1.05+.3:.3),lp[1]).project(G3.cam);const x=(v.x+1)/2*W,y=(1-v.y)/2*H;if(x<0||y<0||x>W||y>H)continue;
+  const mk=!N3()&&S.color!=='type'&&MARK[roomCat(r)],lp=rlabel(r),v=new THREE.Vector3(lp[0],E[l.id]+i*gap+(mk?Math.max(.55,Math.min(1.1,rroom(r)*1.1))*1.12+.75:.3),lp[1]).project(G3.cam);const x=(v.x+1)/2*W,y=(1-v.y)/2*H;if(x<0||y<0||x>W||y>H)continue;
   cand.push({r,x,y,pr:(r.id===S.sel?1e6:0)+area(r)})}});
  const placed=[],small=W<520;cand.sort((a,b)=>b.pr-a.pr);
  for(const c of cand){const st=small||N3()?'':roomWork(c.r),bw=Math.max(c.r.n.length*7.6,st.length*6.6)+22,bh=small||N3()?26:40,bx={x0:c.x-bw/2,x1:c.x+bw/2,y0:c.y-bh/2,y1:c.y+bh/2};

@@ -30,7 +30,7 @@
 .tl[aria-pressed=true]{background:var(--ton);font-weight:700}.tl[aria-pressed=true] small{color:inherit}.tl[aria-pressed=true]>.tp:not(.tsw){background:light-dark(#ffffffa6,#0000004d)}
 .tl[aria-pressed=true]::after{content:'';grid-column:4;justify-self:center;width:6px;height:11px;border:solid;border-width:0 2.2px 2.2px 0;transform:rotate(45deg) translate(-1px,-2px)}
 .tl[data-ton=rouge]{color:light-dark(#b91c1c,#ff9d92)}
-.tg{display:block;margin:10px 0 4px 50px;font-size:12.5px;line-height:16px;font-weight:650;color:var(--mute)}.tg:first-child{margin-top:0}
+.tplus summary{min-height:44px;display:flex;align-items:center;padding-left:50px;font-weight:650;cursor:pointer}.tg{display:block;margin:10px 0 4px 50px;font-size:12.5px;line-height:16px;font-weight:650;color:var(--mute)}.tg:first-child{margin-top:0}
 .tf{min-height:44px;font-size:15px;font-weight:650;grid-template-columns:36px minmax(0,1fr) auto}.tf .f{width:200px;max-width:52vw}
 .toit .tb .note,.toit .td,.toit .tdec{margin:0 4px 6px 50px}.toit .tb>.tban,.toit .tb>.lnk{margin:0 4px 6px 50px}.trb>.tban{margin:0 0 8px}
 /* mesures : dessin, nom, curseur, valeur exacte */
@@ -68,3 +68,4 @@
  .t3 .pleg{display:none}.t3 .hint>*{padding:6px 10px;border-radius:10px;background:var(--paper)}
  .t3g #toit3{display:block}.t3g #plan{visibility:hidden}.t3g .t3c{top:auto;right:auto;left:8px;bottom:34px}
 }
+.tplus summary::after{content:"";width:7px;height:7px;margin:0 10px 4px auto;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(45deg)}.tplus[open] summary::after{transform:rotate(225deg);margin-bottom:-4px}

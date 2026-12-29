@@ -74,7 +74,7 @@ export function finMat(what, k, t) {
       : TX.uni(col, k);
     rough = k === 'carrelage' ? .35 : k === 'beton' ? .55 : k === 'vinyle' ? .5 : k === 'moquette' ? 1 : /parquet|stratifie/.test(k) ? .6 : .85;
   } else if (what === 'pla') {
-    P = k === 'lambris' ? TX.lames(col, { w: .09, L: 2.5, n: 8, lam: true }) : k === 'solives' ? TX.solives(col) : k === 'dalles' ? TX.carreaux(col, { sx: .6, sy: .6, j: .016, joint: '#f1f1ee', nx: 3, ny: 3, stone: true }) : TX.uni(col, k === 'beton' ? 'beton' : k);
+    P = k === 'lambris' ? TX.lames(col, { w: .09, L: 2.5, n: 8, lam: true }) : k === 'solives' ? TX.solives(col) : k === 'dalles' ? TX.carreaux(col, { sx: .6, sy: .6, j: .016, joint: '#f1f1ee', nx: 3, ny: 3, stone: 2 }) : TX.uni(col, k === 'beton' ? 'beton' : k);
     rough = .95;
   } else {
     if (k === 'pierre' || k === 'moellons') { const W = 2.4; P = { ...masonry(k === 'pierre' ? 'pierre' : 'moellons', col, W, W, 220), W, H: W } }

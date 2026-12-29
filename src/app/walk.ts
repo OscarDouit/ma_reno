@@ -6,9 +6,9 @@
      les portes laissent passer) ; Échap ou « Quitter » : retour à la vue d'ensemble, caméra comme avant ;
    - pendant la visite : toute la maison, toit compris, sans repères de travaux ni étiquettes, lumière intérieure,
      plafond blanc par défaut dans les pièces sans plafond choisi. */
-import { THREE } from './trois';
+import { MQ, THREE } from './trois';
 import { C, S, esc, elevs, levels, roomsOf, rlabel, inRoom, rpts } from './state';
-import { G3, N3, REST, build3, render3, roofTex, roomOf, mat, rwBasis } from './scene3d';
+import { G3, N3, REST, build3, render3, roomOf, mat, rwBasis } from './scene3d';
 import { facNow, facTex } from './facade';
 import { finMat, finNow } from './finish';
 import { pill } from './phase';
@@ -144,7 +144,7 @@ function prepSteps() {
   const BASE = { sol: ['beton', ''], mur: ['peinture', ''], pla: ['peinture', 'blanc'] };
   for (const l of levels()) for (const r of roomsOf(l.id)) if (r.type !== 'exterieur') for (const w of ['sol', 'mur', 'pla']) { const F = finNow(r, w); add([w, F.k, F.t].join('|'), () => up((finMat(w, F.k, F.t) || finMat(w, ...BASE[w]))?.m)) }
   const F = facNow(); add('facade', () => up(facTex(F.k, F.t).m));
-  for (const p of roofGeomC()?.pans || []) add(p.mk + '|' + p.col, () => up(roofTex(p.mk, p.col).m));
+  for (const p of roofGeomC()?.pans || []) add(p.mk + '|' + p.col, () => MQ.motifToit(p.mk, p.col));
   return [...T.values()];
 }
 /** Programmes graphiques : la maquette de la visite, construite à part avec ses lumières, est compilée sans être dessinée. */
