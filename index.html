@@ -51,7 +51,6 @@
    <div id="labels"></div>
    <div class="tools" id="tools"></div>
    <div class="hint" id="hint"></div>
-   <div class="fmenu" id="fmenu" hidden></div>
    <div class="scrub" id="scrub" hidden>
     <button class="play" id="play" aria-label="Rejouer le chantier"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z" fill="currentColor"/></svg></button>
     <input type="range" id="at" aria-label="Date affichée sur la maison">
@@ -59,7 +58,7 @@
    </div>
    <div class="empty" id="empty" hidden></div>
   </section>
-  <section class="sheet" id="sheet" aria-label="Panneau"><button class="grip" id="grip" aria-label="Agrandir ou réduire le panneau"></button><div id="sc"><div class="skel" aria-hidden="true"><i style="width:30%"></i><i class="skt" style="width:70%"></i><i style="width:85%"></i><i style="width:60%"></i><i class="skb"></i><i class="skb"></i></div></div></section>
+  <section class="sheet" id="sheet" aria-label="Panneau"><button class="grip" id="grip" aria-label="Agrandir ou réduire le panneau"></button><div class="fmenu" id="fmenu" hidden></div><div id="sc"><div class="skel" aria-hidden="true"><i style="width:30%"></i><i class="skt" style="width:70%"></i><i style="width:85%"></i><i style="width:60%"></i><i class="skb"></i><i class="skb"></i></div></div></section>
  </main>
  <nav class="ptabs" id="ptabs" aria-label="Onglets du chantier" hidden inert>
   <button data-ptab="chantier" aria-current="true"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M5 21V4M5 4h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Chantier</span></button>

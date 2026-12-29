@@ -9,7 +9,7 @@ import { $, C, S, axSides, esc, inRoom, lvlName, r3, roomsOf, uid } from './stat
 import { V } from './vars';
 import { WT, wallUnder } from './walls';
 import { onBearing } from './struct';
-import { beamOverOf, issueBox, opAt, openWarn, whyNot } from './rules';
+import { beamOverOf, opAt, openWarn, whyNot } from './rules';
 import { guideCuts } from './guides';
 import { tip } from './gloss';
 
@@ -144,7 +144,7 @@ export function setDist(o,g,which,v){const w=g.w;let c;
 export const pushLeft=o=>{const s=o.side||1,hg=o.hinge?1:-1;return o.dir==='h'?hg*s>0:-hg*s>0};
 /** Volet de droite : ce qui est prévu, l'avancement, les notes. Les réglages de dessin sont dans le menu flottant (menu-plan.ts). */
 export function vOpen(o){const K=OK[o.kind]||OK.porte,win=K.t==='win'&&K.s>0||K.sym==='glass'||+o.sill>0;
- return`${back('Plan')}<p class="kick">${esc(lvlName(o.lvl))} · ${esc(opWhere(o))}</p><h2>${esc(K.n)}</h2>${issueBox('open',o.id)}
+ return`${back('Plan')}<p class="kick">${esc(lvlName(o.lvl))} · ${esc(opWhere(o))}</p><h2>${esc(K.n)}</h2>
  ${phBlock(o)}
  ${opPh(o)!=='neuf'&&!beamOverOf(o)?'':openWarn(o)?`<p class="note" style="color:var(--ink)"><b>Structure :</b> ${esc(openWarn(o))}</p>`:onBearing(o)?'<p class="note">Ouverture dans un mur porteur : il faut un linteau (porte, petite fenêtre) ou un IPN / une poutre (grande ouverture) au-dessus, dimensionné par un maçon ou un bureau d\'études.</p>':''}
  <div class="fg"><label class="full">Notes<textarea class="f" data-of="notes" placeholder="${K.bare?'Encadrement en pierre, linteau bois, barreaux…':win?'Simple vitrage bois, volets battants, à motoriser…':'Porte isoplane, serrure 3 points, à décaler…'}">${esc(o.notes||'')}</textarea></label></div>

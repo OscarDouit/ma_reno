@@ -1,6 +1,6 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, type Compte } from './base-simulee';
-import { contraste, erreurs, vers, allume } from './outils';
+import { contraste, erreurs, vers, allume, menu, piece, partie } from './outils';
 
 // Audit de la navigation (passe 5), étape 3 sur ordinateur, NO7 : le plan et les travaux se répondent.
 
@@ -16,7 +16,7 @@ async function maison(page: Page, hash = '#plan') {
   await page.waitForTimeout(1500);
   await expect(page.locator('#svst')).toHaveAttribute('data-st', 'ok', { timeout: 20_000 });
   await page.waitForTimeout(800);
-  await page.goto('/?m=local' + hash); await page.locator('#sc h2, #sc .tt').first().waitFor();
+  await page.goto('/?m=local' + hash); await page.locator('#sc :is(h2, .tt):visible, .app.colonne [data-lvlmenu]:visible').first().waitFor();
 }
 async function enLigne(base: any, browser: Browser, compte: Compte, hash: string) {
   const page: Page = await (await base.contexte(browser, compte, { viewport: { width: 1440, height: 900 } })).newPage(), errs = erreurs(page);
@@ -25,7 +25,7 @@ async function enLigne(base: any, browser: Browser, compte: Compte, hash: string
 
 test('NO7 : la fiche d\'une pièce du plan montre ses travaux, et une tâche y ramène', async ({ page }) => {
   const errs = erreurs(page); await maison(page);
-  await page.click('#sc [data-room=r-bureau]');
+  await piece(page, 'r-bureau'); await partie(page, 'travaux');
   await expect(travaux(page).locator('h3')).toHaveText(/Travaux · 2\sterminées sur 6/);
   // ce qui reste à faire d'abord, le reste replié
   await expect(travaux(page).locator('.tkb:visible')).toHaveCount(3);
@@ -40,7 +40,7 @@ test('NO7 : la fiche d\'une pièce du plan montre ses travaux, et une tâche y r
 });
 
 test('NO7 : une tâche ajoutée depuis le plan garde sa pièce ; une pièce sans tâche le dit', async ({ page }) => {
-  await maison(page); await page.click('#sc [data-room=r-terr]');
+  await maison(page); await piece(page, 'r-terr'); await partie(page, 'travaux');
   await expect(travaux(page)).toContainText('Aucune tâche pour cette pièce.');
   await travaux(page).locator('[data-new]').click();
   await expect(page.locator('#e-t')).toBeFocused(); await page.keyboard.type('Poser les dalles'); await page.keyboard.press('Enter');
@@ -72,7 +72,7 @@ test('NO7 : d\'une tâche à sa pièce sur le plan en un clic, et retour à la m
 test('NO7 : la pièce s\'ouvre même avec un calque ou la toiture ouverts, et dans l\'état où elle existe', async ({ page }) => {
   await maison(page);
   for (const reste of ['[data-layer=elec]', '[data-roofed]']) {
-    await onglet(page, 'plan'); await page.click(`#tools ${reste}`); await onglet(page, 'planning');
+    await onglet(page, 'plan'); await menu(page, `#tools ${reste}`); await onglet(page, 'planning');
     await page.locator('.gtr[data-task=t-ex9]').locator('.gtl').click(); await pieces(page).locator('.tpn button').click();
     await expect(page.locator('#r-n')).toHaveValue('Salle de bain');
   }
@@ -117,6 +117,7 @@ test('NO7 : contraste, et rien ne déborde à 200 et 400 %', async ({ page }) =>
     await page.setViewportSize({ width: w, height: h });
     for (const hash of ['#plan/l1/r-bureau', '#planning/tache/t-ex15']) {
       await page.goto('about:blank'); await page.goto('/?m=local' + hash);
+      if (hash.startsWith('#plan/')) await partie(page, 'travaux');
       const bloc = hash.startsWith('#plan/') ? travaux(page) : pieces(page); await bloc.scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
       const b = (await bloc.boundingBox())!; expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(w + 1);
       expect(await bloc.evaluate((e) => [e, ...e.querySelectorAll('*')].filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== 'inline' && !x.closest('svg')).length)).toBe(0);

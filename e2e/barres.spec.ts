@@ -1,5 +1,5 @@
 import { test, expect, devices, type Page } from '@playwright/test';
-import { erreurs, exemple, vers } from './outils';
+import { erreurs, exemple, vers, menu } from './outils';
 
 // Lot 2D de la passe 4 (Q15) : aucun bouton des barres du plan et de la 3D ne passe sous un autre panneau.
 
@@ -14,6 +14,7 @@ const couverts = (quoi = '#tools button, #tools input, #hint button, #fmenu butt
     const cs = getComputedStyle(b);
     if (!r.width || !r.height || cs.visibility === 'hidden') continue;
     // menu flottant : transparent pendant un tracé, la souris passe au travers ; ses réglages défilent, on amène chacun sous les yeux avant de le juger
+    if (b.closest('.dispm')) { b.scrollIntoView({ block: 'nearest' }); r = b.getBoundingClientRect(); }
     if (b.closest('#fmenu')) { if (cs.pointerEvents === 'none') continue; b.scrollIntoView({ block: 'nearest' }); r = b.getBoundingClientRect(); }
     const st = b.closest('#stage, #sheet')!.getBoundingClientRect();
     const nom = (b.innerText || b.getAttribute('aria-label') || b.className).trim().replace(/\s+/g, ' ');
@@ -33,7 +34,7 @@ const couverts = (quoi = '#tools button, #tools input, #hint button, #fmenu butt
 const TAILLES = [[861, 800], [900, 800], [1000, 800], [1080, 800], [1180, 800], [1194, 800], [1240, 800], [1280, 800], [1366, 650], [1440, 900], [1680, 900], [1920, 1000]];
 const OUTILS = ['select', 'wall', 'door', 'win', 'struct', 'metre', 'cote'];
 
-/** Choisit un outil, où qu'il soit (barre, menu « Mesurer » ou « Plus »). */
+/** Choisit un outil, où qu'il soit (barre, menu « Autres »). */
 async function outil(page: Page, k: string) {
   const b = page.locator(`#tools [data-tool=${k}]`);
   if (!(await b.isVisible())) await page.locator(`#tools .tmw:has([data-tool=${k}])`).locator('[data-tmenu]').click();
@@ -45,19 +46,15 @@ for (const [width, height] of TAILLES) {
     const page = await browser.newPage({ viewport: { width, height } });
     const errs = erreurs(page), faute: string[] = [];
     const voir = async (ou: string) => { for (const c of await page.evaluate(couverts, undefined)) faute.push(`${ou} · ${c}`); };
-    // les couleurs des pièces sont éteintes au départ : allumées, elles amènent la légende
-    await page.addInitScript(() => localStorage.setItem('mareno.show', '{"couleurs":true}'));
     await exemple(page);
     await vers(page, 'plan');
     await page.waitForTimeout(400);
-    // la légende ouverte et repliée : elle ne prend pas la même place
-    for (const legende of ['1', '0']) {
-      if ((await page.locator('#tools [data-pleg]').getAttribute('aria-expanded')) !== String(legende === '1')) await page.click('#tools [data-pleg]');
-      for (const k of OUTILS) {
-        await outil(page, k);
-        await voir(`outil ${k}, légende ${legende === '1' ? 'ouverte' : 'repliée'}`);
-      }
-      await outil(page, 'select');
+    for (const k of OUTILS) { await outil(page, k); await voir(`outil ${k}`); }
+    await outil(page, 'select');
+    // menus « niveaux » et « Autres » : tous leurs choix sont visibles et cliquables
+    for (const [bouton, liste] of [['[data-lvlmenu]', '.tz-lvl button'], ['[data-tmenu=plus]', '.tmw-plus .tmenu button']]) {
+      const b = page.locator(`#tools ${bouton}`); if (!(await b.isVisible())) continue;
+      await b.click(); for (const c of await page.evaluate(couverts, liste)) faute.push(`menu ${bouton} · ${c}`); await b.click();
     }
     // tracé d'un mur commencé : le champ de longueur s'ajoute aux choix
     await outil(page, 'wall');
@@ -67,15 +64,14 @@ for (const [width, height] of TAILLES) {
     await voir('mur commencé');
     await page.keyboard.press('Escape');
     await outil(page, 'select');
-    // menu « Affichage » : ses cases sont toutes visibles et cliquables
+    // menu « Pièces » : ses cases sont toutes visibles et cliquables
     await page.click('#tools [data-disp]');
-    for (const c of await page.evaluate(couverts, '.dispm button, .dispm input')) faute.push(`menu Affichage · ${c}`);
+    for (const c of await page.evaluate(couverts, '.dispm button, .dispm input')) faute.push(`menu Pièces · ${c}`);
     expect(await page.locator('.dispm').isVisible()).toBe(true);
     await page.click('#tools [data-disp]');
-    for (const l of ['elec', 'plomb']) { await page.click(`#tools [data-layer=${l}]`); await page.waitForTimeout(100); await voir(`calque ${l}`); }
-    await page.click('#tools [data-layer=archi]');
-    if (!(await page.locator('#tools [data-roofed]').isVisible())) await page.click('#tools [data-lvl][aria-pressed=true]');
-    await page.click('#tools [data-roofed]');
+    for (const l of ['elec', 'plomb']) { await menu(page, `#tools [data-layer=${l}]`); await page.waitForTimeout(100); await voir(`calque ${l}`); }
+    await menu(page, '#tools [data-layer=archi]');
+    await menu(page, '#tools [data-roofed]');
     await page.waitForTimeout(300);
     await voir('toit');
     await vers(page, 'maison');
@@ -210,6 +206,7 @@ test('contraste élevé de Windows : barres et choix visibles', async ({ browser
   await page.waitForTimeout(500);
   const fond = (q: string) => page.locator(q).evaluate((e) => getComputedStyle(e).backgroundColor);
   expect(await fond('#tools [data-tool=select]')).not.toBe(await fond('#tools [data-tool=draw]'));
+  await page.click('#tools [data-disp]');
   expect(await fond('#tools [data-layer=archi]')).not.toBe(await fond('#tools [data-layer=elec]'));
   await page.close();
 });
@@ -236,7 +233,9 @@ test('chaque bouton réagit au survol et à l’appui', async ({ page }) => {
   };
   await vers(page, 'plan');
   await page.waitForTimeout(500);
-  for (const q of ['header nav [data-go=budget]', '#tools [data-tool=draw]', '#tools [data-layer=elec]', '#tools [data-zoom="1"]', '#tools [data-tmenu]:visible', '#hmenu', '#sheet .b.p', '#sheet .act']) await essai(q);
+  for (const q of ['header nav [data-go=budget]', '#tools [data-tool=draw]', '#tools [data-disp]', '#tools [data-lvlmenu]', '#tools [data-zoom="1"]', '#tools [data-tmenu]:visible', '#hmenu', '#sheet .b.p']) await essai(q);
+  await page.locator('#plan [data-room]').first().click();
+  for (const q of ['#fmenu [data-partie=travaux]', '#fmenu [data-fmferme]', '#fmenu .fm-d summary']) await essai(q);
   await vers(page, 'planning');
   await page.waitForTimeout(500);
   await essai('#sheet .b:not(.p):visible');

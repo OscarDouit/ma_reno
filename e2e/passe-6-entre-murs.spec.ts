@@ -18,10 +18,11 @@ async function murs(page: Page) {
 const val = async (p: Page, k: string) => +(await fm(p, `[data-of=${k}]`).inputValue());
 const cotes = async (p: Page) => (await p.locator('#plan [data-ecart]').allTextContents()).map((s) => parseFloat(s.replace(/\s/g, '').replace(',', '.')) * (/cm/.test(s) ? 1 : 100));
 
-for (const [outil, nom] of [['[data-tool=door]', 'porte'], ['[data-tool=win]', 'fenêtre'], ['[data-passage]', 'passage']]) {
+for (const [outil, nom] of [['[data-tool=door]', 'porte'], ['[data-tool=win]', 'fenêtre'], ['[data-tool=door]', 'passage']]) {
   test(`${nom} sur un mur tracé seul : marges entre les deux murs voisins, centrer, et cotes en direct`, async ({ page }) => {
     const errs = erreurs(page); await murs(page);
-    await page.click(`#tools ${outil}`); await page.mouse.move(430, 552); await page.mouse.click(430, 552);
+    await page.click(`#tools ${outil}`); if (nom === 'passage') await fm(page, '[data-okpick=passage]').click();
+    await page.mouse.move(430, 552); await page.mouse.click(430, 552);
     await expect(fm(page, '[data-of=dl]')).toBeVisible(); await expect(fm(page, '[data-of=pos]')).toHaveCount(0);
     await expect(fm(page, '')).toContainText('Entre les deux murs voisins');
     const libre = (await val(page, 'dl')) + (await val(page, 'dr'));

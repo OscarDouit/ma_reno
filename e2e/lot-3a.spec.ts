@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './base-simulee';
-import { erreurs, exemple, vers } from './outils';
+import { erreurs, exemple, vers, piece, partie, menu } from './outils';
 
 // Lot 3A (audit passe 4) : ouvertures et saisie du plan.
 
@@ -109,7 +109,7 @@ test('Q19 : travaux supposés, à confirmer avant le budget', async ({ page }) =
   await neuve(page);
   await parCotes(page, '400', '350');
   await page.keyboard.press('Escape');
-  await expect(page.locator('.rplan [aria-pressed=true]')).toHaveCount(0);
+  await partie(page, 'travaux'); await expect(page.locator('.rplan [aria-pressed=true]')).toHaveCount(0);
   await expect(page.locator('[data-rplan=renover]')).toContainText('supposé');
   await page.locator('.rmore > summary').click();
   await expect(page.locator('[data-goqty]')).toContainText('à confirmer');
@@ -128,7 +128,7 @@ test('Q19 : travaux supposés, à confirmer avant le budget', async ({ page }) =
   // la réponse est cochée dans la fiche
   await vers(page, 'plan');
   await choisir(page, 'Pièce 1');
-  await expect(page.locator('[data-rplan=renover]')).toHaveAttribute('aria-pressed', 'true');
+  await partie(page, 'travaux'); await expect(page.locator('[data-rplan=renover]')).toHaveAttribute('aria-pressed', 'true');
   expect(errs).toEqual([]);
 });
 
@@ -187,7 +187,7 @@ test('Q24 : maison de trois pièces avec portes, fenêtre, mur et escalier, au c
     if (c) { await tab(page, '#dimpop [name=c]'); await k.type(c); }
     await tab(page, '#dimpop [type=submit]'); await k.press('Enter');
     await expect(D).toHaveCount(n);
-    await expect(page.locator('#sc h2').first()).toHaveText('Porte');
+    await expect(page.locator('#fmenu h2')).toHaveText('Porte');
     await expect(page.locator('#plan')).toBeFocused();
   }
   await expect(page.locator('[data-of=dl],[data-of=dr]').filter({ visible: true }).first()).toBeVisible();
@@ -214,14 +214,15 @@ test('Q24 : maison de trois pièces avec portes, fenêtre, mur et escalier, au c
   await expect(page.locator('#dimpop').getByRole('button', { name: /^Pièce / })).toBeFocused();
   await liste(page, 'r', /Séjour/); await tab(page, '#dimpop [type=submit]'); await k.press('Enter');
   await expect(page.locator('#plan [data-item]')).toHaveCount(1);
-  await expect(page.locator('#sc h2').first()).toHaveText('Escalier');
+  await expect(page.locator('#fmenu h2')).toHaveText('Escalier');
   // les ouvertures figurent dans la fiche de la pièce
   await k.press('v');
-  await page.locator('#sc [data-back]').first().focus(); await k.press('Enter');
-  await page.locator('#sc .rooms [data-room]', { hasText: 'Cuisine' }).focus(); await k.press('Enter');
+  await page.locator('#fmenu [data-fmferme]').focus(); await k.press('Enter');
+  await k.press('Control+k'); await expect(page.locator('dialog.rech input')).toBeFocused(); await k.type('cuisine'); await k.press('Enter');
+  await page.locator('#fmenu [data-partie=travaux]').focus(); await k.press('Enter');
   await expect(page.locator('.rops button')).toHaveCount(2);
   await page.locator('.rops button').first().focus(); await k.press('Enter');
-  await expect(page.locator('#sc h2').first()).toHaveText('Porte');
+  await expect(page.locator('#fmenu h2')).toHaveText('Porte');
   // tout s'annule, une action à la fois
   await expect(page.locator('#hundo')).toBeEnabled();
   expect(errs).toEqual([]);
@@ -286,7 +287,7 @@ test('Q54 : valeurs impossibles refusées sous le champ, l\'ancienne revient', a
   await expect(err).toHaveCount(0);
   await page.keyboard.press('Control+z');
   // ouverture : plus large que son mur
-  await page.locator('.rops button').first().click();
+  await partie(page, 'travaux'); await page.locator('.rops button').first().click();
   const l = page.locator('[data-of=w]'), l0 = await l.inputValue();
   await l.fill('4000'); await page.keyboard.press('Enter');
   await expect(err).toContainText('Largeur : entre');
@@ -368,7 +369,7 @@ test('Q38, Q59 : plan déposé sur le plan, détection annoncée, remplacement c
   const errs = erreurs(page);
   await neuve(page);
   await parCotes(page, '400', '350'); await page.click('[data-rq=sejour]');
-  await page.locator('#sc [data-back]').first().click(); await page.click('#sc .acts [data-calque]');
+  await page.click('#fmenu [data-fmferme]'); await menu(page, '#tools [data-calque]');
   await expect(page.locator('#det-acc')).toHaveText('Avec un compte, les pièces peuvent être repérées automatiquement.');
   await deposer(page, '#plan', 'rdc.png', false);
   await expect(page.locator('#dropz')).toContainText('Déposez votre plan ici');

@@ -303,7 +303,7 @@ const redire = () => import('./menu-plan').then(m => m.dessiner(true));
 const choisie = () => S.v.k === 'annot' && S.v.g === 'd' && !S.ro && S.mode === 'plan' && !V.ct && coteDe(S.v.lvl, S.v.id);
 /** Ouvre le champ de la cote choisie, avec le premier chiffre tapé s'il y en a un. */
 function ouvrir(c = '') {
-  $('#fmenu.plie [data-fmmin]')?.click(); const i = $('#fmenu [data-clen]'); if (!i) return false;
+  const i = $('#fmenu [data-clen]'); if (!i) return false;
   i.focus(); if (c) i.value = c; else i.select(); return true;
 }
 let montre = false;

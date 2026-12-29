@@ -56,7 +56,7 @@ export function go(name,encore=false){
  if(name==='gloss'){document.getElementById('tippop')?.remove();S.v={k:'gloss',from:S.v.k==='gloss'?S.v.from:{...S.v}};sheet();$('#sheet').scrollTop=0;return}
  if(name==='fiche'){exitRoof();S.mode='plan';S.sec='plan';S.layer='archi';S.v={k:'fiche'};renderAll();$('#sheet').scrollTop=0;return}
  exitRoof();if(encore){S.sel=S.selO=S.selW=S.selD=null;if(name==='plan')S.layer='archi'}
- const t=VIEWS[name]||VIEWS.plan,was=S.mode;S.sec=VIEWS[name]?name:'plan';retenirVue(S.sec);S.mode=['planning','budget','chantier'].includes(name)&&isWide()?S.mode:t.mode;S.v={k:t.v};suivreNiveau(was);S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';
+ const t=VIEWS[name]||VIEWS.plan,was=S.mode;S.sec=VIEWS[name]?name:'plan';retenirVue(S.sec);S.mode=['planning','budget','chantier'].includes(name)&&isWide()?S.mode:t.mode;S.v={k:t.v};suivreNiveau(was);S.cal=[];S.tool='select';endChain();V.mt=V.ct=V.sc=null;S.lvlOpen=S.dispOpen=false;S.tmenu=null;
  if(t.v==='home'&&S.sel&&C.rooms[S.sel])S.v={k:'room',id:S.sel};
  if(S.phone)$('#sheet').scrollTop=0;else encore?repartirDuHaut(S.v):reprendreOnglet(S.v);
  if(was!==S.mode&&S.mode==='3d'){navCur(name);busy('Construction de la maison en 3D…',()=>{renderAll(true);if(S.phone)$('#sheet').scrollTop=0});return}
