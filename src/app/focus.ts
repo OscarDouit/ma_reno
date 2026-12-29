@@ -60,7 +60,7 @@ function next(root, k, stay) {
 
 /** Blocs dépliés et brouillons des formulaires d'ajout (« Ajouter un devis »…) : gardés tant que la vue reste la même. */
 export function drafts(root, done) {
-  const lab = d => plat(d.querySelector('summary')?.textContent), D = [...root.querySelectorAll('details[open]')].filter(d => !(done && d.matches('.add') && d.contains(done))).map(lab);
+  const lab = d => plat(d.querySelector('summary')?.textContent), D = [...root.querySelectorAll('details[open]:not([data-rub])')].filter(d => !(done && d.matches('.add') && d.contains(done))).map(lab);
   const F = [...root.querySelectorAll('details.add input[id]')].filter(i => i.type !== 'file' && i.value !== i.defaultValue && !(done && i.closest('details').contains(done))).map(i => [i.id, i.value]);
-  return () => { for (const d of root.querySelectorAll('details')) if (D.includes(lab(d))) d.open = true; for (const [id, v] of F) { const i = document.getElementById(id); if (i) i.value = v } };
+  return () => { for (const d of root.querySelectorAll('details:not([data-rub])')) if (D.includes(lab(d))) d.open = true; for (const [id, v] of F) { const i = document.getElementById(id); if (i) i.value = v } };
 }

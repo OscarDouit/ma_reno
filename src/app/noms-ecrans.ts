@@ -4,7 +4,7 @@ import { C, S } from './state';
 
 const App = S as any, Data = C as any;
 const VUES: Record<string, string> = {
-  planning: 'Calendrier', ptasks: 'Tâches', budget: 'Budget', pbud: 'Budget', dossier: 'Autorisations', board: 'Suivi des poses', wfcfg: 'Étapes du suivi',
+  planning: 'Calendrier', artisans: 'Artisans', artisan: 'Artisan', ptasks: 'Tâches', budget: 'Budget', pbud: 'Budget', dossier: 'Autorisations', board: 'Suivi des poses', wfcfg: 'Étapes du suivi',
   qty: 'Quantités et estimation', gloss: 'Les mots du bâtiment', print: 'Plans en PDF', site: 'Situation et cadastre', calque: 'Plan de fond',
   fiche: 'Fiche de la maison', first: 'Premiers pas', chantier: 'Chantier', pdep: 'Dépenses', pexp: 'Dépense', ppay: 'Dépense', pplus: 'Plus', prep: 'À reprendre', pou: 'Photo à ranger', pphoto: 'Photo du chantier',
 };

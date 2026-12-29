@@ -16,6 +16,7 @@ import { WK } from './trois';
 import { V } from './vars';
 import { mode } from '../account/session';
 import { lance } from './chantier';
+import { estTravaux, pageDe } from './travaux';
 
 const App = S as any, Data = C as any;
 /** Ce que retient une entrée. n : son rang · trail : les clés des derniers écrans, le sien compris. */
@@ -24,7 +25,8 @@ const entree = () => history.state?.ecran as Entree | undefined;
 
 // ------------------------------------------------------------------ hauteur de lecture
 const tops = new Map<string, number>();
-const cleVue = (v: any) => `${v.k === 'home' || v.k === 'room' ? App.mode : ''}|${v.k}|${v.id ?? ''}`;
+// une fiche s'ouvre à côté de sa page, qui garde sa hauteur
+const cleVue = (v: any) => estTravaux(v) ? `|${pageDe(v)}|` : `${v.k === 'home' || v.k === 'room' ? App.mode : ''}|${v.k}|${v.id ?? ''}`;
 const panneau = defileur;
 let top: { cle: string; y: number } | null = null; // hauteur à rendre au prochain dessin
 /** Retient la hauteur de l'écran que l'on va quitter. */
