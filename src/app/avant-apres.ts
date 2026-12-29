@@ -102,6 +102,8 @@ const grand = () => !S.phone && !bas() && innerWidth > 860;
 export function monter() {
   const ap = phase() === 'projet'; document.body.classList.toggle('ap', ap); if (ap) seen('ap');
   const ici = grand() && ['plan', '3d'].includes(S.mode) && !S.walk && !S.roofEd && S.ready && !$('#app').classList.contains('dos') && !$('#app').classList.contains('wide');
+  // téléphone : l'écran Maison les pose en bas (tel-maison.ts)
+  if (S.phone) { document.getElementById('deux')?.remove(); if (!tard) tard = setTimeout(function tel() { if (V.drag) { tard = setTimeout(tel, 200); return; } tard = 0; if (!document.getElementById('pmbas')?.vu?.endsWith(V.deuxTel())) V.maison?.(); }, 60); return; }
   let e = document.getElementById('deux');
   if (!ici || !deuxOui()) { e?.remove(); document.body.classList.remove('adeux'); return; }
   if (!e) { e = document.createElement('div'); e.id = 'deux'; $('#hint').before(e); }
@@ -110,6 +112,7 @@ export function monter() {
   if (!e.firstChild || e.querySelector('[aria-pressed=true]')?.dataset.phase !== phase()) { clearTimeout(tard); poser(); } else if (!tard) tard = setTimeout(poser, 120);
 }
 V.deux = monter;
+V.deuxTel = () => deuxOui() ? deuxMaisons() : '';
 
 // ------------------------------------------------------------------ chaque changement porte son nom sur le plan
 V.etiquettes = (lid, u, band) => {

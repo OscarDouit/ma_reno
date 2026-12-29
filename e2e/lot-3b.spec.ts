@@ -1,12 +1,16 @@
 import type { Browser, Locator, Page } from '@playwright/test';
 import { test, expect, type Compte } from './base-simulee';
-import { contraste, erreurs, exemple, vers } from './outils';
+import { contraste, erreurs, exemple, ouvrirTache, vers } from './outils';
 
 // Lot 3B des correctifs de la passe 4 : un retard propose de décaler la suite (Q37), les barres se glissent (Q38).
 
 const ECRAN = { viewport: { width: 1440, height: 900 } };
 const ligne = (page: Page, id: string) => page.locator(`.gtr[data-task="${id}"]`);
-const dates = (page: Page, id: string) => ligne(page, id).locator('small');
+/** Ce que la ligne dit de la tâche à un lecteur d'écran : son état et ses dates. */
+const dates = (page: Page, id: string) => ligne(page, id).locator('.gtl em');
+const M: Record<string, string> = { 'janv.': 'janvier', 'févr.': 'février', mars: 'mars' };
+/** « 4 janv. → 18 janv. » tel que la ligne l'écrit, avec ou sans l'année. */
+const du = (t: string) => new RegExp(t.split(' → ').map((d, i) => `${i ? 'au' : 'du'} ${d.replace(/\S+$/, (m) => M[m])}`).join('( \\d{4})? '));
 async function planning(page: Page) {
   await page.setViewportSize(ECRAN.viewport);
   await exemple(page);
@@ -14,7 +18,7 @@ async function planning(page: Page) {
   await ligne(page, 't-ex8').waitFor();
 }
 /** Dates de toutes les tâches, lues sur la frise. */
-const toutes = (page: Page) => page.locator('.gtr').evaluateAll((L) => Object.fromEntries(L.map((e) => [(e as HTMLElement).dataset.task, e.querySelector('small')!.textContent!.split(' · ').at(-1)])));
+const toutes = (page: Page) => page.locator('.gtr').evaluateAll((L) => Object.fromEntries(L.map((e) => [(e as HTMLElement).dataset.task, e.querySelector('.gtl em')!.textContent!.split(', du ').at(-1)])));
 /** Pixels pour n jours sur la frise. */
 const px = (page: Page, n: number) => page.locator('.gantt').evaluate((g, j) => j * 864e5 / (+g.dataset.b! - +g.dataset.a!) * g.querySelector('.gtr .gtk')!.clientWidth, n);
 async function tirer(page: Page, quoi: Locator, dx: number, lacher = true) {
@@ -46,7 +50,7 @@ test('Q37 : « Électricité étage » de 3 à 10 semaines propose de décaler l
   await expect(page.locator('[data-f=b]')).toBeFocused(); // la question ne prend pas le focus de qui remplit la fiche
   expect(await page.evaluate(contraste)).toEqual([]);
   // rien d'autre n'a bougé ; la frise montre l'effet en pointillé
-  await page.click('.crumb [data-back]');
+  await page.click('[data-t4x]');
   const { 't-ex8': e1, ...r1 } = await toutes(page), { 't-ex8': e0, ...r0 } = avant;
   expect(e1).not.toBe(e0); expect(r1).toEqual(r0);
   await expect(ligne(page, 't-ex11').locator('.gfut')).toBeVisible();
@@ -75,7 +79,7 @@ test('Q37 : « Décaler la suite » décale tout, et une seule annulation remet 
   await page.click('[data-suiteok]');
   await expect(page.locator('#suite')).toHaveCount(0);
   await expect(page.locator('#tmsg')).toContainText('tâches décalées · fin du chantier le');
-  await page.click('.crumb [data-back]');
+  await page.click('[data-t4x]');
   const apres = await toutes(page);
   expect(apres['t-ex11']).toMatch(/^22 mars/);
   expect(apres['t-ex9']).toBe(avant['t-ex9']); // déjà prévue avant la fin de l'électricité : pas liée
@@ -88,7 +92,7 @@ test('Q37 : « Décaler la suite » décale tout, et une seule annulation remet 
 
 test('Q37 : liens choisis dans la fiche, sans boucle possible', async ({ base, browser }) => {
   const page = await ouvrir(base, browser, 'proprietaire'), errs = erreurs(page);
-  await ligne(page, 't-peint').click();
+  await ouvrirTache(page, 't-peint');
   await expect(page.locator('.lien')).toHaveText(/Électricité du séjour/);
   await page.click('[data-liendel=t-elec]');
   await expect(page.locator('.lien')).toHaveCount(0);
@@ -97,7 +101,7 @@ test('Q37 : liens choisis dans la fiche, sans boucle possible', async ({ base, b
   await expect(page.locator('.lien')).toHaveCount(1);
   await page.click('[data-liendel=t-elec]');
   // l'électricité attend la peinture : elle est proposée au décalage, pas décalée d'office
-  await page.click('.crumb [data-back]'); await ligne(page, 't-elec').click();
+  await page.click('[data-t4x]'); await ouvrirTache(page, 't-elec');
   const choisir = async (n: string) => { await page.locator('.lienadd button').click(); await page.getByRole('option', { name: n }).click(); };
   await choisir('Peinture');
   await expect(page.locator('#suite')).toContainText('commence avant la fin de ce qu\'elle attend');
@@ -106,7 +110,7 @@ test('Q37 : liens choisis dans la fiche, sans boucle possible', async ({ base, b
   await page.click('[data-suiteok]');
   await expect.poll(async () => (await base.doc('tasks', 't-elec')).d).toBe('2027-03-15');
   // la peinture ne peut plus attendre l'électricité
-  await page.click('.crumb [data-back]'); await ligne(page, 't-peint').click();
+  await page.click('[data-t4x]'); await ouvrirTache(page, 't-peint');
   await page.locator('.lienadd button').click();
   await expect(page.getByRole('option', { name: 'Démolition' })).toBeVisible();
   await expect(page.getByRole('option', { name: 'Électricité' })).toHaveCount(0);
@@ -122,22 +126,22 @@ test('Q38 : glisser une barre la déplace, son bord change la durée, Échap ren
   await page.keyboard.press('Escape');
   await page.mouse.up();
   await expect(page.locator('#gbulle')).toHaveText('');
-  await expect(dates(page, 't-ex7')).toContainText('4 janv. → 18 janv.');
+  await expect(dates(page, 't-ex7')).toHaveText(du('4 janv. → 18 janv.'));
   await expect(page.locator('.wpage .gantt')).toBeVisible(); // la fiche ne s'est pas ouverte
   await page.waitForTimeout(100);
   await tirer(page, barre, await px(page, 14));
-  await expect(dates(page, 't-ex7')).toContainText('18 janv. → 1 févr.');
+  await expect(dates(page, 't-ex7')).toHaveText(du('18 janv. → 1 févr.'));
   await expect(page.locator('#tmsg')).toContainText('Tâche déplacée au 18 janv.');
   // le bord : la durée, par semaines ; la suite est montrée pendant le geste, puis proposée
   await tirer(page, ligne(page, 't-ex8').locator('.gbe'), await px(page, 49), false);
   await expect(page.locator('#gbulle')).toContainText('10 semaines');
   await expect(ligne(page, 't-ex11').locator('.gfut')).toBeVisible();
   await page.mouse.up();
-  await expect(dates(page, 't-ex8')).toContainText('11 janv. → 22 mars');
+  await expect(dates(page, 't-ex8')).toHaveText(du('11 janv. → 22 mars'));
   await expect(page.locator('#suite')).toContainText('Placo et bandes');
-  await expect(dates(page, 't-ex11')).toContainText('15 févr.');
+  await expect(dates(page, 't-ex11')).toHaveText(du('15 févr.'));
   await page.click('[data-suiteok]');
-  await expect(dates(page, 't-ex11')).toContainText('22 mars');
+  await expect(dates(page, 't-ex11')).toHaveText(du('22 mars'));
   // un simple clic ouvre toujours la fiche
   await ligne(page, 't-ex7').locator('.gb').click();
   await expect(page.locator('#e-t')).toHaveValue('Pompe à chaleur et radiateurs');
@@ -152,10 +156,10 @@ test('Q38 : la frise au clavier : flèches, + et −, Entrée valide, Échap ren
   await expect(bulle).toContainText('12 janv. → 26 janv. · 2 semaines');
   await page.keyboard.press('Escape');
   await expect(bulle).toHaveText('');
-  await expect(dates(page, 't-ex7')).toContainText('4 janv. → 18 janv.');
+  await expect(dates(page, 't-ex7')).toHaveText(du('4 janv. → 18 janv.'));
   await expect(r).toBeFocused();
   await page.keyboard.press('Shift+ArrowRight'); await page.keyboard.press('Enter');
-  await expect(dates(page, 't-ex7')).toContainText('11 janv. → 25 janv.');
+  await expect(dates(page, 't-ex7')).toHaveText(du('11 janv. → 25 janv.'));
   await expect(r).toBeFocused();
   // durée, puis la question se lit et se règle au clavier
   await ligne(page, 't-ex8').focus();
@@ -165,11 +169,11 @@ test('Q38 : la frise au clavier : flèches, + et −, Entrée valide, Échap ren
   await page.keyboard.press('Escape');
   await expect(page.locator('#suite')).toHaveCount(0);
   await expect(ligne(page, 't-ex8')).toBeFocused();
-  await expect(dates(page, 't-ex8')).toContainText('11 janv. → 22 mars');
-  await expect(dates(page, 't-ex11')).toContainText('15 févr.');
+  await expect(dates(page, 't-ex8')).toHaveText(du('11 janv. → 22 mars'));
+  await expect(dates(page, 't-ex11')).toHaveText(du('15 févr.'));
   // quitter la barre garde le changement
   await r.focus(); await page.keyboard.press('-'); await page.keyboard.press('Tab');
-  await expect(dates(page, 't-ex7')).toContainText('11 janv. → 18 janv.');
+  await expect(dates(page, 't-ex7')).toHaveText(du('11 janv. → 18 janv.'));
 });
 
 for (const compte of ['artisan', 'lecteur'] as Compte[]) test(`Q38 : un compte ${compte} ne peut rien glisser`, async ({ base, browser }) => {
@@ -179,7 +183,7 @@ for (const compte of ['artisan', 'lecteur'] as Compte[]) test(`Q38 : un compte $
   await expect(page.locator('#gbulle')).toHaveText('');
   await page.mouse.up();
   await page.waitForTimeout(300);
-  if (await page.locator('.crumb [data-back]').count()) await page.click('.crumb [data-back]');
+  if (await page.locator('[data-t4x]').count()) await page.click('[data-t4x]');
   await ligne(page, 't-elec').focus();
   await page.keyboard.press('Shift+ArrowRight'); await page.keyboard.press('+');
   await expect(page.locator('#gbulle')).toHaveText('');
@@ -202,21 +206,21 @@ test('Q38 : au doigt, glisser de côté déplace la barre ; l\'autre personne vo
   await expect(dates(autre, 't-peint')).toContainText(/(2[789]|30) mars/);
 });
 
-test('Q38 : un lot du budget ouvre ses tâches, à la souris et au clavier', async ({ page }) => {
+test('Q38 : un artisan ouvre ses tâches, à la souris et au clavier (remplace « Par métier » du Budget)', async ({ page }) => {
   const errs = erreurs(page);
   await planning(page);
-  await vers(page, 'budget');
-  const lot = page.locator('[data-lotgo=elec]');
-  await lot.focus(); await page.keyboard.press('Enter');
-  await expect(lot).toHaveAttribute('aria-expanded', 'true');
-  await expect(lot).toBeFocused();
-  await expect(page.locator('.lott [data-task]')).toHaveCount(3);
+  await vers(page, 'artisans');
+  const a = page.locator('.t4 [data-artisan]', { hasText: 'Électricité' }).first();
+  await a.focus(); await page.keyboard.press('Enter');
+  await expect(a).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('.t4f h2')).toHaveText(await a.locator('.t4n b').innerText());
+  const T = page.locator('.t4f [data-task]'), n = await T.count(); expect(n).toBeGreaterThan(1);
   expect(await page.evaluate(contraste)).toEqual([]);
-  await page.locator('.lott [data-task=t-ex8]').click();
+  await page.locator('.t4f [data-task=t-ex8]').click();
   await expect(page.locator('#e-t')).toHaveValue('Électricité étage');
-  await page.click('.crumb [data-back]');
-  await expect(page.locator('.lott [data-task]')).toHaveCount(3);
-  await page.locator('tr[data-lot=elec] .pc').click();
-  await expect(page.locator('.lott')).toHaveCount(0);
+  await page.locator('.t4f [data-artisan]').click();
+  await expect(T).toHaveCount(n);
+  await page.click('[data-t4x]');
+  await expect(page.locator('.t4f')).toHaveCount(0); await expect(a).toBeFocused();
   expect(errs).toEqual([]);
 });

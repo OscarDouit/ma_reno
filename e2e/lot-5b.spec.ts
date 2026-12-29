@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './base-simulee';
-import { erreurs, exemple, vers, menu, piece } from './outils';
+import { erreurs, exemple, tel, vers, menu, piece, toutDeplier } from './outils';
 
 // Lot 5B de la passe 4 : relecture des textes. Un mot par notion (Q29), espaces insécables (Q72), bulles du lexique (Q74),
 // listes et noms annoncés (Q70). Les textes du code sont relus dans tests/textes.test.ts ; ici, ce que la page affiche.
@@ -38,17 +38,17 @@ test('Q29, Q72 : ordinateur, textes relus sur tous les écrans', async ({ page }
   }
   for (const l of ['elec', 'plomb']) { await menu(page, `#tools [data-layer=${l}]`); await page.waitForTimeout(400); await relire(page, l); }
   await vers(page, 'planning'); await page.locator('.gtr').first().locator('.gtl').click(); await page.waitForTimeout(400); await relire(page, 'tâche');
-  await vers(page, 'budget'); await page.locator('[data-goqty]').first().click(); await page.waitForTimeout(400); await relire(page, 'quantités');
+  await vers(page, 'budget'); await page.click('[data-t4menu]'); await page.locator('[data-goqty]').click(); await page.waitForTimeout(400); await relire(page, 'quantités');
   await page.click('#hmenu'); await relire(page, 'menu');
   expect(errs).toEqual([]);
 });
 
-test('Q29, Q72 : téléphone, textes relus sur les cinq onglets', async ({ browser }) => {
+test('Q29, Q72 : téléphone, textes relus sur tous les écrans', async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await exemple(page);
-  for (const k of ['chantier', 'plan', 'taches', 'depenses', 'plus']) {
-    await page.locator(`#ptabs [data-ptab=${k}]`).tap(); await page.waitForTimeout(600); await relire(page, k);
-  }
+  for (const k of ['maison', 'budget'] as const) { await tel.onglet(page, k); await page.waitForTimeout(600); await relire(page, k); }
+  for (const k of ['chantier', 'artisans', 'planning', 'dossier'] as const) { await tel.travaux(page, k); await page.waitForTimeout(600); await relire(page, k); }
+  for (const k of ['Une tâche', 'Un devis', 'Une dépense', 'Une mesure', 'Un point à reprendre']) { await tel.ajouter(page, k); await relire(page, k); await tel.fermer(page); }
   await page.close();
 });
 
@@ -86,9 +86,9 @@ test('Q74 : les mots du bâtiment ont leur bulle, sans prendre le nom du champ',
   await page.locator('#tippop [data-go=gloss]').click();
   for (const m of ['Allège', 'Vantail', 'Petits bois', 'Porte à galandage', 'Rampant', 'Faîtage', 'Égout', 'Rive', 'Giron', 'Menuiserie', 'Situation de travaux', 'Réserves', 'RGE'])
     await expect(page.locator('.gloss dt').getByText(m, { exact: true })).toBeVisible();
-  // le corps de métier d'une tâche porte bien le nom de sa liste, pas celui de la bulle
+  // dans la fiche d'une tâche, aucun champ ne prend le nom d'une bulle
   await vers(page, 'planning'); await page.locator('.gtr').first().locator('.gtl').click();
-  expect(await page.locator('#sc select[data-f=lot]').evaluate((s: HTMLSelectElement) => s.closest('label')!.querySelector('button.tip'))).toBeNull();
+  await toutDeplier(page); await expect(page.locator('.t4f label button.tip')).toHaveCount(0);
 });
 
 test('Q70 : listes, titres et groupes annoncés', async ({ page }) => {
@@ -97,11 +97,11 @@ test('Q70 : listes, titres et groupes annoncés', async ({ page }) => {
   await page.locator('#sc .rooms [data-room]').first().waitFor(); const n = await page.locator('#sc .rooms [data-room]').count(); expect(n).toBeGreaterThan(1);
   await expect(page.locator('#sc .rooms').getByRole('listitem')).toHaveCount(n);
   await expect(page.locator('#sc').getByRole('list').first()).toBeVisible();
-  await vers(page, 'planning');
-  await expect(page.getByRole('heading', { level: 3, name: 'Électricité' })).toBeVisible();
+  await vers(page, 'chantier');
+  await expect(page.getByRole('heading', { level: 3, name: 'En cours' })).toBeVisible(); await expect(page.locator('.t4').getByRole('listitem').first()).toBeVisible();
   await vers(page, 'budget');
-  await expect(page.getByRole('columnheader', { name: 'Corps de métier' })).toHaveAttribute('scope', 'col');
-  await expect(page.getByRole('group', { name: 'Pièces concernées par chaque corps de métier' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: 'À payer' })).toBeVisible();
+  await expect(page.locator('.t4').getByRole('listitem').first()).toBeVisible();
   await page.click('#haide'); const th = page.locator('.bienv [data-bv=theme]');
   await expect(th).toHaveText('Thème : auto'); await th.click(); await expect(th).toHaveText('Thème : clair'); await th.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');

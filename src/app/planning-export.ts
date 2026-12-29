@@ -16,13 +16,6 @@ function donner(L, nom) {
 /** Paiements encore à faire et datés, parmi les montants que ce compte peut voir. */
 const aPayer = () => tasks().filter(voit).flatMap((t) => (t.pay || []).filter((x) => !x.p && x.d).map((x) => rdvPaiement(t, x, eur(x.m), maison())));
 
-/** Boutons en tête du planning. */
-export const sortiesPlanning = () => '<button class="b s" data-planpdf>Calendrier en PDF</button><button class="b s" data-agenda="planning">Ajouter à mon agenda</button>';
-/** Bouton de la fiche d'une tâche. */
-export const agendaTache = (t) => (t.d ? '<div class="agt"><button class="b s" data-agenda="tache">Ajouter à mon agenda</button></div>' : '');
-/** Bouton sous « Prochains paiements ». */
-export const agendaPaiements = () => (aPayer().length ? '<button class="b s" data-agenda="paiements" style="margin:8px 0 4px">Ajouter ces échéances à mon agenda</button>' : '');
-
 let enCours = false;
 document.addEventListener('click', async (e) => {
   const b = e.target.closest?.('[data-planpdf],[data-agenda],[data-agendap]'); if (!b) return; const k = b.dataset.agenda;

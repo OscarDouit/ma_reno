@@ -82,7 +82,8 @@ async function addPhoto(k, file) {
   if (!v.p && old && old.p) { v.p = old.p; v.a = old.a; v.src = old.src }
   if (old && old.f && old.f.id !== a.id) CAP.assets.delete(old.f.id).catch(() => {});
   savePh(k, v, 'Photo ajoutée');
-  toast(v.src === 'gps' ? 'Photo ajoutée : point et direction lus dans la photo' : v.src === 'gps-pos' ? 'Photo ajoutée : point lu dans la photo, direction vers la maison' : 'Photo ajoutée : placez le point de prise de vue sur la carte', true);
+  toast(v.src === 'gps' ? 'Photo ajoutée : point et direction lus dans la photo' : v.src === 'gps-pos' ? 'Photo ajoutée : point lu dans la photo, direction vers la maison' : S.phone ? 'Photo ajoutée. Sur ordinateur, montrez d\'où elle est prise' : 'Photo ajoutée : placez le point de prise de vue sur la carte', true);
+  if (S.phone) await preparePhotos();
   import('./panels').then(m => m.sheet());
 }
 
@@ -159,7 +160,7 @@ export function vPhotos(need, F5) {
   };
   const ks = Object.keys(PV).filter(k => need[k]);
   return ks.length ? `<h3>Photographies</h3><div class="pvs">${ks.map(card).join('')}</div>
-  <p class="note">Une photo de téléphone suffit, sans retouche. Le point de vue se reporte tout seul sur le plan de masse (DPC2) et le plan de situation (DPC1).</p>` : '';
+  <p class="note">Le point de vue se reporte tout seul sur le plan de masse (DPC2) et le plan de situation (DPC1).</p>` : '';
 }
 
 export function init() {

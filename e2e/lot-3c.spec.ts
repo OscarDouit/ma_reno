@@ -1,6 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import { test, expect, type Page } from '@playwright/test';
-import { erreurs, vers } from './outils';
+import { erreurs, etapeDossier, vers } from './outils';
 
 // Lot 3C (audit passe 4) : démarrage léger (Q48), vue 3D nommée et utilisable au clavier (Q68).
 
@@ -31,7 +31,7 @@ const surPlan = async (page: Page) => { await preparer(page); await ouvrir(page)
 const dossierExemple = async (page: Page) => {
   await page.goto('/?m=exemple&debug');
   await page.waitForFunction(() => (window as any).__app?.state.S.ready);
-  await vers(page, 'dossier');
+  await vers(page, 'dossier'); await etapeDossier(page, 'plan');
   await page.locator('[data-dpdf]').waitFor({ timeout: 15_000 });
 };
 const prete3d = (page: Page) => page.waitForFunction(() => (window as any).__app.scene3d.G3.fitted && document.getElementById('busy')?.hidden, null, { timeout: 30_000 });

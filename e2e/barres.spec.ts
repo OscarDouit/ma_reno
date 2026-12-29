@@ -1,5 +1,5 @@
 import { test, expect, devices, type Page } from '@playwright/test';
-import { erreurs, exemple, vers, menu } from './outils';
+import { erreurs, exemple, tel, vers, menu } from './outils';
 
 // Lot 2D de la passe 4 (Q15) : aucun bouton des barres du plan et de la 3D ne passe sous un autre panneau.
 
@@ -118,7 +118,7 @@ const bordsPales = () => {
 /** Barres de couleur : la couleur ou son contour ressort à 3:1 sur le fond de la page. */
 const barresPales = () => {
   const { contraste, fond } = (window as any).__m, out = new Set<string>();
-  for (const e of document.querySelectorAll<HTMLElement>('.gb, .wbar i, .trk i, .lr .bar i, .qlots i')) {
+  for (const e of document.querySelectorAll<HTMLElement>('.gb, .t4ba i, .t4bv i, .trk i, .lr .bar i, .qlots i')) {
     const cs = getComputedStyle(e), f = fond(e.closest('.wcard, #sc') || document.body), trait = cs.boxShadow.match(/(rgba?|color)\([^)]+\)/)?.[0];
     if (!e.getBoundingClientRect().width) continue;
     // hachures : la teinte est dans --c
@@ -146,7 +146,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.waitForTimeout(500);
     await voir('fiche de tâche');
     await vers(page, 'budget');
-    await page.locator('[data-goqty]').first().click();
+    await page.click('[data-t4menu]'); await page.locator('[data-goqty]').first().click();
     await page.waitForTimeout(700);
     await voir('quantités');
     // contour du focus : 3:1 sur la page, sur un fond doux et sur la grille du plan
@@ -168,13 +168,13 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.addInitScript(mesure);
     const faute: string[] = [];
     await exemple(page);
-    await page.click('#ptabs [data-ptab=taches]');
+    await tel.onglet(page, 'travaux');
     await page.waitForTimeout(500);
     await page.locator('.ptb').first().click();
     await page.waitForTimeout(500);
     for (const c of await page.evaluate(bordsPales)) faute.push(`tâche · ${c}`);
-    await page.click('#ptabs [data-ptab=depenses]');
-    await page.click('[data-pgo=pexp]');
+    await tel.fermer(page);
+    await tel.ajouter(page, 'Une dépense');
     await page.waitForTimeout(500);
     for (const c of await page.evaluate(bordsPales)) faute.push(`dépense · ${c}`);
     expect(faute).toEqual([]);
@@ -238,11 +238,11 @@ test('chaque bouton réagit au survol et à l’appui', async ({ page }) => {
   for (const q of ['#fmenu [data-partie=travaux]', '#fmenu [data-fmferme]', '#fmenu .fm-d summary']) await essai(q);
   await vers(page, 'planning');
   await page.waitForTimeout(500);
-  await essai('#sheet .b:not(.p):visible');
+  await essai('#sheet .t4p:visible');
   await essai('.gtr');
   await page.locator('.gtr').first().click();
   await page.waitForTimeout(500);
-  await page.click('.tpmod summary'); // les cases des pièces sont repliées (audit passe 5, NO7)
+  await page.click('[data-rub=tp] summary'); // les cases des pièces sont repliées (audit passe 5, NO7)
   for (const q of ['.seg3 button[aria-pressed=false]', '.rt button[aria-pressed=false]']) await essai(q);
 });
 
@@ -262,7 +262,7 @@ for (const width of [1280, 1440, 1920]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await exemple(page);
     await vers(page, 'budget');
-    await page.locator('[data-goqty]').first().click();
+    await page.click('[data-t4menu]'); await page.locator('[data-goqty]').first().click();
     const b = (await page.locator('[data-qbud]').boundingBox())!, t = (await page.locator('.qtot').boundingBox())!;
     expect(Math.abs(b.x - t.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(b.width - t.width)).toBeLessThanOrEqual(1);

@@ -10,7 +10,7 @@ import { esc } from './state';
 /** Adresse et nom de l'écran équivalent au téléphone. Ce qui ne s'y prépare pas (toiture, PDF…) mène à son onglet. */
 export function cible(hash: string): { h: string; n: string } {
   const h = morceaux(hash) ? hash : adresse(), s = morceaux(h) ?? ['plan'], p = lire(s, true);
-  if (p.v.k === 'pbig') return s[0] === 'planning' ? { h: '#planning', n: 'Tâches' } : { h: '#plan', n: 'Plan' };
+  if (p.v.k === 'pbig') return s[0] === 'planning' ? { h: '#planning', n: 'Calendrier' } : { h: '#plan', n: 'Plan' };
   return { h, n: p.visite ? 'Maison 3D' : ecran(p.v, p.mode) };
 }
 export function ouvrir(): void {

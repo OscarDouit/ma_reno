@@ -24,9 +24,8 @@ test('Ajouter une pièce : le focus n\'est pas repris pendant la saisie', async 
 
 test('Liste ouverte au clavier : un défilement en retard ne la ferme pas, un vrai défilement rend le focus à son bouton', async ({ page }) => {
   await exemple(page);
-  await vers(page, 'planning');
-  await page.locator('[data-task=t-ex7]').first().click();
-  const b = page.locator('label:has([data-f=lot]) button.sx');
+  await vers(page, 'chantier');
+  const b = page.locator('.t4t:has([data-task=t-ex7]) button.t4e');
   await b.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.pmenu .pmo:focus')).toHaveCount(1);

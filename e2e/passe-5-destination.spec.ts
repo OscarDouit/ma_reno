@@ -130,7 +130,7 @@ test.describe('NT9 : la dernière maison au lancement', () => {
 
   test("sur ordinateur, le lancement rouvre l'écran quitté", async ({ base, browser }) => {
     const ctx = await base.contexte(browser, 'proprietaire'), p = await ctx.newPage();
-    await p.goto(base.url); await vers(p, 'budget'); await expect(p.locator('#sc .kpis')).toBeVisible();
+    await p.goto(base.url); await vers(p, 'budget'); await expect(p.locator('#sc .t4bu')).toBeVisible();
     await p.goto('about:blank'); await p.close();
     const page = await ctx.newPage();
     await page.goto('/');

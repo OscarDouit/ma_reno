@@ -1,17 +1,14 @@
 // @ts-nocheck
 // Module généré depuis le prototype mono-fichier (voir docs/ARCHITECTURE.md).
-import { blocLiens, blocSuite } from './decalage';
 import { mode } from '../account/session';
 import { facBlock } from './facade';
 import { vRoofEd } from './roofui';
 import { prechargerDossier, vDossier, vPrint, vSite } from './dossier-vue';
-import { vBoard, vWfCfg, tickets, isDone, stepOf, steps, typeOf } from './wf';
+import { vBoard, vWfCfg, steps } from './wf';
 import { qtyBlock, vQty } from './qty';
-import { budgetBlocks, restNote, retained, taskBlocks } from './pay';
-import { chiffree, moe, roT, voit } from './droits';
-import { secret, vMontants } from './montants-artisan';
-import { agendaTache } from './planning-export';
-import { blocConfier } from './confier';
+import { restNote } from './pay';
+import { moe, voit } from './droits';
+import { vMontants } from './montants-artisan';
 import { base } from './forme';
 import { netDims, solDroit, shellOf, thick } from './thick';
 import { shellBelow } from './shell';
@@ -32,38 +29,36 @@ import { WT, wallSide } from './walls';
 import { structName } from './struct';
 import { drawPlan } from './plan';
 import { DC, NET, PL, vPMat, vPdev, vPlomb } from './plomb';
-import { PH_R, inState, phRow } from './phase';
+import { phRow } from './phase';
 export { pl };
-import { COND, DAY, DPE, LOTS, STL, TODAY, TYPES } from './ref';
+import { DPE, LOTS, STL, TODAY, TYPES } from './ref';
 import { G3, build3, init3, size3, vNet3 } from './scene3d';
 import { $, C, S, UNITS, end, esc, eur, fd, fmtN, isPoly, levels, lvlName, m2, meta, mm, pd, roomsOf, setUnit, tasks, toU, unit, ust } from './state';
-import { IC, toolsUI } from './tools';
+import { toolsUI } from './tools';
 import { toast, histUi } from './save';
 import { loaderHtml, navCur } from './loader';
 import { seen, stepsBlock } from './steps';
 import { afterPhoneSheet, duTelephone, phoneSheet, sortieComplete } from './phone';
-import { vBudgetWide, vPlanningWide, widePage, planTitle } from './wide';
+import { widePage } from './wide';
 import { projLine, vFirst } from './first';
-import { champTip, tip, vGloss } from './gloss';
+import { tip, vGloss } from './gloss';
 import { V } from './vars';
 import { vAnnot } from './guides';
 import { vMulti } from './select';
 import { vItem } from './items';
 import { isSup } from './suppose';
 import { drafts, mark, refocus } from './focus';
-import { depButton, depForm } from './depense';
 import { lateTxt } from './etat';
 import { liste } from './liste';
 import { pl } from './typo';
 import { guider } from './steps';
 import { section } from './adresse';
 import { placer } from './arrivee';
-import { lienTache } from './lien-tache';
 import { lienSortie } from '../account/sortie';
-import { piecesTache, tacheDOu, tachesDe, travauxPiece } from './relier';
-import { ecran } from './noms-ecrans';
-import { vChantierBureau, versChantier } from './chantier';
+import { tacheDOu, tachesDe, travauxPiece } from './relier';
+import { versChantier } from './chantier';
 import { choixVue, ongletDeVue } from './onglets';
+import { estTravaux, precharger, quitter, vTravaux } from './travaux';
 import { ligneEstimation } from './fourchette';
 
 export const roomsTxt=t=>(t.rooms||[]).length?(t.rooms.map(r=>C.rooms[r]?.n).filter(Boolean).join(', ')||'Pièce supprimée'):'Toute la maison';
@@ -222,69 +217,17 @@ export function vRoom3(r){const i=roomInfo(r.id),ts=tasks().filter(t=>(t.rooms||
  <h3>Travaux</h3>${liste(ts.map(t=>row(t)))||'<p class="note">Aucune tâche pour cette pièce.</p>'}
  ${S.phone?'':`<div class="row2"><button class="b p" data-new="${esc(r.id)}" aria-label="Ajouter une tâche dans cette pièce">Ajouter une tâche</button><button class="b" data-editplan="${esc(r.id)}">Modifier sur le plan</button></div>`}
  ${r.type!=='exterieur'&&!(S.walk&&S.walk.rid===r.id)?`<button class="b" style="margin-top:8px;width:100%" data-walk="${esc(r.id)}">Visiter cette pièce à hauteur d'yeux</button>`:''}`}
-export function vTask(id){const t=C.tasks[id];if(!t)return vHome();const f=S.v.from,
- lbl=ecran(f&&(f.k!=='room'||C.rooms[f.id])?f:{k:'home'}),aP=(t.rooms||[]).some(r=>C.rooms[r]);// le nom de l'écran où ramène le lien
- const byL=levels().map(l=>({l,rs:roomsOf(l.id)})).filter(x=>x.rs.length);
- return`${crumb(esc(lbl),esc(t.t||'Tâche'))}<p class="kick">${t.rep?'<em class="grep">À reprendre</em> ':''}${(LOTS[t.lot]||LOTS.autre).n}</p>
- <textarea class="tt" id="e-t" data-f="t" rows="1" aria-label="Intitulé de la tâche"${roT()?' disabled':''}>${esc(t.t)}</textarea>
- <div class="seg3">${['todo','doing','done'].map(s=>`<button class="${s}" data-st="${s}" aria-pressed="${t.st===s}"${roT()&&!S.art?' disabled':''}>${STL[s]}</button>`).join('')}</div>
- ${lienTache(t)}${restNote(t)}${piecesTache(t)}
- ${S.art?`<p class="note">Vous pouvez changer l'état de la tâche${voit(t)?' et noter un paiement fait':''}. Dates, durée, ${voit(t)?'budget, ':''}artisan et pièces sont fixés par le propriétaire.</p>`:moe()?'<p class="note">Vous modifiez la tâche, ses dates et ses liens. Budget, devis et paiements restent au propriétaire.</p>':''}
- <div class="fg">
-  <label>Début<input class="f" type="date" data-f="d" value="${esc(t.d)}"></label>
-  <label>Durée (semaines)<input class="f" type="number" data-f="w" min="1" max="104" value="${esc(t.w)}"></label>
-${voit(t)?`  <label>Budget prévu (€)<input class="f" type="number" data-f="b" min="0" step="any" value="${esc(t.b)}"${retained(t)?' disabled title="Fixé par le devis retenu"':''}></label>\n`:''}${(t.pay||[]).length||!voit(t)?'':`  <label>Déjà payé (€)<input class="f" type="number" data-f="s" min="0" step="any" value="${esc(t.s)}"></label>\n`}  ${champTip('lot',`<label>Corps de métier<select class="f" data-f="lot">${opt(LOTS,t.lot)}</select></label>`)}
-  <label>Artisan<input class="f" data-f="a" value="${esc(t.a)}"></label>
- </div>
- ${blocConfier(t)}
- ${blocSuite(t.id)}${blocLiens(t)}
- ${(t.pics||[]).length?`<h3 style="font-size:16px">Photos du chantier (${t.pics.length})</h3><div class="ppics">${t.pics.map(p=>`<button class="ppic" data-mphoto="${esc(p.id)}" aria-label="Ouvrir la photo"><img alt="" data-blob="${esc(p.id)}"></button>`).join('')}</div><p class="note">Prises depuis le téléphone.</p>`:''}
- ${voit(t)?taskBlocks(t):agendaTache(t)+secret()}
- ${roT()?(aP?'':'<p class="note">Cette tâche concerne toute la maison.</p>'):`<h3 style="font-size:16px">Pièces concernées</h3>
- ${byL.length?`<details class="add tpmod"${aP?'':' open'}><summary>Modifier les pièces</summary>${byL.map(({l,rs})=>`<p class="note" style="margin-top:10px;margin-bottom:6px">${esc(l.n)}</p><div class="rt">${rs.map(r=>`<button data-rt="${esc(r.id)}" aria-pressed="${(t.rooms||[]).includes(r.id)}" aria-label="${esc(r.n)}, ${esc(l.n)}">${esc(r.n)}</button>`).join('')}</div>`).join('')}</details>`:'<p class="note">Tracez des pièces sur le plan pour les rattacher.</p>'}`}
- <p class="note">Fin prévue le ${fd(end(t),{day:'numeric',month:'long',year:'numeric'})}. Chaque changement est enregistré tout de suite.</p>
- <button class="del" data-del="${esc(t.id)}"${moe()&&chiffree(t)?' disabled title="Seul le propriétaire peut supprimer une tâche chiffrée ou confiée"':''}>Supprimer cette tâche</button>`}
-const boardBtn=()=>{const T=tickets(),d=T.filter(isDone).length,b=T.filter(x=>x.blk).length,K=tasks(),kd=K.filter(x=>x.st==='done').length,kc=K.filter(x=>x.st==='doing').length;
- return`${K.length?`<div class="big" role="group" aria-label="Avancement des tâches"><span>Avancement des travaux</span><b>${kd} tâche${kd>1?'s':''} terminée${kd>1?'s':''} sur ${K.length}</b><div class="prog two" aria-hidden="true"><i style="width:${kd/K.length*100}%"></i><i class="c" style="width:${kc/K.length*100}%"></i></div><small class="progl"><span><i class="d"></i>${kd} terminée${kd>1?'s':''}</span><span><i class="c"></i>${kc} en cours</span><span><i class="t"></i>${K.length-kd-kc} à venir</span></small></div>`:''}
- <button class="lnkrow" data-goboard><span><b>Suivi des poses</b><small>portes, fenêtres, murs, poutres${b?` · <em class="bad">${b} bloqué${b>1?'s':''}</em>`:''}</small></span><b>${!T.length?'—':d||T.some(x=>stepOf(x).id!==steps(typeOf(x))[0].id)?`${d} / ${T.length} posés`:`${T.length} à suivre`}</b><i aria-hidden="true">›</i></button>`};
-export function vPlanning(){const T=tasks().sort((x,y)=>pd(x.d)-pd(y.d));
- if(!T.length)return`<p class="kick">Calendrier</p><h2>Aucune tâche pour l'instant</h2><p class="lead">Ajoutez les travaux prévus : ils se placent sur la frise et dans les pièces.</p><button class="b p w" data-new>Nouvelle tâche</button>${boardBtn()}`;
- const[a,b]=span(),pc=t=>(t-a)/(b-a)*100,last=Math.max(...T.map(end)),wk=Math.max(0,Math.ceil((last-TODAY)/(7*DAY)));
- let o=`<p class="kick">Du ${fd(Math.min(...T.map(t=>pd(t.d))),{day:'numeric',month:'long'})} au ${fd(last,{day:'numeric',month:'long',year:'numeric'})}</p><h2>${planTitle(T)}</h2>
- <p class="lead">Faites glisser la frise sous la maison pour la voir à une date donnée.</p>${boardBtn()}`;let m='';
- for(const t of T){const k=fd(pd(t.d),{month:'long',year:'numeric'});if(k!==m){m=k;o+=`<h3>${k[0].toUpperCase()+k.slice(1)}</h3>`}
-  o+=row(t,`<div class="trk" aria-hidden="true"><i style="--c:${(LOTS[t.lot]||LOTS.autre).c};left:${pc(pd(t.d))}%;width:${Math.max(1.5,pc(end(t))-pc(pd(t.d)))}%"></i><em style="left:${pc(TODAY)}%"></em></div>`)}
- return o+'<button class="b p w" data-new>Nouvelle tâche</button>'}
-export function vBudget(){const M=meta(),{tb,ts}=totals(),mg=Math.round(tb*(+M.marge||0)/100),left=(+M.env||0)-tb-mg,base=Math.max(+M.env||0,tb+mg,1),w=v=>Math.max(0,v/base*100);
- const lots=Object.keys(LOTS).map(k=>{const t=tasks().filter(x=>(x.lot||'autre')===k);return{k,b:t.reduce((a,x)=>a+(+x.b||0),0),s:t.reduce((a,x)=>a+(+x.s||0),0)}}).filter(l=>l.b).sort((x,y)=>y.b-x.b),mx=Math.max(1,...lots.map(l=>l.b));
- const groups={};(M.devis||[]).forEach((d,i)=>{(groups[d.g]=groups[d.g]||[]).push({...d,i})});
- return`<p class="kick">Budget</p><h2>${!+M.env?'Fixez votre enveloppe':left>=0?`${eur(left)} encore libres`:`${eur(-left)} de dépassement`}</h2>
- <p class="lead">${eur(ts)} déjà payés, ${eur(tb-ts)} restent à payer, et ${eur(mg)} gardés pour les imprévus.</p>
- ${Object.keys(C.rooms).length?'<button class="b w" data-goqty>Estimer d\'après les quantités du plan</button>':''}
- <div class="stack"><i style="width:${w(ts)}%;background:var(--ink)"></i><i style="width:${w(tb-ts)}%;background:color-mix(in srgb,var(--ink) 30%,transparent)"></i><i style="width:${w(mg)}%;background:repeating-linear-gradient(-45deg,var(--tape) 0 6px,#ffe9a0 6px 12px)"></i></div>
- <div class="leg"><span style="--c:var(--ink)">Payé</span><span style="--c:color-mix(in srgb,var(--ink) 30%,transparent)">Reste à payer</span><span style="--c:var(--tape)">Imprévus</span><span style="--c:var(--rule)">Libre</span></div>
- <div class="fg"><label>Enveloppe totale (€)<input class="f" type="number" step="any" min="0" data-mf="env" value="${esc(M.env)}"></label><label>Imprévus (%)<input class="f" type="number" min="0" max="50" data-mf="marge" value="${esc(M.marge)}"></label></div>
- ${lots.length?`<h3>Par corps de métier</h3>${lots.map(l=>`<div class="lr" style="--c:${LOTS[l.k].c}"><span>${LOTS[l.k].n}</span><span class="v">${eur(l.b)} <small>· ${eur(l.s)} payés</small></span><div class="bar" style="width:${l.b/mx*100}%"><i style="width:${l.b?Math.min(100,l.s/l.b*100):0}%"></i></div></div>`).join('')}`:''}
- ${depForm()||depButton('b p w')}
- ${budgetBlocks()}
- <h3>Aides attendues</h3>${(M.aides||[]).map(a=>`<div class="lr"><span>${esc(a.n)}<br><small>${esc(a.s)}</small></span><span class="v">${eur(a.m)}</span></div>`).join('')||'<p class="note">Aucune aide saisie.</p>'}
- <details class="add"><summary>Ajouter une aide</summary><div class="fg"><label class="full">Nom<input class="f" id="ai-n" placeholder="MaPrimeRénov'"></label><label>Montant (€)<input class="f" id="ai-m" type="number" min="0" step="any"></label><label>Où en est-elle<input class="f" id="ai-s" placeholder="À demander"></label></div><button class="b s" data-aiadd style="margin-top:10px">Ajouter</button></details>
- <p class="note">Montants d'aides indicatifs : vos droits dépendent de vos revenus et des travaux, à vérifier sur france-renov.gouv.fr.</p>`}
-
 function drawSheet(){
  const sc=$('#sc');colonne();if(!S.ready){sc.innerHTML='<div class="skel" aria-hidden="true"><i style="width:30%"></i><i class="skt" style="width:70%"></i><i style="width:85%"></i><i style="width:60%"></i><i class="skb"></i><i class="skb"></i></div>';return}
- prechargerDossier();
+ prechargerDossier();precharger();if(!estTravaux())quitter();
  const v=S.v;let h;const WP=widePage(v);$('#app').classList.toggle('dos',v.k==='dossier'||WP);$('#app').classList.toggle('wide',WP);
  {const ph=phoneSheet(v);if(ph!=null){sc.innerHTML=banner()+ph;$('#bname').textContent=meta().name||'Ma maison';afterPhoneSheet();return}}
- if(!levels().length&&v.k!=='planning'&&v.k!=='budget'&&v.k!=='chantier'&&v.k!=='task')h=vStart();
- else if(v.k==='chantier')h=vChantierBureau();
+ if(estTravaux(v))h=vTravaux(v);
+ else if(!levels().length)h=vStart();
  else if(v.k==='first')h=back('Retour')+vFirst();
- else if(v.k==='task')h=vTask(v.id);
- else if(v.k==='planning')h=WP?vPlanningWide(boardBtn):vPlanning();
  else if(v.k==='board')h=crumb('Calendrier','Suivi des poses')+vBoard();
  else if(v.k==='wfcfg')h=(v.from&&v.from.k==='board'?crumb('Suivi des poses','Étapes du suivi'):back('Retour'))+vWfCfg();
- else if(S.art&&(v.k==='budget'||v.k==='qty'))h=vMontants(WP);
- else if(v.k==='budget')h=WP?vBudgetWide():vBudget();
+ else if(S.art&&v.k==='qty')h=vMontants(WP);
  else if(v.k==='qty')h=crumb('Budget','Quantités et estimation')+vQty();
  else if(v.k==='fiche')h=vFiche();
  else if(v.k==='gloss')h=back('Retour')+vGloss();
@@ -304,7 +247,7 @@ function drawSheet(){
  else if((S.mode==='plan'||v.k==='dev'||v.k==='circ')&&S.layer==='elec'){h=v.k==='dev'&&C.elec[v.id]?vDev(C.elec[v.id]):v.k==='circ'&&C.circuits[v.id]?vCirc(C.circuits[v.id]):v.k==='tab'?vTab():v.k==='mat'?vMat():(v.k==='room'||v.k==='home'||v.k==='dev'||v.k==='circ')?vElec():null;if(!h)h=vElec()}
  else if(v.k==='room'&&C.rooms[v.id])h=S.mode==='plan'?vRoomPlan(C.rooms[v.id]):vRoom3(C.rooms[v.id]);
  else h=S.mode==='plan'?vPlanHome():vHome();
- sc.innerHTML=sortieComplete()+banner()+(!S.phone&&(WP||v.k==='dossier')&&ongletDeVue(section(v))==='travaux'?`<div class="sousw">${choixVue('travaux',section(v))}</div>`:'')+h;
+ sc.innerHTML=sortieComplete()+banner()+(!S.phone&&WP&&!estTravaux(v)&&ongletDeVue(section(v))==='travaux'?`<div class="sousw">${choixVue('travaux',section(v))}</div>`:'')+h;
  if(S.ro)for(const e of sc.querySelectorAll(RO_OFF))if(!(moe()&&e.matches(MOE_OK)))e.disabled=true;
  guider(sc);
  // onglet allumé : la section d'où l'on vient reste active pour ses vues filles (tâche, suivi, paiements…)
@@ -380,7 +323,6 @@ export function emptyUI(){const e=$('#empty');
 /** b3 : true = recadrer la vue 3D, 'skip' = ne pas reconstruire la 3D (l'appelant s'en charge). */
 export function renderAll(b3?){
  placer();colonne();
- if(V.freshT&&!(S.v.k==='task'&&S.v.id===V.freshT.id)){const f=V.freshT,t=C.tasks[f.id];V.freshT=null;if(t&&JSON.stringify(t)===f.snap){import('./save').then(m=>m.commit('Tâche vide retirée',()=>m.del('tasks',f.id))).catch(()=>{})}}
  histUi();if(S.mode==='3d'&&Object.keys(C.rooms).length)seen('d3');
  if(S.ready&&levels().length&&!C.levels[S.lvl]){const L=levels();S.lvl=(L.find(l=>l.ground)||L[0]).id}
  if(S.sel&&!C.rooms[S.sel]){S.sel=null;if(S.v.k==='room')S.v={k:'home'}}

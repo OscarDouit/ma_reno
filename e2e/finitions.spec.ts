@@ -1,5 +1,5 @@
 import { test, expect, devices } from '@playwright/test';
-import { erreurs, exemple, vers } from './outils';
+import { erreurs, exemple, tel, vers, etapeDossier } from './outils';
 
 // Vagues D et E de la 3e passe : retards visibles tâche par tâche, maison du téléphone gardée, dossier honnête.
 
@@ -8,7 +8,7 @@ test('téléphone : chaque tâche en retard le dit sur sa ligne', async ({ brows
   const page = await ctx.newPage();
   const errs = erreurs(page);
   await exemple(page);
-  await expect(page.locator('.pst.late').first()).toContainText(/En retard de \d+ jours?/);
+  await expect(page.locator('.ptb small.mal').first()).toContainText(/En retard de \d+ jours?/);
   expect(errs).toEqual([]);
   await ctx.close();
 });
@@ -19,10 +19,10 @@ test('téléphone : une maison commencée sans rien saisir est encore là après
   const errs = erreurs(page);
   await page.goto('/?appareil=telephone');
   await page.locator('[data-begin]').first().click();
-  await expect(page.locator('#ptabs [data-ptab=chantier]')).toBeVisible();
+  await expect(page.locator('#ptabs [data-ptab=travaux]')).toBeVisible();
   await page.waitForTimeout(2500);
   await page.reload();
-  await expect(page.locator('#ptabs [data-ptab=chantier]')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('#ptabs [data-ptab=travaux]')).toBeVisible({ timeout: 15000 });
   await expect(page.getByText('Créez votre première maison')).toHaveCount(0);
   expect(errs).toEqual([]);
   await ctx.close();
@@ -32,17 +32,12 @@ test('dossier : les réponses non données sont marquées « supposé, à confir
   const errs = erreurs(page);
   await exemple(page);
   await vers(page, 'dossier');
-  await expect(page.locator('.dpq')).toBeVisible();
-  const sup = page.locator('.dpq .dpg', { hasText: 'Supposé' });
-  const n = await sup.count();
-  // une fois une réponse choisie, la mention disparaît de cette question
-  if (n) {
-    const row = page.locator('.dpqr').filter({ has: page.locator('.dpg', { hasText: 'Supposé' }) }).first();
-    // confirmer la réponse supposée : la rouvrir et la choisir telle quelle
-    await row.locator('button').first().click();
-    await row.locator('[role=option][aria-selected=true]').click();
-    await expect(sup).toHaveCount(n - 1);
-  }
+  await etapeDossier(page, 'rep'); await page.locator('[data-dpo=q] > summary').click();
+  const sup = page.locator('.dpg', { hasText: 'Supposé' });
+  const n = await sup.count(); expect(n).toBeGreaterThan(0);
+  // une fois la réponse supposée confirmée, la mention disparaît de cette question
+  await page.locator('.dpqr').filter({ has: page.locator('.dpg', { hasText: 'Supposé' }) }).first().locator('[data-dpq][aria-pressed=true]').click();
+  await expect(sup).toHaveCount(n - 1);
   expect(errs).toEqual([]);
 });
 
@@ -51,8 +46,12 @@ test('téléphone : la légende de la 3D laisse voir la maison, un toucher affic
   const page = await ctx.newPage();
   const errs = erreurs(page);
   await exemple(page);
-  await page.click('#ptabs [data-ptab=plus]');
-  await page.click('[data-go=maison]:visible');
+  await tel.onglet(page, 'maison');
+  await page.click('[data-pmvue="3d"]');
+  // la légende ne sert qu'aux couleurs des travaux : la maison s'ouvre sans elle
+  await expect(page.locator('#three canvas')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.tz-bot .lgb')).toBeHidden();
+  await page.click('[data-pmo=vue]'); await page.click('.pmli [data-pmvue=trav]');
   const leg = page.locator('.tz-bot .lgb');
   await expect(leg).toBeVisible();
   // repliée : pictos et nombres sur une ligne, à moitié de la largeur au plus

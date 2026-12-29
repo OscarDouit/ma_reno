@@ -1,7 +1,7 @@
 import { test, expect, devices, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { erreurs, exemple, partie } from './outils';
+import { erreurs, etapeDossier, exemple, partie } from './outils';
 
 // Mesures d'efficacité (audit, rôle « mesureur ») : combien coûte chaque tâche clé, en gestes, en écrans et en temps.
 // Le test ne juge pas les chiffres : il vérifie que la tâche aboutit, puis écrit les mesures en JSON,
@@ -215,10 +215,11 @@ async function poser(a: Acteur, pts: number[][], outil: () => Promise<void>) {
 const dans = (jours: number) => new Date(Date.now() + jours * 864e5).toISOString().slice(0, 10);
 const TACHES = [['Refaire le tableau', 'elec', dans(14), '3', '4200'], ['Salle de bain', 'plomb', dans(35), '2', '3250'], ['Isoler les murs', 'iso', dans(49), '3', '5800'], ['Parquet du séjour', 'sol', dans(70), '1', '1900'], ['Peinture', 'peint', dans(77), '2', '1450']];
 async function fiche(a: Acteur, [t, lot, d, w, b]: string[]) {
-  await expect(a.page.locator('#e-t')).toBeFocused();
+  await expect(a.page.locator('#t4-t')).toBeFocused();
   await a.taper(t);
-  // Souris pour tous, habitué compris : la fiche se redessine après chaque champ et Tab repart du haut de la page (passe 4, E1).
-  await a.calendrier('[data-f=d]', d); await a.champ('[data-f=w]', w); await a.champ('[data-f=b]', b); await a.liste('[data-f=lot]', lot);
+  // le métier se devine d'après le nom (refonte, étape 4)
+  await expect(a.page.locator(`[data-t4blot=${lot}]`)).toHaveAttribute('aria-pressed', 'true');
+  await a.calendrier('#t4-d', d); await a.champ('#t4-w', w); await a.champ('#t4-b', b); await a.cliquer('.t4ok');
 }
 
 for (const profil of ['débutant', 'habitué'] as Profil[]) {
@@ -261,7 +262,7 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
     }
     if (!(await page.locator('.sous [data-go=planning][aria-pressed=true]').count())) await a.vers('planning');
     // la ligne « Ajouter une tâche » de la frise (passe 4, Q39) : lot deviné, début à la suite de la tâche précédente
-    await a.cliquer('#qa-t');
+    await a.cliquer('[data-rub=vite] summary'); await a.cliquer('#qa-t');
     for (const [i, [t, lot, d, w, b]] of reste.entries()) {
       await expect(page.locator('#qa-t')).toBeFocused();
       if (await page.locator('#qa-d').inputValue() !== d) { await a.date('#qa-d', d); await a.cliquer('#qa-t'); }
@@ -304,8 +305,8 @@ test('téléphone, débutant : maison, 10 ouvertures et 5 tâches par la version
   await page.goto('/'); await page.locator('[data-begin]').waitFor();
   await a.debut();
   a.decider(); await a.cliquer('[data-begin]'); await capture(page, 't1-tel-arrivee');
-  a.decider(); await a.cliquer('#ptabs [data-ptab=plus]');
-  a.decider(); await a.cliquer('[data-pfull]');
+  a.decider(); await a.cliquer('#haide');
+  a.decider(); await a.cliquer('[data-bv=complet]');
   // la maison commencée sur le téléphone n'est plus là : « Mes maisons » propose d'en créer une
   await page.locator('.how, .hnew [data-new]').first().waitFor();
   if (await page.locator('.hnew [data-new]').isVisible()) {
@@ -327,7 +328,7 @@ test('téléphone, débutant : maison, 10 ouvertures et 5 tâches par la version
   await capture(page, 't2-tel');
 
   await a.debut(); await a.vers('planning');
-  for (const [i, t] of TACHES.entries()) { if (i) await a.cliquer('.crumb button, #sc [data-back]'); await a.cliquer('#sc [data-new]'); await fiche(a, t); }
+  for (const t of TACHES) { await a.cliquer('#sc [data-new]'); await fiche(a, t); }
   await a.vers('planning');
   await expect(page.locator('#sc [data-task]')).toHaveCount(5);
   a.fin({ tache: 3, nom: 'Créer 5 tâches avec budget et dates', appareil: 'téléphone', variante: 'version complète' });
@@ -341,14 +342,14 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
     await exemple(page);
     await a.debut();
     // le débutant range sa dépense et la décrit ; l'habitué garde le chantier en cours, proposé d'office
-    a.decider(); await a.cliquer('[data-pgo=pexp]'); await a.champ('[data-pexpform] [name=m]', '48,90');
+    a.decider(); await a.cliquer('#pajout'); await a.cliquer('.pajouts [data-pgo=pexp]'); await a.champ('[data-pexpform] [name=m]', '48,90');
     if (!expert) { a.decider(); await a.cliquer(page.locator('[data-pexpform] .rqps:not([hidden]) [data-pexpt]').nth(1)); await a.champ('[data-pexpform] [name=n]', 'Raccords'); await capture(page, 't4-depense'); }
     await a.cliquer('[data-pexpform] [type=submit]'); await expect(page.locator('#toast')).toContainText('48,90');
     a.fin({ tache: 4, nom: 'Noter une dépense, solder un paiement', appareil: 'téléphone', variante: 'dépense' });
 
-    await page.click('#ptabs [data-ptab=chantier]'); await a.debut();
-    const L = page.locator('.pdeps.late > div');
-    a.decider(); await a.cliquer(expert ? '#ptabs [data-ptab=depenses]' : '.plate'); await L.first().waitFor(); const n = await L.count();
+    await page.click('#ptabs [data-ptab=travaux]'); await a.debut();
+    const L = page.locator('.pcarte .ptr:has([data-ppaid]):has(small.mal)');
+    a.decider(); await a.cliquer('#ptabs [data-ptab=budget]'); await L.first().waitFor(); const n = await L.count();
     await capture(page, 't4-retards');
     a.decider(); await a.cliquer(L.first().locator('[data-ppaid]')); await expect(L).toHaveCount(n - 1);
     a.fin({ tache: 4, nom: 'Noter une dépense, solder un paiement', appareil: 'téléphone', variante: 'paiement' });
@@ -359,7 +360,7 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
     const { ctx, page, errs } = await ouvrir(browser, ORDI), a = new Acteur(page, profil);
     await exemple(page); await a.debut();
     a.decider(); await a.vers('planning'); a.decider(); await a.cliquer(page.locator('.gtr:has(.doing)'));
-    await a.cliquer('[data-tpaynew]'); const l = page.locator('.pay:not(.ok) [data-tpf$="|m"]').last(); await l.waitFor();
+    await a.cliquer('[data-rub=gp] summary'); await a.cliquer('[data-tpaynew]'); const l = page.locator('.pays details[open] [data-tpf$="|m"]').last(); await l.waitFor();
     // nouvelle ligne : montant, puis « payé »
     const id = (await l.getAttribute('data-tpf'))!.split('|')[0];
     if (profil === 'débutant') await a.champ(`[data-tpf="${id}|n"]`, 'Raccords');
@@ -371,7 +372,7 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
     a.fin({ tache: 4, nom: 'Noter une dépense, solder un paiement', appareil: 'ordinateur', variante: 'dépense' });
     await capture(page, `t4-ordi-${profil === 'débutant' ? 'debutant' : 'habitue'}`);
     await a.debut(); a.decider(); await a.vers('budget');
-    const R = page.locator('.pay.late [data-tpaytog]'), n = await R.count(); a.decider(); await a.cliquer(R.first());
+    const R = page.locator('.t4g:has(h3 .tard) .t4y [data-tpaytog][aria-pressed=false]'), n = await R.count(); a.decider(); await a.cliquer(R.first());
     await expect.poll(() => R.count()).toBeLessThan(n);
     a.fin({ tache: 4, nom: 'Noter une dépense, solder un paiement', appareil: 'ordinateur', variante: 'paiement' });
     expect(errs).toEqual([]); await ctx.close();
@@ -384,15 +385,16 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
     await page.click('[data-begin]'); await page.locator('[data-dimafter]').click();
     await page.fill('#dimpop [name=w]', '400'); await page.fill('#dimpop [name=d]', '350'); await page.press('#dimpop [name=d]', 'Enter');
     await page.click('[data-rq=sejour]'); await page.waitForTimeout(1200);
-    await page.evaluate(() => localStorage.removeItem('mareno.full')); await page.goto('/?m=local'); await page.locator('#ptabs [data-ptab=chantier]').waitFor();
+    await page.evaluate(() => localStorage.removeItem('mareno.full')); await page.goto('/?m=local'); await page.locator('#ptabs [data-ptab=travaux]').waitFor();
     await a.debut();
-    a.decider(); await a.cliquer(expert ? '#ptabs [data-ptab=plan]' : '[data-pact=mesure]');
-    await page.waitForTimeout(300); const r = (await cadres(page))[0]; a.decider(); await a.point(r.x + r.w / 2, r.y + r.h / 2);
-    a.decider(); await a.cliquer('[data-pmeas=w]'); await a.cliquer('[data-pmform] [name=v]');
+    a.decider();
+    if (expert) { await a.cliquer('#ptabs [data-ptab=maison]'); await page.waitForTimeout(300); const r = (await cadres(page))[0]; a.decider(); await a.point(r.x + r.w / 2, r.y + r.h / 2); }
+    else { await a.cliquer('#pajout'); await a.cliquer('.pajouts [data-pgo=pmes]'); a.decider(); await a.cliquer('.pfeu [data-ppiece]'); }
+    a.decider(); await a.cliquer('[data-pmform] [name=w]');
     // le débutant tape ce qu'il lit sur le mètre et dans la fiche : des mètres
     await a.taper(expert ? '390' : '3,90'); await a.cliquer('[data-pmform] [type=submit]');
     if (!expert) { a.decider(); await expect(page.locator('[data-pmfix]')).toBeVisible(); await capture(page, 't5-metres'); await a.cliquer('[data-pmfix]'); }
-    await expect(page.locator('.pcard')).toContainText('à revoir sur grand écran'); await capture(page, `t5-notee-${expert ? 'habitue' : 'debutant'}`);
+    await expect(page.locator('.pcard')).toContainText('À vérifier sur ordinateur'); await capture(page, `t5-notee-${expert ? 'habitue' : 'debutant'}`);
     await page.waitForTimeout(800);
     const o = await ctx.newPage(); await o.setViewportSize({ width: 1440, height: 900 }); const e2 = erreurs(o);
     await o.goto('/?m=local&appareil=complet'); await o.locator('header nav [data-onglet=maison]').waitFor(); await o.locator('#plan g[data-room]').waitFor();
@@ -438,22 +440,24 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
       a.n.defilements++; await a.glisser(b.x + b.width / 2, b.y + b.height * 0.85, b.x + b.width / 2, b.y + b.height * 0.6);
       await expect(page.locator(`.pvc:has([data-pvmap=${k}]) .dps`)).toHaveText('Prête');
     };
+    /** Une étape à la fois : son titre, puis son outil. */
+    const etape = async (k: string) => { await etapeDossier(page, k); a.n.clics += 2; };
     await a.debut(); a.decider(); await a.vers('dossier');
-    if (!expert) { await a.cliquer('.dpwhy summary'); await capture(page, 't6-arrivee'); }
+    if (!expert) { await a.cliquer('[data-dpo=why] summary'); await capture(page, 't6-arrivee'); }
     // terrain
-    a.decider(); await a.cliquer('[data-gosite]'); await a.champ('#s-q', '12 rue des lilas exempleville'); await a.touche('Enter');
+    a.decider(); await etape('plan'); await a.cliquer('[data-gosite]'); await a.champ('#s-q', '12 rue des lilas exempleville'); await a.touche('Enter');
     a.decider(); await a.cliquer('[data-spick]'); await expect(page.locator('[data-sclear]')).toBeVisible();
     await capture(page, `t6-terrain-${expert ? 'habitue' : 'debutant'}`);
     await a.vers('dossier');
     // les deux photos demandées, puis le calage de la maquette
-    await photo('dpc7'); await photo('dpc8');
+    await etape('photo'); await photo('dpc7'); await photo('dpc8');
     a.decider(); await a.cliquer('[data-insok]');
-    let t0 = Date.now(); const [plans] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), a.cliquer('[data-dpdf]').then(() => { t0 = Date.now(); })]); a.pdf = Date.now() - t0;
+    await etape('plan'); let t0 = Date.now(); const [plans] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), a.cliquer('[data-dpdf]').then(() => { t0 = Date.now(); })]); a.pdf = Date.now() - t0;
     expect(plans.suggestedFilename()).toMatch(/\.pdf$/);
     a.fin({ tache: 6, nom: 'Dossier de mairie jusqu\'au PDF', appareil: 'ordinateur', variante: 'plans' });
     await capture(page, `t6-plans-${expert ? 'habitue' : 'debutant'}`);
     // le cerfa, avec l'identité et la situation du terrain
-    await a.debut();
+    await a.debut(); await etape('form');
     for (const [k, v] of [['nom', 'Exemple'], ['prenom', 'Camille']]) await a.champ(`[data-dpd=${k}]`, v);
     await a.date('[data-dpd=naiss]', '1985-04-12');
     for (const [k, v] of [['ncom', 'Rennes'], ['ndep', '35'], ['email', 'camille@exemple.fr']]) await a.champ(`[data-dpd=${k}]`, v);

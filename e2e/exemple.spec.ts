@@ -1,8 +1,7 @@
 import { test, expect, devices } from '@playwright/test';
-import { contraste, erreurs, exemple, vers } from './outils';
+import { contraste, erreurs, exemple, tel, vers } from './outils';
 
 const VUES = ['chantier', 'maison', 'plan', 'planning', 'budget', 'dossier'];
-const ONGLETS = ['chantier', 'plan', 'taches', 'depenses', 'plus'];
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`exemple sur ordinateur (${scheme}) : aucune erreur, contraste suffisant`, async ({ browser }) => {
@@ -23,11 +22,14 @@ for (const scheme of ['light', 'dark'] as const) {
     const page = await ctx.newPage();
     const errs = erreurs(page);
     await exemple(page);
-    for (const t of ONGLETS) {
-      await page.click(`#ptabs [data-ptab=${t}]`);
-      await page.waitForTimeout(1000);
-      expect(await page.evaluate(contraste), `contraste, onglet ${t}`).toEqual([]);
-    }
+    const lire = async (ou: string) => { await page.waitForTimeout(600); expect(await page.evaluate(contraste), `contraste, ${ou}`).toEqual([]); };
+    for (const t of ['maison', 'budget'] as const) { await tel.onglet(page, t); await lire(t); }
+    for (const v of ['chantier', 'artisans', 'planning', 'dossier'] as const) { await tel.travaux(page, v); await lire(v); }
+    // les fiches
+    await tel.travaux(page, 'artisans'); await page.locator('.pav [data-pgo=artisan]').first().click(); await lire('artisan');
+    await tel.travaux(page); await page.locator('.ptb').first().click(); await lire('tâche');
+    await tel.fermer(page); await page.locator('#pajout').click(); await lire('bouton +'); await tel.fermer(page);
+    for (const n of ['Une tâche', 'Un devis', 'Une dépense', 'Une mesure', 'Un point à reprendre']) { await tel.ajouter(page, n); await lire(n); await tel.fermer(page); }
     expect(errs).toEqual([]);
     await ctx.close();
   });
@@ -54,7 +56,7 @@ test('planning : titre, mois et légende', async ({ page }) => {
   const errs = erreurs(page);
   await exemple(page);
   await vers(page, 'planning');
-  await expect(page.locator('.progl').first()).toContainText('terminée');
+  await expect(page.locator('.t4s')).toContainText('terminée');
   const mois = await page.locator('.gth .gtk i').allInnerTexts();
   for (const m of mois) expect(m[0], `mois « ${m} »`).toBe(m[0].toUpperCase());
   expect(errs).toEqual([]);
@@ -80,8 +82,7 @@ test('téléphone : une dépense garde ses centimes', async ({ browser }) => {
   const page = await ctx.newPage();
   const errs = erreurs(page);
   await exemple(page);
-  await page.click('#ptabs [data-ptab=depenses]');
-  await page.click('[data-pgo=pexp]');
+  await tel.ajouter(page, 'Une dépense');
   await page.fill('[data-pexpform] [name=m]', '48,90');
   await page.locator('[data-pexpform] .rqp').first().click();
   await page.click('[data-pexpform] [type=submit]');

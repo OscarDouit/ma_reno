@@ -245,7 +245,7 @@ function choisi() {
 function contenu() {
   if (S.mode !== 'plan' || S.phone || S.walk || !S.ready || !levels().length || NET() || S.roofEd || $('#app').classList.contains('dos')) return null;
   const v = cleVue(); if (pris.t !== S.tool) pris = { t: S.tool, v };
-  if (v || S.tool !== 'select') niveau = false;
+  if (v || S.tool !== 'select' || S.v.k !== 'home') niveau = false; // une autre fiche s'ouvre : elle prend la place
   // l'élément qu'on vient de poser se règle tout de suite ; l'outil repris repasse devant
   const m = V.wc || V.sc || V.mt || V.ct || pris.v === v || S.tool === 'draw' && S.v.k === 'room' ? outil() : null;
   if (m) return m;

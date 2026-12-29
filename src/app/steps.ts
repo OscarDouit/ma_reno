@@ -56,6 +56,6 @@ document.addEventListener('click', async (e) => {
   // l'outil n'existe que sur le plan, hors toiture et hors réseaux
   const [nav, { setLayer }, { exitRoof }] = await Promise.all([import('./nav'), import('./calque'), import('./roofui')]);
   exitRoof(); setLayer('archi'); nav.go('plan');
-  if (b.dataset.gpas === 'ap') { document.querySelector('#deux [data-phase=projet]')?.click(); return; }
+  if (b.dataset.gpas === 'ap') { document.querySelector('[data-phase=projet]')?.click(); return; }
   document.querySelector(`#tools [data-tool="${b.dataset.gpas}"]`)?.click();
 });

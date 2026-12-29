@@ -1,0 +1,139 @@
+/* Téléphone (refonte de l'interface, étape 5) : trois onglets et un bouton +, fiches qui montent du bas, commandes posées
+   sur le plan. Chargé par tel.ts, donc seulement sur téléphone, après toutes les autres feuilles. */
+body.phone{--cdr:light-dark(#efede7,#23262e)}
+body.phone .mal{color:var(--bad)!important}body.phone .bon{color:var(--ok)!important}body.phone small.enc{color:var(--ink)}
+
+/* ---- pages : Travaux et Budget ---- */
+body.phone h2.pt{margin:0;font-size:28px;line-height:1.1;font-weight:800;font-variation-settings:'wdth' 114}
+body.phone .psous{margin:6px 0 16px;font-size:15px;line-height:1.4;color:var(--mute)}body.phone .psous.pap{margin:12px 4px 0}
+body.phone :is(#sc,.pbase)>h3{margin:22px 2px 8px;font-size:17px;font-weight:700;line-height:1.3}
+body.phone h3.pdt{display:flex;justify-content:space-between;gap:12px}
+body.phone[data-ptab=page] .lead{margin:16px 0 0;font-size:16px}
+body.phone[data-ptab=page] .banner{background:var(--paper)}
+/* choix de l'écran */
+.pvues{display:flex;justify-content:space-between;padding:4px;border:1px solid var(--rule);border-radius:14px;background:var(--paper)}
+.pvues button{display:grid;justify-items:center;align-content:center;gap:4px;flex:1 1 auto;min-height:62px;padding:0 4px;border:0;border-radius:10px;background:none;color:var(--mute);font-size:14px;font-weight:650}
+.pvues button>span{display:grid;place-items:center;width:38px;height:27px;border-radius:8px;background:var(--gris);color:var(--ink)}
+:is(.pvues,.pmseg,.pmli) button[aria-pressed=true]{background:var(--choix);color:var(--ink);box-shadow:inset 0 0 0 2px var(--acc)}
+/* listes */
+.pcarte{border:1px solid var(--rule);border-radius:16px;background:var(--paper);overflow:hidden}
+.pav{margin-top:16px}
+.pcarte>*+*{border-top:1px solid var(--cdr)}
+body.phone .ptr{display:flex;align-items:center;gap:0;margin:0;padding:0;border-width:0;border-radius:0;background:none}
+body.phone .pcarte>.ptr+.ptr{border-top-width:1px;border-color:var(--cdr)}
+body.phone .pchk{flex:none;display:grid;place-items:center;width:54px;height:64px;border:0;border-radius:12px;background:none}
+body.phone .pchk::after{content:none}
+.pchk i{display:grid;place-items:center;width:26px;height:26px;border:2px solid var(--field);border-radius:8px;background:var(--paper);color:var(--paper)}
+.pchk[aria-pressed=true] i{border-color:var(--ok);background:var(--ok)}
+body.phone .pchk:disabled i{border-style:dashed;background:var(--soft)}body.phone .pchk[aria-pressed=true]:disabled i{border-style:solid;background:var(--ok)}
+body.phone .ptb,.pli2{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;flex:1;min-width:0;min-height:64px;padding:10px 14px 10px 0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;line-height:1.3}
+.pli2{width:100%;padding-left:14px}
+:is(.ptb,.pli2)>span{min-width:0;overflow-wrap:anywhere}.pli2>span{flex:1}
+body.phone :is(.ptb,.pli2) b{display:block;font-size:16px;font-weight:650}
+body.phone :is(.ptb,.pli2) small{display:block;margin-top:2px;font-size:14.5px;color:var(--mute)}body.phone .pli2 small b{display:inline;font-size:inherit}
+:is(.ptb,.pli2) strong{flex:none;font-weight:750;white-space:nowrap}
+.pli2>span.pdroite{flex:none;max-width:46%;text-align:right}
+.pli2.pcal em{flex:none;width:28px;font-style:normal;font-size:20px;font-weight:750;text-align:center}
+.pbar{flex:none;width:6px;height:30px;border-radius:3px;background:var(--barre)}.pbar.mal{background:var(--bad)}.pbar.ok{background:var(--ok)}
+.pvoir{display:block;width:100%;min-height:48px;margin-top:14px;padding:0 8px;border:0;background:none;color:var(--ink);font-weight:650;text-decoration:underline;text-underline-offset:3px}
+.pfeu .pvoir,.pcard .pvoir{margin-top:4px}
+a.pvoir{display:grid;place-items:center;text-align:center}
+body.phone .ptr:has(.pcomm){flex-wrap:wrap}body.phone .ptr:has(.pcomm) .ptb{flex:0 0 calc(100% - 54px);width:auto}body.phone .ptr .pcomm{min-height:48px;border:1px solid var(--field);border-radius:10px;margin:0 14px 12px 54px}
+.prang{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:64px;margin-top:16px;padding:10px 14px;border:1.5px solid var(--acc);border-radius:16px;background:var(--choix);color:var(--ink);text-align:left;line-height:1.3}
+.prang b,.prang small{display:block}.prang small{font-size:14.5px}.prang i{font-size:22px;font-style:normal}
+body.phone .pseg.pfil{grid-template-columns:1fr 1fr;margin:16px 0 0}
+.pbarre{padding:16px}.pbarre>*+*{border:0}
+.pbarre>div{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;background:var(--rule)}.pbarre>div i{background:#8d8f96}.pbarre i.ok{background:var(--ok)}
+.pbarre dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 0}
+.pbarre dt{display:flex;align-items:center;gap:7px;font-size:14.5px;color:var(--mute)}.pbarre dt i{width:11px;height:11px;border-radius:3px;background:#8d8f96}.pbarre dd{margin:0;font-size:19px;font-weight:750}
+.pverdict{margin-top:18px;padding:18px;border-radius:16px;background:var(--gris)}.pverdict p{margin:0;font-size:15px}.pverdict b{display:block;margin:4px 0 6px;font-size:21px;line-height:1.2;font-weight:750}
+body.phone .pbig2,body.phone .pbigbtn{display:flex;align-items:center;justify-content:center;min-height:52px;margin-top:14px;padding:6px 16px;border-width:1.5px;border-radius:14px;font-size:16px;text-align:center;text-decoration:none}
+body.phone .pbigbtn{min-height:54px;font-size:17px}
+
+/* ---- fiche qui monte du bas ---- */
+body.phone.feu .sheet{z-index:40}
+.pfond{position:fixed;inset:0;background:#16171b73}
+.pfeu{position:fixed;left:0;right:0;bottom:0;max-height:78dvh;overflow:auto;overscroll-behavior:contain;padding:16px 16px calc(24px + env(safe-area-inset-bottom,0px));border-radius:22px 22px 0 0;background:var(--paper);outline:0}
+@media(prefers-reduced-motion:no-preference){body.phone:not(.deja) .pfeu{animation:pmonte .18s ease-out}@keyframes pmonte{from{transform:translateY(40px);opacity:.4}}}
+.pfh{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:start;gap:8px}
+body.phone .pfh h2{margin:6px 0 0;font-size:21px;line-height:1.2;font-weight:750;font-variation-settings:normal;overflow-wrap:anywhere}
+.pfh p{margin:4px 0 0;font-size:15px;line-height:1.4;color:var(--mute)}
+.pfr{display:block;max-width:100%;min-height:44px;margin:-6px 0 -8px;padding:0;border:0;background:none;color:var(--ink);font-size:15px;font-weight:650;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pfx{position:relative;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:12px;background:var(--gris);color:var(--ink)}.pfx::after{content:'';position:absolute;inset:-3px}
+body.phone :is(.pfeu,.pcard) h3{margin:18px 0 4px;font-size:16px;font-weight:700;line-height:1.3}body.phone :is(.pfeu,.pcard) h3:empty{display:none}
+body.phone :is(.pfeu,.pcard) .note{margin:4px 0 0;font-size:14.5px;line-height:1.4}
+:is(.pfeu,.pcard) .pli2{padding-inline:0;min-height:56px}
+body.phone .pfeu .ptr .pchk{width:48px;margin-right:-8px;height:58px;justify-items:start}body.phone .pfeu .ptb{padding-right:0;min-height:58px}
+body.phone .pfeu .pseg:not(.pfil){gap:0;margin:16px 0 0;padding:3px;border:1px solid var(--field);border-radius:14px;background:var(--gris)}
+body.phone .pfeu .pseg:not(.pfil) button{position:relative;min-height:46px;border:0;border-radius:10px;background:none;font-weight:650}
+body.phone .pfeu .pseg:not(.pfil) button[aria-pressed=true]{background:var(--choix)}:is(.pfeu .pseg:not(.pfil),.pmseg) button::after{content:'';position:absolute;inset:-4px 0}
+/* lecture seule : l'avancement se lit, il ne se change pas */
+body.phone .pfeu .pseg:not(.pfil) button:disabled{border:1.5px dashed var(--mute);color:var(--mute)}body.phone .pfeu .pseg:not(.pfil) button[aria-pressed=true]:disabled{border:0;box-shadow:inset 0 0 0 2px var(--acc);color:var(--ink)}
+.pdeux{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.pdeux small{display:block;font-size:14.5px;color:var(--mute)}.pdeux b{font-weight:650}
+.plien{min-height:48px;padding:0;border:0;background:none;color:var(--ink);font-weight:650;text-align:left;text-decoration:underline;text-underline-offset:3px}.pdeux .plien{margin:-11px 0}
+.pdv2>div{display:flex;align-items:center;gap:14px;min-height:56px;padding:4px 0;line-height:1.3}.pdv2 span{flex:1;min-width:0}.pdv2 b,.pdv2 small{display:block}.pdv2 b{font-weight:650}.pdv2 small{font-size:14.5px;color:var(--mute)}
+.pdv2 em{flex:none;padding:8px 14px;border-radius:10px;background:var(--gris);font-style:normal;font-size:15px;font-weight:650}body.phone .pdv2 .b{margin:0;border-radius:10px;font-size:15px}
+body.phone :is(.pfeu,.pcard) .ppics{margin-top:6px}body.phone .ppadd{border-width:1.5px;font-size:14px;line-height:1.2;padding:4px}body.phone .pform>.ppadd{aspect-ratio:auto;width:100%;height:110px}
+body.phone .pfeu .ppic.pgrand{display:block;width:100%;height:170px;aspect-ratio:auto;margin-top:12px}
+body.phone .pmont{margin:12px 0 0;font-size:32px;line-height:1.1;font-weight:800}
+.pajouts{display:grid;gap:4px;margin-top:12px}
+.pajouts button{display:flex;align-items:center;gap:14px;min-height:64px;padding:6px 0;border:0;background:none;color:var(--ink);text-align:left;line-height:1.3}
+.pajouts button>span:first-child{flex:none;display:grid;place-items:center;width:48px;height:44px;border-radius:12px;background:var(--gris)}
+.pajouts b,.pajouts small{display:block}.pajouts b{font-size:17px;font-weight:650}.pajouts small{font-size:14.5px;color:var(--mute)}
+/* formulaires */
+body.phone .pform{gap:14px;margin-top:14px}body.phone .pform>label:not(.pfile){font-size:16px;font-weight:650}
+body.phone :is(.pform,.prg) input.f{min-height:52px;padding:0 14px;border-radius:14px}body.phone .pform .pamount{min-height:60px;border-width:1.5px!important;font-size:26px!important;font-weight:750}
+body.phone .pform input.f::placeholder{color:var(--mute);opacity:1}
+body.phone .plbl{margin:0 0 8px;font-size:16px;font-weight:650}body.phone .pchoix{margin:0}body.phone section.pchoix,body.phone .pfh+.pchoix{margin-top:16px}
+body.phone .pfeu .rqp{min-height:48px;padding:6px 14px;border-radius:14px;background:var(--paper);font-size:15px;line-height:1.2}
+body.phone .pfeu .rqp[aria-pressed=true]{background:var(--choix)}
+body.phone .pform .pbigbtn[type=submit]{position:sticky;bottom:0;margin-top:4px;box-shadow:0 0 0 14px var(--paper),0 24px 0 14px var(--paper)}
+body.phone .pform .gmsg{margin:0}
+body.phone .pfile>span:first-of-type{font-size:inherit}
+.pmes2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pmes2 label{font-size:14.5px;color:var(--mute)}body.phone .pmes2 input.f{margin-top:4px;font-size:18px;font-weight:700}
+body.phone .pmesu{gap:0;margin-top:16px}body.phone .pmesu .plbl{margin-bottom:6px}.psuite{display:grid;gap:12px;margin-top:12px}.psuite[hidden]{display:none}.psuite p{margin:0}.pdiff:empty{display:none}
+.pphd img{display:block;width:100%;max-height:240px;object-fit:cover;border-radius:14px;margin-top:8px}.pphd label{cursor:pointer}.pphd label:focus-within{outline:3px solid var(--foc);outline-offset:2px}
+/* message : en haut quand une fiche est ouverte, elle ne le cache pas */
+body.phone.feu #toast{z-index:60;top:calc(env(safe-area-inset-top,0px) + 64px);bottom:auto!important}
+body.phone #toast{border-radius:14px;min-height:52px}
+
+/* ---- Maison : le dessin prend toute la place, les commandes sont posées dessus ---- */
+:is(.pfond,.pfeu){pointer-events:auto}
+#pmais,#pmbas{position:absolute;left:16px;right:16px;z-index:3;display:grid;gap:8px}#pmais[hidden],#pmbas[hidden]{display:none}
+#pmais{top:12px}#pmbas{bottom:14px;gap:10px;pointer-events:none}#pmbas>*{pointer-events:auto}
+.pmseg{display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:14px;background:var(--paper);box-shadow:0 4px 14px #0000001a}
+.pmseg button{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:0;border-radius:10px;background:none;color:var(--mute);font-weight:650}
+.pmseg button span{display:grid;place-items:center;width:32px;height:27px;border-radius:8px;background:var(--gris);color:var(--ink)}
+.pmdeux{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:8px}
+.pmdeux button{display:flex;align-items:center;gap:7px;min-height:48px;padding:0 12px;border:0;border-radius:12px;background:var(--paper);color:var(--ink);box-shadow:0 4px 14px #0000001a;font-size:14px;text-align:left}
+.pmdeux button span{flex:none;display:grid;place-items:center;width:28px;height:25px;border-radius:7px;background:var(--gris)}.pmdeux b{flex:1;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pmdeux button>svg,.pmleg svg{flex:none}
+.pmli{position:absolute;top:114px;left:0;width:min(240px,100%);max-height:calc(100dvh - 330px);overflow:auto;padding:6px;border-radius:14px;background:var(--paper);box-shadow:0 14px 40px #0003}.pmli.vue{left:auto;right:0}
+.pmli button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:48px;padding:4px 12px;border:0;border-radius:9px;background:none;color:var(--ink);font-weight:500;text-align:left}.pmli button[aria-pressed=true]{font-weight:700}
+.pmleg{justify-self:start;max-width:100%;border-radius:12px;background:var(--paper);box-shadow:0 4px 14px #0000001a}.pmleg summary{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 14px;font-size:15px;font-weight:650;cursor:pointer;list-style:none}.pmleg summary::-webkit-details-marker{display:none}
+.pmleg[open] summary svg{transform:rotate(180deg)}.pmleg>div{max-height:34dvh;overflow:auto;padding:0 14px 12px}.pmleg ul{display:grid;gap:6px;margin:0;padding:0;list-style:none;font-size:15px}.pmleg li{display:flex;align-items:center;gap:8px}.pmleg li span{flex:1}.pmleg li i{width:18px;height:6px;border-radius:3px;background:var(--c)}body.phone .pmleg .plbl{margin:12px 0 6px;font-size:14.5px}
+.pmvide{justify-self:center;margin:0;padding:10px 14px;border-radius:12px;background:var(--paper);box-shadow:0 4px 14px #0000001a;font-size:15px}
+body.phone :is(.tz-top:not(.walkb),.tz-lvl,.scrub,.tz-zoom),body.phone .stage:not(.leg3) .tz-bot{display:none!important}
+body.phone .tz-bot{left:16px;right:16px;bottom:14px}
+/* une pièce choisie : le plan au-dessus, ses mesures dessous */
+body.phone[data-ptab=plansheet] .grip{display:none}
+body.phone[data-ptab=plansheet] .sheet{margin-top:-18px;padding:16px 16px 24px;border-radius:22px 22px 0 0}
+body.phone[data-ptab=plansheet] .banner{display:none}
+
+body.phone #toast{bottom:calc(88px + env(safe-area-inset-bottom,0px))!important}
+
+/* ---- partage et recherche : fiches du bas ---- */
+body.phone .hmpop{position:fixed;inset:auto 0 0!important;z-index:50;min-width:0;max-width:none;width:auto;max-height:78dvh;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px));border:0;border-radius:22px 22px 0 0;box-shadow:0 0 0 100vmax #16171b73}
+body.phone .hmpop::before{content:'Partager ou imprimer';display:block;margin:6px 0 8px;font-size:21px;font-weight:750;line-height:1.2}
+body.phone .hmpop button{min-height:52px;padding:8px 0;font-size:16px}body.phone .hmpop small{font-size:14.5px}body.phone .hmg p{padding-inline:0;font-size:14.5px}
+
+body.phone .hmpop .hmx{position:absolute;top:16px;right:16px;display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;border-radius:12px;background:var(--gris)}body.phone .hmpop button:not(.hmx){align-content:center}
+
+/* ---- téléphone couché ---- */
+@media(orientation:landscape) and (max-height:500px){
+ body.phone #toast{bottom:calc(66px + env(safe-area-inset-bottom,0px))!important}
+ .pfeu,body.phone .hmpop{max-height:92dvh}:is(.pfeu){left:max(0px,50% - 300px);right:max(0px,50% - 300px)}
+ body.phone[data-ptab=plansheet] main{grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(300px,42%)!important}body.phone[data-ptab=plansheet] .sheet{margin:0;border-radius:0}
+ #pmais{grid-template-columns:minmax(0,200px) minmax(0,400px)}.pmseg button{min-height:40px}.pmli{top:56px;max-height:calc(100dvh - 180px)}.pmli.niv{left:228px}
+ .pvues button{grid-auto-flow:column;place-content:center;align-items:center;min-height:48px;gap:8px}
+}
+@media(forced-colors:active){.pbar,.pbarre i{forced-color-adjust:none}:is(.pvues,.pmseg,.pmli) button[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-2px}}

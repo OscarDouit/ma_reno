@@ -1,5 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
-import { erreurs, exemple, partie, piece, vers } from './outils';
+import { devices, test, expect, type Page } from '@playwright/test';
+import { contraste, erreurs, exemple, partie, piece, tel, vers } from './outils';
 
 // Refonte, étape 3 : deux images de la maison, avant et après travaux. Ce qui change avant change après ; l'inverse, jamais.
 
@@ -65,4 +65,21 @@ test('3D : tout ce qui change la vue est dans un seul menu', async ({ page }) =>
   const m = page.locator('#tools .tmvue'); await expect(m).toBeVisible(); await expect(m.locator('[data-ex]')).toBeVisible();
   await m.locator('[data-n3=e]').click(); await expect(m.locator('[data-n3=e]')).toHaveAttribute('aria-pressed', 'true'); await expect(m.locator('[data-pnt]')).toBeVisible(); await m.locator('[data-n3=e]').click();
   await page.keyboard.press('Escape'); await expect(m).toBeHidden(); await expect(page.locator('#tools [data-walk]')).toBeVisible();
+});
+
+test('au téléphone : les deux images en bas du plan et de la 3D, debout, couché, sombre et étroit', async ({ browser }) => {
+  const { defaultBrowserType: _, ...TEL } = devices['iPhone 13'];
+  for (const o of [{}, { colorScheme: 'dark' as const }, { viewport: { width: 750, height: 342 } }, { viewport: { width: 320, height: 568 } }]) {
+    const page = await (await browser.newContext({ ...TEL, ...o })).newPage(), errs = erreurs(page), im = (p: string) => page.locator(`#pmbas [data-phase=${p}]`), ou = JSON.stringify(o);
+    await exemple(page); await tel.onglet(page, 'maison');
+    await expect(im('existant')).toContainText('Vous êtes ici'); await expect(im('projet')).toContainText('Aucun changement'); await expect(page.locator('#deux')).toHaveCount(0);
+    await im('projet').tap(); await expect(im('projet')).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('body')).toHaveClass(/\bap\b/); await expect(im('existant')).toContainText('Touchez pour voir');
+    // rien de coupé, assez grand pour le doigt, le message ne les cache pas, et le plan ne passe pas dessous
+    expect(await page.evaluate(() => { const P = document.querySelector('#plan [data-room]')!.getBoundingClientRect(); return [...document.querySelectorAll('#pmbas .deux button')].filter((b) => { const r = b.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1 || r.height < 48 || r.right > innerWidth || !b.contains(t) || P.right > r.left && P.left < r.right && P.bottom > r.top; }).length; }), ou).toBe(0);
+    expect(await page.evaluate(contraste), ou).toEqual([]);
+    await page.tap('[data-pmvue="3d"]'); await expect(page.locator('#three canvas')).toBeVisible(); await expect(im('projet')).toHaveAttribute('aria-pressed', 'true');
+    await im('existant').tap(); await expect(im('existant')).toContainText('Vous êtes ici'); await expect(page.locator('body')).not.toHaveClass(/\bap\b/);
+    expect(errs, ou).toEqual([]); await page.close();
+  }
 });

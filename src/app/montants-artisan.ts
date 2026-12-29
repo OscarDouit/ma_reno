@@ -23,6 +23,6 @@ export function vMontants(wide = false) {
    ${wide ? '</section><section class="wcard">' : ''}<h3>Prochains paiements</h3>${liste(P.map(({ t, x }) => { const l = x.d && x.d < td; return `<div class="pay${l ? ' late' : ''}"><button class="pck" data-tpaytog="${esc(t.id + '|' + x.id)}" aria-pressed="false" title="Marquer comme payé" aria-label="Marquer comme payé : ${esc(x.n || 'Paiement')}, ${esc(t.t)}, ${eur(+x.m || 0)}"></button><button class="pgo" data-task="${esc(t.id)}"><b>${esc(x.n || 'Paiement')}</b><small>${esc(t.t)}${x.d ? ` · ${l ? 'en retard, prévu le ' : ''}${fd(pd(x.d), { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}</small></button><span class="v">${eur(+x.m || 0)}</span></div>`; })) || '<p class="note">Aucun paiement prévu.</p>'}
    ${wide ? '</section></div>' : ''}<p class="note">Seules les tâches que le propriétaire vous a confiées apparaissent ici. Les autres montants du chantier ne vous sont pas envoyés.</p>`;
   const act = T.length ? depButton(wide ? 'b p s' : 'b p w') : '';
-  return wide ? `<div class="wpage"><div class="wph"><div><p class="kick">Budget</p><h2>Vos montants</h2></div><div class="wpa">${act}${voirAvancer()}</div></div>${h}</div>`
+  return wide ? `<div class="wph"><div><p class="kick">Budget</p><h2>Vos montants</h2></div><div class="wpa">${act}${voirAvancer()}</div></div>${h}`
     : `<p class="kick">Budget</p><h2>Vos montants</h2>${h}${act}`;
 }
