@@ -15,7 +15,7 @@ import { DK, NET, PK, PL, dIcon, dKind, pdevs, plive } from './plomb';
 import { commit, del, placeToast, put } from './save';
 import { CND, MARK, N3, markSvg, PCOL, PNAME, build3, foc3, v3set, view3, visLevels } from './scene3d';
 import { TYPES } from './ref';
-import { roomCat } from './derive';
+import { roomCat, lateTasks } from './derive';
 import { endChain, wallsOf } from './walls';
 import { itemsOf } from './items';
 import { SK } from './struct';
@@ -26,9 +26,9 @@ const XI='<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><pa
 function roomLeg(R,col=S.color){const n={},chip=(c,t,k)=>`<span class="lgr${k?' '+k:''}"><i style="--c:${c}"></i>${t}${n[t]>1?`<small>${n[t]}</small>`:''}</span>`;
  if(col==='type'){const ks=[];for(const r of R){const k=TYPES[r.type]?r.type:'autre';if(!(k in n)){n[k]=0;ks.push(k)}n[k]++}
   return`<div class="lgrs" role="group" aria-label="Couleurs des pièces">${ks.map(k=>{n[TYPES[k].n]=n[k];return chip(TYPES[k].c,TYPES[k].n)}).join('')}</div>`}
- const D={todo:['Travaux à venir'],doing:['En travaux'],done:['Terminée'],ok:['Pas de travaux planifiés']};
- for(const r of R){const c=roomCat(r);n[D[c][0]]=(n[D[c][0]]||0)+1}
- return`<div class="lgrs" role="group" aria-label="État des pièces">${Object.entries(D).filter(([,d])=>n[d[0]]).map(([k,d])=>`<span class="lgr" title="${d[0]} : ${n[d[0]]}">${MARK[k]?`<span class="lgm">${markSvg(k,13,16)}</span>`:'<i class="pat ok"></i>'}<span class="lgt">${d[0]}</span>${n[d[0]]>1||S.phone?`<small>${n[d[0]]}</small>`:''}</span>`).join('')}</div>`}
+ const D={doing:['En travaux'],todo:['Travaux à venir'],done:['Terminée'],ok:['Pas de travaux planifiés']};
+ for(const r of R){const c=roomCat(r);n[D[c][0]]=(n[D[c][0]]||0)+1}const lt=lateTasks().filter(t=>(t.rooms||[]).some(id=>R.some(r=>r.id===id))).length;
+ return`<div class="lgrs" role="group" aria-label="État des pièces">${Object.entries(D).filter(([,d])=>n[d[0]]).map(([k,d])=>`<span class="lgr" title="${d[0]} : ${n[d[0]]}">${MARK[k]?`<span class="lgm">${markSvg(k)}</span>`:'<i class="pat ok"></i>'}<span class="lgt">${d[0]}</span>${n[d[0]]>1||S.phone?`<small>${n[d[0]]}</small>`:''}</span>`).join('')}${lt?`<span class="lgr"><span class="lgm">${markSvg('late')}</span><span class="lgt">${pl(lt,'tâche')} en retard</span></span>`:''}</div>`}
 /* Plan : petite légende repliable des types de pièces du niveau affiché (repliée par défaut sur téléphone). */
 // sélecteur de niveaux replié en « RDC ▾ » jusqu'à 1180 px (audit passe 2, N7)
 // (fenêtre basse : la liste entière est dans les outils dépliés)

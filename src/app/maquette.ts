@@ -3,9 +3,9 @@
    Sorti de scene3d.ts (audit passe 4, Q48) pour n'être téléchargé qu'avec three.js, dans le même morceau (trois-lib.ts) :
    ne pas l'importer ailleurs, sinon la 3D revient dans le démarrage. scene3d.ts garde la vue : caméra, gestes, étiquettes. */
 import * as THREE from 'three';
-import { roomCat, roomColor } from './derive';
+import { roomCat, roomLate, roomInfo } from './derive';
 import { isStair, itemsOf, stairOf, stairsOf } from './items';
-import { PMAT, PROF, beamW, beamWall } from './struct';
+import { PROF, beamW, beamWall } from './struct';
 import { EK, cdevs, circs, devs, tab, ucol } from './elec';
 import { colHex, onWall, opens } from './openings';
 import { opMesh } from './ouvertures-3d';
@@ -15,7 +15,7 @@ import { calm } from './plan';
 import { PK, ROT, pBack, pCalc, pNear, pdevs, plive } from './plomb';
 import { $, C, S, elevs, inRoom, isPoly, levels, rlabel, roomsOf, rpts, rroom, rsides } from './state';
 import { netPts, opBand, wallModel } from './thick';
-import { finMat, finNow } from './finish';
+import { finMat, finNow, finColor } from './finish';
 import { ceilAt } from './elev';
 import { facNow, facTex } from './facade';
 import { toolsUI } from './tools';
@@ -23,10 +23,19 @@ import { corps, wallUnder } from './walls';
 import { V } from './vars';
 import { play3, stop3 } from './move3';
 import * as TX from './tex';
+import { couvrir, rives, faitage, cuit, repere, reflet, TUILE } from './couverture';
+export { echantillonReel, fermerAtelier } from './couverture';
+import { pan, relief, vider } from './toit-relief';
+/** Prépare le motif d'une couverture, pour la visite. */
+export const motifToit=(k,col)=>{if(TUILE[k])cuit(k,col)};
+export { relief, rythme } from './toit-relief';
+import { duRendu, oublier } from './rendu-3d';
+export { oublier };
+import { objet, poser, verser, fil } from './objets-3d';
 import { basPan } from './toit-contour';
 import { underRoof, roofGeomC, rwColIn, rwColOut } from './roof';
 import { atticH, baseZ, matCol, roofGeom, roofMat, roofTei, roofWins, winCorners } from './roof';
-import { CND, FOV, G3, MAT, N3, PCOL, cTopo, foc3, render3, shadows3, size3, v3set, visLevels, repere3, viser3 } from './scene3d';
+import { CND, FOV, G3, MAT, N3, PCOL, cTopo, foc3, render3, shadows3, size3, v3set, visLevels, repere3, viser3, MARK, markFace } from './scene3d';
 
 const TAN=Math.tan(FOV*Math.PI/360);
 export function mat(c,o={}){const k=c+JSON.stringify(o);return MAT[k]||(MAT[k]=new THREE.MeshStandardMaterial({color:c,roughness:.92,metalness:0,...o}))}
@@ -36,6 +45,9 @@ let UBOX=null;
 /** Boîte tournée autour de la verticale (ry en radians), instanciée comme box(). */
 export function rbox(w,h,d,m,x,y,z,ry){if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UBOX.userData.keep=1}
  DUM.rotation.set(0,ry,0);DUM.scale.set(Math.max(.005,w),Math.max(.005,h),Math.max(.005,d));DUM.position.set(x,y,z);ibAdd(UBOX,m,null,null,true);DUM.rotation.set(0,0,0)}
+export { G3 };
+/** Boîte inclinée (rx, rz) : lames de persienne, écharpes de volet. */
+export function biais(w,h,d,m,x,y,z,rx,rz){if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UBOX.userData.keep=1}DUM.rotation.set(rx,0,rz);DUM.scale.set(w,h,d);DUM.position.set(x,y,z);ibAdd(UBOX,m,null,null,true);DUM.rotation.set(0,0,0)}
 export function box(w,h,d,m,x,y,z,room){if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UBOX.userData.keep=1}
  DUM.rotation.set(0,0,0);DUM.scale.set(Math.max(.01,w),Math.max(.01,h),Math.max(.01,d));DUM.position.set(x,y,z);ibAdd(UBOX,m,null,room||null,true)}
 /** Murs d'un niveau, d'un seul volume (murs-3d.ts). wallM : matériau ; capM : dessus de la coupe ; peau : façades avec leur finition. */
@@ -79,16 +91,21 @@ function cable(P,cd,col,foc,dim,net){const Q=axPts(P);
  tube(Q,rr+cr+.007,mat(col,{transparent:true,opacity:foc?.16:.3,depthWrite:false}),net)}
 const NRM={n:[0,1],s:[0,-1],w:[1,0],e:[-1,0]};
 function tagDev(o,ud){o.traverse(x=>{x.userData.dev=ud})}
+/** Appareil électrique : son vrai volume, instancié par matière ; un liseré à la couleur du circuit ; une boîte invisible reçoit le clic. */
+const OBJ=new Map(),POSE={plaque:0,four:0,lv:0,ll:0,sl:0,cong:0,pac:0};
+function appareil(d,K,y0,H,m,liser,ud){const v=NRM[d.wd]||[0,1],ry=Math.atan2(v[0],v[1]),y=K.ceil?y0+H:y0+(POSE[d.kind]??(+d.h||(K.g==='tab'?1.2:0))),q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),ry),M4=new THREE.Matrix4().compose(new THREE.Vector3(d.x,y,d.y),q,new THREE.Vector3(1,1,1));
+ // le chauffe-eau du circuit électrique et le ballon de la plomberie sont le même appareil : un seul dessin s'ils se touchent
+ const deja=d.kind==='ce'&&S.n3.p&&pdevs().some(p=>p.kind==='ballon'&&p.lvl===d.lvl&&Math.hypot(p.x-d.x,p.y-d.y)<1);if(!deja)poser(OBJ,d.kind,H,M4,{m});const o=objet(d.kind,0,0,H),b=new THREE.Box3();for(const c of o.children){c.geometry.computeBoundingBox();b.union(c.geometry.boundingBox)}const s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
+ const h=new THREE.Mesh(geo('box1',()=>new THREE.BoxGeometry(1,1,1)),mat('#000'));h.visible=false;h.scale.set(Math.max(.12,s.x),Math.max(.12,s.y),Math.max(.06,s.z));h.position.copy(c.applyMatrix4(M4));h.rotation.y=ry;h.userData.dev=ud;G3.grp.add(h);
+ if(liser&&!K.ceil&&s.x<.2&&!m){const e=.006,l=new THREE.Vector3(0,0,.002).applyMatrix4(M4);rbox(s.x+2*e,s.y+2*e,.004,mat(liser,{roughness:.6}),l.x,l.y,l.z,ry)}
+ if(liser&&K.ceil&&!m){const r=new THREE.Mesh(geo('lis',()=>new THREE.CylinderGeometry(1,1,.003,32)),mat(liser,{roughness:.6}));const e=(d.kind==='dcl'?.05:s.x/2)+.007;r.scale.set(e,1,e);r.position.set(d.x,y-.0015,d.y);G3.grp.add(r)}
+ return h}
 function elec3(Y,HH,F){const T=tab(),E=elevs(),fc=F&&F.k==='circ'?F.id:null;
  const devOn=d=>!F||(fc&&(d.circ===fc||(T&&d.id===T.id)))||F.dev===d.id;
  for(const d of devs()){if(Y[d.lvl]===undefined)continue;const K=EK[d.kind]||EK.prise,y0=Y[d.lvl],c=C.circuits[d.circ],on=F&&F.dev===d.id,dm=!devOn(d);
   const col=on?'#ff5b1f':d.st==='supprimer'?'#9aa3ad':K.f==='secu'?'#16171b':ucol(c),ud={c:'elec',id:d.id},op=dm?DIM:d.st==='supprimer'||d.st==='deplacer'?{transparent:true,opacity:.45}:{};let g;
-  if(K.g==='tab'){const v=NRM[d.wd]||[0,1];g=m3(new THREE.BoxGeometry(v[0]?.14:.55,.7,v[0]?.55:.14),mat(on?'#ff5b1f':'#26282e',op),d.x+v[0]*.07,y0+(+d.h||1.2),d.y+v[1]*.07)}
-  else if(K.ceil){g=m3(new THREE.CylinderGeometry(K.f==='light'?.11:.08,K.f==='light'?.07:.08,.06,20),mat(K.f==='light'&&!on?'#ffd23f':col,{...op,emissive:K.f==='light'&&!dm?'#ffb000':'#000000',emissiveIntensity:K.f==='light'?.35:0}),d.x,y0+HH[d.lvl]-.03,d.y)}
-  else{const v=NRM[d.wd]||[0,0],big=K.f==='heat',w=big?(d.kind==='seche'?.5:.7):.11,h=big?(d.kind==='seche'?.9:.5):.11,t=big?.08:.035,yh=y0+(+d.h||0)+(big?h/2:0);
-   g=m3(new THREE.BoxGeometry(v[0]?t:w,h,v[0]?w:t),mat(big?(on?'#ff5b1f':'#f4f4f2'):col,op),d.x+v[0]*t/2,yh,d.y+v[1]*t/2);
-   if(!big&&!on&&!dm){const f=m3(new THREE.BoxGeometry(v[0]?t*.4:w*.62,h*.62,v[0]?w*.62:t*.4),mat('#ffffff'),d.x+v[0]*(t+.002),yh,d.y+v[1]*(t+.002));f.userData.dev=ud}}
-  g.userData.dev=ud}
+  g=appareil(d,K,y0,HH[d.lvl],on?mat('#ff5b1f',{roughness:.4}):dm?mat('#9aa3ad',DIM):op.transparent?mat('#b9bec5',op):null,K.f==='secu'?null:col,ud)}
+ verser(OBJ,G3.grp);
  // câbles : suivent la topologie du circuit (tableau → boîtes de dérivation → appareils) ; chaque circuit a son couloir décalé
  const CL=circs().filter(c=>cdevs(c).length),sp=.05;
  CL.forEach((c,ci)=>{const col=ucol(c),foc=fc===c.id,dim=!!F&&!foc,net={k:'circ',id:c.id},o=(ci-(CL.length-1)/2)*sp,tp=cTopo(c),com=c.type==='com';
@@ -105,22 +122,7 @@ function elec3(Y,HH,F){const T=tab(),E=elevs(),fc=F&&F.k==='circ'?F.id:null;
 // hauteur de raccordement (m) par appareil
 const HC={wc:.18,wcs:.9,lavabo:.55,vasque2:.55,douche:1.05,baignoire:.6,bidet:.2,evier:.55,lv:.3,ll:.3,ballon:.15,nourrice:.4,compteur:.5,robext:.6};
 function fix3(d,y0,H,par,dm){const K=PK[d.kind],sel=d.id===S.selD&&S.layer==='plomb'&&S.v.k==='dev',op=dm?DIM:d.st==='supprimer'||d.st==='deplacer'?{transparent:true,opacity:.45}:{},
-  W=mat(sel?'#ff5b1f':d.st==='supprimer'?'#b9bec5':'#fbfbf8',{roughness:.35,...op}),B=mat(sel?'#ff5b1f':'#b98a5a',op),w=K.w,dp=K.dp,zb=-dp/2,
-  bx=(a,b,c,m,x,y,z)=>m3(new THREE.BoxGeometry(a,b,c),m,x,y,z,par),cy=(r,h,m,x,y,z,sz)=>{const g=m3(new THREE.CylinderGeometry(r,r*.92,h,24),m,x,y,z,par);if(sz)g.scale.z=sz;return g};
- switch(K.sh){
-  case'wc':bx(w-.04,.38,.17,W,0,.56,zb+.09);cy(w/2,.4,W,0,.2,zb+.18+(dp-.18)/2,(dp-.18)/w);break;
-  case'wcs':bx(w,1.1,.12,mat('#c9ccd1',op),0,.55,zb+.06);cy(.18,.3,W,0,.42,zb+.12+(dp-.12)/2,(dp-.12)/.36);break;
-  case'lav':cy(.08,.78,W,0,.39,zb+.18);bx(w,.14,dp,W,0,.81,0);break;
-  case'lav2':bx(w,.6,dp,B,0,.45,0);bx(w,.06,dp,W,0,.78,0);break;
-  case'dou':bx(w,.06,dp,W,0,.03,0);bx(w,1.9,.02,mat('#8fd0f2',dm?DIM:{transparent:true,opacity:.35,roughness:.1}),0,1,dp/2-.01);break;
-  case'bain':bx(w,.56,dp,W,0,.28,0);bx(w-.14,.02,dp-.14,mat('#9fd6ef',op),0,.565,0);break;
-  case'bid':cy(w/2,.4,W,0,.2,0,dp/w);break;
-  case'evi':bx(w,.86,dp,B,0,.43,0);bx(w,.04,dp,mat(sel?'#ff5b1f':'#c9ccd1',op),0,.88,0);break;
-  case'box':bx(w,.85,dp,W,0,.425,0);cy(.17,.02,mat('#2f3239',op),0,.45,dp/2+.005).rotation.x=Math.PI/2;break;
-  case'bal':cy(w/2*.92,1.45,W,0,.75,0);break;
-  case'nou':bx(w,.12,dp,mat(sel?'#ff5b1f':'#26282e',op),0,.4,0);break;
-  case'chu':m3(new THREE.CylinderGeometry(.06,.06,H+.16,16),mat(sel?'#ff5b1f':'#8a6d3b',op),0,H/2-.08,0,par);break;
-  default:bx(w,.22,dp,mat(sel?'#ff5b1f':d.kind==='compteur'?'#2e86de':'#7f8c8d',op),0,HC[d.kind]||.5,0)}}
+  M0=sel?mat('#ff5b1f',{roughness:.35}):dm?mat('#9aa3ad',DIM):op.transparent?mat('#b9bec5',op):null,ob=objet(d.kind,K.w,K.dp,H);if(!ob)return;ob.position.z=-K.dp/2;if(M0)ob.traverse(o=>{if(o.isMesh)o.material=M0});par.add(ob)}
 function plomb3(Y,HH,F){const L=plive(),yOf=(s,h)=>Y[s.lvl]!==undefined?Y[s.lvl]+h:null;
  const on=net=>!F||(F.k==='pt'&&net.t===F.t)||(F.k==='pdev'&&(net.dev===F.id||(F.ids.has(net.dev)&&net.t!=='ev')));
  const pm=net=>mat(PCOL[net.t],on(net)?{roughness:.45}:DIM);
@@ -140,55 +142,48 @@ function plomb3(Y,HH,F){const L=plive(),yOf=(s,h)=>Y[s.lvl]!==undefined?Y[s.lvl]
 /* Repères en volume : géométries partagées (gardées entre deux reconstructions), textures SVG pour la face du panneau et le drapeau. */
 const GEO={},MKT={};
 const geo=(k,f)=>{if(!GEO[k]){GEO[k]=f();GEO[k].userData.keep=1}return GEO[k]};
-function svgMat(k,svg,o={}){if(MKT[k])return MKT[k];const t=new THREE.TextureLoader().load('data:image/svg+xml,'+encodeURIComponent(svg),()=>{shadows3();render3()});
- t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return MKT[k]=new THREE.MeshStandardMaterial({map:t,alphaTest:.4,roughness:.6,...o})}
-// pictogramme « travaux » (ouvrier à la pelle) dessiné dans le triangle jaune : boîte 100 × 87 = triangle intérieur
-const SIGN_PICTO='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 87" width="800" height="696"><g fill="#141414" stroke="#141414" stroke-linecap="round" stroke-linejoin="round"><circle cx="41" cy="33" r="6" stroke="none"/><path d="M42 42 47.5 56" stroke-width="8" fill="none"/><path d="M47 56 41.5 65 39 74M47 56 53 65 53.5 74" stroke-width="5.5" fill="none"/><path d="M43.5 45 51 52.5 57.5 57" stroke-width="4.2" fill="none"/><path d="M49 48.5 63 62.5" stroke-width="2.4" fill="none"/><path d="M60.5 60.5 68 63 66 70.5 58.5 67Z" stroke-width="1"/><path d="M60 74Q62 62 71 60.5Q79.5 60 81.5 74Z" stroke="none"/><path d="M19 73.2H81.5V76.8H19Z" stroke="none"/></g></svg>';
-const FLAG_FACE='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 24" width="272" height="192"><path d="M0 0H34L27 12L34 24H0Z" fill="#1f8a4c"/><path d="M8 12 13 17 23 6" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const SW=.72;
-/** Triangle équilatéral de côté w aux coins arrondis (rayon rc), base sur y=0, centré en x. */
-function rtri(w,rc){const h=w*Math.sqrt(3)/2,P=[[0,h],[-w/2,0],[w/2,0]],sh=new THREE.Shape();
- const pt=(a,b,d)=>{const L=Math.hypot(b[0]-a[0],b[1]-a[1]);return[a[0]+(b[0]-a[0])*d/L,a[1]+(b[1]-a[1])*d/L]},d=rc*Math.sqrt(3);
- for(let i=0;i<3;i++){const p=P[i],a=P[(i+2)%3],b=P[(i+1)%3],s0=pt(p,a,d),s1=pt(p,b,d);if(i)sh.lineTo(s0[0],s0[1]);else sh.moveTo(s0[0],s0[1]);sh.quadraticCurveTo(p[0],p[1],s1[0],s1[1])}
- sh.closePath();return sh}
+function svgMat(k,svg,o={},brut){if(MKT[k])return MKT[k];const t=new THREE.TextureLoader().load('data:image/svg+xml,'+encodeURIComponent(svg),()=>{shadows3();render3()});
+ if(!brut)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return MKT[k]=new THREE.MeshStandardMaterial({map:t,alphaTest:.4,roughness:.6,...o})}
 function mk(g,m,x,y,z,grp){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;grp.add(o);return o}
-const MKB={
- // panneau AK14 sur pied, socle en croix
- doing(g){const H=SW*Math.sqrt(3)/2,ri=SW/(2*Math.sqrt(3)),bd=.07,wi=(ri-bd)*2*Math.sqrt(3),hi=wi*Math.sqrt(3)/2,by=.47,c=by+ri;
-  mk(geo('sgPl',()=>{const e=new THREE.ExtrudeGeometry(rtri(SW,.05),{depth:.024,bevelEnabled:false});e.translate(0,-ri,-.012);return e}),mat('#a3a8ae',{roughness:.45,metalness:.35}),0,c,0,g);
-  mk(geo('sgR',()=>new THREE.ShapeGeometry(rtri(SW-.012,.045),6).translate(0,-ri+.012/(2*Math.sqrt(3)),0)),mat('#d81f26',{roughness:.45}),0,c,.0125,g);
-  mk(geo('sgY',()=>new THREE.ShapeGeometry(rtri(wi,.02),6).translate(0,-(ri-bd),0)),mat('#ffd200',{roughness:.5}),0,c,.0135,g);
-  mk(geo('sgPi',()=>new THREE.PlaneGeometry(wi,hi).translate(0,hi/2-(ri-bd),0)),svgMat('picto',SIGN_PICTO,{alphaTest:0,transparent:true,depthWrite:false,roughness:.6}),0,c,.0145,g);
-  mk(geo('post',()=>new THREE.CylinderGeometry(.016,.016,1,12)),mat('#8a8f98',{metalness:.4,roughness:.5}),0,by/2,-.026,g).scale.y=by;
-  for(const r of[0,Math.PI/2])mk(geo('foot',()=>new THREE.BoxGeometry(.36,.05,.08)),mat('#26272b'),0,.025,-.026,g).rotation.y=r+.6},
- // cône de signalisation avec bandes réfléchissantes
- todo(g){mk(geo('cnB',()=>new THREE.BoxGeometry(.34,.035,.34)),mat('#26272b'),0,.0175,0,g);
-  mk(geo('cn',()=>new THREE.CylinderGeometry(.022,.13,.56,24,1,true)),mat('#ff6a1a',{roughness:.6,side:THREE.DoubleSide}),0,.315,0,g);
-  for(const[y0,y1]of[[.2,.27],[.36,.42]]){const r0=.13-(y0-.035)/.56*.108,r1=.13-(y1-.035)/.56*.108;
-   mk(geo('bd'+y0,()=>new THREE.CylinderGeometry(r1+.002,r0+.002,y1-y0,24,1,true)),mat('#f4f4f2',{roughness:.35}),0,(y0+y1)/2,0,g)}},
- // fanion « terminé » sur un mât
- done(g){mk(geo('fB',()=>new THREE.CylinderGeometry(.09,.1,.04,20)),mat('#26272b'),0,.02,0,g);
-  mk(geo('fP',()=>new THREE.CylinderGeometry(.012,.012,.9,10)),mat('#8a8f98',{metalness:.4}),0,.45,0,g);
-  mk(geo('fF',()=>new THREE.PlaneGeometry(.34,.24)),svgMat('flag',FLAG_FACE,{side:THREE.DoubleSide}),.18,.76,0,g)}};
-function roomMark(r,y){const k=roomCat(r);if(!MKB[k])return;const g=new THREE.Group(),s=Math.max(.55,Math.min(1.1,rroom(r)*1.1));
- MKB[k](g);g.scale.setScalar(s);let[px,pz]=rlabel(r);
+/** Jeton d'avancement : un disque sur pied, tourné vers vous. Une couleur, un sens. */
+function jeton(g,k,p,late){const D={todo:'#ffffff',doing:'#16171b',done:'#1f8a4c',late:'#c62828'}[k],h=new THREE.Group(),R=.3;h.position.y=.78;h.rotation.x=-.42;g.add(h);
+ const dq=mk(geo('jD',()=>new THREE.CylinderGeometry(R,R,.05,48).rotateX(Math.PI/2)),mat(D,{roughness:.5}),0,0,0,h);dq.castShadow=false;
+ mk(geo('jF',()=>new THREE.CircleGeometry(R-.004,48)),svgMat('j'+k+Math.round(p*10),markFace(k,p,512),{alphaTest:0,roughness:.55},1),0,0,.0262,h).castShadow=false;
+ if(late){const q=[.215,.215];mk(geo('jL',()=>new THREE.CylinderGeometry(.125,.125,.05,36).rotateX(Math.PI/2)),mat('#ffffff',{roughness:.5}),...q,.02,h).castShadow=false;mk(geo('jM',()=>new THREE.CircleGeometry(.108,36)),svgMat('jlate',markFace('late',0,256),{alphaTest:0,roughness:.55},1),...q,.0462,h).castShadow=false}
+ mk(geo('jP',()=>new THREE.CylinderGeometry(.014,.014,.52,12)),mat('#3a3d43',{roughness:.5}),0,.26,-.03,g);mk(geo('jB',()=>new THREE.CylinderGeometry(.11,.12,.022,32)),mat('#3a3d43',{roughness:.6}),0,.011,-.03,g)}
+function roomMark(r,y){const k=roomCat(r);if(!MARK[k])return;const g=new THREE.Group(),s=Math.max(.55,Math.min(1.1,rroom(r)*1.1));
+ jeton(g,k,roomInfo(r.id).p,roomLate(r));g.scale.setScalar(s);let[px,pz]=rlabel(r);
  // le repère évite les escaliers posés dans la pièce
  const st=stairsOf(r.lvl).map(stairOf),free=(x,z)=>!st.some(q=>x>q.x0-.2&&x<q.x1+.2&&z>q.y0-.2&&z<q.y1+.2);
  if(!free(px,pz)){const c=[[.5,.25],[.5,.75],[.25,.5],[.75,.5],[.25,.25],[.75,.25],[.25,.75],[.75,.75],[.12,.12],[.88,.12],[.12,.88],[.88,.88]].map(([a,b])=>[r.x+a*r.w,r.y+b*r.d]).find(([x,z])=>free(x,z)&&inRoom(r,x,z));if(c){[px,pz]=c;g.scale.multiplyScalar(.8)}}
- g.position.set(px,y+.002,pz);if(k==='doing'||k==='done')(G3.marks||(G3.marks=[])).push(g);G3.grp.add(g)}
+ g.position.set(px,y+.002,pz);(G3.marks||(G3.marks=[])).push(g);G3.grp.add(g)}
 /** Escalier (élément) en volume : marches fines sans contremarche posées sur deux limons, jusqu'au sol du niveau du dessus. */
-function stairs3(s,y){const g=stairOf(s),wood=mat('#b88a5e',{roughness:.7});
- for(let k=0;k<g.n;k++){const[x,z]=g.P((k+.5)*g.td,0);box(g.ax?g.td*1.08:g.fw,.045,g.ax?g.fw:g.td*1.08,wood,x,y+(k+1)*g.sh-.0225,z,null)}
- const len=Math.hypot(g.L,g.H),ang=Math.atan2(g.H,g.L),sm=mat('#7a5a3e',{roughness:.7}),gg=geo('ubx',()=>new THREE.BoxGeometry(1,1,1));
- for(const sd of[-1,1]){const m=new THREE.Mesh(gg,sm),[x,z]=g.P(g.L/2,sd*(g.fw/2+.02));m.scale.set(len,.2,.04);m.position.set(x,y+g.H/2-.06,z);
-  // la boîte s'allonge selon x ; on l'oriente dans le sens de montée puis on l'incline
-  m.rotation.order='YXZ';m.rotation.y=-g.rot*Math.PI/180;m.rotation.z=ang;m.castShadow=true;G3.grp.add(m)}}
+function stairs3(s,y){const g=stairOf(s),wood=boisVu('#b98a5c'),lim=boisVu('#8a6440'),gg=nez(),ry=-g.rot*Math.PI/180,len=Math.hypot(g.L,g.H),ang=Math.atan2(g.H,g.L);
+ const P=(u,v,h,l,e,w,m,geom,rz=0)=>{const o=new THREE.Mesh(geom||geo('ubx',()=>new THREE.BoxGeometry(1,1,1)),m),[x,z]=g.P(u,v);o.scale.set(l,e,w);o.position.set(x,y+h,z);o.rotation.order='YXZ';o.rotation.y=ry;o.rotation.z=rz;o.castShadow=o.receiveShadow=true;G3.grp.add(o);return o};
+ for(let k=0;k<g.n;k++){P((k+.5)*g.td-.012,0,(k+1)*g.sh-.02,g.td+.036,.04,g.fw-.05,wood,gg);P(k*g.td+.012,0,(k+.5)*g.sh-.02,.02,g.sh-.04,g.fw-.06,mat('#eeebe3',{roughness:.7}))}
+ // limons à la française, de part et d'autre
+ for(const sd of[-1,1])P(g.L/2,sd*(g.fw/2-.012),g.H/2+.02,len+.06,.27,.034,lim,geo('limon',()=>{const b=new THREE.BoxGeometry(1,1,1),u=b.attributes.uv;for(let i=0;i<u.count;i++){const a=u.getX(i),v=u.getY(i);u.setXY(i,v*.5,a*3)}return b}),ang);
+ // garde-corps côté libre : poteaux, main courante, balustres
+ const H0=.9,cote=1,v=cote*(g.fw/2-.012);P(.02,v,.52,.075,1.04,.075,lim);P(g.L-.02,v,g.H+.4,.075,1.1,.075,lim);P(g.L/2,v,g.H/2+H0+.06,len,.045,.06,lim,geo('mainc',()=>{const c=new THREE.CylinderGeometry(.5,.5,1,14);c.rotateZ(Math.PI/2);return c}),ang);
+ const nb=Math.floor(g.L/.12);for(let k=1;k<nb;k++){const u=k*g.L/nb,h=u/g.L*g.H;P(u,v,h+.14+(H0-.1)/2,.02,H0-.12,.02,mat('#2a2c30',{roughness:.5}),geo('bal',()=>new THREE.CylinderGeometry(.5,.5,1,10)))}
+}
+/** Marche : bord avant arrondi. */
+const nez=()=>geo('nez',()=>{const s=new THREE.Shape();s.moveTo(.5,-.5);s.lineTo(.5,.5);s.lineTo(-.44,.5);s.quadraticCurveTo(-.5,.5,-.5,0);s.quadraticCurveTo(-.5,-.5,-.44,-.5);s.closePath();const g=new THREE.ExtrudeGeometry(s,{depth:1,bevelEnabled:false,curveSegments:5});g.translate(0,0,-.5);const p=g.attributes.position,u=g.attributes.uv;for(let i=0;i<p.count;i++)u.setXY(i,p.getX(i)*.5+p.getY(i)*.1+.5,p.getZ(i)*.9);return g});
+const BV={};const boisVu=c=>BV[c]||(BV[c]=new THREE.MeshStandardMaterial({color:c,map:fil(),roughness:.6}));
+let BTN=null;const betonVu=()=>{if(BTN)return BTN;const P=TX.uni('#a8a49c','beton');return BTN=TX.texMat(P,.5,{roughness:.95})};
+/** Profilé acier : I ou H avec ses congés, extrudé le long de x (longueur 1). */
+const profile=(h,b,he)=>geo('pr'+[h,b,he],()=>{const tf=he?h*.075:h*.055+.0015,tw=he?h*.045:h*.035+.0015,r=h*.05,H=h/2,B=b/2,W=tw/2,s=new THREE.Shape();s.moveTo(-B,-H);s.lineTo(B,-H);s.lineTo(B,-H+tf);s.lineTo(W+r,-H+tf);s.quadraticCurveTo(W,-H+tf,W,-H+tf+r);s.lineTo(W,H-tf-r);s.quadraticCurveTo(W,H-tf,W+r,H-tf);s.lineTo(B,H-tf);s.lineTo(B,H);s.lineTo(-B,H);s.lineTo(-B,H-tf);s.lineTo(-W-r,H-tf);s.quadraticCurveTo(-W,H-tf,-W,H-tf-r);s.lineTo(-W,-H+tf+r);s.quadraticCurveTo(-W,-H+tf,-W-r,-H+tf);s.lineTo(-B,-H+tf);s.closePath();const g=new THREE.ExtrudeGeometry(s,{depth:1,bevelEnabled:false,curveSegments:4});g.translate(0,0,-.5);g.rotateY(Math.PI/2);return g});
+/** Pièce de bois équarrie : arêtes abattues (longueur 1 selon x). */
+const equarri=(h,b)=>geo('eq'+[h,b],()=>{const c=.012,H=h/2,B=b/2,s=new THREE.Shape([[-B+c,-H],[B-c,-H],[B,-H+c],[B,H-c],[B-c,H],[-B+c,H],[-B,H-c],[-B,-H+c]].map(p=>new THREE.Vector2(...p))),g=new THREE.ExtrudeGeometry(s,{depth:1,bevelEnabled:false});g.translate(0,0,-.5);g.rotateY(Math.PI/2);const p=g.attributes.position,u=g.attributes.uv;for(let i=0;i<p.count;i++)u.setXY(i,(p.getY(i)+p.getZ(i))/.9+.5,p.getX(i)*1.1);return g});
 /** Poutre ou poteau. Une poutre posée sur une ouverture se place juste au-dessus d'elle (elle reprend le mur au-dessus du trou),
     sinon sous le plafond. Hc : hauteur de coupe (niveau seul). Le mur qui porte la poutre est alors montré en entier (plein, avec
     son trou) : on voit la poutre dans son mur plutôt qu'en l'air. */
 function struct3(s,y,Hc,H,wallM,det){const gg=geo('ubx',()=>new THREE.BoxGeometry(1,1,1)),sel=S.v.k==='item'&&S.v.id===s.id,cut=Hc<H-.01;
  const part=(m,l,h,w,x,yy,z,ry)=>{if(h<=.001||l<=.001)return;const o=new THREE.Mesh(gg,m);o.scale.set(l,h,w);o.position.set(x,yy,z);o.rotation.y=ry||0;o.castShadow=!m.transparent;o.receiveShadow=!m.transparent;G3.grp.add(o)};
- if(s.kind==='poteau'){const c=+s.c||.2;part(mat(sel?'#ff5b1f':(PMAT[s.p]||PMAT.acier).c,{roughness:.6,metalness:s.p==='acier'?.4:0}),c,H,c,s.x,y+H/2,s.y);return}
+ if(s.kind==='poteau'){const c=+s.c||.2,m=sel?mat('#ff5b1f'):s.p==='bois'?boisVu('#a87846'):s.p==='beton'?betonVu():s.p==='brique'?facTex('brique','rouge').m:mat('#4a5563',{roughness:.5,metalness:.35}),up=(g,l,x,yy,z,ry=0)=>{const o=new THREE.Mesh(g,m);o.scale.set(l,1,1);o.rotation.set(0,ry,Math.PI/2);o.position.set(x,yy,z);o.castShadow=o.receiveShadow=true;G3.grp.add(o)};
+  if(!s.p||s.p==='acier'){up(profile(c,c,1),H,s.x,y+H/2,s.y);part(m,c+.1,.015,c+.1,s.x,y+.0075,s.y);part(m,c+.06,.012,c+.06,s.x,y+H-.006,s.y);for(const a of[-1,1])for(const b of[-1,1])part(mat('#aab0b5',{roughness:.4,metalness:.5}),.022,.014,.022,s.x+a*(c/2+.022),y+.022,s.y+b*(c/2+.022))}
+  else if(s.p==='bois'){up(equarri(c,c),H-.06,s.x,y+H/2+.03,s.y);part(mat('#8d8a84'),c+.08,.06,c+.08,s.x,y+.03,s.y)}
+  else{const o=new THREE.Mesh(geo('pot'+s.p+c+H,()=>{const b=new THREE.BoxGeometry(c,H,c),u=b.attributes.uv,W=s.p==='brique'?1.32:2,h=s.p==='brique'?.78:2;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*c/W+Math.floor(i/4)*.083,u.getY(i)*H/h);return b}),m);o.position.set(s.x,y+H/2,s.y);o.castShadow=o.receiveShadow=true;G3.grp.add(o);if(s.p==='brique'){part(mat('#c9c0ae'),c+.06,.07,c+.06,s.x,y+.035,s.y);part(mat('#c9c0ae'),c+.06,.07,c+.06,s.x,y+H-.035,s.y)}}return}
  const B=beamWall(s);if(!B)return;const{L,ux,uy,wt,under}=B,P=PROF[s.p]||PROF.IPN,h=(+s.sz||200)/1000,ry=-Math.atan2(uy,ux);
  const at=(t,yy,l,hh,w,m)=>part(m,l,hh,w,s.a[0]+ux*t,yy,s.a[1]+uy*t,ry);
  const lint=under.length?Math.max(...under.map(u=>u.top)):0,bot=Math.min(H-h,lint?lint-.004:H-h),top=y+bot+h;// 4 mm sous le dessus de la baie : pas de scintillement avec la sous-face du mur
@@ -198,19 +193,24 @@ function struct3(s,y,Hc,H,wallM,det){const gg=geo('ubx',()=>new THREE.BoxGeometr
   let cur=B.tw0;for(const[t0,t1,u]of iv){band(cur,t0,Hc,H);band(Math.max(cur,t0),t1,Math.max(Hc,u.top),H);if(u.sill>Hc)band(Math.max(cur,t0),t1,Hc,u.sill);cur=Math.max(cur,t1)}
   band(cur,B.tw1,Hc,H)}
  // au-dessus d'un trou ou dans un mur, elle déborde un peu des deux faces pour rester visible
- const w=wt?Math.max(beamW(s),wt+.03):beamW(s),m=mat(sel?'#ff5b1f':P.metal?'#55606e':s.p==='bois'?'#a8743f':'#a19c92',{roughness:P.metal?.45:.85,metalness:P.metal?.5:0});
+ const w=wt?Math.max(beamW(s),wt+.03):beamW(s),m=sel?mat('#ff5b1f'):P.metal?mat('#55606e',{roughness:.45,metalness:.4}):s.p==='bois'?boisVu('#a87846'):betonVu(),long=g=>{const o=new THREE.Mesh(g,m);o.scale.set(L,1,1);o.position.set(s.a[0]+ux*L/2,top-h/2,s.a[1]+uy*L/2);o.rotation.y=ry;o.castShadow=o.receiveShadow=true;G3.grp.add(o)};
  // dans un mur : bande pleine sur les deux faces (on ne voit que ça d'un IPN encastré) ; seule : profil en I
  if(wt)at(L/2,top-h/2,L,h,wt+.04,m);
- else if(P.metal){const tf=Math.max(.008,h*.075);at(L/2,top-tf/2,L,tf,w,m);at(L/2,top-h+tf/2,L,tf,w,m);at(L/2,top-h/2,L,h-2*tf,Math.max(.006,w*.12),m)}
+ else if(P.metal)long(profile(h,w,s.p==='HEB'));else if(s.p==='bois')long(equarri(h,w));
  else at(L/2,top-h/2,L,h,w,m)}
 /** Sol d'une pièce de forme libre : dalle de 16 cm découpée au contour. */
 function floorPoly(r,y,m){const P=rpts(r),sh=new THREE.Shape();P.forEach(([x,z],i)=>i?sh.lineTo(x,z):sh.moveTo(x,z));sh.closePath();
  const g=new THREE.ExtrudeGeometry(sh,{depth:.16,bevelEnabled:false});g.rotateX(Math.PI/2);const o=new THREE.Mesh(g,m);o.position.y=y;o.receiveShadow=true;o.userData.room=r.id;G3.grp.add(o)}
 /** Finitions d'une pièce : sol texturé sur son contour net, parement sur la face intérieure de ses murs (découpé aux baies). */
+/** Solives apparentes : de vraies pièces de bois de 7 × 16 cm, tous les 40 cm, dans le sens de la plus petite portée. */
+function solives3(P,r,h,col){const xs=P.map(p=>p[0]),zs=P.map(p=>p[1]),a=Math.max(...xs)-Math.min(...xs)>=Math.max(...zs)-Math.min(...zs)?0:1,b=1-a,lo=Math.min(...P.map(p=>p[a])),hi=Math.max(...P.map(p=>p[a])),n=Math.max(1,Math.round((hi-lo)/.4)),m=boisVu(col);
+ for(let i=0;i<n;i++){const t=lo+(i+.5)*(hi-lo)/n,X=[];P.forEach((p,j)=>{const q=P[(j+1)%P.length];if((p[a]>t)!==(q[a]>t))X.push(p[b]+(q[b]-p[b])*(t-p[a])/(q[a]-p[a]))});X.sort((x,y)=>x-y);
+  for(let k=0;k+1<X.length;k+=2){const L=X[k+1]-X[k],c=(X[k]+X[k+1])/2,o=new THREE.Mesh(equarri(.16,.07),m);o.scale.set(L,1,1);if(a===0){o.rotation.y=Math.PI/2;o.position.set(t,h-.085,c)}else o.position.set(c,h-.085,t);o.castShadow=o.receiveShadow=true;o.userData.room=r.id;G3.grp.add(o)}}}
 function finRoom(r,y,H,ops,floor,ceil){const P=netPts(r);if(P.length<3)return;
  // plafond : à la hauteur sous plafond en chaque point (rampants, dessous de toit, plafond plat posé sous les rampants)
- const C0=finNow(r,'pla'),fc=ceil&&(finMat('pla',C0.k,C0.t)||(S.walk&&finMat('pla','peinture','blanc')));
+ const C0=finNow(r,'pla'),solv=C0.k==='solives'&&!r.plaf&&!underRoof(r),fc=ceil&&(finMat('pla',solv?'peinture':C0.k,solv?'blanc':C0.t)||(S.walk&&finMat('pla','peinture','blanc')));
  const cap=+r.plafH>0?+r.plafH:99,hz=(x,z)=>Math.min(cap,ceilAt(r,x,z));
+ if(fc&&solv)solives3(P,r,y+hz(P[0][0],P[0][1]),finColor('pla','solives',C0.t));
  if(fc){const pos=[],uv=[],xs=P.map(p=>p[0]),zs=P.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
   const flat=!r.plaf&&!underRoof(r),st=flat?1e9:.25,RG=underRoof(r)?roofGeomC():null,RW=[];
   // fenêtres de toit au-dessus de la pièce : trémie dans le plafond, ébrasement plâtré, cadre intérieur blanc, vitrage (ciel)
@@ -263,21 +263,13 @@ function finRoom(r,y,H,ops,floor,ceil){const P=netPts(r);if(P.length<3)return;
  if(!fw.mF){fw.mF=fw.m.clone();fw.mF.side=THREE.FrontSide}
  const o=new THREE.Mesh(g,fw.mF);o.receiveShadow=true;o.userData.room=r.id;G3.grp.add(o)}
 /** Pan de mur (ou garde-corps) le long d'un côté quelconque, posé à l'intérieur de la pièce. */
+/** Garde-corps : poteaux, lisse basse, main courante, barreaudage vertical (11 cm entre barreaux au plus). */
+let DL=null;function dalles3(){if(!DL){const P=TX.carreaux('#c9c3b6',{sx:.6,sy:.6,j:.006,joint:'#9c968a',nx:4,ny:4,stone:true});DL={m:TX.texMat(P,1.4,{roughness:.95}),W:P.W,H:P.H}}return DL}
+function gardeCorps(sd,y,rid){const m=mat('#3a3e43',{roughness:.45,metalness:.25}),ux=(sd.b[0]-sd.a[0])/sd.L,uy=(sd.b[1]-sd.a[1])/sd.L,ry=-Math.atan2(uy,ux),n=Math.max(1,Math.ceil(sd.L/1.3)),k=Math.ceil(sd.L/.12),pt=(t,h,l,e,w)=>rbox(l,e,w,m,sd.a[0]+ux*t+sd.n[0]*.04,y+h,sd.a[1]+uy*t+sd.n[1]*.04,ry);
+ pt(sd.L/2,1.0,sd.L,.04,.06);pt(sd.L/2,.1,sd.L,.03,.03);pt(sd.L/2,.9,sd.L,.025,.03);for(let i=0;i<=n;i++){const t=.025+(sd.L-.05)*i/n;pt(t,.5,.045,1,.045);pt(t,.006,.1,.012,.1)}for(let i=1;i<k;i++)pt(i*sd.L/k,.5,.014,.8,.014)}
 function slab(sd,t,h,y0,yc,m,rid){if(!UBOX){UBOX=new THREE.BoxGeometry(1,1,1);UBOX.userData.keep=1}const ux=(sd.b[0]-sd.a[0])/sd.L,uy=(sd.b[1]-sd.a[1])/sd.L;
  DUM.rotation.set(0,-Math.atan2(uy,ux),0);DUM.scale.set(sd.L,h,t);DUM.position.set((sd.a[0]+sd.b[0])/2+sd.n[0]*t/2,yc,(sd.a[1]+sd.b[1])/2+sd.n[1]*t/2);ibAdd(UBOX,m,null,rid||null,true)}
 /** Toiture (roof.ts) : pans à la couleur de la couverture, pignons et acrotères comme les murs, fenêtres de toit. */
-/** Texture de couverture dessinée (canvas) : rangs d'ardoises ou de tuiles selon la forme, joints du zinc, nervures du bac acier…
-   Renvoie { m (matériau), W, H (taille d'un motif en mètres) }. */
-const RTX={};
-export function roofTex(k,col){const key=k+col;if(RTX[key])return RTX[key];
- const fam=/^ard/.test(k)?'ard':/^tuilep/.test(k)?'plate':k==='tcanal'?'canal':/^t/.test(k)?'meca':k;
- const D={ard:[.25,.16,4,6],plate:[k==='tuilepg'?.22:.17,k==='tuilepg'?.14:.1,5,8],canal:[.2,.38,5,3],meca:[.22,.34,5,3],zinc:[.5,1,2,1],bac:[.25,1,4,1],chaume:[1,1,1,1],vegetal:[1,1,1,1],membrane:[1,1,1,1]}[fam]||[1,1,1,1];
- const [cw,rh,nc,nr]=D,W=cw*nc,H=rh*nr;
- // couverture calculée pixel par pixel avec son relief (forme des tuiles, recouvrements, tons variés)
- const P=fam==='ard'||fam==='plate'?TX.ecailles(col,fam==='plate',cw,rh,W,H):fam==='canal'||fam==='meca'?TX.ondes(col,fam==='canal',cw,rh,W,H):fam==='zinc'||fam==='bac'?TX.metal(col,fam==='zinc',cw,W,H):fam==='chaume'?TX.chaume(col,W,H):fam==='vegetal'?TX.vegetal(col,W,H):TX.membrane(col,W,H);
- return RTX[key]={m:TX.texMat(P,fam==='membrane'?.5:3,{roughness:fam==='zinc'||fam==='bac'?.45:.88,metalness:fam==='zinc'?.25:fam==='bac'?.15:0}),W,H}}
-/** Cylindre posé entre deux points (gouttière, faîtage). */
-function cyl(a,b,r,m){const v=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),L=v.length();if(L<.05)return;const o=new THREE.Mesh(geo('cyl12',()=>new THREE.CylinderGeometry(1,1,1,12)),m);o.scale.set(r,L,r);o.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());o.castShadow=true;G3.grp.add(o)}
 /** Toit qui suit la maison et passe sous le haut des murs : ce qui dépasse au-dessus de ses deux pans est coupé. */
 function sousToit3(G){if(!G.suit||G.parts.length>1||G.zb>=baseZ(G.parts[0].s)-.005&&!G.plus.some(p=>p.bas<p.z-.005))return;
  const h=G.ridge-G.th-.01,P=[1,-1].map(s=>new THREE.Plane(new THREE.Vector3(G.along?0:s*G.t,-1,G.along?s*G.t:0),h-s*G.bm*G.t).normalize()),bas=Math.min(G.zb,...G.plus.map(p=>p.bas)),k=[G.along,h,G.bm,G.t].join(),C=G3.cl?.k===k?G3.cl.m:(G3.cl={k,m:new Map()}).m,B=new THREE.Box3(),
@@ -288,24 +280,38 @@ function sousToit3(G){if(!G.suit||G.parts.length>1||G.zb>=baseZ(G.parts[0].s)-.0
 function triangles(P){if(P.length<5)return P.slice(2).flatMap((p,i)=>[P[0],P[i+1],p]);
  const n=[0,0,0];P.forEach((a,i)=>{const b=P[(i+1)%P.length];for(let k=0;k<3;k++){const u=(k+1)%3,v=(k+2)%3;n[k]+=a[u]*b[v]-b[u]*a[v]}});const m=n.map(Math.abs),k=m.indexOf(Math.max(...m)),u=(k+1)%3,v=(k+2)%3;
  return THREE.ShapeUtils.triangulateShape(P.map(p=>new THREE.Vector2(p[u],p[v])),[]).flat().map(i=>P[i])}
-function roof3(G){G3.rdg=new Set();const cm=mat(matCol(roofMat(),roofTei()),{side:THREE.DoubleSide}),wm=mat('#efe7da',{side:THREE.DoubleSide}),em=mat('#2c3038',{side:THREE.DoubleSide}),gm=mat('#33414f',{roughness:.25,metalness:.2}),fm=mat('#e8e4dc');
+/** Gouttière demi-ronde en zinc, ouverte vers le haut. */
+function gouttiere(a,b){const v=new THREE.Vector3(b[0]-a[0],0,b[2]-a[2]),L=v.length();if(L<.05)return;const o=new THREE.Mesh(geo('gout',()=>new THREE.CylinderGeometry(1,1,1,14,1,true,0,Math.PI).rotateZ(Math.PI/2).rotateX(Math.PI/2)),duRendu('gout',()=>new THREE.MeshStandardMaterial({color:'#a9afb3',roughness:.6,metalness:.12,side:THREE.DoubleSide,envMap:reflet(),envMapIntensity:.2})));o.scale.set(L,.068,.068);o.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);o.rotation.y=-Math.atan2(v.z,v.x);o.castShadow=true;G3.grp.add(o)}
+function roof3(G){G3.rdg=new Set();
+ // arêtier : côté en pente que deux pans se partagent, tous deux plus bas de part et d'autre
+ const PN=G.faces.filter(f=>f.k==='pan'&&f.D&&f.e0),cot=new Map();for(const f of PN)f.P.forEach((p,i)=>{const k=[p,f.P[(i+1)%f.P.length]].map(p=>p.map(v=>Math.round(v*100)).join()).sort().join('|');cot.set(k,[...cot.get(k)||[],f])});
+ const haut=(f,x,y)=>f.e0[2]+((x-f.e0[0])*f.D[0]+(y-f.e0[1])*f.D[1])*f.t,arete=(f,a,b,k)=>{if(Math.abs(a[2]-b[2])<.05)return false;const o=(cot.get(k)||[]).find(q=>q!==f);if(!o)return false;const c=o.P.reduce((s,p)=>[s[0]+p[0]/o.P.length,s[1]+p[1]/o.P.length],[0,0]);return haut(f,...c)>haut(o,...c)};
+ const cm=mat(matCol(roofMat(),roofTei()),{side:THREE.DoubleSide}),wm=mat('#efe7da',{side:THREE.DoubleSide}),em=mat('#8b6f52',{side:THREE.DoubleSide,roughness:.8}),gm=mat('#33414f',{roughness:.25,metalness:.2}),fm=mat('#e8e4dc');
  for(const f of G.faces){const pos=[];for(const p of triangles(f.P))pos.push(p[0],p[2],p[1]);
+  // pan tourné vers le ciel : sinon il se fait de l'ombre à lui-même (stries)
+  if(f.k==='pan')for(let i=0;i<pos.length;i+=9){const a=pos.slice(i,i+9),ny=(a[5]-a[2])*(a[6]-a[0])-(a[3]-a[0])*(a[8]-a[2]);if(ny<0)pos.splice(i,9,...a.slice(0,3),...a.slice(6,9),...a.slice(3,6))}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();let pm=null;
-  if(f.k==='pan'&&f.U&&f.D&&f.e0){const tx=roofTex(f.mk||roofMat(),f.col||matCol(roofMat(),roofTei())),sl=Math.sqrt(1+(f.t||0)**2),uv=[];for(let i=0;i<pos.length;i+=3){const dx=pos[i]-f.e0[0],dy=pos[i+2]-f.e0[1];uv.push((dx*f.U[0]+dy*f.U[1])/tx.W,(dx*f.D[0]+dy*f.D[1])*sl/tx.H)}g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));pm=tx.m;
-   // gouttière le long de l'égout, faîtage en haut (pente seulement)
-   if(f.t>.05){const hi=Math.max(...f.P.map(p=>p[2])),zg=mat('#9aa1a6',{roughness:.35,metalness:.4});
-    for(const[a,b]of basPan(f))cyl([a[0]-f.D[0]*.06,a[2]-.07,a[1]-f.D[1]*.06],[b[0]-f.D[0]*.06,b[2]-.07,b[1]-f.D[1]*.06],.06,zg);
-    for(const[a,b]of f.P.map((p,i)=>[p,f.P[(i+1)%f.P.length]]))if(Math.min(a[2],b[2])>hi-.01){const k=[a,b].map(p=>p.map(v=>Math.round(v*100)).join()).sort().join('|');G3.rdg=G3.rdg||new Set();if(!G3.rdg.has(k)){G3.rdg.add(k);cyl([a[0],a[2]+.02,a[1]],[b[0],b[2]+.02,b[1]],.075,mat('#'+new THREE.Color(f.col||matCol(roofMat(),roofTei())).multiplyScalar(.8).getHexString(),{roughness:.85}))}}}}
+  let vol=null;
+  if(f.k==='pan'&&f.U&&f.D&&f.e0){const mk=f.mk||roofMat(),col=f.col||matCol(roofMat(),roofTei()),R=repere(f),sb=mat('#'+new THREE.Color(col).multiplyScalar(mk==='membrane'?1:.4).getHexString(),{side:THREE.DoubleSide,roughness:.95}),
+    coins=roofWins().map(w=>winCorners(G,w)).filter(Boolean).map(c=>c.map(p=>[p[0],p[2],p[1]])).filter(c=>Math.abs(new THREE.Vector3(...c[0]).sub(R.O).dot(R.Z))<.3);
+   rives(G3.grp,f,mk,col);
+   // tuiles, ardoises, métal : motif à plat de loin, en volume de près (toit-relief.ts) ; chaume, végétal, panneaux : toujours en volume
+   if(TUILE[mk]){const tx=cuit(mk,col),uv=[],v=new THREE.Vector3();for(let i=0;i<pos.length;i+=3){v.set(pos[i],pos[i+1],pos[i+2]).sub(R.O);uv.push(v.dot(R.X)/tx.W,v.dot(R.Y)/tx.H)}g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));pm=tx.m;
+    vol=o=>pan(o,sb,JSON.stringify([f.P,f.e0,f.D,f.t,mk,col,coins]),gr=>couvrir(gr,f,mk,col,coins))}
+   else{pm=sb;couvrir(G3.grp,f,mk,col,coins)}
+   if(f.t>.05){const hi=Math.max(...f.P.map(p=>p[2]));
+    for(const[a,b]of basPan(f))gouttiere([a[0]-f.D[0]*.09,a[2]-.07,a[1]-f.D[1]*.09],[b[0]-f.D[0]*.09,b[2]-.07,b[1]-f.D[1]*.09]);
+    for(const[a,b]of f.P.map((p,i)=>[p,f.P[(i+1)%f.P.length]])){const k=[a,b].map(p=>p.map(v=>Math.round(v*100)).join()).sort().join('|');if(G3.rdg.has(k))continue;
+     const ar=arete(f,a,b,k);if(Math.min(a[2],b[2])>hi-.01||ar){G3.rdg.add(k);faitage(G3.grp,[a[0],a[2]+.01,a[1]],[b[0],b[2]+.01,b[1]],mk,col,f.t,ar)}}}}
   // pignons et murs sous le toit : même finition que les façades
   if(f.k!=='pan'&&f.k!=='edge'){const F=facNow(),tx=facTex(F.k,F.t),nr=g.getAttribute('normal'),uv=[];for(let i=0;i<pos.length;i+=3){const ax=Math.abs(nr.getX(i/3))>Math.abs(nr.getZ(i/3));uv.push((ax?pos[i+2]:pos[i])/tx.W,pos[i+1]/tx.H)}g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));pm=tx.m}
-  const o=new THREE.Mesh(g,pm||(f.k==='pan'?(f.col?mat(f.col,{side:THREE.DoubleSide}):cm):f.k==='edge'?em:wm));o.castShadow=true;o.receiveShadow=true;G3.grp.add(o);
-  if(f.k==='pan'){const lp=[];f.P.forEach((p,i)=>{const q=f.P[(i+1)%f.P.length];lp.push(p[0],p[2]+.01,p[1],q[0],q[2]+.01,q[1])});const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));G3.grp.add(new THREE.LineSegments(lg,G3.rl||(G3.rl=new THREE.LineBasicMaterial({color:0x1b1e24}))))}}
+  const o=new THREE.Mesh(g,pm||(f.k==='pan'?(f.col?mat(f.col,{side:THREE.DoubleSide}):cm):f.k==='edge'?em:wm));o.castShadow=true;o.receiveShadow=true;G3.grp.add(o);vol?.(o)}
  // fenêtres de toit : raccord d'étanchéité, cadre en saillie (profilés alu gris), vitrage en retrait avec son ouvrant
  for(const w of roofWins()){const B=rwBasis(G,w);if(!B)continue;const{o,u,v,n,W,H}=B;
   const ob=(du,dv,dn,su,sv,sn,m,sh=true)=>{const b=new THREE.Mesh(geo('box1',()=>new THREE.BoxGeometry(1,1,1)),m);b.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(u,v,n));b.scale.set(su,sv,sn);b.position.copy(o).addScaledVector(u,du).addScaledVector(v,dv).addScaledVector(n,dn);b.castShadow=sh;b.receiveShadow=true;G3.grp.add(b)};
-  const ce=colHex(rwColOut(w)),AL=mat(ce,{roughness:.45,metalness:.35}),RC=mat('#'+new THREE.Color(ce).multiplyScalar(1.12).getHexString(),{roughness:.55,metalness:.3}),VI=mat('#41596c',{roughness:.05,metalness:.6}),f=.075,d=.1;
+  const ce=colHex(rwColOut(w)),AL=mat(ce,{roughness:.45,metalness:.35}),RC=mat('#'+new THREE.Color(ce).multiplyScalar(1.12).getHexString(),{roughness:.55,metalness:.3}),VI=duRendu('vtoit',()=>new THREE.MeshStandardMaterial({color:'#3b4f5e',roughness:.06,metalness:.4,envMap:reflet(),envMapIntensity:.7})),f=.075,d=.1;
   // raccord (plus large en bas : bavette)
-  ob(0,-.03,.018,W+.16,H+.22,.025,RC);
+  ob(0,-.03,.018,W+.4,H+.42,.025,RC);
   // dormant + ouvrant : quatre profilés, le haut un peu plus épais (capot)
   ob(-(W-f)/2,0,d/2,f,H,d,AL);ob((W-f)/2,0,d/2,f,H,d,AL);ob(0,-(H-f)/2,d/2,W,f,d,AL);ob(0,(H-f*1.3)/2,d/2+.008,W+.02,f*1.3,d+.016,AL);
   // vitrage en retrait et parclose de l'ouvrant
@@ -319,9 +325,10 @@ export function rwBasis(G,w){const c=winCorners(G,w);if(!c)return null;const P=c
  o.addScaledVector(n,-.02);return{o,u,v,n,W,H,P}}
 let SEEN3=null;// dernière vue d'ensemble affichée
 /** Vide la scène et reconstruit la maquette ; appelée par build3 (scene3d.ts). */
+let HB=null;function herbe(){if(HB)return HB;const P=TX.vegetal('#7fa35f',3,3),x=P.c.getContext('2d');x.globalAlpha=.62;x.fillStyle='#c3d4ab';x.fillRect(0,0,9999,9999);HB=TX.texMat({c:P.c},0,{roughness:1});HB.map.repeat.set(7,7);return HB}
 export function construire(fit){
  stop3();const was=SEEN3,pos=G3.cam.position.clone(),tgt=G3.ctl.target.clone();
- IB.clear();while(G3.grp.children.length){const c=G3.grp.children.pop();c.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose()})}
+ IB.clear();G3.toit=null;while(G3.grp.children.length){const c=G3.grp.children.pop();c.parent=null;if(!c.userData.garde)vider(c)}
  shadows3();
  const E=elevs(),L=levels(),V=visLevels();if(!Object.keys(C.rooms).length&&!Object.keys(C.walls||{}).length){render3();return}
  // vue éclatée : avec tous les niveaux (ou plusieurs), les étages s'écartent ; sur un seul niveau, elle montre les détails
@@ -329,11 +336,14 @@ export function construire(fit){
  const xr=N3(),tr={transparent:true,opacity:.07,depthWrite:false},capM=mat('#2f3239',xr?tr:{}),wallM=mat('#f2ede4',xr?tr:{}),sel=S.sel,Y={},HH={};
  const bb={x0:1e9,z0:1e9,x1:-1e9,z1:-1e9,y0:1e9,y1:-1e9};
  V.forEach((l,i)=>{const y=E[l.id]+i*gap,cut=!xr&&(S.explode||(v3set().length&&l.id===top.id)),H=cut?1.05:(!S.explode&&!v3set().length?atticH(l)??(+l.h||2.5):(+l.h||2.5)),HF=+l.h||2.5,ghost=det&&cut?mat('#e9e2d6',{transparent:true,opacity:.3,depthWrite:false}):null;Y[l.id]=y;HH[l.id]=+l.h||2.5;
-  for(const r of roomsOf(l.id)){const cx=r.x+r.w/2,cz=r.y+r.d/2,PY=isPoly(r),fm=xr?mat(r.id===sel?'#ff5b1f':'#c9c2b4',{transparent:true,opacity:r.id===sel?.5:.3,depthWrite:false}):S.walk?mat('#8f8c87',{roughness:.9}):mat(r.id===sel?'#ff5b1f':roomColor(r));// visite : dalle neutre (pas de couleur de pièce aux seuils)
+  for(const r of roomsOf(l.id)){const cx=r.x+r.w/2,cz=r.y+r.d/2,PY=isPoly(r),fm=xr?mat(r.id===sel?'#ff5b1f':'#c9c2b4',{transparent:true,opacity:r.id===sel?.5:.3,depthWrite:false}):S.walk?mat('#8f8c87',{roughness:.9}):mat(r.id===sel?'#ff5b1f':r.type==='exterieur'?'#b9c79f':'#d3cec4');// visite : dalle neutre (pas de couleur de pièce aux seuils)
    if(PY)floorPoly(r,y,fm);else box(r.w,.16,r.d,fm,cx,y-.08,cz,r.id);
    if(!xr&&S.color!=='type'&&!S.walk)roomMark(r,y);
    if(!xr&&(S.color!=='type'||S.walk)&&r.type!=='exterieur')finRoom(r,y,H,opens(l.id),r.id!==sel||!!S.walk,!cut);
-   if(r.type==='exterieur'){const gm=mat('#ffffff',{transparent:true,opacity:.4});for(const sd of rsides(r))slab(sd,.06,.9,y,y+.45,gm,r.id)}
+   if(r.type==='exterieur'){if(!xr){const D=dalles3(),sh=new THREE.Shape();rpts(r).forEach(([x,z],i)=>i?sh.lineTo(x,-z):sh.moveTo(x,-z));const g=new THREE.ShapeGeometry(sh);g.rotateX(-Math.PI/2);const uv=g.getAttribute('uv');for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/D.W,uv.getY(i)/D.H);const o=new THREE.Mesh(g,r.id===sel?mat('#ff5b1f'):D.m);o.position.y=y+.004;o.receiveShadow=true;o.userData.room=r.id;G3.grp.add(o)}
+     // pas de garde-corps là où la terrasse touche la maison
+     // au ras du sol, une terrasse reste ouverte : garde-corps seulement s'il y a un étage dessous
+     if(E[l.id]>1){const IN=roomsOf(l.id).filter(q=>q.type!=='exterieur');for(const sd of rsides(r)){const mx=(sd.a[0]+sd.b[0])/2-sd.n[0]*.4,mz=(sd.a[1]+sd.b[1])/2-sd.n[1]*.4;if(!IN.some(q=>inRoom(q,mx,mz)))gardeCorps(sd,y,r.id)}}}
    for(const[px,pz]of rpts(r)){bb.x0=Math.min(bb.x0,px);bb.z0=Math.min(bb.z0,pz);bb.x1=Math.max(bb.x1,px);bb.z1=Math.max(bb.z1,pz)}bb.y0=Math.min(bb.y0,y);bb.y1=Math.max(bb.y1,y+H)}
   // murs d'un seul tenant, dans leur épaisseur réelle : les mêmes que sur le plan
   {const WM=wallModel(l.id);
@@ -356,7 +366,7 @@ export function construire(fit){
  const g=L.find(l=>l.ground);
  G3.dl.castShadow=!xr;
  // pas de gazon si un niveau enterré est affiché : il le cacherait
- if(!stack&&!xr&&g&&V.includes(g)&&!(v3set().length&&V.some(l=>l.o<g.o))){const pl=new THREE.Mesh(new THREE.CircleGeometry(Math.max(bb.x1-bb.x0,bb.z1-bb.z0)*.95+2,64),mat('#86b06a'));pl.rotation.x=-Math.PI/2;pl.position.set((bb.x0+bb.x1)/2,-.17,(bb.z0+bb.z1)/2);pl.receiveShadow=true;G3.grp.add(pl)}
+ if(!stack&&!xr&&g&&V.includes(g)&&!(v3set().length&&V.some(l=>l.o<g.o))){const pl=new THREE.Mesh(new THREE.CircleGeometry(Math.max(bb.x1-bb.x0,bb.z1-bb.z0)*.95+2,64),herbe());pl.rotation.x=-Math.PI/2;pl.position.set((bb.x0+bb.x1)/2,-.17,(bb.z0+bb.z1)/2);pl.receiveShadow=true;G3.grp.add(pl)}
  if(G){roof3(G);bb.y1=Math.max(bb.y1,G.top)}
  const cx=(bb.x0+bb.x1)/2,cz=(bb.z0+bb.z1)/2,cy=(bb.y0+bb.y1)/2;
  G3.dl.target.position.set(cx,0,cz);G3.dl.position.set(cx-14,26,cz+18);
@@ -378,5 +388,5 @@ export function construire(fit){
  // étages écartés ou réunis, autres niveaux affichés : la vue s'y rend en douceur (audit passe 4, Q55)
  if(!G3.hold&&!S.walk){const ids=V.map(l=>l.id).join();SEEN3={ids,gap,xr,ex:S.explode};
   if(fit&&was&&!calm()&&(was.ids!==ids||was.gap!==gap||was.ex!==S.explode)){play3(G3,{pos,tgt},V.map(l=>Y[l.id]),was.ids===ids&&!xr&&!was.xr?was.gap-gap:0,render3,shadows3);return}}
- render3();
+ relief();render3();
 }

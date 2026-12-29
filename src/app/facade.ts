@@ -61,10 +61,10 @@ function vnoise(n, m, R) { const v = Array.from({ length: n * m }, R); return (u
     pierre de taille : assises régulières, joints fins. Renvoie la couleur et une carte de relief (bump). */
 export function masonry(k, col, W, H, px) {
   const R = rng(k === 'moellons' ? 7 : 3), cw = Math.round(px * W), ch = Math.round(px * H), base = new THREE.Color(col), mortar = base.clone().lerp(new THREE.Color('#ddd3bf'), k === 'moellons' ? .72 : .55);
-  const N1 = vnoise(24, 24, R), N2 = vnoise(96, 96, R), N3 = vnoise(9, 9, R);
+  const N1 = vnoise(24, 24, R), N2 = vnoise(96, 96, R), N3 = vnoise(9, 9, R), N4 = vnoise(260, 260, R), N5 = vnoise(420, 420, R);
   // les pierres : centre, teinte propre (variations de la carrière), relief
-  const stones = []; const tone = () => { const c = base.clone(), hsl = {}; c.getHSL(hsl); const mo = k === 'moellons', odd = mo ? R() : 1; let dh = (R() - .5) * (mo ? .03 : .015), ds = (R() - .5) * (mo ? .16 : .07), dl = (R() - .5) * (mo ? .2 : .1);
-    if (odd < .14) { dh -= .02; ds += .12; dl -= .05 } else if (odd < .3) { ds -= .14; dl += .03 } else if (odd < .38) dl -= .12;
+  const stones = []; const tone = () => { const c = base.clone(), hsl = {}; c.getHSL(hsl); const mo = k === 'moellons', odd = mo ? R() : 1; let dh = (R() - .5) * (mo ? .03 : .015), ds = (R() - .5) * (mo ? .09 : .05), dl = (R() - .5) * (mo ? .16 : .08);
+    if (odd < .14) { dh -= .012; ds += .05; dl -= .04 } else if (odd < .3) { ds -= .07; dl += .03 } else if (odd < .38) dl -= .12;
     c.setHSL((hsl.h + dh + 1) % 1, Math.max(0, Math.min(1, hsl.s + ds)), Math.max(.08, Math.min(.92, hsl.l + dl))); return c };
   let cell;
   if (k === 'moellons') {
@@ -72,7 +72,7 @@ export function masonry(k, col, W, H, px) {
     const rows = Math.max(1, Math.round(H / .2)), rh = H / rows;
     for (let r = 0; r < rows; r++) { const n = Math.max(1, Math.round(W / (.3 + R() * .08))), cwm = W / n, sh = R() * cwm;
       for (let q = 0; q < n; q++) stones.push({ x: (sh + q * cwm + (R() - .5) * cwm * .5 + W) % W, y: (r + .5 + (R() - .5) * .4) * rh, c: tone(), b: .8 + R() * .2 }) }
-    const S = 1.7, KR = .009; // étirement horizontal ; arrondi des angles (m)
+    const S = 1.7, KR = .006; // étirement horizontal ; arrondi des angles (m)
     const wrap = (d, P) => d - Math.round(d / P) * P;
     cell = (x, y) => { const D = stones.map(s => { const dx = wrap(s.x - x, W) / S, dy = wrap(s.y - y, H); return { s, dx, dy, d: dx * dx + dy * dy } }).filter(z => z.d < .16).sort((p, q) => p.d - q.d);
       const a = D[0]; let acc = 0;
@@ -96,8 +96,8 @@ export function masonry(k, col, W, H, px) {
     if (Z.e < j) { // joint : chaux, grain fin, un peu en retrait et ombré contre les pierres
       const ao = .82 + .18 * Math.min(1, Z.e / j), f = (.9 + .16 * g1) * ao; r = mortar.r * f; gg = mortar.g * f; bl = mortar.b * f; h = .12 + .1 * g1 }
     else { // pierre : teinte propre, veines et grain, bords arrondis (plus sombres), éclairée par le haut
-      const t = Math.min(1, (Z.e - j) / (k === 'moellons' ? .03 : .012)), rd = Math.sqrt(t), lit = 1 + (k === 'moellons' ? -.06 * Z.gy : .025 * Z.gy), f = (.78 + .22 * rd) * (.86 + .2 * g1 + .1 * (g2 - .5)) * lit * Z.s.b;
-      r = Z.s.c.r * f; gg = Z.s.c.g * f; bl = Z.s.c.b * f; h = .45 + .45 * rd * (.8 + .3 * g3) + .08 * g1 }
+      const t = Math.min(1, (Z.e - j) / (k === 'moellons' ? .03 : .012)), rd = Math.sqrt(t), lit = 1 + (k === 'moellons' ? -.06 * Z.gy : .025 * Z.gy), f = (.78 + .22 * rd) * (.93 + .07 * (g1 - .5) + .1 * (g2 - .5) + .16 * (N4(u, v) - .5) + .12 * (N5(u, v) - .5) - (N4(u + .37, v + .11) > .86 ? .14 : 0)) * lit * Z.s.b;
+      r = Z.s.c.r * f; gg = Z.s.c.g * f; bl = Z.s.c.b * f; h = .45 + .45 * rd * (.8 + .3 * g3) + .04 * g1 + .06 * N4(u, v) }
     const o = (py * cw + qx) * 4, to = v => Math.max(0, Math.min(255, Math.round(Math.pow(Math.max(0, v), 1 / 2.2) * 255)));
     // couleurs THREE en linéaire : on repasse en sRGB pour le canvas
     I.data[o] = to(r); I.data[o + 1] = to(gg); I.data[o + 2] = to(bl); I.data[o + 3] = 255; const hb = Math.round(Math.max(0, Math.min(1, h)) * 255); B.data[o] = B.data[o + 1] = B.data[o + 2] = hb; B.data[o + 3] = 255 }

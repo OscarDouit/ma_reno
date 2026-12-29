@@ -20,10 +20,13 @@ export const RTYPES = { '2p': '2 pans', '4p': '4 pans (croupes)', '1p': '1 pan (
 export const RMATS = {
   ardoise: ['Ardoise naturelle', '#3d4552'], ardfc: ['Ardoise fibres-ciment', '#42474e'],
   tuilep: ['Tuile plate (petit moule)', '#8e4b35'], tuilepg: ['Tuile plate grand moule', '#94503a'],
-  tcanal: ['Tuile canal, tige de botte (tuile creuse)', '#b0623f'], tromane: ['Tuile romane', '#a85a3c'],
-  tmeca: ['Tuile mécanique à emboîtement (à côtes, losangée)', '#a4553a'], tflam: ['Tuile flamande, panne', '#9a4e36'],
+  tecaille: ['Tuile plate écaille (bas arrondi)', '#97523a'], tvern: ['Tuile vernissée (losanges de Bourgogne)', '#7d3524'],
+  tige: ['Tige de botte (tuile canal ancienne)', '#b26a45'], tcanp: ['Tuile canal, dessous plat', '#b0623f'], tromane: ['Tuile romane', '#a85a3c'],
+  tmec: ['Tuile mécanique, plat et rond', '#a8583a'], tcote: ['Tuile mécanique à côte', '#a4553a'], tlos: ['Tuile mécanique losangée', '#a4553a'], tmars: ['Tuile mécanique, type Marseille', '#ab5a3b'], tpetit: ['Tuile mécanique, petit moule', '#9c5038'], tgrand: ['Tuile grand moule, faible galbe', '#8f4a35'], tflam: ['Tuile flamande, panne', '#9a4e36'],
   tuileb: ['Tuile béton', '#6f4a40'], tuile: ['Tuile terre cuite (forme à préciser)', '#a4553a', 1],
-  chaume: ['Chaume', '#9b8456'], zinc: ['Zinc', '#8c949b'], bac: ['Bac acier', '#4b5157'], membrane: ['Membrane (toit plat)', '#5d6168'], vegetal: ['Toiture végétalisée', '#6f8f4f'],
+  tcanal: ['Tuile canal, tige de botte (tuile creuse)', '#b0623f', 1], tmeca: ['Tuile mécanique à emboîtement (à côtes, losangée)', '#a4553a', 1],
+  lauze: ['Lauze (pierre)', '#8d867b'], bardeau: ['Bardeau de bois', '#94765a'], shingle: ['Bardeau bitumé (shingle)', '#4a4d50'],
+  chaume: ['Chaume', '#9b8456'], zinc: ['Zinc', '#8c949b'], cuivre: ['Cuivre', '#7a4f3e'], bac: ['Bac acier', '#4b5157'], onde: ['Plaque ondulée fibres-ciment', '#9b9d9a'], solaire: ['Panneaux solaires intégrés', '#4b5157'], membrane: ['Membrane (toit plat)', '#5d6168'], vegetal: ['Toiture végétalisée', '#6f8f4f'],
 };
 /** Teintes de couverture, proposées selon le matériau. */
 export const RTEI = { rouge: ['Rouge', '#a8492f'], vieilli: ['Rouge vieilli, nuancé', '#93583f'], brun: ['Brun', '#6b4132'], sable: ['Sablé, ocre', '#b98a5b'], ardoise: ['Ardoisé', '#41464f'], noir: ['Noir', '#2c2e32'], naturel: ['Naturel', '#8f979e'], quartz: ['Prépatiné quartz', '#7b8288'], anthra: ['Anthracite', '#3a3e43'] };

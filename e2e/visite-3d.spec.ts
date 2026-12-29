@@ -121,10 +121,12 @@ test('Q76 : la visite est préparée pendant que la 3D est au repos', async ({ p
   expect((await compte(page)).images).toBe(0);
   expect(await memesOmbres(page)).toBe(true);
   await compter(page);
-  const avant = await page.evaluate(() => (window as any).__app.scene3d.G3.r.info.programs.length);
+  // les programmes d'ombre, minuscules, ne se préparent pas : ils ne servent qu'au moment où l'ombre est dessinée
+  const programmes = () => page.evaluate(() => (window as any).__app.scene3d.G3.r.info.programs.filter((p: any) => p.type !== 'MeshDepthMaterial').length);
+  const avant = await programmes();
   await page.evaluate(() => { const b = document.createElement('button'); b.dataset.walk = ''; document.body.append(b); b.click(); });
   await page.waitForFunction(() => (window as any).__app.state.S.walk && document.getElementById('busy')?.hidden);
-  const apres = await page.evaluate(() => (window as any).__app.scene3d.G3.r.info.programs.length);
+  const apres = await programmes();
   expect(apres - avant).toBeLessThanOrEqual(1);
   // une seule image dessinée à l'entrée, déjà au bon endroit
   expect((await compte(page)).images).toBe(1);

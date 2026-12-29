@@ -12,8 +12,11 @@ export function roomInfo(id){const ts=tasks().filter(t=>(t.rooms||[]).includes(i
 export function roomColor(r){return(TYPES[r.type]||TYPES.autre).c}
 /** Repère de la vue maison : il suit uniquement les tâches du planning liées à la pièce (todo, doing, done ; ok = aucune tâche). */
 export function roomCat(r){const s=roomInfo(r.id).s;return s==='none'?'ok':s}
+/** Tâches en retard à la date du jour ; une pièce les signale par une pastille, sans changer d'état. */
+export const lateTasks=()=>S.at===TODAY?tasks().filter(t=>t.st!=='done'&&end(t)<TODAY):[];
+export const roomLate=r=>lateTasks().some(t=>(t.rooms||[]).includes(r.id));
 /** Avancement des travaux de la pièce, en mots (étiquettes de la vue maison). */
-export const roomWork=r=>RSL[roomInfo(r.id).s];
+export const roomWork=r=>RSL[roomInfo(r.id).s]+(roomLate(r)?', en retard':'');
 // Sans tâche, on reprend le choix du plan (« Que prévoyez-vous ? ») au lieu de l'ancien « état de départ » (audit passe 2, N12).
 const PLANW={neuf:'À créer',demol:'À démolir',rien:'Pas de travaux',rafraichir:'À rafraîchir',renover:'À rénover'};
 export function roomState(r){const i=roomInfo(r.id);if(i.s!=='none')return RSL[i.s];if(r.sup&&r.ph!=='neuf'&&r.ph!=='demol')return'Travaux à préciser';const k=r.ph==='neuf'?'neuf':r.ph==='demol'?'demol':r.cond==='bon'?'rien':r.cond==='rafraichir'?'rafraichir':'renover';return k==='rien'?PLANW.rien:PLANW[k]+' · aucune tâche encore'}
