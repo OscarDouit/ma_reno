@@ -25,7 +25,13 @@ export function phoneSheet(v) {
   if (!S.phone) return null;
   return T ? T.vue(v) : '<div class="skel" aria-hidden="true"><i style="width:30%"></i><i class="skt" style="width:70%"></i><i class="skb"></i><i class="skb"></i></div>';
 }
-export function afterPhoneSheet() { syncMeasBar(); T?.apres(); }
+/** Vignettes des photos, au téléphone comme sur ordinateur. */
+function loadThumbs() {
+  document.querySelectorAll('#sheet img[data-blob]:not([src])').forEach((im) => {
+    assetLoad('/_blob/' + im.dataset.blob).then((u) => (im.src = u)).catch(() => {});
+  });
+}
+export function afterPhoneSheet() { loadThumbs(); syncMeasBar(); T?.apres(); }
 
 // ------------------------------------------------------------------ photos et pièces
 export const mFmt = (n) => (+n).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' m';

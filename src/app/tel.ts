@@ -128,7 +128,7 @@ export function vue(v) {
 const retomber = () => { S.v = { k: S.fond?.k || 'chantier' }; return vue(S.v); };
 const base = (k) => ({ chantier: vTravaux, artisans: F.vArtisans, planning: vCalendrier, dossier: F.vAutorisations, budget: vBudget })[k]();
 export function apres() {
-  loadThumbs(); ticketBack(); F.apres(); placer(); maison(); retour();
+  ticketBack(); F.apres(); placer(); maison(); retour();
   const f = document.querySelector('#sc .pfeu');
   if (f && haut) f.scrollTop = haut;
   if (focusSur && f) { focusSur = ''; f.focus({ preventScroll: true }); }
@@ -399,11 +399,6 @@ function prendrePhoto({ task, room, fiche }) {
     }
   };
   i.click();
-}
-function loadThumbs() {
-  document.querySelectorAll('#sheet img[data-blob]:not([src])').forEach((im) => {
-    assetLoad('/_blob/' + im.dataset.blob).then((u) => (im.src = u)).catch(() => {});
-  });
 }
 
 // ------------------------------------------------------------------ à continuer sur un plus grand écran
