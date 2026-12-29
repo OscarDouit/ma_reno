@@ -46,7 +46,7 @@ const parDate = (a, b) => pd(a.d) - pd(b.d);
 
 /** Un artisan par nom, casse et espaces à part :
     { id, n, tel, lots, T (ses tâches), V (tâches où il n'a qu'un devis), P (ses paiements { t, x, tard }), cours, venir, finies,
-      retards, accepter, attendre, acceptes, paye, reste, du (à payer maintenant), fini } */
+      retards, accepter, attendre, acceptes, ecartes, paye, reste, du (à payer maintenant), fini } */
 export function artisansDe(T = tasks(), arts = meta().arts || []) {
   const by = new Map(), td = ymd(Date.now());
   const de = (n) => { const k = cle(n); if (!by.has(k)) by.set(k, { id: idArtisan(n), n: String(n).trim(), tel: '', lots: new Set(), T: [], V: [], fiche: null }); return by.get(k); };
@@ -65,7 +65,7 @@ export function artisansDe(T = tasks(), arts = meta().arts || []) {
     // devis accepté sans échéancier : ce qui reste se lit dans le devis
     const reste = som(P.filter((p) => !p.x.p)) + L.filter((t) => !(t.pay || []).length && retained(t)).reduce((s, t) => s + restDue(t), 0);
     const cours = n('doing'), venir = n('todo'), finies = n('done');
-    return { ...a, lots: [...a.lots], P, cours, venir, finies, retards: a.T.filter((t) => lateDays(t) > 0).length, accepter: nb('recu'), attendre: nb('rien'), acceptes: nb('ok'), paye, reste, du: som(P.filter((p) => p.tard)), fini: a.T.length > 0 && !cours && !venir && !reste && !nb('recu') };
+    return { ...a, lots: [...a.lots], P, cours, venir, finies, retards: a.T.filter((t) => lateDays(t) > 0).length, accepter: nb('recu'), attendre: nb('rien'), acceptes: nb('ok'), ecartes: nb('ecarte'), paye, reste, du: som(P.filter((p) => p.tard)), fini: !cours && !venir && !reste && !nb('recu') && D.length > 0 };
   }).sort((a, b) => a.fini - b.fini || debut(a) - debut(b) || a.n.localeCompare(b.n, 'fr'));
 }
 const debut = (a) => { const t = a.T.find((x) => x.st !== 'done') || a.V[0] || a.T[0]; return t ? pd(t.d) : Infinity; };

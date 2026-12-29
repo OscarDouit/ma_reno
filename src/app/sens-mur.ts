@@ -156,7 +156,7 @@ export function epaissirChoix(t, direct = false) {
   if (direct) { const x = { k: 'ext', dit: "vers l'extérieur", ...epaissirVers(lid, L, t) }; ecrireChoix(x, t); return }
   if (k0.some(v => Math.abs(v - t) > 5e-4)) { const R = reponsesEp(lid, L, t), dessin = croquis(lid, L.map(trace)); Q = { cle: cleDe(L), d: etat(null), t, k0, svg: dessin(null), L: R.map(x => ({ ...x, svg: dessin(x) })) } }
   // au clavier, la touche Tab mène ensuite à la première proposition
-  void import('./menu-plan').then(m => { quitter(); m.dessiner(true); setTimeout(() => { const e = Q && $('#fmenu .fm-ec'); if (!e) return; e.nextElementSibling?.removeAttribute('open'); e.closest('.fm-c').scrollTop = 0; if (document.activeElement === document.body) e.focus({ preventScroll: true }) }, 0) });
+  void import('./menu-plan').then(m => { quitter(); m.dessiner(true); setTimeout(() => { const e = Q && $('#fmenu .fm-ec'); if (!e) return; e.nextElementSibling?.removeAttribute('open'); e.closest('#sheet').scrollTop = 0; if (document.activeElement === document.body) e.focus({ preventScroll: true }) }, 0) });
 }
 V.epaissir = epaissirChoix; // déjà chargé : appliqué tout de suite au mur choisi, avant qu'on en choisisse un autre
 function ecrireChoix(x, t) {

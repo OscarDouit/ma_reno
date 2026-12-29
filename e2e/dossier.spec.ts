@@ -1,12 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
-import { erreurs, exemple, vers } from './outils';
+import { erreurs, etapeDossier, exemple, vers } from './outils';
 
 // Lot 1E (audit passe 4) : dossier de mairie juste.
 
-async function dossier(page: Page) {
+async function dossier(page: Page, etape = 'form') {
   await exemple(page);
   await vers(page, 'dossier');
-  await expect(page.locator('.dpm').first()).toBeVisible();
+  await etapeDossier(page, etape);
 }
 const etatDpc4 = (page: Page) => page.locator('.dpp', { hasText: 'Façades et toitures' }).locator('.dps');
 async function choisir(page: Page, cle: string, texte: string) {
@@ -19,7 +19,8 @@ async function choisir(page: Page, cle: string, texte: string) {
 
 test('Q33 : façades avant et après repérées, « Prête » seulement une fois matériaux et couleurs donnés', async ({ page }) => {
   const errs = erreurs(page);
-  await dossier(page);
+  await dossier(page, 'plan');
+  await page.locator('[data-dpo=pieces] summary').click();
   await expect(etatDpc4(page)).toHaveText('À compléter');
   const planches = page.locator('.dpm svg');
   await expect(planches).toHaveCount(2);
@@ -28,10 +29,14 @@ test('Q33 : façades avant et après repérées, « Prête » seulement une fois
   const dessin = (i: number) => planches.nth(i).evaluate((s) => [...s.querySelectorAll('g[transform*=scale]')].map((g) => g.innerHTML).join(''));
   expect(await dessin(0)).not.toBe(await dessin(1));
   await expect(planches.first()).toContainText('À préciser');
+  await etapeDossier(page, 'fen'); await expect(page.locator('[data-dptard]')).toBeVisible();
   for (const [k, t] of [['*|mat0', 'Bois'], ['*|col0', 'Blanc cassé'], ['*|mat', 'Aluminium'], ['*|col', 'Gris anthracite']]) await choisir(page, k, t);
+  await expect(page.locator('.dsec[data-k=fen]')).toHaveClass(/ok/); await expect(page.locator('.dpfd')).toHaveText('Matière et couleur choisies');
+  await etapeDossier(page, 'plan');
   await expect(etatDpc4(page)).toHaveText('Prête');
   await expect(planches.nth(1)).not.toContainText('À préciser');
   // une seule diffère, avec une teinte hors liste, tapée au clavier
+  await etapeDossier(page, 'fen');
   await choisir(page, 'o-ex6|col', 'Autre teinte');
   await expect(page.locator('[data-mzt="o-ex6|col"]')).toBeFocused();
   await page.keyboard.type('RAL 7039');
@@ -40,6 +45,7 @@ test('Q33 : façades avant et après repérées, « Prête » seulement une fois
   await page.waitForTimeout(300);
   await expect(page.locator('[data-mzc="o-ex6|col"]')).toBeFocused();
   await expect(page.locator('[data-mzc="*|col"]')).toHaveText('Différents');
+  await etapeDossier(page, 'plan');
   await expect(planches.nth(1)).toContainText('RAL 7039');
   expect(errs).toEqual([]);
 });
@@ -99,7 +105,7 @@ test('Q35 : sans réseau ni formulaire gardé, le message dit quoi faire', async
 });
 
 test('Q66 : planches agrandies au clavier, étapes nommées, remplissage automatique', async ({ page }) => {
-  await dossier(page);
+  await dossier(page, 'plan');
   const p1 = page.getByRole('button', { name: 'Agrandir la planche 1 : DPC4, Façades, État existant' });
   await p1.focus();
   await page.keyboard.press('Enter');
@@ -107,11 +113,12 @@ test('Q66 : planches agrandies au clavier, étapes nommées, remplissage automat
   await expect(p1).toHaveClass(/big/);
   await page.keyboard.press('Enter');
   await expect(p1).toHaveAttribute('aria-expanded', 'false');
+  await etapeDossier(page, 'form');
   for (const [k, v] of [['nom', 'family-name'], ['prenom', 'given-name'], ['naiss', 'bday'], ['tel', 'tel'], ['email', 'email']])
     await expect(page.locator(`[data-dpd=${k}]`)).toHaveAttribute('autocomplete', v);
-  // fenêtre étroite : le nom de l'étape n'est plus écrit, mais reste annoncé
-  await page.setViewportSize({ width: 800, height: 900 });
-  await expect(page.getByRole('link', { name: /^Étape \d+ : Aspect extérieur, terminée$/ })).toBeVisible();
-  const noms = await page.locator('.dst a').evaluateAll((L) => L.map((a) => a.getAttribute('aria-label')));
-  expect(noms.every((n) => /^Étape \d+\u00a0: \S/.test(n || ''))).toBe(true);
+  // une étape à la fois : son nom et son état restent annoncés
+  const noms = await page.locator('.dsec h3 button').allInnerTexts();
+  expect(noms).toHaveLength(5);
+  await expect(page.getByRole('button', { name: /^Étape 5 : Formulaire/ })).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('.dsec h3 button[aria-expanded=true]')).toHaveCount(1);
 });

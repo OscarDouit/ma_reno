@@ -56,7 +56,7 @@ test('planning : titre, mois et légende', async ({ page }) => {
   const errs = erreurs(page);
   await exemple(page);
   await vers(page, 'planning');
-  await expect(page.locator('.progl').first()).toContainText('terminée');
+  await expect(page.locator('.t4s')).toContainText('terminée');
   const mois = await page.locator('.gth .gtk i').allInnerTexts();
   for (const m of mois) expect(m[0], `mois « ${m} »`).toBe(m[0].toUpperCase());
   expect(errs).toEqual([]);

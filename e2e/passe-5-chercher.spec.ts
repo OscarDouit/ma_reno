@@ -69,7 +69,7 @@ test('NO15 : un artisan se trouve par son nom ; « Voir les autres » déplie', 
 
 test('NO15 : les actions partent de la recherche', async ({ page }) => {
   await exemple(page);
-  await ouvrir(page); await page.keyboard.type('ajouter une tache'); await page.keyboard.press('Enter'); await expect(page.locator('#e-t')).toBeFocused();
+  await ouvrir(page); await page.keyboard.type('ajouter une tache'); await page.keyboard.press('Enter'); await expect(page.locator('#t4-t')).toBeFocused();
   await ouvrir(page); await page.keyboard.type('noter depense'); await page.keyboard.press('Enter'); await expect(page.locator('#dep-m')).toBeVisible(); await adresse(page).toBe('#budget');
   await ouvrir(page); await page.keyboard.type('ajouter une piece'); await page.keyboard.press('Enter'); await expect(page.locator('#dimpop :focus')).toHaveCount(1); await page.keyboard.press('Escape'); await expect(page.locator('#dimpop')).toHaveCount(0);
   await ouvrir(page); await page.keyboard.type('raccourcis'); await page.keyboard.press('Enter'); await expect(page.locator('dialog.raccourcis')).toContainText('Ctrl+K');

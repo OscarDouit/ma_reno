@@ -48,7 +48,7 @@ export const contraste = () => {
 };
 
 /* ---- les trois onglets de l'ordinateur (Maison, Travaux, Budget) et leurs vues ---- */
-const ONGLET: Record<string, string> = { plan: 'maison', maison: 'maison', chantier: 'travaux', planning: 'travaux', dossier: 'travaux', budget: 'budget' };
+const ONGLET: Record<string, string> = { plan: 'maison', maison: 'maison', chantier: 'travaux', planning: 'travaux', artisans: 'travaux', dossier: 'travaux', budget: 'budget' };
 /** Va à une vue comme une personne : l'onglet de l'en-tête, puis le choix en haut de l'écran. Déjà ouverte, elle revient à sa vue d'ensemble. */
 export async function vers(page: Page, vue: string) {
   const o = page.locator(`header nav [data-onglet=${ONGLET[vue]}]`), dedans = (await o.getAttribute('aria-current')) === 'true';
@@ -92,3 +92,40 @@ export const tel = {
   fiche: (page: Page) => page.locator('.pfeu h2, .pcard h2'),
   page: (page: Page) => page.locator('#sc h2.pt'),
 };
+// ------------------------------------------------------------------ fiche à droite et autorisations (refonte, étape 4)
+/** Déplie « Plus de réglages » et toutes les rubriques de la fiche ouverte à droite. */
+export async function toutDeplier(page: Page) {
+  const plus = page.locator('.t4f [data-t4plus]'); await page.locator('.t4f').waitFor();
+  if (await plus.count() && (await plus.getAttribute('aria-expanded')) === 'false') await plus.click();
+  await page.locator('.t4f details').evaluateAll((L) => L.forEach((d) => { (d as HTMLDetailsElement).open = true; }));
+  await page.waitForTimeout(80);
+}
+/** Ouvre une tâche depuis le calendrier, tout déplié. */
+export async function ouvrirTache(page: Page, id: string) {
+  await page.click(`.gtr[data-task="${id}"]`); await page.locator('#e-t').waitFor(); await toutDeplier(page);
+}
+/** Ouvre une étape des autorisations et montre son outil. `k` : rep, fen, photo, plan ou form. */
+export async function etapeDossier(page: Page, k: string) {
+  const s = page.locator(`.dsec[data-k=${k}]`), b = s.locator('h3 button'); await s.waitFor({ timeout: 15_000 });
+  if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click();
+  const voir = s.locator('[data-dpvoir]'); await s.locator('.dstc > *').first().waitFor();
+  if (await voir.count()) await voir.click();
+  await s.locator(k === 'rep' ? '.dpq' : '.dpou').waitFor();
+}
+
+/* ---- le plan : niveaux, calques et outils moins courants sont dans des menus ; la fiche de droite a deux parties ---- */
+/** Clique un choix des barres du plan, en ouvrant d'abord le menu où il est rangé (niveaux, « Pièces » ou « Autres »). */
+export async function menu(page: Page, q: string) {
+  const c = page.locator(q).first();
+  if (!(await c.isVisible())) {
+    const m = /data-(lvl|addlvl|roofed|nivset|v3)/.test(q) ? '[data-lvlmenu]' : /data-(layer|show)/.test(q) ? '[data-disp]' : '[data-tmenu=plus]';
+    await page.locator(`#tools ${m}`).click();
+  }
+  await c.click();
+}
+/** Partie « Travaux » (ou « Dessin ») de la fiche ouverte à droite du plan. */
+export const partie = (page: Page, p: 'dessin' | 'travaux') => page.locator(`#fmenu [data-partie=${p}]`).click();
+/** Choisit une pièce sur le plan, en cliquant sur son nom. */
+export const piece = (page: Page, id: string) => page.locator(`#plan [data-room="${id}"]`).first().click({ force: true });
+/** Bouton du niveau affiché, quand le plan est à l'écran sans fiche ouverte ni toiture ni réseau : c'est la vue d'ensemble du plan. */
+export const planSeul = (page: Page) => page.locator('.app.colonne:not(:has(#sheet[data-cote])) [data-lvlmenu]');

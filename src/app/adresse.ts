@@ -19,11 +19,14 @@ export type Place = { mode: 'plan' | '3d'; sec: string; v: Vue; lvl?: string; vi
 /** Vues d'un élément du plan ou de la maison : elles allument Plan ou Maison 3D, pas la section d'origine. */
 const ELEMENTS = new Set(['home', 'room', 'wall', 'open', 'dev', 'circ', 'item', 'annot', 'multi', 'side', 'calque', 'mat', 'tab', 'net3', 'elev', 'roof', 'fac']);
 /** Onglets qui sont des pages entières : leur vue porte le nom de l'onglet. */
-export const PAGES_ENTIERES = ['chantier', 'planning', 'budget', 'dossier'];
+export const PAGES_ENTIERES = ['chantier', 'artisans', 'planning', 'budget', 'dossier'];
 /** Onglet allumé sur ordinateur. */
 export function section(v: Vue = App.v): string {
   if (v.k === 'board') return 'planning';
   if (v.k === 'qty') return 'budget';
+  if (v.k === 'artisan') return 'artisans';
+  // sur ordinateur, la fiche d'une tâche s'ouvre à côté d'une page des Travaux ou du Budget
+  if (v.k === 'task' && !App.phone) return v.from && v.from.k !== 'dossier' && PAGES_ENTIERES.includes(v.from.k) ? v.from.k : 'chantier';
   if (PAGES_ENTIERES.includes(v.k)) return v.k;
   return ELEMENTS.has(v.k) || !App.sec ? (App.mode === 'plan' ? 'plan' : 'maison') : App.sec;
 }
@@ -117,6 +120,8 @@ export function lire(s: string[], tel: boolean = !!App.phone): Place {
     if (a === 'poses') return page('planning', b === 'etapes' ? { k: 'wfcfg', from: { k: 'board' } } : { k: 'board' }, { k: 'pbig', id: s.join('/') });
     return page('planning', { k: 'planning' }, a === 'toutes' ? { k: 'chantier', m: a } : { k: o === 'taches' ? 'chantier' : 'planning' });
   }
+  // un artisan qui ouvre ce lien n'a que ses propres tâches à voir
+  if (o === 'artisans') { const v = a ? { k: 'artisan', id: a } : { k: 'artisans' }; return App.art ? lire(['chantier'], tel) : page(tel ? 'plan' : 'artisans', v, { ...v }); }
   if (o === 'budget') return page('budget', a === 'quantites' ? { k: 'qty', from: { k: 'budget' } } : { k: 'budget' }, { k: 'budget' });
   if (o === 'depenses' && a && b && a !== 'nouvelle') { // sur ordinateur, une dépense se lit dans la fiche de sa tâche
     const la = (Data.tasks[a]?.pay || []).some((x: any) => x.id === b);
@@ -125,7 +130,6 @@ export function lire(s: string[], tel: boolean = !!App.phone): Place {
   if (o === 'depenses') return page('budget', { k: 'budget' }, a === 'nouvelle' ? { k: 'pexp', ...(b && Data.tasks[b] ? { id: b } : {}) } : { k: 'budget' });
   if (o === 'dossier') return { ...page('dossier', { k: 'dossier' }), etape: Math.max(0, parseInt(a, 10) || 0) };
   if (o === 'lexique') return page('plan', { k: 'gloss', from: { k: 'home' } }, { k: 'gloss', from: { k: 'chantier' } });
-  if (o === 'artisans') return page(tel ? 'plan' : 'chantier', { k: 'chantier' }, a ? { k: 'artisan', id: a } : { k: 'artisans' });
   if (o === 'chantier') return page(tel ? 'plan' : 'chantier', { k: 'chantier' }, { k: a === 'reprise' ? 'prep' : 'chantier' });
   return page('plan', { k: 'home' }, { k: 'chantier' });
 }

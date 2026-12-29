@@ -1,5 +1,5 @@
 import { test, expect, devices } from '@playwright/test';
-import { erreurs, exemple, tel, vers } from './outils';
+import { erreurs, exemple, tel, vers, etapeDossier } from './outils';
 
 // Vagues D et E de la 3e passe : retards visibles tâche par tâche, maison du téléphone gardée, dossier honnête.
 
@@ -32,17 +32,12 @@ test('dossier : les réponses non données sont marquées « supposé, à confir
   const errs = erreurs(page);
   await exemple(page);
   await vers(page, 'dossier');
-  await expect(page.locator('.dpq')).toBeVisible();
-  const sup = page.locator('.dpq .dpg', { hasText: 'Supposé' });
-  const n = await sup.count();
-  // une fois une réponse choisie, la mention disparaît de cette question
-  if (n) {
-    const row = page.locator('.dpqr').filter({ has: page.locator('.dpg', { hasText: 'Supposé' }) }).first();
-    // confirmer la réponse supposée : la rouvrir et la choisir telle quelle
-    await row.locator('button').first().click();
-    await row.locator('[role=option][aria-selected=true]').click();
-    await expect(sup).toHaveCount(n - 1);
-  }
+  await etapeDossier(page, 'rep'); await page.locator('[data-dpo=q] > summary').click();
+  const sup = page.locator('.dpg', { hasText: 'Supposé' });
+  const n = await sup.count(); expect(n).toBeGreaterThan(0);
+  // une fois la réponse supposée confirmée, la mention disparaît de cette question
+  await page.locator('.dpqr').filter({ has: page.locator('.dpg', { hasText: 'Supposé' }) }).first().locator('[data-dpq][aria-pressed=true]').click();
+  await expect(sup).toHaveCount(n - 1);
   expect(errs).toEqual([]);
 });
 
@@ -166,7 +161,7 @@ test('tirer un côté vers une pièce voisine : il s\'y colle, et la fusion est 
   await expect(page.locator('#toast')).toContainText('Mur collé à « Chambre »');
   await page.keyboard.press('Escape');
   await page.mouse.click(450, bb.y + 40);
-  await page.locator('[data-rmerge]').click();
+  await page.click('#fmenu .fm-plus > summary'); await page.locator('[data-rmerge]').click();
   await expect(page.locator('#plan')).toHaveAttribute('aria-label', /1 pièce/);
   expect(errs).toEqual([]);
 });

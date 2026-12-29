@@ -1,6 +1,6 @@
 import { devices } from '@playwright/test';
 import { test, expect, COMPTES, type BaseSimulee } from './base-simulee';
-import { tel, vers } from './outils';
+import { tel, vers, ouvrirTache } from './outils';
 
 // Une tâche peut avoir un « Déjà payé » noté sans détail : ajouter un paiement ne doit pas effacer ce montant.
 // t-peint : 1 200 € prévus, 400 € déjà payés, aucun paiement détaillé.
@@ -10,11 +10,11 @@ const lignes = async (base: BaseSimulee) => ((await tache(base)).pay || []).map(
 const prevoir = async (base: BaseSimulee) => base.ecrire('proprietaire', 'tasks', 't-peint', { ...(await tache(base)), s: 400, mb: COMPTES.artisan.id }); // confiée à l'artisan : sinon il n'y note rien (lot 4C)
 const fiche = async (base: BaseSimulee, browser: any) => {
   const page = await (await base.contexte(browser, 'proprietaire', { viewport: { width: 1440, height: 900 } })).newPage();
-  await page.goto(base.url); await vers(page, 'planning'); await page.click('.gtr[data-task=t-peint]');
+  await page.goto(base.url); await vers(page, 'planning'); await ouvrirTache(page, 't-peint');
   return page;
 };
 
-test('« + Paiement » garde le déjà payé et propose le reste', async ({ base, browser }) => {
+test('« Ajouter un paiement » garde le déjà payé et propose le reste', async ({ base, browser }) => {
   await prevoir(base);
   const page = await fiche(base, browser);
   await page.click('[data-tpaynew]');
@@ -22,7 +22,7 @@ test('« + Paiement » garde le déjà payé et propose le reste', async ({ base
   expect((await tache(base)).s).toBe(400);
 });
 
-test('« Échéancier type » garde le déjà payé et répartit le reste', async ({ base, browser }) => {
+test('« Prévoir trois paiements » garde le déjà payé et répartit le reste', async ({ base, browser }) => {
   await prevoir(base);
   const page = await fiche(base, browser);
   await page.click('[data-tsched]');

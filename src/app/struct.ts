@@ -8,7 +8,7 @@ import { wfBlock, wfHist } from './wf';
 import { PH_S, Q_S, inState, newPh, phRow, sPh } from './phase';
 import { back } from './panels';
 import { commit, put, toast } from './save';
-import { beamRule, issueBox } from './rules';
+import { beamRule } from './rules';
 import { C, S, esc, fromU, lvlName, mm, r3, uid } from './state';
 import { V } from './vars';
 import { wSnap, wallUnder, wallsOf } from './walls';
@@ -137,7 +137,7 @@ export function sDrag(d, p, u) {
 const stPh = s => phRow('stph', Q_S, sPh(s), wfBlock(s));
 export function vStruct(s) {
   const poteau = s.kind === 'poteau', notes = ex => `<div class="fg"><label class="full">Notes<textarea class="f" data-sf="notes" placeholder="${ex}"${S.ro ? ' disabled' : ''}>${esc(s.notes || '')}</textarea></label></div>`;
-  return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · structure</p><h2>${esc(structName(s))}</h2>${issueBox('item', s.id)}${stPh(s)}
+  return `${back('Plan')}<p class="kick">${esc(lvlName(s.lvl))} · structure</p><h2>${esc(structName(s))}</h2>${stPh(s)}
   ${poteau ? notes('Reprend la poutre du séjour, plot béton en pied…') + '<p class="note">Glissez le poteau pour le déplacer ; il s\'accroche aux angles et aux murs.</p>'
     : notes('Ouverture séjour-cuisine, appuis sur sommiers béton, étais pendant la pose…') + `<p class="note" style="color:var(--ink)"><b>À faire valider :</b> le profil d'une poutre se calcule selon la portée et ce qu'elle porte. Faites-le dimensionner par un bureau d'études structure avant d'ouvrir un mur porteur, et prévoyez au moins 20 cm d'appui de chaque côté.</p>
   <p class="note">Glissez la poutre pour la déplacer, ou un rond orange pour régler une extrémité. Elle est dessinée en pointillés car elle passe au-dessus du plan de coupe.</p>`}${wfHist(s)}`;

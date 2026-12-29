@@ -111,11 +111,13 @@ export function panBy(dx,dy){Z.free=true;Z.cx+=dx;Z.cy+=dy;reframe()}
 /** La vue bouge, le dessin non : seuls le cadre et le quadrillage changent (audit passe 4, Q47).
     Le plan est redessiné à la fin du geste ou après une courte pause. L'épaisseur des traits dépend de l'échelle :
     pendant un zoom, un plan vite dessiné l'est à chaque pas, un grand plan seulement quand l'échelle a trop changé. */
+/** Le quadrillage continue sous la colonne de réglages, transparente quand rien n'est choisi. */
+const sousColonne=w=>$('#app').classList.contains('colonne')&&innerWidth>860?w*360/Math.max(1,$('#stage').clientWidth):0;
 function reframe(){const st=$('#stage');if(!st.clientWidth||!st.clientHeight)return;const D=V.drawn;if(!D){drawPlan();return}
  const vb=planVB(),q=vb[2]/D.vb[2];
  if(Math.abs(q-1)>1e-9&&(D.ms<8||q>1.5||q<1/1.5)||Math.hypot(vb[0]+vb[2]/2-D.vb[0]-D.vb[2]/2,vb[1]+vb[3]/2-D.vb[1]-D.vb[3]/2)>vb[2]){drawPlan();return}
  V.gl=null;V.vbP=vb;V.redessiner=true;const svg=$('#plan'),g=svg.querySelector('[data-bg]');svg.setAttribute('viewBox',vb.join(' '));
- if(g)['x','y','width','height'].forEach((k,i)=>g.setAttribute(k,vb[i]));
+ if(g)[vb[0],vb[1],vb[2]+sousColonne(vb[2]),vb[3]].forEach((v,i)=>g.setAttribute(['x','y','width','height'][i],v));
  clearTimeout(V.late);V.late=setTimeout(()=>{if(V.redessiner&&S.mode==='plan'&&!V.pinch&&V.drag?.mode!=='pan')drawPlan()},120)}
 /** Niveaux affichés en calque par-dessus le niveau qu'on modifie (vue Plan). */
 export const pshow=()=>(S.planShow||[]).filter(id=>C.levels[id]&&id!==S.lvl);
@@ -157,7 +159,7 @@ export function drawPlan(){
  // changement de niveau : court fondu
  if(cur&&V.lvlSeen!==cur.id){if(V.lvlSeen&&C.levels[V.lvlSeen]&&!V.drag&&!calm())svg.animate([{opacity:.15},{opacity:1}],{duration:200,easing:'ease-out'});V.lvlSeen=cur.id}
  // pendant une transition, le quadrillage couvre aussi le cadre de départ
- const G=V.gl?V.gl.a:V.vbP,gx=Math.min(x0,G[0]),gy=Math.min(y0,G[1]),gw=Math.max(x0+w,G[0]+G[2])-gx,gh=Math.max(y0+h,G[1]+G[3])-gy;
+ const G=V.gl?V.gl.a:V.vbP,gx=Math.min(x0,G[0]),gy=Math.min(y0,G[1]),gw=Math.max(x0+w,G[0]+G[2])-gx+sousColonne(w),gh=Math.max(y0+h,G[1]+G[3])-gy;
  const ms=[.05,.1,.25,.5,1].find(m=>m/u>=10)||1,MJ=[1,5].find(m=>m/u>=30)||5,mn=ms<MJ?ms:MJ/5;
  let o=`<defs><pattern id="g1" x="0" y="0" width="${mn}" height="${mn}" patternUnits="userSpaceOnUse"><path d="M${mn} 0H0V${mn}" fill="none" stroke="var(--gl)" stroke-width="${u}"/></pattern>
  <pattern id="g2" x="0" y="0" width="${MJ}" height="${MJ}" patternUnits="userSpaceOnUse"><rect width="${MJ}" height="${MJ}" fill="url(#g1)"/><path d="M${MJ} 0H0V${MJ}" fill="none" stroke="var(--gl2)" stroke-width="${u*1.3}"/></pattern>
@@ -261,7 +263,10 @@ export function endDrag(){if(!V.drag)return;const d=V.drag;V.drag=null;V.algn=nu
  if(d.mode==='box'){if(!d.moved&&d.tog){toggleMulti(...d.tog);sheet();drawPlan();return}if(!d.moved){S.sel=null;S.selW=null;S.selO=null;S.multi=null;if(S.v.k!=='home'&&['room','wall','open','item','side','annot','multi'].includes(S.v.k)){S.v={k:'home'};sheet()}drawPlan();return}
   const M=boxPick(S.lvl,d.a,d.b);if(d.add&&S.multi&&S.v.k==='multi')for(const k of Object.keys(M))M[k]=[...new Set([...S.multi[k],...M[k]])];setMulti(M);sheet();drawPlan();return}
  if(d.mode==='omove'){const o=C.openings[d.id],no=o&&d.moved&&omoveNo(d);if(no){toast(no,false);drawPlan();return}if(o&&d.moved&&['x','y','dir','side'].some(k=>d.r[k]!==d.o[k]))commit('Ouverture déplacée',()=>put('openings',{...o,dir:d.r.dir,x:d.r.x,y:d.r.y,side:d.r.side}));else drawPlan();return}
- if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(S.phone&&!d.moved){Z.free=false;S.sel=d.tap&&C.rooms[d.tap]?d.tap:null;S.v=S.sel?{k:'proom',id:S.sel}:{k:'home'};sheet();drawPlan();return}if(d.keep){drawPlan();toolsUI();return}if(!d.moved&&(S.sel||S.selD||S.selW||S.v.k==='item'||S.v.k==='side')){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
+ if(d.mode==='pan'){$('#plan').style.cursor=V.space||S.tool==='pan'?'grab':'';if(S.phone&&!d.moved){Z.free=false;S.sel=d.tap&&C.rooms[d.tap]?d.tap:null;S.v=S.sel?{k:'proom',id:S.sel}:{k:'home'};sheet();drawPlan();return}if(d.keep){drawPlan();toolsUI();return}
+  // lecture seule : un clic montre la pièce ou l'ouverture, sans rien pouvoir changer
+  if(d.lu&&!d.moved&&(d.tapO||d.tap)){S.selW=null;S.selO=d.tapO||null;S.sel=d.tapO?null:d.tap;S.v=d.tapO?{k:'open',id:d.tapO}:{k:'room',id:d.tap};sheet();drawPlan();return}
+  if(!d.moved&&(S.sel||S.selD||S.selW||S.v.k==='item'||S.v.k==='side')){S.sel=null;S.selD=null;S.selW=null;S.v={k:'home'};sheet()}drawPlan();return}
  if(d.mode==='dmove'){const q=C[DC()][d.id];if(q&&d.moved&&(d.r.x!==d.o.x||d.r.y!==d.o.y))commit('Équipement déplacé',()=>put(DC(),{...q,x:d.r.x,y:d.r.y,wd:d.r.wd}));else drawPlan();return}
  if(d.mode==='new'){d.r.w=r3(d.r.w);d.r.d=r3(d.r.d);if(d.r.w>=.5&&d.r.d>=.5){
    const make=(r,host)=>{const n=roomsOf(S.lvl).length+1,id=uid('r');const R={...r,id,...neuve(S.lvl),n:'Pièce '+n,type:'autre',...newCond(),notes:'',floor:'',ph:newPh()};
@@ -294,7 +299,7 @@ function press(e){
  const p=pt(e);
  if(e.button===1||V.space||S.tool==='pan'){e.preventDefault();V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false,keep:true};$('#plan').style.cursor='grabbing';try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}return}
  if(e.button>1)return;
- if(S.ro||S.phone){const tr=S.phone&&e.target.closest('[data-room]');V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false,tap:tr?tr.dataset.room:null};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}return}
+ if(S.ro||S.phone){const tr=e.target.closest('[data-room]'),lu=S.ro&&!S.phone&&S.tool==='select'&&!NET();V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false,tap:tr?tr.dataset.room:null,lu,tapO:lu&&e.target.closest('[data-open]')?.dataset.open};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}return}
  // au doigt, seul ce qui est déjà sélectionné se glisse : ailleurs, on fait défiler, et un simple appui sélectionne (audit passe 4, Q13)
  // un outil qui pose dès l'appui attend que le doigt se lève : pincer pour zoomer ou faire défiler ne pose rien
  if(e.pointerType!=='mouse'&&(S.tool==='select'?!isHeld(e,p):TAP.includes(S.tool)||S.tool==='wall'&&V.wc)){V.drag={mode:'pan',c:{x:e.clientX,y:e.clientY},z:{cx:Z.cx,cy:Z.cy},moved:false,touch:true};try{$('#plan').setPointerCapture(e.pointerId)}catch(_){}return}

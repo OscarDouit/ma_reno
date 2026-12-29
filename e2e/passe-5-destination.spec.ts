@@ -1,6 +1,6 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, COMPTES, MAISON, MOT_DE_PASSE, type BaseSimulee, type Compte } from './base-simulee';
-import { erreurs, vers, allume } from './outils';
+import { erreurs, vers, allume, menu } from './outils';
 
 // Audit de la navigation (passe 5), étape 2, lot 2B : garder la destination.
 // NT8 : à travers le choix du mot de passe. NT9 : au lancement. NO12 : en sortant de l'exemple. NO11 : entre le plan et la 3D.
@@ -130,7 +130,7 @@ test.describe('NT9 : la dernière maison au lancement', () => {
 
   test("sur ordinateur, le lancement rouvre l'écran quitté", async ({ base, browser }) => {
     const ctx = await base.contexte(browser, 'proprietaire'), p = await ctx.newPage();
-    await p.goto(base.url); await vers(p, 'budget'); await expect(p.locator('#sc .kpis')).toBeVisible();
+    await p.goto(base.url); await vers(p, 'budget'); await expect(p.locator('#sc .t4bu')).toBeVisible();
     await p.goto('about:blank'); await p.close();
     const page = await ctx.newPage();
     await page.goto('/');
@@ -259,19 +259,19 @@ test.describe('NO11 : le niveau suit entre le plan et la 3D', () => {
   const vue = (page: Page) => page.evaluate(() => { const { scene3d: s, state } = (window as any).__app, t = s.G3.ctl.target, c = s.G3.cam.position; return { y: t.y, d: Math.hypot(c.x - t.x, c.y - t.y, c.z - t.z), lvl: state.S.lvl, v3: state.S.view3 }; });
   const trois = async (page: Page) => { await vers(page, 'maison'); await expect(page.locator('#three canvas')).toBeVisible(); await page.waitForTimeout(900); };
   async function maison(page: Page) {
-    await page.goto('/?m=exemple&debug'); await vers(page, 'plan'); await expect(page.locator('#tools [data-lvl]').first()).toBeVisible();
+    await page.goto('/?m=exemple&debug'); await vers(page, 'plan'); await expect(page.locator('#tools [data-lvlmenu]')).toBeVisible();
   }
 
   test('de la 3D au plan : le niveau isolé s\'ouvre, sauf si une pièce d\'un autre niveau est choisie', async ({ page }) => {
     await maison(page);
-    await page.click('#tools [data-lvl=l1]'); await trois(page);
-    await page.click('#tools [data-v3=l3]');
+    await menu(page, '#tools [data-lvl=l1]'); await trois(page);
+    await menu(page, '#tools [data-v3=l3]');
     await vers(page, 'plan');
-    await expect(page.locator('#tools [data-lvl=l3]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#tools [data-lvlmenu]')).toContainText('Combles');
     // toute la maison affichée : le plan garde son niveau
-    await trois(page); await page.click('#tools [data-v3=all]');
+    await trois(page); await menu(page, '#tools [data-v3=all]');
     await vers(page, 'plan');
-    await expect(page.locator('#tools [data-lvl=l3]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#tools [data-lvlmenu]')).toContainText('Combles');
   });
 
   test('la visite préparée en arrière-plan ne renomme pas la vue 3D', async ({ page }) => {
@@ -282,9 +282,9 @@ test.describe('NO11 : le niveau suit entre le plan et la 3D', () => {
 
   test('du plan à la 3D : toute la maison, cadrée sur le niveau ; « Tout » rend la vue entière', async ({ page }) => {
     await maison(page);
-    await page.click('#tools [data-lvl=l1]'); await trois(page);
+    await menu(page, '#tools [data-lvl=l1]'); await trois(page);
     const tout = await vue(page);
-    await vers(page, 'plan'); await page.click('#tools [data-lvl=l2]'); await trois(page);
+    await vers(page, 'plan'); await menu(page, '#tools [data-lvl=l2]'); await trois(page);
     const etage = await vue(page);
     expect(etage.v3).toBe('all');
     expect(etage.d).toBeLessThan(tout.d * 0.95);

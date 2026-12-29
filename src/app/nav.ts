@@ -33,7 +33,6 @@ import { ROOM_LEN, askLen, refuse } from './saisie';
 import { V } from './vars';
 import { restDue } from './pay';
 import { changer } from './decalage';
-import { devinerLot } from './devine';
 import { repartirDuHaut, reprendre, reprendreOnglet } from './retour-bureau';
 import { enToiture, exitRoof, roofFrom } from './roofui';
 import { revenirAuDossier } from './retour-dossier';
@@ -44,8 +43,9 @@ import { tacheDOu } from './relier';
 import { PAGES_ENTIERES, section } from './adresse';
 import { ongletDeVue, retenirVue, vueDe } from './onglets';
 import { renommer } from './hmenu';
+import { estTravaux, fermer, pageDe, saisir } from './travaux';
 
-export const VIEWS={chantier:{mode:'plan',v:'chantier'},plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},budget:{mode:'3d',v:'budget'},dossier:{mode:'plan',v:'dossier'}};
+export const VIEWS={chantier:{mode:'plan',v:'chantier'},plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},artisans:{mode:'3d',v:'artisans'},budget:{mode:'3d',v:'budget'},dossier:{mode:'plan',v:'dossier'}};
 /** Hauteur rendue au retour sur un écran déjà lu (audit passe 5, NO10). Au téléphone, voir retour.ts. */
 const rendre=()=>{if(S.phone)$('#sheet').scrollTop=0;else reprendre(S.v)};
 /** Ouvre un onglet, là où on l'avait laissé. `encore` : c'est déjà l'onglet courant ; il revient à sa vue d'ensemble, en haut (audit passe 5, NO14). */
@@ -56,7 +56,7 @@ export function go(name,encore=false){
  if(name==='gloss'){document.getElementById('tippop')?.remove();S.v={k:'gloss',from:S.v.k==='gloss'?S.v.from:{...S.v}};sheet();$('#sheet').scrollTop=0;return}
  if(name==='fiche'){exitRoof();S.mode='plan';S.sec='plan';S.layer='archi';S.v={k:'fiche'};renderAll();$('#sheet').scrollTop=0;return}
  exitRoof();if(encore){S.sel=S.selO=S.selW=S.selD=null;if(name==='plan')S.layer='archi'}
- const t=VIEWS[name]||VIEWS.plan,was=S.mode;S.sec=VIEWS[name]?name:'plan';retenirVue(S.sec);S.mode=['planning','budget','chantier'].includes(name)&&isWide()?S.mode:t.mode;S.v={k:t.v};if(S.phone&&t.v!=='home')S.mode='plan';suivreNiveau(was);S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';
+ const t=VIEWS[name]||VIEWS.plan,was=S.mode;S.sec=VIEWS[name]?name:'plan';retenirVue(S.sec);S.mode=estTravaux({k:name})?S.mode:t.mode;S.v={k:t.v};if(S.phone&&t.v!=='home')S.mode='plan';suivreNiveau(was);S.cal=[];S.tool='select';endChain();V.mt=V.ct=V.sc=null;S.lvlOpen=S.dispOpen=false;S.tmenu=null;
  if(t.v==='home'&&S.sel&&C.rooms[S.sel])S.v={k:'room',id:S.sel};
  if(S.phone)$('#sheet').scrollTop=0;else encore?repartirDuHaut(S.v):reprendreOnglet(S.v);
  if(was!==S.mode&&S.mode==='3d'){navCur(name);busy('Construction de la maison en 3D…',()=>{renderAll(true);if(S.phone)$('#sheet').scrollTop=0});return}
@@ -81,6 +81,8 @@ export function backTo(){const v=S.v;S.confirm=null;
  if(v.k==='calque'){S.v={k:'home'};S.cal=[];if(S.tool==='cal'||S.tool==='bg')S.tool='select';renderAll();rendre();return}
  // pièce ouverte depuis une tâche : retour à la tâche, telle qu'on l'a laissée (audit passe 5, NO7)
  {const t=tacheDOu();if(t){if(!remonter(`|task|${t.id}`)){S.sel=null;S.sec='planning';S.v={k:'task',id:t.id,from:{k:'planning'}};renderAll();rendre()}return}}
+ if(v.k==='artisan'&&!S.phone){S.v={k:'artisans'};reprendre(S.v);sheet();document.querySelector(`#sc [data-artisan="${CSS.escape(v.id)}"]`)?.focus({preventScroll:true});return}
+ if(v.k==='task'&&!S.phone&&(!v.from||v.from.k==='task'))v.from={k:'chantier'};
  if(v.k==='task'&&v.from&&v.from.k!=='task'&&(v.from.k!=='room'||C.rooms[v.from.id])){S.v=v.from;
   // retour à l'écran d'origine : même hauteur, et le focus sur la tâche quittée (audit passe 4, Q17)
   if(!S.phone){reprendre(S.v);sheet();document.querySelector(`#sc [data-task="${CSS.escape(v.id)}"]`)?.focus({preventScroll:true});return}}
@@ -88,7 +90,7 @@ export function backTo(){const v=S.v;S.confirm=null;
  sheet();rendre()}
 
 /** Change l'état d'une tâche, et rien d'autre : finir un travail n'est pas le régler (audit passe 4, Q7). */
-function setSt(id,st){const t=C.tasks[id];if(!t||t.st===st)return;const r=st==='done'&&!S.ro?restDue(t):0;V.justDone=st==='done'?id:null;commit(r?`Tâche terminée · reste ${eur(r)} à régler`:'État mis à jour',()=>put('tasks',{...t,st}))}
+export function setSt(id,st){const t=C.tasks[id];if(!t||t.st===st)return;const r=st==='done'&&!S.ro?restDue(t):0;V.justDone=st==='done'?id:null;commit(r?`Tâche terminée · reste ${eur(r)} à régler`:'État mis à jour',()=>put('tasks',{...t,st}))}
 export function loadSample(){
  const L=[['l0','Sous-sol',2.2,0,false],['l1','Rez-de-chaussée',2.6,1,true],['l2','Étage',2.5,2,false],['l3','Combles',2,3,false]];
  const R=[['r-cave','l0','Cave','cave',0,0,5,7.5,'renover'],['r-chauff','l0','Chaufferie','buanderie',5,0,4,7.5,'renover'],
@@ -192,6 +194,7 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
  if(e.key==='Escape'&&(S.tool==='wall'||S.tool==='cal'||S.tool==='bg'||S.tool==='pan'||S.tool==='draw'||S.tool==='door'||S.tool==='win'||S.tool==='stair'||S.tool==='struct'||S.tool==='metre'||S.tool==='cote'||S.tool==='dev')){V.mth=null;V.ct=null;S.hov=null;V.sc=null;V.shov=null;V.whov=null;$('#plan').style.cursor='';S.tool='select';S.cal=[];renderAll();return}
  if(e.key==='Escape'&&(S.mpick||S.mback)){S.mpick=false;S.mback=null}
  // Échap remonte d'une sous-page, jamais d'une page de premier niveau (audit passe 3, P4)
+ if(e.key==='Escape'&&estTravaux()){fermer();return}
  if(e.key==='Escape'&&S.v.k!=='home'&&!PAGES_ENTIERES.includes(S.v.k)){backTo();return}
  if(S.mode==='plan'&&NET()&&S.selD&&C[DC()][S.selD]&&!S.ro){const q=C[DC()][S.selD],col=DC();
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();S.selD=null;S.v={k:'home'};commit('Équipement supprimé',()=>del(col,q.id));return}
@@ -217,7 +220,7 @@ document.addEventListener('click',e=>{
  const ro=()=>{if(S.ro){toast('Lecture seule',false);return true}return false};
  if(d.go!==undefined)go(d.go,!!g.closest('.sous')&&g.getAttribute('aria-pressed')==='true');
  else if(d.room!==undefined)selectRoom(d.room);
- else if(d.task!==undefined){S.v={k:'task',id:d.task,from:S.v.k==='task'?S.v.from:{...S.v}};sheet();$('#sheet').scrollTop=0}
+ else if(d.task!==undefined){const la=estTravaux()&&pageDe();S.v={k:'task',id:d.task,from:la?S.v.from||{k:la}:{...S.v}};sheet();if(pageDe()!==la)$('#sheet').scrollTop=0}// la fiche s'ouvre à côté de la page, qui ne bouge pas
  else if(d.back!==undefined)backTo();
  else if(d.pdev3){S.layer='plomb';S.selD=d.pdev3;S.sel=null;S.v={k:'dev',id:d.pdev3};build3();sheet();$('#sheet').scrollTop=0}
  else if(d.pdev){S.selD=d.pdev;S.v={k:'dev',id:d.pdev};renderAll();$('#sheet').scrollTop=0}
@@ -266,12 +269,7 @@ document.addEventListener('click',e=>{
   const h=/[ew]/.test(d.adj),v={lvl:r.lvl,type:'autre',id:'_new',...neuve(r.lvl)},g=fitNet(h?W:null,h?null:D,(a,b)=>({...v,x:d.adj==='w'?r3(n.x+W-a):r3(n.x),y:d.adj==='n'?r3(n.y+D-b):r3(n.y),w:h?a:r.w,d:h?r.d:b}));
   newRoom({x:g.x,y:g.y,w:r3(g.w),d:r3(g.d)})}
  else if(d.cyc!==undefined)setSt(d.cyc,NXT[C.tasks[d.cyc]?.st]||'todo');
- else if(d.new!==undefined){const id=uid('t'),room=d.new||(S.v.k==='room'?S.v.id:''),from={...S.v};
-  const t0={id,t:'Nouvelle tâche',lot:'autre',rooms:room?[room]:[],d:ymd(TODAY),w:2,b:0,s:0,st:'todo',a:''};
-  // Tâche quittée sans aucune saisie : retirée (audit passe 3, P9)
-  V.freshT={id,snap:JSON.stringify(t0)};
-  S.v={k:'task',id,from};commit('Tâche créée',()=>put('tasks',t0));
-  $('#sheet').scrollTop=0;setTimeout(()=>{const i=$('#e-t');if(i){i.focus();i.select()}},50)}
+ else if(d.new!==undefined)saisir('tache',{room:d.new||(S.v.k==='room'?S.v.id:''),t:d.titre||'',lot:d.lot||''});// rien n'est enregistré avant « Ajouter la tâche »
  else if(d.st)setSt(S.v.id,d.st);
  else if(d.rt){const y=g.getBoundingClientRect().top;commit('Pièces mises à jour',()=>{const t=C.tasks[S.v.id],rs=t.rooms||[];put('tasks',{...t,rooms:rs.includes(d.rt)?rs.filter(r=>r!==d.rt):[...rs,d.rt]})});
   // le petit plan du haut change de taille : le bouton touché reste sous le doigt
@@ -316,9 +314,7 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.r
  if(d.bgop!==undefined){const l=C.levels[S.lvl];if(l&&l.bg)put('levels',{...l,bg:{...l.bg,op:+el.value}});return}
  if(d.f&&S.v.k==='task'&&C.tasks[S.v.id]){const k=d.f;let v=el.value;if(['w','b','s'].includes(k))v=Math.max(k==='w'?1:0,+v||0);if(k==='t')v=v.trim()||'Sans titre';if(k==='d'&&!v){sheet();return}
   if(k==='d'||k==='w'){changer(S.v.id,{[k]:v},'Tâche modifiée');return}// propose de décaler la suite (audit passe 4, Q37)
-  // tâche qu'on vient de créer : le lot suit l'intitulé tant qu'il n'est pas choisi (audit passe 4, Q39)
-  const t=C.tasks[S.v.id],lot=k==='t'&&t.lot==='autre'&&V.freshT?.id===t.id?devinerLot(v):t.lot;
-  commit('Tâche modifiée'+(lot!==t.lot?' · lot : '+LOTS[lot].n:''),()=>put('tasks',{...t,[k]:v,...(lot!==t.lot?{lot}:{})}))}
+  commit('Tâche modifiée',()=>put('tasks',{...C.tasks[S.v.id],[k]:v}))}
  else if(d.rf&&S.v.k==='room'&&C.rooms[S.v.id]){const k=d.rf,r=C.rooms[S.v.id];let v=el.value;if(ROOM_LEN[k]&&!(k==='plafH'&&!v.trim()&&!el.validity.badInput)){v=askLen(el,...ROOM_LEN[k]);if(v===null)return}if(k==='n')v=v.trim()||'Pièce';
   if(k==='surfR'){const n=parseFloat(v.replace(/\s/g,'').replace(',','.'));if(v.trim()&&!(n>0&&n<2000)){toast('Surface à noter en m², par exemple 14,5',false);sheet();return}v=v.trim()?n:null}
   if(k==='type'&&/^Pièce \d+$/.test(r.n))commit('Pièce modifiée',()=>put('rooms',{...r,type:v,n:TYPES[v].n.split(' /')[0]}));else if((k==='w'||k==='d')&&(base(r)||solDroit(r))&&r.type!=='exterieur'){if(Math.abs(v-netDims(r)[k])<5e-4)return;
@@ -342,7 +338,7 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(!d||S.r
   if(k==='pos'){const n=askLen(el,'Position',-200,200);if(n===null)return;commit('Ouverture déplacée',()=>put('openings',o.dir==='h'?{...o,x:n}:{...o,y:n}));return}
   commit(k==='exist'?(v?'Ouverture existante : linteau en place':'Ouverture à créer'):'Ouverture modifiée',()=>put('openings',{...o,[k]:v}));if(k==='exist'){sheet();drawPlan()}}
  else if(d.mf==='name')renommer(el.value).then(ok=>{if(!ok)sheet()});
- else if(d.mf){const M=meta();let v=el.value;if(d.mf==='env'||d.mf==='marge')v=Math.max(0,+v||0);commit('Fiche mise à jour',()=>put('meta',{...M,id:'house',[d.mf]:v}))}
+ else if(d.mf){const M=meta();let v=el.value;if(d.mf==='env'||d.mf==='marge')v=Math.max(0,parseFloat(v.replace(/[\s€%]/g,'').replace(',','.'))||0);commit('Fiche mise à jour',()=>put('meta',{...M,id:'house',[d.mf]:v}))}
  else if(d.lf&&C.levels[d.id]){const l=C.levels[d.id];let v=el.value;if(d.lf==='h'){v=askLen(el,'Hauteur du niveau',1.5,6);if(v===null)return}else if(d.lf==='ext'||d.lf==='int'){v=askLen(el,'Épaisseur',.03,d.lf==='ext'?1.2:.6);if(v===null)return}else v=v.trim()||l.n;commit('Niveau modifié',()=>put('levels',{...l,[d.lf]:v}))}
 });
 }

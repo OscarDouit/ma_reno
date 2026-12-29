@@ -78,6 +78,7 @@ const sombre = () => (theme() ? theme() === 'dark' : matchMedia('(prefers-color-
 async function faire(k: string): Promise<void> {
   if (k === 'photo') { bouton(['data-pact', 'photo']); return; } // tout de suite : l'appareil photo ne s'ouvre que pendant l'appui
   if (App.phone && ['tache', 'devis', 'artisan'].includes(k)) { App.fond = null; bouton(['data-pgo', 'pform'], ['data-id', k]); return; }
+  if (k === 'devis' || k === 'artisan') { await aller('#artisans'); bouton(['data-t4new', k]); return; }
   if (k === 'mesure') { bouton(['data-pgo', 'pmes']); return; }
   if (k === 'tache') { bouton(['data-new']); return; }
   if (k === 'partage') { $('#hmenu').click(); return; }

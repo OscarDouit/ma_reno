@@ -1,6 +1,6 @@
 import { devices, type Browser, type Page } from '@playwright/test';
 import { test, expect, CONTENU, MAISON, BaseSimulee, type Compte } from './base-simulee';
-import { erreurs, exemple, tel as telephone, vers } from './outils';
+import { erreurs, exemple, tel as telephone, vers, menu } from './outils';
 
 // Lot 3D des correctifs de la passe 4 : photo tout de suite, « C'est où ? », « À reprendre », photo gardée hors ligne (Q45) ;
 // calques Pièces, Électricité et Plomberie au téléphone (Q46).
@@ -236,11 +236,11 @@ test('Q46 : les calques du téléphone montrent les mêmes appareils que l\'ordi
   await expect(tel.locator('[data-pmo=vue]')).toHaveText('Pièces');
   let total = 0;
   for (const calque of ['elec', 'plomb']) {
-    await pc.locator(`#tools [data-layer=${calque}]`).click();
+    await menu(pc, `#tools [data-layer=${calque}]`);
     await voir(tel, calque);
     await expect(tel.locator('[data-pmo=vue]')).toHaveText(calque === 'elec' ? 'Électricité' : 'Plomberie');
     for (const l of await niveaux(pc)) {
-      if (!(await pc.locator(`#tools [data-lvl="${l}"][aria-pressed=true]`).count())) await pc.locator(`#tools [data-lvl="${l}"]`).click();
+      if (!(await pc.locator(`#tools [data-lvl="${l}"][aria-pressed=true]`).count())) await menu(pc, `#tools [data-lvl="${l}"]`);
       await niveau(tel, l);
       const a = await appareils(pc);
       await expect.poll(() => appareils(tel), { message: `${calque} ${l}` }).toEqual(a);

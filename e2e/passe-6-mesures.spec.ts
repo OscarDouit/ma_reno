@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { erreurs } from './outils';
+import { erreurs, partie } from './outils';
 
 /* Passe 6, étape 4 : la mesure tapée est celle entre les murs (T2), les écarts sont signalés. */
 test('T2 : une pièce garde la mesure tapée et sa surface quand on lui colle une voisine ; un écart est signalé', async ({ page }) => {
@@ -27,7 +27,7 @@ test('T2 : une pièce garde la mesure tapée et sa surface quand on lui colle un
   await ouvre('Séjour'); await page.fill('[data-rf=w]', '430'); await page.keyboard.press('Enter');
   await expect(page.locator('[data-rf=w]')).toHaveValue('430');
   await ouvre('Cuisine'); await expect(page.locator('[data-rf=w]')).toHaveValue('300');
-  await page.locator('.rmore > summary').click(); await page.fill('[data-rf=surfR]', '15,2'); await page.keyboard.press('Enter');
+  await partie(page, 'travaux'); await page.locator('.rmore > summary').click(); await page.fill('[data-rf=surfR]', '15,2'); await page.keyboard.press('Enter');
   await expect(page.locator('[data-surfr]')).toContainText('de plus');
   expect(errs).toEqual([]);
 });

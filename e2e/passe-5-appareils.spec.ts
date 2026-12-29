@@ -16,7 +16,7 @@ async function ouvrir(base: BaseSimulee, browser: Browser, compte: Compte, ou = 
   const ctx = await base.contexte(browser, compte, options), page = await ctx.newPage(), errs = erreurs(page);
   await page.goto(base.url + ou);
   await expect(page.locator('#bname')).toHaveText(MAISON.nom);
-  await expect(page.locator('#sheet h2, #sheet .tt, #pmais').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.locator('#sheet :is(h2, .tt, .pro):visible, #pmais:visible, .app.colonne #tools [data-lvlmenu]:visible').first()).toBeVisible();
   return { ctx, page, errs };
 }
 /** Lien et destinataire d'un « M'envoyer… par e-mail ». */
@@ -96,9 +96,9 @@ test('NT17 : un point à reprendre garde son nom sur ordinateur', async ({ base,
   await expect(page.locator('.gtr[data-task=t-rep] .grep')).toHaveText('À reprendre');
   await expect(page.locator('.gantt .grep')).toHaveCount(1);
   await page.locator('.gtr[data-task=t-rep]').click();
-  await expect(page.locator('.kick .grep')).toHaveText('À reprendre');
+  await expect(page.locator('.t4fh .grep')).toHaveText('À reprendre');
   await vers(page, 'chantier');
-  await expect(page.locator('.tk', { has: page.locator('[data-task=t-rep]') }).locator('.grep')).toHaveText('À reprendre');
+  await expect(page.locator('.t4t', { has: page.locator('[data-task=t-rep]') }).locator('.grep')).toHaveText('À reprendre');
   expect(await page.evaluate(contraste)).toEqual([]);
   expect(errs).toEqual([]);
 });
@@ -165,7 +165,7 @@ async function quitter(page: Page, heures: number) {
   await page.goto('/icon.svg');
   await page.evaluate((h) => { for (const k of Object.keys(localStorage)) if (k.startsWith('mareno.visite.')) { const v = JSON.parse(localStorage.getItem(k)!); v.at = new Date(Date.now() - h * 36e5).toISOString(); localStorage.setItem(k, JSON.stringify(v)); } }, heures);
 }
-const rouvrir = async (page: Page, base: BaseSimulee, ou = '#chantier') => { await page.goto(base.url + ou); await expect(page.locator('#sheet h2, #sheet .tt').first()).toBeVisible(); };
+const rouvrir = async (page: Page, base: BaseSimulee, ou = '#chantier') => { await page.goto(base.url + ou); await expect(page.locator('#sheet :is(h2, .tt, .pro):visible, .app.colonne #tools [data-lvlmenu]:visible').first()).toBeVisible(); };
 const nouv = (page: Page) => page.locator('.nouv [role=listitem]');
 
 test('NT20 : le propriétaire retrouve ce que les autres ont changé, et chaque ligne mène à sa tâche', async ({ base, browser }) => {
@@ -228,6 +228,6 @@ test('NT20 : les nouvelles se voient aussi sur l\'ordinateur', async ({ base, br
   await page.locator('.nouvl').click();
   await expect(page.locator('#e-t')).toHaveValue(PEINT.t);
   await page.goBack();
-  await expect(page.locator('#sc .chant')).toBeVisible(); await expect(page.locator('.nouv')).toHaveCount(0);
+  await expect(page.locator('#sc .t4')).toBeVisible(); await expect(page.locator('.nouv')).toHaveCount(0);
   expect(errs).toEqual([]);
 });

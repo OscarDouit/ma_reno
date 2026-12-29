@@ -30,7 +30,7 @@ test('T5 : un placard tracé dans une pièce s\'y loge sans question, la suit, e
 
 test('Coin coupé : ses deux mesures, la longueur du biais, et le coin redevient droit', async ({ page }) => {
   const errs = erreurs(page); await depart(page, '500', '400'); await piece(page, 'Séjour').click();
-  await page.locator('#fmenu summary', { hasText: 'Couper un coin' }).click();
+  await page.click('#fmenu .fm-plus > summary'); await page.locator('#fmenu summary', { hasText: 'Couper un coin' }).click();
   await page.click('#fmenu [data-coin=ne]');
   await page.fill('#fmenu [data-coinf="ne:0"]', '120'); await page.keyboard.press('Enter');
   await page.fill('#fmenu [data-coinf="ne:1"]', '90'); await page.keyboard.press('Enter');
