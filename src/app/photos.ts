@@ -159,7 +159,7 @@ export function vPhotos(need, F5) {
   };
   const ks = Object.keys(PV).filter(k => need[k]);
   return ks.length ? `<h3>Photographies</h3><div class="pvs">${ks.map(card).join('')}</div>
-  <p class="note">Une photo de téléphone suffit, sans retouche. Le point de vue se reporte tout seul sur le plan de masse (DPC2) et le plan de situation (DPC1).</p>` : '';
+  <p class="note">Le point de vue se reporte tout seul sur le plan de masse (DPC2) et le plan de situation (DPC1).</p>` : '';
 }
 
 export function init() {
