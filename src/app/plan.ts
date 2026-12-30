@@ -52,7 +52,7 @@ export function ficheVue(){
  const on=!!largeurFiche()&&$('#sheet').offsetWidth>0,id=on&&(S.sel||S.selO||S.selW||S.v.id)||'',neuf=!!V.ouverte!==on;if(!neuf&&V.ficheId===id)return;
  V.ouverte=on;V.ficheId=id;$('#app').classList.toggle('fiche',on);if(S.mode!=='plan'||S.phone||!S.ready)return;
  if(neuf&&innerWidth<1370)toolsUI();
- clearTimeout(V.ficheT);V.ficheT=setTimeout(degager,S.roofEd?0:320)}
+ clearTimeout(V.ficheT);V.ficheT=setTimeout(degager,S.roofEd||!on?0:320)}
 function degager(){
  if(V.drag||V.wc){V.ficheT=setTimeout(degager,150);return}if(S.mode!=='plan')return;
  if(!V.ouverte){if(V.degage){V.degage=false;if(!Z.free)drawPlan()}return}
