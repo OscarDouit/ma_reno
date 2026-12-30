@@ -1,11 +1,12 @@
 // @ts-nocheck
 /* Contour orange de ce qu'un clic prendrait sur le plan : pièce, mur, ouverture ou élément (audit passe 4, Q56).
    Posé par-dessus le dessin, sans redessiner le plan ; le prochain dessin l'efface. Même ordre de priorité que `press` (plan.ts). */
-import { $, C, S } from './state';
+import { $, C, S, esc } from './state';
 import { NET } from './plomb';
 import { annotAt } from './guides';
 import { murVu, solSvg, wallModel } from './thick';
 import { sideAt } from './walls';
+import { V } from './vars';
 
 const NS = 'http://www.w3.org/2000/svg';
 let key = '';
@@ -35,13 +36,25 @@ function aim(t, p, u) {
   const r = C.rooms[t.closest('[data-room]')?.dataset.room];
   return r && !(S.v.k === 'room' && S.sel === r.id) ? ['r' + r.id, solSvg(r, at)] : null;
 }
-export function clearHover() { key = ''; document.getElementById('hovg')?.remove(); }
+/** Ce que veut dire un petit chiffre ou une pastille du plan, en mots, au-dessus de lui. `V.bulles` est rempli par le dessin (releve.ts, wf.ts). */
+function bulle(e, p) {
+  const b = p && !V.drag && (V.bulles || []).find((q) => Math.abs(p.x - q.x) <= q.w && Math.abs(p.y - q.y) <= q.h); let d = document.getElementById('bulle');
+  if (!b) { d?.remove(); return; }
+  if (d?.b === b) return;
+  if (!d) { d = document.createElement('div'); d.id = 'bulle'; d.setAttribute('aria-hidden', 'true'); $('#stage').append(d); }
+  d.b = b; d.innerHTML = `<b>${esc(b.t)}</b>${b.s ? `<span>${esc(b.s)}</span>` : ''}`;
+  const m = $('#plan').getScreenCTM(), s = $('#stage').getBoundingClientRect(), x = m.a * b.x + m.e - s.left, y = m.d * (b.y - b.h) + m.f - s.top, w = d.offsetWidth, h = d.offsetHeight;
+  d.style.left = Math.max(8, Math.min(x - w / 2, s.width - w - 8)) + 'px'; d.style.top = (y - h - 8 < 8 ? m.d * (b.y + b.h) + m.f - s.top + 8 : y - h - 8) + 'px';
+}
+export function clearHover() { key = ''; bulle(); document.getElementById('hovg')?.remove(); }
 /** La souris bouge sans rien tirer. */
 export function hover(e, p, u) {
   const a = e.pointerType === 'mouse' && S.tool === 'select' && S.mode === 'plan' && S.ready && !S.ro && !S.phone && !S.roofEd && !NET() && e.target.closest ? aim(e.target, p, u) : null;
+  bulle(e, e.pointerType === 'mouse' && S.tool === 'select' && S.mode === 'plan' && !S.phone ? p : null);
   let g = document.getElementById('hovg');
-  if (!a) { if (g) clearHover(); return; }
+  if (!a) { key = ''; g?.remove(); return; }
   if (g && key === a[0]) return;
   if (!g) { g = document.createElementNS(NS, 'g'); g.id = 'hovg'; g.setAttribute('pointer-events', 'none'); g.setAttribute('aria-hidden', 'true'); $('#plan').append(g); }
   key = a[0]; g.innerHTML = a[1];
 }
+for (const t of ['pointerdown', 'wheel']) if (typeof document !== 'undefined') document.addEventListener(t, () => document.getElementById('bulle')?.remove(), { capture: true, passive: true });

@@ -17,6 +17,7 @@ import { ecran } from './noms-ecrans';
 import { tip } from './gloss';
 import { pl } from './typo';
 import { E, PLUS, action, carte, caseP, choix, ic, jour, prevu, retardTxt, rub } from './travaux-outils';
+import { metiers } from './first';
 
 const auj = () => ymd(Date.now());
 const lot = (k) => (LOTS[k] || LOTS.autre).n;
@@ -107,12 +108,12 @@ export function ficheArtisan(id) {
 
 // ------------------------------------------------------------------ les saisies
 const champ = (k, nom, o = {}) => `<label${o.moitie ? '' : ' class="full"'}>${nom}${o.u ? '<span class="uin">' : ''}<input class="f" id="t4-${k}" data-t4b="${k}" type="${o.type || 'text'}"${o.a || ''} placeholder="${esc(o.ph || '')}" value="${esc(E.B[k] ?? '')}"${E.B.err === k ? ' aria-invalid="true" aria-describedby="t4-err"' : ''}>${o.u ? `<i>${o.u}</i></span>` : ''}</label>`;
-const valider = (nom, aide) => `<p class="tard" id="t4-err" role="alert">${esc(E.B.dit || '')}</p><button type="submit" class="b p t4ok">${nom}</button><p class="note">${aide}</p>`;
-const metier = () => rub('blot', 'outils', 'Métier', lot(E.B.lot || E.B.devine || 'autre'), choix(Object.keys(LOTS).map((k) => [`data-t4blot="${k}"`, LOTS[k].n, k === (E.B.lot || E.B.devine || 'autre')])));
+const valider = (nom, aide, autre = '') => `<p class="tard" id="t4-err" role="alert">${esc(E.B.dit || '')}</p><button type="submit" class="b p t4ok">${nom}</button>${autre}<p class="note">${aide}</p>`;
+const metier = () => rub('blot', 'outils', 'Métier', lot(E.B.lot || E.B.devine || 'autre'), choix(metiers().map((k) => [`data-t4blot="${k}"`, LOTS[k].n, k === (E.B.lot || E.B.devine || 'autre')])));
 const saisieTache = () => {
   E.B.devine = devinerLot(E.B.t || '');
   return carte('Nouvelle tâche', 'outils', '<h2>Nouvelle tâche</h2>', '', `${E.B.repris ? '<p class="note">Votre brouillon est repris. <button type="button" class="lnk" data-t4vide>Effacer</button></p>' : ''}<form data-t4form novalidate><div class="t4ch">${champ('t', 'Que faut-il faire ?', { ph: 'Refaire la peinture du séjour', a: ' maxlength="120" autocomplete="off"' })}${champ('d', 'Début', { type: 'date', moitie: 1 })}${champ('w', 'Durée', { moitie: 1, u: 'sem.', a: ' inputmode="numeric" aria-label="Durée en semaines"' })}${S.ro ? '' : champ('b', 'Budget', { moitie: 1, u: '€', ph: '0', a: ' inputmode="decimal" aria-label="Budget en euros"' })}${champ('a', 'Artisan', { moitie: !S.ro, ph: 'À choisir', a: ' list="t4-noms" autocomplete="off"' })}</div>${noms()}
-   <div class="t4z">${metier()}</div>${valider('Ajouter la tâche', 'Rien n\'est enregistré tant que vous n\'avez pas touché le bouton.')}</form>`);
+   <div class="t4z">${metier()}</div>${valider('Ajouter la tâche', E.B.suite ? 'Entrée ajoute la tâche et passe à la suivante. Fermez la fiche quand vous avez fini.' : 'Rien n\'est enregistré tant que vous n\'avez pas touché un bouton.', '<button type="submit" class="b t4suite" data-t4suite>Ajouter, puis une autre</button>')}</form>`);
 };
 const saisieDevis = () => {
   const B = E.B, t = C.tasks[B.tid], L = sansDevis(), A = artisansDe().filter((a) => a.n !== B.a);

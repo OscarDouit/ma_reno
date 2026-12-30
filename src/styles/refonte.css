@@ -217,3 +217,6 @@ body:not(.phone,.bas) .lvls>.dell{flex:none;min-height:36px;padding:0 8px;font-s
    Ne pas y mettre de backdrop-filter, ni la balise apple-mobile-web-app-status-bar-style « black-translucent » : le flou reviendrait.
    z-index : au-dessus du plan, sous le voile des fiches (40) et les fenêtres. */
 @media(display-mode:standalone){.app>header{position:sticky;top:0;z-index:39}}
+/* petits chiffres et pastilles du plan, dits en mots au survol */
+#bulle{position:absolute;z-index:6;max-width:260px;padding:8px 12px;border-radius:10px;background:var(--ink);color:var(--paper);font-size:14px;line-height:1.35;pointer-events:none}#bulle :is(b,span){display:block}
+.empty a.b{display:inline-flex;align-items:center;justify-content:center;color:var(--ink);text-decoration:none}

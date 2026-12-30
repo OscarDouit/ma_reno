@@ -60,8 +60,8 @@ test('NO2 : « Plans en PDF » et « Raccourcis » répondent avec un calque ou 
   await onglet(page, 'planning'); await page.keyboard.press('?');
   await expect(page.locator('dialog.raccourcis')).toBeVisible(); await page.click('[data-raccfin]');
   await expect(page.locator('dialog.raccourcis')).toHaveCount(0);
-  await page.click('[data-rub=vite] summary'); await page.locator('#qa-t').focus(); await page.keyboard.press('?');
-  await expect(page.locator('dialog.raccourcis')).toHaveCount(0); await expect(page.locator('#qa-t')).toHaveValue('?');
+  await page.locator('#sc [data-new]').first().click(); await expect(page.locator('#t4-t')).toBeFocused(); await page.keyboard.press('?');
+  await expect(page.locator('dialog.raccourcis')).toHaveCount(0); await expect(page.locator('#t4-t')).toHaveValue('?');
 });
 
 for (const [quoi, bouton, titre] of [['Situer la maison', '[data-gosite]', 'Situation et cadastre'], ['Dessiner la toiture', '[data-roofgo]', 'Toiture']]) {
@@ -137,9 +137,9 @@ test('NO9 : la prochaine étape reste affichée sur tous les écrans, jusqu\'à 
   await expect(l).toContainText('Dessiner ce qui va changer'); await l.locator('.gpn').click(); await expect(page.locator('#deux [data-phase=projet]')).toHaveAttribute('aria-pressed', 'true'); await onglet(page, 'maison');
   await expect(l).toContainText('Votre maison est debout.', { timeout: 20_000 }); await expect(l).toContainText('4 sur 5');
   for (const k of ['planning', 'dossier', 'budget']) { await onglet(page, k); await expect(l).toContainText('Noter une première tâche'); }
-  await l.locator('.gpn').click(); await expect(page.locator('#sc h2')).toHaveText('Que voulez-vous faire en premier ?');
-  await page.locator('[data-flot]').first().click(); await page.click('[data-firstf] [type=submit]');
-  await expect(allume(page)).toHaveText('Calendrier'); await expect(l).toHaveCount(0);
+  await l.locator('.gpn').click(); await expect(page.locator('.t4f h2')).toHaveText('Nouvelle tâche'); // la même fiche que « Ajouter une tâche »
+  await page.locator('#t4-t').fill('Refaire le tableau'); await page.keyboard.press('Enter');
+  await expect(page.locator('#sc [data-task]', { hasText: 'Refaire le tableau' }).first()).toBeVisible(); await expect(l).toHaveCount(0);
 });
 test('NO9 : « Masquer » le retire partout', async ({ page }) => {
   await commencer(page); await page.click('[data-start]'); await piece(page, '500', '400');

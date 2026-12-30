@@ -136,8 +136,9 @@ function holdDims(was) {
 export function delRoom(id, sur = false) {
   const r = C.rooms[id]; if (!r || !sur && V.demander?.(r)) return;
   const { gone, cut } = wallCuts(r), n = gone.filter(g => !cut.some(c => c.id === g.id)).length;
+  if (keepAsDemol(r)) { S.sel = r.id; S.v = { k: 'room', id: r.id }; // la fiche reste ouverte, pour proposer la tâche
+    commit('Pièce à démolir (en jaune)', () => put('rooms', { ...r, ph: 'demol' })); return }
   S.sel = null; S.v = { k: 'home' };
-  if (keepAsDemol(r)) { commit('Pièce à démolir (en jaune)', () => put('rooms', { ...r, ph: 'demol' })); return }
   // pièce logée : sa place revient à celle qui l'entoure (T5)
   const H = without(r);
   if (H) { const own = opens(r.lvl).filter(o => onWall(o, r) && !onWall(o, H)); commit(`Pièce supprimée, sa place revient à « ${H.n} »`, () => { for (const o of own) del('openings', o.id); del('rooms', id); put('rooms', H); for (const w of gone) del('walls', w.id) }); return }

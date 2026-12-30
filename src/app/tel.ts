@@ -551,7 +551,7 @@ export function init() {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'pajout') { go({ k: 'padd' }); return; }
     S.selO = S.selW = null;
-    if (b.dataset.ptab === 'maison') { versMaison(S.maison); return; }
+    if (b.dataset.ptab === 'maison') { if (document.body.dataset.ptab === 'page') { S.layer = 'archi'; S.n3 = { e: false, p: false }; } /* d'un autre onglet : les pièces, pas le réseau laissé ouvert */ versMaison(S.maison); return; }
     go({ k: b.dataset.ptab === 'budget' ? 'budget' : ONGLET[S.v.k] === 'travaux' ? 'chantier' : S.travaux || 'chantier' }, 'plan'); // déjà là : retour à la liste des tâches
   });
   // un autre appui entre-temps : le suivant est voulu
