@@ -50,7 +50,10 @@ test('la liste s\'ouvre sur place, bien alignée, avec le type exact de couvertu
 test('le bouton de la vignette reste à la même place et échange le plan et la 3D', async ({ page }) => {
   const errs = erreurs(page); await maison(page); await entrer(page);
   const b = page.locator('#toit3b'), ou = () => b.boundingBox(), a = await ou(), l = async (s: string) => (await page.locator(s).boundingBox())!.width;
-  expect(await l('#toit3')).toBeLessThan(400); await b.click(); await expect.poll(() => l('#toit3')).toBeGreaterThan(800); expect(await l('#toit3m')).toBeLessThan(400); expect(await ou()).toEqual(a);
+  expect(await l('#toit3')).toBeLessThan(400); await b.click(); await expect.poll(() => l('#toit3')).toBeGreaterThan(800); expect(await l('#plan')).toBeLessThan(400); expect(await ou()).toEqual(a);
+  // la vignette est en bas à droite du plan, à côté de la fiche ; la scène agrandie continue derrière la fiche
+  const bord = async (s: string) => { const r = (await page.locator(s).boundingBox())!; return [r.x + r.width, r.y + r.height]; }, f = (await page.locator('#sheet').boundingBox())!, v = page.viewportSize()!;
+  const [d, bas] = await bord('#plan'); expect(d).toBeLessThanOrEqual(f.x); expect(f.x - d).toBeLessThan(20); expect(v.height - bas).toBeLessThan(20); expect((await bord('#toit3'))[0]).toBe(v.width);
   await b.click(); await expect.poll(() => l('#toit3')).toBeLessThan(400); expect(await l('#plan')).toBeGreaterThan(800); expect(await ou()).toEqual(a);
   await menu(page, '#tools [data-lvl=l1]'); await expect(b).toBeHidden(); await expect(page.locator('#toit3')).toBeHidden(); await expect(page.locator('#plan')).toBeVisible();
   expect(errs).toEqual([]);

@@ -1,6 +1,6 @@
 /* Porte d'entrée des réglages du plan : menu-plan.ts n'est chargé qu'à la première ouverture du plan, hors téléphone,
    pour rester sous le seuil de démarrage. */
-import { $, C, S } from './state';
+import { $, S } from './state';
 import { V } from './vars';
 
 /** Le plan a une seule colonne à droite, posée sur le quadrillage : les réglages de ce qui est choisi, sinon rien (refonte, étape 2).
@@ -8,7 +8,7 @@ import { V } from './vars';
     Sa place est toujours réservée, pour que le plan ne bouge pas quand on choisit quelque chose. */
 export function colonne(): void {
   const s = S as any;
-  const oui = !s.phone && s.ready && Object.keys(C.levels).length > 0, a = $('#app').classList;
+  const oui = !s.phone && s.ready, a = $('#app').classList;
   a.toggle('colonne', s.mode === 'plan' && oui); a.toggle('large', s.mode === '3d' && oui);
 }
 
@@ -22,8 +22,8 @@ let M: typeof import('./menu-plan') | null = null, attente: Promise<void> | null
 /** À appeler après chaque dessin du panneau (force) ou des barres du plan. */
 export function menuPlan(force = false): void {
   const d = V.deux; if (d) d(); else if ((S as any).ready && !force) avantApres();
-  if (M) { M.dessiner(force); return; }
+  if (M) { M.dessiner(force); V.ficheVue?.(); return; }
   const s = S as any;
   if (attente || s.mode !== 'plan' || s.phone || !s.ready) return;
-  attente = import('./menu-plan').then((m) => { M = m; m.dessiner(); }).catch(() => { attente = null; });
+  attente = import('./menu-plan').then((m) => { M = m; m.dessiner(); V.ficheVue?.(); }).catch(() => { attente = null; });
 }

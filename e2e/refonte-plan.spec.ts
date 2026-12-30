@@ -56,3 +56,43 @@ test('une porte entre deux pièces : la fiche s\'ouvre aussitôt, sur « Dessin 
   await partie(page, 'travaux'); await expect(page.locator('#fmenu [data-of=dl]')).toBeHidden();
   expect(errs).toEqual([]);
 });
+
+/* La fiche se pose sur le plan : rien de réservé à droite, ni pendant le chargement, ni quand rien n'est choisi. */
+const milieu = (page: Page, q: string) => page.locator(q).first().evaluate((e) => { const r = e.getBoundingClientRect(); return (r.left + r.right) / 2; });
+test('au chargement, aucun volet d\'attente à droite et rien ne se décale', async ({ page }) => {
+  await page.addInitScript(() => {
+    const J = ((window as any).__vus = new Set<string>());
+    const f = () => {
+      const s = document.querySelector('#stage'), d = document.querySelector('#tools .tz-dock .grp'), k = document.querySelector('#sc .skel');
+      if (s && document.querySelector('#app')) J.add('scène ' + Math.round(s.getBoundingClientRect().width));
+      if (k && k.getBoundingClientRect().width) J.add('volet d\'attente');
+      if (d && d.getBoundingClientRect().width) { const r = d.getBoundingClientRect(); J.add('barre ' + Math.round((r.left + r.right) / 2)); }
+      requestAnimationFrame(f);
+    }; requestAnimationFrame(f);
+  });
+  await page.setViewportSize({ width: 1858, height: 941 });
+  await page.goto('/?m=exemple#plan'); await expect(page.locator('#plan [data-room]').first()).toBeAttached(); await expect(page.locator('#deux')).toBeVisible(); await page.waitForTimeout(500);
+  expect(await page.evaluate(() => [...(window as any).__vus])).toEqual(['scène 1858', 'barre 929']);
+});
+for (const [w, h] of [[1858, 941], [1440, 900]]) test(`rien de choisi : la barre et le plan sont au milieu de l'écran, à ${w} px ; la fiche ne cache pas la maison`, async ({ page }) => {
+  await page.setViewportSize({ width: w, height: h }); await plan(page);
+  const maison = () => page.evaluate(() => { const R = [...document.querySelectorAll('#plan g[data-room]')].map((e) => e.getBoundingClientRect()); return [Math.min(...R.map((r) => r.left)), Math.max(...R.map((r) => r.right))]; });
+  expect(Math.abs(await milieu(page, '#tools .tz-dock .grp') - w / 2)).toBeLessThan(2);
+  const [a, b] = await maison(); expect(Math.abs((a + b) / 2 - w / 2)).toBeLessThan(12);
+  await piece(page, 'r-cuisine'); await expect(page.locator('#fmenu h2')).toHaveText('Cuisine');
+  await expect.poll(async () => (await maison())[1]).toBeLessThan((await page.locator('#sheet').boundingBox())!.x);
+});
+test('vue zoomée : la pièce choisie sous la fiche se dégage', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 }); await plan(page);
+  await page.click('#tools [data-zoom="1"]'); await page.click('#tools [data-zoom="1"]'); await page.waitForTimeout(400);
+  const g = page.locator('#plan g[data-room="r-cuisine"]').first(), avant = (await g.boundingBox())!;
+  const x = (await page.locator('#sheet').isVisible()) ? (await page.locator('#sheet').boundingBox())!.x : 1088;
+  expect(avant.x + avant.width).toBeGreaterThan(x);
+  await piece(page, 'r-cuisine');
+  await expect.poll(async () => { const r = (await g.boundingBox())!; return r.x + r.width; }).toBeLessThanOrEqual(x);
+});
+test('prendre un outil ne déplace jamais le plan', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 800 }); await plan(page);
+  const v = () => page.locator('#plan').getAttribute('viewBox'), a = await v();
+  await page.locator('#plan').focus(); await page.keyboard.press('k'); await expect(page.locator('#fmenu')).toBeVisible(); await page.waitForTimeout(700); expect(await v()).toBe(a);
+});

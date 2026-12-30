@@ -43,23 +43,41 @@ export function curBg(any){const l=C.levels[S.lvl],b=l&&l.bg;if(!b||!b.url||!(b.
 /** Pièce à cadrer sur téléphone (fiche de la pièce ou mesure en cours), sinon null. */
 export const phoneFocus=()=>S.phone&&S.v.k==='proom'&&C.rooms[S.v.id]&&!isPoly(C.rooms[S.v.id])?C.rooms[S.v.id]:null;
 /** Où le plan est dessiné : toute la scène, ou la vignette quand la toiture est vue en 3D (toit-3d.ts). */
-const zone=()=>$($('#stage').matches('.t3g:not(.t3f)')?'#plan':'#stage');
+const zone=()=>$($('#stage').matches('.t3g')?'#plan':'#stage');
+/** Largeur que prend la fiche, posée sur le plan à droite, avec sa marge (refonte.css). 0 : elle ne le recouvre pas. */
+const FICHE=352,largeurFiche=()=>$('#app').classList.contains('colonne')&&!$('#app').classList.contains('dos')&&innerWidth>860&&!bas()?FICHE:0;
+/** La fiche s'ouvre, se ferme ou change d'élément. Le plan ne bouge que si elle cache ce qu'on vient de choisir, un court instant après,
+    pour qu'un second clic tombe au même endroit ; il revient au milieu quand elle se ferme. Prendre un outil ne le déplace jamais. */
+export function ficheVue(){
+ const on=!!largeurFiche()&&$('#sheet').offsetWidth>0,id=on&&(S.sel||S.selO||S.selW||S.v.id)||'',neuf=!!V.ouverte!==on;if(!neuf&&V.ficheId===id)return;
+ V.ouverte=on;V.ficheId=id;$('#app').classList.toggle('fiche',on);if(S.mode!=='plan'||S.phone||!S.ready)return;
+ if(neuf&&innerWidth<1370)toolsUI();
+ clearTimeout(V.ficheT);V.ficheT=setTimeout(degager,S.roofEd?0:320)}
+function degager(){
+ if(V.drag||V.wc){V.ficheT=setTimeout(degager,150);return}if(S.mode!=='plan')return;
+ if(!V.ouverte){if(V.degage){V.degage=false;if(!Z.free)drawPlan()}return}
+ const id=V.ficheId&&CSS.escape(V.ficheId),e=id&&$('#plan').querySelector(`[data-room="${id}"],[data-open="${id}"],[data-wall="${id}"],[data-item="${id}"]`);if(!e||V.degage&&!Z.free)return;
+ const a=e.getBoundingClientRect(),d=Math.min(a.right-$('#sheet').getBoundingClientRect().left+12,a.left-200);if(d<=0)return;
+ if(Z.free){V.soft=true;Z.cx+=d*V.vbP[2]/Math.max(1,$('#stage').clientWidth)}else V.degage=true;drawPlan()}
+V.ficheVue=ficheVue;
 export function planVB(){
  const all=Object.values(C.rooms);let x0=0,y0=0,x1=12,y1=9;
  const bx=all.map(r=>[r.x,r.y,r.x+r.w,r.y+r.d]),B=S.roofEd&&!NET()?null:curBg();if(B)bx.push([B.x,B.y,B.x+B.w,B.y+B.h]);
  if(bx.length){x0=Math.min(...bx.map(b=>b[0]));y0=Math.min(...bx.map(b=>b[1]));x1=Math.max(...bx.map(b=>b[2]));y1=Math.max(...bx.map(b=>b[3]))}
  // Téléphone, fiche d'une pièce ouverte : on cadre cette pièce (zoom au plus 3×) au-dessus de la fiche (audit passe 2, N10)
  {const f=phoneFocus();if(f){const W0=x1-x0,H0=y1-y0,cx=f.x+f.w/2,cy=f.y+f.d/2,hw=Math.max(f.w,W0/3)/2,hh=Math.max(f.d,H0/3)/2;x0=cx-hw;x1=cx+hw;y0=cy-hh;y1=cy+hh}}
- const el=zone(),W=el.clientWidth||1,H=el.clientHeight||1,t3=S.roofEd&&!NET()&&!S.phone&&!$('#stage').matches('.t3mort')&&bas()&&innerWidth>860;
- {const m=bas()?.6:1.5;x0-=m;x1+=m;y0-=m;y1+=m}let w=Math.max(10,x1-x0),h=Math.max(8,y1-y0);
+ const el=zone(),mini=el.id==='plan',col=mini?0:largeurFiche(),W=(el.clientWidth||1)-col,H=el.clientHeight||1,t3=S.roofEd&&!NET()&&!S.phone&&!$('#stage').matches('.t3mort')&&innerWidth>860;
+ {const m=bas()?.6:1.5;x0-=m;x1+=m;y0-=m;y1+=m}const xa=x0;let w=Math.max(10,x1-x0),h=Math.max(8,y1-y0);
  // réserver la place des outils (haut) et de l'aide (bas)
  // (téléphone : seul le bouton du niveau est en haut, rien en bas ; audit passe 2, N10)
  // (fenêtre basse : les barres sont repliées ; audit passe 4, Q25)
  // (toiture : la vignette 3D en bas à droite ; plan réduit à la place de la vignette : toute sa surface)
- const mini=el.id==='plan',top=(mini?4:S.phone?V.pmh?.[0]??56:bas()?(H<240?46:58):110)/H,bot=(mini?4:S.phone?V.pmh?.[1]??8:bas()?8:t3?Math.min(innerWidth<1180?300:240,H*.36):60)/H;h=h/(1-top-bot);y0-=h*top;
+ const xb=x1+(S.roofEd?1.4:0),cx=x0+w/2,top=(mini?4:S.phone?V.pmh?.[0]??56:bas()?(H<240?46:58):110)/H,bot=(mini?4:S.phone?V.pmh?.[1]??8:bas()?8:t3?Math.min(innerWidth<1180?300:240,H*.36):60)/H;h=h/(1-top-bot);y0-=h*top;
  // les deux images de la maison, à gauche : leur place est toujours gardée, pour que le plan ne bouge pas quand elles arrivent
  if(!S.phone&&!S.roofEd&&!bas()&&innerWidth>860){const g=(innerWidth<1180?164:200)/W;w/=1-g;x0-=w*g}
  const A=W/H;if(w/h<A){const n=h*A;x0-=(n-w)/2;w=n}else{const n=w/A;y0-=(n-h)/2;h=n}
+ // la fiche se pose sur le plan : il est cadré pour tenir à côté d'elle, mais reste au milieu de l'écran ; il se décale seulement si elle le cachait
+ if(col){const m=w/W,g=S.roofEd?0:innerWidth<1180?164:200;w+=col*m;x0=Math.min(cx-w/2,xb-Math.max(10,xb-xa)-g*m);if(S.roofEd||V.degage)x0+=Math.max(0,xb-(x0+w-FICHE*m))}
  // vue libre : elle garde son échelle quand la maison change d'emprise (Z.k se compte par rapport au cadrage d'ensemble)
  {const sz=W+'x'+H;if(Z.free&&!S.phone&&Z.fs===sz&&w!==Z.fw)Z.k*=w/Z.fw;Z.fs=sz;Z.fw=w}
  if(!Z.free&&V.hold&&!sameVB(V.hold,[x0,y0,w,h])){const c=V.hold;Z.free=true;Z.k=w/c[2];Z.cx=c[0]+c[2]/2;Z.cy=c[1]+c[3]/2}
@@ -94,7 +112,7 @@ export function snapMove(o,dx,dy,E){let x=o.x+dx,y=o.y+dy;
     (audit passe 2, N4, et passe 4, Q55). « Voir tout » revient au cadrage d'ensemble. */
 export function held(fn){const p=V.hold,z=Z.free;V.hold=p||V.vbP.slice();try{return fn()}finally{V.hold=p;if(Z.free!==z&&S.mode==='plan')toolsUI()/* « Tout » devient le pourcentage */}}
 /** Recadre si une de ces pièces a son centre hors de l'écran : rien ne change sans qu'on le voie. */
-export function reveal(rs){const[x,y,w,h]=V.vbP;if(S.mode==='plan'&&!S.phone&&rs.some(r=>r&&r.lvl===S.lvl&&(r.x+r.w/2<x||r.x+r.w/2>x+w||r.y+r.d/2<y||r.y+r.d/2>y+h)))fitPlan()}
+export function reveal(rs){const[x,y,W,h]=V.vbP,w=V.ouverte?W*(1-FICHE/Math.max(1,$('#stage').clientWidth)):W;if(S.mode==='plan'&&!S.phone&&rs.some(r=>r&&r.lvl===S.lvl&&(r.x+r.w/2<x||r.x+r.w/2>x+w||r.y+r.d/2<y||r.y+r.d/2>y+h)))fitPlan()}
 /** La personne a demandé moins d'animations : tout changement de vue est immédiat. */
 export const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const sameVB=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<1e-6);
@@ -113,13 +131,11 @@ export function panBy(dx,dy){Z.free=true;Z.cx+=dx;Z.cy+=dy;reframe()}
 /** La vue bouge, le dessin non : seuls le cadre et le quadrillage changent (audit passe 4, Q47).
     Le plan est redessiné à la fin du geste ou après une courte pause. L'épaisseur des traits dépend de l'échelle :
     pendant un zoom, un plan vite dessiné l'est à chaque pas, un grand plan seulement quand l'échelle a trop changé. */
-/** Le quadrillage continue sous la colonne de réglages, transparente quand rien n'est choisi. */
-const sousColonne=w=>$('#app').classList.contains('colonne')&&innerWidth>860?w*360/Math.max(1,$('#stage').clientWidth):0;
 function reframe(){const st=$('#stage');if(!st.clientWidth||!st.clientHeight)return;const D=V.drawn;if(!D){drawPlan();return}
  const vb=planVB(),q=vb[2]/D.vb[2];
  if(Math.abs(q-1)>1e-9&&(D.ms<8||q>1.5||q<1/1.5)||Math.hypot(vb[0]+vb[2]/2-D.vb[0]-D.vb[2]/2,vb[1]+vb[3]/2-D.vb[1]-D.vb[3]/2)>vb[2]){drawPlan();return}
  V.gl=null;V.vbP=vb;V.redessiner=true;const svg=$('#plan'),g=svg.querySelector('[data-bg]');svg.setAttribute('viewBox',vb.join(' '));
- if(g)[vb[0],vb[1],vb[2]+sousColonne(vb[2]),vb[3]].forEach((v,i)=>g.setAttribute(['x','y','width','height'][i],v));
+ if(g)[vb[0],vb[1],vb[2],vb[3]].forEach((v,i)=>g.setAttribute(['x','y','width','height'][i],v));
  clearTimeout(V.late);V.late=setTimeout(()=>{if(V.redessiner&&S.mode==='plan'&&!V.pinch&&V.drag?.mode!=='pan')drawPlan()},120)}
 /** Niveaux affichés en calque par-dessus le niveau qu'on modifie (vue Plan). */
 export const pshow=()=>(S.planShow||[]).filter(id=>C.levels[id]&&id!==S.lvl);
@@ -161,7 +177,7 @@ export function drawPlan(){
  // changement de niveau : court fondu
  if(cur&&V.lvlSeen!==cur.id){if(V.lvlSeen&&C.levels[V.lvlSeen]&&!V.drag&&!calm())svg.animate([{opacity:.15},{opacity:1}],{duration:200,easing:'ease-out'});V.lvlSeen=cur.id}
  // pendant une transition, le quadrillage couvre aussi le cadre de départ
- const G=V.gl?V.gl.a:V.vbP,gx=Math.min(x0,G[0]),gy=Math.min(y0,G[1]),gw=Math.max(x0+w,G[0]+G[2])-gx+sousColonne(w),gh=Math.max(y0+h,G[1]+G[3])-gy;
+ const G=V.gl?V.gl.a:V.vbP,gx=Math.min(x0,G[0]),gy=Math.min(y0,G[1]),gw=Math.max(x0+w,G[0]+G[2])-gx,gh=Math.max(y0+h,G[1]+G[3])-gy;
  const ms=[.05,.1,.25,.5,1].find(m=>m/u>=10)||1,MJ=[1,5].find(m=>m/u>=30)||5,mn=ms<MJ?ms:MJ/5;
  let o=`<defs><pattern id="g1" x="0" y="0" width="${mn}" height="${mn}" patternUnits="userSpaceOnUse"><path d="M${mn} 0H0V${mn}" fill="none" stroke="var(--gl)" stroke-width="${u}"/></pattern>
  <pattern id="g2" x="0" y="0" width="${MJ}" height="${MJ}" patternUnits="userSpaceOnUse"><rect width="${MJ}" height="${MJ}" fill="url(#g1)"/><path d="M${MJ} 0H0V${MJ}" fill="none" stroke="var(--gl2)" stroke-width="${u*1.3}"/></pattern>
