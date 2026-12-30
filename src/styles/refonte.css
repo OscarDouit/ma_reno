@@ -108,7 +108,7 @@ body.phone[data-ptab=page] .app .sheet{padding:20px 16px 28px;background:var(--g
 #sheet[data-cote=dessin]>#sc>:not(.gpas),#sheet[data-cote=travaux]>#fmenu>.fm-c,#sheet[data-cote]>#sc>:is(.back:not(.bret),.kick,.kick+h2,.banner,.kick+h2+.note:empty){display:none}
 #sheet[data-cote]>#sc>.gpas{margin:4px 0 0}
 @media(min-width:861px){
- :root:has(body:not(.bas) .app:is(.colonne:not(.dos),:has(#sc>.skel))){--col:0px}
+ :root:has(body:not(.bas) :is(.colonne:not(.dos),.skel)){--col:0px}
  /* le chargement tient au milieu : pas de volet d'attente à droite, tout reste ensuite à sa place */
  body:not(.bas,.phone) .app:has(#sc>.skel){&>main{grid-template-columns:minmax(0,1fr)}& .sheet{display:none}}
  body:not(.bas) .colonne:not(.dos){
@@ -158,7 +158,7 @@ body:not(.phone,.bas) .lvls>.dell{flex:none;min-height:36px;padding:0 8px;font-s
 /* le zoom, à l'opposé de la fiche */
 @media(min-width:1180px){body:not(.bas) .colonne .tz-zoom{left:12px;right:auto}body:not(.bas) .colonne .tz-zoom .vert{flex-direction:row-reverse}}
 /* la fiche ouverte sur une fenêtre moyenne : la barre du bas et ses conseils se centrent dans la place qui reste */
-@media(min-width:861px) and (max-width:1369.98px){:root:has(body:not(.bas) .colonne.fiche:not(.dos)){--col:352px}body:not(.bas) .colonne.fiche:not(.dos) :is(.tz-dock,.hint){left:12px;right:364px}}
+@media(min-width:861px) and (max-width:1369.98px){:root:has(body:not(.bas) .colonne.fiche:not(.dos)){--col:352px!important}body:not(.bas) .colonne.fiche:not(.dos) :is(.tz-dock,.hint){left:12px;right:364px}}
 @media(min-width:861px) and (max-width:1179.98px){body:not(.bas) .colonne.fiche:not(.dos){.tz-dock,.hint{right:428px}.tz-zoom{right:364px}}}
 .replie.ouv .lvls .dell{flex:none}
 

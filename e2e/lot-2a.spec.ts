@@ -142,6 +142,7 @@ test.describe('Q13 : au doigt', () => {
     const { page, glisse, doigts, toucher } = await tablette(browser);
     await toucher('Terrasse');
     await expect(page.locator('#r-n')).toHaveValue('Terrasse');
+    await page.waitForTimeout(400); // la fiche s'est ouverte : le plan finit de se dégager
     const avant = await place(page, 'Terrasse'), [x, y] = centre(await boite(page, 'Terrasse'));
     await glisse(x, y, x, y + 60, 'touchCancel');
     expect(await place(page, 'Terrasse')).toEqual(avant);
@@ -171,6 +172,7 @@ test.describe('Q13 : au doigt', () => {
       await page.touchscreen.tap(x, y);
       await expect(page.locator('#fmenu h2'), nom).toHaveText(titre);
       await expect(page.locator('#fmenu [data-fmferme]'), nom).toBeVisible();
+      await page.waitForTimeout(400); [x, y] = await ou(); // la fiche s'est ouverte : le plan s'est dégagé
       await glisse(x, y, x + 50, y + 50);
       await expect(page.locator('#hundo'), nom).toBeEnabled();
       while (await page.locator('#hundo').isEnabled()) await page.click('#hundo');
