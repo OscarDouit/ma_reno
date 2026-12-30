@@ -53,7 +53,7 @@ export function ficheVue(){
  const on=!!largeurFiche()&&$('#sheet').offsetWidth>0,id=on&&(S.sel||S.selO||S.selW||S.v.id)||'',neuf=!!V.ouverte!==on;if(!neuf&&V.ficheId===id)return;
  V.ouverte=on;V.ficheId=id;$('#app').classList.toggle('fiche',on);if(S.mode!=='plan'||S.phone||!S.ready)return;
  if(neuf&&innerWidth<1370)toolsUI();
- clearTimeout(V.ficheT);V.ficheT=setTimeout(degager,S.roofEd?0:320)}
+ clearTimeout(V.ficheT);V.ficheT=setTimeout(degager,S.roofEd||!on?0:320)}
 function degager(){
  if(V.drag||V.wc){V.ficheT=setTimeout(degager,150);return}if(S.mode!=='plan')return;
  if(!V.ouverte){if(V.degage){V.degage=false;if(!Z.free)drawPlan()}return}
@@ -61,6 +61,11 @@ function degager(){
  const a=e.getBoundingClientRect(),d=Math.min(a.right-$('#sheet').getBoundingClientRect().left+12,a.left-200);if(d<=0)return;
  if(Z.free){V.soft=true;Z.cx+=d*V.vbP[2]/Math.max(1,$('#stage').clientWidth)}else V.degage=true;drawPlan()}
 V.ficheVue=ficheVue;
+/* La fiche s'ouvre parfois sous le pointeur, quand l'élément choisi est à droite : l'appui commencé sur le plan, ou le second d'un double clic,
+   ne doit jamais actionner le bouton qui vient d'apparaître dessous (« Supprimer », par exemple). */
+let appui=null;const surFiche=e=>!!e.target.closest?.('#sheet');
+addEventListener('pointerdown',e=>{const a=appui,double=a&&a.plan&&e.timeStamp-a.t<500&&Math.hypot(e.clientX-a.x,e.clientY-a.y)<12;appui={plan:!surFiche(e)||!!double,x:e.clientX,y:e.clientY,t:e.timeStamp}},true);
+addEventListener('click',e=>{if(e.detail&&appui?.plan&&surFiche(e)&&largeurFiche()){e.preventDefault();e.stopImmediatePropagation()}},true);
 export function planVB(){
  const all=Object.values(C.rooms);let x0=0,y0=0,x1=12,y1=9;
  const bx=all.map(r=>[r.x,r.y,r.x+r.w,r.y+r.d]),B=S.roofEd&&!NET()?null:curBg();if(B)bx.push([B.x,B.y,B.x+B.w,B.y+B.h]);

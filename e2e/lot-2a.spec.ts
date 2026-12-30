@@ -165,10 +165,11 @@ test.describe('Q13 : au doigt', () => {
     ];
     expect(s.width).toBeGreaterThan(100);
     for (const [nom, ou, titre] of cibles) {
+      await page.waitForTimeout(600); // la fiche précédente s'est fermée : le plan revient au milieu
       let [x, y] = await ou();
       await glisse(x, y, x + 50, y + 50);
       await expect(page.locator('#hundo'), nom).toBeDisabled();
-      [x, y] = await ou();
+      await page.waitForTimeout(250); [x, y] = await ou(); // le plan se redessine à la fin du geste
       await page.touchscreen.tap(x, y);
       await expect(page.locator('#fmenu h2'), nom).toHaveText(titre);
       await expect(page.locator('#fmenu [data-fmferme]'), nom).toBeVisible();

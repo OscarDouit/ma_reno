@@ -96,3 +96,17 @@ test('prendre un outil ne déplace jamais le plan', async ({ page }) => {
   const v = () => page.locator('#plan').getAttribute('viewBox'), a = await v();
   await page.locator('#plan').focus(); await page.keyboard.press('k'); await expect(page.locator('#fmenu')).toBeVisible(); await page.waitForTimeout(700); expect(await v()).toBe(a);
 });
+/* Un élément tout à droite : la fiche s'ouvre sous le doigt ou la souris. Le même appui ne doit rien actionner dedans. */
+for (const [comment, tactile] of [['au doigt', true], ['en double clic', false]] as const) test(`la fiche qui s'ouvre sous le pointeur ne reçoit pas l'appui, ${comment}`, async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: tactile, isMobile: tactile }), page = await ctx.newPage(); await plan(page);
+  const n = await page.locator('#plan [data-room], #plan [data-open], #plan [data-item]').count(), g = page.locator('#plan g[data-room="r-cuisine"]').first();
+  // la cuisine est glissée sous la place de la fiche, à hauteur de chacun de ses boutons
+  for (const y of [300, 420, 500, 560, 600, 640, 680]) {
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(350);
+    const b = (await g.boundingBox())!;
+    const c = [b.x + b.width / 2, b.y + b.height / 2]; await page.mouse.move(c[0], c[1]); await page.mouse.down({ button: 'middle' }); await page.mouse.move(980, y, { steps: 4 }); await page.mouse.up({ button: 'middle' }); await page.waitForTimeout(250);
+    if (tactile) await page.touchscreen.tap(985, y + 12); else await page.mouse.dblclick(985, y + 12);
+    await page.waitForTimeout(250); await expect(page.locator('#hundo')).toBeDisabled(); expect(await page.locator('#plan [data-room], #plan [data-open], #plan [data-item]').count()).toBe(n);
+  }
+  await ctx.close();
+});
