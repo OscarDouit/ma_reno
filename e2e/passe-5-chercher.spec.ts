@@ -147,6 +147,13 @@ test('étape 5 : les gestes du plan partent de la recherche', async ({ page }) =
   await page.keyboard.press('Escape'); await expect(page.locator('#hmpop')).toHaveCount(0); expect(errs).toEqual([]);
 });
 
+test('la recherche se rouvre aussitôt refermée, même si l\'appareil est chargé', async ({ page }) => {
+  await exemple(page); await ouvrir(page); await page.keyboard.press('Escape'); await expect(fenetre(page)).toHaveCount(0);
+  // refermée puis redemandée avant que le navigateur ait signalé la fermeture
+  await page.evaluate(() => { const b = document.querySelector<HTMLElement>('#hcher')!; b.click(); document.querySelector<HTMLDialogElement>('dialog.rech')!.close(); b.click(); });
+  await expect(fenetre(page)).toHaveCount(1); await expect(champ(page)).toBeFocused(); await page.waitForTimeout(300); await expect(champ(page)).toBeFocused();
+});
+
 test('étape 5 : au téléphone, « toit » montre le toit en 3D, « chantier » mène à Travaux', async ({ browser }) => {
   const page = await (await browser.newContext(TEL)).newPage(), errs = erreurs(page); await exemple(page);
   await page.locator('#hcher').tap(); await page.keyboard.type('toit'); await options(page).first().tap(); await adresse(page).toBe('#maison'); await expect(page.locator('#three canvas')).toBeVisible({ timeout: 30_000 });

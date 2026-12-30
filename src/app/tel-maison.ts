@@ -26,7 +26,7 @@ function niveaux() {
 function vues() {
   if (S.mode === 'plan') return [['archi', 'Pièces', !NET()], ['elec', 'Électricité', S.layer === 'elec'], ['plomb', 'Plomberie', PL()], ['coul', 'Couleurs des pièces', show('couleurs'), true]];
   const net = S.n3.e || S.n3.p;
-  return [['archi', 'Pièces', !net], ['elec', 'Électricité', S.n3.e && !S.n3.p], ['plomb', 'Plomberie', S.n3.p && !S.n3.e], ...(v3set().length === 1 ? [] : [['ecart', 'Étages écartés', S.explode, true]]), ...(net ? [] : [['trav', 'Où sont les travaux', S.color !== 'type', true]]), ['visite', 'Visiter à hauteur d\'yeux']];
+  return [['archi', 'Pièces', !net], ['elec', 'Électricité', S.n3.e && !S.n3.p], ['plomb', 'Plomberie', S.n3.p && !S.n3.e], ...(v3set().length === 1 ? [] : [['ecart', 'Étages écartés', S.explode, true]]), ...(net || v3set().length || S.explode ? [] : [['toit', 'Toit', S.roof, true]]), ...(net ? [] : [['trav', 'Où sont les travaux', S.color !== 'type', true]]), ['visite', 'Visiter à hauteur d\'yeux']];
 }
 const icone = () => { const v = vues().find((x) => x[2])?.[0]; return { elec: 'eclair', plomb: 'goutte' }[v] || 'oeil'; };
 function legende() {
@@ -75,13 +75,13 @@ function choisir(q, k) {
   ouvert = '';
   if (S.mode === 'plan') { setLayer(k); return; }
   if (k === 'visite') { maison(); const b = document.createElement('button'); b.dataset.walk = ''; b.hidden = true; $('#stage').append(b); b.click(); b.remove(); return; }
-  if (k === 'ecart') S.explode = !S.explode; else if (k === 'trav') S.color = S.color === 'type' ? 'state' : 'type'; else {
+  if (k === 'ecart') S.explode = !S.explode; else if (k === 'toit') S.roof = !S.roof; else if (k === 'trav') S.color = S.color === 'type' ? 'state' : 'type'; else {
     // un réseau se lit mieux étages écartés ; l'éclatement d'avant revient ensuite (comme sur ordinateur, tools.ts)
     const net = k !== 'archi', avant = S.n3.e || S.n3.p;
     if (net && !avant) { S.exPrev = S.explode; S.explode = true; } else if (!net && avant) S.explode = !!S.exPrev;
     S.n3 = { e: k === 'elec', p: k === 'plomb' }; S.layer = k;
   }
-  toolsUI(); build3(k !== 'trav'); maison();
+  toolsUI(); build3(k !== 'trav' && k !== 'toit'); maison();
 }
 V.maison = maison;
 export function initMaison() {

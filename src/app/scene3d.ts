@@ -11,7 +11,7 @@ import { busy } from './loader';
 import { toolsUI } from './tools';
 import { V } from './vars';
 import { play3, stop3 } from './move3';
-import { roofOnce, roofDrawn } from './roof';
+import { roofOnce } from './roof';
 
 export const G3={ok:true,toit:null};
 /** three.js n'est pas encore là : le chargement s'affiche sur la scène, puis la maison se construit (audit passe 4, Q48). */
@@ -153,12 +153,8 @@ export const MARK={todo:['Travaux à venir'],doing:['En travaux'],done:['Termin�
 export const markSvg=k=>markFace(k,.5);
 /** Les jetons se tournent vers la caméra (rotation autour de la verticale seulement). */
 function faceMarks(){if(!G3.marks)return;const c=G3.cam.position;G3.marks=G3.marks.filter(g=>g.parent);for(const g of G3.marks){const p=new THREE.Vector3();g.getWorldPosition(p);g.rotation.y=Math.atan2(c.x-p.x,c.z-p.z)}}
-let roofInit=false;
 /** Reconstruit la maquette ; le toit y est vérifié une seule fois (roofOnce). */
 export function build3(fit){return roofOnce(()=>{
- // Téléphone, première 3D sans toiture dessinée : toit masqué, on voit les pièces (audit passe 2, N20). Sur ordinateur, la maison
- // se montre entière, toit compris, et « Vue » le retire (refonte)
- if(!roofInit&&!G3.hold){roofInit=true;if(S.phone&&!roofDrawn()&&S.roof){S.roof=false;queueMicrotask(()=>import('./tools').then(m=>m.toolsUI()))}}
  if(!G3.r||S.mode!=='3d')return;
  MQ.construire(fit);nommer3()})}
 /** Nom de la vue 3D pour un lecteur d'écran : ce qu'elle montre, et les touches (audit passe 4, Q68). */
