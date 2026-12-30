@@ -138,10 +138,10 @@ addEventListener('resize', closeAsk);
 document.addEventListener('pointerdown', (e) => { if (cur && !e.target.closest('#rqpop,[data-phase]')) closeAsk(); }, true);
 
 // « Que prévoyez-vous dans cette pièce ? » : une réponse règle statut et état actuel ensemble.
-document.addEventListener('click', (e) => {
-  const b = e.target.closest?.('[data-rplan]');
+document.addEventListener('change', (e) => {
+  const b = e.target.closest?.('select[data-rplan]');
   if (!b || S.ro || S.v.k !== 'room') return;
-  const r = C.rooms[S.v.id], k = b.dataset.rplan;
+  const r = C.rooms[S.v.id], k = b.value;
   if (!r || planOf(r) === k && !isSup(r)) return;
   const set = planSet(k), lbl = RPLAN.find((x) => x[0] === k)[1];
   commit((r.n || 'Pièce') + (lbl === 'Rien' ? ' : aucun travail prévu' : ' à ' + lbl.toLowerCase()), () => put('rooms', chosen(r, set)));
