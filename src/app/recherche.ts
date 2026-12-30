@@ -91,7 +91,7 @@ async function faire(k: string): Promise<void> {
   if (k === 'importer') { await aller('#plan'); (await import('./calque')).openCalque(); return; }
   if (k === 'facades') { for (const h of ['#plan/fiche', '#plan']) { await aller(h); if (montrer('#sc .facb')) return; } return; }
   if (k === 'projet' || k === 'existant') { if (App.v.k !== 'home') await aller('#plan'); if (App.phone) { (await import('./phase')).setPhase(k); (await import('./panels')).renderAll(); } else bouton(['data-phase', k]); return; }
-  if (k === 'toit') { App.view3 = 'all'; App.roof = true; App.n3 = { e: false, p: false }; await aller('#maison'); return; }
+  if (k === 'toit') { App.view3 = 'all'; App.roof = true; App.explode = false; App.n3 = { e: false, p: false }; await aller('#maison'); return; }
   if (k === 'cotes' || k === 'couleurs') { (await import('./display')).setShow(k, true); await aller('#plan'); return; }
   if (k === 'copie') { downloadCopy(); return; }
   if (k === 'theme') { setTheme(sombre() ? 'light' : 'dark'); return; }

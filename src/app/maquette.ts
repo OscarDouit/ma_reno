@@ -32,9 +32,9 @@ export { relief, rythme } from './toit-relief';
 import { duRendu, oublier } from './rendu-3d';
 export { oublier };
 import { objet, poser, verser, fil } from './objets-3d';
-import { basPan } from './toit-contour';
+import { basPan, contourMaison } from './toit-contour';
 import { underRoof, roofGeomC, rwColIn, rwColOut } from './roof';
-import { atticH, baseZ, matCol, roofGeom, roofMat, roofTei, roofWins, winCorners } from './roof';
+import { atticH, baseZ, matCol, porteur, roofGeom, roofMat, roofTei, roofWins, winCorners } from './roof';
 import { CND, FOV, G3, MAT, N3, PCOL, cTopo, foc3, render3, shadows3, size3, v3set, visLevels, repere3, viser3, MARK, markFace } from './scene3d';
 
 const TAN=Math.tan(FOV*Math.PI/360);
@@ -282,12 +282,17 @@ function triangles(P){if(P.length<5)return P.slice(2).flatMap((p,i)=>[P[0],P[i+1
  return THREE.ShapeUtils.triangulateShape(P.map(p=>new THREE.Vector2(p[u],p[v])),[]).flat().map(i=>P[i])}
 /** Gouttière demi-ronde en zinc, ouverte vers le haut. */
 function gouttiere(a,b){const v=new THREE.Vector3(b[0]-a[0],0,b[2]-a[2]),L=v.length();if(L<.05)return;const o=new THREE.Mesh(geo('gout',()=>new THREE.CylinderGeometry(1,1,1,14,1,true,0,Math.PI).rotateZ(Math.PI/2).rotateX(Math.PI/2)),duRendu('gout',()=>new THREE.MeshStandardMaterial({color:'#a9afb3',roughness:.6,metalness:.12,side:THREE.DoubleSide,envMap:reflet(),envMapIntensity:.2})));o.scale.set(L,.068,.068);o.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);o.rotation.y=-Math.atan2(v.z,v.x);o.castShadow=true;G3.grp.add(o)}
+/** Combles plus étroits que l'étage du dessous : les façades montent quand même jusqu'au toit, sinon il flotte au-dessus d'elles. */
+function sousPente(G){const o=[],L=levels(),E=elevs();for(const p of G.parts){const l=porteur(p.s,L);if(!l)continue;const z0=E[l.id]+(+l.h||2.5),z1=Math.min(baseZ(p.s),p.G.zb),A=L.slice(L.indexOf(l)+1).find(m=>atticH(m)!=null);if(!A||z1-z0<.02)continue;
+  const W=wallModel(A.id).outer,pres=(x,y)=>W.some((a,i)=>{const b=W[(i+1)%W.length],d=[b[0]-a[0],b[1]-a[1]],n=d[0]*d[0]+d[1]*d[1]||1,t=Math.max(0,Math.min(1,((x-a[0])*d[0]+(y-a[1])*d[1])/n));return Math.hypot(a[0]+d[0]*t-x,a[1]+d[1]*t-y)<.05});
+  for(const P of contourMaison(l.id,p.s))P.forEach((a,i)=>{const b=P[(i+1)%P.length],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.25)),q=k=>[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n];
+   for(let k=0,d=null;k<=n;k++){const vide=k<n&&!pres(...q(k+.5));if(vide&&d==null)d=k;if(!vide&&d!=null){const u=q(d),v=q(k);o.push({k:'wall',P:[[...u,z0],[...v,z0],[...v,z1],[...u,z1]],r:p.r});d=null}}})}return o}
 function roof3(G){G3.rdg=new Set();
  // arêtier : côté en pente que deux pans se partagent, tous deux plus bas de part et d'autre
  const PN=G.faces.filter(f=>f.k==='pan'&&f.D&&f.e0),cot=new Map();for(const f of PN)f.P.forEach((p,i)=>{const k=[p,f.P[(i+1)%f.P.length]].map(p=>p.map(v=>Math.round(v*100)).join()).sort().join('|');cot.set(k,[...cot.get(k)||[],f])});
  const haut=(f,x,y)=>f.e0[2]+((x-f.e0[0])*f.D[0]+(y-f.e0[1])*f.D[1])*f.t,arete=(f,a,b,k)=>{if(Math.abs(a[2]-b[2])<.05)return false;const o=(cot.get(k)||[]).find(q=>q!==f);if(!o)return false;const c=o.P.reduce((s,p)=>[s[0]+p[0]/o.P.length,s[1]+p[1]/o.P.length],[0,0]);return haut(f,...c)>haut(o,...c)};
  const cm=mat(matCol(roofMat(),roofTei()),{side:THREE.DoubleSide}),wm=mat('#efe7da',{side:THREE.DoubleSide}),em=mat('#8b6f52',{side:THREE.DoubleSide,roughness:.8}),gm=mat('#33414f',{roughness:.25,metalness:.2}),fm=mat('#e8e4dc');
- for(const f of G.faces){const pos=[];for(const p of triangles(f.P))pos.push(p[0],p[2],p[1]);
+ for(const f of[...G.faces,...sousPente(G)]){const pos=[];for(const p of triangles(f.P))pos.push(p[0],p[2],p[1]);
   // pan tourné vers le ciel : sinon il se fait de l'ombre à lui-même (stries)
   if(f.k==='pan')for(let i=0;i<pos.length;i+=9){const a=pos.slice(i,i+9),ny=(a[5]-a[2])*(a[6]-a[0])-(a[3]-a[0])*(a[8]-a[2]);if(ny<0)pos.splice(i,9,...a.slice(0,3),...a.slice(6,9),...a.slice(3,6))}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();let pm=null;
