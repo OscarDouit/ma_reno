@@ -40,7 +40,7 @@ import { loaderHtml, navCur } from './loader';
 import { bandeau, guider, seen, stepsBlock } from './steps';
 import { afterPhoneSheet, duTelephone, phoneSheet, sortieComplete } from './phone';
 import { widePage } from './wide';
-import { projLine, vFirst } from './first';
+import { projLine } from './first';
 import { tip, vGloss } from './gloss';
 import { V } from './vars';
 import { vAnnot } from './guides';
@@ -224,7 +224,6 @@ function drawSheet(){
  {const ph=phoneSheet(v);if(ph!=null){sc.innerHTML=banner()+ph;$('#bname').textContent=meta().name||'Ma maison';afterPhoneSheet();return}}
  if(estTravaux(v))h=vTravaux(v);
  else if(!levels().length)h=vStart();
- else if(v.k==='first')h=back('Retour')+vFirst();
  else if(v.k==='board')h=crumb('Calendrier','Suivi des poses')+vBoard();
  else if(v.k==='wfcfg')h=(v.from&&v.from.k==='board'?crumb('Suivi des poses','Étapes du suivi'):back('Retour'))+vWfCfg();
  else if(S.art&&v.k==='qty')h=vMontants(WP);

@@ -6,13 +6,13 @@ import { $, S } from './state';
 export const SHOW = {
   noms: 'Noms et surfaces des pièces',
   couleurs: 'Couleurs des pièces',
-  epais: 'Épaisseurs des murs',
+  epais: 'Épaisseurs des murs (petits chiffres)',
   cotes: 'Cotes (outil Cote)',
   reperes: 'Repères du mètre',
   structure: 'Poutres et poteaux',
   travaux: 'Couleurs des travaux',
   anomalies: 'Alertes (à compléter, mal placé)',
-  avancement: 'Avancement des travaux (pastilles)',
+  avancement: 'Travaux commencés ou bloqués (pastilles)',
 };
 /** Outil qui crée ce détail : tant qu'il est actif, le détail reste visible. */
 const TOOL = { cotes: 'cote', reperes: 'metre', structure: 'struct' };

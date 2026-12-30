@@ -8,6 +8,7 @@ import { mode } from '../account/session';
 import { PH_O, PH_S, PH_W, isStr, phOf, pill, setPhase, inState } from './phase';
 import { OK } from './openings';
 import { structName } from './struct';
+import { V } from './vars';
 
 export const WF_T = { open: 'Portes et fenêtres', wall: 'Murs', struct: 'Poutres et poteaux' };
 const COL = { open: 'openings', wall: 'walls', struct: 'items' };
@@ -49,12 +50,14 @@ export function wfHist(x) {
   return `<details class="add wfhd"${S.wfHistOpen ? ' open' : ''}><summary>Historique des actions <small>${Hs.length}</small></summary><ul class="wfh">${Hs.slice().reverse().map(h => `<li><b>${esc(lab(h))}</b> · ${esc(h.by || '')} · ${fdt(h.t)}</li>`).join('')}</ul></details>`;
 }
 
-/** Pastilles d'avancement sur le plan (couleur de l'étape ; cerclée de rouge si bloqué). */
+/** Pastilles d'avancement sur le plan (couleur de l'étape ; cerclée de rouge si bloqué). Rien tant que rien n'a commencé. Survolées, elles se disent en mots (survol.ts). */
 export function wfSvg(lid, u) {
   let o = '';
   for (const x of tickets()) {
     if (x.lvl !== lid || !inState(phOf(x))) continue;
     const p = x.dir ? [x.x, x.y] : x.a ? [(x.a[0] + x.b[0]) / 2, (x.a[1] + x.b[1]) / 2] : [x.x, x.y], s = stepOf(x), r = 5 * u, c = [p[0] + 9 * u, p[1] - 9 * u];
+    if (s === steps(typeOf(x))[0] && !x.blk) continue;
+    V.bulles?.push({ x: c[0], y: c[1], w: 8 * u, h: 8 * u, t: `${ticketName(x)} : ${s.n.toLowerCase()}`, s: x.blk ? 'Bloqué, en attente.' : '' });
     o += `<g pointer-events="none"><circle cx="${c[0]}" cy="${c[1]}" r="${r + 1.5 * u}" fill="${x.blk ? '#d8322a' : '#fff'}"/><circle cx="${c[0]}" cy="${c[1]}" r="${r}" fill="${s.c}"/>${isDone(x) ? `<path d="M${c[0] - 2.5 * u} ${c[1]}l${1.8 * u} ${1.8 * u} ${3.2 * u}-${3.6 * u}" fill="none" stroke="#fff" stroke-width="${1.4 * u}"/>` : ''}</g>`;
   }
   return o;

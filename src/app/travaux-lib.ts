@@ -14,6 +14,7 @@ import { accepterDevis, ajouterArtisan, ajouterDevis, artisan, idArtisan, montan
 import { attach, sync } from './pay';
 import { fermerDepense } from './depense';
 import { devinerLot } from './devine';
+import { fin } from './liens';
 import { vMontants } from './montants-artisan';
 import { pageDe } from './travaux';
 import { E } from './travaux-outils';
@@ -86,7 +87,8 @@ function refuser(champ, dit, rub = '') {
   Object.assign(E.B, { err: champ, dit }); if (rub) E.rub.add(rub);
   V.typing = null; sheet(); auClavier(rub ? `[data-rub="${rub}"] summary` : `#t4-${champ}`);
 }
-function valider() {
+/** `suite` : la fiche reste ouverte, vide, pour la tâche d'après, qui commence à la fin de celle-ci. */
+function valider(suite = false) {
   const B = E.B; if (!B) return; B.err = B.dit = '';
   if (B.k === 'tache') {
     const w = +B.w, b = B.b === '' || B.b == null ? 0 : montant(B.b), an = +(B.d || '').slice(0, 4);
@@ -95,7 +97,9 @@ function valider() {
     if (!Number.isInteger(w) || w < 1 || w > 104) return refuser('w', 'Écrivez une durée entre 1 et 104 semaines.');
     if (!(b >= 0)) return refuser('b', 'Écrivez le budget en euros, ou laissez la case vide.');
     const t = { id: uid('t'), t: B.t.trim(), lot: B.lot || devinerLot(B.t), rooms: C.rooms[B.room] ? [B.room] : [], d: B.d, w, b: S.ro ? 0 : b, s: 0, st: 'todo', a: B.a.trim() };
-    T.oter(B.cle); E.B = null; commit('Tâche ajoutée', () => put('tasks', t)); sheet(); auClavier(`.t4 [data-task="${t.id}"]`); return;
+    T.oter(B.cle); E.B = null;
+    if (suite) { const f = fin(t), auj = ymd(TODAY); E.rub.delete('blot'); E.B = { ...neuve({ room: B.room, a: B.a.trim() }), d: f > auj ? f : auj, suite: 1 }; E.B.init = contenu(E.B); }
+    commit(suite ? `« ${t.t} » ajoutée` : 'Tâche ajoutée', () => put('tasks', t)); sheet(); auClavier(suite ? '#t4-t' : `.t4 [data-task="${t.id}"]`); return;
   }
   if (B.k === 'devis') {
     if (!B.a.trim()) return refuser('a', 'Écrivez d\'abord le nom de l\'artisan.');
@@ -148,7 +152,9 @@ document.addEventListener('click', (e) => {
     commit('Artisan retiré', () => put('meta', { ...M, id: 'house', arts: (M.arts || []).filter((q) => q.id !== a.fiche.id) })); sheet();
   } else if (d.t4aide) { const M = meta(); commit('Aide retirée', () => put('meta', { ...M, id: 'house', aides: (M.aides || []).filter((_, i) => i !== +d.t4aide) })); }
 });
-document.addEventListener('submit', (e) => { if (e.target.matches?.('[data-t4form]')) { e.preventDefault(); V.typing = null; valider(); } });
+document.addEventListener('submit', (e) => { if (e.target.matches?.('[data-t4form]')) { e.preventDefault(); V.typing = null; valider(e.submitter?.dataset.t4suite !== undefined); } });
+// une tâche après l'autre : Entrée continue la série
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && E.B?.suite && !e.isComposing && e.target.matches?.('[data-t4form] input')) { e.preventDefault(); e.target.dispatchEvent(new Event('change', { bubbles: true })); V.typing = null; valider(true); } });
 document.addEventListener('input', (e) => {
   const k = e.target.dataset?.t4b; if (!k || !E.B) return; E.B[k] = e.target.value; suivre();
   // le métier suit l'intitulé tant qu'il n'est pas choisi

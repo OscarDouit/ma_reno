@@ -27,7 +27,7 @@ test('B3 : une liste de choix dit son nom et sa valeur, à jour après un change
   await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
   await expect(page.locator('.sxh[data-t4st=t-ex6] + button.sx')).toHaveAccessibleName('État : Isolation des murs RDC, Terminée');
   // liste nommée par son libellé
-  await vers(page, 'planning'); await page.locator('.t4vite summary').click(); await expect(page.locator('#qa-l-sx')).toHaveAccessibleName(/^Corps de métier, ./);
+  await vers(page, 'budget'); await page.locator('[data-depnew]').first().click(); await expect(page.locator('#dep-t-sx')).toHaveAccessibleName(/^Tâche, ./);
 });
 
 test('B6 : un paiement en retard est écrit, pas seulement rouge', async ({ page }) => {

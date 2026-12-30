@@ -10,11 +10,9 @@ import { pl } from './typo';
 import { liste } from './liste';
 import { V } from './vars';
 import { blocSuite, fantome, montree, reports } from './decalage';
-import { ligneAjout } from './saisie-rapide';
 import { aReprendre } from './reprise';
 import { duTelephone } from './phone';
-import { voirAvancer } from './avancer';
-import { E, FLECHE, bouton, jour, retardTxt, tete } from './travaux-outils';
+import { E, bouton, jour, retardTxt, tete } from './travaux-outils';
 
 const debut = (a, b) => pd(a.d) - pd(b.d);
 const ajout = () => (roT() ? '' : bouton('data-new', 'Ajouter une tâche'));
@@ -69,8 +67,7 @@ export function vArtisans() {
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export function vCalendrier() {
   const T = tasks().filter((t) => t.d).sort(debut), sans = tasks().filter((t) => !t.d), h = titres(tasks(), 'planning');
-  const vite = roT() ? '' : `<details class="t4vite" data-rub="vite"${E.rub.has('vite') ? ' open' : ''}><summary>Ajouter plusieurs tâches à la suite${FLECHE}</summary>${ligneAjout()}</details>`;
-  if (!T.length) return h + vite;
+  if (!T.length) return h;
   const R = reports(); // décalages proposés : montrés en pointillé avant d'être acceptés
   let [a, b] = span(); b = Math.max(b, ...R.map((x) => end({ ...C.tasks[x.id], d: x.d })));
   const d0 = new Date(a), d1 = new Date(b); d0.setDate(1); a = +d0; d1.setMonth(d1.getMonth() + 1, 1); b = +d1;
@@ -86,5 +83,5 @@ export function vCalendrier() {
    <div class="gbody" style="--today:${pc(TODAY).toFixed(2)}">${T.map(barre).join('')}${TODAY > a && TODAY < b ? '<span class="t4auj" aria-hidden="true">Aujourd\'hui</span>' : ''}</div></section>
   ${sans.length ? `<p class="note">${pl(sans.length, 'tâche')} sans date : ${sans.map((t) => `<button class="lnk" data-task="${esc(t.id)}">${esc(t.t)}</button>`).join(', ')}</p>` : ''}
   ${roT() ? '' : '<p class="note gaide" id="gaide">Glissez une barre pour changer ses dates, ou son bord droit pour sa durée. Au clavier : flèches gauche et droite pour un jour, avec Maj pour une semaine, + et − pour la durée.</p>'}
-  ${S.v.k === 'task' && V.suite?.id === S.v.id ? '' : blocSuite()}${vite}<p class="t4u">${voirAvancer().replace('class="b s"', 'class="t4p"')}<button class="t4p" data-goboard>Suivi des poses</button></p>`;
+  ${S.v.k === 'task' && V.suite?.id === S.v.id ? '' : blocSuite()}<p class="t4u"><button class="t4p" data-goboard>Suivi des poses</button></p>`;
 }

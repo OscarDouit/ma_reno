@@ -60,8 +60,8 @@ test('NO2 : « Plans en PDF » et « Raccourcis » répondent avec un calque ou 
   await onglet(page, 'planning'); await page.keyboard.press('?');
   await expect(page.locator('dialog.raccourcis')).toBeVisible(); await page.click('[data-raccfin]');
   await expect(page.locator('dialog.raccourcis')).toHaveCount(0);
-  await page.click('[data-rub=vite] summary'); await page.locator('#qa-t').focus(); await page.keyboard.press('?');
-  await expect(page.locator('dialog.raccourcis')).toHaveCount(0); await expect(page.locator('#qa-t')).toHaveValue('?');
+  await page.locator('#sc [data-new]').first().click(); await expect(page.locator('#t4-t')).toBeFocused(); await page.keyboard.press('?');
+  await expect(page.locator('dialog.raccourcis')).toHaveCount(0); await expect(page.locator('#t4-t')).toHaveValue('?');
 });
 
 for (const [quoi, bouton, titre] of [['Situer la maison', '[data-gosite]', 'Situation et cadastre'], ['Dessiner la toiture', '[data-roofgo]', 'Toiture']]) {
@@ -148,9 +148,9 @@ test('NO9 : le guide de départ, en bandeau en haut du plan, jusqu\'à la premi�
   await expect.poll(async () => { const g3 = await R('#stage > .gpas'), f3 = await R('#sheet'); return g3.x + g3.width - f3.x; }).toBeLessThanOrEqual(-8);
   await onglet(page, 'budget'); await expect(page.locator('.gpas')).toHaveCount(0);
   await onglet(page, 'planning'); const t = page.locator('#sc .gpas'); await expect(t).toContainText('Notez vos travaux');
-  await t.getByRole('button', { name: 'Ajouter une tâche' }).click(); await expect(page.locator('#sc h2')).toHaveText('Que voulez-vous faire en premier ?'); await expect(page.locator('.gpas')).toHaveCount(0);
-  await page.locator('[data-flot]').first().click(); await page.click('[data-firstf] [type=submit]');
-  await expect(allume(page)).toHaveText('Calendrier'); await expect(page.locator('.gpas')).toHaveCount(0);
+  await t.getByRole('button', { name: 'Ajouter une tâche' }).click(); await expect(page.locator('.t4f h2')).toHaveText('Nouvelle tâche'); // la même fiche que « Ajouter une tâche »
+  await page.locator('#t4-t').fill('Refaire le tableau'); await page.keyboard.press('Enter');
+  await expect(page.locator('#sc [data-task]', { hasText: 'Refaire le tableau' }).first()).toBeVisible(); await expect(page.locator('.gpas')).toHaveCount(0);
 });
 test('NO9 : « Fermer le guide » le retire partout', async ({ page }) => {
   await commencer(page); await page.click('[data-start]'); await piece(page, '500', '400');

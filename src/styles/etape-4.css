@@ -47,8 +47,7 @@
 .t4cal .gbody::after{z-index:1;left:calc(270px + (100% - 270px)*var(--today)/100);background:var(--ink)}
 .t4cal:has(.t4auj) .gbody{padding-bottom:28px}
 .t4auj{position:absolute;left:calc(270px + (100% - 270px)*min(var(--today),88)/100 + 7px);bottom:5px;padding:2px 8px;border-radius:6px;background:var(--ink);color:var(--paper);font-size:12.5px;font-weight:700;pointer-events:none}
-.t4vite{margin-top:16px}.t4vite>summary,.t4r>summary,.t4x2 summary{list-style:none;cursor:pointer}.t4vite>summary::-webkit-details-marker,.t4r>summary::-webkit-details-marker,.t4x2 summary::-webkit-details-marker{display:none}
-.t4vite>summary{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:650;text-decoration:underline;text-underline-offset:3px}.t4vite #qa-h{display:none}.t4vite .qa{margin:0;padding:14px;border:1px solid var(--rule);border-radius:16px;background:var(--paper)}
+.t4r>summary,.t4x2 summary{list-style:none;cursor:pointer}.t4r>summary::-webkit-details-marker,.t4x2 summary::-webkit-details-marker{display:none}
 .t4v{flex:none;color:var(--mut)}details[open]>summary>.t4v,[aria-expanded=true]>.t4v{transform:rotate(180deg)}
 
 /* ---- budget ---- */
@@ -83,7 +82,7 @@
 .t4z{display:grid;gap:2px;margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}.t4z:empty{display:none}.t4z>h3{margin:0 4px 4px;font-size:15px;font-weight:700}
 .t4f .note{margin:6px 4px;font-size:13.5px;line-height:1.35;color:var(--mut)}.t4f .note.tard{color:var(--bad)}.t4z>h3+.note{margin-top:0}
 .t4f .b{min-height:44px;margin:0;font-size:15px}.t4f .t4w{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:6px}
-.t4f .t4ok{width:100%;min-height:50px;margin-top:14px;border-radius:12px;font-size:16px;font-weight:700}#t4-err{margin:10px 4px 0;font-size:14px;font-weight:650}#t4-err:empty{display:none}
+.t4f :is(.t4ok,.t4suite){width:100%;min-height:50px;margin-top:14px;border-radius:12px;font-size:16px;font-weight:700}#t4-err{margin:10px 4px 0;font-size:14px;font-weight:650}#t4-err:empty{display:none}
 .t4a,.t4r>summary,.t4mn button{display:flex;align-items:center;gap:10px;box-sizing:border-box;width:100%;min-height:42px;padding:4px;border:0;border-radius:9px;background:none;color:inherit;font:inherit;font-size:15px;font-weight:600;line-height:1.25;text-align:left;cursor:pointer}
 .t4r>summary{min-height:46px}.t4r>summary>span{flex:1;min-width:0}:is(.t4a,.t4r>summary,.t4mn button):hover{background:var(--soft)}
 :is(.t4a,.t4r,.t4mn) b{display:block;font-weight:650}:is(.t4a,.t4r>summary,.t4mn button) small{display:block;font-size:13.5px;font-weight:400;color:var(--mut);overflow-wrap:anywhere}
@@ -146,3 +145,4 @@ body.phone .dosc{padding:14px 12px 28px}
 @media(forced-colors:active){.dsn{border:1px solid CanvasText}.dpyn button[aria-pressed=true]{background:Highlight;color:HighlightText}}
 .t4vp{margin-top:10px}
 .t4cal .gtl:has(.grep) b{line-height:1.2}.t4n .grep{margin-right:6px}
+.t4f .t4suite{margin-top:8px}

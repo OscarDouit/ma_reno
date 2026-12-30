@@ -85,7 +85,8 @@ test('NO15 : les actions partent de la recherche', async ({ page }) => {
   await ouvrir(page); await page.keyboard.type('ajouter une piece'); await page.keyboard.press('Enter'); await expect(page.locator('#dimpop :focus')).toHaveCount(1); await page.keyboard.press('Escape'); await expect(page.locator('#dimpop')).toHaveCount(0);
   await ouvrir(page); await page.keyboard.type('raccourcis'); await page.keyboard.press('Enter'); await expect(page.locator('dialog.raccourcis')).toContainText('Ctrl+K');
   await page.keyboard.press('Control+k'); await expect(fenetre(page)).toHaveCount(0); // une autre fenêtre est ouverte
-  await page.keyboard.press('Escape'); await ouvrir(page); await page.keyboard.type('theme sombre'); await page.keyboard.press('Enter'); await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.keyboard.press('Escape'); await expect(page.locator('dialog.raccourcis')).toHaveCount(0); // Chromium la ferme un instant après la touche
+  await ouvrir(page); await page.keyboard.type('theme sombre'); await page.keyboard.press('Enter'); await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
 test('NO15 : chaque écran proposé s\'ouvre à son adresse', async ({ page }) => {

@@ -24,20 +24,21 @@ const evenements = (s: string) => s.replace(/\r\n /g, '').split('BEGIN:VEVENT').
 test('Q39 : cinq tâches au clavier, lot deviné, chacune à la suite de la précédente', async ({ page }) => {
   const errs = erreurs(page);
   await vide(page); await vers(page, 'planning');
-  await page.click('[data-rub=vite] summary'); await page.click('#qa-t');
+  await page.locator('#sc [data-new]').first().click(); await expect(page.locator('#t4-t')).toBeFocused();
   for (const [t, w, b] of [['Refaire le tableau', '3', '4200'], ['Salle de bain', '2', '3250'], ['Isoler les murs', '3', '5800'], ['Parquet du séjour', '1', '1900'], ['Peinture', '2', '1450']]) {
-    await page.keyboard.type(t); await page.keyboard.press('Tab'); await page.keyboard.type(w); await page.keyboard.press('Tab'); await page.keyboard.type(b);
-    await page.keyboard.press('Enter');
+    await page.keyboard.type(t); await page.locator('#t4-w').fill(w); await page.locator('#t4-b').fill(b);
+    // la première par le bouton, les suivantes par Entrée
+    if (t === 'Refaire le tableau') await page.click('[data-t4suite]'); else await page.keyboard.press('Enter');
     await expect(page.locator('#tmsg')).toContainText(`« ${t} » ajoutée`);
-    await expect(page.locator('#qa-t')).toBeFocused(); await expect(page.locator('#qa-t')).toHaveValue('');
+    await expect(page.locator('#t4-t')).toBeFocused(); await expect(page.locator('#t4-t')).toHaveValue('');
   }
   await expect(lignes(page)).toHaveCount(5);
   const ordre = await page.locator('.gtr .gtl b').allInnerTexts(); expect(ordre).toEqual(['Refaire le tableau', 'Salle de bain', 'Isoler les murs', 'Parquet du séjour', 'Peinture']);
-  await expect(page.locator('#qa-d')).toHaveValue(jour(11 * 7));
+  await expect(page.locator('#t4-d')).toHaveValue(jour(11 * 7));
   expect(await page.evaluate(contraste)).toEqual([]);
-  // une seule annulation retire la dernière, et la suivante repart de la précédente
+  // une seule annulation retire la dernière ; la croix arrête la série
   await page.click('#hundo'); await expect(lignes(page)).toHaveCount(4);
-  await expect(page.locator('#qa-d')).toHaveValue(jour(9 * 7));
+  await page.click('.t4f .t4x'); await expect(page.locator('#t4-t')).toHaveCount(0);
   await vers(page, 'budget'); await expect(page.locator('.t4bv', { hasText: 'Reste à payer' })).toContainText(/15\s150/);
   // le métier a été deviné d'après le nom
   await vers(page, 'chantier'); await page.click('.t4 [data-task] >> text=Isoler les murs'); await page.click('[data-t4plus]'); await expect(page.locator('[data-rub=lot] summary small')).toHaveText('Isolation & placo');
@@ -46,27 +47,27 @@ test('Q39 : cinq tâches au clavier, lot deviné, chacune à la suite de la pré
 
 test('Q39 : lot et début choisis à la main, saisie refusée expliquée', async ({ page }) => {
   await planning(page);
-  await page.click('[data-rub=vite] summary'); await page.locator('#qa-t').fill('Peinture des volets');
-  const lot = page.locator('#qa-l-sx');
+  await page.click('#sc [data-new]'); await page.locator('#t4-t').fill('Peinture des volets');
+  const lot = page.locator('[data-rub=blot] summary small');
   await expect(lot).toHaveText('Peinture');
-  await lot.click(); await page.locator('.pmenu .pmo', { hasText: 'Menuiseries' }).click();
-  await page.locator('#qa-t').press('End'); await page.keyboard.type(' et portes'); await expect(lot).toHaveText('Menuiseries');
-  await page.locator('#qa-d').fill('2027-06-07');
-  await page.locator('#qa-w').fill('0'); await page.keyboard.press('Enter');
-  await expect(page.locator('#qa-err')).toContainText('entre 1 et 104'); await expect(page.locator('#qa-w')).toBeFocused();
+  await page.click('[data-rub=blot] summary'); await page.click('[data-t4blot=menu]');
+  await page.locator('#t4-t').press('End'); await page.keyboard.type(' et portes'); await expect(lot).toHaveText('Menuiseries');
+  await page.locator('#t4-d').fill('2027-06-07');
+  await page.locator('#t4-w').fill('0'); await page.click('[data-t4suite]');
+  await expect(page.locator('#t4-err')).toContainText('entre 1 et 104'); await expect(page.locator('#t4-w')).toBeFocused();
   await expect(lignes(page)).toHaveCount(16);
-  await page.locator('#qa-w').fill('1'); await page.keyboard.press('Enter');
+  await page.locator('#t4-w').fill('1'); await page.click('[data-t4suite]');
   await expect(lignes(page)).toHaveCount(17);
   await expect(lignes(page).filter({ hasText: 'Peinture des volets et portes' })).toContainText(/du 7 juin( \d{4})? au 14 juin/);
   await page.keyboard.press('Enter');
-  await expect(page.locator('#qa-err')).toContainText('Indiquez'); await expect(lignes(page)).toHaveCount(17);
+  await expect(page.locator('#t4-err')).toContainText('Écrivez'); await expect(lignes(page)).toHaveCount(17);
 });
 
-test('Q39 : la ligne n\'est proposée ni au lecteur ni à l\'artisan ; le lecteur garde le PDF et l\'agenda', async ({ base, browser }) => {
+test('Q39 : l\'ajout n\'est proposé ni au lecteur ni à l\'artisan ; le lecteur garde le PDF et l\'agenda', async ({ base, browser }) => {
   for (const qui of ['lecteur', 'artisan'] as const) {
     const page = await (await base.contexte(browser, qui, { viewport: { width: 1440, height: 900 } })).newPage();
     await page.goto(base.url); await vers(page, 'planning'); await lignes(page).first().waitFor();
-    await expect(page.locator('[data-qa]')).toHaveCount(0); await page.click('#hmenu'); await expect(page.locator('#hmpop [data-planpdf]')).toBeVisible(); await page.keyboard.press('Escape');
+    await expect(page.locator('#sc [data-new]')).toHaveCount(0); await page.click('#hmenu'); await expect(page.locator('#hmpop [data-planpdf]')).toBeVisible(); await page.keyboard.press('Escape');
     await page.context().close();
   }
 });
