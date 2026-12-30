@@ -137,7 +137,7 @@ test('NO9 : le guide de départ, en bandeau en haut du plan, jusqu\'à la premi�
   await menu(page, '#tools [data-layer=elec]'); await l.locator('.gpn').click();
   await expect(page.locator('#tools [data-tool=door]')).toHaveAttribute('aria-pressed', 'true');
   await onglet(page, 'budget'); await expect(page.locator('.gpas')).toHaveCount(0); await onglet(page, 'plan');
-  await page.locator('#plan [data-room]').first().click(); await page.click('#fmenu [data-fmd=plus] > summary'); await page.click('#fmenu [data-fmd=poser] summary'); await page.click('#fmenu [data-kbpose=door]'); await page.click('#dimpop [type=submit]');
+  await page.locator('#plan [data-room]').first().click(); await page.click('#tools [data-tool=door]'); await page.click('#fmenu [data-kbpose=door]'); await page.click('#dimpop [type=submit]');
   await expect(l).toContainText('Dessinez ce qui va changer'); await l.getByRole('button', { name: 'Passer à « Après travaux »' }).click(); await expect(page.locator('#deux [data-phase=projet]')).toHaveAttribute('aria-pressed', 'true');
   // regarder « Après travaux » ne valide pas l'étape : il faut y dessiner quelque chose
   await expect(l.locator('.gpi')).toHaveText('4'); await expect(l).toContainText('Une pièce à créer, un mur à démolir…'); await expect(l.locator('.gpb')).toHaveCount(0);

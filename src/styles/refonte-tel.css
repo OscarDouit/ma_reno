@@ -56,6 +56,8 @@ body.phone.feu .sheet{z-index:40}
 .pfeu{position:fixed;left:0;right:0;bottom:0;max-height:78dvh;overflow:auto;overscroll-behavior:contain;padding:16px 16px calc(24px + env(safe-area-inset-bottom,0px));border-radius:22px 22px 0 0;background:var(--paper);outline:0}
 @media(prefers-reduced-motion:no-preference){body.phone:not(.deja) .pfeu{animation:pmonte .18s ease-out}@keyframes pmonte{from{transform:translateY(40px);opacity:.4}}}
 .pfh{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:start;gap:8px}
+/* une pièce : « Photo » à côté de la croix, les deux mesures juste dessous */
+.pfh:has(.pfpho){grid-template-columns:minmax(0,1fr) auto 44px}body.phone .pfpho{display:flex;align-items:center;gap:8px;min-height:44px;margin:0;padding:0 14px;border-width:1.5px;border-radius:12px;font-size:15px;font-weight:650}
 body.phone .pfh h2{margin:6px 0 0;font-size:21px;line-height:1.2;font-weight:750;font-variation-settings:normal;overflow-wrap:anywhere}
 .pfh p{margin:4px 0 0;font-size:15px;line-height:1.4;color:var(--mute)}
 .pfr{display:block;max-width:100%;min-height:44px;margin:-6px 0 -8px;padding:0;border:0;background:none;color:var(--ink);font-size:15px;font-weight:650;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -90,8 +92,8 @@ body.phone .pfeu .rqp[aria-pressed=true]{background:var(--choix)}
 body.phone .pform .pbigbtn[type=submit]{position:sticky;bottom:0;margin-top:4px;box-shadow:0 0 0 14px var(--paper),0 24px 0 14px var(--paper)}
 body.phone .pform .gmsg{margin:0}
 body.phone .pfile>span:first-of-type{font-size:inherit}
-.pmes2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pmes2 label{font-size:14.5px;color:var(--mute)}body.phone .pmes2 input.f{margin-top:4px;font-size:18px;font-weight:700}
-body.phone .pmesu{gap:0;margin-top:16px}body.phone .pmesu .plbl{margin-bottom:6px}.psuite{display:grid;gap:12px;margin-top:12px}.psuite[hidden]{display:none}.psuite p{margin:0}.pdiff:empty{display:none}
+.psuite .pfile{display:flex}.pmes2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pmes2 label{font-size:14.5px;color:var(--mute)}body.phone .pmes2 input.f{margin-top:4px;font-size:18px;font-weight:700}
+body.phone .pmesu{gap:0;margin-top:16px}.psuite{display:grid;gap:12px;margin-top:12px}body.phone .psuite .pbigbtn[type=submit]{position:static;box-shadow:none}.psuite[hidden]{display:none}.psuite p{margin:0}.pdiff:empty{display:none}
 .pphd img{display:block;width:100%;max-height:240px;object-fit:cover;border-radius:14px;margin-top:8px}.pphd label{cursor:pointer}.pphd label:focus-within{outline:3px solid var(--foc);outline-offset:2px}
 /* message : en haut quand une fiche est ouverte, elle ne le cache pas */
 body.phone.feu #toast{z-index:60;top:calc(env(safe-area-inset-top,0px) + 64px);bottom:auto!important}

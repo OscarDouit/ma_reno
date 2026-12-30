@@ -3,27 +3,35 @@
    - Fiche d'une pièce du plan : ses tâches, sur place.
    - Fiche d'une tâche : ses pièces allumées sur un petit plan ; un clic ouvre la pièce sur le plan, et le lien du haut
      de la pièce ramène à la tâche. */
-import { C, S, esc, levels, lvlName, pd, roomsOf, rpts, tasks } from './state';
-import { LOTS } from './ref';
+import { C, S, end, esc, fd, levels, lvlName, pd, roomsOf, rpts, tasks } from './state';
+import { LOTS, STL, TODAY } from './ref';
 import { roT } from './droits';
 import { liste } from './liste';
 import { pl } from './typo';
-import { row } from './panels';
+import { lateTxt } from './etat';
+import { restNote } from './pay';
+import { V } from './vars';
 import { reveal } from './plan';
 import { defileur } from './zoom';
 
 // ------------------------------------------------------------------ de la pièce à ses tâches
-const VUES = 3; // au-delà, le reste se déplie : la question « Que prévoyez-vous ? » doit rester proche
+const VUES = 3; // au-delà, le reste se déplie : ce que l'on prévoit dans la pièce doit rester proche
 export const tachesDe = (rid) => tasks().filter((t) => (t.rooms || []).includes(rid));
-/** Bloc « Travaux » de la fiche d'une pièce, sur le plan : ce qui reste à faire d'abord. */
+/** Une tâche sur deux lignes : son nom, puis sa date, en rouge si elle est en retard. Le métier et les pièces sont dans sa fiche. */
+const ligne = (t) => {
+  const tard = lateTxt(t), quand = t.st === 'done' ? 'Terminée' : t.st === 'doing' ? `Jusqu'au ${jour(end(t))}` : `Le ${jour(pd(t.d))}`;
+  return `<div class="tk"><button class="tkb" data-task="${esc(t.id)}"><span class="tx"><b>${esc(t.t)}</b><small>${t.rep ? '<em class="grep">À reprendre</em> · ' : ''}${tard ? `<span class="late">${maj(tard)}</span>` : quand}</small></span></button><button class="st ${esc(t.st)}" data-cyc="${esc(t.id)}" aria-label="${esc(t.t)} : ${(STL[t.st] || '').toLowerCase()}. Changer l'état">${STL[t.st] || ''}</button></div>${V.justDone === t.id ? restNote(t) : ''}`;
+};
+const jour = (d) => fd(d, { day: 'numeric', month: 'short', ...(new Date(d).getFullYear() === new Date(TODAY).getFullYear() ? {} : { year: 'numeric' }) }), maj = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+/** Tâches d'une pièce, en haut de la partie « Travaux » de sa fiche : ce qui reste à faire d'abord. */
 export function travauxPiece(r) {
-  const T = tachesDe(r.id).sort((a, b) => (a.st === 'done') - (b.st === 'done') || pd(a.d) - pd(b.d)), n = T.length, f = T.filter((t) => t.st === 'done').length;
+  const T = tachesDe(r.id).sort((a, b) => (a.st === 'done') - (b.st === 'done') || pd(a.d) - pd(b.d)), n = T.length;
   if (!n && roT()) return '';
-  const L = T.map((t) => row(t)), reste = n > VUES + 1 ? L.splice(VUES) : [];
-  return `<section class="ptrav" aria-labelledby="ptrav-t"><h3 id="ptrav-t">Travaux${n ? ` <small>· ${f} ${f > 1 ? 'terminées' : 'terminée'} sur ${n}</small>` : ''}</h3>
-   ${n ? `<div class="prog" aria-hidden="true"><i style="width:${f / n * 100}%"></i></div>${liste(L)}` : '<p class="note">Aucune tâche pour cette pièce.</p>'}
-   ${reste.length ? `<details class="add"><summary>Voir les ${reste.length} autres tâches</summary>${liste(reste)}</details>` : ''}
-   ${roT() ? '' : `<button class="b s" data-new="${esc(r.id)}" aria-label="Ajouter une tâche dans cette pièce">Ajouter une tâche</button>`}</section>`;
+  const reste = n > VUES + 1 ? T.splice(VUES) : [], f = reste.filter((t) => t.st === 'done').length;
+  return `<section class="ptrav" aria-label="Tâches de cette pièce">
+   ${n ? liste(T.map(ligne)) : '<p class="note">Aucune tâche pour cette pièce.</p>'}
+   ${reste.length ? `<details class="add"><summary>Voir les ${reste.length} autres${f ? `, dont ${pl(f, 'terminée')}` : ''}</summary>${liste(reste.map(ligne))}</details>` : ''}
+   ${roT() ? '' : `<button class="fm-li" data-new="${esc(r.id)}" aria-label="Ajouter une tâche dans cette pièce"><i class="fm-lo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></i><span>Ajouter une tâche</span></button>`}</section>`;
 }
 
 // ------------------------------------------------------------------ de la tâche à ses pièces

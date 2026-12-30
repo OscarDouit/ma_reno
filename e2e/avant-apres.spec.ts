@@ -36,7 +36,7 @@ test('supprimer une pièce d\'aujourd\'hui : à démolir, ou mal dessinée', asy
   await expect(page.locator('#fmenu h2')).toHaveText('Bureau à démolir'); await expect(image(page, 'projet')).toContainText('1 à démolir'); await expect(image(page, 'projet')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#fmenu [data-new]')).toHaveText('Ajouter la tâche'); await expect(page.locator('#plan text', { hasText: 'À démolir' }).first()).toBeAttached();
   await image(page, 'existant').click(); await expect(page.locator('#fmenu h2')).toHaveText('Bureau');
-  await image(page, 'projet').click(); await page.click('[data-garder]'); await expect(page.locator('#fmenu [data-rdel]')).toHaveText('Démolir cette pièce'); await expect(image(page, 'projet')).toContainText('Aucun changement');
+  await image(page, 'projet').click(); await page.click('[data-garder]'); await expect(page.locator('#fmenu [data-rdel]')).toHaveText('Démolir'); await expect(image(page, 'projet')).toContainText('Aucun changement');
   await image(page, 'existant').click(); await page.click('#fmenu [data-rdel]'); await page.click('[data-avq=faux]'); await expect(page.locator('#plan [data-room=r-bureau]')).toHaveCount(0);
   await page.click('#undo'); await expect(page.locator('#plan [data-room=r-bureau]')).toHaveCount(1);
   expect(errs).toEqual([]);
@@ -56,7 +56,7 @@ test('une pièce créée après travaux : on la nomme d\'abord, puis ses travaux
   await expect(page.locator('#rqpop')).toBeVisible(); await image(page, 'existant').click();
   await expect(page.locator('#tmsg')).toHaveText('Choisissez d\'abord le nom de la pièce.'); await expect(page.locator('#rqpop')).toBeVisible(); await expect(image(page, 'projet')).toHaveAttribute('aria-pressed', 'true');
   await page.click('#rqpop [data-rq=bureau]'); await expect(page.locator('#fmenu [data-partie=travaux]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(image(page, 'projet')).toContainText('1 à créer'); await partie(page, 'dessin'); await expect(page.locator('#fmenu [data-rdel]')).toHaveText('Supprimer cette pièce');
+  await expect(image(page, 'projet')).toContainText('1 à créer'); await partie(page, 'dessin'); await expect(page.locator('#fmenu [data-rdel]')).toHaveText('Supprimer');
   await image(page, 'existant').click(); await expect(page.locator('#plan text', { hasText: 'Bureau 2' })).toHaveCount(0);
 });
 

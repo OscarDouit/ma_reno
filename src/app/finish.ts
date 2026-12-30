@@ -55,11 +55,10 @@ export function finBlock(r) {
     <div class="pills">${pillL('Actuel', 'fset', [['rf:' + what + ':', g ? esc(C0[g][0]) : 'Non précisé'], ...Object.entries(C0).map(([k, [n, f]]) => ['rf:' + what + ':' + k, n, T[f][0][2]])], 'rf:' + what + ':' + cur)}${kNow ? tp(what + 'T', kNow, 'Non précisée') : ''}</div>
     <div class="pills">${pillL('Après travaux', 'fset', [['rf:' + what + 'P:', 'Inchangé'], ...Object.entries(C0).map(([k, [n, f]]) => ['rf:' + what + 'P:' + k, n, T[f][0][2]])], 'rf:' + what + 'P:' + kP)}${(kP || kNow) ? tp(what + 'TP', kP || kNow, kP && kP !== kNow ? 'Non précisée' : 'Inchangée') : ''}</div>`;
   };
-  return `<details class="add lset finb"${FOPEN ? ' open' : ''}><summary>Sol, murs et plafond <small>${esc([finTxt('sol', finNow(r, 'sol', 'existant').k, finNow(r, 'sol', 'existant').t), finTxt('mur', r.mur, r.murT), finTxt('pla', r.pla, r.plaT)].filter(Boolean).join(' · ').toLowerCase() || 'à préciser')}</small></summary>
+  return `<div class="finb">
   ${row('sol', 'Sol')}${row('mur', 'Murs')}${row('pla', 'Plafond')}
-  <p class="note" style="margin-top:6px">Visible en 3D (vue normale ; le plafond se voit en zoomant dans la pièce ; la vue « couleur par type » garde la couleur du type de pièce). La 3D montre les finitions d'« Avant travaux » ou d'« Après travaux », selon l'image choisie.</p></details>`;
+  <p class="note" style="margin-top:6px">Visible en 3D (vue normale ; le plafond se voit en zoomant dans la pièce ; la vue « couleur par type » garde la couleur du type de pièce). La 3D montre les finitions d'« Avant travaux » ou d'« Après travaux », selon l'image choisie.</p></div>`;
 }
-let FOPEN = false;
 
 // ------------------------------------------------------------------ 3D
 const MX = {};
@@ -88,8 +87,4 @@ export function finMat(what, k, t) {
   const bump = what === 'pla' ? (k === 'solives' ? 2.5 : k === 'peinture' ? .2 : 1) : what === 'sol' ? (k === 'moquette' ? 1 : k === 'vinyle' || k === 'beton' ? .4 : 1.6) : (/peinture|papier/.test(k) ? .3 : k === 'chaux' ? .8 : 1.8);
   // plafond : une seule face, tournée vers le bas (invisible depuis la vue du dessus)
   return MX[key] = { m: TX.texMat(P, bump, { roughness: rough, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, ...(what === 'pla' ? { side: 0 } : {}) }), W: P.W, H: P.H };
-}
-
-export function init() {
-  document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('finb')) FOPEN = e.target.open }, true);
 }

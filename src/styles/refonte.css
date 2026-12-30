@@ -118,8 +118,8 @@ body.phone[data-ptab=page] .app .sheet{padding:20px 16px 28px;background:var(--g
   .sheet:has(>#fmenu[hidden]):not(:has(>#sc>:not(.etr))){display:none}
   .etr{display:none}
   #sc>:first-child{margin-top:0}#sc h2{font-size:24px}
-  .fm-h{position:sticky;top:-12px;z-index:3;margin:-12px -14px 0;padding:12px 8px 10px 14px;background:var(--paper)}
-  .fm-seg{margin-right:6px}
+  .fm-h{position:sticky;top:-12px;z-index:3;&:has(.fm-types){position:static}margin:-12px -14px 0;padding:12px 8px 10px 14px;background:var(--paper)}
+  :is(.fm-seg,.fm-types){flex-basis:calc(100% - 6px);margin-right:6px}
   #sc .tt{font-size:22px}
   #sheet[data-cote=travaux]>#sc>.ptrav>h3,#sheet[data-cote=travaux]>#sc>.kick+h2+h3{margin-top:6px}
   .tz-top{right:364px}
@@ -153,7 +153,7 @@ body:not(.phone,.bas) .lvls>.dell{flex:none;min-height:36px;padding:0 8px;font-s
 .dispm .dispa{margin:0 0 4px;padding:0;border:0}
 /* lignes de la fiche : de l'air, toutes de la même hauteur */
 /* souris : des lignes de 38 px, et 14 px partout autour des pastilles, traits compris */
-@media(min-width:861px) and (pointer:fine){body:not(.bas) .fmenu{--l:14px}body:not(.bas) :is(.fm-li,:is(.fm-s,.fm-g,.fm-dc)>.fm-d>summary){min-height:38px;margin-block:-4px}body:not(.bas) .fm-c>.fm-s:first-child{padding-top:6px}}
+@media(min-width:861px) and (pointer:fine){body:not(.bas) :is(.fmenu,.fpi){--l:14px}body:not(.bas) :is(.fm-li,:is(.fm-s,.fm-g,.fm-dc)>.fm-d>summary){min-height:38px;margin-block:-3px}body:not(.bas) .fm-c>.fm-s:first-child{padding-top:6px}}
 .fm-dc>.fm-d>.fm-dc{padding:var(--l) 0 8px}
 /* le zoom, à l'opposé de la fiche */
 @media(min-width:1180px){body:not(.bas) .colonne .tz-zoom{left:12px;right:auto}body:not(.bas) .colonne .tz-zoom .vert{flex-direction:row-reverse}}

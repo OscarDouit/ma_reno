@@ -16,7 +16,7 @@ const mesures = () => {
     const R = s.getBoundingClientRect(), V = [...s.querySelectorAll('.fm-lo, .fm-gt, .fm-f, .fm-ct')].filter(vu).map((e) => e.getBoundingClientRect());
     traits.push(r1(Math.min(...V.map((v) => v.top)) - R.top - 1), r1(R.bottom - Math.max(...V.map((v) => v.bottom))));
     const L = [...s.querySelectorAll('.fm-li .fm-lo, summary .fm-lo')].filter(vu).map((e) => e.getBoundingClientRect());
-    for (let i = 1; i < L.length; i++) lignes.push(r1(L[i].top - L[i - 1].bottom));
+    for (let i = 1; i < L.length; i++) if (L[i].top !== L[i - 1].top) lignes.push(r1(L[i].top - L[i - 1].bottom));
   }
   const q = c.querySelector('.fm-cq')!.getBoundingClientRect(), s0 = c.querySelector('.fm-s')!.getBoundingClientRect();
   return { traits: [...new Set([...traits, r1(s0.top - q.bottom)])], lignes: [...new Set(lignes)], defile: c.scrollHeight - c.clientHeight, coupes: [...c.querySelectorAll<HTMLInputElement>('.fm-cq input')].filter((e) => e.scrollWidth > e.clientWidth).length };

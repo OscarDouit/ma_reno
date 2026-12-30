@@ -13,7 +13,7 @@ import { recharger } from './recharge';
 import { aConfier, ajouterArtisan, ajouterDevis, artisan, artisansDe, devisDe, devisPour, idArtisan, montant, sansDevis } from './artisans';
 import { mFmt, pieces, pointPiece, upload } from './phone';
 import { pl } from './typo';
-import { byStart, carte, dessous, etat, feuille, fichier, jour, lignePaie, ligneTache, mesurables, pastilles, photos, ranger, redessiner, tete, tout } from './tel';
+import { byStart, carte, dessous, etat, feuille, fichier, jour, lignePaie, ligneTache, mesurables, pastilles, photos, ranger, redessiner, tete, tout, trait } from './tel';
 import { corrBack } from './depense-tel';
 import { tiroir } from './brouillon-tache';
 export { corriger, saisir, supprimer, vPay } from './depense-tel';
@@ -82,14 +82,13 @@ export function vPiece(id) {
   if (M.id !== id) M = { id };
   const ici = tasks().filter((t) => t.st !== 'done' && (t.rooms || []).includes(id)).sort(byStart), cl = 'ici ' + id, V = tout.has(cl) ? ici : ici.slice(0, 5);
   const libre = Array.isArray(r.poly) && r.poly.length > 2, N = libre ? null : netDims(r), ms = (r.meas || []).slice(-3).reverse();
-  return `<div class="pcard"><div class="pfh"><div><h2>${esc(r.n)}</h2><p>${(+area(r)).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} m²${N && S.ro ? `, ${mFmt(N.w)} sur ${mFmt(N.d)}` : ''}</p></div><button class="pfx" data-pferme aria-label="Fermer"><svg width="15" height="15" viewBox="0 0 14 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2 2 12"/></svg></button></div>
-  ${libre ? '<p class="note">Cette pièce a une forme libre : ses mesures se reprennent sur ordinateur.</p>' : S.ro ? '' : `<form class="pform pmesu" data-pmform><p class="plbl">Mesure prise sur place</p>
-   <div class="pmes2">${COTES.map(([k, n]) => `<label>${n}, en ${unit()}<input class="f" name="${k}" inputmode="decimal" autocomplete="off" placeholder="${toU(N[k])}" value="${esc(M[k] || '')}"></label>`).join('')}</div>
-   <p class="note">En gris, la mesure du plan. Le plan ne change pas.</p>
-   <div class="psuite"${M.w || M.d ? '' : ' hidden'}>${fichier('Photo du mètre', 'accept="image/*" capture="environment"')}<div class="pdiff" role="alert"></div><button class="b p w pbigbtn" type="submit">Enregistrer la mesure</button></div></form>`}
-  ${ms.length ? `<h3>Déjà mesuré</h3>${ms.map((m) => `<p class="note">${m.k === 'w' ? 'Largeur' : 'Profondeur'} : ${mFmt(m.plan)} sur le plan, <b>${mFmt(m.v)}</b> sur place${m.st === 'ok' ? ', plan corrigé' : m.st === 'ign' ? ', plan gardé' : '. À vérifier sur ordinateur'}</p>`).join('')}` : ''}
+  return `<div class="pcard"><div class="pfh"><div><h2>${esc(r.n)}</h2><p>${(+area(r)).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} m²${N && S.ro ? `, ${mFmt(N.w)} sur ${mFmt(N.d)}` : ''}</p></div>${S.ro ? '' : `<button class="b pfpho" data-pact="photo" data-piece="${esc(r.id)}">${trait('image', 20)}Photo</button>`}<button class="pfx" data-pferme aria-label="Fermer"><svg width="15" height="15" viewBox="0 0 14 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2 2 12"/></svg></button></div>
+  ${libre ? '<p class="note">Cette pièce a une forme libre : ses mesures se reprennent sur ordinateur.</p>' : S.ro ? '' : `<form class="pform pmesu" data-pmform>
+   <div class="pmes2">${COTES.map(([k, n]) => `<label>${n} sur place<span class="uin"><input class="f" name="${k}" inputmode="decimal" autocomplete="off" placeholder="${toU(N[k])}" value="${esc(M[k] || '')}"><i>${unit()}</i></span></label>`).join('')}</div>
+   <div class="psuite"${M.w || M.d ? '' : ' hidden'}><p class="note">En gris, la mesure du plan. Le plan ne change pas.</p>${fichier('Photo du mètre', 'accept="image/*" capture="environment"')}<div class="pdiff" role="alert"></div><button class="b p w pbigbtn" type="submit">Enregistrer la mesure</button></div></form>`}
   <h3>À faire ici</h3>${ici.length ? `<div class="pnu" role="list">${V.map((t) => ligneTache(t)).join('')}</div>${ici.length > V.length ? `<button class="pvoir" data-ptout="${esc(cl)}">Voir les ${ici.length - V.length} autres</button>` : ''}` : '<p class="note">Rien pour le moment.</p>'}
-  ${photos(r, 'piece', S.ro)}</div>`;
+  ${ms.length ? `<h3>Déjà mesuré</h3>${ms.map((m) => `<p class="note">${m.k === 'w' ? 'Largeur' : 'Profondeur'} : ${mFmt(m.plan)} sur le plan, <b>${mFmt(m.v)}</b> sur place${m.st === 'ok' ? ', plan corrigé' : m.st === 'ign' ? ', plan gardé' : '. À vérifier sur ordinateur'}</p>`).join('')}` : ''}
+  ${photos(r, 'piece', true)}</div>`;
 }
 /** Bouton + : la pièce d'abord, celles du niveau affiché en premier. */
 export function vMesurer() {
