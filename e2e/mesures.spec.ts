@@ -247,29 +247,25 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
 
     // 3. cinq tâches avec lot, dates, durée et budget
     await a.debut();
-    let reste = TACHES;
+    let ouverte = false;
     if (!expert) {
       await a.vers('plan');
-      // l'étape 5 de « Vos premiers pas » ; à défaut, le bouton du planning
+      // l'étape 5 de « Vos premiers pas » ouvre la même fiche que « Ajouter une tâche »
       const pas = page.locator('#sc [data-first]').first();
-      if (await pas.isVisible()) {
-        await a.cliquer(pas); a.decider(); await a.cliquer('[data-flot=elec]');
-        await a.date('[data-firstf] [name=d]', TACHES[0][2]); await a.champ('[data-firstf] [name=w]', TACHES[0][3]); await a.champ('[data-firstf] [name=b]', TACHES[0][4]);
-        await capture(page, 't3-premier-chantier');
-        await a.cliquer('[data-firstf] [type=submit]'); reste = TACHES.slice(1);
-      }
+      if (await pas.isVisible()) { a.decider(); await a.cliquer(pas); ouverte = true; await capture(page, 't3-premier-chantier'); }
+    }
+    if (!ouverte) { if (!(await page.locator('.sous [data-go=planning][aria-pressed=true]').count())) await a.vers('planning'); await a.cliquer(page.locator('#sc [data-new]').first()); }
+    // « Ajouter, puis une autre » : lot deviné, début à la suite de la tâche précédente, puis Entrée continue
+    for (const [i, [t, lot, d, w, b]] of TACHES.entries()) {
+      await expect(page.locator('#t4-t')).toBeFocused(); await a.taper(t);
+      await expect(page.locator(`[data-t4blot=${lot}]`)).toHaveAttribute('aria-pressed', 'true');
+      if (await page.locator('#t4-d').inputValue() !== d) await a.date('#t4-d', d);
+      await a.champ('#t4-w', w); await a.champ('#t4-b', b);
+      if (i === 1) await capture(page, `t3-ligne-${expert ? 'habitue' : 'debutant'}`);
+      if (i) await a.touche('Enter'); else await a.cliquer('[data-t4suite]');
+      await expect(page.locator('#t4-t')).toHaveValue('');
     }
     if (!(await page.locator('.sous [data-go=planning][aria-pressed=true]').count())) await a.vers('planning');
-    // la ligne « Ajouter une tâche » de la frise (passe 4, Q39) : lot deviné, début à la suite de la tâche précédente
-    await a.cliquer('[data-rub=vite] summary'); await a.cliquer('#qa-t');
-    for (const [i, [t, lot, d, w, b]] of reste.entries()) {
-      await expect(page.locator('#qa-t')).toBeFocused();
-      if (await page.locator('#qa-d').inputValue() !== d) { await a.date('#qa-d', d); await a.cliquer('#qa-t'); }
-      await a.taper(t); await expect(page.locator('#qa-l')).toHaveValue(lot);
-      await a.touche('Tab'); await a.taper(w); await a.touche('Tab'); await a.taper(b);
-      if (i === 1) await capture(page, `t3-ligne-${expert ? 'habitue' : 'debutant'}`);
-      await a.touche('Enter'); await expect(page.locator('#qa-t')).toHaveValue('');
-    }
     await expect(page.locator('.gtr[data-task]')).toHaveCount(5);
     a.fin({ tache: 3, nom: 'Créer 5 tâches avec budget et dates', appareil: 'ordinateur' });
     await capture(page, `t3-planning-${expert ? 'habitue' : 'debutant'}`);

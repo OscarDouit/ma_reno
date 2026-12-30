@@ -35,6 +35,7 @@ import { followMap, followOpens, followTxt, putWalls } from './follow';
 import { askOverlap, overlapSvg, overlaps, slideOut } from './overlap';
 import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideKey, sideSvg, sideDragMove, sideDragEnd, wallSide, gripStart } from './walls';
 import { epaisSvg, etiquettesVisibles } from './releve';
+import { placerNom } from './noms';
 
 V.drag=null,V.vbP=[-2,-2,16,12];export const Z={k:1,cx:0,cy:0,free:false},PTR=new Map();V.pinch=null,V.space=false,V.overPlan=false;export const ZMIN=.25,ZMAX=40;
 // calque : image de fond du niveau, positionnée en mètres
@@ -192,14 +193,14 @@ export function drawPlan(){
  const rs=roomsOf(cur.id).map(r=>V.drag&&V.drag.id===r.id?V.drag.r:V.drag&&V.drag.mode==='side'&&V.drag.rs&&V.drag.rs[r.id]||r);
  if(V.drag&&V.drag.mode==='new')rs.push(V.drag.r);
  if(V.ovPend&&V.ovPend.lvl===cur.id)rs.push(V.ovPend);
- const fs=Math.min(16*u,.45),wsD=wallsOf(cur.id).map(w=>V.drag&&V.drag.ws&&V.drag.ws[w.id]||w);
+ V.noms=[];V.etq=[];V.bulles=[];const fs=Math.min(16*u,.45),wsD=wallsOf(cur.id).map(w=>V.drag&&V.drag.ws&&V.drag.ws[w.id]||w);
  for(const r of rs){const t=TYPES[r.type]||TYPES.autre,on=r.id===S.sel;
   o+=NET()?`<g pointer-events="none" opacity=".55">${solSvg(r,`fill="${show('couleurs')?t.c:'#ffffff'}" fill-opacity="${B?.25:show('couleurs')?.45:.9}"`,rs,wsD)}`:`<g data-room="${esc(r.id)}" style="cursor:${S.tool==='draw'||S.tool==='wall'?'crosshair':'move'}">${solSvg(r,`fill="${show('couleurs')?t.c:'#ffffff'}" fill-opacity="${B?.32:show('couleurs')?.75:.9}"`,rs,wsD)}`;
   if(r.type==='exterieur')o+=solSvg(r,'fill="url(#hx)"',rs,wsD);
   if(r.type==='exterieur')o+=solSvg(r,`fill="none" stroke="#16171b" stroke-width="${2*u}" stroke-dasharray="${6*u} ${4*u}"`,rs,wsD);
-  const K=solBox(r,rs,wsD),[lx0,ly0]=rlabel(r),lx=r3(lx0+K.x+K.w/2-r.x-r.w/2),ly=r3(ly0+K.y+K.d/2-r.y-r.d/2),lw=isPoly(r)?rroom(r)*2:r.w,ld=isPoly(r)?rroom(r)*2:r.d;
-  if(!show('noms')||(phoneFocus()&&r.id!==S.v.id)){}else if(r.n){const f=Math.max(9*u,Math.min(fs,lw/Math.max(4,r.n.length*.62),ld/3.2));
-  o+=`<text x="${lx}" y="${ly-f*.15}" text-anchor="middle" font-size="${f}" font-weight="700" fill="#16171b" pointer-events="none">${esc(r.n)}</text><text x="${lx}" y="${ly+f*1.05}" text-anchor="middle" font-size="${f*.82}" fill="#16171b" fill-opacity=".7" pointer-events="none">${m2(area(r))}${r.plaf?' · rampants':''}</text>`}
+  const K=solBox(r,rs,wsD),[lx0,ly0]=rlabel(r),cx0=r3(lx0+K.x+K.w/2-r.x-r.w/2),cy0=r3(ly0+K.y+K.d/2-r.y-r.d/2),lw=isPoly(r)?rroom(r)*2:r.w,ld=isPoly(r)?rroom(r)*2:r.d;
+  if(!show('noms')||(phoneFocus()&&r.id!==S.v.id)){}else if(r.n){const f=Math.max(9*u,Math.min(fs,lw/Math.max(4,r.n.length*.62),ld/3.2)),s2=m2(area(r))+(r.plaf?' · rampants':''),[lx,ly]=placerNom(r,K,cx0,cy0,Math.max(r.n.length*.64,s2.length*.45)*f,f,cur.id);
+  o+=`<text x="${lx}" y="${ly-f*.15}" text-anchor="middle" font-size="${f}" font-weight="700" fill="#16171b" pointer-events="none">${esc(r.n)}</text><text x="${lx}" y="${ly+f*1.05}" text-anchor="middle" font-size="${f*.82}" fill="#16171b" fill-opacity=".7" pointer-events="none">${s2}</text>`}
   else if(r.w>0){const N=r.w>.3&&r.d>.3?netDims(r,rs):r;o+=`<text x="${r.x+r.w/2}" y="${r.y+r.d/2+5*u}" text-anchor="middle" font-size="${14*u}" font-weight="700" fill="var(--acc)" pointer-events="none">${mm(N.w)} × ${mm(N.d)}</text>`}
   o+='</g>';
  }

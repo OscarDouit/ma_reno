@@ -47,8 +47,7 @@
 .t4cal .gbody::after{z-index:1;left:calc(270px + (100% - 270px)*var(--today)/100);background:var(--ink)}
 .t4cal:has(.t4auj) .gbody{padding-bottom:28px}
 .t4auj{position:absolute;left:calc(270px + (100% - 270px)*min(var(--today),88)/100 + 7px);bottom:5px;padding:2px 8px;border-radius:6px;background:var(--ink);color:var(--paper);font-size:12.5px;font-weight:700;pointer-events:none}
-.t4vite{margin-top:16px}.t4vite>summary,.t4r>summary,.t4x2 summary{list-style:none;cursor:pointer}.t4vite>summary::-webkit-details-marker,.t4r>summary::-webkit-details-marker,.t4x2 summary::-webkit-details-marker{display:none}
-.t4vite>summary{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:650;text-decoration:underline;text-underline-offset:3px}.t4vite #qa-h{display:none}.t4vite .qa{margin:0;padding:14px;border:1px solid var(--rule);border-radius:16px;background:var(--paper)}
+.t4r>summary,.t4x2 summary{list-style:none;cursor:pointer}.t4r>summary::-webkit-details-marker,.t4x2 summary::-webkit-details-marker{display:none}
 .t4v{flex:none;color:var(--mut)}details[open]>summary>.t4v,[aria-expanded=true]>.t4v{transform:rotate(180deg)}
 
 /* ---- budget ---- */
@@ -146,3 +145,4 @@ body.phone .dosc{padding:14px 12px 28px}
 @media(forced-colors:active){.dsn{border:1px solid CanvasText}.dpyn button[aria-pressed=true]{background:Highlight;color:HighlightText}}
 .t4vp{margin-top:10px}
 .t4cal .gtl:has(.grep) b{line-height:1.2}.t4n .grep{margin-right:6px}
+.t4ok+.t4suite{margin-top:8px}

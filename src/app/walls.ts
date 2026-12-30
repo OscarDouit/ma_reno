@@ -742,8 +742,9 @@ export function wallSide(w) {
 /** Enlève un mur tracé, ou un mur de pièce (`v`), avec ses portes et fenêtres : rien ne le remplace, les autres murs ne bougent pas (mur-ote.ts). */
 export function delWall(id, v) {
   const w = C.walls[id], lid = w?.lvl || v?.lvl; if (!w && !v) return; S.selW = null; S.v = { k: 'home' };
-  if (V.ote) { const P = V.ote.oter(lid, w ? [w] : [], v ? [v] : []); commit(P.demol ? 'Mur à démolir (en jaune)' : 'Mur supprimé', () => oteDe(P)); return }
-  if (!w) return; if (keepAsDemol(w)) { commit('Mur à démolir (en jaune)', () => put('walls', { ...w, ph: 'demol' })); return } commit('Mur supprimé', () => del('walls', id));
+  if (V.ote) { const P = V.ote.oter(lid, w ? [w] : [], v ? [v] : []); const J = P.demol && [...(w ? [w.id] : []), ...(P.put.walls || []).map(q => q.id)].find(q => (C.walls[q]?.ph === 'demol') || (P.put.walls || []).some(p => p.id === q && p.ph === 'demol')); if (J) { S.selW = J; S.v = { k: 'wall', id: J } } // la fiche reste ouverte, pour proposer la tâche
+    commit(P.demol ? 'Mur à démolir (en jaune)' : 'Mur supprimé', () => oteDe(P)); return }
+  if (!w) return; if (keepAsDemol(w)) { S.selW = id; S.v = { k: 'wall', id }; commit('Mur à démolir (en jaune)', () => put('walls', { ...w, ph: 'demol' })); return } commit('Mur supprimé', () => del('walls', id));
 }
 export const oteDe = P => { for (const k in P.del) for (const id of P.del[k]) del(k, id); for (const k in P.put) for (const o of P.put[k]) put(k, o) };
 /** Mur de pièce remis à l'épaisseur du niveau, sans bouger sa face intérieure. Sur le bord même de la pièce, le mur d'office suffit. */
