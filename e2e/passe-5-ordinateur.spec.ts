@@ -139,9 +139,15 @@ test('NO9 : le guide de départ, en bandeau en haut du plan, jusqu\'à la premi�
   await onglet(page, 'budget'); await expect(page.locator('.gpas')).toHaveCount(0); await onglet(page, 'plan');
   await page.locator('#plan [data-room]').first().click(); await page.click('#fmenu [data-fmd=plus] > summary'); await page.click('#fmenu [data-fmd=poser] summary'); await page.click('#fmenu [data-kbpose=door]'); await page.click('#dimpop [type=submit]');
   await expect(l).toContainText('Dessinez ce qui va changer'); await l.getByRole('button', { name: 'Passer à « Après travaux »' }).click(); await expect(page.locator('#deux [data-phase=projet]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(l).toContainText('Dessinez vos travaux, puis notez-les'); await onglet(page, 'maison'); await expect(l).toContainText('Une pièce à créer, un mur à démolir…', { timeout: 20_000 });
+  // regarder « Après travaux » ne valide pas l'étape : il faut y dessiner quelque chose
+  await expect(l.locator('.gpi')).toHaveText('4'); await expect(l).toContainText('Une pièce à créer, un mur à démolir…'); await expect(l.locator('.gpb')).toHaveCount(0);
+  await piece(page, '200', '300'); await expect(l.locator('.gpi')).toHaveText('5'); await expect(l).toContainText('Notez vos travaux');
+  // en 3D, il laisse sa place à la fiche d'une pièce
+  await onglet(page, 'maison'); await expect(l).toContainText('Notez vos travaux', { timeout: 20_000 });
+  await page.locator('#sc [data-room]').first().dispatchEvent('click'); await expect(page.locator('#sheet')).toBeVisible();
+  await expect.poll(async () => { const g3 = await R('#stage > .gpas'), f3 = await R('#sheet'); return g3.x + g3.width - f3.x; }).toBeLessThanOrEqual(-8);
   await onglet(page, 'budget'); await expect(page.locator('.gpas')).toHaveCount(0);
-  await onglet(page, 'planning'); const t = page.locator('#sc .gpas'); await expect(t).toContainText('Dessinez vos travaux, puis notez-les');
+  await onglet(page, 'planning'); const t = page.locator('#sc .gpas'); await expect(t).toContainText('Notez vos travaux');
   await t.getByRole('button', { name: 'Ajouter une tâche' }).click(); await expect(page.locator('#sc h2')).toHaveText('Que voulez-vous faire en premier ?'); await expect(page.locator('.gpas')).toHaveCount(0);
   await page.locator('[data-flot]').first().click(); await page.click('[data-firstf] [type=submit]');
   await expect(allume(page)).toHaveText('Calendrier'); await expect(page.locator('.gpas')).toHaveCount(0);

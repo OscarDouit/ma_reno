@@ -16,7 +16,6 @@ import { isStair } from './items';
 import { structName } from './struct';
 import { delRoom } from './rooms';
 import { renderAll } from './panels';
-import { seen } from './steps';
 import { bas } from './zoom';
 import { STL } from './ref';
 import '../styles/avant-apres.css';
@@ -117,7 +116,7 @@ let tard = 0;
 const grand = () => !S.phone && !bas() && innerWidth > 860;
 /** Pose les images sur le plan et la 3D, et le fond bleu d'« Après travaux ». Les images attendent la fin d'un geste. */
 export function monter() {
-  const ap = phase() === 'projet'; document.body.classList.toggle('ap', ap); if (ap) seen('ap');
+  const ap = phase() === 'projet'; document.body.classList.toggle('ap', ap);
   const ici = grand() && ['plan', '3d'].includes(S.mode) && !S.walk && !S.roofEd && S.ready && !$('#app').classList.contains('dos') && !$('#app').classList.contains('wide');
   // téléphone : l'écran Maison les pose en bas (tel-maison.ts)
   if (S.phone) { document.getElementById('deux')?.remove(); if (!tard) tard = setTimeout(function tel() { if (V.drag) { tard = setTimeout(tel, 200); return; } tard = 0; if (!document.getElementById('pmbas')?.vu?.endsWith(V.deuxTel())) V.maison?.(); }, 60); return; }

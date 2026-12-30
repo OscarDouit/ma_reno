@@ -1,6 +1,7 @@
 // @ts-nocheck
 // « Vos premiers pas » : cinq étapes cochées automatiquement (constat 6 de l'audit UX).
 import { C, S, levels } from './state';
+import { phase } from './phase';
 import { mode } from '../account/session';
 import { anyOverlap } from './overlap';
 import { ligneEstimation } from './fourchette';
@@ -10,13 +11,16 @@ const flags = () => { try { return JSON.parse(localStorage.getItem(key()) || '{}
 /** Retient un geste fait une fois (ex. : avoir vu la 3D). */
 export function seen(k) { const o = flags(); if (!o[k]) { o[k] = 1; localStorage.setItem(key(), JSON.stringify(o)); } }
 
+/** Quelque chose est-il dessiné pour après les travaux ? Regarder « Après travaux » ne suffit pas. */
+const change = () => ['rooms', 'openings', 'walls', 'items'].some((c) => Object.values(C[c]).some((x) => x.ph && x.ph !== 'garde' || x.ap || x.ne || x.nul));
+
 export function steps() {
-  const rs = Object.values(C.rooms).filter((r) => r.type !== 'exterieur'), f = flags(), ov = anyOverlap();
+  const rs = Object.values(C.rooms).filter((r) => r.type !== 'exterieur'), ov = anyOverlap();
   return [
     { t: 'Tracer une première pièce', d: 'Le séjour, par exemple', ok: rs.length >= 1, a: 'data-picktool="draw"' },
     { t: 'Ajouter les pièces voisines', d: ov ? 'Deux pièces se chevauchent : touchez-en une pour la corriger' : 'Elles se collent au mur commun', ok: rs.length >= 2 && !ov, a: 'data-picktool="draw"' },
     { t: 'Poser portes et fenêtres', d: 'Puis touchez un mur', ok: Object.keys(C.openings).length > 0, a: 'data-picktool="door"' },
-    { t: 'Dessiner ce qui va changer', d: 'Dans « Après travaux » : votre maison d\'aujourd\'hui ne bouge pas', ok: !!f.ap, a: 'data-gpas="ap"' },
+    { t: 'Dessiner ce qui va changer', d: 'Dans « Après travaux » : votre maison d\'aujourd\'hui ne bouge pas', ok: change(), a: 'data-gpas="ap"' },
     { t: 'Noter une première tâche', d: 'Calendrier et budget se remplissent', ok: Object.keys(C.tasks).length > 0, a: 'data-first' },
   ];
 }
@@ -42,13 +46,14 @@ const BANDE = [
   ['Tracez la pièce voisine', 'Elle se colle toute seule au mur.'],
   ['Posez une porte', 'Prenez « Porte », puis touchez un mur.'],
   ['Dessinez ce qui va changer', "Votre maison d'aujourd'hui ne bouge pas.", 'Passer à « Après travaux »'],
-  ['Dessinez vos travaux, puis notez-les', 'Une pièce à créer, un mur à démolir…', 'Ajouter une tâche'],
+  ['Notez vos travaux', 'Le calendrier et le budget se remplissent tout seuls.', 'Ajouter une tâche'],
 ];
 /** La première étape à faire, jusqu'à la première tâche notée ; jamais dans l'exemple, en lecture seule ou une fois fermée. */
 function etape() {
   if (S.ro || S.phone || mode?.kind === 'sample' || !levels().length || Object.keys(C.tasks).length || S.v.k === 'first' || flags().hide) return '';
   const L = steps(), i = L.findIndex((y) => !y.ok); if (i < 0) return '';
-  const [t, d, bouton] = i === 1 && Object.values(C.rooms).length > 1 && anyOverlap() ? ['Séparez les deux pièces', "Elles se chevauchent : touchez-en une pour la corriger."] : BANDE[i], a = L[i].a.replace('data-picktool', 'data-gpas'), mots = `<b>${t}</b><small>${d}</small>`;
+  const ici = i === 3 && phase() === 'projet'; // déjà dans « Après travaux » : reste à dessiner
+  const [t, d, bouton] = ici ? [BANDE[3][0], 'Une pièce à créer, un mur à démolir…'] : i === 1 && Object.values(C.rooms).length > 1 && anyOverlap() ? ['Séparez les deux pièces', "Elles se chevauchent : touchez-en une pour la corriger."] : BANDE[i], a = ici ? 'data-gpas="draw"' : L[i].a.replace('data-picktool', 'data-gpas'), mots = `<b>${t}</b><small>${d}</small>`;
   return { i, h: `<div class="gpas" role="group" aria-label="Vos premiers pas"><i class="gpi">${i + 1}</i>${bouton ? `<span class="gpn">${mots}</span><button type="button" class="gpb" ${a}>${bouton}</button>` : `<button type="button" class="gpn" ${a}>${mots}</button>`}<span class="gps">sur ${L.length}</span><button type="button" class="gpx" data-stepshide aria-label="Fermer le guide" title="Fermer le guide"><svg width="13" height="13" viewBox="0 0 14 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2 2 12"/></svg></button></div>` };
 }
 const auPlan = () => { const a = document.getElementById('app').classList; return ['plan', '3d'].includes(S.mode) && !a.contains('dos') && !a.contains('wide') };
