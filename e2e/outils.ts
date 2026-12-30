@@ -78,7 +78,7 @@ export const allume = (page: Page) => page.locator('.sous [aria-pressed=true]:vi
 /** Le même chemin en clics envoyés aux boutons eux-mêmes, pour les fenêtres où un onglet peut être replié ou hors de l'écran. */
 export async function versSansViser(page: Page, vue: string) {
   await page.evaluate((o) => { const b = document.querySelector<HTMLElement>(`header nav [data-onglet=${o}]`)!; if (b.getAttribute('aria-current') !== 'true') b.click(); }, ONGLET[vue]);
-  if (vue !== 'budget') { await page.locator(`.sous [data-go=${vue}]`).first().waitFor({ state: 'attached' }); await page.locator(`.sous [data-go=${vue}]`).first().evaluate((b) => (b as HTMLElement).click()); }
+  if (vue !== 'budget') { await page.locator(`.sous [data-go=${vue}]`).first().waitFor({ state: 'attached' }); await page.evaluate((v) => document.querySelector<HTMLElement>(`.sous [data-go=${v}]`)!.click(), vue); } // trouvé et cliqué d'un coup : la barre peut se redessiner entre les deux
 }
 
 /** Téléphone : trois onglets (maison, travaux, budget), un bouton +, et des fiches qui montent du bas. */
