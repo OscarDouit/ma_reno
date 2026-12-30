@@ -39,5 +39,10 @@ document.addEventListener('click', (e) => {
     return;
   }
 });
-/** « Noter une première tâche » ouvre la même fiche que « Ajouter une tâche ». */
-document.addEventListener('click', (e) => { if (e.target.closest?.('[data-first]') && !S.ro) saisir('tache'); });
+/** « Noter une première tâche » ouvre la même fiche que « Ajouter une tâche », sur un écran où la tâche se verra :
+    depuis le Budget ou les Autorisations, on passe d'abord à la liste. */
+document.addEventListener('click', async (e) => {
+  if (!e.target.closest?.('[data-first]') || S.ro) return;
+  if (!S.phone && ['budget', 'dossier', 'artisans'].includes(S.v.k)) (await import('./nav')).go('chantier');
+  saisir('tache');
+});
