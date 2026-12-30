@@ -46,15 +46,19 @@ export const phoneFocus=()=>S.phone&&S.v.k==='proom'&&C.rooms[S.v.id]&&!isPoly(C
 const zone=()=>$($('#stage').matches('.t3g')?'#plan':'#stage');
 /** Largeur que prend la fiche, posée sur le plan à droite, avec sa marge (refonte.css). 0 : elle ne le recouvre pas. */
 const FICHE=352,largeurFiche=()=>$('#app').classList.contains('colonne')&&!$('#app').classList.contains('dos')&&innerWidth>860&&!bas()?FICHE:0;
-/** La fiche s'ouvre ou se ferme : le plan se décale juste ce qu'il faut pour qu'elle ne cache pas ce qu'on a choisi. */
+/** La fiche s'ouvre, se ferme ou change d'élément. Le plan ne bouge que si elle cache ce qu'on vient de choisir, un court instant après,
+    pour qu'un second clic tombe au même endroit ; il revient au milieu quand elle se ferme. Prendre un outil ne le déplace jamais. */
 export function ficheVue(){
- const sh=$('#sheet'),on=!!largeurFiche()&&sh.offsetWidth>0;if(V.drag){clearTimeout(V.ficheT);V.ficheT=setTimeout(ficheVue,120);return}
- const id=on&&(S.sel||S.selO||S.selW||S.v.id)||'',neuf=!!V.ouverte!==on;if(!neuf&&V.ficheId===id)return;V.ouverte=on;V.ficheId=id;$('#app').classList.toggle('fiche',on);if(S.mode!=='plan'||S.phone||!S.ready)return;
+ const on=!!largeurFiche()&&$('#sheet').offsetWidth>0,id=on&&(S.sel||S.selO||S.selW||S.v.id)||'',neuf=!!V.ouverte!==on;if(!neuf&&V.ficheId===id)return;
+ V.ouverte=on;V.ficheId=id;$('#app').classList.toggle('fiche',on);if(S.mode!=='plan'||S.phone||!S.ready)return;
  if(neuf&&innerWidth<1370)toolsUI();
- let glisse=neuf&&!Z.free;
- if(id&&Z.free){const e=$('#plan').querySelector(`[data-room="${CSS.escape(id)}"],[data-open="${CSS.escape(id)}"],[data-wall="${CSS.escape(id)}"],[data-item="${CSS.escape(id)}"]`);
-  if(e){const a=e.getBoundingClientRect(),d=Math.min(a.right-sh.getBoundingClientRect().left+12,a.left-200);if(d>0){V.soft=glisse=true;Z.cx+=d*V.vbP[2]/Math.max(1,$('#stage').clientWidth)}}}
- if(glisse)drawPlan()}
+ clearTimeout(V.ficheT);V.ficheT=setTimeout(degager,S.roofEd?0:320)}
+function degager(){
+ if(V.drag||V.wc){V.ficheT=setTimeout(degager,150);return}if(S.mode!=='plan')return;
+ if(!V.ouverte){if(V.degage){V.degage=false;if(!Z.free)drawPlan()}return}
+ const id=V.ficheId&&CSS.escape(V.ficheId),e=id&&$('#plan').querySelector(`[data-room="${id}"],[data-open="${id}"],[data-wall="${id}"],[data-item="${id}"]`);if(!e||V.degage&&!Z.free)return;
+ const a=e.getBoundingClientRect(),d=Math.min(a.right-$('#sheet').getBoundingClientRect().left+12,a.left-200);if(d<=0)return;
+ if(Z.free){V.soft=true;Z.cx+=d*V.vbP[2]/Math.max(1,$('#stage').clientWidth)}else V.degage=true;drawPlan()}
 V.ficheVue=ficheVue;
 export function planVB(){
  const all=Object.values(C.rooms);let x0=0,y0=0,x1=12,y1=9;
@@ -73,7 +77,7 @@ export function planVB(){
  if(!S.phone&&!S.roofEd&&!bas()&&innerWidth>860){const g=(innerWidth<1180?164:200)/W;w/=1-g;x0-=w*g}
  const A=W/H;if(w/h<A){const n=h*A;x0-=(n-w)/2;w=n}else{const n=w/A;y0-=(n-h)/2;h=n}
  // la fiche se pose sur le plan : il est cadré pour tenir à côté d'elle, mais reste au milieu de l'écran ; il se décale seulement si elle le cachait
- if(col){const m=w/W,g=S.roofEd?0:innerWidth<1180?164:200;w+=col*m;x0=Math.min(cx-w/2,xb-Math.max(10,xb-xa)-g*m);if(V.ouverte)x0+=Math.max(0,xb-(x0+w-FICHE*m))}
+ if(col){const m=w/W,g=S.roofEd?0:innerWidth<1180?164:200;w+=col*m;x0=Math.min(cx-w/2,xb-Math.max(10,xb-xa)-g*m);if(S.roofEd||V.degage)x0+=Math.max(0,xb-(x0+w-FICHE*m))}
  // vue libre : elle garde son échelle quand la maison change d'emprise (Z.k se compte par rapport au cadrage d'ensemble)
  {const sz=W+'x'+H;if(Z.free&&!S.phone&&Z.fs===sz&&w!==Z.fw)Z.k*=w/Z.fw;Z.fs=sz;Z.fw=w}
  if(!Z.free&&V.hold&&!sameVB(V.hold,[x0,y0,w,h])){const c=V.hold;Z.free=true;Z.k=w/c[2];Z.cx=c[0]+c[2]/2;Z.cy=c[1]+c[3]/2}
