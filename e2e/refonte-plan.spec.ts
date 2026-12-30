@@ -79,8 +79,8 @@ for (const [w, h] of [[1858, 941], [1440, 900]]) test(`rien de choisi : la barre
   const maison = () => page.evaluate(() => { const R = [...document.querySelectorAll('#plan g[data-room]')].map((e) => e.getBoundingClientRect()); return [Math.min(...R.map((r) => r.left)), Math.max(...R.map((r) => r.right))]; });
   expect(Math.abs(await milieu(page, '#tools .tz-dock .grp') - w / 2)).toBeLessThan(2);
   const [a, b] = await maison(); expect(Math.abs((a + b) / 2 - w / 2)).toBeLessThan(12);
-  await piece(page, 'r-cuisine'); await expect(page.locator('#fmenu h2')).toHaveText('Cuisine'); await page.waitForTimeout(400);
-  expect((await maison())[1]).toBeLessThan((await page.locator('#sheet').boundingBox())!.x);
+  await piece(page, 'r-cuisine'); await expect(page.locator('#fmenu h2')).toHaveText('Cuisine');
+  await expect.poll(async () => (await maison())[1]).toBeLessThan((await page.locator('#sheet').boundingBox())!.x);
 });
 test('vue zoomée : la pièce choisie sous la fiche se dégage', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 }); await plan(page);
@@ -88,6 +88,11 @@ test('vue zoomée : la pièce choisie sous la fiche se dégage', async ({ page }
   const g = page.locator('#plan g[data-room="r-cuisine"]').first(), avant = (await g.boundingBox())!;
   const x = (await page.locator('#sheet').isVisible()) ? (await page.locator('#sheet').boundingBox())!.x : 1088;
   expect(avant.x + avant.width).toBeGreaterThan(x);
-  await piece(page, 'r-cuisine'); await page.waitForTimeout(500);
-  const r = (await g.boundingBox())!; expect(r.x + r.width).toBeLessThanOrEqual(x);
+  await piece(page, 'r-cuisine');
+  await expect.poll(async () => { const r = (await g.boundingBox())!; return r.x + r.width; }).toBeLessThanOrEqual(x);
+});
+test('prendre un outil ne déplace jamais le plan', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 800 }); await plan(page);
+  const v = () => page.locator('#plan').getAttribute('viewBox'), a = await v();
+  await page.locator('#plan').focus(); await page.keyboard.press('k'); await expect(page.locator('#fmenu')).toBeVisible(); await page.waitForTimeout(700); expect(await v()).toBe(a);
 });
