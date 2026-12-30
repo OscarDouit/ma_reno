@@ -28,6 +28,7 @@ import { FULL, aRanger, ajouter, pieces, pointPiece, sansRanger, upload } from '
 import { fr, pl } from './typo';
 import { V } from './vars';
 import { lateDays } from './etat';
+import { mark, refocus } from './focus';
 import * as F from './tel-fiches';
 import { fermerListe, initMaison, maison, versMaison } from './tel-maison';
 export { fermerListe };
@@ -107,6 +108,9 @@ function placer() {
   $('#pajout').hidden = !ajouts().length;
 }
 let cle = '', haut = 0, focusSur = '';
+/** Ce qui a ouvert la fiche : le focus y revient quand elle se ferme. Le dernier bouton touché, car l'iPhone ne donne pas le focus aux boutons. */
+let touche = null, ouvreur = null, rendre = false;
+document.addEventListener('click', (e) => { touche = e.target.closest?.('button,a[href],[tabindex="0"]') || null; }, true);
 const cleDe = (v) => JSON.stringify([v.k, v.id, v.m]);
 /** Contenu du panneau ; null = rendu habituel (3D, lexique, plans en PDF). */
 export function vue(v) {
@@ -116,6 +120,11 @@ export function vue(v) {
   if (v.k === 'artisans' && S.art) v = S.v = { k: 'chantier' };
   for (const id of before.keys()) if (C.tasks[id]?.st !== 'done') before.delete(id); // rouverte entre-temps, ici ou par quelqu'un d'autre
   haut = cle === cleDe(v) ? document.querySelector('#sc .pfeu')?.scrollTop || 0 : 0;
+  if (cle !== cleDe(v)) {
+    const dessus = cle && JSON.parse(cle)[0] in COUCHES;
+    if (v.k in COUCHES && !dessus) ouvreur = touche?.isConnected ? mark($('#app'), touche) : null;
+    rendre = !uneFiche(v) && !!dessus;
+  }
   if (cle !== cleDe(v)) { focusSur = v.k in COUCHES ? '.pfeu' : ''; if (!uneFiche(v) && S.fond?.k !== v.k) { gardees.clear(); payes.clear(); } }
   cle = cleDe(v);
   if (!uneFiche(v)) { S.fond = { k: v.k, mode: S.mode }; if (ONGLET[v.k] === 'travaux') S.travaux = v.k; return v.k === 'home' ? '' : base(v.k); }
@@ -132,6 +141,7 @@ export function apres() {
   const f = document.querySelector('#sc .pfeu');
   if (f && haut) f.scrollTop = haut;
   if (focusSur && f) { focusSur = ''; f.focus({ preventScroll: true }); }
+  if (rendre) { rendre = false; const k = ouvreur; ouvreur = null; queueMicrotask(() => { if (document.activeElement === document.body) refocus($('#app'), k, false); }); }
 }
 
 /** Fiche qui monte du bas : titre, précision, contenu. `mal` : la précision est un retard. */

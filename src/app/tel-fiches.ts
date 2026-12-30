@@ -15,6 +15,7 @@ import { mFmt, pieces, pointPiece, upload } from './phone';
 import { pl } from './typo';
 import { byStart, carte, dessous, etat, feuille, fichier, jour, lignePaie, ligneTache, mesurables, pastilles, photos, ranger, redessiner, tete, tout } from './tel';
 import { corrBack } from './depense-tel';
+import { tiroir } from './brouillon-tache';
 export { corriger, saisir, supprimer, vPay } from './depense-tel';
 
 const metiers = (a) => a.lots.filter((l) => l !== 'autre').map((l) => LOTS[l].n).join(', ');
@@ -23,7 +24,7 @@ const metiers = (a) => a.lots.filter((l) => l !== 'autre').map((l) => LOTS[l].n)
 export function vArtisans() {
   const A = artisansDe(), N = aConfier(), nA = A.reduce((s, a) => s + a.accepter, 0);
   const recu = (a) => { const L = [...a.T, ...a.V].map((t) => devisPour(t, a.n)).filter((d) => d.e === 'recu'); return L.length > 1 ? `${L.length} devis à accepter` : L[0]?.n || ''; };
-  const l = (attr, bar, n, s, mal, x, m, mr, du) => `<div role="listitem"><button class="pli2" ${attr}><i class="pbar ${bar}"></i><span><b>${esc(n)}</b>${s ? `<small>${esc(s)}</small>` : ''}${mal ? `<small class="mal"><b>${mal}</b></small>` : ''}${x ? `<small class="enc"><b>${x}</b></small>` : ''}</span>${m || mr ? `<span class="pdroite">${m ? `<strong class="${du ? 'mal' : ''}">${m}</strong>` : ''}${mr ? `<small>${mr}</small>` : ''}</span>` : ''}</button></div>`;
+  const l = (attr, bar, n, s, mal, x, m, mr, du) => `<div role="listitem"><button class="pli2" ${attr}><i class="pbar ${bar}"></i><span><b>${esc(n)}</b>${s ? `<small>${esc(s)}</small>` : ''}${mal ? `<small class="mal"><b>${mal}</b></small>` : ''}${x ? `<small class="enc"><b>${x}</b></small>` : ''}</span>${m || mr ? `<span class="pdroite">${m ? `<strong class="${du ? 'mal' : ''}">${m}</strong>` : ''}${du ? '<small class="mal">En retard</small>' : ''}${mr ? `<small>${mr}</small>` : ''}</span>` : ''}</button></div>`;
   return tete(A.length ? pl(A.length, 'artisan') : 'Aucun artisan pour l\'instant', `
   ${A.length ? `<div class="pav">${carte(A.map((a) => l(`data-pgo="artisan" data-id="${a.id}"`, a.retards ? 'mal' : a.fini ? 'ok' : '', a.n, metiers(a), a.retards ? pl(a.retards, 'tâche') + ' en retard' : '', recu(a), a.du ? eur(a.du) + ' à payer' : !a.reste && a.P.length ? 'Tout payé' : '', a.reste ? 'Reste ' + eur(a.reste) : '', a.du)))}</div>` : ''}
   ${N.length ? `<h3>À confier à un artisan</h3>${carte(N.map((t) => l(`data-pgo="ptask" data-id="${esc(t.id)}"`, '', t.t || 'Tâche', t.d ? (pd(t.d) < Date.now() ? 'Prévue le ' : 'Le ') + jour(t.d) : 'Pas de date', '', devisDe(t).n)))}` : ''}
@@ -117,17 +118,19 @@ async function noterMesures(f) {
 
 // ------------------------------------------------------------------ formulaires du bouton + : tâche, devis, artisan
 let B = { k: '' }; // brouillon du formulaire ouvert
+const T = tiroir('tel'); // la tâche commencée est gardée même fiche fermée, comme la dépense (tel.ts)
+const suivre = () => { if (S.v.id !== 'tache') return; if ((B.t || '').trim() || (B.a || '').trim() || B.r.length) T.garder({ ...B, cle: 'tache' }); else T.oter('tache'); };
 const champ = (nom, k, plus = '') => `<label>${nom}<input class="f" name="${k}" autocomplete="off" maxlength="80" value="${esc(B[k] || '')}" ${plus}></label>`;
 const noms = () => `<datalist id="pnoms">${artisansDe().map((a) => `<option value="${esc(a.n)}">`).join('')}</datalist>`;
 const bas = (nom) => `<p class="gmsg" role="alert" hidden></p><button class="b p w pbigbtn" type="submit">${nom}</button>`;
 export function vForm(v) {
   const k = v.id + '|' + (v.m || ''), t = C.tasks[v.m], a = !S.art && !t && v.m ? artisan(v.m) : null;
   if (v.id === 'tache' ? roT() : S.ro) return null;
-  if (B.k !== k) B = { k, r: [], ...(v.id === 'tache' ? { d: ymd(Date.now()) } : a ? { a: a.n, tel: a.tel, lot: a.lots[0] } : {}) };
+  if (B.k !== k) B = { r: [], ...(v.id === 'tache' ? { d: ymd(Date.now()), ...(T.lire('tache') && { ...T.lire('tache'), repris: true }) } : a ? { a: a.n, tel: a.tel, lot: a.lots[0] } : {}), k };
   const f = (h) => `<form class="pform" data-pnform="${v.id}">${h}</form>`, puce = (id, on, n) => `<button type="button" class="rqp" data-pnp="${esc(id)}" aria-pressed="${on}">${n}</button>`;
   if (v.id === 'tache') {
     const R = pieces().sort((x, y) => (y.lvl === S.lvl) - (x.lvl === S.lvl));
-    return feuille('Nouvelle tâche', '', f(`${champ('Que faut-il faire ?', 't', 'placeholder="Refaire la peinture" enterkeyhint="done"')}
+    return feuille('Nouvelle tâche', '', (B.repris ? '<p class="note pdraft">Votre brouillon est repris. <button type="button" class="lnk" data-pnvide>Effacer</button></p>' : '') + f(`${champ('Que faut-il faire ?', 't', 'placeholder="Refaire la peinture" enterkeyhint="done"')}
     <label>Début<input class="f" name="d" type="date" value="${esc(B.d)}"></label>${S.ro ? '' : champ('Artisan', 'a', 'placeholder="À confier plus tard" list="pnoms"') + noms()}
     ${R.length ? `<div class="pchoix"><p class="plbl">Dans quelle pièce ?</p>${pastilles(R, (r) => puce(r.id, B.r.includes(r.id), esc(r.n) + (R.some((x) => x !== r && x.n === r.n) ? ` <small>${esc(lvlName(r.lvl))}</small>` : '')), Math.min(8, Math.max(4, R.filter((r) => r.lvl === S.lvl).length)), B.r[0])}</div>` : ''}${bas('Ajouter la tâche')}`));
   }
@@ -146,7 +149,7 @@ function enregistrer(f) {
   if (quoi === 'tache') {
     const n = (B.t || '').trim(); if (!n) return non('Écrivez d\'abord ce qu\'il faut faire.', f.t);
     const x = { id: uid('t'), t: n, lot: devinerLot(n), rooms: B.r.filter((r) => C.rooms[r]), d: B.d || ymd(Date.now()), w: 1, b: 0, s: 0, st: 'todo', a: nom, notes: '' };
-    S.mode = 'plan'; S.fond = { k: 'chantier', mode: 'plan' };
+    T.oter('tache'); S.mode = 'plan'; S.fond = { k: 'chantier', mode: 'plan' };
     ranger({ k: 'ptask', id: x.id }, 'Tâche ajoutée', () => put('tasks', x));
   } else if (quoi === 'devis') {
     const m = montant(B.m), id = t?.id || B.t0;
@@ -175,19 +178,21 @@ export function apres() {
 }
 export function init() {
   document.addEventListener('click', (e) => {
-    const b = e.target.closest?.('[data-pnp],[data-pmfix],[data-pmok]'); if (!b) return;
+    const b = e.target.closest?.('[data-pnp],[data-pnvide],[data-pmfix],[data-pmok]'); if (!b) return;
     const d = b.dataset, f = b.closest('form');
+    if (d.pnvide !== undefined) { T.oter('tache'); B = { k: '' }; void redessiner(); return; }
     if (d.pmfix) { const [k, v] = d.pmfix.split('|'); f[k].value = M[k] = v.replace('.', ','); f.requestSubmit(); return; }
     if (d.pmok) { M.sur = { ...M.sur, [d.pmok]: f[d.pmok].value.trim() }; f.requestSubmit(); return; }
     if (S.v.id === 'tache') B.r = B.r.includes(d.pnp) ? B.r.filter((x) => x !== d.pnp) : [...B.r, d.pnp];
     else if (S.v.id === 'devis') B.t0 = d.pnp; else B.lot = d.pnp;
+    suivre();
     const on = (id) => (S.v.id === 'tache' ? B.r.includes(id) : (S.v.id === 'devis' ? B.t0 : B.lot) === id);
     f.querySelectorAll('[data-pnp]').forEach((x) => x.setAttribute('aria-pressed', String(on(x.dataset.pnp))));
     f.querySelector('.gmsg').hidden = true;
   });
   document.addEventListener('input', (e) => {
     const f = e.target.form; if (!f || e.target.type === 'file') return;
-    if (f.matches('[data-pnform]')) { B[e.target.name] = e.target.value; f.querySelector('.gmsg').hidden = true; }
+    if (f.matches('[data-pnform]')) { B[e.target.name] = e.target.value; suivre(); f.querySelector('.gmsg').hidden = true; }
     if (f.matches('[data-pmform]')) { M[e.target.name] = e.target.value; f.querySelector('.psuite').hidden = !(f.w.value.trim() || f.d.value.trim()); f.querySelector('.pdiff').textContent = ''; }
   });
   document.addEventListener('submit', (e) => {

@@ -25,9 +25,26 @@ const dans = (ph, fn) => { const o = S.phase; S.phase = ph; try { return fn(); }
 const DOUBLE = ['openings', 'walls', 'items'];
 const st = (c, x) => c === 'openings' ? opPh(x) : c === 'walls' ? wPh(x) : c === 'items' && isStr(x) ? sPh(x) : x.ph || 'garde';
 
+const FORME = ['x', 'y', 'w', 'd', 'poly', 'rk', 'nu', 'dans', 'angles'];
+/** Pièces réunies après travaux (`nul`) : les démolir, ou y renoncer, vaut pour toutes. Si l'une a été gardée seule entre-temps, elles se séparent : aucune ne disparaît. */
+function reunies(ops) {
+  for (const { col, id, before, after } of [...ops]) {
+    const r = C.rooms[id]; if (col !== 'rooms' || !before || !after || !r) continue; const a = after.ph === 'demol'; if ((before.ph === 'demol') === a) continue;
+    const L = Object.values(C.rooms).filter((q) => q.nul === id);
+    if (a) { for (const q of L) if (!['demol', 'neuf'].includes(q.ph)) put('rooms', { ...q, ph: 'demol', phA: q.ph || 'garde', avec: id }); continue; }
+    const seule = L.some((q) => q.ph !== 'demol');
+    for (const q of L) if (q.avec === id || seule && q.ph !== 'demol') { const { avec, phA, nul, ...z } = q; put('rooms', { ...z, ph: phA || q.ph || 'garde', ...(seule ? {} : { nul }) }); }
+    if (seule) dans('projet', () => { const v = C.rooms[id], b = brut(v); put('rooms', { ...v, ...Object.fromEntries(FORME.map((k) => [k, b[k]])) }); });
+  }
+}
+/** Les pièces qui ne font plus qu'une avec celle-ci après travaux. */
+const avecElle = (r) => Object.values(C.rooms).filter((q) => q.id !== r.id && q.ph === 'demol' && (q.avec === r.id || r.avec && (q.id === r.avec || q.avec === r.avec)));
+const et = (L) => L.length > 1 ? `${L.slice(0, -1).join(', ')} et ${L.at(-1)}` : L[0];
+
 // ------------------------------------------------------------------ un changement fait après travaux ne touche jamais l'avant
 /** À la fin de chaque action (save.ts) : `ops` est complété par ce qu'elle entraîne. */
 V.apres = (ops) => {
+  reunies(ops);
   // porte, mur, structure ou escalier changé pour lui-même : il se dédouble. Une porte ou un escalier qui ne fait que suivre une pièce garde ses deux places (`ap`).
   const suit = ops.some((o) => ['rooms', 'levels'].includes(o.col) && !same(o.before?.ap, o.after?.ap));
   const fait = [...ops], purge = fait.some((o) => o.col === 'levels' && !o.after);
@@ -131,7 +148,7 @@ const QUOI = { room: 'rooms', open: 'openings', wall: 'walls', item: 'items' };
 const choisi = () => { const c = QUOI[S.v.k], x = c && C[c]?.[S.v.id]; return x ? [c, x] : null; };
 const autour = (w) => dans('existant', () => { const m = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], l = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1, n = [(w.a[1] - w.b[1]) / l, (w.b[0] - w.a[0]) / l]; return [1, -1].map((s) => roomsOf(w.lvl).find((r) => inRoom(r, m[0] + s * n[0] * .4, m[1] + s * n[1] * .4))).filter(Boolean); });
 function dire(c, x) {
-  if (c === 'rooms') return { t: `${x.n} à démolir`, ou: '', tache: `Démolir : ${x.n}`, r: x.id, garder: 'Garder cette pièce' };
+  if (c === 'rooms') return { t: `${x.n} à démolir`, ou: avecElle(x).length ? `Réunie après travaux avec ${et(avecElle(x).map((q) => q.n))} : ${avecElle(x).length > 1 ? 'toutes' : 'les deux'} sont à démolir. Vous pouvez en garder une seule.` : '', tache: `Démolir : ${x.n}`, r: x.id, garder: 'Garder cette pièce' };
   if (c === 'walls') { const R = autour(x), ou = R.length > 1 ? `entre ${R[0].n} et ${R[1].n}` : R[0] ? `de ${R[0].n}` : ''; return { t: 'Mur à démolir', ou, tache: `Démolir le mur ${ou}`.trim(), r: R[0]?.id || '', garder: 'Garder ce mur' }; }
   const n = c === 'openings' ? (OK[x.kind] || OK.porte).n : isStair(x) ? 'Escalier' : structName(x), r = dans('existant', () => roomsOf(x.lvl).find((q) => c === 'openings' ? onWall(x, q) : inRoom(q, x.a ? (x.a[0] + x.b[0]) / 2 : x.x, x.a ? (x.a[1] + x.b[1]) / 2 : x.y)));
   return { t: x.de && C[c][x.de] ? `${n} : ancienne place` : `${n} à retirer`, ou: r ? `dans ${r.n}` : '', tache: `Retirer : ${n.charAt(0).toLowerCase() + n.slice(1)}${r ? ', ' + r.n : ''}`, r: r?.id || '', garder: 'Remettre comme avant' };

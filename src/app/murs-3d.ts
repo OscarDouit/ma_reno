@@ -40,7 +40,7 @@ function baies(o, L) {
 function morceaux(lid, H, HF, h0) {
   const out = [], L = opens(lid).map(o => { const B = opBand(o), p = B ? B.o : o; return { o, p: [p.x, p.y], T: B ? B.T : .02 } });
   for (const o of corps(lid)) {
-    const top = o.f ? HF : H, V = baies(o, L), le = p => (p[0] - o.A[0]) * o.v[0] + (p[1] - o.A[1]) * o.v[1], m = !!(o.f || o.w?.k === 'porteur'), rid = (o.f || o.i)?.rid || null;
+    const top = o.f ? HF : H, V = baies(o, L), le = p => (p[0] - o.A[0]) * o.v[0] + (p[1] - o.A[1]) * o.v[1], m = !!(o.f || o.i?.fe || o.w?.k === 'porteur'), rid = (o.f || o.i)?.rid || null;
     for (const c of contours(o)) {
       if (!(polyArea(c) > 1e-5)) continue;
       const S = c.map(le), x0 = Math.min(...S), x1 = Math.max(...S), X = [x0, ...V.flatMap(v => [v.t0, v.t1]).filter(t => t > x0 + .005 && t < x1 - .005).sort((a, b) => a - b), x1];

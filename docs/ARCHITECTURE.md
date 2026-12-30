@@ -22,7 +22,7 @@ public/               icônes de l'application
 | Module | Rôle |
 |---|---|
 | `ref` | Référentiels : types de pièces, états, lots, étiquettes |
-| `state` | État de l'application (`S`), données (`C`), utilitaires de formatage. Un élément a deux faces, avant et après travaux : la valeur d'avant est la base, `ap` garde seulement ce qui change après (`brut` = le document enregistré, `vue` = l'élément lu selon la phase affichée, `ranger` = où va un changement). Un changement fait avant suit dans l'après, jamais l'inverse. `ne` : pièce née d'un partage après travaux ; `nul` : pièce réunie à une autre après travaux |
+| `state` | État de l'application (`S`), données (`C`), utilitaires de formatage. Un élément a deux faces, avant et après travaux : la valeur d'avant est la base, `ap` garde seulement ce qui change après (`brut` = le document enregistré, `vue` = l'élément lu selon la phase affichée, `ranger` = où va un changement). Un changement fait avant suit dans l'après, jamais l'inverse. `ne` : pièce née d'un partage après travaux ; `nul` : pièce réunie à une autre après travaux ; démolir la pièce réunie démolit toutes celles qui la composent (`avec`), y renoncer les rend, et `ap` est gardé pendant ce temps. `fe` : pièce ajoutée après travaux, qui garde l'épaisseur de la façade contre laquelle elle est posée (`thick`) ; les pièces créées avant ce champ ne changent pas |
 | `save` | Enregistrement, annulation, abonnement aux données |
 | `derive` | Valeurs calculées : avancement des pièces, couleurs |
 | `plan` | Éditeur de plan : grille, aimantation, zoom, navigation clavier |
@@ -83,6 +83,7 @@ public/               icônes de l'application
 | Calques de réseau | Pas de volet au repos : `reseauDock()` (`tools`) montre « Choisir », trois poses courantes et « Autres » (le reste, et la vue `{k:'reseau'}` des circuits ou débits, qui remplit la fiche de droite ; ce qu'on y ouvre y revient par `V.res`). Même fiche pour la toiture (la vignette 3D ou plan est en bas à droite de la scène, à côté de la fiche) et la 3D, où « Voir le chantier avancer » ouvre la frise (`film()`, `S.film`). |
 | `bienvenue` | Page « Comment ça marche », à l'arrivée puis par le « ? » (chargée au premier besoin) |
 | `phone`, `tel`, `tel-fiches`, `tel-maison` | Téléphone : `phone` au démarrage (onglets du bas, choix de l'écran), le reste chargé à part. `tel` : écrans Travaux et Budget, bouton +, fiches qui montent du bas ; `tel-fiches` : artisans, autorisations, pièce, formulaires ; `tel-maison` : barre Plan / 3D et niveaux |
+| `brouillon-tache` | Tâche commencée puis laissée, gardée dans l'onglet du navigateur (`sessionStorage`) : lue par `travaux-lib` sur ordinateur et `tel-fiches` au téléphone. |
 | `retour` | Geste retour du téléphone : une entrée d'historique par vue, × ferme toutes les fiches ouvertes |
 | `recherche`, `recherche-moteur` | Recherche (Ctrl+K, loupe) : `recherche-moteur` classe les pièces, tâches, artisans, dépenses, écrans et actions, `recherche` affiche la fenêtre et exécute l'action choisie |
 | `plafond` | Hauteur sous plafond et toiture pour les quantités et la 3D, sans charger les façades (`elev`) au démarrage |

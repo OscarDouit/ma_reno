@@ -26,7 +26,7 @@ function niveaux() {
 function vues() {
   if (S.mode === 'plan') return [['archi', 'Pièces', !NET()], ['elec', 'Électricité', S.layer === 'elec'], ['plomb', 'Plomberie', PL()], ['coul', 'Couleurs des pièces', show('couleurs'), true]];
   const net = S.n3.e || S.n3.p;
-  return [['archi', 'Pièces', !net], ['elec', 'Électricité', S.n3.e && !S.n3.p], ['plomb', 'Plomberie', S.n3.p && !S.n3.e], ...(v3set().length === 1 ? [] : [['ecart', 'Étages écartés', S.explode, true]]), ...(net ? [] : [['trav', 'Où sont les travaux', S.color !== 'type', true]]), ['visite', 'Visiter à hauteur d\'yeux']];
+  return [['archi', 'Pièces', !net], ['elec', 'Électricité', S.n3.e && !S.n3.p], ['plomb', 'Plomberie', S.n3.p && !S.n3.e], ...(v3set().length === 1 ? [] : [['ecart', 'Étages écartés', S.explode, true]]), ...(net || v3set().length || S.explode ? [] : [['toit', 'Toit', S.roof, true]]), ...(net ? [] : [['trav', 'Où sont les travaux', S.color !== 'type', true]]), ['visite', 'Visiter à hauteur d\'yeux']];
 }
 const icone = () => { const v = vues().find((x) => x[2])?.[0]; return { elec: 'eclair', plomb: 'goutte' }[v] || 'oeil'; };
 function legende() {
@@ -48,8 +48,10 @@ export function maison() {
   if (!la) { ouvert = ''; haut.innerHTML = bas.innerHTML = ''; V.pmh = [28, 20]; } else {
     const L = niveaux(), nom = S.mode === 'plan' ? lvlName(S.lvl) : L.find((x) => x[2])?.[1] || 'Toute la maison', W = vues(), vu = W.find((x) => x[2] && !x[3])?.[1] || 'Pièces';
     const liste = (q, X) => (ouvert === q ? `<div class="pmli ${q}" role="group" aria-label="${q === 'niv' ? 'Niveau' : 'Ce que l\'on voit'}">${X.map(([id, n, on, coche]) => `<button data-pm${q}="${esc(id)}"${on === undefined ? '' : ` aria-pressed="${!!on}"`}>${esc(n)}${coche && on ? '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m3 8.5 3.500 3.500L13 4.500"/></svg>' : ''}</button>`).join('')}</div>` : '');
+    const sur = haut.contains(document.activeElement) && document.activeElement.dataset.pmvue;
     haut.innerHTML = `<div class="pmseg" role="group" aria-label="Vue de la maison">${[['plan', 'Plan', 'piece'], ['3d', '3D', 'cube']].map(([m, n, i]) => `<button data-pmvue="${m}" aria-pressed="${S.mode === m}"><span>${trait(i, 20)}</span>${n}</button>`).join('')}</div>
     ${tac ? `<div class="pmdeux"><button data-pmo="niv" aria-expanded="${ouvert === 'niv'}" aria-label="Niveau : ${esc(nom)}"><span>${trait('niveaux', 17)}</span><b>${esc(nom)}</b>${CHEVRON}</button><button data-pmo="vue" aria-expanded="${ouvert === 'vue'}" aria-label="Voir : ${vu}"><span>${trait(icone(), 17)}</span><b>${vu}</b>${CHEVRON}</button></div>${liste('niv', L)}${liste('vue', W)}` : ''}`;
+    if (sur) haut.querySelector(`.pmseg [data-pmvue="${sur}"]`)?.focus({ preventScroll: true });
     // un seul dessin par changement : les images restent en place, le bouton touché aussi
     const h = legende() + (S.mode === 'plan' || S.mode === '3d' ? V.deuxTel?.() || '' : ''), q = bas.contains(document.activeElement) && document.activeElement.dataset.phase;
     if (bas.vu !== h || !bas.firstChild) { bas.innerHTML = h; bas.vu = h; if (q) bas.querySelector(`[data-phase=${q}]`)?.focus({ preventScroll: true }); }
@@ -75,13 +77,13 @@ function choisir(q, k) {
   ouvert = '';
   if (S.mode === 'plan') { setLayer(k); return; }
   if (k === 'visite') { maison(); const b = document.createElement('button'); b.dataset.walk = ''; b.hidden = true; $('#stage').append(b); b.click(); b.remove(); return; }
-  if (k === 'ecart') S.explode = !S.explode; else if (k === 'trav') S.color = S.color === 'type' ? 'state' : 'type'; else {
+  if (k === 'ecart') S.explode = !S.explode; else if (k === 'toit') S.roof = !S.roof; else if (k === 'trav') S.color = S.color === 'type' ? 'state' : 'type'; else {
     // un réseau se lit mieux étages écartés ; l'éclatement d'avant revient ensuite (comme sur ordinateur, tools.ts)
     const net = k !== 'archi', avant = S.n3.e || S.n3.p;
     if (net && !avant) { S.exPrev = S.explode; S.explode = true; } else if (!net && avant) S.explode = !!S.exPrev;
     S.n3 = { e: k === 'elec', p: k === 'plomb' }; S.layer = k;
   }
-  toolsUI(); build3(k !== 'trav'); maison();
+  toolsUI(); build3(k !== 'trav' && k !== 'toit'); maison();
 }
 V.maison = maison;
 export function initMaison() {

@@ -11,6 +11,7 @@ import { C, elevs, levels, meta, roomsOf, rpts, S } from './state';
 import { wallModel } from './thick';
 import { inState } from './phase';
 import { contourMaison, toitSuit } from './toit-contour';
+import { polyArea } from './geom';
 
 const RAD = Math.PI / 180;
 /** « 35,5° ». */
@@ -102,9 +103,7 @@ export function annexes() {
     if (l.id === top.id || isAttic(l) || (E[l.id] ?? 0) < -.05) return;
     const U = L.slice(li + 1).filter(m => !isAttic(m)).flatMap(m => live(m).map(rpts)), R = live(l).filter(r => coverRatio(r, U) < .2);
     if (!R.length) return;
-    // regroupe les pièces qui se touchent
-    const G = R.map(r => ({ rs: [r], b: bboxOf(rpts(r)) })), near = (a, b) => a.x0 <= b.x1 + .35 && b.x0 <= a.x1 + .35 && a.y0 <= b.y1 + .35 && b.y0 <= a.y1 + .35;
-    for (let m = true; m;) { m = false; for (let i = 0; i < G.length && !m; i++) for (let j = i + 1; j < G.length && !m; j++) if (near(G[i].b, G[j].b)) { G[i].rs.push(...G[j].rs); G[i].b = bboxOf([[G[i].b.x0, G[i].b.y0], [G[i].b.x1, G[i].b.y1], [G[j].b.x0, G[j].b.y0], [G[j].b.x1, G[j].b.y1]]); G.splice(j, 1); m = true } }
+    const G = groupes(R);
     const ow = wallModel(l.id).outer, others = [...live(l).filter(r => !R.includes(r)).map(rpts), ...U];
     for (const g of G) {
       const b0 = g.b, pts = [[b0.x0, b0.y0], [b0.x1, b0.y1], ...ow.filter(p => p[0] > b0.x0 - .45 && p[0] < b0.x1 + .45 && p[1] > b0.y0 - .45 && p[1] < b0.y1 + .45)], b = bboxOf(pts);
@@ -185,25 +184,70 @@ function rectRoof(b, zb, cfg, o0 = {}) {
 
 // ------------------------------------------------------------------ pans de toit (sections)
 const area4 = x => (x.x1 - x.x0) * (x.y1 - x.y0);
-/** Pans de toit déduits de la maison (existant et projet confondus) : toit principal + extensions. */
+const COTES = ['x0', 'x1', 'y0', 'y1'];
+/** Réunit les rectangles qui se touchent : [{ rs : pièces, b }]. */
+function groupes(R) {
+  const G = R.map(r => ({ rs: [r], b: bboxOf(rpts(r)) })), near = (a, b) => a.x0 <= b.x1 + .35 && b.x0 <= a.x1 + .35 && a.y0 <= b.y1 + .35 && b.y0 <= a.y1 + .35;
+  for (let m = true; m;) { m = false; for (let i = 0; i < G.length && !m; i++) for (let j = i + 1; j < G.length && !m; j++) if (near(G[i].b, G[j].b)) { G[i].rs.push(...G[j].rs); G[i].b = bboxOf([[G[i].b.x0, G[i].b.y0], [G[i].b.x1, G[i].b.y1], [G[j].b.x0, G[j].b.y0], [G[j].b.x1, G[j].b.y1]]); G.splice(j, 1); m = true } }
+  return G;
+}
+/** Rectangle du dernier étage dans l'état courant (S.phase) ; av : celui d'avant travaux ({ lvl, b, vide }).
+    Après travaux, un côté qui n'a pas bougé garde sa place, et une pièce créée qui dépasse a son propre toit (plus). */
+function emprise(top, av) {
+  const R = roomsOf(top.id).filter(r => r.type !== 'exterieur'), W = wallModel(top.id).outer, tout = [...R.flatMap(r => rpts(r)), ...W]; if (!tout.length) return null;
+  const K = R.filter(r => r.ph !== 'neuf'), vide = b => (b.x1 - b.x0) * (b.y1 - b.y0) - contourMaison(top.id, b).reduce((a, P) => a + polyArea(P), 0), e = .7;
+  if (!av || av.lvl !== top.id || !K.length) { const b = bboxOf(tout); return { lvl: top.id, b, vide: vide(b), plus: [] } }
+  const k = bboxOf(K.flatMap(r => rpts(r))), P = W.filter(p => p[0] > k.x0 - e && p[0] < k.x1 + e && p[1] > k.y0 - e && p[1] < k.y1 + e), w = bboxOf([[k.x0, k.y0], [k.x1, k.y1], ...P]), b = {};
+  for (const c of COTES) b[c] = Math.abs(k[c] - av.b[c]) < e ? av.b[c] : w[c];
+  const Q = [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]], N = R.filter(r => r.ph === 'neuf' && coverRatio(r, [Q]) < .5);
+  const plus = groupes(N).map(g => {
+    const o = bboxOf([[g.b.x0, g.b.y0], [g.b.x1, g.b.y1], ...W.filter(p => p[0] > g.b.x0 - e && p[0] < g.b.x1 + e && p[1] > g.b.y0 - e && p[1] < g.b.y1 + e)]);
+    // le bord posé contre la maison s'arrête juste derrière sa façade
+    for (const [c, d, s] of [['x0', 'x1', -1], ['x1', 'x0', 1], ['y0', 'y1', -1], ['y1', 'y0', 1]]) if (Math.abs(o[c] - b[d]) < e) o[c] = b[d] + s * .07;
+    return { rs: g.rs, b: o };
+  });
+  return { lvl: top.id, b, vide: vide(b), plus };
+}
+/** Un toit qui n'a pas la même emprise avant et après travaux : x0, x1, y0, y1 (et suit) valent pour l'un des deux états,
+    `autre` = { p, b } garde ceux de l'état p. Corriger le toit dans un état laisse donc l'autre intact. Absent : même toit dans les deux. */
+const pourEtat = x => {
+  if (!x.autre || x.autre.p !== curPh()) return x;
+  const b = {}; for (const c of Object.keys(x.autre.b)) b[c] = x[c] ?? '';
+  return { ...x, ...x.autre.b, autre: { p: x.autre.p === 'projet' ? 'existant' : 'projet', b } };
+};
+/** Pans de toit déduits de la maison, avant et après travaux : toit principal + extensions, chacun à la place qu'il a dans l'état affiché. */
 export function autoSecs() {
-  const o = S.phase, out = {}, c = roofCfg();
+  const o = S.phase, E = { existant: {}, projet: {} }, c = roofCfg(), out = {}; let av = null;
+  const ext = (x, a, ph) => { const k = annCfg(a.key), big = { id: a.key, n: a.n, ...a.b, type: k.type, dir: k.dir, flip: !!k.flip, pente: +k.pente, deb: +k.deb, mat: k.mat, matP: k.matP || '', adj: a.adj, ph: ph === 'existant' ? 'demol' : 'neuf', ext: true }; x[a.key] = { ...big, ...a.x } };
   try {
     for (const ph of ['existant', 'projet']) {
-      S.phase = ph; const top = topLevel(); if (!top) continue;
-      if (!out.main) { const pts = [...roomsOf(top.id).filter(r => r.type !== 'exterieur').flatMap(r => rpts(r)), ...wallModel(top.id).outer]; if (pts.length) out.main = { id: 'main', n: 'Maison', ...bboxOf(pts), type: c.type, dir: c.dir, flip: !!c.flip, pente: +c.pente, deb: +c.deb, mat: c.mat, matP: c.matP || '', ph: 'garde' } }
-      for (const a of annexes()) {
-        if (out[a.key]) { if (ph === 'projet' && out[a.key].ph === 'demol') out[a.key].ph = 'garde'; continue }
-        const k = annCfg(a.key); out[a.key] = { id: a.key, n: a.name, ...a.b, type: k.type, dir: k.dir, flip: !!k.flip, pente: +k.pente, deb: +k.deb, mat: k.mat, matP: k.matP || '', adj: a.adj, ph: ph === 'existant' ? 'demol' : 'neuf', ext: true };
+      S.phase = ph; const top = topLevel(), x = E[ph]; if (!top) continue;
+      const m = emprise(top, av);
+      if (m) {
+        x.main = { id: 'main', n: 'Maison', ...m.b, type: c.type, dir: c.dir, flip: !!c.flip, pente: +c.pente, deb: +c.deb, mat: c.mat, matP: c.matP || '', ph: 'garde' };
+        // une partie démolie laisse un vide sous le rectangle : le toit s'arrête aux murs qui restent
+        if (av && av.lvl === m.lvl && c.type === '2p' && m.vide > av.vide + .5) x.main.suit = '1';
+        for (const g of m.plus) { const r = g.rs.slice().sort((p, q) => (q.w * q.d || 0) - (p.w * p.d || 0))[0], own = ((meta().roof || {}).ann || {})[r.id]; ext(x, { key: r.id, n: g.rs.map(q => q.n).filter(Boolean).join(', ') || 'Extension', b: g.b, adj: null, x: own?.type ? {} : { type: 'plat', deb: .1, mat: 'membrane' } }, ph) }
+        if (!av && ph === 'existant') av = m;
       }
+      for (const a of annexes()) ext(x, { key: a.key, n: a.name, b: a.b, adj: a.adj }, ph);
     }
   } finally { S.phase = o }
+  const ici = curPh(), la = ici === 'projet' ? 'existant' : 'projet';
+  for (const k of new Set([...Object.keys(E.existant), ...Object.keys(E.projet)])) {
+    const x = E[ici][k], y = E[la][k]; out[k] = { ...(x || y) }; if (!x || !y) continue; out[k].ph = 'garde';
+    if (!COTES.some(c => Math.abs(x[c] - y[c]) > .02) && !x.suit === !y.suit) { if (ici === 'projet') for (const c of COTES) out[k][c] = y[c]; continue }
+    const b = {}; for (const c of [...COTES, ...(x.suit || y.suit ? ['suit'] : [])]) b[c] = y[c] ?? '';
+    out[k].autre = { p: la, b };
+    // le faîtage ne tourne pas quand la maison raccourcit
+    const e = E.existant[k]; if (e.type === '2p' && e.dir === 'auto' && !e.adj) out[k].dir = e.x1 - e.x0 >= e.y1 - e.y0 ? 'x' : 'y';
+  }
   return Object.values(out);
 }
 /** Pans de toit : ceux dessinés (meta.roof.secs), sinon ceux déduits de la maison. */
 /** Pans en cours de modification (glisser une poignée) : dessinés sans être enregistrés. */
 export const ROOFLIVE = { secs: null, win: null };
-export const roofSecs = () => { if (ROOFLIVE.secs) return ROOFLIVE.secs; const R = meta().roof; return R && Array.isArray(R.secs) ? R.secs : autoSecs() };
+export const roofSecs = () => { if (ROOFLIVE.secs) return ROOFLIVE.secs; const R = meta().roof; return R && Array.isArray(R.secs) ? R.secs.map(pourEtat) : autoSecs() };
 export const roofDrawn = () => { const R = meta().roof; return !!(ROOFLIVE.secs || (R && Array.isArray(R.secs))) };
 /** Le pan principal : le plus grand des pans existants. */
 export function mainSec(SC = roofSecs()) { const L = SC.filter(x => x.ph !== 'neuf'); return (L.length ? L : SC).slice().sort((a, b) => area4(b) - area4(a))[0] || null }
@@ -218,10 +262,12 @@ export function porteur(b, L = levels()) {
   }
   return null;
 }
+/** Des combles montent-ils au-dessus du rectangle b ? Une annexe plus basse, à côté d'eux, n'est pas concernée. */
+const sousCombles = (b, m) => roomsOf(m.id).some(r => { if (r.type === 'exterieur') return false; const q = bboxOf(rpts(r)); return Math.min(b.x1, q.x1) - Math.max(b.x0, q.x0) > .7 && Math.min(b.y1, q.y1) - Math.max(b.y0, q.y0) > .7 });
 /** Hauteur où pose un pan : haut du niveau qui le porte, ou des murets des combles. */
 export function baseZ(b) {
   const L = levels(), E = elevs(), l = porteur(b, L);
-  if (l) { const A = L.slice(L.indexOf(l) + 1).find(m => atticH(m) != null); return A ? (E[A.id] ?? 0) + atticH(A) : (E[l.id] ?? 0) + (+l.h || 2.5) }
+  if (l) { const top = !b.ext && l.id === topLevel()?.id, A = L.slice(L.indexOf(l) + 1).find(m => atticH(m) != null && (top || sousCombles(b, m))); return A ? (E[A.id] ?? 0) + atticH(A) : (E[l.id] ?? 0) + (+l.h || 2.5) }
   const g = L.find(l => l.ground) || L[0]; return g ? (E[g.id] ?? 0) + (+g.h || 2.5) : 2.5;
 }
 /** Côté d'un pan adossé à un autre pan plus haut (pour un appentis). */
@@ -244,6 +290,11 @@ function sousAussi(x) {
   if (!x.suit || x.type !== '2p' || !x.avec?.length) return [];
   return annexes().filter(a => a.rs.some(r => x.avec.includes(r.id))).map(a => { const b = { ...a.b }; if (a.adj) b[a.adj] += a.adj[1] === '0' ? -.5 : .5; return { M: contourMaison(a.lvl, b), z: a.zb, a } }).filter(p => p.M.length);
 }
+/** Les fenêtres de toit se mesurent depuis le coin du pan. Quand l'emprise change après travaux, ce coin reste celui d'avant : elles ne bougent pas sur la maison. */
+function repereAvant({ r, s, a, G }, SC, zb, zw) {
+  if (s.autre?.p !== 'existant') return; const x = { ...s, ...s.autre.b }, A = rectRoof(x, zb, x, { r, adj: a.adj, zw, cut: cutsOf(x, SC.filter(y => y !== s && y.ph !== 'neuf')) });
+  for (const pn of G.pans) { const o = A.pans.find(q => q.li === pn.li && q.D[0] === pn.D[0] && q.D[1] === pn.D[1]); if (o) pn.e0 = [o.e0[0], o.e0[1], zOn(pn, o.e0[0], o.e0[1])] }
+}
 /** Géométrie complète : pan principal (champs eave, ridge… de celui-ci) + autres pans ; faces et pans de tous. */
 export function roofGeom() {
   const top = topLevel(); if (!top) return null;
@@ -251,6 +302,7 @@ export function roofGeom() {
   const Z = {}, ZA = {}; for (const x of SC) { ZA[x.id] = baseZ(x); Z[x.id] = x.zb != null && x.zb !== '' ? +x.zb : ZA[x.id] }
   const parts = SC.map(x => { const zb = Z[x.id], adj = x.type === '1p' && (x.dir || 'auto') === 'auto' ? (x.adj !== undefined && !roofDrawn() ? x.adj : adjOf(x, SC, zb, Z)) : null; return { r: x.id, n: x.n || 'Toit', s: x, a: { adj }, G: rectRoof(x, zb, x, { r: x.id, adj, zw: ZA[x.id], lid: x.suit && (porteur(x) || top).id, plus: sousAussi(x), cut: cutsOf(x, SC) }) } })
     .sort((p, q) => area4(q.s) - area4(p.s));
+  for (const p of parts) repereAvant(p, SC, Z[p.r], ZA[p.r]);
   const M = parts[0].G, faces = parts.flatMap(p => p.G.faces), pans = parts.flatMap(p => p.G.pans); pans.forEach((p, i) => p.i = i);
   const box = { x0: Math.min(...parts.map(p => p.G.box.x0)), x1: Math.max(...parts.map(p => p.G.box.x1)), y0: Math.min(...parts.map(p => p.G.box.y0)), y1: Math.max(...parts.map(p => p.G.box.y1)) };
   return { ...M, top: Math.max(...parts.map(p => p.G.top)), faces, pans, box, parts, lvl: top.id };

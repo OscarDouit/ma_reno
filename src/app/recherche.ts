@@ -91,7 +91,7 @@ async function faire(k: string): Promise<void> {
   if (k === 'importer') { await aller('#plan'); (await import('./calque')).openCalque(); return; }
   if (k === 'facades') { for (const h of ['#plan/fiche', '#plan']) { await aller(h); if (montrer('#sc .facb')) return; } return; }
   if (k === 'projet' || k === 'existant') { if (App.v.k !== 'home') await aller('#plan'); if (App.phone) { (await import('./phase')).setPhase(k); (await import('./panels')).renderAll(); } else bouton(['data-phase', k]); return; }
-  if (k === 'toit') { App.view3 = 'all'; App.roof = true; App.n3 = { e: false, p: false }; await aller('#maison'); return; }
+  if (k === 'toit') { App.view3 = 'all'; App.roof = true; App.explode = false; App.n3 = { e: false, p: false }; await aller('#maison'); return; }
   if (k === 'cotes' || k === 'couleurs') { (await import('./display')).setShow(k, true); await aller('#plan'); return; }
   if (k === 'copie') { downloadCopy(); return; }
   if (k === 'theme') { setTheme(sombre() ? 'light' : 'dark'); return; }
@@ -141,7 +141,8 @@ function valider(j: number): void {
   fermer();
   if (f.fais) faire(f.fais).catch(() => toast('Cette action n\'a pas abouti. Vérifiez votre connexion, puis réessayez.', false)); else if (f.h !== adresse(0)) void aller(f.h!);
 }
-const fermer = () => d?.close();
+/** Ferme et retire la fenêtre tout de suite : l'événement « close » peut tarder sur un appareil chargé, et la recherche ne se rouvrait pas. */
+const fermer = () => { const x = d; if (!x) return; d = null; x.close(); x.remove(); };
 /** Au téléphone, la fiche se pose sur le clavier. Sa hauteur ne dépend pas des résultats : le champ ne bouge pas sous le doigt. */
 function hauteur(): void {
   const v = visualViewport; if (!d || !v || !App.phone) return;
@@ -151,7 +152,7 @@ function hauteur(): void {
 
 /** Ouvre la recherche, ou la ferme si elle est déjà là. Rien si une autre fenêtre attend une réponse. */
 export function ouvrir(): void {
-  if (d) { fermer(); return; }
+  if (d) { const la = d.open; fermer(); if (la) return; }
   if (!App.ready || V.drag || document.querySelector('dialog[open]') || ($('#app') as HTMLElement).inert) return;
   document.getElementById('hmpop')?.remove(); $('#hmenu').setAttribute('aria-expanded', 'false');
   retenir();

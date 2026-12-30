@@ -100,14 +100,14 @@ body.phone #toast{border-radius:14px;min-height:52px}
 /* ---- Maison : le dessin prend toute la place, les commandes sont posées dessus ---- */
 :is(.pfond,.pfeu){pointer-events:auto}
 #pmais,#pmbas{position:absolute;left:16px;right:16px;z-index:3;display:grid;gap:8px}#pmais[hidden],#pmbas[hidden]{display:none}
-#pmais{top:12px}#pmbas{bottom:14px;gap:10px;pointer-events:none}#pmbas>*{pointer-events:auto}
+#pmais{top:12px;z-index:4}#pmbas{bottom:14px;gap:10px;pointer-events:none}#pmbas>*{pointer-events:auto}
 .pmseg{display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:14px;background:var(--paper);box-shadow:0 4px 14px #0000001a}
 .pmseg button{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:0;border-radius:10px;background:none;color:var(--mute);font-weight:650}
 .pmseg button span{display:grid;place-items:center;width:32px;height:27px;border-radius:8px;background:var(--gris);color:var(--ink)}
 .pmdeux{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:8px}
 .pmdeux button{display:flex;align-items:center;gap:7px;min-height:48px;padding:0 12px;border:0;border-radius:12px;background:var(--paper);color:var(--ink);box-shadow:0 4px 14px #0000001a;font-size:14px;text-align:left}
 .pmdeux button span{flex:none;display:grid;place-items:center;width:28px;height:25px;border-radius:7px;background:var(--gris)}.pmdeux b{flex:1;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pmdeux button>svg,.pmleg svg{flex:none}
-.pmli{position:absolute;top:114px;left:0;width:min(240px,100%);max-height:calc(100dvh - 330px);overflow:auto;padding:6px;border-radius:14px;background:var(--paper);box-shadow:0 14px 40px #0003}.pmli.vue{left:auto;right:0}
+.pmli{position:absolute;top:114px;left:0;width:min(240px,100%);max-height:calc(100dvh - 300px);overflow:auto;padding:6px;border-radius:14px;background:var(--paper);box-shadow:0 14px 40px #0003}.pmli.vue{left:auto;right:0}
 .pmli button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:48px;padding:4px 12px;border:0;border-radius:9px;background:none;color:var(--ink);font-weight:500;text-align:left}.pmli button[aria-pressed=true]{font-weight:700}
 .pmleg{justify-self:start;max-width:100%;border-radius:12px;background:var(--paper);box-shadow:0 4px 14px #0000001a}.pmleg summary{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 14px;font-size:15px;font-weight:650;cursor:pointer;list-style:none}.pmleg summary::-webkit-details-marker{display:none}
 .pmleg[open] summary svg{transform:rotate(180deg)}.pmleg>div{max-height:34dvh;overflow:auto;padding:0 14px 12px}.pmleg ul{display:grid;gap:6px;margin:0;padding:0;list-style:none;font-size:15px}.pmleg li{display:flex;align-items:center;gap:8px}.pmleg li span{flex:1}.pmleg li i{width:18px;height:6px;border-radius:3px;background:var(--c)}body.phone .pmleg .plbl{margin:12px 0 6px;font-size:14.5px}

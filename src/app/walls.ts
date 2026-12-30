@@ -513,7 +513,7 @@ export function sideNow(key, lid) {
   const [x0, y0, x1, y1] = key.split(',').map(Number), a = [x0, y0], b = [x1, y1], c = [(x0 + x1) / 2, (y0 + y1) / 2], m = wallModel(lid), l = wlen({ a, b }); if (!(l > .01)) return null;
   const on = m.all.filter(s => Math.abs(crs2(s.u, { a, b })) < .02 && segD(c, s.a, s.b) < .01), s = on[0]; if (!s || s.gap) return null;
   if (s.w) return { wall: s.w.id };
-  const i = !s.out && m.inner.find(q => segD(c, q.a, q.b) < .01 && Math.abs(crs2(q.u, { a, b })) < .02), t = s.out ? s.o1 - s.o0 : m.T.int;
+  const i = !s.out && m.inner.find(q => segD(c, q.a, q.b) < .01 && Math.abs(crs2(q.u, { a, b })) < .02), t = s.out ? s.o1 - s.o0 : s.fe ? m.T.ext : m.T.int;
   return { side: { k: 'side', lvl: lid, a, b, out: s.out ? 1 : 0, t: r3(t), rids: [...new Set(m.all.filter(q => q.rid && Math.abs(crs2(q.u, { a, b })) < .02 && segD([(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2], a, b) < .01).map(q => q.rid))], ...(i && i.sh ? { sh: i.sh } : {}), mid: s.out ? s.m.map(k => k * (s.o0 + s.o1) / 2) : i && i.sh || [0, 0] } };
 }
 /** Murs qui entourent une pièce : { w } mur tracé, ou { side } côté sans mur tracé ; out : il donne dehors. */
@@ -525,7 +525,7 @@ export function mursDe(r) {
     // un côté coupé en morceaux par une cloison d'à côté reste un seul mur
     const p = out.find(q => q.side && q.out === s.out && near(q.side.b, s.a) && Math.abs(crs2(s.u, q.side)) < 1e-6), n = out.find(q => q !== p && q.side && q.out === s.out && near(q.side.a, s.b) && Math.abs(crs2(s.u, q.side)) < 1e-6);
     if (p) { p.side.b = n ? n.side.b : s.b; if (n) out.splice(out.indexOf(n), 1) } else if (n) n.side.a = s.a;
-    else { const t = s.out ? s.o1 - s.o0 : m.T.int; out.push({ side: { k: 'side', lvl: r.lvl, a: s.a, b: s.b, out: s.out ? 1 : 0, t }, out: s.out, t }) }
+    else { const t = s.out ? s.o1 - s.o0 : s.fe ? m.T.ext : m.T.int; out.push({ side: { k: 'side', lvl: r.lvl, a: s.a, b: s.b, out: s.out ? 1 : 0, t }, out: s.out, t }) }
   }
   return out;
 }
