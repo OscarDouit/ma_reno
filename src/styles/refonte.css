@@ -157,3 +157,9 @@ body:not(.phone,.bas) .lvls>.dell{flex:none;min-height:36px;padding:0 8px;font-s
 /* le zoom, à l'opposé de la fiche */
 @media(min-width:1180px){body:not(.bas) .colonne .tz-zoom{left:12px;right:auto}body:not(.bas) .colonne .tz-zoom .vert{flex-direction:row-reverse}body:not(.bas) .colonne .tz-dock{left:76px}}
 .replie.ouv .lvls .dell{flex:none}
+
+/* App posée sur l'écran d'accueil d'un iPhone (iOS 26 et suivants) : iOS floute le haut de la page, sous l'heure, sauf s'il y trouve
+   une barre fixe ou collée, opaque et sur toute la largeur. La page ne défile pas : « sticky » ne déplace donc rien.
+   Ne pas y mettre de backdrop-filter, ni la balise apple-mobile-web-app-status-bar-style « black-translucent » : le flou reviendrait.
+   z-index : au-dessus du plan, sous le voile des fiches (40) et les fenêtres. */
+@media(display-mode:standalone){.app>header{position:sticky;top:0;z-index:39}}
