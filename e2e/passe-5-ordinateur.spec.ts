@@ -144,7 +144,7 @@ test('NO9 : le guide de départ, en bandeau en haut du plan, jusqu\'à la premi�
   await piece(page, '200', '300'); await expect(l.locator('.gpi')).toHaveText('5'); await expect(l).toContainText('Notez vos travaux');
   // en 3D, il laisse sa place à la fiche d'une pièce
   await onglet(page, 'maison'); await expect(l).toContainText('Notez vos travaux', { timeout: 20_000 });
-  await page.locator('#sc [data-room]').first().dispatchEvent('click'); await expect(page.locator('#sheet')).toBeVisible();
+  await expect(page.locator('#sc h2')).toBeVisible(); // la fiche de la dernière pièce est ouverte
   await expect.poll(async () => { const g3 = await R('#stage > .gpas'), f3 = await R('#sheet'); return g3.x + g3.width - f3.x; }).toBeLessThanOrEqual(-8);
   await onglet(page, 'budget'); await expect(page.locator('.gpas')).toHaveCount(0);
   await onglet(page, 'planning'); const t = page.locator('#sc .gpas'); await expect(t).toContainText('Notez vos travaux');

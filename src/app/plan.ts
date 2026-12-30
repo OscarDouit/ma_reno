@@ -64,7 +64,7 @@ V.ficheVue=ficheVue;
    ne doit jamais actionner le bouton qui vient d'apparaître dessous (« Supprimer », par exemple). */
 let appui=null;const surFiche=e=>!!e.target.closest?.('#sheet');
 addEventListener('pointerdown',e=>{const a=appui,double=a&&a.plan&&e.timeStamp-a.t<500&&Math.hypot(e.clientX-a.x,e.clientY-a.y)<12;appui={plan:!surFiche(e)||!!double,x:e.clientX,y:e.clientY,t:e.timeStamp}},true);
-addEventListener('click',e=>{if(e.detail&&appui?.plan&&surFiche(e)&&largeurFiche()){e.preventDefault();e.stopImmediatePropagation()}},true);
+for(const t of['mousedown','click'])addEventListener(t,e=>{if(e.detail&&appui?.plan&&surFiche(e)&&largeurFiche()){e.preventDefault();e.stopImmediatePropagation()}},true);
 export function planVB(){
  const all=Object.values(C.rooms);let x0=0,y0=0,x1=12,y1=9;
  const bx=all.map(r=>[r.x,r.y,r.x+r.w,r.y+r.d]),B=S.roofEd&&!NET()?null:curBg();if(B)bx.push([B.x,B.y,B.x+B.w,B.y+B.h]);
