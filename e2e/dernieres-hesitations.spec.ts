@@ -30,12 +30,15 @@ test('les petits chiffres des murs se disent en mots, une pastille seulement qua
 });
 
 test('démolir une pièce, une porte ou un mur laisse la fiche ouverte sur « Ajouter la tâche »', async ({ page }) => {
-  const errs = erreurs(page); await exempleSansTravaux(page); await vers(page, 'plan'); await apres(page);
+  const errs = erreurs(page); await exempleSansTravaux(page);
+  // l'exemple sans travaux n'a aucun mur tracé à part : on lui en donne un, dans le séjour
+  await page.evaluate(() => { const a = (window as any).__app; a.state.C.walls['w-essai'] = { id: 'w-essai', lvl: 'l1', k: 'cloison', a: [1, 1], b: [3, 1], t: 0.1 }; a.panels.renderAll(); });
+  await vers(page, 'plan'); await apres(page);
   const tache = page.locator('#fmenu [data-new]'), titre = page.locator('#fmenu h2');
   await piece(page, 'r-wc'); await page.click('#fmenu [data-rdel]'); await expect(titre).toHaveText('WC à démolir'); await expect(tache).toHaveText('Ajouter la tâche');
   await tache.click(); await expect(page.locator('#t4-t')).toHaveValue('Démolir : WC');
   await vers(page, 'plan'); await page.locator('#plan [data-open]').first().click({ force: true }); await page.click('#fmenu [data-odel]'); await expect(titre).toContainText('à retirer'); await expect(tache).toBeVisible();
-  await page.locator('#plan [data-wall]').first().click({ force: true }); await page.locator('#fmenu [data-wdel]').click(); await expect(titre).toHaveText('Mur à démolir'); await expect(tache).toBeVisible();
+  await page.locator('#plan [data-wall=w-essai]').first().click({ force: true }); await page.locator('#fmenu [data-wdel]').click(); await expect(titre).toHaveText('Mur à démolir'); await expect(tache).toBeVisible();
   expect(errs).toEqual([]);
 });
 

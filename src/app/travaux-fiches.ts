@@ -113,7 +113,7 @@ const metier = () => rub('blot', 'outils', 'Métier', lot(E.B.lot || E.B.devine 
 const saisieTache = () => {
   E.B.devine = devinerLot(E.B.t || '');
   return carte('Nouvelle tâche', 'outils', '<h2>Nouvelle tâche</h2>', '', `${E.B.repris ? '<p class="note">Votre brouillon est repris. <button type="button" class="lnk" data-t4vide>Effacer</button></p>' : ''}<form data-t4form novalidate><div class="t4ch">${champ('t', 'Que faut-il faire ?', { ph: 'Refaire la peinture du séjour', a: ' maxlength="120" autocomplete="off"' })}${champ('d', 'Début', { type: 'date', moitie: 1 })}${champ('w', 'Durée', { moitie: 1, u: 'sem.', a: ' inputmode="numeric" aria-label="Durée en semaines"' })}${S.ro ? '' : champ('b', 'Budget', { moitie: 1, u: '€', ph: '0', a: ' inputmode="decimal" aria-label="Budget en euros"' })}${champ('a', 'Artisan', { moitie: !S.ro, ph: 'À choisir', a: ' list="t4-noms" autocomplete="off"' })}</div>${noms()}
-   <div class="t4z">${metier()}</div>${valider('Ajouter la tâche', E.B.suite ? 'Entrée ajoute la tâche et passe à la suivante. Fermez la fiche quand vous avez fini.' : 'Rien n\'est enregistré tant que vous n\'avez pas touché un bouton.', '<button type="submit" class="b t4ok t4suite" data-t4suite>Ajouter, puis une autre</button>')}</form>`);
+   <div class="t4z">${metier()}</div>${valider('Ajouter la tâche', E.B.suite ? 'Entrée ajoute la tâche et passe à la suivante. Fermez la fiche quand vous avez fini.' : 'Rien n\'est enregistré tant que vous n\'avez pas touché un bouton.', '<button type="submit" class="b t4suite" data-t4suite>Ajouter, puis une autre</button>')}</form>`);
 };
 const saisieDevis = () => {
   const B = E.B, t = C.tasks[B.tid], L = sansDevis(), A = artisansDe().filter((a) => a.n !== B.a);
