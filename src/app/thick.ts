@@ -80,9 +80,24 @@ export function wallModel(lid, rs = roomsOf(lid), ws = wallsOf(lid), sh = shellO
   const hidR = sh.length ? Object.values(C.rooms).filter(r => r.lvl === lid && !roomIn(r) && r.type !== 'exterieur').map(rpts) : [];
   // murs tracés absents de l'état affiché (démolis en projet, à construire en existant) : sur un côté de pièce, il n'y a pas de mur
   const hid = Object.values(C.walls || {}).filter(w => w.lvl === lid && !inState(wPh(w)));
-  const key = JSON.stringify([T, rs.map(r => [r.id, r.type === 'exterieur', rpts(r), r.rk, r.dr, r.col, nuDe(r)]), ws.map(w => [w.id, w.a, w.b, w.t, w.k, w.cal]), hid.map(w => [w.id, w.a, w.b, w.t, w.cal, w.ph]), sh, hidR, coupes]);
+  // pièces à démolir : leurs voisines gardent leurs cotes intérieures, le mur qui reste s'épaissit de l'autre côté
+  const dem = phase() !== 'projet' ? [] : Object.values(C.rooms).filter(r => r.lvl === lid && r.ph === 'demol' && r.type !== 'exterieur' && !rs.some(q => q.id === r.id));
+  const key = JSON.stringify([dem.map(r => [r.id, rpts(r), r.rk, r.dr, r.col, nuDe(r), rs.filter(q => q.ph === 'neuf').map(q => q.id)]), T, rs.map(r => [r.id, r.type === 'exterieur', rpts(r), r.rk, r.dr, r.col, nuDe(r)]), ws.map(w => [w.id, w.a, w.b, w.t, w.k, w.cal]), hid.map(w => [w.id, w.a, w.b, w.t, w.cal, w.ph]), sh, hidR, coupes]);
   const mk = lid + phase(), hit = memo.get(mk); if (hit && hit.key === key) return hit.m;
-  let m; try { m = build(rs, ws, T, hid, sh, hidR, coupes); m.free = new Map([...m.free, ...freeShifts(m, rs, ws)]); m.couv = couverts(m, ws) } catch (e) { console.warn('Calcul des murs impossible', lid, e); m = plain(rs, T); m.couv = new Set() }
+  let m; try {
+    let tenu = null;
+    if (dem.length) { const ids = new Set(dem.map(r => r.id)), P = dem.flatMap(rpts); coupes = [...coupes, ...P];
+      const nr = Object.values(C.rooms).filter(r => r.lvl === lid && !roomIn(r) && r.type !== 'exterieur' && !ids.has(r.id)).map(rpts);
+      const m0 = build([...rs.filter(r => r.ph !== 'neuf'), ...dem], ws, T, hid, sh, sh.length ? nr : [], coupes), vus = couverts(m0, ws);
+      // mur tracé d'avant, sans côté choisi, en façade : la pièce s'arrête là où il est dessiné
+      m0.couv = vus; const sol = {};
+      for (const s of m0.all) if (s.out && s.rid && s.w && s.w.cal == null) { const q = sol[s.rid] ||= solNet(m0, rs.find(r => r.id === s.rid) || C.rooms[s.rid], m0.net[s.rid], ws), c = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2], D = [];
+        q.forEach((a, k) => { const b = q[(k + 1) % q.length], e = sub(b, a), z = crs(s.n, e); if (Math.abs(z) < 1e-6) return; const t = crs(sub(a, c), e) / z, x = crs(sub(a, c), s.n) / z; if (x > -1e-6 && x < 1 + 1e-6 && t > -.4) D.push(t) });
+        if (D.length) s.d = r3(Math.min(...D)) }
+      tenu = { ids, all: m0.all, free: m0.free } }
+    m = build(rs, ws, T, hid, sh, hidR, coupes, tenu); m.free = new Map([...m.free, ...freeShifts(m, rs, ws)]); m.couv = couverts(m, ws);
+    // mur qui longeait la pièce démolie et une autre : il reste où il était
+    if (tenu) for (const f of m.fac) if (f.w && f.w.cal == null && !m.couv.has(f.w.id)) m.free.set(f.w.id, f.m.map(k => k * (f.o0 + f.o1) / 2)) } catch (e) { console.warn('Calcul des murs impossible', lid, e); m = plain(rs, T); m.couv = new Set() }
   memo.set(mk, { key, m }); return m;
 }
 /** Repli si le calcul des murs échoue (audit passe 4, Q1) : chaque côté de pièce devient un mur simple, sans façade.
@@ -109,7 +124,8 @@ export const rang = lid => Math.max(0, ...roomsOf(lid).map(r => +r.rk || 0)) + 1
 /** Ce qu'on note sur toute pièce qu'on crée : son rang, et `dr` (ses murs restent droits quand elle dépasse d'une voisine). */
 export const neuve = lid => ({ rk: rang(lid), dr: 1 });
 
-function build(rs, ws, T, hid = [], sh = [], hidR = [], coupes = []) {
+/** `tenu` : les murs tels qu'ils étaient avec les pièces à démolir (`ids`). La face intérieure des pièces qui restent ne bouge pas. */
+function build(rs, ws, T, hid = [], sh = [], hidR = [], coupes = [], tenu = null) {
   const ins = rs.filter(r => r.type !== 'exterieur').map(r => ({ r, P: orient(simplify(rpts(r))) })).filter(x => x.P.length >= 3 && polyArea(x.P) > 1e-4);
   const SH = sh.map(P => orient(simplify(P))).filter(P => P.length >= 3 && polyArea(P) > 1e-4);
   const pts = [...ins.flatMap(x => x.P), ...ws.flatMap(w => [w.a, w.b]), ...hid.filter(w => wPh(w) === 'demol').flatMap(w => [w.a, w.b]), ...SH.flat(), ...coupes, ...ins.flatMap(x => (nuDe(x.r) || []).flatMap(o => o.ou || []))];
@@ -135,15 +151,19 @@ function build(rs, ws, T, hid = [], sh = [], hidR = [], coupes = []) {
   // part du mur commun prise sur chaque pièce : la moitié, sauf si leurs rangs diffèrent (audit passe 6, T2)
   const rk = new Map(ins.map(x => [x.r.id, x.r.rk])), T0 = s => s.w ? wt(s.w) : s.gap ? 0 : T.int;
   for (const s of all) if (!s.out) { const v = dir.get(K(s.b) + '>' + K(s.a)); s.v = v; s.d = T0(s) * (s.rid == null || v.rid == null ? (rk.get(s.rid ?? v.rid) == null ? .5 : s.rid == null ? 1 : 0) : part(rk.get(s.rid), rk.get(v.rid))); if (s.gap && s.nu != null) s.d = s.nu }
+  const avant = s => { if (!tenu || s.rid == null) return null; const m = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2]; return tenu.all.find(p => p.rid === s.rid && p.u[0] * s.u[0] + p.u[1] * s.u[1] > .999 && segDist(m, p.a, p.b) < EPS) };
   // un mur tracé reste droit : s'il longe plusieurs pièces, toutes suivent le plus long morceau ; en bord de maison, il reste centré
   const free = new Map();
   for (const w of new Set(all.filter(s => s.w && !s.out).map(s => s.w))) {
     const S = all.filter(s => s.w === w), t = wt(w), n = [w.a[1] - w.b[1], w.b[0] - w.a[0]], sg = s => Math.sign(s.n[0] * n[0] + s.n[1] * n[1]), len = s => Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
     let c = 0; if (!S.some(s => s.out)) { const A = new Map(); for (const s of S) { const q = Math.round((s.d - t / 2) * sg(s) * 1e4) / 1e4; A.set(q, (A.get(q) || 0) + len(s)) } c = [...A].sort((x, y) => y[1] - x[1])[0][0] }
+    if (tenu?.all.some(p => p.w === w)) { const f = tenu.free.get(w.id) || [0, 0]; c = (f[0] * n[0] + f[1] * n[1]) / Math.hypot(n[0], n[1]) }
     if (w.cal != null) c = w.cal * t / 2; // côté choisi au tracé
     for (const s of S) if (!s.out) s.d = t / 2 + c * sg(s);
     if (Math.abs(c) > 1e-4) { const L = Math.hypot(n[0], n[1]); free.set(w.id, [n[0] / L * c, n[1] / L * c]) }
   }
+  // une pièce créée à la place d'une pièce démolie prend le mur commun sur elle
+  if (tenu) for (const s of all) if (!s.out && !s.w) { const p = avant(s); if (p && !p.out && tenu.ids.has(p.v?.rid)) { s.d = p.d; if (s.v) s.v.d = Math.max(0, T0(s) - p.d) } }
   // bandes de façade : de o0 à o1 le long de la normale extérieure m
   const fac0 = all.filter(s => s.out);
   // en bord de maison, tout mur part vers l'extérieur depuis le bord de la pièce : le mur tracé avec son épaisseur, sinon celle des façades
@@ -156,6 +176,7 @@ function build(rs, ws, T, hid = [], sh = [], hidR = [], coupes = []) {
     const L = all.filter(p => p.rid === s.rid && !p.out && p.d > 0 && p.u[0] * s.u[0] + p.u[1] * s.u[1] > .999 && Math.abs(crs(sub(p.a, s.a), s.u)) < EPS).sort((p, q) => Math.min(Math.hypot(...sub(p.b, s.a)), Math.hypot(...sub(p.a, s.b))) - Math.min(Math.hypot(...sub(q.b, s.a)), Math.hypot(...sub(q.a, s.b))));
     if (L.length) { s.o0 = -L[0].d; s.o1 = r3(s.o1 - L[0].d) }
   }
+  if (tenu) for (const s of fac0) if (s.w?.cal == null && s.nu == null) { const p = avant(s); if (p) { s.o1 = r3((s.w ? wt(s.w) : T.ext) - p.d); s.o0 = -p.d } }
   // pièce fermée contre les murs d'une voisine (`col`, voir vides.ts) : les petits côtés qui passent dans l'épaisseur de ces murs y restent, sans déborder à l'angle
   const col = new Set(ins.filter(x => x.r.col).map(x => x.r.id));
   if (col.size) for (const s of fac0) if (!s.w && col.has(s.rid)) { const h = (s.o0 + s.o1) / 2, q = [(s.a[0] + s.b[0]) / 2 + s.m[0] * h, (s.a[1] + s.b[1]) / 2 + s.m[1] * h]; s.net = ins.some(x => x.r.id !== s.rid && x.P.some((p, i) => segDist(q, p, x.P[(i + 1) % x.P.length]) < T.ext)) }
