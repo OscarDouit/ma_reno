@@ -74,7 +74,7 @@ export function murCommun(r) {
   if (!r || r.type === 'exterieur' || r.rk == null) return null;
   const m = wallModel(r.lvl), L = s => Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
   const s = m.all.filter(x => x.rid === r.id && !x.out && !x.gap && x.v?.rid && C.rooms[x.v.rid]).sort((p, q) => L(q) - L(p))[0]; if (!s) return null;
-  return { k: 'side', lvl: r.lvl, a: s.a.map(r3), b: s.b.map(r3), out: 0, t: r3(s.w ? wt(s.w) : m.T.int), rids: [r.id, s.v.rid], ...(s.w ? { wid: s.w.id } : {}), avec: C.rooms[s.v.rid] };
+  return { k: 'side', lvl: r.lvl, a: s.a.map(r3), b: s.b.map(r3), out: 0, t: r3(s.w ? wt(s.w) : s.fe ? m.T.ext : m.T.int), rids: [r.id, s.v.rid], ...(s.w ? { wid: s.w.id } : {}), avec: C.rooms[s.v.rid] };
 }
 
 /* ---------- Épaisseurs écrites sur le plan ---------- */

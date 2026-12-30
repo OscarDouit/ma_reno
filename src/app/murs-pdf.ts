@@ -14,7 +14,7 @@ const plein = o => (o.w || o.f?.w)?.k === 'porteur' || o.f && !o.f.w; // façade
 export function emprises(lid) {
   const H = [], N = [];
   for (const o of corps(lid)) {
-    if (o.i?.qs) { N.push(...o.i.qs); continue }
+    if (o.i?.qs) { (o.i.fe ? H : N).push(...o.i.qs); continue }
     const e = o.i ? o.t / 2 : 0; // cloison sans rang : son trait dépasse d'une demi-épaisseur, comme à l'écran
     (plein(o) ? H : N).push(e ? o.q.map((p, i) => { const s = i === 0 || i === 3 ? -e : e; return [p[0] + o.v[0] * s, p[1] + o.v[1] * s] }) : o.q);
   }

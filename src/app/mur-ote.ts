@@ -15,8 +15,8 @@ const long = s => Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
 const parus = (M0, M1) => M1.all.filter(s => s.rid && !s.w && !ouvert(s)).flatMap(s => { const m = mil(s), o = M0.all.find(q => q.rid === s.rid && q.n[0] * s.n[0] + q.n[1] * s.n[1] > .999 && segDist(m, q.a, q.b) < .005); return o && (o.w || ouvert(o)) ? [{ s, d: Math.max(0, o.d ?? 0) }] : [] });
 /** Le mur d'office d'un morceau de côté, noté comme mur tracé, exactement où il est dessiné. */
 function garder(M, s, lid) {
-  const t = s.out ? r3(s.o1 - s.o0) : M.T.int, m = sens(s), c = s.out ? (s.o0 + s.o1) / 2 : t / 2 - s.d, d = [s.b[0] - s.a[0], s.b[1] - s.a[1]], k = Math.sign(d[0] * m[1] - d[1] * m[0]) || 1;
-  return { id: uid('w'), lvl: lid, a: s.a.map(r3), b: s.b.map(r3), k: s.out ? 'porteur' : 'cloison', t, cal: Math.round(2e6 * k * c / t) / 1e6 + 0, ph: 'garde' };
+  const t = s.out ? r3(s.o1 - s.o0) : s.fe ? M.T.ext : M.T.int, m = sens(s), c = s.out ? (s.o0 + s.o1) / 2 : t / 2 - s.d, d = [s.b[0] - s.a[0], s.b[1] - s.a[1]], k = Math.sign(d[0] * m[1] - d[1] * m[0]) || 1;
+  return { id: uid('w'), lvl: lid, a: s.a.map(r3), b: s.b.map(r3), k: s.out || s.fe ? 'porteur' : 'cloison', t, cal: Math.round(2e6 * k * c / t) / 1e6 + 0, ph: 'garde' };
 }
 /** Les murs d'office bout à bout : un seul. */
 function joindre(L) { const out = []; for (const s of L) { const p = out.find(o => o.rid === s.rid && Math.abs(o.o0 - s.o0) < 1e-4 && Math.abs(o.o1 - s.o1) < 1e-4 && Math.abs((o.d ?? 0) - (s.d ?? 0)) < 1e-4 && (segDist(o.b, s.a, s.a) < .005 || segDist(o.a, s.b, s.b) < .005)); if (!p) out.push({ ...s }); else if (segDist(p.b, s.a, s.a) < .005) p.b = s.b; else p.a = s.a } return out }

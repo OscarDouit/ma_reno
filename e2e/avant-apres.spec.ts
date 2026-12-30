@@ -83,3 +83,20 @@ test('au téléphone : les deux images en bas du plan et de la 3D, debout, couch
     expect(errs, ou).toEqual([]); await page.close();
   }
 });
+
+test('exemple : démolir le Séjour réuni au Bureau, puis le garder, ne fait rien disparaître', async ({ page }) => {
+  const errs = erreurs(page); await exemple(page); await vers(page, 'plan'); await image(page, 'projet').click(); await piece(page, 'r-sejour');
+  const aire = page.locator('#plan text', { hasText: '37,1' }); await expect(aire.first()).toBeAttached();
+  await page.click('#fmenu [data-rdel]'); await expect(page.locator('#plan [data-room=r-bureau] path[fill="#e0b100"]')).toHaveCount(1); await expect(aire).toHaveCount(0);
+  await page.locator('#plan [data-room=r-sejour] path[fill="#e0b100"]').click({ force: true, position: { x: 30, y: 30 } });
+  await expect(page.locator('#fmenu h2')).toHaveText('Séjour à démolir'); await expect(page.locator('#fmenu')).toContainText('Réunie après travaux avec Bureau');
+  await page.click('[data-garder]'); await expect(aire.first()).toBeAttached(); await expect(page.locator('#plan [data-room=r-bureau]')).toHaveCount(0);
+  await image(page, 'existant').click(); await expect(page.locator('#plan [data-room=r-bureau]').first()).toBeAttached(); expect(errs).toEqual([]);
+});
+
+test('une pièce ajoutée contre la maison garde le mur de 30 cm', async ({ page }) => {
+  await plan(page); await image(page, 'projet').click(); await page.click('#tools [data-tool=draw]');
+  const b = (await page.locator('#plan g[data-room="r-cuisine"]').boundingBox())!, cotes = async () => (await page.locator('#plan text').allTextContents()).filter((t) => /m²|×/.test(t)), avant = await cotes(); expect(avant.length).toBeGreaterThan(5);
+  await page.mouse.move(b.x + b.width, b.y + 20); await page.mouse.down(); await page.mouse.move(b.x + b.width + 60, b.y + 60, { steps: 4 }); await page.mouse.move(b.x + b.width + 120, b.y + 120, { steps: 4 }); await page.mouse.up();
+  await expect(page.locator('#rqpop .rqmur')).toContainText('Mur avec Cuisine'); await expect(page.locator('#rqpop [data-rqmur]')).toHaveValue('30'); expect(await cotes()).toEqual(expect.arrayContaining(avant));
+});

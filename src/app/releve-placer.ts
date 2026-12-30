@@ -17,7 +17,7 @@ import { NET } from './plomb';
 
 const COLS = ['levels', 'rooms', 'walls', 'openings', 'items', 'elec', 'plomb'], E = .004, MAXT = 1.2, MINT = .1; // au-delà, ou en deçà, ce n'est plus un mur de façade
 const dot = (p, q) => p[0] * q[0] + p[1] * q[1];
-const ep = s => s.w ? Math.max(+s.w.t || WT[s.w.k]?.t || .07, .02) : s.out ? s.o1 - s.o0 : null;
+const ep = s => s.w ? Math.max(+s.w.t || WT[s.w.k]?.t || .07, .02) : s.out ? s.o1 - s.o0 : s.fe ? wallModel(C.rooms[s.rid]?.lvl || S.lvl).T.ext : null;
 const mil = s => [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2];
 
 /** Exécute fn comme si le changement P était fait ; rien n'est gardé. */
@@ -183,7 +183,7 @@ export function epaissir(v, t) {
   const m0 = mesures(lid), out = [], T0 = ep(S0[0]) ?? wallModel(lid).T.int, D = r3(t - T0); if (Math.abs(D) < 5e-4) return null;
   for (const m of [S0[0].n, S0[0].m]) {
     const av = m.map(x => Math.round(x)); if (Math.abs(dot(av, m)) < .999) continue;
-    const de = S0.filter(s => dot(s.n, m) > .99), M = suite(lid, de.map(s => s.rid), m), P = glisser(lid, M, av, D, v.wid ? null : 'cloison');
+    const de = S0.filter(s => dot(s.n, m) > .99), M = suite(lid, de.map(s => s.rid), m), P = glisser(lid, M, av, D, v.wid ? null : S0[0].fe ? 'porteur' : 'cloison');
     const x = P && P.murs.find(x => de.some(s => s.w ? s.w.id === x.id : segDist(mil(s), x.s.a, x.s.b) < .01)), n = x ? garde(lid, P, m0) : null; if (n == null) continue;
     out.push({ P, mur: x.id, n, c: M.size, plus: P.murs.length - 1 });
   }

@@ -100,6 +100,9 @@ export function readLen(el, what, lo, hi, bad, dflt) {
 const lenField = (name, label, ph, attrs = '') => `<label>${label} (${unit()})<input class="f" name="${name}" inputmode="decimal" autocomplete="off" placeholder="${ph}" ${attrs}></label>`;
 const roomOpts = (rs, cur) => rs.map((r) => `<option value="${esc(r.id)}"${r.id === cur ? ' selected' : ''}>${esc(r.n)}</option>`).join('');
 
+/** Épaisseur du mur partagé si rien n'est tapé : après travaux, une pièce posée contre la maison d'aujourd'hui en garde la façade. */
+const commun = (r) => thick(C.levels[S.lvl])[newPh() === 'neuf' && r && !r.fe ? 'ext' : 'int'];
+
 export function openDim() {
   if (S.ro || !C.levels[S.lvl]) return;
   const rs = inRooms(), last = rs[rs.length - 1];
@@ -109,9 +112,9 @@ export function openDim() {
     ${rs.length ? `<label>Où ?<select class="f" name="s">${SIDES.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
     <label>Pièce voisine<select class="f" name="n">${roomOpts(rs, last.id)}</select></label>
     <label>Aligner avec elle<select class="f" name="al"><option value="">en haut</option><option value="1"${S.dimFin ? ' selected' : ''}>en bas</option></select></label>
-    ${lenField('t', 'Mur commun', toU(thick(C.levels[S.lvl]).int))}` : '<p class="note full">Les pièces suivantes se colleront à celle-ci, du côté que vous choisirez.</p>'}`,
+    ${lenField('t', 'Mur commun', toU(commun(last)))}` : '<p class="note full">Les pièces suivantes se colleront à celle-ci, du côté que vous choisirez.</p>'}`,
     // l'alignement se dit dans le sens de la voisine, et reste choisi pour les pièces suivantes
-    init: (f) => { if (!f.s) return; const say = () => [...f.al.options].forEach((o, i) => { o.textContent = (/^dess/.test(f.s.value) ? ['à gauche', 'à droite'] : ['en haut', 'en bas'])[i]; }); say(); f.s.onchange = () => { say(); f.dataset.choisi = 1; }; f.n.onchange = () => { f.dataset.choisi = 1; }; f.al.onchange = () => { S.dimFin = !!f.al.value; }; },
+    init: (f) => { if (!f.s) return; const say = () => [...f.al.options].forEach((o, i) => { o.textContent = (/^dess/.test(f.s.value) ? ['à gauche', 'à droite'] : ['en haut', 'en bas'])[i]; }); say(); f.s.onchange = () => { say(); f.dataset.choisi = 1; }; f.n.onchange = () => { f.dataset.choisi = 1; f.t.placeholder = toU(commun(C.rooms[f.n.value])); }; f.al.onchange = () => { S.dimFin = !!f.al.value; }; },
     submit: (f, bad) => {
       const w = readLen(f.w, 'Largeur', .5, 50, bad); if (w == null) return false;
       const d = readLen(f.d, 'Profondeur', .5, 50, bad); if (d == null) return false;
@@ -125,7 +128,7 @@ export function openDim() {
       if (overlaps(r).length) { const s = snapOut(r); const z = s && [fitNet(w, d, (a, b) => ({ ...s, ...base, w: a, d: b })), { ...s, ...base }].find((q) => !overlaps(q).length); if (z) r = z; else return bad(f.s, 'À cet endroit, la pièce chevaucherait une autre pièce : choisissez un autre côté ou une autre voisine.'); }
       return () => {
         const id = uid('r'), n = roomsOf(S.lvl).length + 1;
-        const R = { x: r.x, y: r.y, w: r.w, d: r.d, id, lvl: S.lvl, rk: r.rk, dr: r.dr, n: 'Pièce ' + n, type: 'autre', ...newCond(), notes: '', floor: '', ph: newPh() };
+        const R = { x: r.x, y: r.y, w: r.w, d: r.d, id, lvl: S.lvl, rk: r.rk, dr: r.dr, fe: r.fe, n: 'Pièce ' + n, type: 'autre', ...newCond(), notes: '', floor: '', ph: newPh() };
         S.sel = id; S.v = { k: 'room', id };
         held(() => commit('', () => put('rooms', R)));
         // l'épaisseur du mur, dans la même annulation
