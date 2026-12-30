@@ -229,6 +229,13 @@ for (const tel of [false, true]) test(`NT7 et NT8 : après le mot de passe oubli
   if (tel) await expect(titre(lien)).toHaveText('Électricité du séjour'); else await expect(lien.locator('#e-t')).toHaveValue('Électricité du séjour');
   await adresse(lien).toBe('#planning/tache/t-elec'); expect(errs).toEqual([]);
 });
+test('NO4 : connexion très lente, les tâches arrivent en dernier : le lien ouvre quand même la tâche', async ({ base, browser }) => {
+  const ctx = await base.contexte(browser, 'proprietaire', { viewport: { width: 1440, height: 900 } }), page: Page = await ctx.newPage(), errs = erreurs(page);
+  // au bout de 10 s, la maison s'affiche avec ce qu'elle a ; les pièces arrivent ensuite, puis les tâches
+  for (const [coll, ms] of [['rooms', 11_000], ['tasks', 14_000]] as const) await page.route(new RegExp(`/rest/v1/docs.*coll=eq\\.${coll}`), async (r) => { await new Promise((ok) => setTimeout(ok, ms)); await r.fallback(); });
+  await page.goto(base.url + '#planning/tache/t-elec');
+  await expect(page.locator('#e-t')).toHaveValue('Électricité du séjour', { timeout: 30_000 }); await adresse(page).toBe('#planning/tache/t-elec'); expect(errs).toEqual([]);
+});
 test('NO4 et NO11 : une adresse avec un niveau garde ce niveau, du plan à la 3D et retour', async ({ page }) => {
   await maison(page); await page.goto('/?m=local#plan/l2'); await expect(page.locator('#plan')).toHaveAttribute('aria-label', /Étage/);
   await onglet(page, 'maison'); await expect(page.locator('#busy')).toBeHidden({ timeout: 30_000 });

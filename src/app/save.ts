@@ -221,7 +221,8 @@ export async function connect(){
   const all=overlay(k,docs);
   if(V.drag&&k==='rooms'){V.pendingSnap={docs:Object.values(all).map(o=>({id:o.id,data:()=>o}))};return}
   const idem=S.ready&&Object.keys(all).length===Object.keys(C[k]).length&&Object.keys(all).every(i=>same(brut(C[k][i]),all[i]));C[k]=vues(k,all);
-  if(!s.metadata.fromCache){S.slow=false;done(k,idem)}else copy(k)},()=>fail(k));
+  // la connexion n'est plus lente quand tout est arrivé, pas dès la première réponse : une tâche demandée par un lien est encore attendue
+  if(!s.metadata.fromCache){got[k]=1;if(Object.values(got).every(Boolean))S.slow=false;done(k,idem)}else copy(k)},()=>fail(k));
  V.DB.doc('meta/house').onSnapshot(s=>{const m=overlay('meta',s.exists?{house:{...s.data()}}:{}).house||null,idem=S.ready&&same(C.meta,m);C.meta=m;if(!s.metadata.fromCache)done('meta',idem);else copy('meta')},()=>fail('meta'));
  if(pend.size)flush();
 }
