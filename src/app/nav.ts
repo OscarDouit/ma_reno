@@ -143,7 +143,7 @@ export function loadSample(){
   // après travaux : la cloison entre le séjour et le bureau tombe avec sa porte, une buanderie et une fenêtre se créent
   {const ph=S.phase;S.phase='projet';put('rooms',{...C.rooms['r-sejour'],d:7.5});put('rooms',{...C.rooms['r-bureau'],nul:'r-sejour'});S.phase=ph}
   put('walls',{id:'w-ex0',lvl:'l1',k:'cloison',a:[0,4.5],b:[5,4.5],t:.1,ph:'demol'});put('openings',{...C.openings['o-ex10'],ph:'demol',phA:'garde',avec:'w-ex0'});
-  put('rooms',{id:'r-buand',lvl:'l1',n:'Buanderie',type:'buanderie',x:6.75,y:7.5,w:2.25,d:2.4,cond:'renover',notes:'',floor:'',ph:'neuf'});
+  put('rooms',{id:'r-buand',lvl:'l1',rk:1,dr:1,fe:1,n:'Buanderie',type:'buanderie',x:6.75,y:7.5,w:2.25,d:2.4,cond:'renover',notes:'',floor:'',ph:'neuf'});
   for(const[id,kind,x,y,side,w]of[['o-ex20','porte',6.75,8.8,1,.83],['o-ex21','fenetre',9,1.75,-1,1]])put('openings',{id,lvl:'l1',kind,dir:'v',x,y,w,h:OK[kind].h,sill:OK[kind].s,hinge:0,side,ph:'neuf',notes:''});
   put('items',{id:'i-ex0',lvl:'l1',kind:'escalier',x:7.85,y:4.5,w:.9,l:2.1,rot:0});
   const DV={7:[['Thermique Dubois',12500,1],['Clim & Confort',14200,0],['Énergie Ouest',13100,0]],9:[['Plomberie Garnier',11000,1],['Bains Design',13800,0]],10:[["Isol'Habitat",5200,0],['Combles Conseil',4800,0]]};

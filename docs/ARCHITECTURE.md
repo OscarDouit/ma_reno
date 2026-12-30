@@ -22,7 +22,7 @@ public/               icônes de l'application
 | Module | Rôle |
 |---|---|
 | `ref` | Référentiels : types de pièces, états, lots, étiquettes |
-| `state` | État de l'application (`S`), données (`C`), utilitaires de formatage. Un élément a deux faces, avant et après travaux : la valeur d'avant est la base, `ap` garde seulement ce qui change après (`brut` = le document enregistré, `vue` = l'élément lu selon la phase affichée, `ranger` = où va un changement). Un changement fait avant suit dans l'après, jamais l'inverse. `ne` : pièce née d'un partage après travaux ; `nul` : pièce réunie à une autre après travaux |
+| `state` | État de l'application (`S`), données (`C`), utilitaires de formatage. Un élément a deux faces, avant et après travaux : la valeur d'avant est la base, `ap` garde seulement ce qui change après (`brut` = le document enregistré, `vue` = l'élément lu selon la phase affichée, `ranger` = où va un changement). Un changement fait avant suit dans l'après, jamais l'inverse. `ne` : pièce née d'un partage après travaux ; `nul` : pièce réunie à une autre après travaux ; démolir la pièce réunie démolit toutes celles qui la composent (`avec`), y renoncer les rend, et `ap` est gardé pendant ce temps. `fe` : pièce ajoutée après travaux, qui garde l'épaisseur de la façade contre laquelle elle est posée (`thick`) ; les pièces créées avant ce champ ne changent pas |
 | `save` | Enregistrement, annulation, abonnement aux données |
 | `derive` | Valeurs calculées : avancement des pièces, couleurs |
 | `plan` | Éditeur de plan : grille, aimantation, zoom, navigation clavier |

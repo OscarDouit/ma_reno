@@ -40,6 +40,7 @@ const curPh=()=>S.phase||(()=>{try{return localStorage.getItem('mareno.phase')}c
 /** Pièce visible dans le mode : en existant, pas ce qui est à créer ; en projet, pas ce qui est démoli. */
 export const roomIn=(r,m=curPh())=>{const p=r.ph||'garde';return m==='existant'?p!=='neuf'&&!r.ne:p!=='demol'&&!(r.nul&&C.rooms[r.nul]&&C.rooms[r.nul].ph!=='demol')};
 /* Ce qui ne change qu'après travaux est gardé à part, dans `ap` : la même pièce rend ses mesures d'avant ou d'après selon le mode du plan.
+   Une pièce à démolir se lit avec ses mesures d'avant, et garde `ap` au cas où l'on y renonce.
    `ne` : née après travaux d'une pièce coupée en deux · `nul` : réunie après travaux à la pièce dont c'est l'identifiant. */
 const BRUT=new WeakMap(),AP={rooms:['x','y','w','d','poly','rk','nu','dans','angles','hsp','lo','plaf','plafH','cmb','n','type'],levels:['shell'],
  openings:['x','y','w','h','dir','sill','kind','side','hinge'],walls:['a','b','t','cal','k'],items:['a','b','x','y','rot','w','l','c','p','sz','bw']};
@@ -48,14 +49,14 @@ const reste=(c,o)=>!['neuf','demol'].includes(o.ph||(c==='openings'?o.exist===fa
 /** Ce qui est enregistré, avec `ap`. */
 export const brut=o=>BRUT.get(o)||o;
 export function vue(r){if(!r||!r.ap)return r;const v={...r};BRUT.set(v,r);
- for(const k in r.ap)Object.defineProperty(v,k,{enumerable:true,configurable:true,get:()=>(curPh()==='projet'?r.ap:r)[k]});return v}
+ for(const k in r.ap)Object.defineProperty(v,k,{enumerable:true,configurable:true,get:()=>(curPh()==='projet'&&r.ph!=='demol'?r.ap:r)[k]});return v}
 export const vues=(c,l)=>{if(AP[c])for(const i in l)l[i]=vue(l[i]);return l};
 /** Range un élément modifié : un changement fait avant travaux suit après, jamais l'inverse. */
 export function ranger(c,o,memes){if(!AP[c])return o;const cur=C[c][o.id];if(!cur){if(o.ap||o.nul){o={...o};delete o.ap;delete o.nul}return o}
- const b=brut(cur),p=curPh()==='projet',ici=reste(c,o),ap={...b.ap},n={...o},nul=v=>v??null;delete n.ap;
- if(p&&(ici&&reste(c,b)||o.ph==='demol'))for(const k of AP[c]){if(k==='h'&&!(+b.h>0))continue;if(!memes(nul(o[k]),nul(cur[k])))ap[k]=nul(o[k]);if(b[k]===undefined)delete n[k];else n[k]=b[k]}
+ const b=brut(cur),p=curPh()==='projet',ici=reste(c,o),ap={...b.ap},n={...o},nul=v=>v??null,demolie=c==='rooms'&&o.ph==='demol'&&!o.ne;delete n.ap;
+ if(p&&(ici&&reste(c,b)||o.ph==='demol'))for(const k of AP[c]){if(k==='h'&&!(+b.h>0))continue;if(!(demolie&&b.ph==='demol')&&!memes(nul(o[k]),nul(cur[k])))ap[k]=nul(o[k]);if(b[k]===undefined)delete n[k];else n[k]=b[k]}
  else if(!p)for(const k in ap)if(/^[xywdab]$/.test(k)&&ap[k]!=null&&b[k]!=null&&n[k]!=null)ap[k]=Array.isArray(ap[k])?ap[k].map((v,i)=>r3(v+n[k][i]-b[k][i])):r3(ap[k]+n[k]-b[k]);
- for(const k in ap)if(!ici||memes(ap[k],nul(n[k])))delete ap[k];
+ for(const k in ap)if(!ici&&!demolie||memes(ap[k],nul(n[k])))delete ap[k];
  if(Object.keys(ap).length)n.ap=ap;return n}
 export const roomsOf=id=>Object.values(C.rooms).filter(r=>r.lvl===id&&roomIn(r));
 export const tasks=()=>Object.values(C.tasks);

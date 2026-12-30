@@ -49,7 +49,7 @@ export function autoRooms(lid) {
     if (parts.length < 2 || parts.some(P => polyArea(P) < .8) || !parts.some(onWall)) continue;
     parts.sort((p, q) => polyArea(q) - polyArea(p));
     put('rooms', nuSuit([r], { ...r, ...fromPoly(parts[0]) }));
-    for (const P of parts.slice(1)) { put('rooms', nuSuit([r], { id: uid('r'), lvl: lid, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', cond: r.cond || 'renover', ...(r.sup ? { sup: 1 } : {}), ...(r.rk ? { rk: r.rk } : {}), notes: '', floor: '', ph: r.ph, ...(keepAsDemol(r) || r.ne ? { ne: 1 } : {}), ...fromPoly(P) })); made++ }
+    for (const P of parts.slice(1)) { put('rooms', nuSuit([r], { id: uid('r'), lvl: lid, n: 'Pièce ' + (roomsOf(lid).length + 1), type: 'autre', cond: r.cond || 'renover', ...(r.sup ? { sup: 1 } : {}), ...(r.rk ? { rk: r.rk } : {}), ...(r.fe ? { fe: 1 } : {}), notes: '', floor: '', ph: r.ph, ...(keepAsDemol(r) || r.ne ? { ne: 1 } : {}), ...fromPoly(P) })); made++ }
   }
   // espace fermé par les murs dessinés, avec leur épaisseur, même si leurs lignes ne se touchent pas
   for (let i = 0; i < 20; i++) {
