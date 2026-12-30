@@ -218,6 +218,8 @@ test('Q24 : maison de trois pièces avec portes, fenêtre, mur et escalier, au c
   // les ouvertures figurent dans la fiche de la pièce
   await k.press('v');
   await page.locator('#fmenu [data-fmferme]').focus(); await k.press('Enter');
+  // fermer la fiche recule dans l'historique, un instant plus tard : la recherche ouverte avant ce recul serait refermée par lui
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#plan');
   await k.press('Control+k'); await expect(page.locator('dialog.rech input')).toBeFocused(); await k.type('cuisine'); await k.press('Enter');
   await page.locator('#fmenu [data-partie=travaux]').focus(); await k.press('Enter');
   await page.locator('[data-fpd=ouv] summary').focus(); await k.press('Enter'); await expect(page.locator('.rops button')).toHaveCount(2);
