@@ -5,14 +5,22 @@ const twin = new WeakMap();
 let menu = null, owner = null, at = null; // at : place du bouton à l'ouverture
 
 const label = s => { const o = s.options[s.selectedIndex]; return o ? o.textContent : '' };
-function sync(s) { const b = twin.get(s); if (!b) return; b.querySelector('span').textContent = label(s) || '\u00a0'; b.disabled = s.disabled; b.title = s.title || '' }
+/** Nom de la liste, sans sa valeur : celui du <select>, sinon son libellé. */
+const nom = (s, b) => {
+  const al = s.getAttribute('aria-label'); if (al) return al.trim();
+  const l = s.labels?.[0] || b.labels?.[0]; if (!l) return '';
+  const c = l.cloneNode(true); c.querySelectorAll('select,button,input,textarea').forEach(x => x.remove());
+  return c.textContent.replace(/\s+/g, ' ').trim();
+};
+/** Le bouton dit le nom et la valeur (« État : Peinture, En cours ») : le nom seul la cacherait aux lecteurs d'écran. */
+function nommer(s, b) { const n = nom(s, b), v = label(s).trim(); if (n) b.setAttribute('aria-label', v ? `${n}, ${v}` : n) }
+function sync(s) { const b = twin.get(s); if (!b) return; b.querySelector('span').textContent = label(s) || '\u00a0'; b.disabled = s.disabled; b.title = s.title || ''; nommer(s, b) }
 
 function enhance(s) {
   if (twin.has(s) || s.multiple || s.hasAttribute('data-native')) return;
   const b = document.createElement('button'); b.type = 'button';
   b.className = s.className + ' sx'; b.setAttribute('aria-haspopup', 'listbox'); b.setAttribute('aria-expanded', 'false');
   if (s.getAttribute('style')) b.setAttribute('style', s.getAttribute('style'));
-  const al = s.getAttribute('aria-label'); if (al) b.setAttribute('aria-label', al);
   b.innerHTML = '<span></span>'; twin.set(s, b); b._sel = s;
   if (s.id) { b.id = s.id + '-sx'; document.querySelectorAll(`label[for="${s.id}"]`).forEach(l => l.htmlFor = b.id) }
   s.classList.add('sxh'); s.tabIndex = -1; s.after(b); sync(s);
@@ -24,6 +32,7 @@ export function closeSx() { if (!menu) return; menu.remove(); menu = null; if (o
 function open(b) {
   const s = b._sel; closeSx(); if (!s || s.disabled) return;
   menu = document.createElement('div'); menu.className = 'pmenu'; menu.setAttribute('role', 'listbox'); owner = b;
+  menu.setAttribute('aria-label', nom(s, b) || 'Choix');
   let h = '';
   const opt = (o, i) => `<button type="button" role="option" class="pmo" data-sxi="${i}" aria-selected="${i === s.selectedIndex}"${o.disabled ? ' disabled' : ''}><span></span></button>`;
   const all = [...s.options];

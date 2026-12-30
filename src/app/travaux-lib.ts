@@ -48,6 +48,15 @@ export function dessiner(v) {
   if (y) queueMicrotask(() => { const n = document.querySelector('.t4f'); if (n) n.scrollTop = y; });
   return `<div class="wpage t4${f ? ' avec' : ''}">${PAGE[page]()}</div>${f.replace('<aside ', `<aside data-c="${c + (E.B?.k || '')}" `)}`;
 }
+/** Fiche ouverte au clavier (ou par un lecteur d'écran) : le focus y va, il fallait sinon traverser toute la liste. Le temps du focus
+    seulement, comme le lien d'évitement : un clic dans le vide de la fiche ne doit pas le prendre. À la souris, rien ne bouge. */
+document.addEventListener('click', (e) => {
+  if (S.phone || e.detail || !e.isTrusted || !e.target.closest?.('#sc :is([data-task],[data-artisan])')) return;
+  setTimeout(() => {
+    const f = ['task', 'artisan'].includes(S.v.k) && document.querySelector('.t4f'); if (!f) return;
+    f.tabIndex = -1; f.focus({ preventScroll: true }); f.addEventListener('blur', () => f.removeAttribute('tabindex'), { once: true });
+  }, 0);
+}, true);
 const auClavier = (sel) => setTimeout(() => { const i = document.querySelector(sel); i?.focus({ preventScroll: true }); i?.select?.(); }, 0);
 
 // ------------------------------------------------------------------ ouvrir et fermer
