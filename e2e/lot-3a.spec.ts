@@ -111,7 +111,7 @@ test('Q19 : travaux supposés, à confirmer avant le budget', async ({ page }) =
   await page.keyboard.press('Escape');
   await partie(page, 'travaux');
   await expect(page.locator('#r-prevu-sx')).toHaveText('Rénover (supposé)'); await expect(page.locator('#r-prevu')).toHaveValue('');
-  await page.locator('.rmore > summary').click();
+  await page.locator('.rmore > summary').click(); await page.locator('[data-fps=surf] > summary').click();
   await expect(page.locator('[data-goqty]')).toContainText('à confirmer');
   await page.click('[data-goqty]');
   await expect(page.locator('#qsup')).toContainText('1 pièce supposée à rénover');
@@ -218,6 +218,8 @@ test('Q24 : maison de trois pièces avec portes, fenêtre, mur et escalier, au c
   // les ouvertures figurent dans la fiche de la pièce
   await k.press('v');
   await page.locator('#fmenu [data-fmferme]').focus(); await k.press('Enter');
+  // fermer la fiche recule dans l'historique, un instant plus tard : la recherche ouverte avant ce recul serait refermée par lui
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#plan');
   await k.press('Control+k'); await expect(page.locator('dialog.rech input')).toBeFocused(); await k.type('cuisine'); await k.press('Enter');
   await page.locator('#fmenu [data-partie=travaux]').focus(); await k.press('Enter');
   await page.locator('[data-fpd=ouv] summary').focus(); await k.press('Enter'); await expect(page.locator('.rops button')).toHaveCount(2);

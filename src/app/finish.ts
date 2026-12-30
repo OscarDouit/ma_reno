@@ -4,6 +4,7 @@
    - panneau de la pièce : choix par listes (comme les façades) ;
    - 3D : le sol et les faces intérieures des murs reçoivent la texture du matériau (tex.ts), en vue normale
      (pas en vue « couleur par type », qui garde la couleur du type de pièce). */
+import { aide } from './gloss';
 import { S, esc } from './state';
 import { pillL } from './phase';
 import { TX } from './trois';
@@ -55,9 +56,9 @@ export function finBlock(r) {
     <div class="pills">${pillL('Actuel', 'fset', [['rf:' + what + ':', g ? esc(C0[g][0]) : 'Non précisé'], ...Object.entries(C0).map(([k, [n, f]]) => ['rf:' + what + ':' + k, n, T[f][0][2]])], 'rf:' + what + ':' + cur)}${kNow ? tp(what + 'T', kNow, 'Non précisée') : ''}</div>
     <div class="pills">${pillL('Après travaux', 'fset', [['rf:' + what + 'P:', 'Inchangé'], ...Object.entries(C0).map(([k, [n, f]]) => ['rf:' + what + 'P:' + k, n, T[f][0][2]])], 'rf:' + what + 'P:' + kP)}${(kP || kNow) ? tp(what + 'TP', kP || kNow, kP && kP !== kNow ? 'Non précisée' : 'Inchangée') : ''}</div>`;
   };
-  return `<div class="finb">
+  return `<div class="finb"><small class="finh" aria-hidden="true">Actuel</small><small class="finh" aria-hidden="true">Après travaux</small>
   ${row('sol', 'Sol')}${row('mur', 'Murs')}${row('pla', 'Plafond')}
-  <p class="note" style="margin-top:6px">Visible en 3D (vue normale ; le plafond se voit en zoomant dans la pièce ; la vue « couleur par type » garde la couleur du type de pièce). La 3D montre les finitions d'« Avant travaux » ou d'« Après travaux », selon l'image choisie.</p></div>`;
+  <p class="note">Visibles en 3D ${aide('fin3d', 'Les finitions en 3D', 'La 3D montre les finitions d’« Avant travaux » ou d’« Après travaux », selon l’image choisie. Le plafond se voit en zoomant dans la pièce. La vue « couleur par type » garde la couleur du type de pièce.')}</p></div>`;
 }
 
 // ------------------------------------------------------------------ 3D

@@ -238,7 +238,8 @@ export function vQty() {
 export function qtyBlock(r) {
   if (r.type === 'exterieur') return '';
   const m = measure(r), t = lines().filter(x => x.r && x.r.id === r.id && x.on).reduce((a, x) => a + x.tot, 0);
-  return `<p class="note">Sol <b>${f2(m.sol)} m²</b>, murs <b>${f2(m.murs)} m²</b>, plafond <b>${f2(m.plaf)} m²</b>, plinthes <b>${f2(m.plint)} ml</b></p>
+  const lg = (a, v, u) => `<div class="lg"><span>${a}</span><b>${f2(v)} ${u}</b></div>`;
+  return `<p class="fint">Quantités</p>${lg('Sol', m.sol, 'm²')}${lg('Murs', m.murs, 'm²')}${lg('Plafond', m.plaf, 'm²')}${lg('Plinthes', m.plint, 'ml')}
   <button class="lnk fp-est" data-goqty>Estimation dans le budget${t ? ' : ' + eur(t) + (isSup(r) ? ' (à confirmer)' : '') : ''}</button>`;
 }
 

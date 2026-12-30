@@ -35,6 +35,10 @@ export const GLOSS = {
 /** Petit bouton « ? » qui explique un terme. */
 export const tip = (k) => GLOSS[k] ? `<button type="button" class="tip" data-tip="${k}" aria-label="Qu'est-ce que « ${esc(GLOSS[k][0])} » ?">?</button>` : '';
 
+/** « ? » dont le texte dépend de l'écran (hors glossaire). */
+const AIDE = {};
+export const aide = (k, t, d) => { AIDE[k] = [t, d]; return `<button type="button" class="tip" data-tip="${k}" aria-label="Explication : ${esc(t)}">?</button>`; };
+
 /** Champ avec sa bulle. Le bouton reste hors du <label> : dedans, c'est lui que le libellé désignerait, pas le champ. */
 export const champTip = (k, label) => `<div class="ftip">${label}${tip(k)}</div>`;
 
@@ -51,7 +55,7 @@ document.addEventListener('click', (e) => {
   const was = document.getElementById('tippop')?.dataset.k;
   close();
   if (was === b.dataset.tip) return;
-  const [t, d] = GLOSS[b.dataset.tip], p = document.createElement('div');
+  const [t, d] = GLOSS[b.dataset.tip] || AIDE[b.dataset.tip], p = document.createElement('div');
   p.id = 'tippop'; p.className = 'tippop'; p.dataset.k = b.dataset.tip; p.setAttribute('role', 'tooltip');
   p.innerHTML = `<b>${esc(t)}</b><p>${esc(d)}</p><button type="button" class="lnk" data-go="gloss">Tous les mots du bâtiment</button>`;
   document.body.append(p);

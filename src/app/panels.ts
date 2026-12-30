@@ -14,7 +14,7 @@ import { netDims, solDroit, shellOf, thick } from './thick';
 import { shellBelow } from './shell';
 import { houseSurf, hsp, lowH, roofOut, roomSurf } from './surfaces';
 import { isAttic, underRoof } from './roof';
-import { finBlock } from './finish';
+import { finBlock, finTxt } from './finish';
 import { checkAll } from './rules';
 import { vCalque } from './calque';
 import { area, roomInfo, roomState, span } from './derive';
@@ -41,7 +41,7 @@ import { bandeau, guider, seen, stepsBlock } from './steps';
 import { afterPhoneSheet, duTelephone, phoneSheet, sortieComplete } from './phone';
 import { widePage } from './wide';
 import { projLine } from './first';
-import { tip, vGloss } from './gloss';
+import { aide, tip, vGloss } from './gloss';
 import { V } from './vars';
 import { vAnnot } from './guides';
 import { vMulti } from './select';
@@ -128,12 +128,16 @@ const uin=(attrs,v)=>`<span class="uin"><input class="f" type="number" inputmode
 export const COND_C={bon:'#15803d',rafraichir:'#b45309',renover:'#d8322a'};
 /** Surface notée sur le relevé, comparée à celle du plan (audit passe 6) : un écart trahit une mesure fausse ou un coin oublié. */
 function relevee(r){const s=+r.surfR,a=area(r),e=s>0?a-s:0,bad=Math.abs(e)>Math.max(.3,s*.03),f=x=>x.toFixed(2).replace('.',',');
- return`<div class="fg"><label class="full">Surface relevée sur place (m²)<input class="f" data-rf="surfR" inputmode="decimal" autocomplete="off" value="${s>0?String(s).replace('.',','):''}" placeholder="facultatif"${S.ro?' disabled':''}></label></div>${s>0?`<p class="note${bad?' warn':''}" data-surfr>${bad?`Le plan donne ${f(a)} m², soit ${f(Math.abs(e))} m² de ${e>0?'plus':'moins'} : vérifiez les mesures, ou un coin oublié.`:`Le plan donne ${f(a)} m² : c'est cohérent.`}</p>`:''}`}
-function surfBlock(r){if(r.type==='exterieur')return'';const S0=roomSurf(r),f2=x=>x.toFixed(2).replace('.',','),ur=underRoof(r),out=ur?roofOut(r):0;
- return`<p class="note">Surface nette <b>${m2(S0.net)}</b>, habitable <b>${m2(S0.hab)}</b>, de plancher <b>${m2(S0.sdp)}</b></p>
+ return`<label class="lg"><span>Relevée sur place</span><span class="uin rel"><input class="f" data-rf="surfR" inputmode="decimal" autocomplete="off" aria-label="Surface relevée sur place, en m² (facultatif)" value="${s>0?String(s).replace('.',','):''}"${S.ro?' disabled':''}><i>m²</i></span></label>${s>0?`<p class="note${bad?' warn':''}" data-surfr>${bad?`Le plan donne ${f(a)} m², soit ${f(Math.abs(e))} m² de ${e>0?'plus':'moins'} : vérifiez les mesures, ou un coin oublié.`:`Le plan donne ${f(a)} m² : c'est cohérent.`}</p>`:''}`}
+/** Un libellé à gauche, sa valeur à droite. */
+const lg=(a,b)=>`<div class="lg"><span>${a}</span><b>${b}</b></div>`;
+function surfBlock(r){const S0=roomSurf(r),f2=x=>x.toFixed(2).replace('.',','),ur=underRoof(r),out=ur?roofOut(r):0;
+ const pq=[S0.why,S0.whyP,S0.low>.05?`${m2(S0.low)} sous 1,80 m de hauteur, non comptés`:''].filter(Boolean).join('\n')||'Ici, toute la surface compte.';
+ return`<p class="fint">Surfaces ${aide('surfp','Les surfaces',`Nette : tout le sol entre les murs.\nHabitable : sans les parties de moins de 1,80 m de hauteur.\nDe plancher : celle que retient la mairie, cloisons comprises.\n\n${pq}`)}</p>
+ ${lg('Nette',m2(S0.net))}${lg('Habitable',m2(S0.hab))}${lg('De plancher',m2(S0.sdp))}
+ ${relevee(r)}
  ${ur?`<p class="note">Sous la toiture : ${f2(lowH(r))} à ${f2(hsp(r))} m, plafond plat ${+r.plafH>0?'à '+f2(+r.plafH)+' m':'non, rampants'}${+r.plafH>0?'':tip('rampant')}</p>
- ${out>.05?`<p class="note warn">${m2(out)} de cette pièce dépassent de la toiture : agrandissez un toit ou réduisez la pièce.</p>`:''}`:''}
- <p class="note">${[S0.why,S0.whyP,S0.low>.05?`${m2(S0.low)} sous 1,80 m de hauteur, non comptés`:''].filter(Boolean).map(esc).join(' · ')||'Toute la surface compte.'}</p>`}
+ ${out>.05?`<p class="note warn">${m2(out)} de cette pièce dépassent de la toiture : agrandissez un toit ou réduisez la pièce.</p>`:''}`:''}`}
 function surfHome(){const H=houseSurf();if(!H.net)return'';
  return`<h3>Surfaces</h3><div class="facts f3"><div>Habitable${tip('habitable')}<b>${m2(H.hab)}</b></div><div>De plancher${tip('plancher')}<b>${m2(H.sdp)}</b></div><div>Nette au sol${tip('nette')}<b>${m2(H.net)}</b></div></div>
  <table class="stab"><thead><tr><th>Niveau</th><th>Habitable</th><th>Plancher</th></tr></thead><tbody>${H.L.slice().reverse().filter(x=>x.net).map(x=>`<tr><td>${esc(x.l.n)}</td><td>${m2(x.hab)}</td><td>${m2(x.sdp)}</td></tr>`).join('')}</tbody></table>
@@ -142,10 +146,21 @@ function surfHome(){const H=houseSurf();if(!H.net)return'';
 export const RPLAN=[['rien','Rien','Elle reste telle quelle'],['rafraichir','Rafraîchir','Peinture, sols'],['renover','Rénover','Gros travaux'],['neuf','Créer','Extension, nouvelle pièce'],['demol','Démolir','Elle disparaît']];
 export const planOf=r=>r.ph==='neuf'?'neuf':r.ph==='demol'?'demol':r.cond==='bon'?'rien':r.cond==='rafraichir'?'rafraichir':'renover';
 export const planSet=k=>k==='neuf'||k==='demol'?{ph:k}:{ph:'garde',cond:k==='rien'?'bon':k};
-const DV={projet:'<path d="M4 20 14 10M12 4l8 8-3 3-8-8Z"/>',porte:'<path d="M6 21V3h12v18M3.5 21h17M14.5 12v.6"/>',fen:'<path d="M4 4h16v16H4ZM12 4v16"/>',note:'<path d="M5 3h10l4 4v14H5ZM8.5 11h7M8.5 15h7"/>'};
+const DV={projet:'<path d="M4 20 14 10M12 4l8 8-3 3-8-8Z"/>',porte:'<path d="M6 21V3h12v18M3.5 21h17M14.5 12v.6"/>',fen:'<path d="M4 4h16v16H4ZM12 4v16"/>',note:'<path d="M5 3h10l4 4v14H5ZM8.5 11h7M8.5 15h7"/>',
+ surf:'<path d="M4 4h16v16H4ZM4 9h3M4 14h3M9 20v-3M14 20v-3"/>',fin:'<path d="M4 4h13v5H4ZM17 6.5h3V12h-8v3M10.5 15h3v6h-3Z"/>',crayon:'<path d="M4 20l1-4L16 5l3 3L8 19ZM14 7l3 3"/>'};
 const dv=d=>`<i class="fm-lo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${DV[d]}</svg></i>`;
 /** Une section de la partie « Travaux », comme celles de « Dessin » : une ligne, sa valeur à droite, une seule ouverte à la fois. */
 const fpd=(k,d,n,v,h,cl='')=>`<details class="fm-d fpd ${cl}" data-fpd="${k}"${S.rmore===k?' open':''}><summary>${dv(d)}<span><b>${n}</b><small>${v}</small></span></summary><div class="fm-dc">${h}</div></details>`;
+/** Une ligne de « Plus de détails », fermée par défaut, une seule ouverte à la fois. */
+const fps=(k,d,n,v,h)=>`<details class="fm-d fps" data-fps="${k}"${S.rsub===k?' open':''}><summary>${dv(d)}<span><b>${n}</b><small>${v}</small></span></summary><div class="fm-dc">${h}</div></details>`;
+/** « Plus de détails » : surfaces et quantités, finitions, notes (maquette validée le 30/12). */
+function details(r,mes){const ext=r.type==='exterieur';
+ const fin=[...new Set(['sol','mur','pla'].map(w=>finTxt(w,r[w+'P']||r[w],'').split(',')[0]).filter(Boolean))];
+ const notes=fps('notes','crayon','Notes',esc(r.notes||r.floor||'Aucune'),`<div class="fg"><label class="full">Sol actuel, en quelques mots<input class="f" data-rf="floor" value="${esc(r.floor||'')}" placeholder="Parquet, carrelage, moquette…"></label>
+ <label class="full">Notes<textarea class="f" data-rf="notes" placeholder="Fissures, humidité, ce qu'il faut garder…">${esc(r.notes||'')}</textarea></label></div>`);
+ if(ext)return(mes?fps('surf','surf','Mesures du chantier',(r.meas||[]).length,mes):'')+notes;
+ return fps('surf','surf','Surfaces et quantités',m2(roomSurf(r).net),`<div class="gr">${surfBlock(r)}</div><div class="gr">${qtyBlock(r)}</div>${mes?`<div class="gr">${mes}</div>`:''}`)
+ +fps('fin','fin','Finitions',esc(fin.join(', ')||'À préciser'),finBlock(r))+notes}
 /** Portes et fenêtres de la pièce : à choisir sans souris (audit passe 4, Q24). */
 function roomOpenList(r){if(r.type==='exterieur')return'';const L=roomOpens(r),W=wallChoices(r);if(!L.length)return'';
  const mur=o=>{const s=wallOf(o,r);return s?(W.find(w=>w.dir===s.dir&&w.line===s.line&&w.a0===s.a0)?.n||'').split(' (')[0]:''};
@@ -160,13 +175,7 @@ export function vRoomPlan(r){const pv=planOf(r),de=tacheDOu(),ext=r.type==='exte
  ${revoir?`<section>${mes}</section>`:''}
  <section class="fpl"><div class="fpr">${dv('projet')}<label for="r-prevu">Prévu ici</label><select class="f" id="r-prevu" data-rplan${S.ro?' disabled':''}>${isSup(r)?`<option value="" selected disabled>${nom} (supposé)</option>`:''}${RPLAN.map(([k,t])=>`<option value="${k}"${pv===k&&!isSup(r)?' selected':''}>${t}</option>`).join('')}</select></div>
  ${roomOpenList(r)}
- ${fpd('details','note','Plus de détails','Surfaces, notes…',`${surfBlock(r)}
- ${qtyBlock(r)}
- ${revoir?'':mes}
- ${ext?'':finBlock(r)}
- ${ext?'':relevee(r)}
- <div class="fg"><label class="full">Sol actuel, en quelques mots<input class="f" data-rf="floor" value="${esc(r.floor||'')}" placeholder="Parquet, carrelage, moquette…"></label>
- <label class="full">Notes<textarea class="f" data-rf="notes" placeholder="Fissures, humidité, ce qu'il faut garder…">${esc(r.notes||'')}</textarea></label></div>`,'rmore')}</section></div>`;
+ ${fpd('details','note','Plus de détails','Surfaces, notes…',details(r,revoir?'':mes),'rmore')}</section></div>`;
 }
 /** Volet d'un mur : ce qui est prévu et l'avancement. Type, longueur et épaisseur sont dans le menu flottant. */
 function vWall(w){const p=w.k==='porteur',c=wallSide(w);

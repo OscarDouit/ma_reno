@@ -153,6 +153,9 @@ document.addEventListener('change', (e) => {
 });
 // partie « Travaux » de la fiche : une section ouverte à la fois, gardée quand le panneau se redessine
 document.addEventListener('toggle', (e) => {
+  // les trois lignes de « Plus de détails » suivent la même règle
+  const s = e.target.dataset?.fps;
+  if (s) { if (e.target.open) { S.rsub = s; for (const d of document.querySelectorAll('.fps[open]')) if (d !== e.target) d.open = false; } else if (S.rsub === s) S.rsub = ''; return; }
   const k = e.target.dataset?.fpd; if (!k) return;
   if (e.target.open) { S.rmore = k; for (const d of document.querySelectorAll('.fpd[open]')) if (d !== e.target) d.open = false; } else if (S.rmore === k) S.rmore = '';
 }, true);
