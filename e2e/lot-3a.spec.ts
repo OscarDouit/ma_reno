@@ -111,7 +111,7 @@ test('Q19 : travaux supposés, à confirmer avant le budget', async ({ page }) =
   await page.keyboard.press('Escape');
   await partie(page, 'travaux');
   await expect(page.locator('#r-prevu-sx')).toHaveText('Rénover (supposé)'); await expect(page.locator('#r-prevu')).toHaveValue('');
-  await page.locator('.rmore > summary').click();
+  await page.locator('.rmore > summary').click(); await page.locator('[data-fps=surf] > summary').click();
   await expect(page.locator('[data-goqty]')).toContainText('à confirmer');
   await page.click('[data-goqty]');
   await expect(page.locator('#qsup')).toContainText('1 pièce supposée à rénover');

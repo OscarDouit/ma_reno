@@ -27,7 +27,7 @@ test('T2 : une pièce garde la mesure tapée et sa surface quand on lui colle un
   await ouvre('Séjour'); await page.fill('[data-rf=w]', '430'); await page.keyboard.press('Enter');
   await expect(page.locator('[data-rf=w]')).toHaveValue('430');
   await ouvre('Cuisine'); await expect(page.locator('[data-rf=w]')).toHaveValue('300');
-  await partie(page, 'travaux'); await page.locator('.rmore > summary').click(); await page.fill('[data-rf=surfR]', '15,2'); await page.keyboard.press('Enter');
+  await partie(page, 'travaux'); await page.locator('.rmore > summary').click(); await page.locator('[data-fps=surf] > summary').click(); await page.fill('[data-rf=surfR]', '15,2'); await page.keyboard.press('Enter');
   await expect(page.locator('[data-surfr]')).toContainText('de plus');
   expect(errs).toEqual([]);
 });

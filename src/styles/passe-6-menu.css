@@ -83,6 +83,11 @@
 .fpi .rops{display:grid;gap:var(--l)}.fpi .rops .fm-li{display:grid;grid-template-columns:24px minmax(0,1fr);justify-content:stretch;padding:0 8px 0 4px;border:0;font-size:14.5px}.fpi .rops .fm-li:hover{background:var(--soft)}
 .fpi .rops .fm-li>span{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 10px}
 .fpi .fm-dc{gap:10px}.fpi .fm-dc .fg{margin:0;grid-template-columns:minmax(0,1fr)}.fpi .fp-est{justify-self:start;min-height:32px;font-size:14px}.fpi section>.fm-d>.fm-dc{padding-top:var(--l);padding-bottom:4px}.fpi .rmore{margin:0}.fpi .finb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}.finb>:is(.fint,.note){grid-column:1/-1}.fpi .finb .pills{display:grid;gap:4px;align-content:start;margin:0}.fpi .finb :is(.pl,.pk,.pill){width:100%;min-width:0;margin:0}.fpi .finb .pill{border-radius:10px;overflow:hidden;text-overflow:ellipsis}.fpi .fint{margin:4px 0 0}
+.fpi .rmore>.fm-dc{gap:var(--l)}.fps .gr{display:grid;gap:2px}.fps .gr+.gr{border-top:1px solid var(--trait);padding-top:8px}.fps .gr>*{margin-block:0}
+.fps .lg{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:26px;margin:0;font-size:14px;font-weight:500;color:var(--mute)}.fps .lg b{color:var(--ink);font-weight:650;font-variant-numeric:tabular-nums}
+.fps .rel{width:104px;flex:none}.fps .rel input{width:100%;box-sizing:border-box;min-height:34px}
+.fpi .fps .finb{margin:0;column-gap:8px}.fpi .fps .finb .pill{font-size:13px;padding:0 20px 0 10px;white-space:nowrap;background-position:right 7px center}.finh{font-size:13px;font-weight:500;color:var(--mute)}.fpi .fps .finb .pills>.pl:first-child>span:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.tippop p{white-space:pre-line}
 .fm-aide{display:flex;align-items:center;gap:6px;margin:2px 4px 0;font-size:13px;color:var(--mute)}
 .fmenu .banner{margin:0 0 var(--e);font-size:13.5px}.fmenu .banner .fm-li{margin-top:var(--l)}
 .fmenu .unitp{display:grid;gap:6px;margin:0 4px}.fmenu .unitp .rt button{flex:1}
