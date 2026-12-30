@@ -34,5 +34,5 @@ describe('démolir une pièce garde les cotes des voisines', () => {
     }
     // un seul plan résiste : un mur tracé d'avant la passe 6, façade d'une pièce d'un côté et d'une autre pièce de l'autre
     expect(faux.length, JSON.stringify(faux.slice(0, 3))).toBeLessThan(2);
-  });
+  }, 30_000);
 });

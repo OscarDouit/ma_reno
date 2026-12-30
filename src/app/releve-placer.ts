@@ -287,7 +287,7 @@ export function pastille() {
   let p = $('#ecp'); const L = S.mode === 'plan' && !S.phone && !S.ro && !S.roofEd && S.ready && ['select', 'draw', 'wall'].includes(S.tool) && !NET() && !V.wc ? ecartsDe(S.lvl) : [];
   if (!L.length) { p?.remove(); return }
   if (!p) { p = document.createElement('button'); p.id = 'ecp'; p.type = 'button'; p.title = 'Aller à l\'écart suivant'; p.onclick = () => { const Q = ecartsDe(S.lvl), c = ecartSur(S.v), i = c ? Q.findIndex(q => cleDe(q) === cleDe(c)) : -1; if (Q.length) allerA(Q[(i + 1) % Q.length]) }; $('#stage').append(p) }
-  const t = `${L.length} écart${L.length > 1 ? 's' : ''} à placer`; if (p.textContent !== t) p.textContent = t;
+  const t = `${L.length} écart${L.length > 1 ? 's' : ''} à placer`; if (p.firstChild?.textContent !== t) p.innerHTML = `<b>${t}</b> <small>Rien d'urgent : à régler quand le plan est fini</small>`;
 }
 export function brancher(E) {
   const ligne = e => e.target.closest?.('[data-ecr]');

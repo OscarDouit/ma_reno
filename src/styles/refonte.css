@@ -206,3 +206,5 @@ body:not(.phone,.bas) .lvls>.dell{flex:none;min-height:36px;padding:0 8px;font-s
 /* maison vide : une seule question à l'écran, comme dans la maquette (un message important garde le volet) */
 @media(min-width:861px){body:not(.bas) .app:not(.dos):has(#empty:not([hidden]) .how):not(:has(#sc .banner)){&>main{grid-template-columns:minmax(0,1fr)}& .sheet{display:none}}}
 @media(max-width:460px){.tmc{columns:1}}
+/* « Écarts à placer » : un mot rassurant dessous (choix d'Oscar) */
+#ecp{display:grid;justify-items:center;gap:2px;height:auto;padding-block:8px}#ecp b{font-weight:inherit}#ecp small{font-size:12.5px;font-weight:500;line-height:1.3}
