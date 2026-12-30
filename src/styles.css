@@ -683,10 +683,6 @@ details.lset{margin-top:18px}
 .rqn{display:flex;flex-direction:column;gap:6px;margin:14px 0 12px;font-weight:700;font-size:13px}
 .rqb{display:grid;grid-template-columns:2fr 1fr;gap:8px}.rqb .b{margin:0}
 .rplh{margin:18px 0 8px}
-.rplan{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.rplan button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px;border:1.5px solid var(--field);border-radius:12px;background:var(--paper);font:inherit;color:var(--ink);cursor:pointer;min-height:56px}
-.rplan button small{color:var(--mute);font-size:12.5px}.rplan button[aria-pressed=true]{border:2px solid var(--ink);background:var(--soft)}
-.rplan button:last-child{grid-column:span 2}
 .rmore{margin-top:16px}
 .rqmore[hidden]{display:none}
 /* barre d'outils libellée et menus (constat 8) */

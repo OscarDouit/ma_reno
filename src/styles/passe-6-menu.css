@@ -78,7 +78,8 @@
 .fpi .tk{border:0;padding:0}.fpi .tkb{min-height:44px;padding:4px}.fpi .tkb b{font-size:14.5px;line-height:18px;font-weight:650}.fpi .tkb small{font-size:13px;line-height:17px}.fpi .late{color:var(--bad);font-weight:650}
 .fpi .st{justify-content:center;min-width:100px;min-height:36px;padding:0 10px;border-width:1.5px;font-size:13.5px;font-weight:650}.fpi .st:not(.doing,.done){border-color:var(--field)}
 .fpi .ptrav .add{margin:0}.fpi .ptrav .add>summary{min-height:38px;padding:0 4px;font-size:14.5px;font-weight:650}.fpi .ptrav>.fm-li{font-weight:600;grid-template-columns:32px minmax(0,1fr)}.fpi .fpl{gap:var(--l)}.fpi .rops .fm-lo{width:24px}
-.fpi .rplan{display:flex;flex-wrap:wrap;gap:8px}.fpi .rplan button[aria-pressed=true]{border:1.5px solid var(--acc);box-shadow:inset 0 0 0 .5px var(--acc)}.fpi .rplan button{display:block;min-height:38px;padding:0 13px;border-radius:10px;font-size:14.5px;font-weight:600}
+.fpi .fpr{display:grid;grid-template-columns:32px auto minmax(0,1fr);align-items:center;column-gap:12px;padding-left:4px;font-size:14.5px;font-weight:600}
+.fpi .fpr .fm-lo{height:38px}.fpi .fpr button.sx.f{justify-self:end;width:auto;min-width:150px;max-width:100%;min-height:38px;padding-top:4px;padding-bottom:4px;font-size:14.5px;font-weight:600}
 .fpi .rops{display:grid;gap:var(--l)}.fpi .rops .fm-li{display:grid;grid-template-columns:24px minmax(0,1fr);justify-content:stretch;padding:0 8px 0 4px;border:0;font-size:14.5px}.fpi .rops .fm-li:hover{background:var(--soft)}
 .fpi .rops .fm-li>span{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 10px}
 .fpi .fm-dc{gap:10px}.fpi .fm-dc .fg{margin:0;grid-template-columns:minmax(0,1fr)}.fpi .fp-est{justify-self:start;min-height:32px;font-size:14px}.fpi section>.fm-d>.fm-dc{padding-top:var(--l);padding-bottom:4px}.fpi .rmore{margin:0}.fpi .finb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}.finb>:is(.fint,.note){grid-column:1/-1}.fpi .finb .pills{display:grid;gap:4px;align-content:start;margin:0}.fpi .finb :is(.pl,.pk,.pill){width:100%;min-width:0;margin:0}.fpi .finb .pill{border-radius:10px;overflow:hidden;text-overflow:ellipsis}.fpi .fint{margin:4px 0 0}
@@ -122,7 +123,7 @@ body.bas :is(.fmenu,.fpi){--h:44px}
 body.bas .fmenu input.f,body.bas .fmenu button.sx.f{min-height:44px}body.bas .fmenu .fm-cq input.f{height:44px!important;min-height:44px}
 /* la poignée du panneau reste collée en haut : un réglage amené sous les yeux s'arrête dessous */
 @media(max-width:860px){.fmenu :is(button,input,summary){scroll-margin:56px 0 8px}}body.bas .fmenu :is(button,input,summary){scroll-margin:56px 0 8px}
-@media(pointer:coarse){:is(.fmenu,.fpi){--h:44px}.fpi :is(.st,.rplan button,.fp-est){min-height:44px!important}.fmenu input.f,.fmenu button.sx.f{min-height:44px}.fmenu .fm-cq input.f{height:44px!important;min-height:44px}.fm-b{width:44px;height:44px}.fm-ct button{height:44px}}
+@media(pointer:coarse){:is(.fmenu,.fpi){--h:44px}.fpi :is(.st,.fpr button.sx.f,.fp-est){min-height:44px!important}.fmenu input.f,.fmenu button.sx.f{min-height:44px}.fmenu .fm-cq input.f{height:44px!important;min-height:44px}.fm-b{width:44px;height:44px}.fm-ct button{height:44px}}
 @media(min-width:520px) and (max-width:860px){.fmenu :is(.fm-s:not(:has(.fm-g,.fm-f,.fm-d,.bmb,.unitp,.fm-ct)),.fm-g:not(:has(.fm-f,.fm-p,.fm-d)),.fm-dc:not(:has(.fm-f,.fm-g,.fm-p,.fm-d))){grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}.fmenu :is(.fm-gt,.note,.fm-aide){grid-column:1/-1}}
 @media(forced-colors:active){.fmenu{border:1px solid CanvasText}.fm-li[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-2px}}
 

@@ -150,7 +150,7 @@ const fpd=(k,d,n,v,h,cl='')=>`<details class="fm-d fpd ${cl}" data-fpd="${k}"${S
 function roomOpenList(r){if(r.type==='exterieur')return'';const L=roomOpens(r),W=wallChoices(r);if(!L.length)return'';
  const mur=o=>{const s=wallOf(o,r);return s?(W.find(w=>w.dir===s.dir&&w.line===s.line&&w.a0===s.a0)?.n||'').split(' (')[0]:''};
  return fpd('ouv','porte','Portes et fenêtres',L.length,`<div class="rops">${L.map(o=>{const K=OK[o.kind]||OK.porte;return`<button class="fm-li" data-chk="open:${esc(o.id)}">${dv(K.t==='win'?'fen':'porte')}<span>${esc(K.n)} <small>${[mur(o),mm(+o.w||.8)].filter(Boolean).join(', ')}</small></span></button>`}).join('')}</div>`)}
-/** Partie « Travaux » de la fiche d'une pièce : ses tâches, puis une ligne chacun pour ce qu'on y prévoit, ses ouvertures et les détails.
+/** Partie « Travaux » de la fiche d'une pièce : ses tâches, ce qu'on y prévoit (liste), puis une ligne repliée pour ses ouvertures et une pour les détails.
     La 3D et la visite n'y sont pas : elles sont en haut du plan. */
 export function vRoomPlan(r){const pv=planOf(r),de=tacheDOu(),ext=r.type==='exterieur',nom=RPLAN.find(x=>x[0]===pv)[1],M=r.meas||[];
  const mes=M.length?`<h3>Mesures relevées sur le chantier</h3><ul class="mhist">${M.map(m=>`<li>${m.k==='w'?'Largeur':'Profondeur'} : ${(+m.plan).toFixed(2).replace('.',',')} → <b>${(+m.v).toFixed(2).replace('.',',')} m</b> <em>· ${m.st==='ok'?'appliquée':m.st==='ign'?'ignorée':'à revoir'} · ${new Date(m.at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}${m.by?' · '+esc(m.by):''}</em></li>`).join('')}</ul>`:'',revoir=M.some(m=>!['ok','ign'].includes(m.st));
@@ -158,8 +158,7 @@ export function vRoomPlan(r){const pv=planOf(r),de=tacheDOu(),ext=r.type==='exte
  <h2>${esc(r.n)}</h2>
  <div class="fpi">${travauxPiece(r)}
  ${revoir?`<section>${mes}</section>`:''}
- <section class="fpl">${fpd('prevu','projet','Prévu ici',nom+(isSup(r)?' (supposé)':''),`<div class="rplan" role="group" aria-label="Ce que vous prévoyez ici">${RPLAN.map(([k,t,d])=>`<button data-rplan="${k}" title="${d}" aria-pressed="${pv===k&&!isSup(r)}"${S.ro?' disabled':''}>${t}${pv===k&&isSup(r)?' <em class="supt">supposé</em>':''}</button>`).join('')}</div>
- ${isSup(r)?`<p class="note supn">Pas encore de réponse. En attendant, l'estimation suppose « ${nom} » : touchez votre choix, ou celui-ci pour le confirmer.</p>`:''}`)}
+ <section class="fpl"><div class="fpr">${dv('projet')}<label for="r-prevu">Prévu ici</label><select class="f" id="r-prevu" data-rplan${S.ro?' disabled':''}>${isSup(r)?`<option value="" selected disabled>${nom} (supposé)</option>`:''}${RPLAN.map(([k,t])=>`<option value="${k}"${pv===k&&!isSup(r)?' selected':''}>${t}</option>`).join('')}</select></div>
  ${roomOpenList(r)}
  ${fpd('details','note','Plus de détails','Surfaces, notes…',`${surfBlock(r)}
  ${qtyBlock(r)}

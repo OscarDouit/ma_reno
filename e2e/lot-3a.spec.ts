@@ -109,8 +109,8 @@ test('Q19 : travaux supposés, à confirmer avant le budget', async ({ page }) =
   await neuve(page);
   await parCotes(page, '400', '350');
   await page.keyboard.press('Escape');
-  await partie(page, 'travaux'); await expect(page.locator('[data-fpd=prevu] summary')).toContainText('supposé'); await page.click('[data-fpd=prevu] summary'); await expect(page.locator('.rplan [aria-pressed=true]')).toHaveCount(0);
-  await expect(page.locator('[data-rplan=renover]')).toContainText('supposé');
+  await partie(page, 'travaux');
+  await expect(page.locator('#r-prevu-sx')).toHaveText('Rénover (supposé)'); await expect(page.locator('#r-prevu')).toHaveValue('');
   await page.locator('.rmore > summary').click();
   await expect(page.locator('[data-goqty]')).toContainText('à confirmer');
   await page.click('[data-goqty]');
@@ -128,7 +128,7 @@ test('Q19 : travaux supposés, à confirmer avant le budget', async ({ page }) =
   // la réponse est cochée dans la fiche
   await vers(page, 'plan');
   await choisir(page, 'Pièce 1');
-  await partie(page, 'travaux'); await expect(page.locator('[data-rplan=renover]')).toHaveAttribute('aria-pressed', 'true');
+  await partie(page, 'travaux'); await expect(page.locator('#r-prevu')).toHaveValue('renover');
   expect(errs).toEqual([]);
 });
 

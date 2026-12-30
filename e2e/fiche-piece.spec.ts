@@ -30,3 +30,16 @@ test('les lignes d\'une section sont décalées sous son logo, à chaque niveau'
   expect(await page.evaluate(contraste)).toEqual([]);
   await partie(page, 'travaux'); await expect(page.locator('.fpd[open]')).toHaveCount(0); await page.click('[data-fpd=ouv] > summary'); await page.locator('.rmore > summary').click(); await page.waitForTimeout(200); await expect(page.locator('.fpd[open]')).toHaveCount(1); expect(await page.evaluate(contraste)).toEqual([]);
 });
+
+test('« Prévu ici » se choisit dans une liste, et choisir la valeur supposée la confirme', async ({ page }) => {
+  const errs = erreurs(page); await sejour(page);
+  await page.evaluate(() => { const a = (window as any).__app; a.state.C.rooms['r-sejour'].sup = 1; a.state.C.rooms['r-sejour'].cond = 'renover'; a.state.C.rooms['r-sejour'].ph = 'garde'; });
+  await vers(page, 'plan'); await piece(page, 'r-sejour'); await partie(page, 'travaux');
+  const liste = page.locator('#r-prevu-sx');
+  await expect(liste).toHaveText('Rénover (supposé)'); await expect(liste).toHaveAccessibleName('Prévu ici, Rénover (supposé)');
+  await liste.click(); await page.getByRole('option', { name: 'Rénover', exact: true }).click();
+  await expect(liste).toHaveText('Rénover'); await expect(page.locator('#r-prevu option')).toHaveCount(5);
+  await liste.click(); await page.getByRole('option', { name: 'Rafraîchir' }).click();
+  await expect(page.locator('#r-prevu')).toHaveValue('rafraichir');
+  expect(await page.evaluate(contraste)).toEqual([]); expect(errs).toEqual([]);
+});
