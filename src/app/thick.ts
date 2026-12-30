@@ -220,8 +220,8 @@ function build(rs, ws, T, hid = [], sh = [], hidR = [], coupes = [], tenu = null
   const fac = [];
   for (const s of fac0) {
     if (prv.has(s) && prv.get(s) !== s) { let p = prv.get(s), g = 0; while (prv.has(p) && p !== s && g++ < 999) p = prv.get(p); if (p !== s) continue }
-    const m = { ...s }; let n = nxt.get(K(m.b)), g = 0;
-    while (joinable(m, n) && n !== s && g++ < 999) { m.b = n.b; n = nxt.get(K(m.b)) }
+    const m = { ...s, bouts: [s] }; let n = nxt.get(K(m.b)), g = 0;
+    while (joinable(m, n) && n !== s && g++ < 999) { m.b = n.b; m.bouts.push(n); n = nxt.get(K(m.b)) }
     fac.push(m);
   }
   const from = new Map(); for (const s of fac) from.set(K(s.a), s);
@@ -241,7 +241,7 @@ const coin = (v, nb, start) => {
   for (let i = fac.length; i--;) if (fac[i].nul) fac.splice(i, 1);
   // murs intérieurs (une seule fois par côté commun), hors murs tracés qui se dessinent eux-mêmes
   const inner = [], seen = new Set();
-  for (const s of all) if (!s.out && !s.w && !s.gap) { const k = [K(s.a), K(s.b)].sort().join('|'); if (seen.has(k)) continue; seen.add(k); const t = T0(s), c = s.d - t / 2; inner.push({ a: s.a, b: s.b, t, u: s.u, rid: s.rid, s, ...(s.fe ? { fe: 1 } : {}), ...(Math.abs(c) > 1e-4 ? { sh: [s.n[0] * c, s.n[1] * c] } : {}) }) }
+  for (const s of all) if (!s.out && !s.w && !s.gap) { const k = [K(s.a), K(s.b)].sort().join('|'); if (seen.has(k)) continue; seen.add(k); const t = T0(s), c = s.d - t / 2; inner.push({ a: s.a, b: s.b, t, u: s.u, rid: s.rid, rv: s.v?.rid, s, ...(s.fe ? { fe: 1 } : {}), ...(Math.abs(c) > 1e-4 ? { sh: [s.n[0] * c, s.n[1] * c] } : {}) }) }
   // murs tracés posés sur une façade : ils font partie de la bande de façade
   const onFac = new Set(fac.filter(s => s.w).map(s => s.w.id));
   // contour net de chaque pièce : chaque côté recule vers l'intérieur de la demi-épaisseur qui lui revient
@@ -364,17 +364,35 @@ export function opBand(o) {
   return c;
 }
 /** Bandes et murs intérieurs au plan de l'app. `hp` : motif des porteurs (hachures), u : taille d'un pixel. */
-export function bodySvg(lid, u, rs, ws, col = '#16171b', fill = 'url(#hpw)', lw, sh) {
-  const m = wallModel(lid, rs, ws, sh || shellOf(lid)), w0 = lw ?? 1.2 * u;
+export function bodySvg(lid, u, rs, ws, noir = '#16171b', plein = 'url(#hpw)', lw, sh, bleu = null) {
+  const m = wallModel(lid, rs, ws, sh || shellOf(lid)), w0 = lw ?? 1.2 * u, neuf = murNeuf(rs), T = [[], []];
+  // les murs d'une pièce à créer d'abord, en bleu : ceux de la maison d'aujourd'hui restent noirs par-dessus
+  for (const s of [...m.inner, ...m.fac.flatMap(f => bleu ? parNature(f, neuf) : [f])]) T[bleu && neuf(s) ? 0 : 1].push(s);
+  return traits(T[0], bleu?.col, bleu?.fill, w0, u) + traits(T[1], noir, plein, w0, u);
+}
+const murNeuf = rs => { const P = id => id != null && (rs?.find(r => r.id === id) || C.rooms[id])?.ph === 'neuf'; return s => s.q ? s.w ? wPh(s.w) === 'neuf' : P(s.rid) : P(s.rid) && P(s.rv) };
+/** Une façade d'un seul tenant peut longer une pièce d'aujourd'hui puis une pièce à créer : elle se coupe à leur jonction, pour le dessin seulement. */
+function parNature(f, neuf) {
+  if (f.w || !f.bouts || f.bouts.every(b => neuf({ q: 1, rid: b.rid }) === neuf(f))) return [f];
+  const O = [], [A, B, B1, A1] = f.q, pose = p => { const d = sub(p, f.a), k = d[0] * f.u[0] + d[1] * f.u[1]; return [f.o0, f.o1].map(o => [f.a[0] + f.u[0] * k + f.m[0] * o, f.a[1] + f.u[1] * k + f.m[1] * o]) };
+  for (const b of f.bouts) { const n = neuf({ q: 1, rid: b.rid }), v = O[O.length - 1]; if (v && v.n === n) v.b = b.b; else O.push({ n, rid: b.rid, a: b.a, b: b.b }) }
+  O.forEach((x, i) => { const g = i ? pose(x.a) : [A, A1], h = i < O.length - 1 ? pose(x.b) : [B, B1]; x.q = [g[0], h[0], h[1], g[1]] });
+  return O;
+}
+/** Façades à dessiner, avec leur nature : en bleu après travaux pour une pièce ou un mur à créer. */
+export const facBleues = L => { const neuf = murNeuf(); return L.flatMap(f => parNature(f, neuf)).map(f => ({ f, neuf: neuf(f) })) };
+function traits(L, col, fill, w0, u) {
+  if (!L.length) return '';
+  const inner = L.filter(s => !s.q), fac = L.filter(s => s.q);
   let o = '';
   // façade gardée entre la maison et une pièce ajoutée : elle se dessine toujours en façade
-  const G = m.inner.filter(s => s.fe && s.qs), pl = q => polyArea(q) > 1e-5;
+  const G = inner.filter(s => s.fe && s.qs), pl = q => polyArea(q) > 1e-5;
   for (const s of G) o += s.qs.filter(pl).map(q => `<path d="M${q.map(p => p.join(' ')).join('L')}Z" fill="${fill}"/>`).join('');
-  for (const s of m.inner) if (!G.includes(s)) o += s.qs ? `<path d="${s.qs.map(q => `M${q.map(p => p.join(' ')).join('L')}Z`).join('')}" fill="${col}" stroke="${col}" stroke-width="${Math.max(2 * u - s.t, .3 * u)}"/>` : `<line x1="${s.a[0]}" y1="${s.a[1]}" x2="${s.b[0]}" y2="${s.b[1]}" stroke="${col}" stroke-width="${Math.max(s.t, 2 * u)}" stroke-linecap="square"/>`;
-  for (const s of m.fac) o += `<path d="M${s.q.map(p => p.join(' ')).join('L')}Z" fill="${s.w && s.w.k !== 'porteur' ? col : fill}"/>`;
+  for (const s of inner) if (!G.includes(s)) o += s.qs ? `<path d="${s.qs.map(q => `M${q.map(p => p.join(' ')).join('L')}Z`).join('')}" fill="${col}" stroke="${col}" stroke-width="${Math.max(2 * u - s.t, .3 * u)}"/>` : `<line x1="${s.a[0]}" y1="${s.a[1]}" x2="${s.b[0]}" y2="${s.b[1]}" stroke="${col}" stroke-width="${Math.max(s.t, 2 * u)}" stroke-linecap="square"/>`;
+  for (const s of fac) o += `<path d="M${s.q.map(p => p.join(' ')).join('L')}Z" fill="${s.w && s.w.k !== 'porteur' ? col : fill}"/>`;
   // traits de contour : faces intérieure et extérieure des façades
   let d = '';
-  for (const s of m.fac) d += `M${s.q[0].join(' ')}L${s.q[1].join(' ')}M${s.q[3].join(' ')}L${s.q[2].join(' ')}`;
+  for (const s of fac) d += `M${s.q[0].join(' ')}L${s.q[1].join(' ')}M${s.q[3].join(' ')}L${s.q[2].join(' ')}`;
   for (const s of G) for (const q of s.qs.filter(pl)) d += `M${q[0].join(' ')}L${q[1].join(' ')}M${q[3].join(' ')}L${q[2].join(' ')}`;
   if (d) o += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w0}" stroke-linecap="square"/>`;
   return o;
