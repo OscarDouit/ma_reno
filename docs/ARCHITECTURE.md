@@ -83,6 +83,7 @@ public/               icônes de l'application
 | Calques de réseau | Pas de volet au repos : `reseauDock()` (`tools`) montre « Choisir », trois poses courantes et « Autres » (le reste, et la vue `{k:'reseau'}` des circuits ou débits, qui remplit la fiche de droite ; ce qu'on y ouvre y revient par `V.res`). Même fiche pour la toiture (la vignette 3D ou plan est en bas à droite de la scène, à côté de la fiche) et la 3D, où « Voir le chantier avancer » ouvre la frise (`film()`, `S.film`). |
 | `bienvenue` | Page « Comment ça marche », à l'arrivée puis par le « ? » (chargée au premier besoin) |
 | `phone`, `tel`, `tel-fiches`, `tel-maison` | Téléphone : `phone` au démarrage (onglets du bas, choix de l'écran), le reste chargé à part. `tel` : écrans Travaux et Budget, bouton +, fiches qui montent du bas ; `tel-fiches` : artisans, autorisations, pièce, formulaires ; `tel-maison` : barre Plan / 3D et niveaux |
+| `brouillon-tache` | Tâche commencée puis laissée, gardée dans l'onglet du navigateur (`sessionStorage`) : lue par `travaux-lib` sur ordinateur et `tel-fiches` au téléphone. |
 | `retour` | Geste retour du téléphone : une entrée d'historique par vue, × ferme toutes les fiches ouvertes |
 | `recherche`, `recherche-moteur` | Recherche (Ctrl+K, loupe) : `recherche-moteur` classe les pièces, tâches, artisans, dépenses, écrans et actions, `recherche` affiche la fenêtre et exécute l'action choisie |
 | `plafond` | Hauteur sous plafond et toiture pour les quantités et la 3D, sans charger les façades (`elev`) au démarrage |
