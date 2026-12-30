@@ -33,7 +33,7 @@ import { measPrevSvg } from './measfx';
 import { newCond } from './suppose';
 import { followMap, followOpens, followTxt, putWalls } from './follow';
 import { askOverlap, overlapSvg, overlaps, slideOut } from './overlap';
-import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideKey, sideSvg, sideDragMove, sideDragEnd, wallSide, gripStart } from './walls';
+import { bleu, wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideKey, sideSvg, sideDragMove, sideDragEnd, wallSide, gripStart } from './walls';
 import { epaisSvg, etiquettesVisibles } from './releve';
 
 V.drag=null,V.vbP=[-2,-2,16,12];export const Z={k:1,cx:0,cy:0,free:false},PTR=new Map();V.pinch=null,V.space=false,V.overPlan=false;export const ZMIN=.25,ZMAX=40;
@@ -200,7 +200,7 @@ export function drawPlan(){
   o+='</g>';
  }
  // murs dans leur épaisseur réelle : façades vers l'extérieur, murs intérieurs centrés
- {o+=`<g pointer-events="none"${NET()?' opacity=".55"':''}>${bodySvg(cur.id,u,rs,wsD,undefined,undefined,undefined,V.drag&&V.drag.sh)}${NET()?wallsSvg(cur.id,u,true):''}</g>`}
+ {o+=`<g pointer-events="none"${NET()?' opacity=".55"':''}>${bodySvg(cur.id,u,rs,wsD,undefined,undefined,undefined,V.drag&&V.drag.sh,NET()?null:bleu())}${NET()?wallsSvg(cur.id,u,true):''}</g>`}
  o+=overlaySvg(u);
  const T0=Math.max(.1,5*u),EL=NET();if(!EL)o+=wallsSvg(cur.id,u,false);if(!EL)o+=sideSvg(cur.id,u);o+=itemsSvg(cur.id,u,EL,'base');if(!EL)o+=ghost('stair',u);
  if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:V.drag&&V.drag.os&&V.drag.os[q.id]||q,wu=wallUnder(oo);const ob=opBand(oo);const md=oo.id!==S.selO?'':V.drag&&V.drag.mode==='omove'&&V.drag.moved&&omoveNo(V.drag)?'no':'on';o+=ob?opSvg(ob.o,u,ob.T,md):opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,md)}if(EL)o+='</g>';

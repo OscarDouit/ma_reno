@@ -57,3 +57,12 @@ test('recherche : « hauteur » trouve la hauteur sous plafond', async ({ page }
   await exemple(page); await vers(page, 'plan'); await page.keyboard.press('Control+k'); await page.keyboard.type('hauteur');
   await expect(page.locator('[role=option]', { hasText: 'Hauteur sous plafond' }).first()).toBeVisible();
 });
+
+test('après travaux, les murs d\'une pièce à créer sont bleus ; ceux de la maison d\'aujourd\'hui restent noirs', async ({ page }) => {
+  const errs = erreurs(page); await exemple(page); await vers(page, 'plan'); await expect(page.locator('#deux')).toBeVisible();
+  const bleus = () => page.locator('#plan path[fill="url(#hpn)"]').count(), noirs = () => page.locator('#plan path[fill="url(#hpw)"]').count();
+  expect(await bleus()).toBe(0); await page.click('#deux [data-phase=projet]');
+  await expect.poll(bleus).toBeGreaterThanOrEqual(3); expect(await noirs()).toBeGreaterThanOrEqual(3);
+  await page.click('#deux [data-phase=existant]'); await expect.poll(bleus).toBe(0);
+  expect(errs).toEqual([]);
+});

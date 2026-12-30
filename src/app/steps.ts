@@ -36,20 +36,42 @@ export function stepsBlock(force = false) {
 }
 export function hideSteps() { const o = flags(); o.hide = 1; localStorage.setItem(key(), JSON.stringify(o)); }
 
-// ------------------------------------------------------------------ la prochaine étape, sur tous les écrans (audit passe 5, NO9)
-/** Une ligne en haut du panneau, là où le guide complet n'est pas affiché. Elle s'arrête à la première tâche notée. */
-function ligneGuide() {
-  if (S.ro || S.phone || mode?.kind === 'sample' || !levels().length || Object.keys(C.tasks).length || flags().hide) return '';
-  const L = steps(), n = L.filter((x) => x.ok).length, x = L.find((y) => !y.ok);
-  if (!x) return '';
-  const debout = S.mode === '3d' && x.a === 'data-first' && (S.v.k === 'home' || S.v.k === 'room');
-  return `<div class="gpas" role="group" aria-label="Vos premiers pas"><button class="gpn" ${x.a.replace('data-picktool', 'data-gpas')}>${debout ? '<span><b>Votre maison est debout.</b> Que voulez-vous faire en premier ?</span>' : ''}<small>${n} sur ${L.length} ·</small> <b>${x.t}</b> <span aria-hidden="true" style="display:inline">→</span></button><button class="gpx" data-stepshide aria-label="Masquer les premiers pas" title="Masquer">×</button></div>`;
+// ------------------------------------------------------------------ la prochaine étape, en bandeau en haut du plan (maquette de la refonte)
+const BANDE = [
+  ['Tracez une première pièce', 'Glissez en diagonale sur la grille.'],
+  ['Tracez la pièce voisine', 'Elle se colle toute seule au mur.'],
+  ['Posez une porte', 'Prenez « Porte », puis touchez un mur.'],
+  ['Dessinez ce qui va changer', "Votre maison d'aujourd'hui ne bouge pas.", 'Passer à « Après travaux »'],
+  ['Dessinez vos travaux, puis notez-les', 'Une pièce à créer, un mur à démolir…', 'Ajouter une tâche'],
+];
+/** La première étape à faire, jusqu'à la première tâche notée ; jamais dans l'exemple, en lecture seule ou une fois fermée. */
+function etape() {
+  if (S.ro || S.phone || mode?.kind === 'sample' || !levels().length || Object.keys(C.tasks).length || S.v.k === 'first' || flags().hide) return '';
+  const L = steps(), i = L.findIndex((y) => !y.ok); if (i < 0) return '';
+  const [t, d, bouton] = i === 1 && Object.values(C.rooms).length > 1 && anyOverlap() ? ['Séparez les deux pièces', "Elles se chevauchent : touchez-en une pour la corriger."] : BANDE[i], a = L[i].a.replace('data-picktool', 'data-gpas'), mots = `<b>${t}</b><small>${d}</small>`;
+  return { i, h: `<div class="gpas" role="group" aria-label="Vos premiers pas"><i class="gpi">${i + 1}</i>${bouton ? `<span class="gpn">${mots}</span><button type="button" class="gpb" ${a}>${bouton}</button>` : `<button type="button" class="gpn" ${a}>${mots}</button>`}<span class="gps">sur ${L.length}</span><button type="button" class="gpx" data-stepshide aria-label="Fermer le guide" title="Fermer le guide"><svg width="13" height="13" viewBox="0 0 14 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2 2 12"/></svg></button></div>` };
 }
-/** Ajoute la ligne au panneau qui vient d'être dessiné, sous le bandeau d'accès s'il y en a un. */
+const auPlan = () => { const a = document.getElementById('app').classList; return ['plan', '3d'].includes(S.mode) && !a.contains('dos') && !a.contains('wide') };
+const enBande = () => innerWidth > 860 && !document.body.classList.contains('bas');
+/** Le bandeau, à côté des boutons du haut, ou juste en dessous quand la place manque. */
+export function bandeau() {
+  const st = document.getElementById('stage'); if (!st) return;
+  let g = st.querySelector(':scope>.gpas');
+  const e = auPlan() && enBande() && !S.roofEd && !S.walk && !S.film && document.getElementById('empty').hidden && etape();
+  if (!e) { g?.remove(); st.classList.remove('gdeux'); return }
+  if (g?.clef !== e.h) { const foc = g?.contains(document.activeElement); const n = document.createElement('div'); n.innerHTML = e.h; const f = n.firstChild; f.clef = e.h; g ? g.replaceWith(f) : document.getElementById('hint').before(f); g = f; if (foc) g.querySelector('button')?.focus({ preventScroll: true }) }
+  const R = (x) => x.getBoundingClientRect(), z = R(st), sh = document.getElementById('sheet'), haut = [...st.querySelectorAll('.tz-top>*')].filter((x) => R(x).width);
+  const d = (getComputedStyle(sh).visibility !== 'hidden' && R(sh).width ? R(sh).left : innerWidth) - z.left - 12, x0 = Math.max(0, ...haut.map((x) => R(x).right - z.left)) + 12;
+  g.style.cssText = 'left:0;top:0;width:max-content'; const w = R(g).width, bas = x0 + w > d, x = bas ? (innerWidth < 1180 ? 164 : 200) : x0;
+  g.style.cssText = `top:${bas ? 76 : 12}px;left:${Math.round(x + Math.max(0, d - x - w) / 2)}px;max-width:${Math.round(d - x)}px`;
+  st.classList.toggle('gdeux', bas);
+}
+addEventListener('resize', () => bandeau());
+/** Dans « Travaux », la dernière étape reste rappelée en haut de la page ; dans une fenêtre basse ou étroite, le guide passe dans le panneau. */
 export function guider(sc) {
-  if (S.v.k === 'first' || sc.querySelector('.fsteps')) return;
-  const h = ligneGuide(); if (!h) return;
-  const b = sc.querySelector(':scope>.banner'); b ? b.insertAdjacentHTML('afterend', h) : sc.insertAdjacentHTML('afterbegin', h);
+  bandeau(); if (auPlan() ? enBande() : S.v.k === 'home' || S.v.k === 'budget') return;
+  const e = etape(); if (!e || sc.querySelector('.fsteps') || !auPlan() && e.i !== 4) return;
+  const b = sc.querySelector(':scope>.banner'); b ? b.insertAdjacentHTML('afterend', e.h) : sc.insertAdjacentHTML('afterbegin', e.h);
 }
 document.addEventListener('click', async (e) => {
   const b = e.target.closest?.('[data-gpas]'); if (!b) return;

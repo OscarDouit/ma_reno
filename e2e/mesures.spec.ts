@@ -251,7 +251,7 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
     if (!expert) {
       await a.vers('plan');
       // l'étape 5 de « Vos premiers pas » ; à défaut, le bouton du planning
-      const pas = page.locator('#sc [data-first]').first();
+      const pas = page.locator('[data-first]:visible').first();
       if (await pas.isVisible()) {
         await a.cliquer(pas); a.decider(); await a.cliquer('[data-flot=elec]');
         await a.date('[data-firstf] [name=d]', TACHES[0][2]); await a.champ('[data-firstf] [name=w]', TACHES[0][3]); await a.champ('[data-firstf] [name=b]', TACHES[0][4]);

@@ -124,27 +124,32 @@ test('NO6 : première session, recharger garde la maison et « Précédent » ra
   await expect(page.locator('.hcard[data-id=local]')).toBeVisible();
 });
 
-test('NO9 : la prochaine étape reste affichée sur tous les écrans, jusqu\'à la première tâche', async ({ page }) => {
-  await commencer(page); await page.click('[data-start]');
-  const l = page.locator('#sc .gpas'); await expect(l).toHaveCount(0); // le guide complet est là
-  await piece(page, '500', '400'); await expect(l).toContainText('1 sur 5'); await expect(l).toContainText('Ajouter les pièces voisines');
-  await piece(page, '300', '400'); await expect(l).toContainText('Poser portes et fenêtres');
-  // depuis un autre écran, l'étape ramène à l'outil, même si un calque est resté ouvert
-  await menu(page, '#tools [data-layer=elec]'); await onglet(page, 'budget'); await expect(l).toBeVisible(); await l.locator('.gpn').click();
+/* Refonte : le guide est un bandeau en haut du plan (et de la 3D). Dans « Travaux », il ne reste que pour la dernière étape. */
+test('NO9 : le guide de départ, en bandeau en haut du plan, jusqu\'à la première tâche', async ({ page }) => {
+  await commencer(page); const l = page.locator('#stage > .gpas'); await expect(l).toHaveCount(0); await page.click('[data-start]');
+  await expect(l).toContainText('Tracez une première pièce'); await expect(l.locator('.gpi')).toHaveText('1'); await expect(l).toContainText('sur 5');
+  await piece(page, '500', '400'); await expect(l).toContainText('Tracez la pièce voisine'); await expect(page.locator('#sc .gpas')).toHaveCount(0);
+  // il ne recouvre ni les boutons du haut, ni la fiche
+  const R = async (q: string) => (await page.locator(q).first().boundingBox())!, g = await R('#stage > .gpas'), f = await R('#sheet'), h = await R('#tools .tz-top > :last-child');
+  expect(g.x + g.width).toBeLessThanOrEqual(f.x); expect(g.x >= h.x + h.width || g.y >= h.y + h.height).toBe(true);
+  await piece(page, '300', '400'); await expect(l).toContainText('Posez une porte');
+  // le bandeau mène à l'outil, même si un calque est resté ouvert
+  await menu(page, '#tools [data-layer=elec]'); await l.locator('.gpn').click();
   await expect(page.locator('#tools [data-tool=door]')).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('Escape');
+  await onglet(page, 'budget'); await expect(page.locator('.gpas')).toHaveCount(0); await onglet(page, 'plan');
   await page.locator('#plan [data-room]').first().click(); await page.click('#fmenu [data-fmd=plus] > summary'); await page.click('#fmenu [data-fmd=poser] summary'); await page.click('#fmenu [data-kbpose=door]'); await page.click('#dimpop [type=submit]');
-  await expect(l).toContainText('Dessiner ce qui va changer'); await l.locator('.gpn').click(); await expect(page.locator('#deux [data-phase=projet]')).toHaveAttribute('aria-pressed', 'true'); await onglet(page, 'maison');
-  await expect(l).toContainText('Votre maison est debout.', { timeout: 20_000 }); await expect(l).toContainText('4 sur 5');
-  for (const k of ['planning', 'dossier', 'budget']) { await onglet(page, k); await expect(l).toContainText('Noter une première tâche'); }
-  await l.locator('.gpn').click(); await expect(page.locator('#sc h2')).toHaveText('Que voulez-vous faire en premier ?');
+  await expect(l).toContainText('Dessinez ce qui va changer'); await l.getByRole('button', { name: 'Passer à « Après travaux »' }).click(); await expect(page.locator('#deux [data-phase=projet]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(l).toContainText('Dessinez vos travaux, puis notez-les'); await onglet(page, 'maison'); await expect(l).toContainText('Une pièce à créer, un mur à démolir…', { timeout: 20_000 });
+  await onglet(page, 'budget'); await expect(page.locator('.gpas')).toHaveCount(0);
+  await onglet(page, 'planning'); const t = page.locator('#sc .gpas'); await expect(t).toContainText('Dessinez vos travaux, puis notez-les');
+  await t.getByRole('button', { name: 'Ajouter une tâche' }).click(); await expect(page.locator('#sc h2')).toHaveText('Que voulez-vous faire en premier ?'); await expect(page.locator('.gpas')).toHaveCount(0);
   await page.locator('[data-flot]').first().click(); await page.click('[data-firstf] [type=submit]');
-  await expect(allume(page)).toHaveText('Calendrier'); await expect(l).toHaveCount(0);
+  await expect(allume(page)).toHaveText('Calendrier'); await expect(page.locator('.gpas')).toHaveCount(0);
 });
-test('NO9 : « Masquer » le retire partout', async ({ page }) => {
+test('NO9 : « Fermer le guide » le retire partout', async ({ page }) => {
   await commencer(page); await page.click('[data-start]'); await piece(page, '500', '400');
-  await page.click('#sc .gpas [data-stepshide]'); await expect(page.locator('#sc .gpas')).toHaveCount(0);
-  await onglet(page, 'budget'); await expect(page.locator('#sc .gpas')).toHaveCount(0);
+  await page.click('#stage > .gpas [data-stepshide]'); await expect(page.locator('.gpas')).toHaveCount(0);
+  await onglet(page, 'chantier'); await expect(page.locator('.gpas')).toHaveCount(0); await onglet(page, 'plan'); await expect(page.locator('.gpas')).toHaveCount(0);
 });
 
 for (const l of [1024, 1440, 1920]) test(`NO13 : la fiche de tâche est alignée, à ${l} px`, async ({ page }) => {

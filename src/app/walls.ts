@@ -16,7 +16,7 @@ import { V } from './vars';
 import { autoRooms, delRoom, mergeRooms } from './rooms';
 import { wallKindRule } from './rules';
 import { askLen } from './saisie';
-import { freeShift, murVu, shellOf, thick, turn, wallEnds, wallShift, wallModel } from './thick';
+import { facBleues, freeShift, murVu, shellOf, thick, turn, wallEnds, wallShift, wallModel } from './thick';
 import { freezeShell } from './shell';
 import { guideSnap } from './guides';
 import { fromPoly, isPoly } from './state';
@@ -355,7 +355,9 @@ export function wallUnder(o) {
   }) || W.find(w => (h ? Math.abs(w.a[1] - w.b[1]) : Math.abs(w.a[0] - w.b[0])) < .002 && inPoly(murVu(w, .06).q, o.x, o.y));
 }
 /** Motif des murs porteurs (à mettre dans les <defs> du plan). */
-export const wallDefs = u => `<pattern id="hpw" width="${7 * u}" height="${7 * u}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${7 * u}" height="${7 * u}" fill="#26282e"/><path d="M0 0V${7 * u}" stroke="#9a9ca2" stroke-width="${1.6 * u}"/></pattern>`;
+export const wallDefs = u => `<pattern id="hpw" width="${7 * u}" height="${7 * u}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${7 * u}" height="${7 * u}" fill="#26282e"/><path d="M0 0V${7 * u}" stroke="#9a9ca2" stroke-width="${1.6 * u}"/></pattern><pattern id="hpn" width="${7 * u}" height="${7 * u}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${7 * u}" height="${7 * u}" fill="${COL_NEUF}"/><path d="M0 0V${7 * u}" stroke="#8fa9e6" stroke-width="${2 * u}"/></pattern>`;
+/** Ce qui est à créer se dessine en bleu, après travaux seulement. */
+export const bleu = () => phase() === 'projet' && show('travaux') ? { col: COL_NEUF, fill: 'url(#hpn)' } : null;
 
 /** Contour d'un mur choisi : le même pour tous, façade, mur intérieur, mur tracé ou cloison ; le mur garde ses hachures. */
 export const choisi = (q, u, at = '') => `<polygon data-choisi="1" ${at}points="${q.map(p => p.join(',')).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="${3 * u}" stroke-linejoin="round" pointer-events="none"/>`;
@@ -375,21 +377,21 @@ export function wallsSvg(lid, u, ghost) {
     .sort((a, b) => (a.k === 'porteur') - (b.k === 'porteur'));
   // Même trait de contour que les façades (bodySvg) : 1,2 px, à cheval sur la face du mur.
   // Les murs se rejoignent d'un seul tenant : tous les contours d'abord, les hachures ensuite, par-dessus les contours qu'elles croisent.
+  const B = ghost ? null : bleu();
   const D = ws.map(w => {
     const t = Math.max(+w.t || WT[w.k]?.t || .07, 2 * u), sh = wallShift(w, undefined, ws), fr = sh || freeShift(w, undefined, ws), dx = fr ? fr[0] : 0, dy = fr ? fr[1] : 0;
     // les bouts : jusqu'à l'angle qu'il forme avec un autre mur ; un bout libre s'arrête net, à la longueur tapée
     const E = wallEnds(w, fr, lid, ws), l = wlen(w) || 1, v = [(w.b[0] - w.a[0]) / l, (w.b[1] - w.a[1]) / l], ln = (f) => { const [p, q] = E.map(f); return `x1="${w.a[0] + dx - v[0] * p}" y1="${w.a[1] + dy - v[1] * p}" x2="${w.b[0] + dx + v[0] * q}" y2="${w.b[1] + dy + v[1] * q}"` };
-    return { w, t, sh, P: w.k === 'porteur', ink: !ghost && phase() === 'projet' && wPh(w) === 'neuf' && show('travaux') ? COL_NEUF : '#16171b', L: ln(e => e.x), LO: ln(e => e.x + .6 * u), LH: ln(e => Math.min(e.touch ? e.x + 2 * u : Math.max(0, e.x - .6 * u), e.lim - .6 * u)) };
+    return { w, t, sh, P: w.k === 'porteur', ink: !ghost && B && wPh(w) === 'neuf' ? B.col : '#16171b', L: ln(e => e.x), LO: ln(e => e.x + .6 * u), LH: ln(e => Math.min(e.touch ? e.x + 2 * u : Math.max(0, e.x - .6 * u), e.lim - .6 * u)) };
   }), nu = f => `<g pointer-events="none">${f}</g>`;
   let o = nu(D.filter(d => !d.sh).map(({ P, ink, L, LO, t }) => `<line ${P ? LO : L} stroke="${ink}" stroke-width="${P ? t + 1.2 * u : t}"/>`).join(''));
-  if (D.some(d => !d.sh)) o += nu(wallModel(lid, undefined, ws).fac.filter(f => !f.w || f.w.k === 'porteur').map(f => `<path d="M${f.q.map(p => p.join(' ')).join('L')}Z" fill="url(#hpw)"/>`).join(''));
+  if (D.some(d => !d.sh)) o += nu(wallModel(lid, undefined, ws).fac.filter(f => !f.w || f.w.k === 'porteur').flatMap(f => B ? facBleues([f]) : [{ f }]).map(({ f, neuf }) => `<path d="M${f.q.map(p => p.join(' ')).join('L')}Z" fill="${neuf ? B.fill : 'url(#hpw)'}"/>`).join(''));
   for (const { w, t, sh, P, ink, L, LO, LH } of D) {
     // en bord de maison, le mur part vers l'extérieur : son épaisseur est dessinée avec les façades (thick.ts)
     o += `<g${ghost ? '' : ` data-wall="${esc(w.id)}" style="cursor:${S.tool === 'select' ? 'move' : 'inherit'}"`}>`;
     if (!ghost) o += `<line ${L} stroke="transparent" stroke-width="${Math.max(t, 16 * u)}"/>`;
     // une cloison se dessine comme les murs des pièces (trait plein) ; un porteur garde ses hachures
-    if (!sh) o += P ? `<line ${LH} stroke="url(#hpw)" stroke-width="${Math.max(u, t - 1.2 * u)}"/>` : '';
-    else if (ink !== '#16171b') o += `<line ${L} stroke="${ink}" stroke-opacity=".55" stroke-width="${Math.max(t, 2 * u)}"/>`;
+    if (!sh) o += P ? `<line ${LH} stroke="${ink === '#16171b' ? 'url(#hpw)' : B.fill}" stroke-width="${Math.max(u, t - 1.2 * u)}"/>` : '';
     o += '</g>';
   }
   // en projet : murs à démolir, en jaune (convention des plans de travaux), toujours cliquables
