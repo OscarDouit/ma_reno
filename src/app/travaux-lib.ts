@@ -20,9 +20,19 @@ import { E } from './travaux-outils';
 import { groupe, vArtisans, vCalendrier, vTaches } from './travaux-pages';
 import { fiche } from './travaux-fiches';
 import { vBudget } from './budget-vue';
+import { tiroir } from './brouillon-tache';
 
 const PAGE = { chantier: vTaches, artisans: vArtisans, planning: vCalendrier, budget: () => (S.art ? vMontants(true) : vBudget()) };
 const cleDe = (v) => `${v.k}|${v.id || ''}`;
+
+// ------------------------------------------------------------------ tâche commencée puis laissée
+const T = tiroir('bureau'), CHAMPS = ['t', 'd', 'w', 'b', 'a', 'lot'], SANS = JSON.stringify(['', '', '', '']);
+const contenu = (B) => JSON.stringify(CHAMPS.map((k) => B[k] || ''));
+/** Fiche « Nouvelle tâche » vide. o : pièce, intitulé, métier et artisan donnés par le bouton ; ils forment sa clé. */
+const neuve = (o = {}) => { const B = { k: 'tache', t: '', d: ymd(TODAY), w: '2', b: '', a: '', ...o, cle: JSON.stringify([o.room || '', o.t || '', o.lot || '', o.a || '']) }; B.init = contenu(B); return B; };
+const reprise = (b) => b && { ...b, repris: true, err: '', dit: '' };
+/** Après chaque changement : gardée dès qu'elle diffère de la fiche vide. Seuls la croix, Échap, « Effacer » et l'ajout l'oublient. */
+const suivre = () => { const B = E.B; if (B?.k !== 'tache') return; if (contenu(B) === B.init) T.oter(B.cle); else T.garder({ ...B, page: pageDe() }); };
 
 // ------------------------------------------------------------------ dessiner
 export function quitter() { E.page = E.carte = E.menu = ''; E.B = null; E.finies = E.tousP = false; E.figeT.clear(); E.figeP.clear(); fermerDepense(); }
@@ -30,9 +40,10 @@ export function dessiner(v) {
   // ce que montrait la fiche n'existe plus : la page reste
   if (v.k === 'task' && !C.tasks[v.id] || v.k === 'artisan' && (S.art || !artisan(v.id))) v = S.v = { k: S.art ? 'chantier' : pageDe(v) };
   if (v.k === 'artisans' && S.art) v = S.v = { k: 'chantier' };
-  const page = pageDe(v), c = cleDe(v);
-  if (page !== E.page) { quitter(); E.page = page; }
+  const page = pageDe(v), c = cleDe(v), arrive = page !== E.page;
+  if (arrive) { quitter(); E.page = page; }
   if (c !== E.carte) { if (E.carte) { E.B = null; E.menu = ''; } E.rub.clear(); E.carte = c; }
+  if (arrive && v.k === page && !E.B && !roT()) E.B = reprise(T.dernier(page)) || null; // de retour sur l'écran où l'on écrivait
   const f = fiche(v), F = document.querySelector('.t4f'), y = F && F.dataset.c === c + (E.B?.k || '') ? F.scrollTop : 0;
   if (y) queueMicrotask(() => { const n = document.querySelector('.t4f'); if (n) n.scrollTop = y; });
   return `<div class="wpage t4${f ? ' avec' : ''}">${PAGE[page]()}</div>${f.replace('<aside ', `<aside data-c="${c + (E.B?.k || '')}" `)}`;
@@ -47,14 +58,15 @@ export function saisir(k, o = {}) {
   fermerDepense();
   const jourMeme = ymd(Date.now());
   E.menu = ''; E.rub.clear();
-  E.B = { k, ...(k === 'tache' ? { t: '', d: ymd(TODAY), w: '2', b: '', a: '' } : k === 'devis' ? { a: '', m: '', tid: S.v.k === 'task' ? S.v.id : '', d: jourMeme, v: '' } : {}), ...o };
+  if (k === 'tache') { const B = neuve(o); E.B = reprise(T.lire(B.cle) || B.cle === SANS && T.dernier()) || B; }
+  else E.B = { k, ...(k === 'devis' ? { a: '', m: '', tid: S.v.k === 'task' ? S.v.id : '', d: jourMeme, v: '' } : {}), ...o };
   sheet(); auClavier('.t4f :is(input:not([type=file]),button:not(.t4x))');
 }
 /** Ferme ce qui est ouvert par-dessus la page, un seul à la fois. */
 export function fermer() {
   const v = S.v, sel = v.k === 'task' ? `.t4 [data-task="${CSS.escape(v.id)}"]` : v.k === 'artisan' ? `.t4 [data-artisan="${CSS.escape(v.id)}"]` : '';
   if (E.menu) { E.menu = ''; sheet(); auClavier('[data-t4menu]'); return true; }
-  if (E.B) { const k = E.B.k; E.B = null; V.typing = null; sheet(); auClavier(document.querySelector('.t4f') ? '.t4f .t4x' : k === 'tache' ? '[data-new]' : k === 'aides' || k === 'imprevus' ? '[data-t4menu]' : `[data-t4new=${k}]`); return true; }
+  if (E.B) { const k = E.B.k; if (k === 'tache') T.oter(E.B.cle); E.B = null; V.typing = null; sheet(); auClavier(document.querySelector('.t4f') ? '.t4f .t4x' : k === 'tache' ? '[data-new]' : k === 'aides' || k === 'imprevus' ? '[data-t4menu]' : `[data-t4new=${k}]`); return true; }
   if (fermerDepense()) { sheet(); auClavier('[data-depnew]'); return true; }
   if (!sel) return false;
   const page = pageDe(v); S.v = { k: page }; S.sec = page; retenirVue(page); reprendre(S.v); sheet(); auClavier(sel); return true;
@@ -73,8 +85,8 @@ function valider() {
     if (!an || an < 1900 || an > 2100) return refuser('d', 'Écrivez une date de début complète.');
     if (!Number.isInteger(w) || w < 1 || w > 104) return refuser('w', 'Écrivez une durée entre 1 et 104 semaines.');
     if (!(b >= 0)) return refuser('b', 'Écrivez le budget en euros, ou laissez la case vide.');
-    const t = { id: uid('t'), t: B.t.trim(), lot: B.lot || devinerLot(B.t), rooms: B.room ? [B.room] : [], d: B.d, w, b: S.ro ? 0 : b, s: 0, st: 'todo', a: B.a.trim() };
-    E.B = null; commit('Tâche ajoutée', () => put('tasks', t)); sheet(); auClavier(`.t4 [data-task="${t.id}"]`); return;
+    const t = { id: uid('t'), t: B.t.trim(), lot: B.lot || devinerLot(B.t), rooms: C.rooms[B.room] ? [B.room] : [], d: B.d, w, b: S.ro ? 0 : b, s: 0, st: 'todo', a: B.a.trim() };
+    T.oter(B.cle); E.B = null; commit('Tâche ajoutée', () => put('tasks', t)); sheet(); auClavier(`.t4 [data-task="${t.id}"]`); return;
   }
   if (B.k === 'devis') {
     if (!B.a.trim()) return refuser('a', 'Écrivez d\'abord le nom de l\'artisan.');
@@ -105,9 +117,10 @@ const figer = (id) => { const t = C.tasks[id]; if (t && !E.figeT.has(id)) E.fige
 document.addEventListener('click', (e) => {
   if (!E.page || S.phone) return;
   if (E.menu && !e.target.closest?.('.t4mw')) { E.menu = ''; sheet(); }
-  const b = e.target.closest?.('[data-t4x],[data-t4new],[data-t4menu],[data-t4finies],[data-t4tous],[data-t4plus],[data-artisan],[data-t4acc],[data-t4lot],[data-t4blot],[data-t4tid],[data-t4nom],[data-t4part],[data-t4ote],[data-t4aide]'); if (!b || b.disabled) return;
+  const b = e.target.closest?.('[data-t4x],[data-t4vide],[data-t4new],[data-t4menu],[data-t4finies],[data-t4tous],[data-t4plus],[data-artisan],[data-t4acc],[data-t4lot],[data-t4blot],[data-t4tid],[data-t4nom],[data-t4part],[data-t4ote],[data-t4aide]'); if (!b || b.disabled) return;
   const d = b.dataset, t = S.v.k === 'task' ? C.tasks[S.v.id] : null;
   if (d.t4x !== undefined) fermer();
+  else if (d.t4vide !== undefined) { const [room, t, lot, a] = JSON.parse(E.B.cle); T.oter(E.B.cle); E.B = neuve({ room, t, lot, a }); V.typing = null; sheet(); auClavier('#t4-t'); }
   else if (d.t4new) saisir(d.t4new, d.t4a ? { a: d.t4a } : {});
   else if (d.t4menu) { E.menu = E.menu ? '' : d.t4menu; sheet(); if (E.menu) auClavier('.t4mn button'); }
   else if (d.t4finies !== undefined) { E.finies = !E.finies; sheet(); }
@@ -120,7 +133,7 @@ document.addEventListener('click', (e) => {
   else if (d.t4lot) { E.rub.delete('lot'); if (t) commit('Métier changé', () => put('tasks', { ...t, lot: d.t4lot })); sheet(); }
   else if (E.B && (d.t4blot || d.t4tid || d.t4nom)) {
     if (d.t4blot) { E.B.lot = d.t4blot; E.rub.delete('blot'); } else if (d.t4tid) { E.B.tid = d.t4tid; E.rub.delete('dvt'); } else { E.B.a = d.t4nom; E.rub.delete('dva'); }
-    E.B.err = E.B.dit = ''; sheet();
+    E.B.err = E.B.dit = ''; suivre(); sheet();
   } else if (d.t4ote !== undefined) {
     const a = artisan(S.v.id), M = meta(); if (!a?.fiche) return; S.v = { k: 'artisans' };
     commit('Artisan retiré', () => put('meta', { ...M, id: 'house', arts: (M.arts || []).filter((q) => q.id !== a.fiche.id) })); sheet();
@@ -128,13 +141,13 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('submit', (e) => { if (e.target.matches?.('[data-t4form]')) { e.preventDefault(); V.typing = null; valider(); } });
 document.addEventListener('input', (e) => {
-  const k = e.target.dataset?.t4b; if (!k || !E.B) return; E.B[k] = e.target.value;
+  const k = e.target.dataset?.t4b; if (!k || !E.B) return; E.B[k] = e.target.value; suivre();
   // le métier suit l'intitulé tant qu'il n'est pas choisi
   if (k === 't' && !E.B.lot) { const l = devinerLot(E.B.t); if (l !== E.B.devine) { E.B.devine = l; const s = document.querySelector('[data-rub=blot] summary small'), n = document.querySelector(`[data-t4blot="${l}"] span`); if (s && n) s.textContent = n.textContent; document.querySelectorAll('[data-t4blot]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.t4blot === l))); } }
 });
 document.addEventListener('change', (e) => {
   const el = e.target, d = el.dataset || {}; if (!E.page) return;
-  if (d.t4b && E.B) E.B[d.t4b] = el.value;
+  if (d.t4b && E.B) { E.B[d.t4b] = el.value; suivre(); }
   else if (el.id === 't4-f' && E.B) { E.B.f = el.files?.[0] || null; E.rub.delete('dvf'); sheet(); }
   else if (d.t4st) { figer(d.t4st); import('./nav').then((n) => { n.setSt(d.t4st, el.value); sheet(); }); }
   else if (d.t4dv && !S.ro) { const t = C.tasks[S.v.id], [id, k] = d.t4dv.split('|'); if (t) maj({ ...t, dv: (t.dv || []).map((v) => (v.id === id ? { ...v, [k]: el.value } : v)) }, ''); }
