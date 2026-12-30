@@ -47,7 +47,7 @@ test('la toiture montre les murs dessinés, sans le plan importé', async ({ pag
 
 test('un toit tracé se cale sur la face extérieure des murs dessinés', async ({ page }) => {
   const errs = erreurs(page); await maison(page);
-  await menu(page, '#tools [data-roofed]'); await page.click('#tools [data-radd=sec]');
+  await menu(page, '#tools [data-roofed]'); await page.click('#sc [data-radd=sec]');
   const px = (x: number, y: number) => page.evaluate(([x, y]) => { const s = document.querySelector('#plan') as any, p = s.createSVGPoint(); p.x = x; p.y = y; const q = p.matrixTransform(s.getScreenCTM()); return [q.x, q.y]; }, [x, y]);
   // à 8 cm des angles du garage : façades de 30 cm, donc de -0,30 à 9,30 et de -0,30 à 4,30
   const a = await px(9.36, -0.36), b = await px(5.05, 4.36);

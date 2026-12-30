@@ -158,6 +158,56 @@ body:not(.phone,.bas) .lvls>.dell{flex:none;min-height:36px;padding:0 8px;font-s
 @media(min-width:1180px){body:not(.bas) .colonne .tz-zoom{left:12px;right:auto}body:not(.bas) .colonne .tz-zoom .vert{flex-direction:row-reverse}body:not(.bas) .colonne .tz-dock{left:76px}}
 .replie.ouv .lvls .dell{flex:none}
 
+/* ---- lot 2 : ce qui manquait par rapport à la maquette ---- */
+/* départ : une seule question */
+.empty .how{display:grid;justify-items:center;width:100%;max-width:640px}.empty .how h2{margin:0 0 32px;font-size:clamp(26px,4.6vw,38px);line-height:1.1;font-weight:800}
+.howc{display:grid;grid-template-columns:repeat(2,minmax(0,300px));gap:20px}
+.howc button{display:grid;justify-items:start;align-content:start;gap:8px;padding:26px;border:2px solid var(--rule);border-radius:18px;background:var(--paper);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.howc button.p{border-color:var(--acc)}.howc button:hover{background:var(--choix)}.howc b{font-size:19px;font-weight:700}.howc span{font-size:14.5px;color:var(--mute)}
+.empty .how>.lnk{min-height:44px;margin:14px 0 0;padding:0 12px;font-size:15px;color:var(--ink)}
+/* le raccourci du clavier se montre quand on y arrive avec Tab */
+.empty .how>.howk:not(:focus){position:absolute;width:1px;height:1px;min-height:0;overflow:hidden;clip-path:inset(50%);margin:0;padding:0}
+@media(max-width:600px){.howc{grid-template-columns:1fr;gap:14px}.howc button{padding:18px}.empty .how h2{margin-bottom:20px}}
+/* « Que prévoyez-vous ? » : le choix actuel en pêche, jaune et bleu pour ce qui se démolit et ce qui se crée */
+.prevu{display:grid;gap:12px}.prevu>h3{margin:10px 0 0;font-size:16px}.pvl{display:grid;gap:4px;padding:0;text-align:left}
+.pvl button{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 12px;border:1.5px solid transparent;border-radius:10px;background:none;color:var(--ink);font:inherit;font-size:15px;text-align:left;cursor:pointer}
+.pvl button:hover{background:var(--soft)}.pvl button[aria-pressed=true]{border-color:var(--acc);background:var(--choix);font-weight:700}
+.pvl i{flex:none;width:12px;height:12px;border-radius:4px;background:light-dark(#d8d5cd,#5a5e69)}.pvl i[data-c=demol]{background:#ffd84d;box-shadow:inset 0 0 0 1px #0003}.pvl i[data-c=neuf]{background:var(--c-neuf)}
+.prevu .pw{display:flex;flex-wrap:wrap;gap:8px}.prevu .wfbn{margin:0}.wfa .on{border-color:var(--bad);color:var(--bad)}
+@media(pointer:coarse){.pvl button{min-height:46px}}
+/* 3D : toute la largeur ; la fiche se pose par-dessus quand une pièce est choisie */
+.tz-3d{gap:8px}.tz-3d .b{display:flex;align-items:center;gap:8px;min-height:52px;margin:0;padding:0 20px;border:0;border-radius:14px;font-size:16px;font-weight:650;box-shadow:0 6px 18px #00000024;pointer-events:auto}.tz-3d .b.p{font-weight:700}
+.tz-3d .b:not(.p){background:var(--paper)}.tz-3d .b:not(.p):hover{background:var(--soft)}
+#filmfin{flex:none;margin:0}#atl{display:block;order:-1;width:230px;text-align:left}#atl small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#play{order:-2}
+@media(min-width:861px){
+ body:not(.bas) .large:not(.dos){
+  &>main{grid-template-columns:minmax(0,1fr);position:relative}
+  .sheet{position:absolute;right:12px;top:12px;z-index:6;box-sizing:border-box;width:340px;max-height:calc(100% - 24px);padding:12px 14px 16px;border:0;border-radius:18px;box-shadow:0 1px 0 #00000014,0 14px 40px #00000029;scrollbar-width:thin}
+  .sheet:not(:has(>#sc>:not(.etr))){display:none}
+  .etr{display:none}#sc h2{font-size:24px}
+  .scrub{left:50%;right:auto;translate:-50%;width:min(820px,calc(100% - 180px));padding:8px 10px}
+  .tz-bot{bottom:80px}
+ }
+ /* la croix ferme la fiche, comme celle du plan */
+ body:not(.bas) :is(.large,.colonne):not(.dos) #sc>.back:not(.bret){position:absolute;top:8px;right:8px;z-index:4;display:grid;place-items:center;width:40px;height:40px;min-height:40px;margin:0;padding:0;border-radius:10px;font-size:0}
+ body:not(.bas) :is(.large,.colonne):not(.dos) #sc>.back:not(.bret){&:hover{background:var(--soft)}&::before{content:'×';font:400 28px/1 system-ui,sans-serif;color:var(--ink)}& svg{display:none}&~h2{padding-right:40px}}
+ body:not(.bas) :is(.large,.colonne):not(.dos) #sc:has(>:not(.banner,.etr))>.banner.exb{display:none}
+}
+/* électricité et plomberie : les mêmes boutons que les pièces */
+.gros i>svg{width:24px;height:24px}
+.tmres{width:min(560px,calc(100vw - 24px));box-sizing:border-box;display:block!important}.tmc{columns:2;column-gap:6px}.tmres button{break-inside:avoid}.tmg{break-after:avoid}.tmres[hidden]{display:none!important}.tmres button{min-height:40px!important;padding-block:4px!important}
+.tmg{margin:10px 10px 2px;font-size:13px;font-weight:700;color:var(--mute)}.tmg:first-child{margin-top:4px}
+@media(min-width:861px){body:not(.bas) .colonne:not(.dos) .res .row2:first-child{margin-top:10px!important}}
+/* toit : la fiche garde ses explications en petit */
+@media(min-width:861px){body:not(.bas) .colonne:not(.dos) #sc:has(>.toit)>.lead{margin:12px 0 0;font-size:14.5px;line-height:1.4;color:var(--mute)}body:not(.bas) .colonne:not(.dos) #sc>.toit{margin-top:12px}}
+@media(min-width:861px){body:not(.bas) .large:not(.dos) .banner.exb{margin:0;padding:2px;background:none}body:not(.bas) :is(.large,.colonne):not(.dos) #sc .fg.f4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.play{background:var(--acc);color:var(--on-acc)}
+#sc .res button.chk{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:center}
+/* maison vide : une seule question à l'écran, comme dans la maquette (un message important garde le volet) */
+@media(min-width:861px){body:not(.bas) .app:not(.dos):has(#empty:not([hidden]) .how):not(:has(#sc .banner)){&>main{grid-template-columns:minmax(0,1fr)}& .sheet{display:none}}}
+@media(max-width:460px){.tmc{columns:1}}
+/* « Écarts à placer » : un mot rassurant dessous (choix d'Oscar) */
+#ecp{display:grid;justify-items:center;gap:2px;height:auto;padding-block:8px}#ecp b{font-weight:inherit}#ecp small{font-size:12.5px;font-weight:500;line-height:1.3}
 /* App posée sur l'écran d'accueil d'un iPhone (iOS 26 et suivants) : iOS floute le haut de la page, sous l'heure, sauf s'il y trouve
    une barre fixe ou collée, opaque et sur toute la largeur. La page ne défile pas : « sticky » ne déplace donc rien.
    Ne pas y mettre de backdrop-filter, ni la balise apple-mobile-web-app-status-bar-style « black-translucent » : le flou reviendrait.

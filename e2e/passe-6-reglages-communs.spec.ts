@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { erreurs, exemple, vers } from './outils';
+import { erreurs, exempleSansTravaux, vers } from './outils';
 
 // Demande d'Oscar du 25 décembre : avec deux fenêtres choisies, changer un réglage commun ne prenait pas. Tous les réglages doivent s'appliquer à tous les éléments choisis.
 
@@ -7,7 +7,7 @@ const fm = (p: Page, q: string) => p.locator(`#fmenu ${q}`);
 const annuler = (p: Page) => p.locator('header [aria-label^="Annuler"]').first().click();
 const ligne = (p: Page, nom: string) => fm(p, '.pl').filter({ has: p.getByText(nom, { exact: true }) }).first();
 const valeur = (p: Page, nom: string) => ligne(p, nom).locator('.pill');
-async function plan(page: Page) { await exemple(page); await vers(page, 'plan'); await expect(page.locator('#plan [data-room]').first()).toBeAttached(); await page.waitForTimeout(400); }
+async function plan(page: Page) { await exempleSansTravaux(page); await vers(page, 'plan'); await expect(page.locator('#plan [data-room]').first()).toBeAttached(); await page.waitForTimeout(400); }
 /** Choisit des portes ou des fenêtres : un clic, puis Maj + clic. */
 async function ouvertures(page: Page, ...ids: string[]) {
   for (const [i, id] of ids.entries()) {

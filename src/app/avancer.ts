@@ -21,5 +21,5 @@ async function lancer(): Promise<void> {
 if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
   if (!(e.target as HTMLElement).closest?.('[data-avancer]')) return;
   App.sel = null;
-  void import('./nav').then((n) => { n.go('maison'); void lancer(); });
+  void Promise.all([import('./nav'), import('./frise')]).then(([n, f]) => { n.go('maison'); f.film(true); void lancer(); });
 });

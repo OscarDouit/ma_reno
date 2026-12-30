@@ -339,7 +339,7 @@ export function construire(fit){
   for(const r of roomsOf(l.id)){const cx=r.x+r.w/2,cz=r.y+r.d/2,PY=isPoly(r),fm=xr?mat(r.id===sel?'#ff5b1f':'#c9c2b4',{transparent:true,opacity:r.id===sel?.5:.3,depthWrite:false}):S.walk?mat('#8f8c87',{roughness:.9}):mat(r.id===sel?'#ff5b1f':r.type==='exterieur'?'#b9c79f':'#d3cec4');// visite : dalle neutre (pas de couleur de pièce aux seuils)
    if(PY)floorPoly(r,y,fm);else box(r.w,.16,r.d,fm,cx,y-.08,cz,r.id);
    if(!xr&&S.color!=='type'&&!S.walk)roomMark(r,y);
-   if(!xr&&(S.color!=='type'||S.walk)&&r.type!=='exterieur')finRoom(r,y,H,opens(l.id),r.id!==sel||!!S.walk,!cut);
+   if(!xr&&(S.color!=='type'||S.walk||!S.phone)&&r.type!=='exterieur')finRoom(r,y,H,opens(l.id),r.id!==sel||!!S.walk,!cut);
    if(r.type==='exterieur'){if(!xr){const D=dalles3(),sh=new THREE.Shape();rpts(r).forEach(([x,z],i)=>i?sh.lineTo(x,-z):sh.moveTo(x,-z));const g=new THREE.ShapeGeometry(sh);g.rotateX(-Math.PI/2);const uv=g.getAttribute('uv');for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/D.W,uv.getY(i)/D.H);const o=new THREE.Mesh(g,r.id===sel?mat('#ff5b1f'):D.m);o.position.y=y+.004;o.receiveShadow=true;o.userData.room=r.id;G3.grp.add(o)}
      // pas de garde-corps là où la terrasse touche la maison
      // au ras du sol, une terrasse reste ouverte : garde-corps seulement s'il y a un étage dessous

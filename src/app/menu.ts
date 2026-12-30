@@ -4,10 +4,12 @@ import { $, C, S } from './state';
 import { V } from './vars';
 
 /** Le plan a une seule colonne à droite, posée sur le quadrillage : les réglages de ce qui est choisi, sinon rien (refonte, étape 2).
+    La 3D prend toute la largeur : la fiche d'une pièce s'y pose par-dessus.
     Sa place est toujours réservée, pour que le plan ne bouge pas quand on choisit quelque chose. */
 export function colonne(): void {
   const s = S as any;
-  $('#app').classList.toggle('colonne', s.mode === 'plan' && !s.phone && s.ready && !s.roofEd && (s.layer || 'archi') === 'archi' && Object.keys(C.levels).length > 0);
+  const oui = !s.phone && s.ready && Object.keys(C.levels).length > 0, a = $('#app').classList;
+  a.toggle('colonne', s.mode === 'plan' && oui); a.toggle('large', s.mode === '3d' && oui);
 }
 
 let AA: Promise<void> | null = null;

@@ -43,14 +43,14 @@ export function curBg(any){const l=C.levels[S.lvl],b=l&&l.bg;if(!b||!b.url||!(b.
 /** Pièce à cadrer sur téléphone (fiche de la pièce ou mesure en cours), sinon null. */
 export const phoneFocus=()=>S.phone&&S.v.k==='proom'&&C.rooms[S.v.id]&&!isPoly(C.rooms[S.v.id])?C.rooms[S.v.id]:null;
 /** Où le plan est dessiné : toute la scène, ou la vignette quand la toiture est vue en 3D (toit-3d.ts). */
-const zone=()=>$($('#stage').classList.contains('t3g')?'#plan':'#stage');
+const zone=()=>$($('#stage').matches('.t3g:not(.t3f)')?'#plan':'#stage');
 export function planVB(){
  const all=Object.values(C.rooms);let x0=0,y0=0,x1=12,y1=9;
  const bx=all.map(r=>[r.x,r.y,r.x+r.w,r.y+r.d]),B=S.roofEd&&!NET()?null:curBg();if(B)bx.push([B.x,B.y,B.x+B.w,B.y+B.h]);
  if(bx.length){x0=Math.min(...bx.map(b=>b[0]));y0=Math.min(...bx.map(b=>b[1]));x1=Math.max(...bx.map(b=>b[2]));y1=Math.max(...bx.map(b=>b[3]))}
  // Téléphone, fiche d'une pièce ouverte : on cadre cette pièce (zoom au plus 3×) au-dessus de la fiche (audit passe 2, N10)
  {const f=phoneFocus();if(f){const W0=x1-x0,H0=y1-y0,cx=f.x+f.w/2,cy=f.y+f.d/2,hw=Math.max(f.w,W0/3)/2,hh=Math.max(f.d,H0/3)/2;x0=cx-hw;x1=cx+hw;y0=cy-hh;y1=cy+hh}}
- const el=zone(),W=el.clientWidth||1,H=el.clientHeight||1,t3=S.roofEd&&!NET()&&!S.phone&&!$('#stage').matches('.t3mort')&&innerWidth>860;
+ const el=zone(),W=el.clientWidth||1,H=el.clientHeight||1,t3=S.roofEd&&!NET()&&!S.phone&&!$('#stage').matches('.t3mort')&&bas()&&innerWidth>860;
  {const m=bas()?.6:1.5;x0-=m;x1+=m;y0-=m;y1+=m}let w=Math.max(10,x1-x0),h=Math.max(8,y1-y0);
  // réserver la place des outils (haut) et de l'aide (bas)
  // (téléphone : seul le bouton du niveau est en haut, rien en bas ; audit passe 2, N10)
@@ -178,7 +178,7 @@ export function drawPlan(){
  if(V.ovPend&&V.ovPend.lvl===cur.id)rs.push(V.ovPend);
  const fs=Math.min(16*u,.45),wsD=wallsOf(cur.id).map(w=>V.drag&&V.drag.ws&&V.drag.ws[w.id]||w);
  for(const r of rs){const t=TYPES[r.type]||TYPES.autre,on=r.id===S.sel;
-  o+=NET()?`<g pointer-events="none" opacity=".55">${solSvg(r,`fill="${t.c}" fill-opacity="${B?.25:.45}"`,rs,wsD)}`:`<g data-room="${esc(r.id)}" style="cursor:${S.tool==='draw'||S.tool==='wall'?'crosshair':'move'}">${solSvg(r,`fill="${show('couleurs')||on?t.c:'#ffffff'}" fill-opacity="${B?(on?.6:.32):on?.95:show('couleurs')?.75:.9}"`,rs,wsD)}`;
+  o+=NET()?`<g pointer-events="none" opacity=".55">${solSvg(r,`fill="${show('couleurs')?t.c:'#ffffff'}" fill-opacity="${B?.25:show('couleurs')?.45:.9}"`,rs,wsD)}`:`<g data-room="${esc(r.id)}" style="cursor:${S.tool==='draw'||S.tool==='wall'?'crosshair':'move'}">${solSvg(r,`fill="${show('couleurs')?t.c:'#ffffff'}" fill-opacity="${B?.32:show('couleurs')?.75:.9}"`,rs,wsD)}`;
   if(r.type==='exterieur')o+=solSvg(r,'fill="url(#hx)"',rs,wsD);
   if(r.type==='exterieur')o+=solSvg(r,`fill="none" stroke="#16171b" stroke-width="${2*u}" stroke-dasharray="${6*u} ${4*u}"`,rs,wsD);
   const K=solBox(r,rs,wsD),[lx0,ly0]=rlabel(r),lx=r3(lx0+K.x+K.w/2-r.x-r.w/2),ly=r3(ly0+K.y+K.d/2-r.y-r.d/2),lw=isPoly(r)?rroom(r)*2:r.w,ld=isPoly(r)?rroom(r)*2:r.d;
@@ -188,9 +188,9 @@ export function drawPlan(){
   o+='</g>';
  }
  // murs dans leur épaisseur réelle : façades vers l'extérieur, murs intérieurs centrés
- {o+=`<g pointer-events="none"${NET()?' opacity=".55"':''}>${bodySvg(cur.id,u,rs,wsD,undefined,undefined,undefined,V.drag&&V.drag.sh)}</g>`}
+ {o+=`<g pointer-events="none"${NET()?' opacity=".55"':''}>${bodySvg(cur.id,u,rs,wsD,undefined,undefined,undefined,V.drag&&V.drag.sh)}${NET()?wallsSvg(cur.id,u,true):''}</g>`}
  o+=overlaySvg(u);
- const T0=Math.max(.1,5*u),EL=NET();o+=EL?`<g pointer-events="none">${wallsSvg(cur.id,u,true)}</g>`:wallsSvg(cur.id,u,false);if(!EL)o+=sideSvg(cur.id,u);o+=itemsSvg(cur.id,u,EL,'base');if(!EL)o+=ghost('stair',u);
+ const T0=Math.max(.1,5*u),EL=NET();if(!EL)o+=wallsSvg(cur.id,u,false);if(!EL)o+=sideSvg(cur.id,u);o+=itemsSvg(cur.id,u,EL,'base');if(!EL)o+=ghost('stair',u);
  if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:V.drag&&V.drag.os&&V.drag.os[q.id]||q,wu=wallUnder(oo);const ob=opBand(oo);const md=oo.id!==S.selO?'':V.drag&&V.drag.mode==='omove'&&V.drag.moved&&omoveNo(V.drag)?'no':'on';o+=ob?opSvg(ob.o,u,ob.T,md):opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,md)}if(EL)o+='</g>';
  if(!EL&&show('travaux'))o+=phaseSvg(cur.id,u,q=>{const ob=opBand(q),wu=wallUnder(q);return ob?{c:ob.o,T:ob.T}:{c:q,T:Math.max(T0,(wu?+wu.t||.07:.1)+2*u)}});o+=show('structure')||EL?itemsSvg(cur.id,u,EL,'struct')+(EL?'':ghost('struct',u)):'';
  if(!EL&&show('anomalies'))o+=checkSvg(cur.id,u);
@@ -362,6 +362,8 @@ export const focusPlan=()=>$('#plan').focus({preventScroll:true});
 
 export function init(){
 $('#plan').setAttribute('tabindex','0');
+// le contour du plan ne sert qu'à qui se déplace avec Tab : ni à l'ouverture, ni après un clic ou un raccourci
+addEventListener('keydown',e=>{if(e.key==='Tab')document.documentElement.classList.add('clavier')},true);addEventListener('pointerdown',()=>document.documentElement.classList.remove('clavier'),true);
 for(const k of['pointerdown','wheel'])addEventListener(k,endGlide,{capture:true,passive:true});
 // un outil choisi à la souris ou au doigt rend la main au plan ; au clavier, le focus reste sur le bouton
 document.addEventListener('click',e=>{if(e.detail&&S.mode==='plan'&&e.target.closest?.('#tools :is([data-tool],[data-zoom],[data-layer],[data-lvl],[data-okpick],[data-wkind],[data-skind])'))focusPlan()},true);

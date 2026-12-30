@@ -95,7 +95,7 @@ test.describe('Q12 : les ouvertures suivent leur pièce', () => {
 async function neuve(page: Page) {
   await page.goto('/');
   await page.click('[data-begin]');
-  await page.locator('[data-dimafter]').click();
+  await page.locator('[data-dimafter]').press('Enter');
   await expect(page.locator('#dimpop [name=w]')).toBeFocused();
 }
 const parCotes = async (page: Page, w: string, d: string) => {

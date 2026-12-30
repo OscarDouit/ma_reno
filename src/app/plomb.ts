@@ -114,16 +114,17 @@ export function placeP(p){const kind=S.pKind,K=PK[kind];if(!K)return;const lid=S
  commit('Ajouté : '+K.n,()=>put('plomb',{id,lvl:lid,kind,x:pos.x,y:pos.y,wd:pos.wd,st:'neuf',ec:0,slope:2,vol:K.vol||0,notes:''}))}
 export function vPlomb(){const cl=C.levels[S.lvl],L=plive(),N=pNet(),hw=pHouse(),here=pdevs(S.lvl);
  const pal=Object.entries(PF).map(([f,fn])=>`<p class="note" style="margin:12px 0 6px;font-weight:700;color:var(--ink)">${fn}</p><div class="pal">${Object.entries(PK).filter(([,k])=>k.f===f).map(([k,K])=>{const sc=22/Math.max(K.w,K.dp,.3)/1.15;return`<button data-pk="${k}" aria-pressed="${S.tool==='dev'&&S.pKind===k}"><svg viewBox="-12 -12 24 24" width="26" height="26" aria-hidden="true"><g transform="scale(${sc})">${pShape(K,1/sc,'#16171b')}</g></svg><span>${esc(K.n)}</span></button>`}).join('')}</div>`).join('');
- return`<p class="kick">Plomberie · ${esc(cl?cl.n:'')}</p><h2>Plomberie</h2>
+ const seul=S.v.k==='reseau';
+ return`${seul?back('Plomberie')+'<h2>Débits, tuyaux et vérifications</h2>':''}<div class="${seul?'res':'etr'}">${seul?'':`<p class="kick">Plomberie · ${esc(cl?cl.n:'')}</p><h2>Plomberie</h2>
  <p class="lead">Choisissez un équipement puis touchez le plan : il s'adosse au mur, à l'échelle. Les arrivées d'eau froide (bleu), d'eau chaude (rouge) et les évacuations (brun) se tracent toutes seules.</p>
- ${S.ro?'':pal}
+ ${S.ro?'':pal}`}
  <div class="fg" style="margin-top:20px"><label class="full">Tuyaux d'alimentation<select class="f" data-plmat${S.ro?' disabled':''}>${Object.entries(PMAT).map(([k,n])=>`<option value="${k}"${k===plMat()?' selected':''}>${n}${k==='per'?' (le plus courant en rénovation)':k==='mc'?' (rigide, raccords à sertir)':' (brasé, le plus durable)'}</option>`).join('')}</select></label></div>
  <div class="row2" style="margin-top:12px"><button class="b" data-pmat>Liste de matériel</button></div>
  <label class="ck2"><input type="checkbox" data-wires${S.wires?' checked':''}> Afficher les canalisations</label>
  ${hw.length?`<div class="warnb">${hw.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`:''}
  ${N.n?`<div class="facts"><div>Équipements<b>${N.n}</b></div><div>Débit probable<b>${fr(N.Qp.toFixed(2))} L/s</b></div><div style="grid-column:1/-1">Alimentation générale<b>${pipe(N.main)}</b></div>${plive().some(d=>PK[d.kind]?.hub)?`<div style="grid-column:1/-1">Nourrices<b>${N.ef} départs d'eau froide · ${N.ec} d'eau chaude</b></div>`:''}</div>`:''}
  <h3>Équipements de ce niveau</h3>${here.length?here.map(d=>{const K=PK[d.kind]||{},c=pCalc(d);return`<button class="chk" data-pdev="${esc(d.id)}"><span class="ok${c.w&&c.w.length?' no':''}">${c.w&&c.w.length?'!':ckIc}</span><span><b>${esc(K.n||d.kind)}${roomAt(d.lvl,d.x,d.y)?' · '+esc(roomAt(d.lvl,d.x,d.y).n):''}</b><small>${esc(pSum(d,c))}</small></span></button>`}).join(''):'<p class="note">Aucun équipement sur ce niveau.</p>'}
- <p class="note">Repères simplifiés du DTU 60.11 (diamètres mini, pente 1 à 3 cm/m, débit probable avec coefficient de simultanéité). Faites valider par un plombier, notamment le raccordement à l'égout ou à l'assainissement individuel.</p>`}
+ <p class="note">Repères simplifiés du DTU 60.11 (diamètres mini, pente 1 à 3 cm/m, débit probable avec coefficient de simultanéité). Faites valider par un plombier, notamment le raccordement à l'égout ou à l'assainissement individuel.</p></div>`}
 export function pSum(d,c){const K=PK[d.kind]||{},a=[];if(K.sink)return'Collecte les eaux usées et vannes';if(K.hub)return'Distribution en pieuvre';if(K.src==='ef')return'Arrivée générale';
  if(c.ef)a.push(`Eau froide ${pipe(c.ef.per)}${c.ef.len?` · ${c.ef.len} m`:''}`);if(c.ec)a.push(`Eau chaude ${pipe(c.ec.per)}${c.ec.len?` · ${c.ec.len} m`:''}`);if(c.ev)a.push(`Évac. Ø${c.ev.dia}${c.ev.len?` · ${c.ev.len} m`:''}`);
  if(c.w&&c.w.length)a.push(c.w[0]);return a.join(' · ')}

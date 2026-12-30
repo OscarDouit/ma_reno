@@ -1,9 +1,9 @@
 import { devices, test, expect, type Page } from '@playwright/test';
-import { contraste, erreurs, exemple, partie, piece, tel, vers } from './outils';
+import { contraste, erreurs, exemple, exempleSansTravaux, partie, piece, tel, vers } from './outils';
 
 // Refonte, étape 3 : deux images de la maison, avant et après travaux. Ce qui change avant change après ; l'inverse, jamais.
 
-async function plan(page: Page) { await exemple(page); await vers(page, 'plan'); await expect(page.locator('#deux [data-phase=projet] svg path').first()).toBeAttached(); await page.waitForTimeout(300); }
+async function plan(page: Page) { await exempleSansTravaux(page); await vers(page, 'plan'); await expect(page.locator('#deux [data-phase=projet] svg path').first()).toBeAttached(); await page.waitForTimeout(300); }
 const image = (page: Page, p: 'existant' | 'projet') => page.locator(`#deux [data-phase=${p}]`);
 
 test('deux images : on clique pour passer de l\'une à l\'autre, sur le plan comme en 3D', async ({ page }) => {
@@ -71,7 +71,7 @@ test('au téléphone : les deux images en bas du plan et de la 3D, debout, couch
   const { defaultBrowserType: _, ...TEL } = devices['iPhone 13'];
   for (const o of [{}, { colorScheme: 'dark' as const }, { viewport: { width: 750, height: 342 } }, { viewport: { width: 320, height: 568 } }]) {
     const page = await (await browser.newContext({ ...TEL, ...o })).newPage(), errs = erreurs(page), im = (p: string) => page.locator(`#pmbas [data-phase=${p}]`), ou = JSON.stringify(o);
-    await exemple(page); await tel.onglet(page, 'maison');
+    await exempleSansTravaux(page); await tel.onglet(page, 'maison');
     await expect(im('existant')).toContainText('Vous êtes ici'); await expect(im('projet')).toContainText('Aucun changement'); await expect(page.locator('#deux')).toHaveCount(0);
     await im('projet').tap(); await expect(im('projet')).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('body')).toHaveClass(/\bap\b/); await expect(im('existant')).toContainText('Touchez pour voir');
     // rien de coupé, assez grand pour le doigt, le message ne les cache pas, et le plan ne passe pas dessous

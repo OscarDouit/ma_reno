@@ -10,7 +10,7 @@ test('Ajouter une pièce : le focus n\'est pas repris pendant la saisie', async 
   });
   await page.goto('/');
   await page.click('[data-begin]');
-  await page.locator('[data-dimafter]').click();
+  await page.locator('[data-dimafter]').press('Enter');
   await page.fill('#dimpop [name=w]', '400');
   await page.locator('#dimpop [name=d]').click();
   await page.keyboard.type('35');

@@ -3,7 +3,7 @@ import { erreurs } from './outils';
 
 /* Passe 6, étape 5 : placard tracé dans une pièce (T5), coin coupé et longueur du mur en biais. */
 const depart = async (page: Page, w: string, d: string) => {
-  await page.goto('/'); await page.click('[data-begin]'); await page.click('[data-dimafter]');
+  await page.goto('/'); await page.click('[data-begin]'); await page.locator('[data-dimafter]').press('Enter');
   await page.fill('#dimpop [name=w]', w); await page.fill('#dimpop [name=d]', d); await page.click('#dimpop [type=submit]');
   await page.click('#rqpop [data-rq=sejour]'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
 };

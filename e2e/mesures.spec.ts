@@ -230,8 +230,7 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
     await a.debut();
     a.decider(); await a.cliquer('[data-begin]');
     if (!expert) {
-      await a.cliquer('[data-namehouse]'); await page.keyboard.press('Control+a'); await a.taper('Maison des Lilas'); await a.touche('Enter');
-      a.decider(); await a.cliquer('[data-proj=renover]');
+      await a.cliquer('#brand'); await page.keyboard.press('Control+a'); await a.taper('Maison des Lilas'); await a.touche('Enter');
     }
     a.decider(); await a.cliquer('.how [data-start].p');
     await page.locator('#tools [data-tool=draw][aria-pressed=true]').waitFor();
@@ -281,7 +280,7 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
 test('ordinateur, habitué : 5 pièces par leurs cotes, tout au clavier', async ({ browser }) => {
   const { ctx, page, errs } = await ouvrir(browser, ORDI), a = new Acteur(page, 'habitué');
   await page.goto('/'); await page.locator('[data-begin]').waitFor();
-  await a.debut(); a.decider(); await a.cliquer('[data-begin]'); a.decider(); await a.cliquer('[data-dimafter]');
+  await a.debut(); a.decider(); await a.cliquer('[data-begin]'); a.decider(); await page.locator('[data-dimafter]').focus(); await a.touche('Enter');
   // largeur, profondeur, côté (rang dans la liste) ; voisine : la dernière pièce, proposée d'office
   const COTES = [['400', '350', 0], ['300', '350', 0], ['300', '350', 0], ['300', '300', 1], ['700', '300', 2]] as const;
   for (const [i, [w, d, bas]] of COTES.entries()) {
@@ -382,7 +381,7 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
     // Même navigateur pour les deux appareils : sans compte, le vrai passage du téléphone à l'ordinateur demande en plus une copie (non compté).
     const { ctx, page, errs } = await ouvrir(browser, TEL), a = new Acteur(page, profil, true), expert = profil === 'habitué';
     await page.goto('/'); await page.evaluate(() => localStorage.setItem('mareno.full', '1')); await page.reload();
-    await page.click('[data-begin]'); await page.locator('[data-dimafter]').click();
+    await page.click('[data-begin]'); await page.locator('[data-dimafter]').press('Enter');
     await page.fill('#dimpop [name=w]', '400'); await page.fill('#dimpop [name=d]', '350'); await page.press('#dimpop [name=d]', 'Enter');
     await page.click('[data-rq=sejour]'); await page.waitForTimeout(1200);
     await page.evaluate(() => localStorage.removeItem('mareno.full')); await page.goto('/?m=local'); await page.locator('#ptabs [data-ptab=travaux]').waitFor();

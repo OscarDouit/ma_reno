@@ -17,7 +17,7 @@ export type Place = { mode: 'plan' | '3d'; sec: string; v: Vue; lvl?: string; vi
 
 // ------------------------------------------------------------------ écran affiché
 /** Vues d'un élément du plan ou de la maison : elles allument Plan ou Maison 3D, pas la section d'origine. */
-const ELEMENTS = new Set(['home', 'room', 'wall', 'open', 'dev', 'circ', 'item', 'annot', 'multi', 'side', 'calque', 'mat', 'tab', 'net3', 'elev', 'roof', 'fac']);
+const ELEMENTS = new Set(['home', 'room', 'wall', 'open', 'dev', 'circ', 'item', 'annot', 'multi', 'side', 'calque', 'mat', 'tab', 'reseau', 'net3', 'elev', 'roof', 'fac']);
 /** Onglets qui sont des pages entières : leur vue porte le nom de l'onglet. */
 export const PAGES_ENTIERES = ['chantier', 'artisans', 'planning', 'budget', 'dossier'];
 /** Onglet allumé sur ordinateur. */

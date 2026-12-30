@@ -13,14 +13,14 @@ test('premier parcours : écran de départ, première pièce, chevauchement, Mes
   const errs = erreurs(page);
   await page.goto('/');
   await page.click('[data-begin]');
-  // écran de départ : une seule question, nom proposé, pas d'options avancées avant la 3e pièce
-  await expect(page.getByRole('heading', { name: 'Comment voulez-vous commencer ?' })).toBeVisible();
-  await expect(page.locator('[data-namehouse]')).toBeVisible();
+  // écran de départ : une seule question, le nom de la maison en haut, pas d'options avancées avant la 3e pièce
+  await expect(page.getByRole('heading', { name: 'Avez-vous déjà un plan ?' })).toBeVisible();
+  await expect(page.locator('.howc button')).toHaveCount(2); await expect(page.locator('#sheet')).toBeHidden(); await expect(page.locator('#brand')).toContainText('Ma maison');
   await expect(page.locator('[data-addlvl]')).toHaveCount(0);
   await expect(page.locator('#toast.on')).toHaveCount(0);
 
   // première pièce : la fenêtre « Quelle pièce ? » s'ouvre
-  await page.locator('.how [data-picktool=draw], .how .b.p').first().click();
+  await page.locator('.how [data-picktool=draw], .how .p').first().click();
   await glisser(page, 300, 300, 500, 450);
   await expect(page.locator('#rqpop')).toBeVisible();
   await page.click('[data-rq=sejour]');

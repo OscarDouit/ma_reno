@@ -50,8 +50,8 @@ test('la liste s\'ouvre sur place, bien alignée, avec le type exact de couvertu
 test('le bouton de la vignette reste à la même place et échange le plan et la 3D', async ({ page }) => {
   const errs = erreurs(page); await maison(page); await entrer(page);
   const b = page.locator('#toit3b'), ou = () => b.boundingBox(), a = await ou(), l = async (s: string) => (await page.locator(s).boundingBox())!.width;
-  expect(await l('#toit3')).toBeLessThan(400); await b.click(); await expect.poll(() => l('#toit3')).toBeGreaterThan(800); expect(await l('#plan')).toBeLessThan(400); expect(await ou()).toEqual(a);
-  await b.click(); await expect.poll(() => l('#plan')).toBeGreaterThan(800); expect(await ou()).toEqual(a);
+  expect(await l('#toit3')).toBeLessThan(400); await b.click(); await expect.poll(() => l('#toit3')).toBeGreaterThan(800); expect(await l('#toit3m')).toBeLessThan(400); expect(await ou()).toEqual(a);
+  await b.click(); await expect.poll(() => l('#toit3')).toBeLessThan(400); expect(await l('#plan')).toBeGreaterThan(800); expect(await ou()).toEqual(a);
   await menu(page, '#tools [data-lvl=l1]'); await expect(b).toBeHidden(); await expect(page.locator('#toit3')).toBeHidden(); await expect(page.locator('#plan')).toBeVisible();
   expect(errs).toEqual([]);
 });

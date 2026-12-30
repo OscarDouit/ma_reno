@@ -191,6 +191,7 @@ export function vFiche(){const M=meta();
   <label class="full">Assainissement<input class="f" data-mf="sewer" value="${esc(M.sewer)}" placeholder="Tout-à-l'égout, fosse septique…"></label>
   <label class="full">Notes<textarea class="f" data-mf="notes" placeholder="Diagnostics, servitudes, points d'attention…">${esc(M.notes)}</textarea></label>
  </div>
+ ${projLine()}
  ${Object.keys(C.rooms).length?facBlock()+surfHome()+ligneEstimation()+checkBlock():''}
  ${levels().length?nivBlock():''}
  <h3>Repartir de zéro</h3><p class="note" style="margin-top:0">Efface tous les niveaux, pièces, tâches et le budget, pour tout le monde.</p>
@@ -199,7 +200,7 @@ export function vHome(){
  // Ordinateur : tâches et paiements sont dans l'onglet « Chantier », la 3D garde la maison et ses pièces (audit passe 5, NO8)
  const suivi=tasks().length&&!S.phone;
  const by=(a,b)=>pd(a.d)-pd(b.d),T=tasks(),doing=T.filter(t=>t.st==='doing').sort(by),next=T.filter(t=>t.st==='todo').sort(by),{tb,ts}=totals(),n=next[0],M=meta();
- return`<p class="kick">${fd(TODAY,{weekday:'long',day:'numeric',month:'long'})}</p>
+ return`<div class="etr"><p class="kick">${fd(TODAY,{weekday:'long',day:'numeric',month:'long'})}</p>
  <h2>${suivi?esc(M.name):doing.length?pl(doing.length,'tâche')+' en cours':T.length?'Aucune tâche en cours':esc(M.name)}</h2>
  ${suivi?versChantier():n?`<p class="lead">Ensuite : <b>${esc(n.t.toLowerCase())}</b>, à partir du ${fd(pd(n.d),{day:'numeric',month:'long'})}.</p>`:T.length?'':'<p class="lead">Touchez une pièce de la maison pour lui ajouter des travaux. Faites glisser pour tourner autour de la maison.</p>'}
  ${M.year||M.dpe?`<div class="facts">${M.year?`<div>Construite en<b>${esc(M.year)}</b></div>`:''}${M.dpe?`<div>DPE<b>${esc(M.dpe)}${M.dpeGoal?' → '+esc(M.dpeGoal):''}</b></div>`:''}</div>`:''}
@@ -207,7 +208,7 @@ export function vHome(){
  ${!suivi&&doing.length?`<h3>En ce moment</h3>${liste(doing.map(t=>row(t)))}`:''}
  ${!suivi&&next.length?`<h3>À venir</h3>${liste(next.slice(0,3).map(t=>row(t)))}<button class="back" data-go="planning" style="margin-top:4px">Tout le calendrier →</button>`:''}
  ${levels().slice().reverse().map(l=>{const rs=roomsOf(l.id);return rs.length?`<h3>${esc(l.n)}</h3>${liste(rs.map(r=>{const i=roomInfo(r.id);return`<button data-room="${esc(r.id)}" aria-label="${esc(r.n)} ${esc(roomState(r))}, ${esc(l.n)}"><b>${esc(r.n)}</b><small>${esc(roomState(r))}</small>${i.n?`<div class="prog"><i style="width:${i.p*100}%"></i></div>`:''}</button>`}),'rooms')}`:''}).join('')}
- ${S.phone?'':'<button class="b p w" data-new>Nouvelle tâche</button>'}`}
+ ${S.phone?'':'<button class="b p w" data-new>Nouvelle tâche</button>'}</div>`}
 export function vRoom3(r){const i=roomInfo(r.id),ts=tasks().filter(t=>(t.rooms||[]).includes(r.id)).sort((a,b)=>pd(a.d)-pd(b.d)),dn=ts.filter(t=>t.st==='done').length;
  return`${back('Toute la maison')}<p class="kick">${esc(lvlName(r.lvl))} · ${esc((TYPES[r.type]||TYPES.autre).n)}</p><h2>${esc(r.n)}</h2>
  <p class="lead">${esc(roomState(r))}${i.n?` · ${dn} sur ${pl(i.n,'tâche')} ${dn>1?'terminées':'terminée'}`:''}</p>
@@ -244,9 +245,11 @@ function drawSheet(){
  else if(v.k==='item'&&S.mode==='plan'&&C.items&&C.items[v.id])h=vItem(C.items[v.id]);
  else if(v.k==='net3'&&S.mode==='3d')h=vNet3(v.t);
  else if((S.mode==='plan'||v.k==='dev')&&PL()){h=v.k==='dev'&&C.plomb[v.id]?vPdev(C.plomb[v.id]):v.k==='mat'?vPMat():vPlomb()}
- else if((S.mode==='plan'||v.k==='dev'||v.k==='circ')&&S.layer==='elec'){h=v.k==='dev'&&C.elec[v.id]?vDev(C.elec[v.id]):v.k==='circ'&&C.circuits[v.id]?vCirc(C.circuits[v.id]):v.k==='tab'?vTab():v.k==='mat'?vMat():(v.k==='room'||v.k==='home'||v.k==='dev'||v.k==='circ')?vElec():null;if(!h)h=vElec()}
+ else if((S.mode==='plan'||v.k==='dev'||v.k==='circ')&&S.layer==='elec'){h=v.k==='dev'&&C.elec[v.id]?vDev(C.elec[v.id]):v.k==='circ'&&C.circuits[v.id]?vCirc(C.circuits[v.id]):v.k==='tab'?vTab():v.k==='mat'?vMat():vElec()}
  else if(v.k==='room'&&C.rooms[v.id])h=S.mode==='plan'?vRoomPlan(C.rooms[v.id]):vRoom3(C.rooms[v.id]);
  else h=S.mode==='plan'?vPlanHome():vHome();
+ // un circuit ou une liste ouverts depuis « Circuits et vérifications » y ramènent
+ if(v.k==='reseau')V.res=true;else if(v.k==='home')V.res=false;else if(V.res)h=h.replace('class="back"','class="back bret"');
  sc.innerHTML=sortieComplete()+banner()+(!S.phone&&WP&&!estTravaux(v)&&ongletDeVue(section(v))==='travaux'?`<div class="sousw">${choixVue('travaux',section(v))}</div>`:'')+h;
  if(S.ro)for(const e of sc.querySelectorAll(RO_OFF))if(!(moe()&&e.matches(MOE_OK)))e.disabled=true;
  guider(sc);
@@ -309,12 +312,12 @@ function initTyping(){
 
 export function emptyUI(){const e=$('#empty');
  if(!S.ready){e.hidden=false;e.innerHTML=loaderHtml('Chargement de votre maison…');return}
- if(!levels().length){e.hidden=false;e.innerHTML=S.phone?'<div><h2>Pas encore de plan</h2><p>Le plan se dessine sur tablette ou ordinateur : c\'est plus précis. Ici, vous suivez le chantier.</p><a class="b" href="?m=exemple">Visiter la maison d\'exemple</a></div>':S.ro?'<div><h2>Maison vide</h2><p>Rien n\'a encore été dessiné.</p></div>':`<div class="how"><h2>Comment voulez-vous commencer ?</h2><p>Vous pourrez changer d'avis à tout moment.</p>${projLine()}
+ if(!levels().length){e.hidden=false;e.innerHTML=S.phone?'<div><h2>Pas encore de plan</h2><p>Le plan se dessine sur tablette ou ordinateur : c\'est plus précis. Ici, vous suivez le chantier.</p><a class="b" href="?m=exemple">Visiter la maison d\'exemple</a></div>':S.ro?'<div><h2>Maison vide</h2><p>Rien n\'a encore été dessiné.</p></div>':`<div class="how"><h2>Avez-vous déjà un plan ?</h2>
   <div class="howc">
-   <div class="rec"><span class="tag">Recommandé</span><span aria-hidden="true">${HI.room}</span><h3>Dessiner pièce par pièce</h3><p>Glissez sur la grille pour chaque pièce. Les murs se créent tout seuls.</p><button class="b p" data-start>Commencer le dessin</button><button class="lnk howk" data-start data-dimafter>ou entrer les dimensions au clavier</button></div>
-   <div><span aria-hidden="true">${HI.img}</span><h3>Partir d'un plan existant</h3><p>Photo ou PDF du plan (notaire, agence, architecte) à décalquer.</p><button class="b" data-startcal>Importer un plan</button></div>
-   <div><span aria-hidden="true">${HI.home}</span><h3>Voir d'abord un exemple</h3><p>Une maison de 1920 en rénovation, à explorer sans risque.</p><button class="b" data-sample>Ouvrir l'exemple</button></div>
-  </div></div>`;return}
+   <button class="p" data-start><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4ZM12 8.5v7M8.5 12h7"/></svg><b>Non, je le dessine</b><span>Pièce par pièce. Les murs se font tout seuls.</span></button>
+   <button data-startcal><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3ZM3 16l5-5 4 4 3-3 6 5"/></svg><b>Oui, je pars de lui</b><span>Une photo ou un PDF, à décalquer.</span></button>
+  </div>
+  <button class="lnk" data-sample>Regarder d'abord un exemple</button><button class="lnk howk" data-start data-dimafter>Entrer les dimensions au clavier</button></div>`;return}
  if(S.mode==='3d'&&!Object.keys(C.rooms).length){e.hidden=false;e.innerHTML='<div><h2>Pas encore de pièces</h2><p>Tracez vos pièces sur le plan pour voir la maison en 3D.</p><button class="b p" data-go="plan">Aller au plan</button></div>';return}
  if(S.mode==='3d'&&G3.net){e.hidden=false;e.innerHTML='<div><h2>La 3D n\'a pas pu se charger</h2><p>Vérifiez votre connexion, puis réessayez. Vos données sont intactes : le plan, le calendrier et le budget fonctionnent normalement.</p><button class="b p" data-re3>Réessayer</button> <button class="b" data-go="plan">Aller au plan</button></div>';return}
  if(S.mode==='3d'&&!G3.ok){e.hidden=false;e.innerHTML='<div><h2>La 3D ne peut pas s\'afficher</h2><p>Ce navigateur ne permet pas la 3D ici. Le plan, le calendrier et le budget fonctionnent normalement.</p><button class="b" data-go="plan">Aller au plan</button></div>';return}

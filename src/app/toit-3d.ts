@@ -1,6 +1,6 @@
 // @ts-nocheck
-/* Vignette de la toiture, en bas à droite du plan : la maison en 3D avec les numéros des toits. Son bouton « Agrandir », toujours
-   au même endroit, échange le plan et la 3D. Sur petit écran, la place manque : on passe de l'un à l'autre. Chargé avec panneau-toit.ts. */
+/* Vignette de la toiture : la maison en 3D avec les numéros des toits. Elle est dans la fiche, à droite du plan (refonte) ; sous le plan,
+   sur une petite fenêtre, elle reste sur le plan. Son bouton « Agrandir », toujours au même endroit, échange le plan et la 3D. Sur petit écran, la place manque : on passe de l'un à l'autre. Chargé avec panneau-toit.ts. */
 import { THREE, MQ, load3, pret3 } from './trois';
 import { aPart } from './maquette-apart';
 import { S } from './state';
@@ -10,9 +10,11 @@ import { enToiture, etat } from './roofui';
 import { coul, num } from './toit-parties';
 
 const FOV = 28, petit = matchMedia('(max-width:860px)'), stage = () => document.getElementById('stage');
-let B = null, X = null, vue = 'plan', cam = 'av', parties = false, tim = 0, cle = '', mort = false, oeil = null;
+let B = null, G = null, M = null, X = null, vue = 'plan', cam = 'av', parties = false, tim = 0, cle = '', mort = false, oeil = null;
 /** La 3D est-elle à l'écran ? Sur petit écran, seulement si on l'a demandée. */
-const visible = () => !!B && !B.hidden && (!petit.matches || vue === '3d');
+const visible = () => !!B && !B.hidden && B.isConnected && (!petit.matches || vue === '3d');
+/** La fiche est-elle à droite du plan ? La vignette y prend place. */
+export const enFiche = () => !petit.matches && !S.phone && !document.body.classList.contains('bas');
 const TXT = { av: 'Avant', ar: 'Arrière' };
 
 function creer() {
@@ -20,16 +22,29 @@ function creer() {
   B.innerHTML = `<div class="t3v"></div><div class="grp t3c" role="group" aria-label="Côté de la maison">${Object.entries(TXT).map(([k, n]) => `<button type="button" data-t3cam="${k}">${n}</button>`).join('')}</div>`;
   const g = document.createElement('button'); g.type = 'button'; g.id = 'toit3b'; g.dataset.t3 = ''; g.innerHTML = '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3h5v5M17 3l-6 6M8 17H3v-5M3 17l6-6"/></svg>Agrandir';
   const p = document.createElement('div'); p.className = 'grp'; p.id = 'toit3p'; p.setAttribute('role', 'group'); p.setAttribute('aria-label', 'Vue de la toiture'); p.innerHTML = '<button type="button" data-t3="plan">Plan</button><button type="button" data-t3="3d">En 3D</button>';
-  stage().append(B, g, p); B.after(g);
+  M = document.createElement('div'); M.id = 'toit3m'; M.dataset.t3 = ''; M.setAttribute('aria-hidden', 'true'); M.addEventListener('click', e => clic(e)); G = g; stage().append(B, g, p);
   const clic = e => { const c = e.target.closest('[data-t3cam]'), v = e.target.closest('[data-t3]'); if (c) { cam = c.dataset.t3cam; oeil = null; viser(); boutons() } else if (v) { vue = v.dataset.t3 || (vue === '3d' ? 'plan' : '3d'); taille(); boutons(); suivre(); redessiner() } };
   for (const e of [B, g, p]) e.addEventListener('click', clic);
   // un autre calque ou un autre écran : la vignette s'en va avec la toiture
   new MutationObserver(() => { if (!enToiture()) quitter() }).observe(document.getElementById('tools'), { childList: true });
-  new ResizeObserver(() => { taille(); suivre() }).observe(B); petit.addEventListener('change', () => { taille(); suivre(); redessiner() });
+  new MutationObserver(copier).observe(document.getElementById('plan'), { childList: true });
+  new ResizeObserver(() => { if (B.isConnected) { taille(); suivre() } }).observe(B); petit.addEventListener('change', () => { taille(); suivre(); redessiner() });
 }
 const redessiner = () => requestAnimationFrame(() => { if (enToiture()) drawPlan() });
+/** Chaque vue à sa place : l'image 3D dans la fiche, ou en grand à la place du plan, dont une copie prend alors sa place. */
+function ranger() {
+  const f = enFiche(), s = f && document.getElementById('toit3s'), ici = s && vue !== '3d' ? s : stage(); if (f && !s) return;
+  if (B.parentElement !== ici) ici.prepend(B); if (ici === stage() && B.nextElementSibling !== document.getElementById('labels')) document.getElementById('labels').before(B);
+  if (s) { if (G.parentElement !== s) s.append(G); if (vue === '3d') { s.prepend(M); copier() } else M.remove() } else { if (G.previousElementSibling !== B) B.after(G); M.remove() }
+}
+/** Le petit plan, cadré sur la maison. */
+function copier() {
+  if (!M?.isConnected) return; const p = document.getElementById('plan'), c = p.cloneNode(true), b = roofGeom()?.box; c.removeAttribute('id'); c.removeAttribute('tabindex'); c.removeAttribute('role'); c.removeAttribute('aria-label'); c.style.cursor = '';
+  c.querySelectorAll('[tabindex]').forEach(e => e.removeAttribute('tabindex')); if (b) c.setAttribute('viewBox', [b.x0 - 1.2, b.y0 - 1.2, b.x1 - b.x0 + 2.4, b.y1 - b.y0 + 2.4].join(' ')); M.replaceChildren(c);
+}
 function boutons() {
-  const s = stage(); s.classList.add('t3'); s.classList.toggle('t3g', vue === '3d'); s.classList.toggle('t3mort', mort);
+  ranger();
+  const s = stage(); s.classList.add('t3'); s.classList.toggle('t3f', enFiche()); s.classList.toggle('t3g', vue === '3d'); s.classList.toggle('t3mort', mort);
   document.querySelectorAll('[data-t3cam]').forEach(b => b.setAttribute('aria-pressed', b.dataset.t3cam === cam));
   document.querySelectorAll('#toit3p [data-t3]').forEach(b => b.setAttribute('aria-pressed', b.dataset.t3 === vue));
   document.getElementById('toit3b').setAttribute('aria-label', vue === '3d' ? 'Agrandir le plan' : 'Agrandir la maison en 3D');
@@ -38,7 +53,7 @@ function boutons() {
 export function montrer(eg) {
   if (!enToiture() || S.phone) return; if (!B) creer(); const n = B.hidden || !stage().classList.contains('t3'); B.hidden = false; parties = eg; boutons(); if (n) { taille(); redessiner() } suivre();
 }
-export function quitter() { if (!B || B.hidden) return; B.hidden = true; clearTimeout(tim); vue = 'plan'; oeil = null; cle = ''; stage().classList.remove('t3', 't3g', 't3mort') }
+export function quitter() { if (!B || B.hidden) return; B.hidden = true; clearTimeout(tim); vue = 'plan'; oeil = null; cle = ''; stage().classList.remove('t3', 't3f', 't3g', 't3mort'); stage().append(B, G); M.remove() }
 
 /** Le toit a changé : la 3D se refait dès que le geste s'arrête un instant. */
 export function suivre() {

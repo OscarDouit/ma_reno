@@ -24,7 +24,7 @@ test('Q33 : façades avant et après repérées, « Prête » seulement une fois
   await expect(etatDpc4(page)).toHaveText('À compléter');
   const planches = page.locator('.dpm svg');
   await expect(planches).toHaveCount(2);
-  for (const i of [0, 1]) await expect(planches.nth(i).locator('[data-rep]')).toHaveCount(7);
+  for (const [i, n] of [[0, 7], [1, 9]]) await expect(planches.nth(i).locator('[data-rep]')).toHaveCount(n); // après : une porte et une fenêtre créées
   // façades seules, sans le titre ni le tableau : les dessins eux-mêmes diffèrent
   const dessin = (i: number) => planches.nth(i).evaluate((s) => [...s.querySelectorAll('g[transform*=scale]')].map((g) => g.innerHTML).join(''));
   expect(await dessin(0)).not.toBe(await dessin(1));

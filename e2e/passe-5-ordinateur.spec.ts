@@ -27,7 +27,7 @@ async function piece(page: Page, l: string, p: string) {
   await page.locator('#rqpop [data-rq]').first().click(); await expect(page.locator('#rqpop')).toHaveCount(0);
 }
 
-test('NO1 : la toiture se quitte au premier clic, par le fil d\'Ariane ou avec Échap', async ({ page }) => {
+test('NO1 : la toiture se quitte au premier clic, par la croix ou avec Échap', async ({ page }) => {
   const errs = erreurs(page); await maison(page);
   const toit = page.locator('#sc h2', { hasText: /^Toiture$/ }), plan = planSeul(page);
   const entrer = async () => { await menu(page, '#tools [data-roofed]'); await expect(toit).toBeVisible(); };
@@ -36,7 +36,7 @@ test('NO1 : la toiture se quitte au premier clic, par le fil d\'Ariane ou avec �
   await expect(plan).toContainText('Rez-de-chaussée'); await expect(toit).toHaveCount(0);
   await expect(page.locator('#tools [data-lvlmenu]')).not.toContainText('Toit');
   await expect(page.locator('#plan')).toContainText('Séjour');
-  await entrer(); await page.click('#sc .crumb [data-back]'); await expect(plan).toBeVisible();
+  await entrer(); await page.click('#sc > .back'); await expect(plan).toBeVisible();
   // un toit choisi : le premier Échap le lâche, le second sort
   await entrer(); await page.locator('#sc [data-rsel]').first().click(); await expect(page.locator('#sc [data-rsn]')).toBeVisible();
   await page.keyboard.press('Escape'); await expect(page.locator('#sc [data-rsn]')).toHaveCount(0); await expect(toit).toBeVisible();

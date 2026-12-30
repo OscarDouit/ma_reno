@@ -73,7 +73,7 @@ export function backTo(){const v=S.v;S.confirm=null;
  if(v.k==='wfcfg'){S.v=v.from&&v.from.k!=='wfcfg'?v.from:{k:'planning'};sheet();rendre();return}
  if(v.k==='gloss'){S.v=v.from&&v.from.k!=='gloss'?v.from:{k:'home'};renderAll();rendre();return}
  if(v.k==='qty'){S.v=v.from&&v.from.k!=='qty'?v.from:{k:'home'};renderAll();rendre();return}
- if(NET()&&S.mode==='plan'){S.v={k:'home'};S.selD=null;renderAll();rendre();return}
+ if(NET()&&S.mode==='plan'){S.v={k:V.res&&v.k!=='reseau'?'reseau':'home'};S.selD=null;renderAll();rendre();return}
  if(S.mode==='3d'&&['dev','circ','net3'].includes(v.k)){S.v={k:'home'};S.selD=null;renderAll();rendre();return}
  if(v.k==='annot'||v.k==='multi'){S.v={k:'home'};S.multi=null;S.mpick=false;drawPlan();sheet();rendre();return}
  if(v.k==='wall'||v.k==='item'||v.k==='side'){S.v={k:'home'};S.selW=null;drawPlan();sheet();rendre();return}
@@ -140,6 +140,11 @@ export function loadSample(){
   E.forEach(([lvl,kind,x,y,st],i)=>{const K=EK[kind],q=devPos(kind,{x,y},lvl),dv={id:'e-ex'+i,lvl,kind,x:q.x,y:q.y,wd:q.wd,h:K.ceil?0:K.h,st:st||'neuf',pw:K.pw||0,notes:'',circ:''};dv.circ=autoCirc(dv);put('elec',dv)});
   autoGroups().forEach(([c,g])=>put('circuits',{...c,grp:g}));
   P.forEach(([lvl,kind,x,y,st],i)=>{const q=pPos(kind,{x,y},lvl);put('plomb',{id:'p-ex'+i,lvl,kind,x:q.x,y:q.y,wd:q.wd,st:st||'neuf',ec:0,slope:2,vol:PK[kind].vol||0,notes:''})});
+  // après travaux : la cloison entre le séjour et le bureau tombe avec sa porte, une buanderie et une fenêtre se créent
+  {const ph=S.phase;S.phase='projet';put('rooms',{...C.rooms['r-sejour'],d:7.5});put('rooms',{...C.rooms['r-bureau'],nul:'r-sejour'});S.phase=ph}
+  put('walls',{id:'w-ex0',lvl:'l1',k:'cloison',a:[0,4.5],b:[5,4.5],t:.1,ph:'demol'});put('openings',{...C.openings['o-ex10'],ph:'demol',phA:'garde',avec:'w-ex0'});
+  put('rooms',{id:'r-buand',lvl:'l1',n:'Buanderie',type:'buanderie',x:6.75,y:7.5,w:2.25,d:2.4,cond:'renover',notes:'',floor:'',ph:'neuf'});
+  for(const[id,kind,x,y,side,w]of[['o-ex20','porte',6.75,8.8,1,.83],['o-ex21','fenetre',9,1.75,-1,1]])put('openings',{id,lvl:'l1',kind,dir:'v',x,y,w,h:OK[kind].h,sill:OK[kind].s,hinge:0,side,ph:'neuf',notes:''});
   put('items',{id:'i-ex0',lvl:'l1',kind:'escalier',x:7.85,y:4.5,w:.9,l:2.1,rot:0});
   const DV={7:[['Thermique Dubois',12500,1],['Clim & Confort',14200,0],['Énergie Ouest',13100,0]],9:[['Plomberie Garnier',11000,1],['Bains Design',13800,0]],10:[["Isol'Habitat",5200,0],['Combles Conseil',4800,0]]};
   T.forEach(([t,lot,rooms,d,w,b,s,st,a],i)=>{const o={id:'t-ex'+i,t,lot,rooms,d,w,b,s,st,a};
@@ -214,9 +219,9 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
   if(mv){e.preventDefault();const r=C.rooms[S.sel];held(()=>commit('',()=>{const n={...r,x:r3(r.x+mv[0]*st),y:r3(r.y+mv[1]*st)};const lo=moveLodged(r,n,.005);if(lo){for(const q of lo.rooms)put('rooms',q);for(const o of lo.openings)put('openings',o);return}putWalls(r,n);put('rooms',n);putFollow(r,n)},{g:r.id,say:moved('Pièce déplacée')}))}}
  if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&(e.key==='+'||e.key==='='))zoomAt(1.4);if(S.mode==='plan'&&!e.ctrlKey&&!e.metaKey&&e.key==='-')zoomAt(1/1.4)});
 document.addEventListener('click',e=>{
- const g=e.target.closest('[data-go],[data-task],[data-cyc],[data-new],[data-back],[data-st],[data-rt],[data-dv],[data-del],[data-room],[data-start],[data-startcal],[data-stepshide],[data-sample],[data-addup],[data-adddown],[data-copybelow],[data-picktool],[data-shbelow],[data-shrect],[data-shclear],[data-shdel],[data-shroom],[data-shfreeze],[data-lvlgo],[data-lvldel],[data-lvldel2],[data-rdel],[data-dup],[data-editplan],[data-wipe],[data-wipe2],[data-dvadd],[data-aiadd],[data-calque],[data-tool2],[data-calok],[data-bghide],[data-bgdel],[data-bgdel2],[data-detect],[data-detstop],[data-adj],[data-okind],[data-oflip],[data-devk],[data-etab],[data-emat],[data-circ],[data-dst],[data-ddup],[data-ddel],[data-cfocus],[data-cdel],[data-cdel2],[data-csug],[data-idt],[data-eauto],[data-ephbal],[data-gotoelec],[data-pk],[data-pdev],[data-gotoplomb],[data-pmat],[data-oside],[data-opush],[data-ohinge],[data-oview],[data-ocenter],[data-ocorner],[data-odel],[data-odup],[data-pdev3]');
+ const g=e.target.closest('[data-go],[data-task],[data-cyc],[data-new],[data-back],[data-st],[data-rt],[data-dv],[data-del],[data-room],[data-start],[data-startcal],[data-stepshide],[data-sample],[data-addup],[data-adddown],[data-copybelow],[data-picktool],[data-shbelow],[data-shrect],[data-shclear],[data-shdel],[data-shroom],[data-shfreeze],[data-lvlgo],[data-lvldel],[data-lvldel2],[data-rdel],[data-dup],[data-editplan],[data-wipe],[data-wipe2],[data-dvadd],[data-aiadd],[data-calque],[data-tool2],[data-calok],[data-bghide],[data-bgdel],[data-bgdel2],[data-detect],[data-detstop],[data-adj],[data-okind],[data-oflip],[data-devk],[data-etab],[data-emat],[data-circ],[data-dst],[data-ddup],[data-ddel],[data-cfocus],[data-cdel],[data-cdel2],[data-csug],[data-idt],[data-eauto],[data-ephbal],[data-gotoelec],[data-pk],[data-pdev],[data-gotoplomb],[data-pmat],[data-reseau],[data-oside],[data-opush],[data-ohinge],[data-oview],[data-ocenter],[data-ocorner],[data-odel],[data-odup],[data-pdev3]');
  const o=e.target.closest('header nav [data-onglet]');if(o){ouvrirOnglet(o.dataset.onglet);return}
- if(!g||g.closest('#plan')||g.closest('#tools')&&g.dataset.go===undefined)return;const d=g.dataset;
+ if(!g||g.closest('#plan')||g.closest('#tools')&&g.dataset.go===undefined&&!g.closest('.resd'))return;const d=g.dataset;
  const ro=()=>{if(S.ro){toast('Lecture seule',false);return true}return false};
  if(d.go!==undefined)go(d.go,!!g.closest('.sous')&&g.getAttribute('aria-pressed')==='true');
  else if(d.room!==undefined)selectRoom(d.room);
@@ -224,6 +229,7 @@ document.addEventListener('click',e=>{
  else if(d.back!==undefined)backTo();
  else if(d.pdev3){S.layer='plomb';S.selD=d.pdev3;S.sel=null;S.v={k:'dev',id:d.pdev3};build3();sheet();$('#sheet').scrollTop=0}
  else if(d.pdev){S.selD=d.pdev;S.v={k:'dev',id:d.pdev};renderAll();$('#sheet').scrollTop=0}
+ else if(d.reseau!==undefined){S.v={k:'reseau'};S.selD=null;renderAll();$('#sheet').scrollTop=0}
  else if(d.pmat!==undefined){S.v={k:'mat'};sheet();$('#sheet').scrollTop=0}
  else if(d.gotoplomb!==undefined){if(S.mode!=='plan')go('plan');setLayer('plomb')}
  else if(d.gotoelec!==undefined){if(S.mode!=='plan')go('plan');setLayer('elec')}

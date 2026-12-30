@@ -72,9 +72,10 @@ test('Q27 : aucun nom de bouton en double dans Budget, Maison et la fiche d\'une
   expect(L.filter((n) => n.startsWith('Noter comme payé : ')).length).toBeGreaterThan(3);
   expect(L).not.toContain('Noter comme payé');
   expect(doubles(L)).toEqual([]);
-  await vers(page, 'maison');
+  await vers(page, 'maison'); await page.setViewportSize({ width: 860, height: 900 }); // sur grand écran, la 3D n'a plus de liste
   await page.locator('#sc .rooms [data-room]').first().waitFor();
   expect(doubles(await noms(page))).toEqual([]);
+  await page.setViewportSize(ECRAN.viewport);
   // les états des tâches ont quitté la 3D pour « Chantier » (audit passe 5, NO8)
   await vers(page, 'chantier');
   await page.locator('button.t4e').first().waitFor();

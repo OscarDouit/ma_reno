@@ -9,8 +9,8 @@ test('« Avancement » : l\'étape suivante et le drapeau gardent la hauteur de 
   const errs = erreurs(page); await exemple(page);
   await vers(page, 'plan'); await page.locator('#plan [data-open=o-ex0]').click({ force: true });
   const h = await hauteur(page).inputValue(); expect(+h).toBeGreaterThan(0);
-  await partie(page, 'travaux'); await page.locator('#sheet [data-pmk=oph]').click(); await page.locator('#sheet .pmenu [data-oph=remplace]').click();
-  await page.locator('#sheet .pbtn[data-wfs]').click(); await expect(page.locator('#tmsg')).toContainText('en cours'); await expect(hauteur(page)).toHaveValue(h);
+  await partie(page, 'travaux'); await page.locator('#sheet [data-oph=remplace]').click();
+  await page.locator('#sheet .wfa [data-wfs]').click(); await expect(page.locator('#tmsg')).toContainText('en cours'); await expect(hauteur(page)).toHaveValue(h);
   await page.locator('#sheet [data-wfb="1"]').click(); await expect(page.locator('#sheet .wfbn')).toBeVisible(); await expect(hauteur(page)).toHaveValue(h);
   // l'historique garde les deux actions
   await expect(page.locator('#sheet .wfh li')).toHaveCount(2);

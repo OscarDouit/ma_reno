@@ -77,7 +77,7 @@ export function phaseSvg(lid, u, band) {
 }
 
 /** Couleur de fond de chaque statut. */
-export const PH_COL = { garde: '#667380', reprise: '#267a86', remplace: '#8a5cd0', demol: COL_DEMOL, neuf: COL_NEUF };
+export const PH_COL = { garde: '#667380', reprise: '#8a8f98', remplace: '#4b515c', demol: COL_DEMOL, neuf: COL_NEUF };
 /** Texte lisible sur une couleur de fond. */
 export const inkOn = c => { const h = String(c || '').replace('#', ''); if (h.length < 6) return '#fff'; const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255); return .299 * r + .587 * g + .114 * b > .62 ? '#16171b' : '#fff' };
 /**
@@ -92,8 +92,8 @@ export const pill = (key, opts, cur, attrs = '') => {
     ? `<button type="button" role="option" class="pmo" data-${key}="${x[0]}" aria-selected="${String(x[0]) === String(cur)}">${x[2] ? `<i style="background:${x[2]}"></i>` : ''}<span>${x[1]}</span></button>`
     : `<b class="pmg">${x.g}</b>`).join('')}</span></span>`;
 };
-/** Ligne « Statut » (+ « Avancement » à côté). */
-export const phRow = (key, labels, cur, extra = '', title = '', pre = '') => `<div class="pills">${pre}<div class="pl"${title ? ` title="${title}"` : ''}><span>Que prévoyez-vous ?</span>${pill(key, Object.entries(labels).map(([k, n]) => [k, n, PH_COL[k]]), cur, ` data-ph="${cur}"`)}</div>${extra}</div>`;
+/** « Que prévoyez-vous ? » : une ligne par choix, l'actuel en pêche (+ l'avancement dessous). Le jaune et le bleu gardent leur sens : à démolir, à créer. */
+export const phRow = (key, labels, cur, extra = '', title = '', pre = '') => `<div class="prevu">${pre}<h3>Que prévoyez-vous ?</h3><div class="pvl" role="group" aria-label="Que prévoyez-vous ?"${title ? ` title="${title}"` : ''}>${Object.entries(labels).map(([k, n]) => `<button type="button" data-${key}="${k}" aria-pressed="${k === cur}"${S.ro ? ' disabled' : ''}><i${k === 'demol' || k === 'neuf' ? ` data-c="${k}"` : ''} aria-hidden="true"></i>${n}</button>`).join('')}</div>${extra}</div>`;
 /** Menu compact avec son intitulé. */
 export const pillL = (lab, key, opts, cur, attrs = '') => `<div class="pl"><span>${lab}</span>${pill(key, opts, cur, attrs)}</div>`;
 
