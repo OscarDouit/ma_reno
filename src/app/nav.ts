@@ -4,7 +4,7 @@ import { isWide } from './wide';
 import { defileur, enHaut, poignee } from './zoom';
 import { hideSteps } from './steps';
 import { mode } from '../account/session';
-import { delOp, newPh } from './phase';
+import { delOp, keepAsDemol, newPh } from './phase';
 import { delAnnots } from './guides';
 import { delMulti } from './select';
 import { applyCal, detect, importBg, newRoom, openCalque, setLayer } from './calque';
@@ -46,6 +46,8 @@ import { renommer } from './hmenu';
 import { estTravaux, fermer, pageDe, saisir } from './travaux';
 
 export const VIEWS={chantier:{mode:'plan',v:'chantier'},plan:{mode:'plan',v:'home'},maison:{mode:'3d',v:'home'},planning:{mode:'3d',v:'planning'},artisans:{mode:'3d',v:'artisans'},budget:{mode:'3d',v:'budget'},dossier:{mode:'plan',v:'dossier'}};
+/** Retire une ouverture ; à démolir, sa fiche reste ouverte pour proposer la tâche. */
+function oterOp(o){if(keepAsDemol(o)){S.selO=o.id;S.v={k:'open',id:o.id}}else{S.selO=null;S.v={k:'home'}}commit(...delOp(o))}
 /** Hauteur rendue au retour sur un écran déjà lu (audit passe 5, NO10). Au téléphone, voir retour.ts. */
 const rendre=()=>{if(S.phone)$('#sheet').scrollTop=0;else reprendre(S.v)};
 /** Ouvre un onglet, là où on l'avait laissé. `encore` : c'est déjà l'onglet courant ; il revient à sa vue d'ensemble, en haut (audit passe 5, NO14). */
@@ -61,8 +63,8 @@ export function go(name,encore=false){
  if(S.phone)$('#sheet').scrollTop=0;else encore?repartirDuHaut(S.v):reprendreOnglet(S.v);
  if(was!==S.mode&&S.mode==='3d'){navCur(name);busy('Construction de la maison en 3D…',()=>{renderAll(true);if(S.phone)$('#sheet').scrollTop=0});return}
  renderAll()}
-/** Onglet de l'en-tête : la vue où on l'avait laissé ; déjà ouvert, sa vue d'ensemble. */
-export function ouvrirOnglet(o){const s=section();if(ongletDeVue(s)===o)go(s,true);else go(vueDe(o))}
+/** Onglet de l'en-tête : la vue où on l'avait laissé, avec les pièces plutôt qu'un réseau ; déjà ouvert, sa vue d'ensemble. */
+export function ouvrirOnglet(o){const s=section();if(ongletDeVue(s)===o)go(s,true);else{if(o==='maison'){S.layer='archi';S.selD=null}go(vueDe(o))}}
 /** Plans en PDF, d'où que l'on vienne et quel que soit le calque resté ouvert (audit passe 5, NO2). */
 export function ouvrirPdf(){exitRoof();go('plan');S.v={k:'print'};sheet();$('#sheet').scrollTop=0}
 export function backTo(){const v=S.v;S.confirm=null;
@@ -210,7 +212,7 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const inF=e
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();delItem(id);return}
   const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],st=e.shiftKey?.1:.01;if(mv){e.preventDefault();moveItem(id,mv[0]*st,mv[1]*st);return}}
  if(S.mode==='plan'&&S.selO&&C.openings[S.selO]&&!S.ro){const o=C.openings[S.selO];
-  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();S.selO=null;S.v={k:'home'};commit(...delOp(o));return}
+  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();oterOp(o);return}
   const mv={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key],ok=o.dir==='h'?/Left|Right/.test(e.key):/Up|Down/.test(e.key);
   if(mv&&ok){e.preventDefault();const st=(e.shiftKey?.1:.01)*mv,g=opGeo(o,S.oview),n=o.dir==='h'?{...o,x:r3(o.x+st)}:{...o,y:r3(o.y+st)},c=o.dir==='h'?n.x:n.y,no=newClash(o,n)||(g&&g.dL>=0&&g.dR>=0&&(c-g.w/2<g.a0-.0005||c+g.w/2>g.a1+.0005)?'Elle est au bout du mur.':null);if(no){toast(no,false);return}commit('',()=>put('openings',n),{g:o.id,say:moved('Ouverture déplacée')});return}}
  if(S.mode==='plan'&&S.sel&&C.rooms[S.sel]&&!S.ro){
@@ -269,7 +271,7 @@ document.addEventListener('click',e=>{
  else if(d.opush){const o=C.openings[S.v.id];if(!o)return;if(pushLeft(o)===(d.opush==='l'))return;commit('Sens d\'ouverture modifié',()=>put('openings',{...o,hinge:o.hinge?0:1}))}
  else if(d.ocenter!==undefined||d.ocorner){const o=C.openings[S.v.id],g=o&&opGeo(o,S.oview);if(!g)return;
   const n=d.ocorner?setDist(o,g,d.ocorner,0):setDist(o,g,'l',r3((g.a1-g.a0-g.w)/2)),no=newClash(o,n);if(no){toast(no,false);return}commit('Ouverture déplacée',()=>put('openings',n))}
- else if(d.odel){const o=C.openings[d.odel];S.selO=null;S.v={k:'home'};if(o)commit(...delOp(o))}
+ else if(d.odel){const o=C.openings[d.odel];if(o)oterOp(o)}
  else if(d.odup){const o=C.openings[d.odup];if(!o)return;const id=uid('o'),off=(+o.w||.8)+.3,at=s=>o.dir==='h'?{...o,id,x:r3(o.x+s*off)}:{...o,id,y:r3(o.y+s*off)},g=opGeo(o,S.oview),fit=q=>{const c=o.dir==='h'?q.x:q.y,w=(+o.w||.8)/2-.005;return!g||c-w>=g.a0&&c+w<=g.a1},n=[1,-1].map(at).find(q=>fit(q)&&!whyNot(q)),no=n?null:openRule(at(1))||'Pas la place de la dupliquer sur ce mur : il manque de la longueur, ou une autre ouverture est à côté.';if(no){toast(no,false);return}S.selO=id;S.v={k:'open',id};commit('Ouverture dupliquée',()=>put('openings',n))}
  else if(d.adj){const r=C.rooms[S.v.id];if(!r)return;const W=3,D=3,id=uid('r'),n={e:{x:r.x+r.w,y:r.y,w:W,d:r.d},w:{x:r.x-W,y:r.y,w:W,d:r.d},s:{x:r.x,y:r.y+r.d,w:r.w,d:D},n:{x:r.x,y:r.y-D,w:r.w,d:D}}[d.adj];
   const h=/[ew]/.test(d.adj),v={lvl:r.lvl,type:'autre',id:'_new',...neuve(r.lvl)},g=fitNet(h?W:null,h?null:D,(a,b)=>({...v,x:d.adj==='w'?r3(n.x+W-a):r3(n.x),y:d.adj==='n'?r3(n.y+D-b):r3(n.y),w:h?a:r.w,d:h?r.d:b}));

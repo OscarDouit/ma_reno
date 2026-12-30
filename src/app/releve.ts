@@ -2,12 +2,13 @@
 /* Murs d'épaisseurs différentes (audit passe 6, demande d'Oscar). Les mesures entre murs font foi : quand deux pièces voisines
    ne tombent pas en face, c'est qu'un mur est plus épais qu'on ne l'a supposé. On ne touche jamais aux mesures, on demande quel mur.
    Ici : repérer ces écarts et écrire l'épaisseur de chaque mur sur le plan. Les réponses possibles sont dans releve-placer.ts, chargé avec le menu. */
-import { C, S, esc, isPoly, r3, roomsOf, toU } from './state';
+import { C, S, esc, isPoly, r3, roomsOf, toU, unit } from './state';
 import { inPoly, segDist } from './geom';
 import { show } from './display';
 import { wallModel } from './thick';
 import { opens } from './openings';
 import { WT, corps, wallsOf } from './walls';
+import { V } from './vars';
 
 /** Au-delà, ce n'est plus une épaisseur de mur : la façade a un vrai décroché. */
 export const MAX_ECART = .5;
@@ -92,7 +93,8 @@ export function etiquettes(lid) {
 }
 export const etiquettesVisibles = () => show('epais') && S.mode === 'plan' && ['select', 'draw'].includes(S.tool) && !S.phone && S.layer !== 'elec' && S.layer !== 'plomb';
 export function epaisSvg(lid, u) {
-  let o = ''; const P = [], H = 7.5 * u, O = opens(lid);
+  // `etq` : « À créer » et « À démolir », déjà posées par avant-apres.ts
+  let o = ''; const P = (V.etq || []).map(q => [q.x + q.w / 2, q.y + q.h / 2, q.w / 2]), H = 7.5 * u, O = opens(lid);
   for (const s of etiquettes(lid)) {
     const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]); if (L < 44 * u) continue;
     const x = nb(s.t) + (s.k === 'ecart' ? ' · écart ' + nb(s.e) : ''), W = (x.length * 3.3 + 5) * u, at = k => [s.a[0] + (s.b[0] - s.a[0]) * k + s.sh[0], s.a[1] + (s.b[1] - s.a[1]) * k + s.sh[1]];
@@ -100,6 +102,7 @@ export function epaisSvg(lid, u) {
     const libre = ([px, py]) => !O.some(q => { const w = (+q.w || .8) / 2, h = q.dir === 'h'; return Math.abs(px - q.x) < (h ? w : .3) + W && Math.abs(py - q.y) < (h ? .3 : w) + H }) && !P.some(q => Math.abs(q[0] - px) < q[2] + W && Math.abs(q[1] - py) < 2.2 * H);
     const p = [.34, .66, .2, .8, .5].map(at).find(libre); if (!p) { if (s.k !== 'ecart') continue }
     const [px, py] = p || at(.34); P.push([px, py, W]);
+    V.bulles?.push({ x: px, y: py, w: W, h: H, t: `Épaisseur du mur : ${nb(s.t)} ${unit()}`, s: s.k === 'ecart' ? `Il ne tombe pas en face du mur voisin : ${nb(s.e)} ${unit()} d'écart.` : S.ro ? '' : s.k === 'auto' ? 'Valeur supposée. Touchez le mur pour mettre la vraie.' : 'Touchez le mur pour la changer.' });
     const c = s.k === 'ecart' ? '#b45309' : '#16171b';
     o += `<g data-epais="${s.k}"><rect x="${px - W}" y="${py - H}" width="${2 * W}" height="${2 * H}" rx="${4 * u}" fill="${s.k === 'ecart' ? '#ffe9c7' : '#fff'}" stroke="${c}" stroke-opacity="${s.k === 'auto' ? .6 : 1}" stroke-width="${(s.k === 'auto' ? 1 : 1.5) * u}"${s.k === 'auto' ? ` stroke-dasharray="${2.4 * u} ${2 * u}"` : ''}/><text x="${px}" y="${py + 3.8 * u}" text-anchor="middle" font-size="${10.5 * u}" font-weight="${s.k === 'auto' ? 600 : 750}" fill="${s.k === 'ecart' ? '#8a3d05' : c}">${esc(x)}</text></g>`;
   }

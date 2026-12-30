@@ -20,10 +20,10 @@ async function agenda(page: Page, bouton: string): Promise<string> {
 
 test('Q39 et Q43 : le maître d\'œuvre ajoute une tâche à la volée, sans budget', async ({ base, browser }) => {
   const page = await ouvrir(base, browser, 'maitre_oeuvre'), errs = erreurs(page);
-  await expect(page.locator('#qa-b')).toHaveCount(0);
-  await page.click('[data-rub=vite] summary'); await page.locator('#qa-t').fill('Peinture du garage'); await page.keyboard.press('Enter');
+  await page.click('#sc [data-new]'); await expect(page.locator('#t4-b')).toHaveCount(0);
+  await page.locator('#t4-t').fill('Peinture du garage'); await page.click('[data-t4suite]');
   await expect(page.locator('#tmsg')).toContainText('« Peinture du garage » ajoutée');
-  await expect(page.locator('#qa-t')).toBeFocused();
+  await expect(page.locator('#t4-t')).toBeFocused();
   await expect.poll(async () => (await base.sql("select data->>'b' as b, data->>'lot' as lot from public.docs where coll = 'tasks' and not deleted and data->>'t' = 'Peinture du garage'"))[0]).toEqual({ b: '0', lot: 'peint' });
   expect(base.requetes.filter((r) => r.statut >= 400)).toEqual([]);
   expect(errs).toEqual([]);

@@ -18,6 +18,7 @@ import { delRoom } from './rooms';
 import { renderAll } from './panels';
 import { seen } from './steps';
 import { bas } from './zoom';
+import { barre, battants } from './noms';
 import { STL } from './ref';
 import '../styles/avant-apres.css';
 
@@ -132,14 +133,33 @@ V.deux = monter;
 V.deuxTel = () => deuxOui() ? deuxMaisons() : '';
 
 // ------------------------------------------------------------------ chaque changement porte son nom sur le plan
+/** Chaque étiquette prend la première place qui ne cache ni une autre étiquette, ni un nom de pièce, ni un battant, et qui tient à l'écran. */
 V.etiquettes = (lid, u, band) => {
-  const L = [], mets = (x, y, d) => { const f = 12 * u, w = (d ? 74 : 60) * u, h = 20 * u, q = [x - w / 2, y - h / 2, w, h]; if (L.some((o) => o.q[0] < q[0] + w && o.q[0] + o.q[2] > q[0] && o.q[1] < q[1] + h && o.q[1] + h > q[1])) return; L.push({ q, s: `<rect x="${q[0]}" y="${q[1]}" width="${w}" height="${h}" rx="${6 * u}" fill="var(--c-${d ? 'demol' : 'neuf'})"/><text x="${x}" y="${y + f * .36}" text-anchor="middle" font-size="${f}" font-weight="700" fill="${d ? '#16171b' : '#fff'}">${d ? 'À démolir' : 'À créer'}</text>` }); };
-  const T = tout(lid).map(([c, x]) => [c, x, st(c, x)]).filter((x) => x[2] === 'neuf' || x[2] === 'demol');
-  const mil = { rooms: (r) => { const [x, y] = rlabel(r); return [x, y + 30 * u]; }, walls: (w) => [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2],
-    items: (i) => i.a ? [(i.a[0] + i.b[0]) / 2, (i.a[1] + i.b[1]) / 2] : [i.x, i.y + 18 * u],
-    openings: (o) => { const { c, T } = band(o), s = R0.some((r) => inRoom(r, o.dir === 'h' ? c.x : c.x + .5, o.dir === 'h' ? c.y + .5 : c.y)) ? -1 : 1; return o.dir === 'h' ? [c.x, c.y + s * (T / 2 + 18 * u)] : [c.x + s * (T / 2 + 44 * u), c.y]; } };
-  const R0 = roomsOf(lid);
-  for (const [c, x, p] of T) { if (x.avec || x.id === S.selO || x.id === S.selW || S.v.id === x.id && c !== 'rooms') continue; mets(...mil[c](x), p === 'demol'); }
+  const L = [], croise = (p, q) => p.x < q.x + q.w && p.x + p.w > q.x && p.y < q.y + q.h && p.y + p.h > q.y, noms = V.noms || [], [vx, vy, vw, vh] = V.vbP, B = opens(lid).flatMap(battants), f = 12 * u, h = 20 * u;
+  const mets = (P, d) => {
+    const w = (d ? 74 : 60) * u; let best = null;
+    P.forEach(([x, y], i) => {
+      const q = { x: x - w / 2, y: y - h / 2, w, h }, m = 4 * u, dehors = q.x < vx + m || q.x + w > vx + vw - m || q.y < vy + m || q.y + h > vy + vh - m;
+      const n = (L.some((o) => croise(o, q)) ? 100 : 0) + (dehors ? 20 : 0) + (noms.some((o) => croise(o, q)) ? 10 : 0) + (B.some((b) => barre([q.x, q.y, w, h], b)) ? 3 : 0) + i / 10;
+      if (!best || n < best.n) best = { ...q, n };
+    });
+    if (!best || best.n >= 100) return;
+    const c = best.x + w / 2, y = best.y + h / 2;
+    L.push({ ...best, s: `<g data-etq="${d ? 'demol' : 'neuf'}"><rect x="${best.x}" y="${best.y}" width="${w}" height="${h}" rx="${6 * u}" fill="var(--c-${d ? 'demol' : 'neuf'})"/><text x="${c}" y="${y + f * .36}" text-anchor="middle" font-size="${f}" font-weight="700" fill="${d ? '#16171b' : '#fff'}">${d ? 'À démolir' : 'À créer'}</text></g>` });
+  };
+  const T = tout(lid).map(([c, x]) => [c, x, st(c, x)]).filter((x) => x[2] === 'neuf' || x[2] === 'demol'), R0 = roomsOf(lid);
+  const sur = (a, b) => [.5, .32, .68, .2, .8, .1, .9].map((k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]);
+  const places = {
+    rooms: (r) => { const n = noms.find((o) => o.id === r.id); if (!n) return [rlabel(r)]; const x = n.x + n.w / 2, y = n.y + n.h / 2; return [[x, n.y + n.h + 13 * u], [x, n.y - 13 * u], [n.x + n.w + 42 * u, y], [n.x - 42 * u, y]]; },
+    // sur le mur, sinon juste à côté : au téléphone, le nom de la pièce peut être tout contre
+    walls: (w) => { const l = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1, nx = (w.a[1] - w.b[1]) / l, ny = (w.b[0] - w.a[0]) / l, e = (Math.abs(nx) * 42 + Math.abs(ny) * 15) * u, P = sur(w.a, w.b); return [...P, ...[1, -1].flatMap((s) => P.slice(0, 3).map(([x, y]) => [x + s * nx * e, y + s * ny * e]))]; },
+    items: (i) => i.a ? sur(i.a, i.b) : [[i.x, i.y + 18 * u], [i.x, i.y - 18 * u]],
+    openings: (o) => {
+      const { c, T } = band(o), H = o.dir === 'h', s = R0.some((r) => inRoom(r, H ? c.x : c.x + .5, H ? c.y + .5 : c.y)) ? -1 : 1, w = (+o.w || .8) / 2, dl = ((opPh(o) === 'demol' ? 37 : 30) + 6) * u, n = T / 2 + (H ? 18 * u : dl), l = w + (H ? dl : 18 * u);
+      return H ? [[c.x, c.y + s * n], [c.x - l, c.y], [c.x + l, c.y], [c.x, c.y - s * n]] : [[c.x + s * n, c.y], [c.x, c.y - l], [c.x, c.y + l], [c.x - s * n, c.y]];
+    } };
+  for (const [c, x, p] of T) { if (x.avec || x.id === S.selO || x.id === S.selW || S.v.id === x.id && c !== 'rooms') continue; mets(places[c](x), p === 'demol'); }
+  V.etq = L;
   return L.length ? `<g pointer-events="none">${L.map((x) => x.s).join('')}</g>` : '';
 };
 

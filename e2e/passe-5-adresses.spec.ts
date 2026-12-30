@@ -194,14 +194,15 @@ test('NO14 : recliquer sur « Plan » ramène aux pièces, au niveau en cours', 
   await menu(page, '#tools [data-roofed]'); await onglet(page, 'budget'); await onglet(page, 'plan'); await expect(planSeul(page)).toBeVisible();
 });
 
-test('NO14 : « Voir le chantier avancer » ouvre la 3D et lance les dates', async ({ page }) => {
+test('NO14 : dans la 3D, « Voir le chantier avancer » lance les dates', async ({ page }) => {
   const errs = erreurs(page); await maison(page);
-  for (const o of ['planning', 'planning']) { // deux fois : la lecture repart
-    await onglet(page, o); await expect(page.locator('#sc [data-go=maison]')).toHaveCount(0); await page.click('#sc [data-avancer]');
-    await expect(allume(page)).toHaveText('3D'); 
-    // la lecture dure deux secondes : on la guette à chaque image, sans quoi une machine chargée la manque
-    await page.waitForFunction(() => { const t = document.querySelector('#scrub:not([hidden]) #atl')?.textContent; return !!t && !/Aujourd'hui/.test(t); }, null, { polling: 'raf', timeout: 40_000 });
-  }
+  await onglet(page, 'planning'); await expect(page.locator('#sc').getByText('Voir le chantier avancer')).toHaveCount(0); // un seul bouton, dans la 3D
+  // la lecture dure quelques secondes : on la guette à chaque image, sans quoi une machine chargée la manque
+  const avance = () => page.waitForFunction(() => { const t = document.querySelector('#scrub:not([hidden]) #atl')?.textContent; return !!t && !/Aujourd'hui/.test(t); }, null, { polling: 'raf', timeout: 40_000 });
+  await onglet(page, 'maison'); await page.click('.tz-3d [data-film]'); await avance();
+  // après un détour, la barre des dates est restée ouverte : la lecture finie, son bouton la relance
+  await onglet(page, 'planning'); await onglet(page, 'maison');
+  await expect(page.locator('#atl')).toContainText('Aujourd\'hui', { timeout: 40_000 }); await page.click('#play'); await avance();
   expect(errs).toEqual([]);
 });
 
