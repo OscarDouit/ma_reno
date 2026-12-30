@@ -76,7 +76,7 @@ export function ficheTache(t) {
     (() => { const h = blocConfier(t); return h ? rub('mb', 'personne', 'Ce que l\'artisan voit', t.mb ? 'Confiée à un membre' : 'Personne ne voit les montants', h) : ''; })(),
     rub('ag', 'calendrier', 'Agenda et lien', '', `<div class="t4bs">${t.d ? '<button class="b s" data-agenda="tache">Ajouter à mon agenda</button>' : ''}${lienTache(t)}</div>${t.d ? `<p class="note">Fin prévue le ${jour(end(t))}.</p>` : ''}`),
   ].join('');
-  return carte('Fiche de la tâche', 'outils', titre, sous, `
+  return carte(`Fiche de la tâche : ${esc(t.t || 'sans nom')}`, 'outils', titre, sous, `
    ${duPlan ? `<button class="t4p t4ret" data-back>Revenir à : ${esc(ecran(f))}</button>` : ''}
    <div class="seg3 t4st" role="group" aria-label="Avancement">${['todo', 'doing', 'done'].map((k) => `<button class="${k}" data-st="${k}" aria-pressed="${(t.st || 'todo') === k}"${lim && !S.art ? ' disabled' : ''}>${STL[k]}</button>`).join('')}</div>
    ${restNote(t)}
@@ -98,7 +98,7 @@ export function ficheArtisan(id) {
   const paie = a.P.length || a.reste || a.paye ? `<section class="t4z" aria-label="Paiements"><h3>${a.reste ? `Reste à payer : ${eur(a.reste)}` : 'Tout est payé'}</h3><p class="note">${[a.du && `À payer maintenant : ${eur(a.du)}`, a.paye && `Déjà payé : ${eur(a.paye)}`].filter(Boolean).join('. ')}${a.du || a.paye ? '.' : ''}</p>
    ${P.map(({ t, x }) => `<div class="t4x2 pay2">${caseP(t, x, `${nomPaie(x)}, ${t.t}`)}<button type="button" class="t4x4" data-task="${esc(t.id)}"><b>${esc(x.n || 'Paiement')}</b>${echeance(x)}${a.T.length > 1 ? `<small>${esc(t.t)}</small>` : ''}<strong>${eur(+x.m || 0)}</strong></button></div>`).join('')}</section>` : '';
   const seul = a.fiche && !T.length;
-  return carte('Fiche de l\'artisan', 'personne', `<h2>${esc(a.n)}</h2>`, sous ? `<p>${sous}</p>` : '', `
+  return carte(`Fiche de l'artisan : ${esc(a.n)}`, 'personne', `<h2>${esc(a.n)}</h2>`, sous ? `<p>${sous}</p>` : '', `
    <section class="t4z t4z0" aria-label="Tâches et devis"><h3>${T.length ? 'Tâches et devis' : 'Aucune tâche pour l\'instant'}</h3>${T.map(lig).join('')}${S.ro ? '' : `<button class="b t4w" data-t4new="tache" data-t4a="${esc(a.n)}">${PLUS}Lui confier une tâche</button>`}</section>${paie}
    <div class="t4z">${S.ro ? '' : action(`data-t4new="devis" data-t4a="${esc(a.n)}"`, 'euro', 'Ajouter un devis')}
    ${rub('tel', 'note', 'Appeler ou écrire', a.tel ? esc(a.tel) : 'Numéro à noter', `<div class="t4ch"><label class="full">Téléphone<input class="f" type="tel" id="t4-tel" value="${esc(a.tel)}"${S.ro ? ' disabled' : ''}></label></div>${tel ? `<div class="t4bs"><a class="b s" href="tel:${tel}">Appeler</a><a class="b s" href="sms:${tel}">Envoyer un message</a></div>` : ''}`)}
