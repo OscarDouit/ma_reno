@@ -16,7 +16,6 @@ import { isStair } from './items';
 import { structName } from './struct';
 import { delRoom } from './rooms';
 import { renderAll } from './panels';
-import { seen } from './steps';
 import { bas } from './zoom';
 import { barre, battants } from './noms';
 import { STL } from './ref';
@@ -85,9 +84,9 @@ function image(lid, ph) {
     const R = roomsOf(lid), T = ph === 'projet' ? tout(lid) : [], neuf = T.filter(([c, x]) => st(c, x) === 'neuf'), demol = T.filter(([c, x]) => st(c, x) === 'demol'), D = (c, L) => L.filter((x) => x[0] === c).map((x) => x[1]);
     const trait = (w, k) => `<path d="M${w.a.join(' ')}L${w.b.join(' ')}" stroke="${k}" stroke-width="${Math.max(.22, +w.t || 0)}"/>`;
     const svg = R.map((r) => `<path d="${chemin(rpts(r))}" fill="${r.type === 'exterieur' ? 'none' : '#fff'}"${r.type === 'exterieur' ? ' stroke="#55585f" stroke-width=".08" stroke-dasharray=".25 .2"' : ''}/>`).join('')
-      + bodySvg(lid, .05, R, wallsOf(lid), '#24262c', '#24262c', .05)
+      + bodySvg(lid, .05, R, wallsOf(lid), '#24262c', '#24262c', .05, undefined, ph === 'projet' ? { col: 'var(--c-neuf)', fill: 'var(--c-neuf)' } : null)
       + wallsOf(lid).map((w) => trait(w, wPh(w) === 'neuf' && ph === 'projet' ? 'var(--c-neuf)' : '#24262c')).join('')
-      + D('rooms', neuf).map((r) => `<path d="${chemin(rpts(r))}" fill="none" stroke="var(--c-neuf)" stroke-width=".3"/>`).join('')
+      + D('rooms', neuf).filter((r) => r.type === 'exterieur').map((r) => `<path d="${chemin(rpts(r))}" fill="none" stroke="var(--c-neuf)" stroke-width=".3"/>`).join('')
       + opens(lid).map((o) => { const [x, y, w, h] = bande(o), n = ph === 'projet' && opPh(o) === 'neuf'; return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff"${n ? ' stroke="var(--c-neuf)" stroke-width=".14"' : ''}/>`; }).join('')
       + D('rooms', demol).map((r) => `<path d="${chemin(rpts(r))}" fill="var(--c-demol)" stroke="var(--c-demol)" stroke-width=".25"/>`).join('') + D('walls', demol).map((w) => trait(w, 'var(--c-demol)')).join('')
       + D('openings', demol).map((o) => { const [x, y, w, h] = bande(o); return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--c-demol)" stroke="var(--c-demol)" stroke-width=".12"/>`; }).join('');
@@ -118,7 +117,7 @@ let tard = 0;
 const grand = () => !S.phone && !bas() && innerWidth > 860;
 /** Pose les images sur le plan et la 3D, et le fond bleu d'« Après travaux ». Les images attendent la fin d'un geste. */
 export function monter() {
-  const ap = phase() === 'projet'; document.body.classList.toggle('ap', ap); if (ap) seen('ap');
+  const ap = phase() === 'projet'; document.body.classList.toggle('ap', ap);
   const ici = grand() && ['plan', '3d'].includes(S.mode) && !S.walk && !S.roofEd && S.ready && !$('#app').classList.contains('dos') && !$('#app').classList.contains('wide');
   // téléphone : l'écran Maison les pose en bas (tel-maison.ts)
   if (S.phone) { document.getElementById('deux')?.remove(); if (!tard) tard = setTimeout(function tel() { if (V.drag) { tard = setTimeout(tel, 200); return; } tard = 0; if (!document.getElementById('pmbas')?.vu?.endsWith(V.deuxTel())) V.maison?.(); }, 60); return; }

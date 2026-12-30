@@ -37,7 +37,7 @@ import { $, C, S, UNITS, end, esc, eur, fd, fmtN, isPoly, levels, lvlName, m2, m
 import { toolsUI } from './tools';
 import { toast, histUi } from './save';
 import { loaderHtml, navCur } from './loader';
-import { seen, stepsBlock } from './steps';
+import { bandeau, guider, seen, stepsBlock } from './steps';
 import { afterPhoneSheet, duTelephone, phoneSheet, sortieComplete } from './phone';
 import { widePage } from './wide';
 import { projLine } from './first';
@@ -51,7 +51,6 @@ import { drafts, mark, refocus } from './focus';
 import { lateTxt } from './etat';
 import { liste } from './liste';
 import { pl } from './typo';
-import { guider } from './steps';
 import { section } from './adresse';
 import { placer } from './arrivee';
 import { lienSortie } from '../account/sortie';
@@ -335,7 +334,7 @@ export function renderAll(b3?){
  $('#plan').style.display=S.mode==='plan'?'block':'none';$('#three').hidden=S.mode!=='3d';
  emptyUI();toolsUI();scrub();
  if(S.mode==='plan'){$('#labels').innerHTML='';drawPlan()}else{init3();size3();if(b3!=='skip')build3(b3===true)}
- safeSheet();
+ safeSheet();bandeau();
 }
 
 export function init(){

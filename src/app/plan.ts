@@ -33,7 +33,7 @@ import { measPrevSvg } from './measfx';
 import { newCond } from './suppose';
 import { followMap, followOpens, followTxt, putWalls } from './follow';
 import { askOverlap, overlapSvg, overlaps, slideOut } from './overlap';
-import { wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideKey, sideSvg, sideDragMove, sideDragEnd, wallSide, gripStart } from './walls';
+import { bleu, wallsOf, addWall, endChain, wDragEnd, wDragMove, wDragStart, wSnap, wallDefs, wallPreview, wallUnder, wallsSvg, sideAt, sideKey, sideSvg, sideDragMove, sideDragEnd, wallSide, gripStart } from './walls';
 import { epaisSvg, etiquettesVisibles } from './releve';
 import { placerNom } from './noms';
 
@@ -65,7 +65,7 @@ V.ficheVue=ficheVue;
    ne doit jamais actionner le bouton qui vient d'apparaître dessous (« Supprimer », par exemple). */
 let appui=null;const surFiche=e=>!!e.target.closest?.('#sheet');
 addEventListener('pointerdown',e=>{const a=appui,double=a&&a.plan&&e.timeStamp-a.t<500&&Math.hypot(e.clientX-a.x,e.clientY-a.y)<12;appui={plan:!surFiche(e)||!!double,x:e.clientX,y:e.clientY,t:e.timeStamp}},true);
-addEventListener('click',e=>{if(e.detail&&appui?.plan&&surFiche(e)&&largeurFiche()){e.preventDefault();e.stopImmediatePropagation()}},true);
+for(const t of['mousedown','click'])addEventListener(t,e=>{if(e.detail&&appui?.plan&&surFiche(e)&&largeurFiche()){e.preventDefault();e.stopImmediatePropagation()}},true);
 export function planVB(){
  const all=Object.values(C.rooms);let x0=0,y0=0,x1=12,y1=9;
  const bx=all.map(r=>[r.x,r.y,r.x+r.w,r.y+r.d]),B=S.roofEd&&!NET()?null:curBg();if(B)bx.push([B.x,B.y,B.x+B.w,B.y+B.h]);
@@ -210,7 +210,7 @@ export function drawPlan(){
   o+='</g>';
  }
  // murs dans leur épaisseur réelle : façades vers l'extérieur, murs intérieurs centrés
- {o+=`<g pointer-events="none"${NET()?' opacity=".55"':''}>${bodySvg(cur.id,u,rs,wsD,undefined,undefined,undefined,V.drag&&V.drag.sh)}${NET()?wallsSvg(cur.id,u,true):''}</g>`}
+ {o+=`<g pointer-events="none"${NET()?' opacity=".55"':''}>${bodySvg(cur.id,u,rs,wsD,undefined,undefined,undefined,V.drag&&V.drag.sh,NET()?null:bleu())}${NET()?wallsSvg(cur.id,u,true):''}</g>`}
  o+=overlaySvg(u);
  const T0=Math.max(.1,5*u),EL=NET();if(!EL)o+=wallsSvg(cur.id,u,false);if(!EL)o+=sideSvg(cur.id,u);o+=itemsSvg(cur.id,u,EL,'base');if(!EL)o+=ghost('stair',u);
  if(EL)o+='<g pointer-events="none">';for(const q of opens(cur.id)){const oo=V.drag&&V.drag.id===q.id?V.drag.r:V.drag&&V.drag.os&&V.drag.os[q.id]||q,wu=wallUnder(oo);const ob=opBand(oo);const md=oo.id!==S.selO?'':V.drag&&V.drag.mode==='omove'&&V.drag.moved&&omoveNo(V.drag)?'no':'on';o+=ob?opSvg(ob.o,u,ob.T,md):opSvg(oo,u,wu?Math.max(T0,(+wu.t||.07)+2*u):T0,md)}if(EL)o+='</g>';

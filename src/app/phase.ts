@@ -56,7 +56,7 @@ export function phaseSvg(lid, u, band) {
   for (const r of Object.values(C.rooms || {})) {
     if (r.lvl !== lid || (r.ph !== 'neuf' && r.ph !== 'demol')) continue; const P = rpts(r); if (P.length < 3) continue;
     const d = 'M' + P.map(p => p.join(' ')).join('L') + 'Z';
-    o += r.ph === 'neuf' ? `<path d="${d}" fill="none" stroke="${COL_NEUF}" stroke-width="${3 * u}" stroke-dasharray="${8 * u} ${4 * u}" pointer-events="none"/>`
+    o += r.ph === 'neuf' ? r.type !== 'exterieur' ? '' : `<path d="${d}" fill="none" stroke="${COL_NEUF}" stroke-width="${3 * u}" stroke-dasharray="${8 * u} ${4 * u}" pointer-events="none"/>`
       : `<g data-room="${r.id}" style="cursor:pointer"><path d="${d}" fill="${COL_DEMOL}" fill-opacity=".35" stroke="${S.sel === r.id ? 'var(--acc)' : COL_DEMOL}" stroke-width="${2 * u}" stroke-dasharray="${6 * u} ${4 * u}"/></g>`;
   }
   for (const q of Object.values(C.openings || {})) {

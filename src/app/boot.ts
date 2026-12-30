@@ -6,6 +6,7 @@ import { caps } from './calque';
 import { VIEWS, go } from './nav';
 import { renderAll } from './panels';
 import { drawPlan, ficheVue } from './plan';
+import { bandeau } from './steps';
 import { toolsUI } from './tools';
 import { connect, put } from './save';
 import { $, C, DEFMETA, S, levels, meta } from './state';
@@ -28,5 +29,5 @@ ready.then(m=>{setTimeout(()=>{$('#brand').title=S.phone?'Compte et maison':'Fic
  if(m.kind==='house')import('./nouveau').then(n=>n.suivre()).catch(()=>{});
  connect().then(()=>{if(m.kind==='local'&&S.phone)setTimeout(()=>{if(!C.meta)put('meta',{...meta(),id:'house'})},1500)})});
 caps();
-roP.observe($('#stage'));new ResizeObserver(ficheVue).observe($('#sheet'));
+roP.observe($('#stage'));new ResizeObserver(()=>{ficheVue();bandeau()}).observe($('#sheet'));
 }

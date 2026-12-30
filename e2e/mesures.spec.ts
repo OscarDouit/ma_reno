@@ -251,7 +251,7 @@ for (const profil of ['débutant', 'habitué'] as Profil[]) {
     if (!expert) {
       await a.vers('plan');
       // l'étape 5 de « Vos premiers pas » ouvre la même fiche que « Ajouter une tâche »
-      const pas = page.locator('#sc [data-first]').first();
+      const pas = page.locator('[data-first]:visible').first();
       if (await pas.isVisible()) { a.decider(); await a.cliquer(pas); ouverte = true; await capture(page, 't3-premier-chantier'); }
     }
     if (!ouverte) { if (!(await page.locator('.sous [data-go=planning][aria-pressed=true]').count())) await a.vers('planning'); await a.cliquer(page.locator('#sc [data-new]').first()); }
