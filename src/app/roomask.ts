@@ -151,4 +151,8 @@ document.addEventListener('click', (e) => {
     renderAll();
   }
 });
-document.addEventListener('toggle', (e) => { if (e.target.matches?.('.rmore')) S.rmore = e.target.open; }, true);
+// partie « Travaux » de la fiche : une section ouverte à la fois, gardée quand le panneau se redessine
+document.addEventListener('toggle', (e) => {
+  const k = e.target.dataset?.fpd; if (!k) return;
+  if (e.target.open) { S.rmore = k; for (const d of document.querySelectorAll('.fpd[open]')) if (d !== e.target) d.open = false; } else if (S.rmore === k) S.rmore = '';
+}, true);

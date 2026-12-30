@@ -52,10 +52,10 @@ const groupe = (nom, h, titre = true) => `<div class="fm-g" role="group" aria-la
 /** Choix secondaires : tous visibles et repliés à chaque nouvelle sélection (demande d'Oscar), un seul bloc ouvert à la fois. */
 let repli = '', vue = '';
 const TONS = { usage: 'type', modele: 'type', profil: 'type', hprofil: 'type', poser: 'type', reglages: 'type', sens: 'sens', fini: 'matiere', reunir: 'matiere' };
-/** Une rubrique repliée : sa valeur actuelle se lit sous son nom. */
-const plier = (cle, dessin, nom, h, val = '') => `<details class="fm-d" data-ton="${TONS[cle] || 'position'}" data-fmd="${cle}"${repli === cle ? ' open' : ''}><summary><i class="fm-lo" aria-hidden="true">${dessin}</i><span>${nom}${val ? `<small>${val}</small>` : ''}</span></summary><div class="fm-dc">${h}</div></details>`;
+/** Une rubrique repliée : sa valeur actuelle se lit à droite de son nom, ou dessous si la place manque. Ouverte, un filet relie ses lignes à son logo. */
+const plier = (cle, dessin, nom, h, val = '') => `<details class="fm-d" data-ton="${TONS[cle] || 'position'}" data-fmd="${cle}"${repli === cle ? ' open' : ''}><summary><i class="fm-lo" aria-hidden="true">${dessin}</i><span><b>${nom}</b>${val ? `<small>${val}</small>` : ''}</span></summary><div class="fm-dc">${h}</div></details>`;
 /** Les réglages rares d'un élément, repliés ensemble sous une seule ligne. */
-const plus = (dit, h) => `<details class="fm-d fm-plus" data-ton="gris" data-fmd="plus"${plusOuvert ? ' open' : ''}><summary><i class="fm-lo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></i><span>Plus de réglages<small>${dit}</small></span></summary><div class="fm-dc">${h}</div></details>`;
+const plus = (dit, h) => `<details class="fm-d fm-plus" data-ton="gris" data-fmd="plus"${plusOuvert ? ' open' : ''}><summary><i class="fm-lo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></i><span><b>Plus de réglages</b><small>${dit}</small></span></summary><div class="fm-dc">${h}</div></details>`;
 const champ = (nom, attrs, v, u = unit()) => `<label>${nom}<span class="uin"><input class="f" type="number" inputmode="decimal" step="${ust()}" ${attrs} value="${v}"><i>${u}</i></span></label>`;
 const champs = (...L) => `<div class="fg fm-f">${L.join('')}</div>`;
 const note = (t) => `<p class="note">${t}</p>`;
@@ -70,6 +70,7 @@ const longueur = (attr, nom, v, ex, plus = '') => `<div class="fm-s fm-len" data
 
 // ------------------------------------------------------------------ outils
 const EPAIS = '<svg viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3V21M23 3V21" stroke-width="2.4"/><path d="M2 12H9M6 9l3 3-3 3M34 12H27M30 9l-3 3 3 3"/></svg>';
+const PENTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 5l9 6M5 20h14M5 11v9M19 11v9"/></svg>';
 const ANGLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 19H4L15 5"/><path d="M12 19a8 8 0 0 0-3.1-6.3"/></svg>';
 function murs() {
   const sk = S.tool === 'struct' ? S.structKind || 'ipn' : '', wk = sk ? '' : S.wallKind || 'cloison';
@@ -86,9 +87,14 @@ function mesurer() {
     + (n && !S.ro && !V.mt ? sec(groupe(`${n} repère${n > 1 ? 's' : ''}`, li('data-gundo', logo('retirer'), 'Retirer le dernier') + li('data-gclear', logo('effacer'), 'Tout effacer', undefined, 'rouge')), 'gris') : '') };
 }
 const modeles = (t, cur, attr) => Object.entries(OK).filter(([, x]) => x.t === t).map(([k, x]) => li(`${attr}="${k}"`, logo(k), esc(x.n), cur === k)).join('');
-const nomDe = (r) => `<label class="fm-nom">Nom<input class="f" id="r-n" data-rf="n" value="${esc(r.n)}" aria-label="Nom de la pièce"></label>`;
-/** Croquis d'une pièce : ses deux mesures entre les murs et son nom, ou sa forme si elle est libre. */
-const vueDe = (r) => !base(r) && !solDroit(r) ? croquisForme(r, nomDe(r)) : croquisPiece(r, champ('Largeur', `min="${toU(.5)}" data-rf="w" aria-label="Largeur"`, toU(netDims(r).w)), champ('Profondeur', `min="${toU(.5)}" data-rf="d" aria-label="Profondeur"`, toU(netDims(r).d)), nomDe(r));
+/** Hauteur d'une pièce, à côté de ses deux autres cotes. Sous la toiture, ou dehors, elle ne se règle pas ici. */
+const hauteurDe = (r) => {
+  if (r.type === 'exterieur' || underRoof(r)) return '';
+  const h = champ(r.plaf ? 'Au faîtage' : 'Hauteur', `min="${toU(1)}" max="${toU(8)}" data-rf="hsp"${r.plaf ? '' : ' aria-label="Hauteur sous plafond"'}`, toU(hsp(r)));
+  return r.plaf ? champTip('faitage', h) : h;
+};
+/** Croquis d'une pièce : ses cotes entre les murs, ou sa forme si elle est libre. */
+const vueDe = (r) => !base(r) && !solDroit(r) ? croquisForme(r, hauteurDe(r)) : croquisPiece(r, champ('Largeur', `min="${toU(.5)}" data-rf="w" aria-label="Largeur"`, toU(netDims(r).w)), champ('Profondeur', `min="${toU(.5)}" data-rf="d" aria-label="Profondeur"`, toU(netDims(r).d)), hauteurDe(r));
 const poserDe = (r) => r.type === 'exterieur' ? '' : plier('poser', logo('porte'), 'Porte ou fenêtre', li('data-picktool="door"', logo('porte'), 'Poser une porte') + li('data-picktool="win"', logo('fenetre'), 'Poser une fenêtre') + li('data-kbpose="door"', logo('porteDim'), 'Porte par dimensions') + li('data-kbpose="win"', logo('fenetreDim'), 'Fenêtre par dimensions'), 'Au clic ou par dimensions');
 function outil() {
   const t = S.tool;
@@ -98,7 +104,7 @@ function outil() {
   if (t === 'draw') {
     // on enchaîne les pièces : l'essentiel sur la dernière, pour laisser la place de dessiner la suivante ; rien tant que la barre d'après tracé (#rqpop) le demande
     const r = !$('#rqpop') && S.v.k === 'room' && C.rooms[S.v.id];
-    return { t: r ? esc(r.n) : 'Pièce', logo: tuile(r && TYPES[r.type] ? r.type : 'autre'), h: (r ? vueDe(r) : '') + sec((r ? poserDe(r) : '') + li('data-dimroom', logo('dimensions'), r ? 'Pièce suivante par dimensions' : 'Taper ses dimensions'), 'type') };
+    return { t: r ? esc(r.n) : 'Pièce', piece: r, logo: tuile(r && TYPES[r.type] ? r.type : 'autre'), h: (r ? vueDe(r) : '') + sec((r ? poserDe(r) : '') + li('data-dimroom', logo('dimensions'), r ? 'Pièce suivante par dimensions' : 'Taper ses dimensions'), 'type') };
   }
   if (t !== 'door' && t !== 'win') return null;
   const k = t === 'door' ? S.lastDoor : S.lastWin;
@@ -107,15 +113,16 @@ function outil() {
 
 // ------------------------------------------------------------------ pièce
 const dessus = (r) => { const L = levels(), [x, y] = rlabel(r); for (const l of L.slice(L.findIndex((q) => q.id === r.lvl) + 1)) for (const q of roomsOf(l.id)) if (q.type !== 'exterieur' && inRoom(q, x, y)) return q; return null; };
-function hauteurs(r) {
+/** Forme du plafond, un choix par ligne, avec ce qui ne se règle que là. */
+function plafond(r) {
   if (r.type === 'exterieur') return '';
   const num = (nom, k, v, a, b, x = '') => champ(nom, `min="${toU(a)}" max="${toU(b)}" data-rf="${k}"${x}`, v === '' ? '' : toU(v));
-  const choix = (nom, k, o, cur) => `<label class="full">${nom}<select class="f" data-rf="${k}">${Object.entries(o).map(([v, n]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
-  const cmb = r.type === 'combles' ? choix('Combles', 'cmb', CMB, r.cmb || 'non') : '', muret = r.lo != null && r.lo !== '' ? +r.lo : atticH(C.levels[r.lvl]) ?? .8;
-  if (underRoof(r)) return champs(num('Hauteur du muret', 'lo', muret, 0, 3), num('Plafond plat à', 'plafH', +r.plafH > 0 ? +r.plafH : '', 1, 8, ' placeholder="aucun"'), cmb)
+  const lignes = (k, o, cur, dessin) => Object.entries(o).map(([v, n]) => li(`data-fset="rf:${k}:${v}"${S.ro ? ' disabled' : ''}`, dessin(v), esc(n), v === cur)).join('');
+  const cmb = r.type === 'combles' ? groupe('Combles', lignes('cmb', CMB, r.cmb || 'non', () => tuile('combles'))) : '', muret = r.lo != null && r.lo !== '' ? +r.lo : atticH(C.levels[r.lvl]) ?? .8;
+  if (underRoof(r)) return champs(num('Hauteur du muret', 'lo', muret, 0, 3), num('Plafond plat à', 'plafH', +r.plafH > 0 ? +r.plafH : '', 1, 8, ' placeholder="aucun"')) + cmb
     + note('Le reste vient du plan de toiture : modifiez la pente ou la base du toit.');
   const o = r.plaf && dessus(r);
-  return champs(r.plaf ? champTip('faitage', num('Au faîtage', 'hsp', hsp(r), 1, 8)) : num('Sous plafond', 'hsp', hsp(r), 1, 8), r.plaf ? champTip('rampant', num('Au pied du rampant', 'lo', lowH(r), 0, 8)) : '', choix('Plafond', 'plaf', PLAF, r.plaf || ''), cmb)
+  return lignes('plaf', PLAF, r.plaf || '', (v) => v ? PENTE : logo('hauteur')) + (r.plaf ? champs(champTip('rampant', num('Au pied du rampant', 'lo', lowH(r), 0, 8))) : '') + cmb
     + (o ? `<p class="note warn">« ${esc(o.n)} » est juste au-dessus : des rampants ici sont inhabituels. Choisissez « Plat » si c'est une erreur.</p>` : '');
 }
 /** Épaisseur de tous les murs d'une pièce, ou de plusieurs, d'un coup. */
@@ -124,28 +131,26 @@ export function mursPiece(rs) {
   const E = L.filter((q) => q.out), I = L.filter((q) => !q.out), V2 = voisinesDe(rs).map((r) => `« ${esc(r.n)} »`);
   const un = (nom, k, M) => { const v = new Set(M.map((q) => Math.round(q.t * 1000))), n = v.size === 1; return champ(nom, `min="${toU(.02)}" max="${toU(1.2)}" data-rmur="${k}"${n ? '' : ' placeholder="Variable"'}`, n ? toU([...v][0] / 1000) : ''); };
   const T = L.map((q) => q.t), t0 = Math.min(...T), t1 = Math.max(...T);
-  return plier('murs', logo('epaisseur'), 'Épaisseur des murs', champs(un('Tous les murs', 'tous', L), ...(E.length && I.length ? [un('Murs de façade', 'ext', E), un('Murs intérieurs', 'int', I)] : []))
+  return plier('murs', logo('epaisseur'), 'Murs', champs(un('Tous les murs', 'tous', L), ...(E.length && I.length ? [un('Murs de façade', 'ext', E), un('Murs intérieurs', 'int', I)] : []))
     + note(V2.length ? `Un mur commun change aussi pour ${V2.length > 3 ? V2.length + ' pièces voisines' : V2.length > 1 ? V2.slice(0, -1).join(', ') + ' et ' + V2.at(-1) : V2[0]}.` : 'Les façades s\'épaississent vers l\'extérieur.')
-    + (S.ro ? '' : li('data-rmurs', logo('plusieurs'), 'Choisir ces murs')), t1 - t0 < .001 ? `Tous à ${mm(t0)}` : `De ${toU(t0)} à ${mm(t1)}`.replace(/\./g, ','));
+    + (S.ro ? '' : li('data-rmurs', logo('plusieurs'), 'Choisir ces murs')), (t1 - t0 < .001 ? mm(t0) : `${toU(t0)} à ${mm(t1)}`).replace(/\./g, ','));
 }
 function piece(r) {
-  const ov = r.okOver || S.ro ? [] : overlaps(r), h = hauteurs(r), T = TYPES[r.type] ? r.type : 'autre', ext = r.type === 'exterieur';
+  const ov = r.okOver || S.ro ? [] : overlaps(r), h = plafond(r), T = TYPES[r.type] ? r.type : 'autre';
   const col = ov.length && snapOut(r), M = S.ro ? [] : mergeable(r);
-  return { t: esc(r.n), logo: tuile(T), h:
+  return { t: esc(r.n), piece: r, logo: tuile(T), h:
     issueBox('room', r.id) + (ov.length ? `<div class="banner ovwarn" role="alert"><b>Chevauche ${esc([...new Set(ov.map((z) => z.o.n))].join(', '))}</b> : la surface et le dossier comptent deux fois la zone commune.${col ? li(`data-ovfix="${esc(r.id)}"`, logo('gauche'), `Coller contre ${esc(ov[0].o.n)}`) : ''}${li(`data-ovkeep="${esc(r.id)}"`, logo('voir'), "C'est voulu (mezzanine…)")}</div>` : '')
     + vueDe(r)
     + (!base(r) && !solDroit(r) ? sec(note(`Forme libre, ${m2(area(r))}. Glissez-la pour la déplacer.`) + rectBloc(r, { li, note }, logo('rectangle'))) : '')
-    // beaucoup de rubriques : elles se suivent par famille, comme les lignes d'une liste, pour tenir sans défiler
-    + sec(plier('usage', tuile(T), 'Type de pièce', Object.entries(TYPES).map(([k, t]) => li(`data-fset="rf:type:${k}"`, tuile(k), esc(t.n), k === T)).join(''), esc(TYPES[T].n))
-      + (h ? plier('hauteur', logo('hauteur'), 'Hauteur et plafond', h, underRoof(r) ? 'Sous le toit' : `${mm(hsp(r))} ${r.plaf ? 'au faîtage' : 'sous plafond'}`) : '')
-      + mursPiece([r]), 'type')
-    + sec(plus('Position, coin, accoler, réunir', plier('position', logo('position'), 'Position sur le plan', note("Du coin haut gauche de la pièce à l'origine du plan.") + champs(champ('Depuis la gauche', 'data-rf="x"', toU(r.x)), champ('Depuis le haut', 'data-rf="y"', toU(r.y))), `${mm(r.x)} à gauche, ${mm(r.y)} en haut`)
+    // tout se suit dans une seule liste : le type est au logo du titre, les cotes sont au-dessus
+    + sec((h ? plier('plafond', PENTE, 'Plafond', h, underRoof(r) ? 'Sous le toit' : r.plaf ? 'Rampants' : 'Plat') : '')
+      + mursPiece([r])
+      + plus('Position, coin…', plier('position', logo('position'), 'Position', note("Du coin haut gauche de la pièce à l'origine du plan.") + champs(champ('Depuis la gauche', 'data-rf="x"', toU(r.x)), champ('Depuis le haut', 'data-rf="y"', toU(r.y))), `${toU(r.x)} et ${mm(r.y)}`.replace(/\./g, ','))
       + coinsBloc(r, { li, plier, champ, champs, note })
-      + (S.ro ? '' : poserDe(r)
-        + plier('accoler', logo('autre'), 'Accoler une pièce', [['w', 'gauche', 'À gauche', 'Accoler à gauche'], ['n', 'haut', 'Au-dessus', 'Accoler au-dessus'], ['s', 'bas', 'En dessous', 'Accoler en dessous'], ['e', 'droite', 'À droite', 'Accoler à droite']].map(([k, d, n, a]) => li(`data-adj="${k}" aria-label="${a}"`, logo(d), n)).join(''), "Sur l'un de ses côtés")
+      + (S.ro ? '' : plier('accoler', logo('autre'), 'Accoler une pièce', [['w', 'gauche', 'À gauche', 'Accoler à gauche'], ['n', 'haut', 'Au-dessus', 'Accoler au-dessus'], ['s', 'bas', 'En dessous', 'Accoler en dessous'], ['e', 'droite', 'À droite', 'Accoler à droite']].map(([k, d, n, a]) => li(`data-adj="${k}" aria-label="${a}"`, logo(d), n)).join(''), 'Un côté')
         + (M.length === 1 ? li(`data-rmerge="${esc(M[0].id)}" title="Les deux ne font plus qu'une. « ${esc(r.n)} » garde son nom."`, logo('reunir'), `Fusionner avec ${esc(M[0].n || 'la pièce voisine')}`, undefined, 'matiere')
-          : M.length ? plier('reunir', logo('reunir'), 'Fusionner', M.map((o) => li(`data-rmerge="${esc(o.id)}"`, tuile(o.type), esc(o.n || 'Pièce'))).join('') + note(`Les deux ne font plus qu'une. « ${esc(r.n)} » garde son nom.`), `${M.length} pièces voisines`) : ''))))
-    + sec(doubler(`data-dup="${esc(r.id)}"`) + oterEl(r, `data-rdel="${esc(r.id)}"`, 'Supprimer cette pièce', 'Démolir cette pièce')) };
+          : M.length ? plier('reunir', logo('reunir'), 'Fusionner', M.map((o) => li(`data-rmerge="${esc(o.id)}"`, tuile(o.type), esc(o.n || 'Pièce'))).join('') + note(`Les deux ne font plus qu'une. « ${esc(r.n)} » garde son nom.`), `${M.length} voisines`) : ''))))
+    + sec(`<div class="fm-2">${doubler(`data-dup="${esc(r.id)}"`)}${oterEl(r, `data-rdel="${esc(r.id)}"`, 'Supprimer', 'Démolir')}</div>`) };
 }
 
 // ------------------------------------------------------------------ porte, fenêtre
@@ -256,7 +261,10 @@ function contenu() {
 /* Une seule fiche : « Dessin », les réglages d'ici, et « Travaux », ce que montre le volet (panels.ts). Elle s'ouvre toujours sur « Dessin »,
    sauf quand on vient d'une tâche. `data-cote` de #sheet dit au style ce qui se voit : dessin, travaux, ou deux (rien à séparer). */
 const E = $('#fmenu'), F = $('#sheet');
-let dernier = '', cle = '', cote = 'dessin', plusOuvert = false;
+let dernier = '', cle = '', cote = 'dessin', plusOuvert = false, typesOuverts = false;
+/** Le titre d'une pièce se règle sur place : son logo ouvre la liste des types, son nom est un champ. */
+const titrePiece = (r, dessin) => `<button type="button" class="fm-ty" data-fmtypes aria-expanded="${typesOuverts}" aria-label="Type de pièce : ${esc((TYPES[r.type] || TYPES.autre).n)}" title="Changer le type de pièce"${S.ro ? ' disabled' : ''}><i class="fm-lo" aria-hidden="true">${dessin}</i></button><h2 class="vh">${esc(r.n)}</h2><label class="fm-titre"><input class="f" id="r-n" data-rf="n" value="${esc(r.n)}" aria-label="Nom de la pièce" title="Changer le nom" autocomplete="off"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19ZM14 7l3 3"/></svg></label><span class="fm-m2">${m2(area(r))}</span>`;
+const typesDe = (r) => `<div class="fm-d fm-types" role="group" aria-label="Type de pièce"><div class="fm-dc">${Object.entries(TYPES).map(([k, t]) => li(`data-fset="rf:type:${k}"`, tuile(k), esc(t.n), k === (TYPES[r.type] ? r.type : 'autre'))).join('')}</div></div>`;
 const petit = (d) => `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const DEUX = ['room', 'open', 'wall', 'side', 'item'];
 /** Ce qui est choisi se règle-t-il aussi côté travaux ? */
@@ -268,13 +276,13 @@ export function dessiner(force = false) {
   // valeur en cours de frappe, ou focus en route vers le champ suivant : on dessine avec le panneau, juste après (settle)
   if (!force && !E.hidden && (V.chg || V.typing && E.contains(V.typing))) { V.sheetDirty = true; return; }
   pastille();
-  const cv = `${S.tool}|${cleVue()}`; if (cv !== vue) { vue = cv; repli = ''; plusOuvert = false; cote = S.v.k === 'room' && tacheDOu() ? 'travaux' : 'dessin'; oublier(); }
+  const cv = `${S.tool}|${cleVue()}`; if (cv !== vue) { vue = cv; repli = ''; plusOuvert = typesOuverts = false; cote = S.v.k === 'room' && tacheDOu() ? 'travaux' : 'dessin'; oublier(); }
   const m = contenu(), avait = E.contains(document.activeElement);
   if (!m) { delete F.dataset.cote; if (!E.hidden) { E.hidden = true; E.innerHTML = dernier = cle = ''; if (avait && S.mode === 'plan') focusPlan(); } return; }
   const c = `${S.tool}|${cleVue()}|${m.t}`, seg = !m.seul && (m.choisi || S.v.k === 'room' && S.tool === 'draw') && aTravaux(), n = seg && S.v.k === 'room' ? tachesDe(S.v.id).length : 0;
   F.dataset.cote = seg ? cote : m.choisi && !m.seul ? 'deux' : 'dessin';
   const retour = m.choisi ? multiBar() : '', b = (k, t) => `<button type="button" data-partie="${k}" aria-pressed="${cote === k}">${t}</button>`;
-  const h = `<div class="fm-h"><i class="fm-lo" aria-hidden="true">${m.logo}</i><h2>${m.t}</h2><button type="button" class="fm-b" data-fmferme aria-label="${m.choisi || m.ferme ? 'Fermer' : 'Poser l\'outil'}" title="${m.choisi || m.ferme ? 'Fermer (Échap)' : 'Poser l\'outil (Échap)'}">${petit('M4 4l10 10M14 4L4 14')}</button>${seg ? `<div class="fm-seg" role="group" aria-label="Partie de la fiche">${b('dessin', 'Dessin')}${b('travaux', n ? `Travaux (${n})` : 'Travaux')}</div>` : ''}</div>${retour}<div class="fm-c">${m.h}</div>`;
+  const h = `<div class="fm-h">${m.piece ? titrePiece(m.piece, m.logo) : `<i class="fm-lo" aria-hidden="true">${m.logo}</i><h2>${m.t}</h2>`}<button type="button" class="fm-b" data-fmferme aria-label="${m.choisi || m.ferme ? 'Fermer' : 'Poser l\'outil'}" title="${m.choisi || m.ferme ? 'Fermer (Échap)' : 'Poser l\'outil (Échap)'}">${petit('M4 4l10 10M14 4L4 14')}</button>${m.piece && typesOuverts ? typesDe(m.piece) : ''}${seg ? `<div class="fm-seg" role="group" aria-label="Partie de la fiche">${b('dessin', 'Dessin')}${b('travaux', n ? `Travaux (${n})` : 'Travaux')}</div>` : ''}</div>${retour}<div class="fm-c">${m.h}</div>`;
   const meme = c === cle; cle = c;
   if (E.hidden || h !== dernier || force || E.querySelector('.fm-len')) {
     const k = avait ? mark(E, document.activeElement) : null, y = defileur().scrollTop;
@@ -301,6 +309,8 @@ function fermer() {
 E.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.partie) { partie(d.partie); F.scrollTop = 0; return; }
+  if (d.fmtypes !== undefined) { typesOuverts = !typesOuverts; if (typesOuverts) F.scrollTop = 0; dessiner(true); return; }
+  if (d.fset?.startsWith('rf:type:')) { typesOuverts = false; if (b.getAttribute('aria-pressed') === 'true') dessiner(true); return; }
   if (d.fmferme !== undefined) { fermer(); return; }
   if (d.wcote !== undefined) { flipSide(); if (e.detail) focusPlan(); return; }
   if (d.wkind) { S.wallKind = d.wkind; if (S.tool !== 'wall') prendreOutil('wall'); }

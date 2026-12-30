@@ -13,7 +13,7 @@ const L = 256, NOIR = '#16171b', ORANGE = '#ff5b1f', FONCE = '#c2410c', DEHORS =
 const doigt = matchMedia('(pointer:coarse)'), etroit = matchMedia('(max-width:860px)');
 /** Champs plus hauts au doigt et dans le panneau du bas : le croquis s'agrandit d'autant. */
 const grand = () => doigt.matches || etroit.matches || bas();
-const teinte = (r) => r ? `color-mix(in srgb,${(TYPES[r.type] || TYPES.autre).c} 76%,#fff)` : DEHORS;
+const teinte = (r) => r ? `color-mix(in srgb,${(TYPES[r.type] || TYPES.autre).c} 42%,#fff)` : DEHORS;
 const svg = (h, d) => `<svg viewBox="0 0 ${L} ${h}" width="${L}" height="${h}" fill="none" aria-hidden="true">${d}</svg>`;
 const trait = (d, c, e) => `<path d="${d}" stroke="${c}" stroke-width="${e}"/>`;
 const boite = (cl, style, h) => `<div class="cq-b ${cl}" style="${style}">${h}</div>`;
@@ -87,19 +87,16 @@ export function croquisMur(w, ep, lg, ext = false) {
     + boite('cq-e fort', `left:${m - 36}px;bottom:${g ? 3 : 5}px`, ep));
 }
 
-/** Pièce entre ses murs : largeur sous la cote du haut, profondeur contre celle de droite, puis son nom. */
-export function croquisPiece(r, w, d, n) {
-  const g = grand(), H = g ? 160 : 136;
-  return croquis(H, fond('inset:0', r) + svg(H, `<rect x="3" y="3" width="${L - 6}" height="${H - 6}" rx="9" stroke="${NOIR}" stroke-width="6"/>`
-    + trait(`M11 15H228M11 10V20M228 10V20M241 10V${H - 10}M236 10H246M236 ${H - 10}H246`, FONCE, 1.6))
-    + boite('cq-2', `left:14px;width:214px;top:${g ? 22 : 23}px`, w + d + n));
+/** Pièce entre ses murs : ses cotes côte à côte, largeur sous la ligne de cote du haut, profondeur contre celle de droite, hauteur (`h`) s'il y en a une. */
+export function croquisPiece(r, w, d, h = '') {
+  return `<div class="fm-cq cq-p" style="height:${grand() ? 106 : 96}px;background:${teinte(r)}"><i class="cq-lh"></i><i class="cq-lv"></i>${boite(`cq-n${h ? ' cq-n3' : ''}`, '', w + d + h)}</div>`;
 }
-/** Pièce de forme libre : son contour à l'échelle et sa surface, puis son nom. */
-export function croquisForme(r, n) {
+/** Pièce de forme libre : son contour à l'échelle et sa surface, puis sa hauteur (`h0`), s'il y en a une. */
+export function croquisForme(r, h0) {
   const P = netPts(r), X = P.map((p) => p[0]), Y = P.map((p) => p[1]), x = Math.min(...X), y = Math.min(...Y), w = Math.max(...X) - x || 1, h = Math.max(...Y) - y || 1, k = Math.min(224 / w, 78 / h);
-  const g = grand(), H = g ? 164 : 156, d = P.map((p) => `${(L / 2 + (p[0] - x - w / 2) * k).toFixed(1)} ${(51 + (p[1] - y - h / 2) * k).toFixed(1)}`).join('L');
+  const g = grand(), H = !h0 ? 102 : g ? 164 : 156, d = P.map((p) => `${(L / 2 + (p[0] - x - w / 2) * k).toFixed(1)} ${(51 + (p[1] - y - h / 2) * k).toFixed(1)}`).join('L');
   return croquis(H, '<i class="cq-f" style="inset:0;background:#efede8"></i>' + svg(H, `<path d="M${d}Z" style="fill:${teinte(r)}" stroke="${NOIR}" stroke-width="5" stroke-linejoin="round"/>`)
-    + boite('cq-t cq-a', 'left:98px;width:60px;top:42px', `<b>${m2(area(r))}</b>`) + boite('cq-2', 'left:18px;width:220px;bottom:7px', n));
+    + boite('cq-t cq-a', 'left:98px;width:60px;top:42px', `<b>${m2(area(r))}</b>`) + (h0 ? boite('cq-2', 'left:78px;width:100px;bottom:7px', h0) : ''));
 }
 /** Escalier vu de dessus, sa flèche dans le sens de montée du plan. */
 export function croquisEscalier(s, w, l) {

@@ -183,11 +183,11 @@ test.describe('Q13 : au doigt', () => {
 });
 
 test.describe('Q14 : les touches du plan', () => {
-  test('focus sur « Voir en 3D », 30 flèches : la pièce ne bouge pas', async ({ page }) => {
+  test('focus sur un bouton de la fiche, 30 flèches : la pièce ne bouge pas', async ({ page }) => {
     await plan(page);
     await choisir(page, 'Bureau');
     const avant = await place(page, 'Bureau'), n = await pieces(page);
-    await partie(page, 'travaux'); await page.locator('#sc button', { hasText: 'Voir en 3D' }).first().focus();
+    await partie(page, 'travaux'); await page.locator('#sc [data-new]').first().focus();
     for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowDown');
     expect(await place(page, 'Bureau')).toEqual(avant);
     // focus sur un onglet : ni suppression, ni changement d'outil ou de calque, ni fenêtre

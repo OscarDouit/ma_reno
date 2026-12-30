@@ -75,11 +75,10 @@ import * as dossierVue from './app/dossier-vue';
 import * as roofui from './app/roofui';
 import * as roof from './app/roof';
 import * as facade from './app/facade';
-import * as finish from './app/finish';
 import * as visite from './app/visite';
 
 setAssetListener(() => save.schedule());
-for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, qty, pay, guides, select, phase, display, wf, sx, dossierVue, facade, finish, visite, hint, roofui, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
+for (const m of [ref, state, save, derive, plan, openings, elec, plomb, walls, items, struct, rules, rooms, qty, pay, guides, select, phase, display, wf, sx, dossierVue, facade, visite, hint, roofui, scene3d, tools, calque, frise, panels, nav, boot]) m.init();
 start();
 
 // Application installable et utilisable hors ligne (service worker généré au build).

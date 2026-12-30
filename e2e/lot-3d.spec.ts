@@ -141,7 +141,7 @@ test('Q45 : une pièce plutôt qu\'une tâche, « Annuler », puis « Supprimer 
   await page.locator('#plan [data-room=r-chambre]').first().tap();
   await expect(page.locator('.pcard .ppic')).toHaveCount(1);
   await expect(page.locator('#toast')).not.toHaveClass(/on/, { timeout: 15_000 }); // le message couvre un instant le bouton
-  await photographier(page, '.pcard .ppadd');
+  await photographier(page, '.pcard [data-pact=photo]');
   await expect(page.locator('.pcard .ppic')).toHaveCount(2);
   await telephone.onglet(page, 'travaux');
   await photographier(page);
