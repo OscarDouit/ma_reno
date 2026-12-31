@@ -2,6 +2,8 @@
 // Listes déroulantes maison pour tous les <select> : le <select> reste dans la page (caché, il garde la valeur
 // et ses gestionnaires « change ») ; un bouton au même style ouvre la liste, comme les menus compacts.
 const twin = new WeakMap();
+/** Logos des listes qui en ont : <select data-dessin="nom">, et ici `dessins.nom(valeur)`. La liste porte alors la classe `pm-nom`. */
+export const dessins = {};
 let menu = null, owner = null, at = null; // at : place du bouton à l'ouverture
 
 const label = s => { const o = s.options[s.selectedIndex]; return o ? o.textContent : '' };
@@ -14,14 +16,14 @@ const nom = (s, b) => {
 };
 /** Le bouton dit le nom et la valeur (« État : Peinture, En cours ») : le nom seul la cacherait aux lecteurs d'écran. */
 function nommer(s, b) { const n = nom(s, b), v = label(s).trim(); if (n) b.setAttribute('aria-label', v ? `${n}, ${v}` : n) }
-function sync(s) { const b = twin.get(s); if (!b) return; b.querySelector('span').textContent = label(s) || '\u00a0'; b.disabled = s.disabled; b.title = s.title || ''; nommer(s, b) }
+function sync(s) { const b = twin.get(s); if (!b) return; b.querySelector(':scope>span').textContent = label(s) || '\u00a0'; const d = dessins[s.dataset.dessin]; if (d) b.querySelector(':scope>i').innerHTML = d(s.value); b.disabled = s.disabled; b.title = s.title || ''; nommer(s, b) }
 
 function enhance(s) {
   if (twin.has(s) || s.multiple || s.hasAttribute('data-native')) return;
   const b = document.createElement('button'); b.type = 'button';
   b.className = s.className + ' sx'; b.setAttribute('aria-haspopup', 'listbox'); b.setAttribute('aria-expanded', 'false');
   if (s.getAttribute('style')) b.setAttribute('style', s.getAttribute('style'));
-  b.innerHTML = '<span></span>'; twin.set(s, b); b._sel = s;
+  b.innerHTML = (dessins[s.dataset.dessin] ? '<i aria-hidden="true"></i>' : '') + '<span></span>'; twin.set(s, b); b._sel = s;
   if (s.id) { b.id = s.id + '-sx'; document.querySelectorAll(`label[for="${s.id}"]`).forEach(l => l.htmlFor = b.id) }
   s.classList.add('sxh'); s.tabIndex = -1; s.after(b); sync(s);
 }
@@ -43,11 +45,13 @@ function open(b) {
   menu.innerHTML = h;
   // textes posés en textContent (pas d'interprétation HTML)
   const gs = [...s.children].filter(c => c.tagName === 'OPTGROUP'); menu.querySelectorAll('.pmg').forEach((g, i) => g.textContent = gs[i].label);
-  menu.querySelectorAll('.pmo').forEach(x => x.querySelector('span').textContent = all[+x.dataset.sxi].textContent);
+  const d = dessins[s.dataset.dessin]; if (d) menu.classList.add('pm-' + s.dataset.dessin);
+  menu.querySelectorAll('.pmo').forEach(x => { const o = all[+x.dataset.sxi]; x.querySelector('span').textContent = o.textContent; if (d) x.insertAdjacentHTML('afterbegin', d(o.value)) });
   document.body.append(menu); b.setAttribute('aria-expanded', 'true'); b.classList.add('open');
   const r = at = b.getBoundingClientRect(), vh = innerHeight, vw = innerWidth; menu.style.minWidth = Math.min(r.width, vw - 16) + 'px';
   const mh = menu.offsetHeight, w = menu.offsetWidth, below = vh - r.bottom - 8, up = mh > below && r.top > below;
-  menu.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + 'px';
+  // liste à logos : son bord droit suit celui du bouton, contre le bord de la fiche
+  menu.style.left = Math.max(8, Math.min(d ? r.right - w : r.left, vw - w - 8)) + 'px';
   if (up) { menu.style.bottom = (vh - r.top + 6) + 'px'; menu.style.maxHeight = (r.top - 14) + 'px' } else { menu.style.top = (r.bottom + 6) + 'px'; menu.style.maxHeight = below + 'px' }
   (menu.querySelector('[aria-selected="true"]') || menu.querySelector('.pmo'))?.focus({ preventScroll: true });
   menu.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });

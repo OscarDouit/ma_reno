@@ -32,6 +32,7 @@ import { prendreOutil, toolsUI } from './tools';
 import { drawPlan, focusPlan } from './plan';
 import { bas, defileur } from './zoom';
 import { logo, tuile } from './logos';
+import { dessins } from './sx';
 import { base } from './forme';
 import { coinsBloc, panOf, rectBloc } from './coins';
 import { askLen, lenCheck } from './saisie';
@@ -94,6 +95,9 @@ const hauteurDe = (r) => {
   return r.plaf ? champTip('faitage', h) : h;
 };
 /** Croquis d'une pièce : ses cotes entre les murs, ou sa forme si elle est libre. */
+dessins.types = tuile;
+/** Première ligne de « Dessin » : le type de la pièce. La liste est celle des autres listes (sx.ts), avec les logos en couleur. */
+const typeDe = (r) => `<div class="fm-type"><span aria-hidden="true">Type de pièce</span><select class="f" id="r-type" data-rf="type" data-dessin="types" aria-label="Type de pièce"${S.ro ? ' disabled' : ''}>${Object.entries(TYPES).map(([k, t]) => `<option value="${k}"${k === (TYPES[r.type] ? r.type : 'autre') ? ' selected' : ''}>${esc(t.n)}</option>`).join('')}</select></div>`;
 const vueDe = (r) => !base(r) && !solDroit(r) ? croquisForme(r, hauteurDe(r)) : croquisPiece(r, champ('Largeur', `min="${toU(.5)}" data-rf="w" aria-label="Largeur"`, toU(netDims(r).w)), champ('Profondeur', `min="${toU(.5)}" data-rf="d" aria-label="Profondeur"`, toU(netDims(r).d)), hauteurDe(r));
 const poserDe = (r) => r.type === 'exterieur' ? '' : plier('poser', logo('porte'), 'Porte ou fenêtre', li('data-picktool="door"', logo('porte'), 'Poser une porte') + li('data-picktool="win"', logo('fenetre'), 'Poser une fenêtre') + li('data-kbpose="door"', logo('porteDim'), 'Porte par dimensions') + li('data-kbpose="win"', logo('fenetreDim'), 'Fenêtre par dimensions'), 'Au clic ou par dimensions');
 function outil() {
@@ -104,7 +108,7 @@ function outil() {
   if (t === 'draw') {
     // on enchaîne les pièces : l'essentiel sur la dernière, pour laisser la place de dessiner la suivante ; rien tant que la barre d'après tracé (#rqpop) le demande
     const r = !$('#rqpop') && S.v.k === 'room' && C.rooms[S.v.id];
-    return { t: r ? esc(r.n) : 'Pièce', piece: r, logo: tuile(r && TYPES[r.type] ? r.type : 'autre'), h: (r ? vueDe(r) : '') + sec((r ? poserDe(r) : '') + li('data-dimroom', logo('dimensions'), r ? 'Pièce suivante par dimensions' : 'Taper ses dimensions'), 'type') };
+    return { t: r ? esc(r.n) : 'Pièce', piece: r, logo: tuile(r && TYPES[r.type] ? r.type : 'autre'), h: (r ? typeDe(r) + vueDe(r) : '') + sec((r ? poserDe(r) : '') + li('data-dimroom', logo('dimensions'), r ? 'Pièce suivante par dimensions' : 'Taper ses dimensions'), 'type') };
   }
   if (t !== 'door' && t !== 'win') return null;
   const k = t === 'door' ? S.lastDoor : S.lastWin;
@@ -139,10 +143,10 @@ function piece(r) {
   const ov = r.okOver || S.ro ? [] : overlaps(r), h = plafond(r), T = TYPES[r.type] ? r.type : 'autre';
   const col = ov.length && snapOut(r), M = S.ro ? [] : mergeable(r);
   return { t: esc(r.n), piece: r, logo: tuile(T), h:
-    issueBox('room', r.id) + (ov.length ? `<div class="banner ovwarn" role="alert"><b>Chevauche ${esc([...new Set(ov.map((z) => z.o.n))].join(', '))}</b> : la surface et le dossier comptent deux fois la zone commune.${col ? li(`data-ovfix="${esc(r.id)}"`, logo('gauche'), `Coller contre ${esc(ov[0].o.n)}`) : ''}${li(`data-ovkeep="${esc(r.id)}"`, logo('voir'), "C'est voulu (mezzanine…)")}</div>` : '')
+    typeDe(r) + issueBox('room', r.id) + (ov.length ? `<div class="banner ovwarn" role="alert"><b>Chevauche ${esc([...new Set(ov.map((z) => z.o.n))].join(', '))}</b> : la surface et le dossier comptent deux fois la zone commune.${col ? li(`data-ovfix="${esc(r.id)}"`, logo('gauche'), `Coller contre ${esc(ov[0].o.n)}`) : ''}${li(`data-ovkeep="${esc(r.id)}"`, logo('voir'), "C'est voulu (mezzanine…)")}</div>` : '')
     + vueDe(r)
     + (!base(r) && !solDroit(r) ? sec(note(`Forme libre, ${m2(area(r))}. Glissez-la pour la déplacer.`) + rectBloc(r, { li, note }, logo('rectangle'))) : '')
-    // tout se suit dans une seule liste : le type est au logo du titre, les cotes sont au-dessus
+    // tout se suit dans une seule liste : le type et les cotes sont au-dessus
     + sec((h ? plier('plafond', PENTE, 'Plafond', h, underRoof(r) ? 'Sous le toit' : r.plaf ? 'Rampants' : 'Plat') : '')
       + mursPiece([r])
       + plus('Position, coin…', plier('position', logo('position'), 'Position', note("Du coin haut gauche de la pièce à l'origine du plan.") + champs(champ('Depuis la gauche', 'data-rf="x"', toU(r.x)), champ('Depuis le haut', 'data-rf="y"', toU(r.y))), `${toU(r.x)} et ${mm(r.y)}`.replace(/\./g, ','))
@@ -261,10 +265,9 @@ function contenu() {
 /* Une seule fiche : « Dessin », les réglages d'ici, et « Travaux », ce que montre le volet (panels.ts). Elle s'ouvre toujours sur « Dessin »,
    sauf quand on vient d'une tâche. `data-cote` de #sheet dit au style ce qui se voit : dessin, travaux, ou deux (rien à séparer). */
 const E = $('#fmenu'), F = $('#sheet');
-let dernier = '', cle = '', cote = 'dessin', plusOuvert = false, typesOuverts = false;
-/** Le titre d'une pièce se règle sur place : son logo ouvre la liste des types, son nom est un champ. */
-const titrePiece = (r, dessin) => `<button type="button" class="fm-ty" data-fmtypes aria-expanded="${typesOuverts}" aria-label="Type de pièce : ${esc((TYPES[r.type] || TYPES.autre).n)}" title="Changer le type de pièce"${S.ro ? ' disabled' : ''}><i class="fm-lo" aria-hidden="true">${dessin}</i></button><h2 class="vh">${esc(r.n)}</h2><label class="fm-titre"><input class="f" id="r-n" data-rf="n" value="${esc(r.n)}" aria-label="Nom de la pièce" title="Changer le nom" autocomplete="off"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19ZM14 7l3 3"/></svg></label><span class="fm-m2">${m2(area(r))}</span>`;
-const typesDe = (r) => `<div class="fm-d fm-types" role="group" aria-label="Type de pièce"><div class="fm-dc">${Object.entries(TYPES).map(([k, t]) => li(`data-fset="rf:type:${k}"`, tuile(k), esc(t.n), k === (TYPES[r.type] ? r.type : 'autre'))).join('')}</div></div>`;
+let dernier = '', cle = '', cote = 'dessin', plusOuvert = false;
+/** Le titre d'une pièce : le logo de son type, son nom qui se tape sur place, sa surface. */
+const titrePiece = (r, dessin) => `<i class="fm-lo" aria-hidden="true">${dessin}</i><h2 class="vh">${esc(r.n)}</h2><label class="fm-titre"><input class="f" id="r-n" data-rf="n" value="${esc(r.n)}" aria-label="Nom de la pièce" title="Changer le nom" autocomplete="off"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19ZM14 7l3 3"/></svg></label><span class="fm-m2">${m2(area(r))}</span>`;
 const petit = (d) => `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const DEUX = ['room', 'open', 'wall', 'side', 'item'];
 /** Ce qui est choisi se règle-t-il aussi côté travaux ? */
@@ -276,13 +279,13 @@ export function dessiner(force = false) {
   // valeur en cours de frappe, ou focus en route vers le champ suivant : on dessine avec le panneau, juste après (settle)
   if (!force && !E.hidden && (V.chg || V.typing && E.contains(V.typing))) { V.sheetDirty = true; return; }
   pastille();
-  const cv = `${S.tool}|${cleVue()}`; if (cv !== vue) { vue = cv; repli = ''; plusOuvert = typesOuverts = false; cote = S.v.k === 'room' && tacheDOu() ? 'travaux' : 'dessin'; oublier(); }
+  const cv = `${S.tool}|${cleVue()}`; if (cv !== vue) { vue = cv; repli = ''; plusOuvert = false; cote = S.v.k === 'room' && tacheDOu() ? 'travaux' : 'dessin'; oublier(); }
   const m = contenu(), avait = E.contains(document.activeElement);
   if (!m) { delete F.dataset.cote; if (!E.hidden) { E.hidden = true; E.innerHTML = dernier = cle = ''; if (avait && S.mode === 'plan') focusPlan(); } return; }
   const c = `${S.tool}|${cleVue()}|${m.t}`, seg = !m.seul && (m.choisi || S.v.k === 'room' && S.tool === 'draw') && aTravaux(), n = seg && S.v.k === 'room' ? tachesDe(S.v.id).length : 0;
   F.dataset.cote = seg ? cote : m.choisi && !m.seul ? 'deux' : 'dessin';
   const retour = m.choisi ? multiBar() : '', b = (k, t) => `<button type="button" data-partie="${k}" aria-pressed="${cote === k}">${t}</button>`;
-  const h = `<div class="fm-h">${m.piece ? titrePiece(m.piece, m.logo) : `<i class="fm-lo" aria-hidden="true">${m.logo}</i><h2>${m.t}</h2>`}<button type="button" class="fm-b" data-fmferme aria-label="${m.choisi || m.ferme ? 'Fermer' : 'Poser l\'outil'}" title="${m.choisi || m.ferme ? 'Fermer (Échap)' : 'Poser l\'outil (Échap)'}">${petit('M4 4l10 10M14 4L4 14')}</button>${m.piece && typesOuverts ? typesDe(m.piece) : ''}${seg ? `<div class="fm-seg" role="group" aria-label="Partie de la fiche">${b('dessin', 'Dessin')}${b('travaux', n ? `Travaux (${n})` : 'Travaux')}</div>` : ''}</div>${retour}<div class="fm-c">${m.h}</div>`;
+  const h = `<div class="fm-h">${m.piece ? titrePiece(m.piece, m.logo) : `<i class="fm-lo" aria-hidden="true">${m.logo}</i><h2>${m.t}</h2>`}<button type="button" class="fm-b" data-fmferme aria-label="${m.choisi || m.ferme ? 'Fermer' : 'Poser l\'outil'}" title="${m.choisi || m.ferme ? 'Fermer (Échap)' : 'Poser l\'outil (Échap)'}">${petit('M4 4l10 10M14 4L4 14')}</button>${seg ? `<div class="fm-seg" role="group" aria-label="Partie de la fiche">${b('dessin', 'Dessin')}${b('travaux', n ? `Travaux (${n})` : 'Travaux')}</div>` : ''}</div>${retour}<div class="fm-c">${m.h}</div>`;
   const meme = c === cle; cle = c;
   if (E.hidden || h !== dernier || force || E.querySelector('.fm-len')) {
     const k = avait ? mark(E, document.activeElement) : null, y = defileur().scrollTop;
@@ -309,8 +312,6 @@ function fermer() {
 E.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.partie) { partie(d.partie); F.scrollTop = 0; return; }
-  if (d.fmtypes !== undefined) { typesOuverts = !typesOuverts; if (typesOuverts) F.scrollTop = 0; dessiner(true); return; }
-  if (d.fset?.startsWith('rf:type:')) { typesOuverts = false; if (b.getAttribute('aria-pressed') === 'true') dessiner(true); return; }
   if (d.fmferme !== undefined) { fermer(); return; }
   if (d.wcote !== undefined) { flipSide(); if (e.detail) focusPlan(); return; }
   if (d.wkind) { S.wallKind = d.wkind; if (S.tool !== 'wall') prendreOutil('wall'); }

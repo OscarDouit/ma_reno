@@ -118,8 +118,8 @@ body.phone[data-ptab=page] .app .sheet{padding:20px 16px 28px;background:var(--g
   .sheet:has(>#fmenu[hidden]):not(:has(>#sc>:not(.etr))){display:none}
   .etr{display:none}
   #sc>:first-child{margin-top:0}#sc h2{font-size:24px}
-  .fm-h{position:sticky;top:-12px;z-index:3;&:has(.fm-types){position:static}margin:-12px -14px 0;padding:12px 8px 10px 14px;background:var(--paper)}
-  :is(.fm-seg,.fm-types){flex-basis:calc(100% - 6px);margin-right:6px}
+  .fm-h{position:sticky;top:-12px;z-index:3;margin:-12px -14px 0;padding:12px 8px 10px 14px;background:var(--paper)}
+  .fm-seg{flex-basis:calc(100% - 6px);margin-right:6px}
   #sc .tt{font-size:22px}
   #sheet[data-cote=travaux]>#sc>.ptrav>h3,#sheet[data-cote=travaux]>#sc>.kick+h2+h3{margin-top:6px}
   .tz-top{right:364px}
